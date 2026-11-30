@@ -108,12 +108,12 @@ function Export-OneLoginAppSecret {
 
     $record = [ordered]@{
         schemaVersion = 1
-        subdomain     = $Subdomain.ToLowerInvariant()
-        appId         = $AppId
-        appKey        = $AppKey
-        appName       = $AppName
-        clientId      = $ClientId
-        createdUtc    = [DateTime]::UtcNow.ToString('o')
+        subdomain = $Subdomain.ToLowerInvariant()
+        appId = $AppId
+        appKey = $AppKey
+        appName = $AppName
+        clientId = $ClientId
+        createdUtc = [DateTime]::UtcNow.ToString('o')
     }
 
     Export-TestCredentialRecord -Path $path -Record $record -Secret $ClientSecret -SecretField 'clientSecretProtected' `

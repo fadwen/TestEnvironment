@@ -18,12 +18,12 @@ $script:DefaultSeedDomain = 'oktalab.example.com'
 # Which seed step owns each check Test-OktaEnvironment judges, for Repair-TestEnvironment.
 # Memberships live on the groups step, which adds every login a group row lists.
 $script:OktaRepairStep = @{
-    Step   = @{
-        'Users'              = 'Users'
+    Step = @{
+        'Users' = 'Users'
         'User display names' = 'Users'
-        'Groups'             = 'Groups'
-        'Group memberships'  = 'Groups'
-        'Applications'       = 'Apps'
+        'Groups' = 'Groups'
+        'Group memberships' = 'Groups'
+        'Applications' = 'Apps'
     }
     Always = @()
 }

@@ -95,7 +95,7 @@
                 $ouProps = 'Description', 'ProtectedFromAccidentalDeletion'
                 $testOUs = Get-ADOrganizationalUnit -Filter '*' -SearchBase $searchBase -Properties $ouProps |
                     Select-Object Name, DistinguishedName, Description, ProtectedFromAccidentalDeletion,
-                        @{Name='ParentOU';Expression={($_.DistinguishedName -split ',',2)[1]}}
+                        @{Name = 'ParentOU'; Expression = { ($_.DistinguishedName -split ',', 2)[1] } }
 
                 $reportData.TestOUs = $testOUs
             } catch {
@@ -157,26 +157,26 @@
                 foreach ($group in $testGroups) {
                     try {
                         $getADGroupMemberArgs1 = @{
-                            Identity    = $group.DistinguishedName
+                            Identity = $group.DistinguishedName
                             ErrorAction = 'SilentlyContinue'
                         }
                         $members = Get-ADGroupMember @getADGroupMemberArgs1
                         $countProp = @{
                             MemberType = 'NoteProperty'
-                            Name       = 'MemberCount'
+                            Name = 'MemberCount'
                             # Wrapped, because on Windows PowerShell a single member has no Count
                             # and a group of one was reported as empty.
-                            Value      = @($members).Count
-                            Force      = $true
+                            Value = @($members).Count
+                            Force = $true
                         }
                         $group | Add-Member @countProp
 
                         $memberSummary = $members | Select-Object Name, objectClass
                         $memberProp = @{
                             MemberType = 'NoteProperty'
-                            Name       = 'Members'
-                            Value      = $memberSummary
-                            Force      = $true
+                            Name = 'Members'
+                            Value = $memberSummary
+                            Force = $true
                         }
                         $group | Add-Member @memberProp
 
@@ -209,53 +209,53 @@
             # a full ADUser is several hundred properties of which a handful say anything.
             $sections = [ordered]@{
                 OrganizationalUnits = @($reportData.TestOUs)
-                Users               = @($reportData.TestUsers | ForEach-Object {
+                Users = @($reportData.TestUsers | ForEach-Object {
                         [PSCustomObject]@{
-                            Name              = $_.Name
-                            SamAccountName    = $_.SamAccountName
+                            Name = $_.Name
+                            SamAccountName = $_.SamAccountName
                             UserPrincipalName = $_.UserPrincipalName
-                            DisplayName       = $_.DisplayName
-                            Department        = $_.Department
-                            Title             = $_.Title
-                            Office            = $_.Office
-                            Enabled           = $_.Enabled
-                            Manager           = $_.Manager
-                            Description       = $_.Description
+                            DisplayName = $_.DisplayName
+                            Department = $_.Department
+                            Title = $_.Title
+                            Office = $_.Office
+                            Enabled = $_.Enabled
+                            Manager = $_.Manager
+                            Description = $_.Description
                             DistinguishedName = $_.DistinguishedName
                         }
                     })
-                ServiceAccounts     = @($reportData.TestServiceAccounts | ForEach-Object {
+                ServiceAccounts = @($reportData.TestServiceAccounts | ForEach-Object {
                         [PSCustomObject]@{
-                            Name                  = $_.Name
-                            SamAccountName        = $_.SamAccountName
-                            Description           = $_.Description
-                            Enabled               = $_.Enabled
+                            Name = $_.Name
+                            SamAccountName = $_.SamAccountName
+                            Description = $_.Description
+                            Enabled = $_.Enabled
                             ServicePrincipalNames = @($_.ServicePrincipalNames)
-                            TrustedForDelegation  = [bool]$_.TrustedForDelegation
-                            DistinguishedName     = $_.DistinguishedName
-                        }
-                    })
-                Devices             = @($reportData.TestDevices | ForEach-Object {
-                        [PSCustomObject]@{
-                            Name                   = $_.Name
-                            OperatingSystem        = $_.OperatingSystem
-                            OperatingSystemVersion = $_.OperatingSystemVersion
-                            Enabled                = $_.Enabled
-                            Description            = $_.Description
-                            DistinguishedName      = $_.DistinguishedName
-                        }
-                    })
-                Groups              = @($reportData.TestGroups | ForEach-Object {
-                        [PSCustomObject]@{
-                            Name              = $_.Name
-                            GroupScope        = $_.GroupScope
-                            GroupCategory     = $_.GroupCategory
-                            Description       = $_.Description
-                            MemberCount       = [int]$_.MemberCount
+                            TrustedForDelegation = [bool]$_.TrustedForDelegation
                             DistinguishedName = $_.DistinguishedName
                         }
                     })
-                GroupMembers        = @($reportData.GroupMembers)
+                Devices = @($reportData.TestDevices | ForEach-Object {
+                        [PSCustomObject]@{
+                            Name = $_.Name
+                            OperatingSystem = $_.OperatingSystem
+                            OperatingSystemVersion = $_.OperatingSystemVersion
+                            Enabled = $_.Enabled
+                            Description = $_.Description
+                            DistinguishedName = $_.DistinguishedName
+                        }
+                    })
+                Groups = @($reportData.TestGroups | ForEach-Object {
+                        [PSCustomObject]@{
+                            Name = $_.Name
+                            GroupScope = $_.GroupScope
+                            GroupCategory = $_.GroupCategory
+                            Description = $_.Description
+                            MemberCount = [int]$_.MemberCount
+                            DistinguishedName = $_.DistinguishedName
+                        }
+                    })
+                GroupMembers = @($reportData.GroupMembers)
             }
             $report = New-TestEnvironmentReport -Provider 'AD' -Target $domain.DNSName -TypeName 'ADEnvironmentReport' -Section $sections `
                 -Property ([ordered]@{ Domain = $domain.DNSName; CorrelationId = $correlationId })

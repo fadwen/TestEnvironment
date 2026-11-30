@@ -208,18 +208,18 @@
     # can reach the tenant. Storing first would leave a broken connection behind on failure,
     # and the next command would report something unrelated.
     $candidate = @{
-        TenantId       = $TenantId
-        ClientId       = $resolvedClientId
-        Certificate    = $resolvedCertificate
-        AuthMode       = 'Certificate'
-        RefreshToken   = $null
-        GraphBaseUri   = $GraphBaseUri.TrimEnd('/')
-        Prefix         = $Prefix
-        UpnSuffix      = $UpnSuffix
-        AccessToken    = $null
+        TenantId = $TenantId
+        ClientId = $resolvedClientId
+        Certificate = $resolvedCertificate
+        AuthMode = 'Certificate'
+        RefreshToken = $null
+        GraphBaseUri = $GraphBaseUri.TrimEnd('/')
+        Prefix = $Prefix
+        UpnSuffix = $UpnSuffix
+        AccessToken = $null
         TokenExpiresOn = $null
-        TokenRoles     = @()
-        Capabilities   = $null
+        TokenRoles = @()
+        Capabilities = $null
     }
 
     if ($Interactive) {
@@ -319,19 +319,19 @@
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName            = 'EntraConnection'
-            TenantId              = $candidate.TenantId
-            TenantName            = $candidate.TenantName
-            ClientId              = $candidate.ClientId
-            AuthMode              = $candidate.AuthMode
+            PSTypeName = 'EntraConnection'
+            TenantId = $candidate.TenantId
+            TenantName = $candidate.TenantName
+            ClientId = $candidate.ClientId
+            AuthMode = $candidate.AuthMode
             CertificateThumbprint = $resolvedCertificate.Thumbprint
-            KeyProtection         = $(if ($stored) { $stored.KeyProtection } else { "None" })
-            CertificateExpires    = $resolvedCertificate.NotAfter
-            Prefix                = $candidate.Prefix
-            UpnSuffix             = $candidate.UpnSuffix
-            VerifiedDomains       = $candidate.VerifiedDomains
-            GrantedRoles          = $candidate.TokenRoles
-            Capabilities          = $candidate.Capabilities
+            KeyProtection = $(if ($stored) { $stored.KeyProtection } else { "None" })
+            CertificateExpires = $resolvedCertificate.NotAfter
+            Prefix = $candidate.Prefix
+            UpnSuffix = $candidate.UpnSuffix
+            VerifiedDomains = $candidate.VerifiedDomains
+            GrantedRoles = $candidate.TokenRoles
+            Capabilities = $candidate.Capabilities
         }
     }
 }

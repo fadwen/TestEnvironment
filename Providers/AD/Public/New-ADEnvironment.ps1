@@ -221,9 +221,9 @@
             # the step's script block, so the parameters are visibly used.
             $vault = @{
                 UseSecretStore = [bool]$UseSecretStore
-                VaultName      = $VaultName
-                GlobalVault    = [bool]$GlobalVault
-                VaultPassword  = $VaultPassword
+                VaultName = $VaultName
+                GlobalVault = [bool]$GlobalVault
+                VaultPassword = $VaultPassword
             }
             $edgeCasesWanted = [bool]$IncludeEdgeCase
             $userArguments = @{ PassThru = $true }

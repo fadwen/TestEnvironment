@@ -122,7 +122,7 @@ function Invoke-FreeIPARequest {
     $payload = [ordered]@{
         method = $Method
         params = @(, [object[]]@($Arguments)) + @(, $requestOptions)
-        id     = 0
+        id = 0
     }
     $json = $payload | ConvertTo-Json -Depth 20 -Compress
 

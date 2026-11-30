@@ -79,10 +79,10 @@
         }
 
         $body = @{
-            displayName  = $displayName
+            displayName = $displayName
             # Not decoration. This carries the seed tag, and teardown requires both it and the
             # name prefix before it will delete a group found outside the container.
-            description  = $marker.Description
+            description = $marker.Description
             mailNickname = ('{0}{1}' -f $marker.Prefix, $definition.Key) -replace '[^A-Za-z0-9]', ''
         }
 
@@ -131,9 +131,9 @@
 
         $createRequests.Add([PSCustomObject]@{
                 Reference = $definition.Key
-                Method    = 'POST'
-                Url       = '/groups'
-                Body      = $body
+                Method = 'POST'
+                Url = '/groups'
+                Body = $body
             })
     }
 
@@ -191,9 +191,9 @@
             foreach ($memberId in $memberIds) {
                 $memberRequests.Add([PSCustomObject]@{
                         Reference = "$key/$memberId"
-                        Method    = 'POST'
-                        Url       = "/groups/$($idByKey[$key])/members/`$ref"
-                        Body      = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/directoryObjects/$memberId" }
+                        Method = 'POST'
+                        Url = "/groups/$($idByKey[$key])/members/`$ref"
+                        Body = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/directoryObjects/$memberId" }
                     })
             }
         }
@@ -236,16 +236,16 @@
         return @(foreach ($key in $idByKey.Keys) {
                 $definition = $definitionByKey[$key]
                 [PSCustomObject]@{
-                    PSTypeName     = 'EntraGroup'
-                    Key            = $key
-                    Id             = $idByKey[$key]
-                    DisplayName    = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
-                    GroupKind      = $definition.GroupKind
+                    PSTypeName = 'EntraGroup'
+                    Key = $key
+                    Id = $idByKey[$key]
+                    DisplayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
+                    GroupKind = $definition.GroupKind
                     MembershipType = $definition.MembershipType
                     MembershipRule = $definition.MembershipRule
                     RoleAssignable = [bool]::Parse($definition.IsAssignableToRole)
-                    Tier           = $definition.Tier
-                    Purpose        = $definition.Purpose
+                    Tier = $definition.Tier
+                    Purpose = $definition.Purpose
                 }
             })
     }

@@ -60,16 +60,16 @@
 
         $createRequests.Add([PSCustomObject]@{
                 Reference = $definition.Key
-                Method    = 'POST'
-                Url       = '/devices'
-                Body      = @{
-                    displayName            = $displayName
-                    deviceId               = [guid]::NewGuid().ToString()
-                    operatingSystem        = $definition.OperatingSystem
+                Method = 'POST'
+                Url = '/devices'
+                Body = @{
+                    displayName = $displayName
+                    deviceId = [guid]::NewGuid().ToString()
+                    operatingSystem = $definition.OperatingSystem
                     operatingSystemVersion = $definition.OperatingSystemVersion
-                    accountEnabled         = [bool]::Parse($definition.AccountEnabled)
-                    isCompliant            = [bool]::Parse($definition.IsCompliant)
-                    isManaged              = [bool]::Parse($definition.IsManaged)
+                    accountEnabled = [bool]::Parse($definition.AccountEnabled)
+                    isCompliant = [bool]::Parse($definition.IsCompliant)
+                    isManaged = [bool]::Parse($definition.IsManaged)
                     alternativeSecurityIds = @(@{ type = 2; key = $securityIdentity })
                 }
             })
@@ -109,9 +109,9 @@
 
             $ownerRequests.Add([PSCustomObject]@{
                     Reference = $key
-                    Method    = 'POST'
-                    Url       = "/devices/$($idByKey[$key])/registeredOwners/`$ref"
-                    Body      = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/directoryObjects/$($userIdByKey[$owner])" }
+                    Method = 'POST'
+                    Url = "/devices/$($idByKey[$key])/registeredOwners/`$ref"
+                    Body = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/directoryObjects/$($userIdByKey[$owner])" }
                 })
         }
 
@@ -155,17 +155,17 @@
         return @(foreach ($key in $idByKey.Keys) {
                 $definition = $definitionByKey[$key]
                 [PSCustomObject]@{
-                    PSTypeName      = 'EntraDevice'
-                    Key             = $key
-                    Id              = $idByKey[$key]
-                    DisplayName     = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
+                    PSTypeName = 'EntraDevice'
+                    Key = $key
+                    Id = $idByKey[$key]
+                    DisplayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
                     OperatingSystem = $definition.OperatingSystem
-                    IsCompliant     = [bool]::Parse($definition.IsCompliant)
-                    IsManaged       = [bool]::Parse($definition.IsManaged)
-                    AccountEnabled  = [bool]::Parse($definition.AccountEnabled)
+                    IsCompliant = [bool]::Parse($definition.IsCompliant)
+                    IsManaged = [bool]::Parse($definition.IsManaged)
+                    AccountEnabled = [bool]::Parse($definition.AccountEnabled)
                     RegisteredOwner = $definition.RegisteredOwner
-                    Tier            = $definition.Tier
-                    Purpose         = $definition.Purpose
+                    Tier = $definition.Tier
+                    Purpose = $definition.Purpose
                 }
             })
     }

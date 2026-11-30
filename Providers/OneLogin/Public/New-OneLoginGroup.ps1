@@ -75,12 +75,12 @@ function New-OneLoginGroup {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalGroups   = @($rows).Count
+            TotalGroups = @($rows).Count
             CreatedGroups = $created.Count
-            ReusedGroups  = $reused.Count
+            ReusedGroups = $reused.Count
             SkippedGroups = $skipped.ToArray()
-            Groups        = (@($created) + @($reused))
-            Errors        = $errors.ToArray()
+            Groups = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

@@ -131,9 +131,9 @@ function Export-TestCredentialRecord {
     $null = Protect-TestFile -Path $Path -Confirm:$false
 
     return [PSCustomObject]@{
-        Path       = $Path
+        Path = $Path
         Protection = $payload['protection']
-        VaultName  = $(if ($UseSecretStore) { $VaultName } else { $null })
+        VaultName = $(if ($UseSecretStore) { $VaultName } else { $null })
         SecretName = $(if ($UseSecretStore) { $SecretName } else { $null })
     }
 }

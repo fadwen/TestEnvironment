@@ -69,8 +69,8 @@ foreach ($providerFolder in (Get-ChildItem -Path "$ModuleRoot\Providers" -Direct
     }
 
     $script:TestEnvironmentProvider[$providerName] = @{
-        Name     = $providerName
-        Root     = $providerFolder.FullName
+        Name = $providerName
+        Root = $providerFolder.FullName
         DataPath = Join-Path $providerFolder.FullName 'Data'
     }
 }

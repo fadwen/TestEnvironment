@@ -27,11 +27,11 @@ function New-FreeIPAOtpToken {
     }
 
     $result = [PSCustomObject]@{
-        TotalTokens   = $rows.Count
+        TotalTokens = $rows.Count
         CreatedTokens = 0
         UpdatedTokens = 0
-        Tokens        = @()
-        Errors        = @()
+        Tokens = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -43,7 +43,7 @@ function New-FreeIPAOtpToken {
         if (-not $PSCmdlet.ShouldProcess("$id for $($row.Owner)", 'Create FreeIPA OTP token')) { continue }
         try {
             $mutable = @{
-                description      = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
+                description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
                 ipatokendisabled = ($row.Enabled -eq 'FALSE')
             }
             if ($row.ExpiresInDays -match '^-?\d+$') {
@@ -57,11 +57,11 @@ function New-FreeIPAOtpToken {
                 $result.UpdatedTokens++
             } else {
                 $options = @{
-                    type                 = $row.Type
-                    ipatokenowner        = $row.Owner
+                    type = $row.Type
+                    ipatokenowner = $row.Owner
                     ipatokenotpalgorithm = $row.Algorithm
-                    ipatokenotpdigits    = [int]$row.Digits
-                    no_qrcode            = $true
+                    ipatokenotpdigits = [int]$row.Digits
+                    no_qrcode = $true
                 }
                 foreach ($key in $mutable.Keys) { $options[$key] = $mutable[$key] }
                 # The answer carries the secret and its URI. Discarded on the spot.
@@ -71,10 +71,10 @@ function New-FreeIPAOtpToken {
             }
 
             $tokens.Add([PSCustomObject]@{
-                    Key     = $row.Id
-                    Id      = $id
-                    Owner   = $row.Owner
-                    Type    = $row.Type
+                    Key = $row.Id
+                    Id = $id
+                    Owner = $row.Owner
+                    Type = $row.Type
                     Enabled = ($row.Enabled -ne 'FALSE')
                     Expired = ($row.ExpiresInDays -match '^-\d+$')
                 })

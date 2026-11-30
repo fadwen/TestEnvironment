@@ -140,8 +140,8 @@
         # out as UTF-8 bytes and the response comes back decoded from its raw bytes, which is
         # what Windows PowerShell 5.1 got wrong here when this function did it itself.
         $arguments = @{
-            Method  = $Method
-            Uri     = $uri
+            Method = $Method
+            Uri = $uri
             Headers = @{
                 Authorization = 'Bearer {0}' -f (Get-PingOneAccessToken -Connection $Connection -AsPlainText)
             }

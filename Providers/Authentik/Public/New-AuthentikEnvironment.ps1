@@ -98,30 +98,30 @@ function New-AuthentikEnvironment {
 
         $results = [PSCustomObject]@{
             CorrelationId = $correlationId
-            BaseUrl       = $connection.BaseUrl
-            Prefix        = $connection.Prefix
-            StartTime     = Get-Date
-            EndTime       = $null
-            Duration      = $null
-            Operations    = [ordered]@{
-                Groups            = @{ Attempted = $false; Success = $false; Results = $null }
-                Users             = @{ Attempted = $false; Success = $false; Results = $null }
-                Roles             = @{ Attempted = $false; Success = $false; Results = $null }
-                Applications      = @{ Attempted = $false; Success = $false; Results = $null }
-                Outposts          = @{ Attempted = $false; Success = $false; Results = $null }
-                Flows             = @{ Attempted = $false; Success = $false; Results = $null }
-                ScopeMappings     = @{ Attempted = $false; Success = $false; Results = $null }
-                Entitlements      = @{ Attempted = $false; Success = $false; Results = $null }
-                Policies          = @{ Attempted = $false; Success = $false; Results = $null }
+            BaseUrl = $connection.BaseUrl
+            Prefix = $connection.Prefix
+            StartTime = Get-Date
+            EndTime = $null
+            Duration = $null
+            Operations = [ordered]@{
+                Groups = @{ Attempted = $false; Success = $false; Results = $null }
+                Users = @{ Attempted = $false; Success = $false; Results = $null }
+                Roles = @{ Attempted = $false; Success = $false; Results = $null }
+                Applications = @{ Attempted = $false; Success = $false; Results = $null }
+                Outposts = @{ Attempted = $false; Success = $false; Results = $null }
+                Flows = @{ Attempted = $false; Success = $false; Results = $null }
+                ScopeMappings = @{ Attempted = $false; Success = $false; Results = $null }
+                Entitlements = @{ Attempted = $false; Success = $false; Results = $null }
+                Policies = @{ Attempted = $false; Success = $false; Results = $null }
                 NotificationRules = @{ Attempted = $false; Success = $false; Results = $null }
-                Bindings          = @{ Attempted = $false; Success = $false; Results = $null }
-                Tokens            = @{ Attempted = $false; Success = $false; Results = $null }
-                Invitations       = @{ Attempted = $false; Success = $false; Results = $null }
+                Bindings = @{ Attempted = $false; Success = $false; Results = $null }
+                Tokens = @{ Attempted = $false; Success = $false; Results = $null }
+                Invitations = @{ Attempted = $false; Success = $false; Results = $null }
             }
-            Summary       = [ordered]@{
-                TotalOperations      = 0
+            Summary = [ordered]@{
+                TotalOperations = 0
                 SuccessfulOperations = 0
-                FailedOperations     = 0
+                FailedOperations = 0
             }
         }
 
@@ -131,81 +131,81 @@ function New-AuthentikEnvironment {
 
         $steps = @(
             @{
-                Key    = 'Groups'
-                Title  = 'Step 1: Creating groups'
-                Run    = { New-AuthentikGroup @groupArgs }
+                Key = 'Groups'
+                Title = 'Step 1: Creating groups'
+                Run = { New-AuthentikGroup @groupArgs }
                 Report = { param($r) "$($r.CreatedGroups) created, $($r.UpdatedGroups) updated" }
             }
             @{
-                Key    = 'Users'
-                Title  = 'Step 2: Creating users'
-                Run    = { New-AuthentikUser @userArgs }
+                Key = 'Users'
+                Title = 'Step 2: Creating users'
+                Run = { New-AuthentikUser @userArgs }
                 Report = { param($r) "$($r.CreatedUsers) created, $($r.UpdatedUsers) updated" }
             }
             @{
-                Key    = 'Roles'
-                Title  = 'Step 3: Creating roles and assigning them to groups'
-                Run    = { New-AuthentikRole -PassThru -Confirm:$false }
+                Key = 'Roles'
+                Title = 'Step 3: Creating roles and assigning them to groups'
+                Run = { New-AuthentikRole -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedRoles) created, $($r.GroupsAssigned) group assignments" }
             }
             @{
-                Key    = 'Applications'
-                Title  = 'Step 4: Creating applications and providers'
-                Run    = { New-AuthentikApplication -PassThru -Confirm:$false }
+                Key = 'Applications'
+                Title = 'Step 4: Creating applications and providers'
+                Run = { New-AuthentikApplication -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedApplications) created, $($r.ProvidersCreated) providers" }
             }
             @{
-                Key    = 'Outposts'
-                Title  = 'Step 5: Creating outposts for the providers that serve through one'
-                Run    = { New-AuthentikOutpost -PassThru -Confirm:$false }
+                Key = 'Outposts'
+                Title = 'Step 5: Creating outposts for the providers that serve through one'
+                Run = { New-AuthentikOutpost -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedOutposts) created" }
             }
             @{
-                Key    = 'Flows'
-                Title  = 'Step 6: Creating stages and flows and attaching them to providers'
-                Run    = { New-AuthentikFlow -PassThru -Confirm:$false }
+                Key = 'Flows'
+                Title = 'Step 6: Creating stages and flows and attaching them to providers'
+                Run = { New-AuthentikFlow -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedFlows) flows, $($r.StagesCreated) stages, $($r.ProvidersUpdated) providers updated" }
             }
             @{
-                Key    = 'ScopeMappings'
-                Title  = 'Step 7: Creating scope mappings and attaching them to providers'
-                Run    = { New-AuthentikScopeMapping -PassThru -Confirm:$false }
+                Key = 'ScopeMappings'
+                Title = 'Step 7: Creating scope mappings and attaching them to providers'
+                Run = { New-AuthentikScopeMapping -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedMappings) created, $($r.ProvidersUpdated) providers updated" }
             }
             @{
-                Key    = 'Entitlements'
-                Title  = 'Step 8: Creating application entitlements'
-                Run    = { New-AuthentikEntitlement -PassThru -Confirm:$false }
+                Key = 'Entitlements'
+                Title = 'Step 8: Creating application entitlements'
+                Run = { New-AuthentikEntitlement -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedEntitlements) created" }
             }
             @{
-                Key    = 'Policies'
-                Title  = 'Step 9: Creating policies and their application bindings'
-                Run    = { New-AuthentikPolicy -PassThru -Confirm:$false }
+                Key = 'Policies'
+                Title = 'Step 9: Creating policies and their application bindings'
+                Run = { New-AuthentikPolicy -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedPolicies) created, $($r.BindingsCreated) bindings" }
             }
             @{
-                Key    = 'NotificationRules'
-                Title  = 'Step 10: Creating notification rules'
-                Run    = { New-AuthentikNotificationRule -PassThru -Confirm:$false }
+                Key = 'NotificationRules'
+                Title = 'Step 10: Creating notification rules'
+                Run = { New-AuthentikNotificationRule -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedRules) created, $($r.TransportsCreated) transports" }
             }
             @{
-                Key    = 'Bindings'
-                Title  = 'Step 11: Creating group, user and policy bindings'
-                Run    = { New-AuthentikBinding -PassThru -Confirm:$false }
+                Key = 'Bindings'
+                Title = 'Step 11: Creating group, user and policy bindings'
+                Run = { New-AuthentikBinding -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedBindings) created, $($r.ExistingBindings) existing" }
             }
             @{
-                Key    = 'Tokens'
-                Title  = 'Step 12: Creating user tokens'
-                Run    = { New-AuthentikToken -PassThru -Confirm:$false }
+                Key = 'Tokens'
+                Title = 'Step 12: Creating user tokens'
+                Run = { New-AuthentikToken -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedTokens) created" }
             }
             @{
-                Key    = 'Invitations'
-                Title  = 'Step 13: Creating invitations'
-                Run    = { New-AuthentikInvitation -PassThru -Confirm:$false }
+                Key = 'Invitations'
+                Title = 'Step 13: Creating invitations'
+                Run = { New-AuthentikInvitation -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedInvitations) created" }
             }
         )

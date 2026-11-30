@@ -110,22 +110,22 @@
     $connection = Get-OktaConnection
 
     $results = [PSCustomObject]@{
-        OrgUrl     = $connection.OrgUrl
-        Prefix     = $connection.Prefix
-        StartTime  = Get-Date
-        EndTime    = $null
+        OrgUrl = $connection.OrgUrl
+        Prefix = $connection.Prefix
+        StartTime = Get-Date
+        EndTime = $null
         GroupRules = @{ Removed = @(); Errors = @() }
-        Users      = @{ Removed = @(); Errors = @() }
-        Groups     = @{ Removed = @(); Errors = @() }
-        Apps           = @{ Removed = @(); Errors = @() }
-        LinkedObjects  = @{ Removed = @(); Errors = @() }
-        NetworkZones   = @{ Removed = @(); Errors = @() }
-        Policies       = @{ Removed = @(); Errors = @() }
+        Users = @{ Removed = @(); Errors = @() }
+        Groups = @{ Removed = @(); Errors = @() }
+        Apps = @{ Removed = @(); Errors = @() }
+        LinkedObjects = @{ Removed = @(); Errors = @() }
+        NetworkZones = @{ Removed = @(); Errors = @() }
+        Policies = @{ Removed = @(); Errors = @() }
         TrustedOrigins = @{ Removed = @(); Errors = @() }
-        EventHooks     = @{ Removed = @(); Errors = @() }
-        UserTypes      = @{ Removed = @(); Errors = @() }
+        EventHooks = @{ Removed = @(); Errors = @() }
+        UserTypes = @{ Removed = @(); Errors = @() }
         ServiceApp = @{ Removed = @(); Errors = @() }
-        Schema     = @{ Removed = @(); Errors = @() }
+        Schema = @{ Removed = @(); Errors = @() }
     }
 
     Write-TestMessage -Message "Okta Test Environment Teardown ($($connection.OrgUrl))" -Type Header

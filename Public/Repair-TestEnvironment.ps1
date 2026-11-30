@@ -40,12 +40,12 @@ function Repair-TestEnvironment {
         $failed = @($before.Checks | Where-Object { $_.Passed -eq $false })
         $result = [ordered]@{
             PSTypeName = 'TestEnvironmentRepair'
-            Provider   = $provider
-            Before     = $before
-            StepsRun   = @()
+            Provider = $provider
+            Before = $before
+            StepsRun = @()
             SeedResult = $null
-            After      = $null
-            Repaired   = $null
+            After = $null
+            Repaired = $null
         }
 
         if ($failed.Count -eq 0) {

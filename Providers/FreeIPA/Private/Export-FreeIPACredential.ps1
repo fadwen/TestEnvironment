@@ -96,10 +96,10 @@ function Export-FreeIPACredential {
 
     $record = [ordered]@{
         schemaVersion = 1
-        provider      = 'FreeIPA'
-        baseUrl       = $BaseUrl
-        username      = $Username
-        createdUtc    = [DateTime]::UtcNow.ToString('o')
+        provider = 'FreeIPA'
+        baseUrl = $BaseUrl
+        username = $Username
+        createdUtc = [DateTime]::UtcNow.ToString('o')
     }
     if (-not [string]::IsNullOrWhiteSpace($CaCertificate)) { $record['caCertificate'] = $CaCertificate }
 

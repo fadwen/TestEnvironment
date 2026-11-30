@@ -28,11 +28,11 @@ function New-AuthentikInvitation {
     }
 
     $result = [PSCustomObject]@{
-        TotalInvitations   = $rows.Count
+        TotalInvitations = $rows.Count
         CreatedInvitations = 0
         UpdatedInvitations = 0
-        Invitations        = @()
-        Errors             = @()
+        Invitations = @()
+        Errors = @()
     }
 
     $existingByName = @{}
@@ -66,8 +66,8 @@ function New-AuthentikInvitation {
 
             $expires = [DateTimeOffset]::UtcNow.AddDays([int]$row.ExpiresInDays)
             $body = @{
-                name       = $name
-                expires    = $expires.ToString('o')
+                name = $name
+                expires = $expires.ToString('o')
                 single_use = ($row.SingleUse -eq 'TRUE')
                 fixed_data = $fixedData
             }
@@ -95,12 +95,12 @@ function New-AuthentikInvitation {
             }
 
             $invitations.Add([PSCustomObject]@{
-                    Id        = [string]$invitation.pk
-                    Key       = $row.Name
-                    Name      = $name
-                    Expires   = $expires.UtcDateTime
+                    Id = [string]$invitation.pk
+                    Key = $row.Name
+                    Name = $name
+                    Expires = $expires.UtcDateTime
                     SingleUse = ($row.SingleUse -eq 'TRUE')
-                    Flow      = $flowSlug
+                    Flow = $flowSlug
                 })
         } catch {
             $message = "Failed to create invitation '$name': $($_.Exception.Message)"

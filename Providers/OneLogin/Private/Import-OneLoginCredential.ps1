@@ -49,10 +49,10 @@ function Import-OneLoginCredential {
         -VaultPassword $VaultPassword
 
     return [PSCustomObject]@{
-        Subdomain    = [string]$read.Record.subdomain
-        ClientId     = [string]$read.Record.clientId
+        Subdomain = [string]$read.Record.subdomain
+        ClientId = [string]$read.Record.clientId
         ClientSecret = ConvertTo-TestSecureString -PlainText $read.Secret
-        Protection   = $read.Protection
-        Path         = $Path
+        Protection = $read.Protection
+        Path = $Path
     }
 }

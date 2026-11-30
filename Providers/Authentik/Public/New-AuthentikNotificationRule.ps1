@@ -28,12 +28,12 @@ function New-AuthentikNotificationRule {
     }
 
     $result = [PSCustomObject]@{
-        TotalRules        = $rows.Count
-        CreatedRules      = 0
-        UpdatedRules      = 0
+        TotalRules = $rows.Count
+        CreatedRules = 0
+        UpdatedRules = 0
         TransportsCreated = 0
-        Rules             = @()
-        Errors            = @()
+        Rules = @()
+        Errors = @()
     }
 
     $existingRuleByName = @{}
@@ -59,10 +59,10 @@ function New-AuthentikNotificationRule {
                 $transportPk = [string]$existingTransportByName[$transportName].pk
             } else {
                 $transport = Invoke-AuthentikRequest -Method POST -Path '/events/transports/' -Connection $connection -Body @{
-                    name        = $transportName
-                    mode        = 'webhook'
+                    name = $transportName
+                    mode = 'webhook'
                     webhook_url = $row.WebhookUrl
-                    send_once   = ($row.SendOnce -eq 'TRUE')
+                    send_once = ($row.SendOnce -eq 'TRUE')
                 }
                 $transportPk = [string]$transport.pk
                 $existingTransportByName[$transportName] = $transport
@@ -71,9 +71,9 @@ function New-AuthentikNotificationRule {
             }
 
             $body = @{
-                name       = $name
+                name = $name
                 transports = @($transportPk)
-                severity   = $row.Severity
+                severity = $row.Severity
             }
 
             $rule = $null
@@ -88,12 +88,12 @@ function New-AuthentikNotificationRule {
             }
 
             $rules.Add([PSCustomObject]@{
-                    Id        = [string]$rule.pk
-                    Key       = $row.Name
-                    Name      = $name
-                    Severity  = $row.Severity
+                    Id = [string]$rule.pk
+                    Key = $row.Name
+                    Name = $name
+                    Severity = $row.Severity
                     Transport = $transportName
-                    SendOnce  = ($row.SendOnce -eq 'TRUE')
+                    SendOnce = ($row.SendOnce -eq 'TRUE')
                 })
         } catch {
             $message = "Failed to create notification rule '$name': $($_.Exception.Message)"

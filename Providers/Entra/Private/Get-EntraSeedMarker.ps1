@@ -55,11 +55,11 @@
     $shared = Get-TestSeedMarker -Prefix $Connection.Prefix
 
     return [PSCustomObject]@{
-        PSTypeName         = 'EntraSeedMarker'
-        Prefix             = $shared.Prefix
-        Tag                = $shared.Tag
-        Description        = $shared.Description
+        PSTypeName = 'EntraSeedMarker'
+        Prefix = $shared.Prefix
+        Tag = $shared.Tag
+        Description = $shared.Description
         DescriptionPattern = $shared.DescriptionPattern
-        UpnSuffix          = $Connection.UpnSuffix
+        UpnSuffix = $Connection.UpnSuffix
     }
 }

@@ -95,36 +95,36 @@ function Get-PingOneEnvironmentReport {
     $groupRows = foreach ($group in ($groups | Sort-Object name)) {
         $kind = if ($group.userFilter) { 'Dynamic' } elseif ($group.population) { 'Population-scoped' } else { 'Static' }
         [PSCustomObject]@{
-            Name          = $group.name
-            Kind          = $kind
-            DirectUsers   = [int]$group.directMemberCounts.users
-            DirectGroups  = [int]$group.directMemberCounts.groups
+            Name = $group.name
+            Kind = $kind
+            DirectUsers = [int]$group.directMemberCounts.users
+            DirectGroups = [int]$group.directMemberCounts.groups
         }
     }
 
     $applicationRows = foreach ($application in ($applications | Sort-Object name)) {
         [PSCustomObject]@{
-            Name     = $application.name
+            Name = $application.name
             Protocol = $application.protocol
-            Type     = $application.type
-            Enabled  = [bool]$application.enabled
+            Type = $application.type
+            Enabled = [bool]$application.enabled
         }
     }
 
     $populationRows = foreach ($population in ($populations | Sort-Object name)) {
         [PSCustomObject]@{
-            Name        = $population.name
+            Name = $population.name
             Description = $population.description
-            Users       = @($users | Where-Object { [string]$_.population.id -eq [string]$population.id }).Count
+            Users = @($users | Where-Object { [string]$_.population.id -eq [string]$population.id }).Count
         }
     }
     $userRows = foreach ($user in ($users | Sort-Object username)) {
         [PSCustomObject]@{
-            Username   = $user.username
-            GivenName  = $user.name.given
+            Username = $user.username
+            GivenName = $user.name.given
             FamilyName = $user.name.family
             Population = $populationName[[string]$user.population.id]
-            Enabled    = [bool]$user.enabled
+            Enabled = [bool]$user.enabled
             MfaEnabled = [bool]$user.mfaEnabled
         }
     }
@@ -137,19 +137,19 @@ function Get-PingOneEnvironmentReport {
 
     $report = New-TestEnvironmentReport -Provider 'PingOne' -Target $connection.EnvironmentId -TypeName 'PingOneEnvironmentReport' `
         -Property ([ordered]@{
-            EnvironmentId     = $connection.EnvironmentId
-            EnvironmentName   = $connection.EnvironmentName
-            Prefix            = $connection.Prefix
+            EnvironmentId = $connection.EnvironmentId
+            EnvironmentName = $connection.EnvironmentName
+            Prefix = $connection.Prefix
             UsersByPopulation = [PSCustomObject]$usersByPopulation
-            UsersDisabled     = @($users | Where-Object { -not $_.enabled }).Count
-            UsersWithMfa      = @($users | Where-Object { $_.mfaEnabled }).Count
+            UsersDisabled = @($users | Where-Object { -not $_.enabled }).Count
+            UsersWithMfa = @($users | Where-Object { $_.mfaEnabled }).Count
         }) `
         -Section ([ordered]@{
-            Attributes   = @($attributeRows)
-            Populations  = @($populationRows)
-            Users        = @($userRows)
-            Groups       = @($groupRows)
-            Resources    = @($resourceRows)
+            Attributes = @($attributeRows)
+            Populations = @($populationRows)
+            Users = @($userRows)
+            Groups = @($groupRows)
+            Resources = @($resourceRows)
             Applications = @($applicationRows)
         })
 

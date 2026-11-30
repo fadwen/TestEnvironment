@@ -31,13 +31,13 @@ function New-AuthentikRole {
     }
 
     $result = [PSCustomObject]@{
-        TotalRoles          = $rows.Count
-        CreatedRoles        = 0
-        UpdatedRoles        = 0
+        TotalRoles = $rows.Count
+        CreatedRoles = 0
+        UpdatedRoles = 0
         PermissionsAssigned = 0
-        GroupsAssigned      = 0
-        Roles               = @()
-        Errors              = @()
+        GroupsAssigned = 0
+        Roles = @()
+        Errors = @()
     }
 
     $existingByName = @{}
@@ -101,11 +101,11 @@ function New-AuthentikRole {
             }
 
             $roles.Add([PSCustomObject]@{
-                    Id          = [string]$role.pk
-                    Key         = $row.Name
-                    Name        = $name
+                    Id = [string]$role.pk
+                    Key = $row.Name
+                    Name = $name
                     Permissions = $permissions
-                    Groups      = $assigned
+                    Groups = $assigned
                 })
         } catch {
             $message = "Failed to create role '$name': $($_.Exception.Message)"

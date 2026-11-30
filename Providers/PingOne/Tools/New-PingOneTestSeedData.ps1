@@ -231,21 +231,21 @@ foreach ($adUser in $adUsers) {
     if ($population -eq 'partners') { $groups = @('partners') }
 
     $bulkUsers.Add([ordered]@{
-            Key          = $key
-            GivenName    = $adUser.GivenName
-            FamilyName   = $adUser.Surname
-            Population   = $population
-            Title        = $adUser.Title
-            Department   = $adUser.Department
-            Enabled      = $(if ($adUser.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
-            MfaEnabled   = $(if ((($hash -shr 3) % 10) -lt 7) { 'TRUE' } else { 'FALSE' })
-            Verified     = $(if ((($hash -shr 7) % 10) -lt 9) { 'TRUE' } else { 'FALSE' })
-            BadgeId      = 'B-{0}' -f (3000 + ($bulkUsers.Count + 1))
-            Contractor   = $(if ($isContractor) { 'TRUE' } else { 'FALSE' })
+            Key = $key
+            GivenName = $adUser.GivenName
+            FamilyName = $adUser.Surname
+            Population = $population
+            Title = $adUser.Title
+            Department = $adUser.Department
+            Enabled = $(if ($adUser.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
+            MfaEnabled = $(if ((($hash -shr 3) % 10) -lt 7) { 'TRUE' } else { 'FALSE' })
+            Verified = $(if ((($hash -shr 7) % 10) -lt 9) { 'TRUE' } else { 'FALSE' })
+            BadgeId = 'B-{0}' -f (3000 + ($bulkUsers.Count + 1))
+            Contractor = $(if ($isContractor) { 'TRUE' } else { 'FALSE' })
             Entitlements = $(if (($hash % 3) -eq 0) { 'vpn;wiki' } elseif (($hash % 3) -eq 1) { 'wiki' } else { '' })
-            Groups       = ($groups -join ';')
-            Tier         = 'Bulk'
-            Purpose      = "Bulk directory volume ($($adUser.Department))"
+            Groups = ($groups -join ';')
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume ($($adUser.Department))"
         })
 }
 

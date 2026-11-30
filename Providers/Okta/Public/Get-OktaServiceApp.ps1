@@ -87,17 +87,17 @@
     $credential = Import-OktaAppCredential @importArgs
 
     $result = [PSCustomObject]@{
-        OrgUrl         = $credential.orgUrl
-        ClientId       = $credential.clientId
-        AppId          = $credential.appId
-        Label          = $credential.label
-        Scopes         = @($credential.scopes)
-        Protection     = $credential.protection
-        Encrypted      = ($credential.protection -in @('DPAPI', 'SecretStore'))
-        VaultName      = $credential.vaultName
-        SecretName     = $credential.secretName
+        OrgUrl = $credential.orgUrl
+        ClientId = $credential.clientId
+        AppId = $credential.appId
+        Label = $credential.label
+        Scopes = @($credential.scopes)
+        Protection = $credential.protection
+        Encrypted = ($credential.protection -in @('DPAPI', 'SecretStore'))
+        VaultName = $credential.vaultName
+        SecretName = $credential.secretName
         CredentialPath = $CredentialPath
-        CreatedUtc     = $credential.createdUtc
+        CreatedUtc = $credential.createdUtc
     }
 
     if ($credential.protection -eq 'None') {

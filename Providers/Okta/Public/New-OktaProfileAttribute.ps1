@@ -35,7 +35,7 @@
         Applied = @()
         Removed = @()
         Skipped = @()
-        Errors  = @()
+        Errors = @()
     }
 
     # A user type's schema is INDEPENDENT, not an extension of the default one. So an attribute
@@ -98,15 +98,15 @@
             }
 
             $property = [ordered]@{
-                title       = $definition.Title
+                title = $definition.Title
                 description = $definition.Description
-                type        = $definition.Type
-                required    = [bool]::Parse($definition.Required)
-                scope       = if ($definition.Scope) { $definition.Scope } else { 'NONE' }
-                master      = @{ type = if ($definition.Master) { $definition.Master } else { 'PROFILE_MASTER' } }
+                type = $definition.Type
+                required = [bool]::Parse($definition.Required)
+                scope = if ($definition.Scope) { $definition.Scope } else { 'NONE' }
+                master = @{ type = if ($definition.Master) { $definition.Master } else { 'PROFILE_MASTER' } }
                 permissions = @(@{
                     principal = 'SELF'
-                    action    = if ($definition.SelfPermission) { $definition.SelfPermission } else { 'READ_ONLY' }
+                    action = if ($definition.SelfPermission) { $definition.SelfPermission } else { 'READ_ONLY' }
                 })
             }
 
@@ -147,10 +147,10 @@
         $body = @{
             definitions = @{
                 custom = @{
-                    id         = '#custom'
-                    type       = 'object'
+                    id = '#custom'
+                    type = 'object'
                     properties = $properties
-                    required   = @()
+                    required = @()
                 }
             }
         }

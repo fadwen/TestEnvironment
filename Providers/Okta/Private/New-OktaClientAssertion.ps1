@@ -73,13 +73,13 @@
     $rsa = $null
     try {
         $parameters = New-Object System.Security.Cryptography.RSAParameters
-        $parameters.Modulus  = ConvertFrom-TestBase64Url -Text $PrivateJwk.n
+        $parameters.Modulus = ConvertFrom-TestBase64Url -Text $PrivateJwk.n
         $parameters.Exponent = ConvertFrom-TestBase64Url -Text $PrivateJwk.e
-        $parameters.D        = ConvertFrom-TestBase64Url -Text $PrivateJwk.d
-        $parameters.P        = ConvertFrom-TestBase64Url -Text $PrivateJwk.p
-        $parameters.Q        = ConvertFrom-TestBase64Url -Text $PrivateJwk.q
-        $parameters.DP       = ConvertFrom-TestBase64Url -Text $PrivateJwk.dp
-        $parameters.DQ       = ConvertFrom-TestBase64Url -Text $PrivateJwk.dq
+        $parameters.D = ConvertFrom-TestBase64Url -Text $PrivateJwk.d
+        $parameters.P = ConvertFrom-TestBase64Url -Text $PrivateJwk.p
+        $parameters.Q = ConvertFrom-TestBase64Url -Text $PrivateJwk.q
+        $parameters.DP = ConvertFrom-TestBase64Url -Text $PrivateJwk.dp
+        $parameters.DQ = ConvertFrom-TestBase64Url -Text $PrivateJwk.dq
         $parameters.InverseQ = ConvertFrom-TestBase64Url -Text $PrivateJwk.qi
 
         try {

@@ -130,8 +130,8 @@ function Test-EntraEnvironment {
             if ($group) {
                 $requests.Add([PSCustomObject]@{
                         Reference = $groupName
-                        Method    = 'GET'
-                        Url       = "/groups/$($group.id)/members?`$select=id,displayName,userPrincipalName&`$top=999"
+                        Method = 'GET'
+                        Url = "/groups/$($group.id)/members?`$select=id,displayName,userPrincipalName&`$top=999"
                     })
             }
         }

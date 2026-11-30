@@ -31,12 +31,12 @@ function New-AuthentikScopeMapping {
     }
 
     $result = [PSCustomObject]@{
-        TotalMappings    = $rows.Count
-        CreatedMappings  = 0
-        UpdatedMappings  = 0
+        TotalMappings = $rows.Count
+        CreatedMappings = 0
+        UpdatedMappings = 0
         ProvidersUpdated = 0
-        Mappings         = @()
-        Errors           = @()
+        Mappings = @()
+        Errors = @()
     }
 
     $existingByName = @{}
@@ -60,10 +60,10 @@ function New-AuthentikScopeMapping {
 
         try {
             $body = @{
-                name        = $name
-                scope_name  = $row.ScopeName
+                name = $name
+                scope_name = $row.ScopeName
                 description = $row.Description
-                expression  = $row.Expression.Replace('`n', "`n")
+                expression = $row.Expression.Replace('`n', "`n")
             }
 
             $mapping = $null
@@ -111,10 +111,10 @@ function New-AuthentikScopeMapping {
             }
 
             $mappings.Add([PSCustomObject]@{
-                    Id           = [string]$mapping.pk
-                    Key          = $row.Name
-                    Name         = $name
-                    ScopeName    = $row.ScopeName
+                    Id = [string]$mapping.pk
+                    Key = $row.Name
+                    Name = $name
+                    ScopeName = $row.ScopeName
                     Applications = $attached
                 })
         } catch {

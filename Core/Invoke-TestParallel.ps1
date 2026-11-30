@@ -124,11 +124,11 @@ if (-not $module) { throw "The $ModuleName module did not load in the worker run
 
             [PSCustomObject]@{
                 PSTypeName = 'TestParallelResult'
-                Index      = $job.Index
-                Input      = $items[$job.Index]
-                Output     = $output
-                Error      = $failure
-                Success    = ($null -eq $failure)
+                Index = $job.Index
+                Input = $items[$job.Index]
+                Output = $output
+                Error = $failure
+                Success = ($null -eq $failure)
             }
         }
         if ($Activity) { Write-TestProgress -Activity $Activity -Completed -ShowProgress:$ShowProgress }

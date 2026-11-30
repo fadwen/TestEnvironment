@@ -50,7 +50,7 @@ function Get-AuthentikSigningKeypair {
     }
 
     $keypair = Invoke-AuthentikRequest -Method POST -Path '/crypto/certificatekeypairs/generate/' -Connection $Connection -Body @{
-        common_name   = $name
+        common_name = $name
         validity_days = 365
     }
     Write-Verbose "Generated signing keypair $name"

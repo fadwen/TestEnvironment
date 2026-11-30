@@ -95,24 +95,24 @@ function New-OneLoginApp {
             # production portal is told what made it and that it is safe to delete.
             $body = @{
                 connector_id = $script:OneLoginConnector[$row.Connector]
-                name         = $name
-                description  = '{0}. {1}' -f $row.Description, $marker.Description
-                visible      = [bool]::Parse($row.Visible)
+                name = $name
+                description = '{0}. {1}' -f $row.Description, $marker.Description
+                visible = [bool]::Parse($row.Visible)
             }
             if ($row.Connector -eq 'SAML') {
                 $consumer = & $expand $row.ConsumerUrl
                 $body['configuration'] = @{
-                    audience            = & $expand $row.Audience
-                    consumer_url        = $consumer
-                    recipient           = $consumer
-                    validator           = '^{0}$' -f [regex]::Escape($consumer)
-                    login               = & $expand $row.LoginUrl
+                    audience = & $expand $row.Audience
+                    consumer_url = $consumer
+                    recipient = $consumer
+                    validator = '^{0}$' -f [regex]::Escape($consumer)
+                    login = & $expand $row.LoginUrl
                     signature_algorithm = 'SHA-256'
                 }
             } else {
                 $configuration = @{
-                    redirect_uri               = & $expand $row.RedirectUri
-                    oidc_application_type      = $(if ($row.AppType -eq 'Native') { 1 } else { 0 })
+                    redirect_uri = & $expand $row.RedirectUri
+                    oidc_application_type = $(if ($row.AppType -eq 'Native') { 1 } else { 0 })
                     token_endpoint_auth_method = $script:OneLoginTokenAuth[$row.TokenAuth]
                 }
                 if ($row.LoginUrl) { $configuration['login_url'] = & $expand $row.LoginUrl }
@@ -189,14 +189,14 @@ function New-OneLoginApp {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalApps          = @($rows).Count
-            CreatedApps        = $created.Count
-            ReusedApps         = $reused.Count
-            GrantsApplied      = $grantsApplied
-            SecretsSaved       = $secretsSaved
+            TotalApps = @($rows).Count
+            CreatedApps = $created.Count
+            ReusedApps = $reused.Count
+            GrantsApplied = $grantsApplied
+            SecretsSaved = $secretsSaved
             SecretsUnavailable = $secretsUnavailable.ToArray()
-            Apps               = (@($created) + @($reused))
-            Errors             = $errors.ToArray()
+            Apps = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

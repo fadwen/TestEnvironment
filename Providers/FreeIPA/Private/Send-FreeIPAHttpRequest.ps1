@@ -92,8 +92,8 @@ function Send-FreeIPAHttpRequest {
 
             return [PSCustomObject]@{
                 StatusCode = [int]$response.StatusCode
-                Headers    = $headers
-                Body       = $body
+                Headers = $headers
+                Body = $body
             }
         } finally {
             $response.Dispose()

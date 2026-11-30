@@ -60,9 +60,9 @@ function Get-FreeIPASeedZone {
 
     return [PSCustomObject]@{
         PSTypeName = 'FreeIPASeedZone'
-        Forward    = $forward
-        Reverse    = ('{0}.in-addr.arpa.' -f ($octets -join '.'))
-        Subnet     = ('{0}.0.0/16' -f $script:FreeIPASeedSubnet)
-        Contact    = ('hostmaster.{0}.' -f $forward)
+        Forward = $forward
+        Reverse = ('{0}.in-addr.arpa.' -f ($octets -join '.'))
+        Subnet = ('{0}.0.0/16' -f $script:FreeIPASeedSubnet)
+        Contact = ('hostmaster.{0}.' -f $forward)
     }
 }

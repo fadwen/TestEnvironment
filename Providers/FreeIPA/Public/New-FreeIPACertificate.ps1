@@ -28,11 +28,11 @@ function New-FreeIPACertificate {
 
     $result = [PSCustomObject]@{
         TotalCertificates = $rows.Count
-        Issued            = 0
-        Revoked           = 0
-        Existing          = 0
-        Certificates      = @()
-        Errors            = @()
+        Issued = 0
+        Revoked = 0
+        Existing = 0
+        Certificates = @()
+        Errors = @()
     }
 
     if ([string]::IsNullOrWhiteSpace($connection.Realm)) {
@@ -89,9 +89,9 @@ function New-FreeIPACertificate {
             if ($match.Count -gt 0) {
                 $result.Existing++
                 $certificates.Add([PSCustomObject]@{
-                        Key       = $row.Key; Principal = $target.Principal; Serial = (& $first $match[0].serial_number)
-                        Subject   = (& $first $match[0].subject); State = $row.State
-                        NotAfter  = (ConvertFrom-FreeIPACertificateDate -Value $match[0].valid_not_after)
+                        Key = $row.Key; Principal = $target.Principal; Serial = (& $first $match[0].serial_number)
+                        Subject = (& $first $match[0].subject); State = $row.State
+                        NotAfter = (ConvertFrom-FreeIPACertificateDate -Value $match[0].valid_not_after)
                     })
                 continue
             }
@@ -108,9 +108,9 @@ function New-FreeIPACertificate {
 
             $csr = New-FreeIPACertificateRequest -Subject ('CN={0},O={1}' -f $target.CommonName, $connection.Realm) -DnsName $dnsNames -EmailAddress $emails
             $issued = Invoke-FreeIPARequest -Method 'cert_request' -Arguments $csr -Connection $connection -Options @{
-                principal  = $target.Principal
+                principal = $target.Principal
                 profile_id = $profileId
-                add        = $true
+                add = $true
             }
             $result.Issued++
             $serial = & $first $issued.result.serial_number
@@ -124,9 +124,9 @@ function New-FreeIPACertificate {
             }
 
             $certificates.Add([PSCustomObject]@{
-                    Key       = $row.Key; Principal = $target.Principal; Serial = $serial
-                    Subject   = (& $first $issued.result.subject); State = $row.State
-                    NotAfter  = (ConvertFrom-FreeIPACertificateDate -Value $issued.result.valid_not_after)
+                    Key = $row.Key; Principal = $target.Principal; Serial = $serial
+                    Subject = (& $first $issued.result.subject); State = $row.State
+                    NotAfter = (ConvertFrom-FreeIPACertificateDate -Value $issued.result.valid_not_after)
                 })
         } catch {
             $message = "Failed to issue certificate '$($row.Key)' to $($target.Principal): $($_.Exception.Message)"

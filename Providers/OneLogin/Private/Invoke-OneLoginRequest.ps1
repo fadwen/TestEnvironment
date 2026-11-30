@@ -139,8 +139,8 @@ function Invoke-OneLoginRequest {
         $throttled = 0
         while ($true) {
             $arguments = @{
-                Method  = $requestMethod
-                Uri     = $Uri
+                Method = $requestMethod
+                Uri = $Uri
                 Headers = @{ Authorization = 'Bearer {0}' -f (Get-OneLoginAccessToken -Connection $Connection -AsPlainText) }
             }
             if ($null -ne $requestBody) { $arguments['Body'] = $requestBody }

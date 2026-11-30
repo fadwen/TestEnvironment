@@ -100,11 +100,11 @@ function New-OneLoginMapping {
         if (-not $PSCmdlet.ShouldProcess($name, 'Create OneLogin mapping')) { continue }
 
         $body = @{
-            name       = $name
-            match      = 'all'
-            enabled    = [bool]::Parse($row.Enabled)
+            name = $name
+            match = 'all'
+            enabled = [bool]::Parse($row.Enabled)
             conditions = $conditions.ToArray()
-            actions    = @(@{ action = 'add_role'; value = @([string]$role.id) })
+            actions = @(@{ action = 'add_role'; value = @([string]$role.id) })
         }
 
         try {
@@ -119,12 +119,12 @@ function New-OneLoginMapping {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalMappings   = @($rows).Count
+            TotalMappings = @($rows).Count
             CreatedMappings = $created.Count
-            ReusedMappings  = $reused.Count
+            ReusedMappings = $reused.Count
             SkippedMappings = $skipped.ToArray()
-            Mappings        = (@($created) + @($reused))
-            Errors          = $errors.ToArray()
+            Mappings = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

@@ -111,9 +111,9 @@
                 ForEach-Object {
                     [PSCustomObject]@{
                         UserType = $type.name
-                        Name     = $_.Name
-                        Title    = $_.Value.title
-                        Type     = $_.Value.type
+                        Name = $_.Name
+                        Title = $_.Value.title
+                        Type = $_.Value.type
                     }
                 }
         }
@@ -145,15 +145,15 @@
 
     $userReport = foreach ($user in $users) {
         [PSCustomObject]@{
-            Login      = $user.profile.login
-            Name       = $user.profile.displayName
-            Status     = $user.status
-            Title      = $user.profile.title
+            Login = $user.profile.login
+            Name = $user.profile.displayName
+            Status = $user.status
+            Title = $user.profile.title
             Department = $user.profile.department
-            Manager    = $user.profile.manager
-            Clearance  = $user.profile.labClearanceLevel
+            Manager = $user.profile.manager
+            Clearance = $user.profile.labClearanceLevel
             Contractor = $user.profile.labIsContractor
-            RiskScore  = $user.profile.labRiskScore
+            RiskScore = $user.profile.labRiskScore
         }
     }
 
@@ -170,10 +170,10 @@
         }
 
         [PSCustomObject]@{
-            Name        = $group.profile.name
+            Name = $group.profile.name
             Description = $group.profile.description
             MemberCount = $members.Count
-            Members     = @($members | ForEach-Object { $_.profile.login })
+            Members = @($members | ForEach-Object { $_.profile.login })
         }
     }
 
@@ -195,12 +195,12 @@
         }
 
         [PSCustomObject]@{
-            Label       = $app.label
-            Id          = $app.id
-            Status      = $app.status
-            SignOnMode  = $app.signOnMode
-            GroupCount  = $assignedGroups.Count
-            UserCount   = $assignedUsers.Count
+            Label = $app.label
+            Id = $app.id
+            Status = $app.status
+            SignOnMode = $app.signOnMode
+            GroupCount = $assignedGroups.Count
+            UserCount = $assignedUsers.Count
             DirectUsers = @($assignedUsers | Where-Object { $_.scope -eq 'USER' } |
                 ForEach-Object { $_.credentials.userName })
         }
@@ -208,54 +208,54 @@
 
     $ruleReport = foreach ($rule in $rules) {
         [PSCustomObject]@{
-            Name       = $rule.name
-            Status     = $rule.status
+            Name = $rule.name
+            Status = $rule.status
             Expression = $rule.conditions.expression.value
-            TargetIds  = @($rule.actions.assignUserToGroups.groupIds)
+            TargetIds = @($rule.actions.assignUserToGroups.groupIds)
         }
     }
 
     $sections = [ordered]@{
-        Users            = @($userReport)
-        Groups           = @($groupReport)
-        GroupRules       = @($ruleReport)
+        Users = @($userReport)
+        Groups = @($groupReport)
+        GroupRules = @($ruleReport)
         CustomAttributes = @($customAttributes)
-        Apps             = @($appReport)
-        UserTypes        = @($ownedTypes | ForEach-Object {
+        Apps = @($appReport)
+        UserTypes = @($ownedTypes | ForEach-Object {
             [PSCustomObject]@{ Name = $_.name; DisplayName = $_.displayName; Id = $_.id }
         })
-        NetworkZones     = @($zones | ForEach-Object {
+        NetworkZones = @($zones | ForEach-Object {
             [PSCustomObject]@{
-                Name     = $_.name
-                Usage    = $_.usage
-                Status   = $_.status
+                Name = $_.name
+                Usage = $_.usage
+                Status = $_.status
                 Gateways = @($_.gateways | ForEach-Object { $_.value })
             }
         })
-        Policies         = @($policies | ForEach-Object {
+        Policies = @($policies | ForEach-Object {
             [PSCustomObject]@{
-                Name     = $_.name
-                Type     = $_.type
-                Status   = $_.status
+                Name = $_.name
+                Type = $_.type
+                Status = $_.status
                 Priority = $_.priority
             }
         })
-        TrustedOrigins   = @($origins | ForEach-Object {
+        TrustedOrigins = @($origins | ForEach-Object {
             [PSCustomObject]@{
-                Name   = $_.name
+                Name = $_.name
                 Origin = $_.origin
                 Scopes = @($_.scopes | ForEach-Object { $_.type })
             }
         })
-        EventHooks       = @($hooks | ForEach-Object {
+        EventHooks = @($hooks | ForEach-Object {
             [PSCustomObject]@{
-                Name   = $_.name
+                Name = $_.name
                 Status = $_.status
-                Uri    = $_.channel.config.uri
+                Uri = $_.channel.config.uri
                 Events = @($_.events.items)
             }
         })
-        LinkedObjects    = @($linkedObjects | ForEach-Object {
+        LinkedObjects = @($linkedObjects | ForEach-Object {
             [PSCustomObject]@{ Primary = $_.primary.name; Associated = $_.associated.name }
         })
     }
@@ -263,13 +263,13 @@
     $report = New-TestEnvironmentReport -Provider 'Okta' -Target $connection.OrgUrl -TypeName 'OktaEnvironmentReport' -Section $sections `
         -Property ([ordered]@{
             GeneratedUtc = [DateTime]::UtcNow.ToString('o')
-            OrgUrl       = $connection.OrgUrl
-            Prefix       = $connection.Prefix
-            AuthType     = $connection.AuthType
-            Licence      = [PSCustomObject]@{
+            OrgUrl = $connection.OrgUrl
+            Prefix = $connection.Prefix
+            AuthType = $connection.AuthType
+            Licence = [PSCustomObject]@{
                 ActiveUserLimit = $headroom.Limit
-                InUse           = $headroom.InUse
-                Available       = $headroom.Available
+                InUse = $headroom.InUse
+                Available = $headroom.Available
             }
         })
 

@@ -104,11 +104,11 @@ function Get-OneLoginAccessToken {
     if ($AsPlainText) { return $Connection.AccessToken }
 
     return [PSCustomObject]@{
-        PSTypeName       = 'OneLoginAccessToken'
-        Subdomain        = $Connection.Subdomain
-        AccountId        = $Connection.AccountId
-        ClientId         = $Connection.ClientId
-        ExpiresUtc       = $Connection.TokenExpiresUtc
+        PSTypeName = 'OneLoginAccessToken'
+        Subdomain = $Connection.Subdomain
+        AccountId = $Connection.AccountId
+        ClientId = $Connection.ClientId
+        ExpiresUtc = $Connection.TokenExpiresUtc
         ExpiresInSeconds = [int]([Math]::Max(0, ($Connection.TokenExpiresUtc - [DateTime]::UtcNow).TotalSeconds))
     }
 }

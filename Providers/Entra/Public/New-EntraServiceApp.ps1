@@ -207,10 +207,10 @@
     $application = $null
     try {
         $application = Invoke-EntraRequest -Method POST -Path '/applications' -Connection $connection -Body @{
-            displayName    = $appName
+            displayName = $appName
             signInAudience = 'AzureADMyOrg'
-            tags           = @($marker.Tag, 'EntraEnvironmentServiceApp')
-            notes          = "Authenticates EntraEnvironment. $($marker.Description)"
+            tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
+            notes = "Authenticates EntraEnvironment. $($marker.Description)"
         }
         Write-Verbose "Created application '$appName' ($($application.appId))"
     } catch {
@@ -223,9 +223,9 @@
         # it, which is the entire security property this design rests on.
         Invoke-EntraRequest -Method PATCH -Path "/applications/$($application.id)" -Connection $connection -RetryOnNotFound -Body @{
             keyCredentials = @(@{
-                    type        = 'AsymmetricX509Cert'
-                    usage       = 'Verify'
-                    key         = [Convert]::ToBase64String($certificate.RawData)
+                    type = 'AsymmetricX509Cert'
+                    usage = 'Verify'
+                    key = [Convert]::ToBase64String($certificate.RawData)
                     displayName = "CN=$appName"
                 })
         } | Out-Null
@@ -241,7 +241,7 @@
         $principal = Invoke-EntraRequest -Method POST -Path '/servicePrincipals' -Connection $connection `
             -RetryOnNotFound -RetryOnErrorMatch 'does not reference a valid application object' -Body @{
             appId = $application.appId
-            tags  = @($marker.Tag, 'EntraEnvironmentServiceApp')
+            tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
         }
         Write-Verbose "Created the service principal ($($principal.id))"
     } catch {
@@ -269,8 +269,8 @@
                     -RetryOnErrorMatch 'does not reference a valid' `
                     -Path "/servicePrincipals/$($principal.id)/appRoleAssignments" -Body @{
                     principalId = $principal.id
-                    resourceId  = $graphPrincipal.id
-                    appRoleId   = $permission.AppRoleId
+                    resourceId = $graphPrincipal.id
+                    appRoleId = $permission.AppRoleId
                 } | Out-Null
                 $granted.Add($permission.Permission)
                 Write-Verbose "Consented: $($permission.Permission)"
@@ -296,14 +296,14 @@
         Start-Sleep -Seconds $delay
         try {
             $probe = @{
-                TenantId       = $connection.TenantId
-                ClientId       = $application.appId
-                Certificate    = $certificate
-                AuthMode       = 'Certificate'
-                GraphBaseUri   = $connection.GraphBaseUri
-                AccessToken    = $null
+                TenantId = $connection.TenantId
+                ClientId = $application.appId
+                Certificate = $certificate
+                AuthMode = 'Certificate'
+                GraphBaseUri = $connection.GraphBaseUri
+                AccessToken = $null
                 TokenExpiresOn = $null
-                TokenRoles     = @()
+                TokenRoles = @()
             }
             $null = Get-EntraAccessToken -Connection $probe
             $handoverRoles = @($probe.TokenRoles)
@@ -362,23 +362,23 @@
     $recordPath = Get-TestCredentialPath -TenantId $connection.TenantId
     try {
         [ordered]@{
-            schemaVersion         = 1
-            tenantId              = $connection.TenantId
-            tenantName            = $connection.TenantName
-            applicationObjectId   = $application.id
-            clientId              = $application.appId
-            servicePrincipalId    = $principal.id
-            displayName           = $appName
+            schemaVersion = 1
+            tenantId = $connection.TenantId
+            tenantName = $connection.TenantName
+            applicationObjectId = $application.id
+            clientId = $application.appId
+            servicePrincipalId = $principal.id
+            displayName = $appName
             certificateThumbprint = $storedThumbprint
-            certificateExpires    = $certificate.NotAfter.ToString('o')
+            certificateExpires = $certificate.NotAfter.ToString('o')
             # Where the private key actually is. Connect-EntraEnvironment reads this to
             # decide whether to look in the certificate store or open the vault, so a record
             # that guessed would send it to the wrong place.
-            keyProtection         = $keyProtection
-            vaultName             = $(if ($UseSecretStore) { $VaultName } else { $null })
-            secretName            = $(if ($UseSecretStore) { $secretName } else { $null })
-            grantedPermissions    = @($granted)
-            createdOn             = (Get-Date).ToString('o')
+            keyProtection = $keyProtection
+            vaultName = $(if ($UseSecretStore) { $VaultName } else { $null })
+            secretName = $(if ($UseSecretStore) { $secretName } else { $null })
+            grantedPermissions = @($granted)
+            createdOn = (Get-Date).ToString('o')
         } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recordPath -Encoding UTF8
         Write-Verbose "Wrote the credential record to $recordPath"
     } catch {
@@ -408,21 +408,21 @@
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName            = 'EntraServiceApp'
-            TenantId              = $connection.TenantId
-            TenantName            = $connection.TenantName
-            DisplayName           = $appName
-            ClientId              = $application.appId
-            ApplicationObjectId   = $application.id
-            ServicePrincipalId    = $principal.id
+            PSTypeName = 'EntraServiceApp'
+            TenantId = $connection.TenantId
+            TenantName = $connection.TenantName
+            DisplayName = $appName
+            ClientId = $application.appId
+            ApplicationObjectId = $application.id
+            ServicePrincipalId = $principal.id
             CertificateThumbprint = $storedThumbprint
-            KeyProtection         = $keyProtection
-            VaultName             = $(if ($UseSecretStore) { $VaultName } else { $null })
-            GrantedPermissions    = @($granted)
-            RefusedPermissions    = @($refused)
-            HandoverVerified      = $handover
-            HandoverRoles         = $handoverRoles
-            RecordPath            = $recordPath
+            KeyProtection = $keyProtection
+            VaultName = $(if ($UseSecretStore) { $VaultName } else { $null })
+            GrantedPermissions = @($granted)
+            RefusedPermissions = @($refused)
+            HandoverVerified = $handover
+            HandoverRoles = $handoverRoles
+            RecordPath = $recordPath
         }
     }
 }

@@ -108,16 +108,16 @@ function Get-FreeIPAServiceApp {
     }
 
     return [PSCustomObject]@{
-        PSTypeName      = 'FreeIPAServiceAppStatus'
-        BaseUrl         = $credential.BaseUrl
-        Username        = $credential.Username
-        Protection      = $credential.Protection
-        VaultName       = $credential.VaultName
-        SecretName      = $credential.SecretName
-        PinnedCa        = [bool]$credential.CaCertificate
-        CredentialPath  = $recordPath
-        CreatedUtc      = $credential.CreatedUtc
-        AccountExists   = $accountExists
+        PSTypeName = 'FreeIPAServiceAppStatus'
+        BaseUrl = $credential.BaseUrl
+        Username = $credential.Username
+        Protection = $credential.Protection
+        VaultName = $credential.VaultName
+        SecretName = $credential.SecretName
+        PinnedCa = [bool]$credential.CaCertificate
+        CredentialPath = $recordPath
+        CreatedUtc = $credential.CreatedUtc
+        AccountExists = $accountExists
         CredentialWorks = $credentialWorks
     }
 }

@@ -90,11 +90,11 @@ function Get-AuthentikAccessToken {
     if ($AsPlainText) { return $token }
 
     return [PSCustomObject]@{
-        PSTypeName     = 'AuthentikAccessToken'
-        BaseUrl        = $resolvedUrl
-        Identity       = $identity
-        AuthType       = $authType
-        Token          = (ConvertTo-SecureString -String $token -AsPlainText -Force)
+        PSTypeName = 'AuthentikAccessToken'
+        BaseUrl = $resolvedUrl
+        Identity = $identity
+        AuthType = $authType
+        Token = (ConvertTo-SecureString -String $token -AsPlainText -Force)
         CredentialPath = $resolvedPath
     }
 }

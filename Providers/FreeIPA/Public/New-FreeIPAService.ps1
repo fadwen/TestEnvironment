@@ -29,14 +29,14 @@ function New-FreeIPAService {
     }
 
     $result = [PSCustomObject]@{
-        TotalServices            = $serviceRows.Count
-        CreatedServices          = 0
-        UpdatedServices          = 0
-        DelegationRulesCreated   = 0
+        TotalServices = $serviceRows.Count
+        CreatedServices = 0
+        UpdatedServices = 0
+        DelegationRulesCreated = 0
         DelegationTargetsCreated = 0
-        MembershipsApplied       = 0
-        Services                 = @()
-        Errors                   = @()
+        MembershipsApplied = 0
+        Services = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

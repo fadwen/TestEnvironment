@@ -217,11 +217,11 @@
                                     # Try to reset with the known default password and set to no authentication
                                     $defaultPassword = Get-ADTestDefaultVaultPassword
                                     $resetArgs = @{
-                                        Password       = $defaultPassword
+                                        Password = $defaultPassword
                                         Authentication = 'None'
-                                        Interaction    = 'None'
-                                        Force          = $true
-                                        ErrorAction    = 'Stop'
+                                        Interaction = 'None'
+                                        Force = $true
+                                        ErrorAction = 'Stop'
                                     }
                                     Reset-SecretStore @resetArgs
                                     Write-Verbose "SecretStore reset with known password to no authentication"
@@ -231,9 +231,9 @@
                                     Write-Verbose "Trying alternative reset method: $($_.Exception.Message)"
                                     $fallbackArgs = @{
                                         Authentication = 'None'
-                                        Interaction    = 'None'
-                                        Force          = $true
-                                        ErrorAction    = 'Stop'
+                                        Interaction = 'None'
+                                        Force = $true
+                                        ErrorAction = 'Stop'
                                     }
                                     Reset-SecretStore @fallbackArgs
                                     Write-Verbose "SecretStore reset to no authentication"

@@ -38,7 +38,7 @@ function Get-ADTestDomain {
 
     if ($script:ADConnection) {
         return @{
-            DNSName  = $script:ADConnection.DNSName
+            DNSName = $script:ADConnection.DNSName
             DomainDN = $script:ADConnection.DomainDN
             ForestDN = $script:ADConnection.ForestDN
         }
@@ -77,7 +77,7 @@ function Get-ADTestDomain {
         Write-Verbose "Detected domain: $dnsDomain (DN: $domainDN, forest: $forestDN)"
 
         return @{
-            DNSName  = $dnsDomain
+            DNSName = $dnsDomain
             DomainDN = $domainDN
             ForestDN = $forestDN
         }

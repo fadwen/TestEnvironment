@@ -121,10 +121,10 @@
     }
 
     $arguments = @{
-        Uri             = $Uri
-        Method          = $Method
+        Uri = $Uri
+        Method = $Method
         UseBasicParsing = $true
-        ErrorAction     = 'Stop'
+        ErrorAction = 'Stop'
         # A redirect is refused, never followed: the request can carry a credential, and the
         # address a redirect names is the server's choice, not the caller's.
         MaximumRedirection = 0
@@ -267,7 +267,7 @@
 
     [PSCustomObject]@{
         StatusCode = $statusCode
-        Headers    = $headerTable
-        Content    = $content
+        Headers = $headerTable
+        Content = $content
     }
 }

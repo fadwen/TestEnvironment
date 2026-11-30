@@ -54,11 +54,11 @@ function New-AuthentikGroup {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Name } }, Name)
 
     $result = [PSCustomObject]@{
-        TotalGroups   = $rows.Count
+        TotalGroups = $rows.Count
         CreatedGroups = 0
         UpdatedGroups = 0
-        Groups        = @()
-        Errors        = @()
+        Groups = @()
+        Errors = @()
     }
 
     # Groups that already exist, keyed by CSV key, so a parent created in an earlier run or
@@ -93,10 +93,10 @@ function New-AuthentikGroup {
             $attributes['labDescription'] = $row.Description
 
             $body = @{
-                name         = $name
+                name = $name
                 is_superuser = $false
-                parents      = $parents
-                attributes   = $attributes
+                parents = $parents
+                attributes = $attributes
             }
 
             $group = $null
@@ -113,10 +113,10 @@ function New-AuthentikGroup {
             $pkByKey[$row.Name] = [string]$group.pk
 
             $groups.Add([PSCustomObject]@{
-                    Id       = [string]$group.pk
-                    Key      = $row.Name
-                    Name     = $name
-                    Parent   = $row.Parent
+                    Id = [string]$group.pk
+                    Key = $row.Name
+                    Name = $name
+                    Parent = $row.Parent
                     Category = $row.Category
                 })
         } catch {

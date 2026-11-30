@@ -47,10 +47,10 @@
 
         try {
             $created = Invoke-EntraRequest -Method POST -Path '/applications' -Connection $connection -Body @{
-                displayName    = $schemaAppName
+                displayName = $schemaAppName
                 signInAudience = 'AzureADMyOrg'
-                tags           = @($marker.Tag)
-                notes          = "Owns the seeded directory extension attributes. $($marker.Description)"
+                tags = @($marker.Tag)
+                notes = "Owns the seeded directory extension attributes. $($marker.Description)"
             }
             $schemaApp = $created
             Write-Verbose "Created schema application '$schemaAppName' ($($created.id))"
@@ -109,7 +109,7 @@
                 $principal = Invoke-EntraRequest -Method POST -Path '/servicePrincipals' -Connection $connection `
                     -RetryOnNotFound -RetryOnErrorMatch 'does not reference a valid application object' -Body @{
                     appId = $schemaApp.appId
-                    tags  = @($marker.Tag)
+                    tags = @($marker.Tag)
                 }
                 Write-Verbose "Created the schema application's service principal ($($principal.id))"
                 # Provisioning the attributes behind it is not instant once the principal
@@ -149,14 +149,14 @@
         if ($already) {
             Write-Verbose "Extension '$($definition.Name)' already exists"
             $created.Add([PSCustomObject]@{
-                    PSTypeName   = 'EntraDirectoryExtension'
-                    Key          = $definition.Key
-                    Id           = $already.id
-                    Name         = $definition.Name
+                    PSTypeName = 'EntraDirectoryExtension'
+                    Key = $definition.Key
+                    Id = $already.id
+                    Name = $definition.Name
                     PropertyName = $propertyName
-                    DataType     = $definition.DataType
+                    DataType = $definition.DataType
                     TargetObject = $definition.TargetObject
-                    Purpose      = $definition.Purpose
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -166,8 +166,8 @@
         try {
             $property = Invoke-EntraRequest -Method POST -Connection $connection -RetryOnNotFound `
                 -Path "/applications/$($schemaApp.id)/extensionProperties" -Body @{
-                name          = $definition.Name
-                dataType      = $definition.DataType
+                name = $definition.Name
+                dataType = $definition.DataType
                 targetObjects = @($definition.TargetObject)
             }
         } catch {
@@ -176,14 +176,14 @@
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName   = 'EntraDirectoryExtension'
-                Key          = $definition.Key
-                Id           = $property.id
-                Name         = $definition.Name
+                PSTypeName = 'EntraDirectoryExtension'
+                Key = $definition.Key
+                Id = $property.id
+                Name = $definition.Name
                 PropertyName = $property.name
-                DataType     = $definition.DataType
+                DataType = $definition.DataType
                 TargetObject = $definition.TargetObject
-                Purpose      = $definition.Purpose
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created extension '$($property.name)'"
@@ -220,8 +220,8 @@
                 try {
                     $property = Invoke-EntraRequest -Method POST -Connection $connection -RetryOnNotFound `
                         -Path "/applications/$($schemaApp.id)/extensionProperties" -Body @{
-                        name          = $definition.Name
-                        dataType      = $definition.DataType
+                        name = $definition.Name
+                        dataType = $definition.DataType
                         targetObjects = @($definition.TargetObject)
                     }
                     $missingExtension.Id = $property.id
@@ -359,9 +359,9 @@
 
                 $requests.Add([PSCustomObject]@{
                         Reference = $object.id
-                        Method    = 'PATCH'
-                        Url       = "/$($type.ToLower())/$($object.id)"
-                        Body      = $body
+                        Method = 'PATCH'
+                        Url = "/$($type.ToLower())/$($object.id)"
+                        Body = $body
                     })
             }
         }

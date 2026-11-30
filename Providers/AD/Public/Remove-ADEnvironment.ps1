@@ -178,20 +178,20 @@
             # otherwise see.
             if ($PassThru) {
                 return [PSCustomObject]@{
-                    CorrelationId        = $correlationId
-                    Cancelled            = $true
-                    UsersRemoved         = 0
-                    DevicesRemoved       = 0
-                    GroupsRemoved        = 0
-                    OUsRemoved           = 0
-                    PoliciesRemoved      = 0
+                    CorrelationId = $correlationId
+                    Cancelled = $true
+                    UsersRemoved = 0
+                    DevicesRemoved = 0
+                    GroupsRemoved = 0
+                    OUsRemoved = 0
+                    PoliciesRemoved = 0
                     GroupPoliciesRemoved = 0
-                    DnsZonesRemoved      = 0
-                    VaultsRemoved        = 0
-                    SecretsRemoved       = 0
-                    OUsRequested         = $RemoveOUs
-                    Errors               = @()
-                    TotalRemoved         = 0
+                    DnsZonesRemoved = 0
+                    VaultsRemoved = 0
+                    SecretsRemoved = 0
+                    OUsRequested = $RemoveOUs
+                    Errors = @()
+                    TotalRemoved = 0
                 }
             }
             return
@@ -292,10 +292,10 @@
             try {
                 # Remove all service accounts from ServiceAccounts OU
                 $svcQuery = @{
-                    Filter      = '*'
-                    SearchBase  = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                    Filter = '*'
+                    SearchBase = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
                     ErrorAction = 'SilentlyContinue'
-                    Properties  = 'adminDescription'
+                    Properties = 'adminDescription'
                 }
                 $testServiceAccounts = @(Get-ADUser @svcQuery | Select-ADTestOwnedObject -Kind 'service account')
 
@@ -554,8 +554,8 @@
                             # EdgeCases root along with its children and no separate entry
                             # for it is needed.
                             $edgeQuery = @{
-                                Filter      = '*'
-                                SearchBase  = $edgeCaseRoot
+                                Filter = '*'
+                                SearchBase = $edgeCaseRoot
                                 ErrorAction = 'SilentlyContinue'
                             }
                             $edgeOUs = @(Get-ADOrganizationalUnit @edgeQuery |
@@ -575,8 +575,8 @@
                         # Add department/user OUs (dynamically discovered)
                         try {
                             $userOUQuery = @{
-                                Filter      = '*'
-                                SearchBase  = "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                                Filter = '*'
+                                SearchBase = "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)"
                                 ErrorAction = 'SilentlyContinue'
                             }
                             $userOUs = Get-ADOrganizationalUnit @userOUQuery
@@ -639,9 +639,9 @@
                                         # already behind ShouldProcess, so under -WhatIf it
                                         # never runs and the protection flag is left alone.
                                         $setADOrganizationalUnitArgs1 = @{
-                                            Identity                        = $ouPath
+                                            Identity = $ouPath
                                             ProtectedFromAccidentalDeletion = $false
-                                            ErrorAction                     = 'SilentlyContinue'
+                                            ErrorAction = 'SilentlyContinue'
                                         }
                                         Set-ADOrganizationalUnit @setADOrganizationalUnitArgs1
                                         Remove-ADOrganizationalUnit -Identity $ouPath -Recursive -Confirm:$false
@@ -680,10 +680,10 @@
                 # -WhatIf, destroying stored secrets during what was meant to be a preview.
                 if ($PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", "Remove Secret Vault")) {
                     $removeADTestSecretVaultArgs2 = @{
-                        VaultName        = $VaultName
-                        Force            = $Force
+                        VaultName = $VaultName
+                        Force = $Force
                         ResetSecretStore = $ResetSecretStore
-                        GlobalVault      = $GlobalVault
+                        GlobalVault = $GlobalVault
                     }
                     $vaultResult = Remove-ADTestSecretVault @removeADTestSecretVaultArgs2
 

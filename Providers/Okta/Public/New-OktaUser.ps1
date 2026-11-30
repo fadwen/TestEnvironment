@@ -46,11 +46,11 @@
             Select-Object -First $UserCount)
 
     $result = [PSCustomObject]@{
-        TotalUsers   = $rows.Count
+        TotalUsers = $rows.Count
         CreatedUsers = 0
         UpdatedUsers = 0
-        Users        = @()
-        Errors       = @()
+        Users = @()
+        Errors = @()
     }
 
     # Manager is a display name and managerId a login, so the whole file has to be in hand
@@ -74,50 +74,50 @@
         $login = '{0}@{1}' -f $row.LoginPrefix, $connection.EmailDomain
 
         $userProfile = [ordered]@{
-            login             = $login
-            email             = $login
-            firstName         = $row.FirstName
-            lastName          = $row.LastName
-            displayName       = $row.DisplayName
-            nickName          = $row.NickName
-            title             = $row.Title
-            userType          = $row.UserType
-            department        = $row.Department
-            division          = $row.Division
-            organization      = $row.Organization
-            costCenter        = $row.CostCenter
-            employeeNumber    = $row.EmployeeNumber
-            mobilePhone       = $row.MobilePhone
-            primaryPhone      = $row.PrimaryPhone
-            streetAddress     = $row.StreetAddress
-            city              = $row.City
-            state             = $row.State
-            zipCode           = $row.ZipCode
-            countryCode       = $row.CountryCode
+            login = $login
+            email = $login
+            firstName = $row.FirstName
+            lastName = $row.LastName
+            displayName = $row.DisplayName
+            nickName = $row.NickName
+            title = $row.Title
+            userType = $row.UserType
+            department = $row.Department
+            division = $row.Division
+            organization = $row.Organization
+            costCenter = $row.CostCenter
+            employeeNumber = $row.EmployeeNumber
+            mobilePhone = $row.MobilePhone
+            primaryPhone = $row.PrimaryPhone
+            streetAddress = $row.StreetAddress
+            city = $row.City
+            state = $row.State
+            zipCode = $row.ZipCode
+            countryCode = $row.CountryCode
             preferredLanguage = $row.PreferredLanguage
-            locale            = $row.Locale
-            timezone          = $row.Timezone
+            locale = $row.Locale
+            timezone = $row.Timezone
 
-            labSeedTag        = $connection.SeedTag
-            labBadgeId        = $row.LabBadgeId
+            labSeedTag = $connection.SeedTag
+            labBadgeId = $row.LabBadgeId
             labClearanceLevel = $row.LabClearanceLevel
-            labIsContractor   = [bool]::Parse($row.LabIsContractor)
+            labIsContractor = [bool]::Parse($row.LabIsContractor)
             labCostCenterOwner = $row.LabCostCenterOwner
         }
 
-        if ($row.MiddleName)      { $userProfile.middleName = $row.MiddleName }
+        if ($row.MiddleName) { $userProfile.middleName = $row.MiddleName }
         if ($row.HonorificPrefix) { $userProfile.honorificPrefix = $row.HonorificPrefix }
 
         if ($row.ManagerLoginPrefix) {
             $userProfile.managerId = '{0}@{1}' -f $row.ManagerLoginPrefix, $connection.EmailDomain
-            $userProfile.manager   = $displayNameByLogin[$row.ManagerLoginPrefix]
+            $userProfile.manager = $displayNameByLogin[$row.ManagerLoginPrefix]
         }
 
         # Compared against empty string rather than tested for truth. A risk score of zero is
         # a legitimate value and falsy in PowerShell, and dropping it silently is exactly the
         # bug this attribute exists to expose.
         if ($row.LabRiskScore -ne '') { $userProfile.labRiskScore = [int]$row.LabRiskScore }
-        if ($row.LabContractEndDate)  { $userProfile.labContractEndDate = $row.LabContractEndDate }
+        if ($row.LabContractEndDate) { $userProfile.labContractEndDate = $row.LabContractEndDate }
 
         $entitlements = @($row.LabEntitlements -split ';' | Where-Object { $_ })
         if ($entitlements.Count -gt 0) { $userProfile.labEntitlements = $entitlements }
@@ -125,7 +125,7 @@
         # Attributes that live only on the Contractor type's schema. Sending them to a default
         # user is a 400, so they follow the type rather than being set unconditionally.
         if ($row.PSObject.Properties['OktaUserType'] -and $row.OktaUserType) {
-            if ($row.LabAgencyName)    { $userProfile.labAgencyName = $row.LabAgencyName }
+            if ($row.LabAgencyName) { $userProfile.labAgencyName = $row.LabAgencyName }
             if ($row.LabPurchaseOrder) { $userProfile.labPurchaseOrder = $row.LabPurchaseOrder }
         }
 
@@ -152,7 +152,7 @@
             } else {
                 $activate = ($lifecycle -ne 'Staged')
                 $body = @{
-                    profile     = $userProfile
+                    profile = $userProfile
                     credentials = @{ password = @{ value = $plainPassword } }
                 }
 
@@ -178,11 +178,11 @@
             }
 
             $created.Add([PSCustomObject]@{
-                Id          = $user.id
-                Login       = $login
+                Id = $user.id
+                Login = $login
                 DisplayName = $row.DisplayName
-                Status      = $user.status
-                Groups      = @($row.Groups -split ';' | Where-Object { $_ })
+                Status = $user.status
+                Groups = @($row.Groups -split ';' | Where-Object { $_ })
             })
         } catch {
             $message = "Failed to create $login`: $($_.Exception.Message)"

@@ -102,13 +102,13 @@
     $plainPassword = $null
 
     $userParam = @{
-        Name            = $Name
-        SamAccountName  = $SamAccountName
-        DisplayName     = $Name
-        Path            = $Path
-        Description     = $Description
+        Name = $Name
+        SamAccountName = $SamAccountName
+        DisplayName = $Name
+        Path = $Path
+        Description = $Description
         AccountPassword = $password
-        Enabled         = $true
+        Enabled = $true
     }
 
     if (-not $NoUserPrincipalName) {

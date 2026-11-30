@@ -248,16 +248,16 @@ foreach ($adGroup in $adGroups) {
     $groupKeyByAdName[$adGroup.GroupName] = $key
 
     $bulkGroups.Add([ordered]@{
-            Name        = $key
-            Type        = $(if ($adGroup.Category -in $nonPosixCategories) { 'nonposix' } else { 'posix' })
-            GidNumber   = ''
-            Parent      = ''   # resolved below, once every key exists
-            Category    = $adGroup.Category
+            Name = $key
+            Type = $(if ($adGroup.Category -in $nonPosixCategories) { 'nonposix' } else { 'posix' })
+            GidNumber = ''
+            Parent = ''   # resolved below, once every key exists
+            Category = $adGroup.Category
             Description = $adGroup.Description
             ManagerUsers = ''
             ManagerGroups = ''
-            Tier        = 'Bulk'
-            Purpose     = "Bulk directory volume, mapped from the AD provider ($($adGroup.Category))"
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume, mapped from the AD provider ($($adGroup.Category))"
         })
 }
 
@@ -307,39 +307,39 @@ foreach ($adUser in $adUsers) {
 # of the same name; the few that do not are folded into the nearest one, and a department
 # with no sensible home gets none, which is itself a realistic state.
 $departmentGroup = @{
-    'Sales'                         = 'sales'
-    'Sales Engagement Management'   = 'sales'
-    'Strategy Consulting'           = 'strategyconsulting'
-    'Project Management'            = 'projectmanagement'
-    'Operations'                    = 'operations'
+    'Sales' = 'sales'
+    'Sales Engagement Management' = 'sales'
+    'Strategy Consulting' = 'strategyconsulting'
+    'Project Management' = 'projectmanagement'
+    'Operations' = 'operations'
     'Content Management Consulting' = 'contentmanagement'
-    'Engineering Operations'        = 'engineeringoperations'
-    'Marketing'                     = 'marketing'
-    'Creative'                      = 'marketing'
-    'Accounting'                    = 'accounting'
-    'CRM Strategy'                  = 'crmstrategy'
-    'Senior Management'             = 'seniormanagement'
-    'CVP of IT'                     = 'seniormanagement'
-    'Executive'                     = 'executives'
-    'Engineering'                   = 'engineering'
-    'Human Resources'               = 'humanresources'
+    'Engineering Operations' = 'engineeringoperations'
+    'Marketing' = 'marketing'
+    'Creative' = 'marketing'
+    'Accounting' = 'accounting'
+    'CRM Strategy' = 'crmstrategy'
+    'Senior Management' = 'seniormanagement'
+    'CVP of IT' = 'seniormanagement'
+    'Executive' = 'executives'
+    'Engineering' = 'engineering'
+    'Human Resources' = 'humanresources'
 }
 
 # Which office group a person's AD office maps to.
 $officeGroup = @{
-    'Seattle - Main'         = 'seattlemainoffice'
-    'Seattle - Engineering'  = 'seattleengineeringoffice'
-    'Seattle - Finance'      = 'seattlefinanceoffice'
-    'Houston - Sales'        = 'houstonoffice'
-    'New York - Strategy'    = 'newyorkoffice'
-    'New York - Northeast'   = 'newyorkoffice'
-    'Chicago - Central'      = 'chicagooffice'
-    'Atlanta - Southeast'    = 'atlantaoffice'
-    'Boston - Northeast'     = 'bostonoffice'
-    'Los Angeles - West'     = 'losangelesoffice'
-    'Richmond - East'        = 'richmondoffice'
+    'Seattle - Main' = 'seattlemainoffice'
+    'Seattle - Engineering' = 'seattleengineeringoffice'
+    'Seattle - Finance' = 'seattlefinanceoffice'
+    'Houston - Sales' = 'houstonoffice'
+    'New York - Strategy' = 'newyorkoffice'
+    'New York - Northeast' = 'newyorkoffice'
+    'Chicago - Central' = 'chicagooffice'
+    'Atlanta - Southeast' = 'atlantaoffice'
+    'Boston - Northeast' = 'bostonoffice'
+    'Los Angeles - West' = 'losangelesoffice'
+    'Richmond - East' = 'richmondoffice'
     'London - International' = 'londonoffice'
-    'Remote - Field Sales'   = 'remoteworkers'
+    'Remote - Field Sales' = 'remoteworkers'
 }
 
 # A preferred language follows the office. The lab is mostly American with a London office,
@@ -403,40 +403,40 @@ foreach ($key in @($adUserByKey.Keys | Sort-Object)) {
     if ($officeLanguage.ContainsKey($adUser.Office)) { $language = $officeLanguage[$adUser.Office] }
 
     $bulkUsers.Add([ordered]@{
-            Username               = $key
-            GivenName              = $adUser.GivenName
-            Surname                = $adUser.Surname
-            DisplayName            = $adUser.Name
-            Lifecycle              = $(if ($adUser.Enabled -eq 'False') { 'Disabled' } else { 'Active' })
-            Class                  = $class
-            Title                  = $title
-            OrgUnit                = $adUser.Department
-            Manager                = ''   # resolved in a second pass, once every key exists
-            Groups                 = ''   # resolved after the sampled groups are filled
-            EmployeeNumber         = $adUser.EmployeeID
-            EmployeeType           = $adUser.EmployeeType
-            LoginShell             = '/bin/bash'
-            HomeDirectory          = ''
-            Phone                  = $adUser.OfficePhone
-            Mobile                 = $adUser.MobilePhone
-            Street                 = $adUser.StreetAddress
-            City                   = $adUser.City
-            State                  = $adUser.State
-            PostalCode             = $adUser.PostalCode
-            PreferredLanguage      = $language
-            UserAuthType           = ''
-            PasswordState          = 'None'
+            Username = $key
+            GivenName = $adUser.GivenName
+            Surname = $adUser.Surname
+            DisplayName = $adUser.Name
+            Lifecycle = $(if ($adUser.Enabled -eq 'False') { 'Disabled' } else { 'Active' })
+            Class = $class
+            Title = $title
+            OrgUnit = $adUser.Department
+            Manager = ''   # resolved in a second pass, once every key exists
+            Groups = ''   # resolved after the sampled groups are filled
+            EmployeeNumber = $adUser.EmployeeID
+            EmployeeType = $adUser.EmployeeType
+            LoginShell = '/bin/bash'
+            HomeDirectory = ''
+            Phone = $adUser.OfficePhone
+            Mobile = $adUser.MobilePhone
+            Street = $adUser.StreetAddress
+            City = $adUser.City
+            State = $adUser.State
+            PostalCode = $adUser.PostalCode
+            PreferredLanguage = $language
+            UserAuthType = ''
+            PasswordState = 'None'
             PrincipalExpiresInDays = ''
-            SshPublicKeys          = ''
-            CertMapData            = ''
-            RadiusProxy            = ''
-            RadiusUsername         = ''
-            IdentityProvider       = ''
-            IdpUserId              = ''
-            NoPrivateGroup         = 'FALSE'
-            PrimaryGroup           = ''
-            Tier                   = 'Bulk'
-            Purpose                = "Bulk directory volume, mapped from the AD provider ($($adUser.Department))"
+            SshPublicKeys = ''
+            CertMapData = ''
+            RadiusProxy = ''
+            RadiusUsername = ''
+            IdentityProvider = ''
+            IdpUserId = ''
+            NoPrivateGroup = 'FALSE'
+            PrimaryGroup = ''
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume, mapped from the AD provider ($($adUser.Department))"
         })
 }
 
@@ -489,40 +489,40 @@ foreach ($adService in $adServiceAccounts) {
     if ($ownerName -and $userKeyByAdName.ContainsKey($ownerName)) { $manager = $userKeyByAdName[$ownerName] }
 
     $bulkUsers.Add([ordered]@{
-            Username               = $key
-            GivenName              = $adService.GivenName
-            Surname                = $adService.Surname
-            DisplayName            = $adService.Name
-            Lifecycle              = $(if ($adService.Enabled -eq 'False') { 'Disabled' } else { 'Active' })
-            Class                  = 'service'
-            Title                  = $adService.Title
-            OrgUnit                = $adService.Department
-            Manager                = $manager
-            Groups                 = 'svc-accounts'
-            EmployeeNumber         = $adService.EmployeeID
-            EmployeeType           = 'Service'
-            LoginShell             = '/sbin/nologin'
-            HomeDirectory          = ''
-            Phone                  = ''
-            Mobile                 = ''
-            Street                 = $adService.StreetAddress
-            City                   = $adService.City
-            State                  = $adService.State
-            PostalCode             = $adService.PostalCode
-            PreferredLanguage      = ''
-            UserAuthType           = ''
-            PasswordState          = 'None'
+            Username = $key
+            GivenName = $adService.GivenName
+            Surname = $adService.Surname
+            DisplayName = $adService.Name
+            Lifecycle = $(if ($adService.Enabled -eq 'False') { 'Disabled' } else { 'Active' })
+            Class = 'service'
+            Title = $adService.Title
+            OrgUnit = $adService.Department
+            Manager = $manager
+            Groups = 'svc-accounts'
+            EmployeeNumber = $adService.EmployeeID
+            EmployeeType = 'Service'
+            LoginShell = '/sbin/nologin'
+            HomeDirectory = ''
+            Phone = ''
+            Mobile = ''
+            Street = $adService.StreetAddress
+            City = $adService.City
+            State = $adService.State
+            PostalCode = $adService.PostalCode
+            PreferredLanguage = ''
+            UserAuthType = ''
+            PasswordState = 'None'
             PrincipalExpiresInDays = ''
-            SshPublicKeys          = ''
-            CertMapData            = ''
-            RadiusProxy            = ''
-            RadiusUsername         = ''
-            IdentityProvider       = ''
-            IdpUserId              = ''
-            NoPrivateGroup         = 'FALSE'
-            PrimaryGroup           = ''
-            Tier                   = 'Bulk'
-            Purpose                = "Bulk service account, mapped from the AD provider ($($adService.Application))"
+            SshPublicKeys = ''
+            CertMapData = ''
+            RadiusProxy = ''
+            RadiusUsername = ''
+            IdentityProvider = ''
+            IdpUserId = ''
+            NoPrivateGroup = 'FALSE'
+            PrimaryGroup = ''
+            Tier = 'Bulk'
+            Purpose = "Bulk service account, mapped from the AD provider ($($adService.Application))"
         })
 }
 
@@ -539,10 +539,10 @@ Write-Verbose "Read $($adDevices.Count) AD devices"
 # What crosses, and the host group each kind lands in. Phones and printers do not enrol in an
 # identity domain, so they stay in AD.
 $kindHostgroup = @{
-    'Workstation'       = @{ Group = 'workstations'; Class = 'workstation'; Description = 'Workstations and laptops' }
-    'File Server'       = @{ Group = 'file-servers'; Class = 'file-server'; Description = 'File servers' }
-    'Database Server'   = @{ Group = 'database-servers'; Class = 'database-server'; Description = 'Database servers' }
-    'Exchange Server'   = @{ Group = 'mail-servers'; Class = 'mail-server'; Description = 'Mail servers' }
+    'Workstation' = @{ Group = 'workstations'; Class = 'workstation'; Description = 'Workstations and laptops' }
+    'File Server' = @{ Group = 'file-servers'; Class = 'file-server'; Description = 'File servers' }
+    'Database Server' = @{ Group = 'database-servers'; Class = 'database-server'; Description = 'Database servers' }
+    'Exchange Server' = @{ Group = 'mail-servers'; Class = 'mail-server'; Description = 'Mail servers' }
     'Domain Controller' = @{ Group = 'domain-controllers'; Class = 'domain-controller'; Description = 'Domain controllers' }
 }
 
@@ -600,21 +600,21 @@ foreach ($adDevice in $adDevices) {
     if ($mac -notmatch '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$') { $mac = '' }
 
     $bulkHosts.Add([ordered]@{
-            Name            = $key
-            Description     = $adDevice.Description
+            Name = $key
+            Description = $adDevice.Description
             OperatingSystem = $adDevice.OperatingSystem
-            Platform        = $platform
-            Locality        = $adDevice.Office
-            Location        = ''
-            Class           = $kind.Class
-            MacAddress      = $mac
-            IPAddress       = $ip
-            SshPublicKey    = ''
-            AuthIndicator   = ''
-            ManagedBy       = ''
-            Hostgroups      = (@($kind.Group, $siteKey) | Where-Object { $_ }) -join ';'
-            Tier            = 'Bulk'
-            Purpose         = "Bulk host volume, mapped from the AD provider ($($adDevice.DeviceType))"
+            Platform = $platform
+            Locality = $adDevice.Office
+            Location = ''
+            Class = $kind.Class
+            MacAddress = $mac
+            IPAddress = $ip
+            SshPublicKey = ''
+            AuthIndicator = ''
+            ManagedBy = ''
+            Hostgroups = (@($kind.Group, $siteKey) | Where-Object { $_ }) -join ';'
+            Tier = 'Bulk'
+            Purpose = "Bulk host volume, mapped from the AD provider ($($adDevice.DeviceType))"
         })
 }
 

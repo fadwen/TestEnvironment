@@ -54,14 +54,14 @@ function New-FreeIPAGroup {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Name } }, Name)
 
     $result = [PSCustomObject]@{
-        TotalGroups     = $rows.Count
-        CreatedGroups   = 0
-        UpdatedGroups   = 0
+        TotalGroups = $rows.Count
+        CreatedGroups = 0
+        UpdatedGroups = 0
         NestingsApplied = 0
-        ManagersApplied  = 0
+        ManagersApplied = 0
         ManagersDeferred = 0
-        Groups          = @()
-        Errors          = @()
+        Groups = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -104,10 +104,10 @@ function New-FreeIPAGroup {
 
             $created[$row.Name] = $name
             $groups.Add([PSCustomObject]@{
-                    Key      = $row.Name
-                    Name     = $name
-                    Type     = $row.Type
-                    Parents  = @($parentsOf[$row.Name])
+                    Key = $row.Name
+                    Name = $name
+                    Type = $row.Type
+                    Parents = @($parentsOf[$row.Name])
                     Category = $row.Category
                 })
         } catch {
@@ -163,7 +163,7 @@ function New-FreeIPAGroup {
         if (-not $created.ContainsKey($row.Name)) { continue }
         $result.ManagersDeferred += @(& $split $row.ManagerUsers).Count
         $managers = @{
-            user  = @()
+            user = @()
             group = @(& $split $row.ManagerGroups | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Marker $marker -Connection $connection })
         }
         if (($managers.user.Count + $managers.group.Count) -eq 0) { continue }

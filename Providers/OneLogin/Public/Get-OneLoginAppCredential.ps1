@@ -30,10 +30,10 @@ function Get-OneLoginAppCredential {
         $stored = $null
 
         [PSCustomObject]@{
-            Key        = $record.AppKey
-            Name       = $record.AppName
-            AppId      = $record.AppId
-            Subdomain  = $record.Subdomain
+            Key = $record.AppKey
+            Name = $record.AppName
+            AppId = $record.AppId
+            Subdomain = $record.Subdomain
             Protection = $record.Protection
             Credential = [PSCredential]::new($record.ClientId, $secure)
         }

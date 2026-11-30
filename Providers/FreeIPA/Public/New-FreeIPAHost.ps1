@@ -39,12 +39,12 @@ function New-FreeIPAHost {
     }
 
     $result = [PSCustomObject]@{
-        TotalHosts         = $rows.Count
-        CreatedHosts       = 0
-        UpdatedHosts       = 0
+        TotalHosts = $rows.Count
+        CreatedHosts = 0
+        UpdatedHosts = 0
         MembershipsApplied = 0
-        Hosts              = @()
-        Errors             = @()
+        Hosts = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -88,7 +88,7 @@ function New-FreeIPAHost {
         try {
             $options = @{
                 description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
-                userclass   = [object[]]@(@($marker.Tag) + @(& $split $row.Class))
+                userclass = [object[]]@(@($marker.Tag) + @(& $split $row.Class))
             }
             if ($row.OperatingSystem) { $options['nsosversion'] = $row.OperatingSystem }
             if ($row.Platform) { $options['nshardwareplatform'] = $row.Platform }
@@ -143,10 +143,10 @@ function New-FreeIPAHost {
         }
         if ($row.ManagedBy) { $managedBy[$fqdn] = $row.ManagedBy }
         $hosts.Add([PSCustomObject]@{
-                Key        = $row.Name
-                Name       = $fqdn
-                Class      = $row.Class
-                IPAddress  = $row.IPAddress
+                Key = $row.Name
+                Name = $fqdn
+                Class = $row.Class
+                IPAddress = $row.IPAddress
                 Hostgroups = @(& $split $row.Hostgroups)
             })
     }

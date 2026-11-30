@@ -48,9 +48,9 @@ function Disconnect-ADEnvironment {
         Write-Verbose 'No Active Directory connection to clear'
         if ($PassThru) {
             return [PSCustomObject]@{
-                PSTypeName   = 'ADEnvironmentDisconnectResult'
+                PSTypeName = 'ADEnvironmentDisconnectResult'
                 Disconnected = $false
-                DNSName      = $null
+                DNSName = $null
             }
         }
         return
@@ -63,9 +63,9 @@ function Disconnect-ADEnvironment {
 
         if ($PassThru) {
             return [PSCustomObject]@{
-                PSTypeName   = 'ADEnvironmentDisconnectResult'
+                PSTypeName = 'ADEnvironmentDisconnectResult'
                 Disconnected = $true
-                DNSName      = $previous.DNSName
+                DNSName = $previous.DNSName
             }
         }
     }

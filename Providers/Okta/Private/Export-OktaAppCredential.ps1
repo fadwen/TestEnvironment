@@ -78,12 +78,12 @@
 
     $record = [ordered]@{
         schemaVersion = 2
-        orgUrl        = $OrgUrl.TrimEnd('/')
-        clientId      = $ClientId
-        appId         = $AppId
-        label         = $Label
-        scopes        = @($Scopes)
-        createdUtc    = [DateTime]::UtcNow.ToString('o')
+        orgUrl = $OrgUrl.TrimEnd('/')
+        clientId = $ClientId
+        appId = $AppId
+        label = $Label
+        scopes = @($Scopes)
+        createdUtc = [DateTime]::UtcNow.ToString('o')
     }
 
     $written = Export-TestCredentialRecord -Path $Path -Record $record `
@@ -92,13 +92,13 @@
         -UseSecretStore:$UseSecretStore -VaultName $VaultName -VaultPassword $VaultPassword -Confirm:$false
 
     return [PSCustomObject]@{
-        Path          = $Path
-        ClientId      = $ClientId
-        AppId         = $AppId
-        Scopes        = @($Scopes)
-        Protection    = $written.Protection
-        VaultName     = $written.VaultName
-        SecretName    = $written.SecretName
+        Path = $Path
+        ClientId = $ClientId
+        AppId = $AppId
+        Scopes = @($Scopes)
+        Protection = $written.Protection
+        VaultName = $written.VaultName
+        SecretName = $written.SecretName
         FileProtected = $true
     }
 }

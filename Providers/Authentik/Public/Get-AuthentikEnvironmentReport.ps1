@@ -172,118 +172,118 @@ function Get-AuthentikEnvironmentReport {
     }
 
     $sections = [ordered]@{
-        Users             = @($users | Sort-Object username | ForEach-Object {
+        Users = @($users | Sort-Object username | ForEach-Object {
                 [PSCustomObject]@{
-                    Username   = $_.username
-                    Name       = $_.name
-                    Type       = $_.type
-                    Active     = [bool]$_.is_active
-                    Groups     = (@($_.groups | ForEach-Object { if ($groupNameByPk.ContainsKey([string]$_)) { $groupNameByPk[[string]$_] } }) -join '; ')
+                    Username = $_.username
+                    Name = $_.name
+                    Type = $_.type
+                    Active = [bool]$_.is_active
+                    Groups = (@($_.groups | ForEach-Object { if ($groupNameByPk.ContainsKey([string]$_)) { $groupNameByPk[[string]$_] } }) -join '; ')
                     Department = (& $attribute $_ 'labDepartment')
-                    Clearance  = (& $attribute $_ 'labClearanceLevel')
+                    Clearance = (& $attribute $_ 'labClearanceLevel')
                     Contractor = [bool](& $attribute $_ 'labIsContractor')
-                    RiskScore  = (& $attribute $_ 'labRiskScore')
+                    RiskScore = (& $attribute $_ 'labRiskScore')
                 }
             })
-        Groups            = @($groups | Sort-Object name | ForEach-Object {
+        Groups = @($groups | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
-                    Name        = $_.name
-                    Parents     = (@($_.parents | ForEach-Object { if ($groupNameByPk.ContainsKey([string]$_)) { $groupNameByPk[[string]$_] } }) -join '; ')
+                    Name = $_.name
+                    Parents = (@($_.parents | ForEach-Object { if ($groupNameByPk.ContainsKey([string]$_)) { $groupNameByPk[[string]$_] } }) -join '; ')
                     MemberCount = $(if ($memberCountByGroup.ContainsKey([string]$_.pk)) { $memberCountByGroup[[string]$_.pk] } else { 0 })
-                    Category    = (& $attribute $_ 'labCategory')
-                    Roles       = (@($_.roles | ForEach-Object { if ($roleNameByPk.ContainsKey([string]$_)) { $roleNameByPk[[string]$_] } }) -join '; ')
+                    Category = (& $attribute $_ 'labCategory')
+                    Roles = (@($_.roles | ForEach-Object { if ($roleNameByPk.ContainsKey([string]$_)) { $roleNameByPk[[string]$_] } }) -join '; ')
                 }
             })
-        Roles             = @($roles | Sort-Object name | ForEach-Object {
+        Roles = @($roles | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
-                    Name   = $_.name
+                    Name = $_.name
                     Groups = (@($groupsByRole[[string]$_.pk]) -join '; ')
                 }
             })
-        Applications      = @($applications | Sort-Object name | ForEach-Object {
+        Applications = @($applications | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
-                    Name         = $_.name
-                    Slug         = $_.slug
+                    Name = $_.name
+                    Slug = $_.slug
                     ProviderType = $(if ($_.provider_obj) { $_.provider_obj.verbose_name } else { 'None' })
-                    LaunchUrl    = $_.meta_launch_url
-                    Hidden       = [bool]$_.meta_hide
-                    GrantedTo    = (@($grantedTo[[string]$_.pbm_uuid]) -join '; ')
+                    LaunchUrl = $_.meta_launch_url
+                    Hidden = [bool]$_.meta_hide
+                    GrantedTo = (@($grantedTo[[string]$_.pbm_uuid]) -join '; ')
                 }
             })
-        Outposts          = @($outposts | Sort-Object name | ForEach-Object {
+        Outposts = @($outposts | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
-                    Name      = $_.name
-                    Type      = $_.type
+                    Name = $_.name
+                    Type = $_.type
                     Providers = (@($_.providers | ForEach-Object { if ($providerNameByPk.ContainsKey([string]$_)) { $providerNameByPk[[string]$_] } else { $_ } }) -join '; ')
-                    Deployed  = [bool]$_.service_connection
+                    Deployed = [bool]$_.service_connection
                 }
             })
-        Certificates      = @($keypairs | Sort-Object name | ForEach-Object {
+        Certificates = @($keypairs | Sort-Object name | ForEach-Object {
                 $expiresAt = & $asOffset $_.cert_expiry
                 [PSCustomObject]@{
-                    Name    = $_.name
+                    Name = $_.name
                     Subject = $_.cert_subject
                     Expires = $(if ($expiresAt) { $expiresAt.UtcDateTime } else { $null })
                 }
             })
-        Flows             = @($flows | Sort-Object slug | ForEach-Object {
+        Flows = @($flows | Sort-Object slug | ForEach-Object {
                 [PSCustomObject]@{
-                    Name        = $_.name
-                    Slug        = $_.slug
+                    Name = $_.name
+                    Slug = $_.slug
                     Designation = $_.designation
-                    Stages      = (@($_.stages | ForEach-Object { if ($stageNameByPk.ContainsKey([string]$_)) { $stageNameByPk[[string]$_] } else { $_ } }) -join ' > ')
+                    Stages = (@($_.stages | ForEach-Object { if ($stageNameByPk.ContainsKey([string]$_)) { $stageNameByPk[[string]$_] } else { $_ } }) -join ' > ')
                 }
             })
-        ScopeMappings     = @($mappings | Sort-Object name | ForEach-Object {
+        ScopeMappings = @($mappings | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
-                    Name        = $_.name
-                    Scope       = $_.scope_name
+                    Name = $_.name
+                    Scope = $_.scope_name
                     Description = $_.description
                 }
             })
-        Entitlements      = @($entitlements | Sort-Object app_slug, name | ForEach-Object {
+        Entitlements = @($entitlements | Sort-Object app_slug, name | ForEach-Object {
                 [PSCustomObject]@{
                     Application = $_.app_slug
-                    Name        = $_.name
-                    GrantedTo   = (@($grantedTo[[string]$_.pbm_uuid]) -join '; ')
+                    Name = $_.name
+                    GrantedTo = (@($grantedTo[[string]$_.pbm_uuid]) -join '; ')
                 }
             })
-        Policies          = @($policies | Sort-Object name | ForEach-Object {
+        Policies = @($policies | Sort-Object name | ForEach-Object {
                 $bindings = @($boundTo[[string]$_.pk])
                 [PSCustomObject]@{
-                    Name    = $_.name
-                    Type    = $_.verbose_name
+                    Name = $_.name
+                    Type = $_.verbose_name
                     BoundTo = (@($bindings | ForEach-Object { $_.Slug }) -join '; ')
                     Enabled = (@($bindings | ForEach-Object { $_.Enabled }) -join '; ')
                 }
             })
         NotificationRules = @($rules | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
-                    Name       = $_.name
-                    Severity   = $_.severity
+                    Name = $_.name
+                    Severity = $_.severity
                     Transports = (@($_.transports | ForEach-Object { if ($transportNameByPk.ContainsKey([string]$_)) { $transportNameByPk[[string]$_] } else { $_ } }) -join '; ')
-                    Triggers   = $(
+                    Triggers = $(
                         $ruleName = $_.name
                         (@($policies | Where-Object { @($boundTo[[string]$_.pk] | Where-Object { $_.Slug -eq $ruleName }).Count -gt 0 } | ForEach-Object { $_.name }) -join '; ')
                     )
                 }
             })
-        Tokens            = @($tokens | Sort-Object identifier | ForEach-Object {
+        Tokens = @($tokens | Sort-Object identifier | ForEach-Object {
                 $expiresAt = $null
                 if ($_.expiring) { $expiresAt = & $asOffset $_.expires }
                 [PSCustomObject]@{
                     Identifier = $_.identifier
-                    User       = $(if ($_.user_obj) { $_.user_obj.username } else { $_.user })
-                    Intent     = $_.intent
-                    Expires    = $(if ($expiresAt) { $expiresAt.UtcDateTime } else { $null })
-                    Expired    = ($null -ne $expiresAt -and $expiresAt -lt [DateTimeOffset]::UtcNow)
+                    User = $(if ($_.user_obj) { $_.user_obj.username } else { $_.user })
+                    Intent = $_.intent
+                    Expires = $(if ($expiresAt) { $expiresAt.UtcDateTime } else { $null })
+                    Expired = ($null -ne $expiresAt -and $expiresAt -lt [DateTimeOffset]::UtcNow)
                 }
             })
-        Invitations       = @($invitations | Sort-Object name | ForEach-Object {
+        Invitations = @($invitations | Sort-Object name | ForEach-Object {
                 $expiresAt = & $asOffset $_.expires
                 [PSCustomObject]@{
-                    Name      = $_.name
-                    Expires   = $(if ($expiresAt) { $expiresAt.UtcDateTime } else { $null })
+                    Name = $_.name
+                    Expires = $(if ($expiresAt) { $expiresAt.UtcDateTime } else { $null })
                     SingleUse = [bool]$_.single_use
                 }
             })

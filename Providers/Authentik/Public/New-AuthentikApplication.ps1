@@ -31,12 +31,12 @@ function New-AuthentikApplication {
     }
 
     $result = [PSCustomObject]@{
-        TotalApplications   = $rows.Count
+        TotalApplications = $rows.Count
         CreatedApplications = 0
         UpdatedApplications = 0
-        ProvidersCreated    = 0
-        Applications        = @()
-        Errors              = @()
+        ProvidersCreated = 0
+        Applications = @()
+        Errors = @()
     }
 
     # The seed URLs are written against a placeholder domain, substituted with the
@@ -100,12 +100,12 @@ function New-AuthentikApplication {
                             $redirect = & $substitute $row.RedirectUri
                             $mode = if ($redirect -match '[\*\[\]\(\)\$\^]') { 'regex' } else { 'strict' }
                             $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/oauth2/' -Connection $connection -Body @{
-                                name               = $providerName
+                                name = $providerName
                                 authorization_flow = $authorization
-                                invalidation_flow  = $invalidation
-                                client_type        = $row.ClientType
-                                redirect_uris      = @(@{ matching_mode = $mode; url = $redirect })
-                                property_mappings  = [object[]]@(Get-AuthentikManagedMapping -Kind Scope -Managed $openId -Connection $connection)
+                                invalidation_flow = $invalidation
+                                client_type = $row.ClientType
+                                redirect_uris = @(@{ matching_mode = $mode; url = $redirect })
+                                property_mappings = [object[]]@(Get-AuthentikManagedMapping -Kind Scope -Managed $openId -Connection $connection)
                             }
                         }
                         'Proxy' {
@@ -114,13 +114,13 @@ function New-AuthentikApplication {
                             # auth is disabled'. It is the backend the proxy fronts, and stays
                             # as written because it is never a user-facing address.
                             $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/proxy/' -Connection $connection -Body @{
-                                name               = $providerName
+                                name = $providerName
                                 authorization_flow = $authorization
-                                invalidation_flow  = $invalidation
-                                external_host      = (& $substitute $row.ExternalHost)
-                                internal_host      = $row.InternalHost
-                                mode               = 'proxy'
-                                property_mappings  = [object[]]@(Get-AuthentikManagedMapping -Kind Scope -Managed ($openId + 'goauthentik.io/providers/proxy/scope-proxy') -Connection $connection)
+                                invalidation_flow = $invalidation
+                                external_host = (& $substitute $row.ExternalHost)
+                                internal_host = $row.InternalHost
+                                mode = 'proxy'
+                                property_mappings = [object[]]@(Get-AuthentikManagedMapping -Kind Scope -Managed ($openId + 'goauthentik.io/providers/proxy/scope-proxy') -Connection $connection)
                             }
                         }
                         'SAML' {
@@ -128,20 +128,20 @@ function New-AuthentikApplication {
                             # instance's would sign lab assertions with a real key and leave
                             # teardown nothing it could remove.
                             $body = @{
-                                name               = $providerName
+                                name = $providerName
                                 authorization_flow = $authorization
-                                invalidation_flow  = $invalidation
-                                signing_kp         = (Get-AuthentikSigningKeypair -Connection $connection)
-                                property_mappings  = [object[]]@(Get-AuthentikManagedMapping -Kind Saml -Managed $samlDefaults -Connection $connection)
+                                invalidation_flow = $invalidation
+                                signing_kp = (Get-AuthentikSigningKeypair -Connection $connection)
+                                property_mappings = [object[]]@(Get-AuthentikManagedMapping -Kind Saml -Managed $samlDefaults -Connection $connection)
                             }
                             foreach ($key in $settings.Keys) { $body[$key] = $settings[$key] }
                             $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/saml/' -Connection $connection -Body $body
                         }
                         'LDAP' {
                             $body = @{
-                                name               = $providerName
+                                name = $providerName
                                 authorization_flow = $authorization
-                                invalidation_flow  = $invalidation
+                                invalidation_flow = $invalidation
                             }
                             foreach ($key in $settings.Keys) { $body[$key] = $settings[$key] }
                             $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/ldap/' -Connection $connection -Body $body
@@ -150,10 +150,10 @@ function New-AuthentikApplication {
                             # The shared secret is generated here and never written anywhere:
                             # a secret in a CSV is a secret in a repository.
                             $body = @{
-                                name               = $providerName
+                                name = $providerName
                                 authorization_flow = $authorization
-                                invalidation_flow  = $invalidation
-                                shared_secret      = (New-TestPassword)
+                                invalidation_flow = $invalidation
+                                shared_secret = (New-TestPassword)
                             }
                             foreach ($key in $settings.Keys) {
                                 $body[$key] = if ($key -eq 'client_networks' -and $settings[$key] -is [array]) { $settings[$key] -join ',' } else { $settings[$key] }
@@ -169,13 +169,13 @@ function New-AuthentikApplication {
             }
 
             $body = @{
-                name               = $name
-                slug               = $slug
-                provider           = $providerPk
-                meta_launch_url    = (& $substitute $row.LaunchUrl)
-                meta_description   = '{0} {1}' -f $row.Description, $marker.Marker
-                group              = $row.Group
-                meta_hide          = ($row.Hidden -eq 'TRUE')
+                name = $name
+                slug = $slug
+                provider = $providerPk
+                meta_launch_url = (& $substitute $row.LaunchUrl)
+                meta_description = '{0} {1}' -f $row.Description, $marker.Marker
+                group = $row.Group
+                meta_hide = ($row.Hidden -eq 'TRUE')
                 policy_engine_mode = 'any'
             }
             if (-not $body.meta_launch_url) { $body.Remove('meta_launch_url') }
@@ -192,14 +192,14 @@ function New-AuthentikApplication {
             }
 
             $applications.Add([PSCustomObject]@{
-                    Id           = [string]$application.pk
-                    PbmUuid      = [string]$application.pbm_uuid
-                    Key          = $row.Name
-                    Name         = $name
-                    Slug         = $slug
+                    Id = [string]$application.pk
+                    PbmUuid = [string]$application.pbm_uuid
+                    Key = $row.Name
+                    Name = $name
+                    Slug = $slug
                     ProviderType = $providerType
-                    ProviderId   = $providerPk
-                    Hidden       = ($row.Hidden -eq 'TRUE')
+                    ProviderId = $providerPk
+                    Hidden = ($row.Hidden -eq 'TRUE')
                 })
         } catch {
             $message = "Failed to create application '$name': $($_.Exception.Message)"

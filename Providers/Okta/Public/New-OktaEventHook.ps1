@@ -25,11 +25,11 @@
     }
 
     $result = [PSCustomObject]@{
-        TotalHooks    = $rows.Count
-        CreatedHooks  = 0
+        TotalHooks = $rows.Count
+        CreatedHooks = 0
         ExistingHooks = 0
-        Hooks         = @()
-        Errors        = @()
+        Hooks = @()
+        Errors = @()
     }
 
     $existingHooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' `
@@ -52,12 +52,12 @@
                 $events = @($row.Events -split ';' | Where-Object { $_ })
 
                 $hook = Invoke-OktaRequest -Method POST -Path '/api/v1/eventHooks' -Body @{
-                    name    = $name
-                    events  = @{ type = 'EVENT_TYPE'; items = $events }
+                    name = $name
+                    events = @{ type = 'EVENT_TYPE'; items = $events }
                     channel = @{
-                        type    = 'HTTP'
+                        type = 'HTTP'
                         version = '1.0.0'
-                        config  = @{ uri = $row.Uri }
+                        config = @{ uri = $row.Uri }
                     }
                 }
                 $result.CreatedHooks++
@@ -65,10 +65,10 @@
             }
 
             $hooks.Add([PSCustomObject]@{
-                Id     = $hook.id
-                Key    = $row.Name
-                Name   = $name
-                Uri    = $row.Uri
+                Id = $hook.id
+                Key = $row.Name
+                Name = $name
+                Uri = $row.Uri
                 Status = $hook.status
                 Events = @($row.Events -split ';' | Where-Object { $_ })
             })

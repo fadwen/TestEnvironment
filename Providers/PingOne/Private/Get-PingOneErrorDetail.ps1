@@ -91,11 +91,11 @@ function Get-PingOneErrorDetail {
     if ($correlationId) { $summary = '{0} (correlation id {1})' -f $summary, $correlationId }
 
     return [PSCustomObject]@{
-        Status        = $status
-        Code          = $code
-        Message       = $message
-        Target        = $target
+        Status = $status
+        Code = $code
+        Message = $message
+        Target = $target
         CorrelationId = $correlationId
-        Summary       = $summary
+        Summary = $summary
     }
 }

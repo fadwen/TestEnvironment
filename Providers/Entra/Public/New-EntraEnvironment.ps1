@@ -199,12 +199,12 @@
             Write-Verbose "Skipping step $($step.Name): $reason"
             $outcomes.Add([PSCustomObject]@{
                     PSTypeName = 'EntraEnvironmentStep'
-                    Step       = $step.Name
-                    Status     = 'Skipped'
-                    Count      = 0
-                    Items      = @()
-                    Error      = $null
-                    Reason     = $reason
+                    Step = $step.Name
+                    Status = 'Skipped'
+                    Count = 0
+                    Items = @()
+                    Error = $null
+                    Reason = $reason
                 })
             continue
         }
@@ -216,12 +216,12 @@
             $items = @(& $step.Action)
             $outcomes.Add([PSCustomObject]@{
                     PSTypeName = 'EntraEnvironmentStep'
-                    Step       = $step.Name
-                    Status     = 'Completed'
-                    Count      = $items.Count
-                    Items      = $items
-                    Error      = $null
-                    Reason     = $null
+                    Step = $step.Name
+                    Status = 'Completed'
+                    Count = $items.Count
+                    Items = $items
+                    Error = $null
+                    Reason = $null
                 })
             Write-Verbose "Step $($step.Name) produced $($items.Count) object(s)"
         } catch {
@@ -230,12 +230,12 @@
             Write-Warning "Step '$($step.Name)' failed: $($_.Exception.Message)"
             $outcomes.Add([PSCustomObject]@{
                     PSTypeName = 'EntraEnvironmentStep'
-                    Step       = $step.Name
-                    Status     = 'Failed'
-                    Count      = 0
-                    Items      = @()
-                    Error      = $_.Exception.Message
-                    Reason     = $null
+                    Step = $step.Name
+                    Status = 'Failed'
+                    Count = 0
+                    Items = @()
+                    Error = $_.Exception.Message
+                    Reason = $null
                 })
         }
     }
@@ -250,11 +250,11 @@
 
     $result = [PSCustomObject]@{
         PSTypeName = 'EntraEnvironmentResult'
-        TenantId   = $connection.TenantId
+        TenantId = $connection.TenantId
         TenantName = $connection.TenantName
-        Prefix     = $marker.Prefix
-        UpnSuffix  = $marker.UpnSuffix
-        Steps      = $outcomes.ToArray()
+        Prefix = $marker.Prefix
+        UpnSuffix = $marker.UpnSuffix
+        Steps = $outcomes.ToArray()
         TotalCount = ($outcomes | Measure-Object -Property Count -Sum).Sum
     }
 

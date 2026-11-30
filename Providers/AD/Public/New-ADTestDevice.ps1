@@ -70,7 +70,7 @@
             $deviceBatches = @()
             for ($i = 0; $i -lt $totalDevices; $i += $BatchSize) {
                 $batchEnd = [Math]::Min($i + $BatchSize - 1, $totalDevices - 1)
-                $deviceBatches += ,@($devices[$i..$batchEnd])
+                $deviceBatches += , @($devices[$i..$batchEnd])
             }
 
             Write-Verbose "Created $($deviceBatches.Count) batches for processing"
@@ -264,7 +264,7 @@
                                             "'$escapedAssignedUser'") -SearchBase "OU=$RootName,$($Domain.DomainDN)" -ErrorAction SilentlyContinue
                                         if ($assignedUser) {
                                             $setADComputerArgs1 = @{
-                                                Identity  = $device.DeviceName
+                                                Identity = $device.DeviceName
                                                 ManagedBy = $assignedUser.DistinguishedName
                                             }
                                             Set-ADComputer @setADComputerArgs1
@@ -445,8 +445,8 @@
                                 # Apply additional attributes if any
                                 if ($additionalAttributes.Count -gt 0) {
                                     $setADComputerArgs2 = @{
-                                        Identity    = $device.DeviceName
-                                        Replace     = $additionalAttributes
+                                        Identity = $device.DeviceName
+                                        Replace = $additionalAttributes
                                         ErrorAction = 'SilentlyContinue'
                                     }
                                     Set-ADComputer @setADComputerArgs2
@@ -460,8 +460,8 @@
                                             "'$escapedAssignedUser'") -SearchBase "OU=$($script:ADTestRootName),$($domain.DomainDN)" -ErrorAction SilentlyContinue
                                         if ($assignedUser) {
                                             $setADComputerArgs3 = @{
-                                                Identity    = $device.DeviceName
-                                                ManagedBy   = $assignedUser.DistinguishedName
+                                                Identity = $device.DeviceName
+                                                ManagedBy = $assignedUser.DistinguishedName
                                                 ErrorAction = 'SilentlyContinue'
                                             }
                                             Set-ADComputer @setADComputerArgs3

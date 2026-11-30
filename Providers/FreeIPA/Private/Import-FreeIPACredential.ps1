@@ -47,14 +47,14 @@ function Import-FreeIPACredential {
         -VaultPassword $VaultPassword
 
     return [PSCustomObject]@{
-        BaseUrl       = [string]$read.Record.baseUrl
-        Username      = [string]$read.Record.username
-        Password      = $read.Secret
+        BaseUrl = [string]$read.Record.baseUrl
+        Username = [string]$read.Record.username
+        Password = $read.Secret
         CaCertificate = $(if ($read.Record.PSObject.Properties['caCertificate']) { [string]$read.Record.caCertificate } else { $null })
-        Protection    = $read.Protection
-        VaultName     = $read.VaultName
-        SecretName    = $read.SecretName
-        CreatedUtc    = $read.CreatedUtc
-        Path          = $Path
+        Protection = $read.Protection
+        VaultName = $read.VaultName
+        SecretName = $read.SecretName
+        CreatedUtc = $read.CreatedUtc
+        Path = $Path
     }
 }

@@ -57,17 +57,17 @@ function New-FreeIPAUser {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Username } }, Username)
 
     $result = [PSCustomObject]@{
-        TotalUsers         = $rows.Count
-        CreatedUsers       = 0
-        UpdatedUsers       = 0
-        StagedUsers        = 0
-        PreservedUsers     = 0
-        DisabledUsers      = 0
-        PasswordsSet       = 0
+        TotalUsers = $rows.Count
+        CreatedUsers = 0
+        UpdatedUsers = 0
+        StagedUsers = 0
+        PreservedUsers = 0
+        DisabledUsers = 0
+        PasswordsSet = 0
         MembershipsApplied = 0
-        ManagersApplied    = 0
-        Users              = @()
-        Errors             = @()
+        ManagersApplied = 0
+        Users = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
@@ -104,12 +104,12 @@ function New-FreeIPAUser {
 
         try {
             $options = @{
-                givenname   = $row.GivenName
-                sn          = $row.Surname
-                cn          = $row.DisplayName
+                givenname = $row.GivenName
+                sn = $row.Surname
+                cn = $row.DisplayName
                 displayname = $row.DisplayName
-                userclass   = [object[]]@(@($marker.Tag) + @(& $split $row.Class))
-                loginshell  = $row.LoginShell
+                userclass = [object[]]@(@($marker.Tag) + @(& $split $row.Class))
+                loginshell = $row.LoginShell
             }
             if ($row.Title) { $options['title'] = $row.Title }
             if ($row.OrgUnit) { $options['ou'] = $row.OrgUnit }
@@ -253,12 +253,12 @@ function New-FreeIPAUser {
             }
         }
         $users.Add([PSCustomObject]@{
-                Username  = $plan.Login
-                Name      = $row.DisplayName
+                Username = $plan.Login
+                Name = $row.DisplayName
                 Lifecycle = $row.Lifecycle
-                Class     = $row.Class
-                Groups    = @(& $split $row.Groups)
-                Preserve  = $plan.Preserve
+                Class = $row.Class
+                Groups = @(& $split $row.Groups)
+                Preserve = $plan.Preserve
             })
     }
     # Membership, one call per group. The users to be preserved are members here, so that

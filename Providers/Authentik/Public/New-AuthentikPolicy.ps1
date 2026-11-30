@@ -34,27 +34,27 @@ function New-AuthentikPolicy {
     # listing and deleting. The model name is what the shared listing reports, so an existing
     # policy can be updated at the endpoint its type owns.
     $typePath = @{
-        Expression   = 'expression'
-        Password     = 'password'
-        Reputation   = 'reputation'
-        GeoIP        = 'geoip'
+        Expression = 'expression'
+        Password = 'password'
+        Reputation = 'reputation'
+        GeoIP = 'geoip'
         EventMatcher = 'event_matcher'
     }
     $typeByModel = @{
-        'authentik_policies_expression.expressionpolicy'     = 'Expression'
-        'authentik_policies_password.passwordpolicy'         = 'Password'
-        'authentik_policies_reputation.reputationpolicy'     = 'Reputation'
-        'authentik_policies_geoip.geoippolicy'               = 'GeoIP'
+        'authentik_policies_expression.expressionpolicy' = 'Expression'
+        'authentik_policies_password.passwordpolicy' = 'Password'
+        'authentik_policies_reputation.reputationpolicy' = 'Reputation'
+        'authentik_policies_geoip.geoippolicy' = 'GeoIP'
         'authentik_policies_event_matcher.eventmatcherpolicy' = 'EventMatcher'
     }
 
     $result = [PSCustomObject]@{
-        TotalPolicies   = $rows.Count
+        TotalPolicies = $rows.Count
         CreatedPolicies = 0
         UpdatedPolicies = 0
         BindingsCreated = 0
-        Policies        = @()
-        Errors          = @()
+        Policies = @()
+        Errors = @()
     }
 
     $existingByName = @{}
@@ -122,11 +122,11 @@ function New-AuthentikPolicy {
                             -Query @{ policy = [string]$policy.pk; target = $target } -Connection $connection -Paginate)
                     if ($existingBindings.Count -eq 0) {
                         $null = Invoke-AuthentikRequest -Method POST -Path '/policies/bindings/' -Connection $connection -Body @{
-                            policy  = [string]$policy.pk
-                            target  = $target
-                            order   = [int]$row.Order
+                            policy = [string]$policy.pk
+                            target = $target
+                            order = [int]$row.Order
                             enabled = ($row.Enabled -eq 'TRUE')
-                            negate  = ($row.Negate -eq 'TRUE')
+                            negate = ($row.Negate -eq 'TRUE')
                         }
                         $result.BindingsCreated++
                     }
@@ -136,13 +136,13 @@ function New-AuthentikPolicy {
             }
 
             $policies.Add([PSCustomObject]@{
-                    Id      = [string]$policy.pk
-                    Key     = $row.Name
-                    Name    = $name
-                    Type    = $type
-                    Target  = $boundTo
-                    Bound   = $bound
-                    Order   = $(if ($row.Order -match '^\d+$') { [int]$row.Order } else { $null })
+                    Id = [string]$policy.pk
+                    Key = $row.Name
+                    Name = $name
+                    Type = $type
+                    Target = $boundTo
+                    Bound = $bound
+                    Order = $(if ($row.Order -match '^\d+$') { [int]$row.Order } else { $null })
                     Enabled = ($row.Enabled -eq 'TRUE')
                 })
         } catch {

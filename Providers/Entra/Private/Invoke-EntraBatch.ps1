@@ -138,9 +138,9 @@
                     $byId[$id] = $chunk[$i]
 
                     $entry = [ordered]@{
-                        id     = $id
+                        id = $id
                         method = $chunk[$i].Method
-                        url    = $chunk[$i].Url
+                        url = $chunk[$i].Url
                     }
                     # Headers are per inner request, not per batch. A $count segment needs its
                     # own ConsistencyLevel, and a body needs its own Content-Type - the outer
@@ -211,11 +211,11 @@
 
                 $results.Add([PSCustomObject]@{
                         PSTypeName = 'EntraBatchResult'
-                        Reference  = $original.Reference
-                        Success    = $succeeded
-                        Status     = $status
-                        Body       = $item.body
-                        Error      = $errorText
+                        Reference = $original.Reference
+                        Success = $succeeded
+                        Status = $status
+                        Body = $item.body
+                        Error = $errorText
                     })
 
                 $completed++
@@ -242,11 +242,11 @@
     foreach ($item in $pending) {
         $results.Add([PSCustomObject]@{
                 PSTypeName = 'EntraBatchResult'
-                Reference  = $item.Reference
-                Success    = $false
-                Status     = 0
-                Body       = $null
-                Error      = "Still failing after $MaxRetry retry pass(es)"
+                Reference = $item.Reference
+                Success = $false
+                Status = 0
+                Body = $null
+                Error = "Still failing after $MaxRetry retry pass(es)"
             })
     }
 

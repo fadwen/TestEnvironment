@@ -27,12 +27,12 @@ function New-FreeIPANetgroup {
     }
 
     $result = [PSCustomObject]@{
-        TotalNetgroups     = $rows.Count
-        CreatedNetgroups   = 0
-        UpdatedNetgroups   = 0
+        TotalNetgroups = $rows.Count
+        CreatedNetgroups = 0
+        UpdatedNetgroups = 0
         MembershipsApplied = 0
-        Netgroups          = @()
-        Errors             = @()
+        Netgroups = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -75,11 +75,11 @@ function New-FreeIPANetgroup {
         if (-not $created.ContainsKey($row.Name)) { continue }
         $name = $created[$row.Name]
         $members = @{
-            user      = @(& $split $row.Users)
-            group     = @(& $resolve $row.Groups 'Name')
-            host      = @(& $resolve $row.Hosts 'Host')
+            user = @(& $split $row.Users)
+            group = @(& $resolve $row.Groups 'Name')
+            host = @(& $resolve $row.Hosts 'Host')
             hostgroup = @(& $resolve $row.Hostgroups 'Name')
-            netgroup  = @(& $resolve $row.Netgroups 'Name')
+            netgroup = @(& $resolve $row.Netgroups 'Name')
         }
         $total = @($members.Values | ForEach-Object { @($_).Count } | Measure-Object -Sum).Sum
         if ($total -eq 0) { continue }

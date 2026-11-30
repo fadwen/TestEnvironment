@@ -77,10 +77,10 @@
     $requests = foreach ($id in $ids) {
         [PSCustomObject]@{
             Reference = $id
-            Method    = 'POST'
+            Method = 'POST'
             # The $ref form, so the object is referenced rather than created inside the unit.
-            Url       = "/directory/administrativeUnits/$UnitId/members/`$ref"
-            Body      = @{ '@odata.id' = "$($Connection.GraphBaseUri)/v1.0/directoryObjects/$id" }
+            Url = "/directory/administrativeUnits/$UnitId/members/`$ref"
+            Body = @{ '@odata.id' = "$($Connection.GraphBaseUri)/v1.0/directoryObjects/$id" }
         }
     }
 

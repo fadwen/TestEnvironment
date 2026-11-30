@@ -188,20 +188,20 @@ foreach ($adUser in $adUsers) {
     $hash = Get-StableHash $key
 
     $bulkUsers.Add([ordered]@{
-            Key                = $key
-            GivenName          = $adUser.GivenName
-            Surname            = $adUser.Surname
-            DisplayName        = $adUser.Name
-            Department         = $adUser.Department
-            JobTitle           = $adUser.Title
-            UsageLocation      = $locations[$hash % $locations.Count]
-            AccountEnabled     = $(if ($adUser.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
-            Manager            = ''   # resolved in a second pass, once every key exists
-            EmployeeId         = $adUser.EmployeeID
-            EmployeeType       = $(if ($adUser.EmployeeType) { $adUser.EmployeeType } else { 'Employee' })
+            Key = $key
+            GivenName = $adUser.GivenName
+            Surname = $adUser.Surname
+            DisplayName = $adUser.Name
+            Department = $adUser.Department
+            JobTitle = $adUser.Title
+            UsageLocation = $locations[$hash % $locations.Count]
+            AccountEnabled = $(if ($adUser.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
+            Manager = ''   # resolved in a second pass, once every key exists
+            EmployeeId = $adUser.EmployeeID
+            EmployeeType = $(if ($adUser.EmployeeType) { $adUser.EmployeeType } else { 'Employee' })
             MailDiffersFromUpn = 'FALSE'
-            Tier               = 'Bulk'
-            Purpose            = "Bulk directory volume, mapped from ADTestEnvironment ($($adUser.Department))"
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume, mapped from ADTestEnvironment ($($adUser.Department))"
         })
 }
 
@@ -268,16 +268,16 @@ foreach ($adGroup in $adGroups) {
     }
 
     $bulkGroups.Add([ordered]@{
-            Key                = $key
-            DisplayName        = $adGroup.GroupName
-            GroupKind          = 'Security'
-            MembershipType     = 'Assigned'
-            MembershipRule     = ''
-            Members            = ($members -join ';')
-            MemberGroups       = ''   # resolved below, once every key exists
+            Key = $key
+            DisplayName = $adGroup.GroupName
+            GroupKind = 'Security'
+            MembershipType = 'Assigned'
+            MembershipRule = ''
+            Members = ($members -join ';')
+            MemberGroups = ''   # resolved below, once every key exists
             IsAssignableToRole = 'FALSE'
-            Tier               = 'Bulk'
-            Purpose            = "Bulk directory volume, mapped from ADTestEnvironment ($($adGroup.Category))"
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume, mapped from ADTestEnvironment ($($adGroup.Category))"
         })
 }
 
@@ -341,16 +341,16 @@ foreach ($adDevice in $adDevices) {
     }
 
     $bulkDevices.Add([ordered]@{
-            Key                    = $key
-            DisplayName            = $adDevice.DeviceName
-            OperatingSystem        = $osProfile.Os
+            Key = $key
+            DisplayName = $adDevice.DeviceName
+            OperatingSystem = $osProfile.Os
             OperatingSystemVersion = $osProfile.Version
-            IsCompliant            = $(if ($isCompliant) { 'TRUE' } else { 'FALSE' })
-            IsManaged              = $(if ($isManaged) { 'TRUE' } else { 'FALSE' })
-            AccountEnabled         = $(if ($adDevice.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
-            RegisteredOwner        = $owner
-            Tier                   = 'Bulk'
-            Purpose                = "Bulk device volume, mapped from ADTestEnvironment ($($adDevice.DeviceType))"
+            IsCompliant = $(if ($isCompliant) { 'TRUE' } else { 'FALSE' })
+            IsManaged = $(if ($isManaged) { 'TRUE' } else { 'FALSE' })
+            AccountEnabled = $(if ($adDevice.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
+            RegisteredOwner = $owner
+            Tier = 'Bulk'
+            Purpose = "Bulk device volume, mapped from ADTestEnvironment ($($adDevice.DeviceType))"
         })
 }
 

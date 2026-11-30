@@ -121,15 +121,15 @@
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Conditional Access policy '$displayName' already exists; reusing it"
             $created.Add([PSCustomObject]@{
-                    PSTypeName    = 'EntraConditionalAccessPolicy'
-                    Key           = $definition.Key
-                    Id            = $existingByName[$displayName].id
-                    DisplayName   = $displayName
-                    State         = $existingByName[$displayName].state
+                    PSTypeName = 'EntraConditionalAccessPolicy'
+                    Key = $definition.Key
+                    Id = $existingByName[$displayName].id
+                    DisplayName = $displayName
+                    State = $existingByName[$displayName].state
                     IncludeGroups = @($definition.IncludeGroups -split ';' | Where-Object { $_ })
                     GrantControls = @($definition.GrantControls -split ';' | Where-Object { $_ })
-                    Operator      = $definition.GrantOperator
-                    Purpose       = $definition.Purpose
+                    Operator = $definition.GrantOperator
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -186,7 +186,7 @@
             users = @{
                 includeGroups = $includeGroupIds
                 excludeGroups = $excludeGroupIds
-                excludeUsers  = $excludeUserIds
+                excludeUsers = $excludeUserIds
             }
             applications = @{
                 includeApplications = @($includeApplicationIds | Where-Object { $_ })
@@ -251,15 +251,15 @@
 
         $body = @{
             displayName = $displayName
-            state       = $requestedState
-            conditions  = $conditions
+            state = $requestedState
+            conditions = $conditions
         }
 
         $controls = @($definition.GrantControls -split ';' | Where-Object { $_ })
         if ($controls) {
             $builtIn = @($controls | Where-Object { $_ -ne 'authenticationStrength' })
             $grant = @{
-                operator        = $definition.GrantOperator
+                operator = $definition.GrantOperator
                 builtInControls = $builtIn
             }
 
@@ -297,8 +297,8 @@
                     'signInFrequency' {
                         $session.signInFrequency = @{
                             isEnabled = $true
-                            type      = $parts[2]
-                            value     = [int]$parts[1]
+                            type = $parts[2]
+                            value = [int]$parts[1]
                         }
                     }
                     'persistentBrowser' {
@@ -329,15 +329,15 @@
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName    = 'EntraConditionalAccessPolicy'
-                Key           = $definition.Key
-                Id            = $policy.id
-                DisplayName   = $displayName
-                State         = $policy.state
+                PSTypeName = 'EntraConditionalAccessPolicy'
+                Key = $definition.Key
+                Id = $policy.id
+                DisplayName = $displayName
+                State = $policy.state
                 IncludeGroups = @($definition.IncludeGroups -split ';' | Where-Object { $_ })
                 GrantControls = $controls
-                Operator      = $definition.GrantOperator
-                Purpose       = $definition.Purpose
+                Operator = $definition.GrantOperator
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created report-only policy '$displayName' ($($policy.id))"

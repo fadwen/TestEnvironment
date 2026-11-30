@@ -31,10 +31,10 @@ function New-FreeIPAIdentityProvider {
         TotalProviders = $rows.Count
         CreatedProxies = 0
         UpdatedProxies = 0
-        CreatedIdps    = 0
-        UpdatedIdps    = 0
-        Providers      = @()
-        Errors         = @()
+        CreatedIdps = 0
+        UpdatedIdps = 0
+        Providers = @()
+        Errors = @()
     }
 
     # {prefix} and {zone} in a server or client name become the session's prefix and the
@@ -56,7 +56,7 @@ function New-FreeIPAIdentityProvider {
             switch ($row.Kind) {
                 'Radius' {
                     $options = @{
-                        description          = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
+                        description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
                         ipatokenradiusserver = (& $substitute $row.Server)
                     }
                     if ($row.Timeout -match '^\d+$') { $options['ipatokenradiustimeout'] = [int]$row.Timeout }

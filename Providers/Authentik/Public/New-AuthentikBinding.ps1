@@ -28,11 +28,11 @@ function New-AuthentikBinding {
     }
 
     $result = [PSCustomObject]@{
-        TotalBindings    = $rows.Count
-        CreatedBindings  = 0
+        TotalBindings = $rows.Count
+        CreatedBindings = 0
         ExistingBindings = 0
-        Bindings         = @()
-        Errors           = @()
+        Bindings = @()
+        Errors = @()
     }
 
     # Every target and subject the CSV can name, resolved once. Each map is keyed the way the
@@ -103,10 +103,10 @@ function New-AuthentikBinding {
                 Write-Verbose "Binding $label already exists"
             } else {
                 $body = @{
-                    target  = $targetUuid
-                    order   = [int]$row.Order
+                    target = $targetUuid
+                    order = [int]$row.Order
                     enabled = ($row.Enabled -eq 'TRUE')
-                    negate  = ($row.Negate -eq 'TRUE')
+                    negate = ($row.Negate -eq 'TRUE')
                 }
                 foreach ($k in $subject.Keys) { $body[$k] = $subject[$k] }
                 $binding = Invoke-AuthentikRequest -Method POST -Path '/policies/bindings/' -Body $body -Connection $connection
@@ -115,10 +115,10 @@ function New-AuthentikBinding {
             }
 
             $bindings.Add([PSCustomObject]@{
-                    Id      = [string]$binding.pk
-                    Target  = $row.Target
+                    Id = [string]$binding.pk
+                    Target = $row.Target
                     Subject = $row.Subject
-                    Order   = [int]$row.Order
+                    Order = [int]$row.Order
                     Enabled = ($row.Enabled -eq 'TRUE')
                 })
         } catch {

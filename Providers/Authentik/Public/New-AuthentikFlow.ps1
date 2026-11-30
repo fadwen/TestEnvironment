@@ -36,20 +36,20 @@ function New-AuthentikFlow {
     # Each stage type has its own endpoint for create and update and one shared endpoint for
     # listing and deleting, the same shape as the policies.
     $stagePath = @{
-        Identification        = 'identification'
-        Password              = 'password'
-        UserLogin             = 'user_login'
-        Consent               = 'consent'
+        Identification = 'identification'
+        Password = 'password'
+        UserLogin = 'user_login'
+        Consent = 'consent'
         AuthenticatorValidate = 'authenticator/validate'
-        Deny                  = 'deny'
+        Deny = 'deny'
     }
     $stageTypeByModel = @{
-        'authentik_stages_identification.identificationstage'          = 'Identification'
-        'authentik_stages_password.passwordstage'                      = 'Password'
-        'authentik_stages_user_login.userloginstage'                   = 'UserLogin'
-        'authentik_stages_consent.consentstage'                        = 'Consent'
+        'authentik_stages_identification.identificationstage' = 'Identification'
+        'authentik_stages_password.passwordstage' = 'Password'
+        'authentik_stages_user_login.userloginstage' = 'UserLogin'
+        'authentik_stages_consent.consentstage' = 'Consent'
         'authentik_stages_authenticator_validate.authenticatorvalidatestage' = 'AuthenticatorValidate'
-        'authentik_stages_deny.denystage'                              = 'Deny'
+        'authentik_stages_deny.denystage' = 'Deny'
     }
     # The flow field a provider holds for each designation, and the endpoint each provider
     # type is edited at.
@@ -62,22 +62,22 @@ function New-AuthentikFlow {
     $providerFieldsToResend = @{ proxy = @('external_host', 'internal_host', 'mode', 'internal_host_ssl_validation') }
     $providerPathByComponent = @{
         'ak-provider-oauth2-form' = 'oauth2'
-        'ak-provider-proxy-form'  = 'proxy'
-        'ak-provider-saml-form'   = 'saml'
-        'ak-provider-ldap-form'   = 'ldap'
+        'ak-provider-proxy-form' = 'proxy'
+        'ak-provider-saml-form' = 'saml'
+        'ak-provider-ldap-form' = 'ldap'
         'ak-provider-radius-form' = 'radius'
     }
 
     $result = [PSCustomObject]@{
-        TotalFlows       = $flowRows.Count
-        CreatedFlows     = 0
-        UpdatedFlows     = 0
-        StagesCreated    = 0
-        StagesUpdated    = 0
-        BindingsCreated  = 0
+        TotalFlows = $flowRows.Count
+        CreatedFlows = 0
+        UpdatedFlows = 0
+        StagesCreated = 0
+        StagesUpdated = 0
+        BindingsCreated = 0
         ProvidersUpdated = 0
-        Flows            = @()
-        Errors           = @()
+        Flows = @()
+        Errors = @()
     }
 
     $existingStageByName = @{}
@@ -153,13 +153,13 @@ function New-AuthentikFlow {
 
         try {
             $body = @{
-                name               = $name
-                slug               = $slug
-                title              = $row.Title
-                designation        = $row.Designation
-                layout             = $(if ($row.Layout) { $row.Layout } else { 'stacked' })
+                name = $name
+                slug = $slug
+                title = $row.Title
+                designation = $row.Designation
+                layout = $(if ($row.Layout) { $row.Layout } else { 'stacked' })
                 policy_engine_mode = 'any'
-                denied_action      = 'message_continue'
+                denied_action = 'message_continue'
             }
 
             $flow = $null
@@ -195,8 +195,8 @@ function New-AuthentikFlow {
                 if ($existingBinding.Count -eq 0) {
                     $null = Invoke-AuthentikRequest -Method POST -Path '/flows/bindings/' -Connection $connection -Body @{
                         target = [string]$flow.pk
-                        stage  = $stagePk
-                        order  = $order
+                        stage = $stagePk
+                        order = $order
                     }
                     $result.BindingsCreated++
                 } elseif ([int]$existingBinding[0].order -ne $order) {
@@ -242,12 +242,12 @@ function New-AuthentikFlow {
             }
 
             $flows.Add([PSCustomObject]@{
-                    Id           = [string]$flow.pk
-                    Key          = $row.Name
-                    Name         = $name
-                    Slug         = $slug
-                    Designation  = $row.Designation
-                    Stages       = $boundStages
+                    Id = [string]$flow.pk
+                    Key = $row.Name
+                    Name = $name
+                    Slug = $slug
+                    Designation = $row.Designation
+                    Stages = $boundStages
                     Applications = $attached
                 })
         } catch {

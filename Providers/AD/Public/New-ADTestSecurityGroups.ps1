@@ -68,8 +68,8 @@
                 $percentComplete = ($currentGroup / $totalGroups) * 80  # Reserve 20% for member assignment
 
                 $progressParams = @{
-                    Activity        = 'Creating Security Groups'
-                    Status          = "Processing $($group.GroupName)"
+                    Activity = 'Creating Security Groups'
+                    Status = "Processing $($group.GroupName)"
                     PercentComplete = $percentComplete
                 }
                 Write-Progress @progressParams

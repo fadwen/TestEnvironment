@@ -53,8 +53,8 @@ function Disconnect-FreeIPAEnvironment {
         if ($PassThru) {
             return [PSCustomObject]@{
                 PSTypeName = 'FreeIPADisconnectResult'
-                BaseUrl    = $connection.BaseUrl
-                Identity   = $connection.Identity
+                BaseUrl = $connection.BaseUrl
+                Identity = $connection.Identity
             }
         }
     }

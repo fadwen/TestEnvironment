@@ -30,12 +30,12 @@
     }
 
     $result = [PSCustomObject]@{
-        TotalGroups   = $rows.Count
+        TotalGroups = $rows.Count
         CreatedGroups = 0
         UpdatedGroups = 0
-        MembersAdded  = 0
-        Groups        = @()
-        Errors        = @()
+        MembersAdded = 0
+        Groups = @()
+        Errors = @()
     }
 
     # One listing up front rather than a lookup per member. Membership is expressed as logins
@@ -100,12 +100,12 @@
             }
 
             $groups.Add([PSCustomObject]@{
-                Id         = $group.id
-                Key        = $row.Name
-                Name       = $oktaName
-                Category   = $row.Category
+                Id = $group.id
+                Key = $row.Name
+                Name = $oktaName
+                Category = $row.Category
                 Assignment = $row.Assignment
-                Members    = $assigned
+                Members = $assigned
             })
         } catch {
             $message = "Failed to create group '$oktaName': $($_.Exception.Message)"

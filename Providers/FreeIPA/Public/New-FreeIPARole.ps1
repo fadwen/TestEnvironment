@@ -30,14 +30,14 @@ function New-FreeIPARole {
     }
 
     $result = [PSCustomObject]@{
-        TotalRoles         = $roleRows.Count
-        CreatedRoles       = 0
-        UpdatedRoles       = 0
+        TotalRoles = $roleRows.Count
+        CreatedRoles = 0
+        UpdatedRoles = 0
         PermissionsCreated = 0
-        PrivilegesCreated  = 0
+        PrivilegesCreated = 0
         MembershipsApplied = 0
-        Roles              = @()
-        Errors             = @()
+        Roles = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
@@ -59,7 +59,7 @@ function New-FreeIPARole {
         try {
             $options = @{
                 ipapermright = [object[]]@(& $split $row.Rights)
-                type         = $row.Type
+                type = $row.Type
             }
             if ($row.Attributes) { $options['attrs'] = [object[]]@(& $split $row.Attributes) }
             if ($row.Filter) { $options['extratargetfilter'] = [object[]]@($row.Filter.Replace('{tag}', $marker.Tag).Replace('{prefix}', $marker.NamePrefix)) }
@@ -112,9 +112,9 @@ function New-FreeIPARole {
             foreach ($problem in $outcome.Errors) { & $record $problem }
 
             $outcome = Add-FreeIPAMember -Method 'role_add_member' -Name $name -Connection $connection -Members @{
-                user  = @(& $split $row.Users)
+                user = @(& $split $row.Users)
                 group = @(& $resolve $row.Groups 'Name')
-                host  = @(& $resolve $row.Hosts 'Host')
+                host = @(& $resolve $row.Hosts 'Host')
             }
             $result.MembershipsApplied += $outcome.Completed
             foreach ($problem in $outcome.Errors) { & $record $problem }

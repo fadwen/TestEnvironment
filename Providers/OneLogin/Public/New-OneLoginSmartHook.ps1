@@ -62,15 +62,15 @@ function New-OneLoginSmartHook {
         # Always disabled, and always gated on a seeded role, so that even if somebody enabled it, it
         # would run for seeded people and nobody else. Neither has a parameter.
         $body = [ordered]@{
-            type       = $row.Type
-            function   = $function
-            disabled   = $true
-            runtime    = 'nodejs22.x'
-            retries    = 0
-            timeout    = 1
-            options    = @{ risk_enabled = $false; location_enabled = $false; mfa_device_info_enabled = $false }
-            env_vars   = @()
-            packages   = @{}
+            type = $row.Type
+            function = $function
+            disabled = $true
+            runtime = 'nodejs22.x'
+            retries = 0
+            timeout = 1
+            options = @{ risk_enabled = $false; location_enabled = $false; mfa_device_info_enabled = $false }
+            env_vars = @()
+            packages = @{}
             conditions = @(@{ source = 'roles'; operator = '~'; value = [string]$role.id })
         }
 
@@ -103,13 +103,13 @@ function New-OneLoginSmartHook {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalHooks    = @($rows).Count
-            CreatedHooks  = $created.Count
-            ReusedHooks   = $reused.Count
-            SkippedHooks  = $skipped.ToArray()
+            TotalHooks = @($rows).Count
+            CreatedHooks = $created.Count
+            ReusedHooks = $reused.Count
+            SkippedHooks = $skipped.ToArray()
             DisabledAgain = $disabledAgain
-            Hooks         = (@($created) + @($reused))
-            Errors        = $errors.ToArray()
+            Hooks = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

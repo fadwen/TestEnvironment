@@ -18,13 +18,13 @@ $script:ADTestSeedSubnet = '10.214'
 # step that runs alongside any repair: the OU structure, so a re-created object has a container.
 # Memberships live on the groups step, which evaluates every rule.
 $script:ADRepairStep = @{
-    Step   = @{
-        'Users'              = 'Users'
+    Step = @{
+        'Users' = 'Users'
         'User display names' = 'Users'
-        'Service accounts'   = 'ServiceAccounts'
-        'Computers'          = 'Devices'
-        'Groups'             = 'Groups'
-        'Group memberships'  = 'Groups'
+        'Service accounts' = 'ServiceAccounts'
+        'Computers' = 'Devices'
+        'Groups' = 'Groups'
+        'Group memberships' = 'Groups'
     }
     Always = @('OUStructure')
 }

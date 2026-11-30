@@ -110,13 +110,13 @@ function New-EntraRoleEligibility {
             Write-Verbose "Eligibility already exists: $describe"
             $created.Add([PSCustomObject]@{
                     PSTypeName = 'EntraRoleEligibility'
-                    Key        = $definition.Key
-                    Id         = $already.id
-                    Role       = $roleName
-                    Principal  = $definition.PrincipalKey
-                    Kind       = $principalKind
-                    Scope      = $scope
-                    Purpose    = $definition.Purpose
+                    Key = $definition.Key
+                    Id = $already.id
+                    Role = $roleName
+                    Principal = $definition.PrincipalKey
+                    Kind = $principalKind
+                    Scope = $scope
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -136,8 +136,8 @@ function New-EntraRoleEligibility {
             # roleAssignmentScheduleRequests, and this module never posts to it.
             $request = Invoke-EntraRequest -Method POST -Connection $connection `
                 -Path '/roleManagement/directory/roleEligibilityScheduleRequests' -Body @{
-                action           = 'adminAssign'
-                principalId      = $principalId
+                action = 'adminAssign'
+                principalId = $principalId
                 roleDefinitionId = $role.id
                 directoryScopeId = $scope
 
@@ -146,13 +146,13 @@ function New-EntraRoleEligibility {
                 # unifiedRoleEligibilitySchedule exposes no such property - so teardown cannot
                 # read it back and does not try. Ownership rests entirely on the role definition
                 # the schedule points at, which is the one marker that survives.
-                justification    = $marker.Description
-                scheduleInfo     = @{
+                justification = $marker.Description
+                scheduleInfo = @{
                     startDateTime = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-                    expiration    = @{
+                    expiration = @{
                         # afterDuration rather than noExpiration, on purpose. A lab that is
                         # never torn down stops offering the activation after this elapses.
-                        type     = 'afterDuration'
+                        type = 'afterDuration'
                         duration = 'P{0}D' -f $days
                     }
                 }
@@ -169,13 +169,13 @@ function New-EntraRoleEligibility {
                 Write-Verbose "Eligibility already exists: $describe"
                 $created.Add([PSCustomObject]@{
                         PSTypeName = 'EntraRoleEligibility'
-                        Key        = $definition.Key
-                        Id         = $null
-                        Role       = $roleName
-                        Principal  = $definition.PrincipalKey
-                        Kind       = $principalKind
-                        Scope      = $scope
-                        Purpose    = $definition.Purpose
+                        Key = $definition.Key
+                        Id = $null
+                        Role = $roleName
+                        Principal = $definition.PrincipalKey
+                        Kind = $principalKind
+                        Scope = $scope
+                        Purpose = $definition.Purpose
                     })
                 continue
             }
@@ -195,19 +195,19 @@ function New-EntraRoleEligibility {
 
         $created.Add([PSCustomObject]@{
                 PSTypeName = 'EntraRoleEligibility'
-                Key        = $definition.Key
+                Key = $definition.Key
 
                 # targetScheduleId, not the request's own id. The POST returns a
                 # roleEligibilityScheduleRequest, whose id addresses the *request* - a different
                 # object at a different endpoint from the schedule it produced. Returning that
                 # would make Id mean one thing on a first run and another on a re-run, where the
                 # already-exists path above reports the schedule id.
-                Id         = if ($request.targetScheduleId) { $request.targetScheduleId } else { $request.id }
-                Role       = $roleName
-                Principal  = $definition.PrincipalKey
-                Kind       = $principalKind
-                Scope      = $scope
-                Purpose    = $definition.Purpose
+                Id = if ($request.targetScheduleId) { $request.targetScheduleId } else { $request.id }
+                Role = $roleName
+                Principal = $definition.PrincipalKey
+                Kind = $principalKind
+                Scope = $scope
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created eligibility: $describe"

@@ -123,9 +123,9 @@ function New-AuthentikServiceApp {
 
     # --- Create ------------------------------------------------------------------------------
     $created = Invoke-AuthentikRequest -Method POST -Path '/core/users/service_account/' -Connection $connection -Body @{
-        name         = $username
+        name = $username
         create_group = $false
-        expiring     = $false
+        expiring = $false
     }
     if (-not $created -or -not $created.user_pk) {
         throw 'Authentik created the service account but returned no user.'
@@ -148,10 +148,10 @@ function New-AuthentikServiceApp {
 
     $tokenIdentifier = '{0}-api' -f $username
     $null = Invoke-AuthentikRequest -Method POST -Path '/core/tokens/' -Connection $connection -Body @{
-        identifier  = $tokenIdentifier
-        intent      = 'api'
-        user        = $userPk
-        expiring    = $false
+        identifier = $tokenIdentifier
+        intent = 'api'
+        user = $userPk
+        expiring = $false
         description = 'TestEnvironment automation. Safe to delete; teardown removes it with the account.'
     }
     $key = Invoke-AuthentikRequest -Method GET -Path "/core/tokens/$tokenIdentifier/view_key/" -Connection $connection
@@ -166,8 +166,8 @@ function New-AuthentikServiceApp {
     $attributes[$marker.Attribute] = $marker.Tag
     $attributes['labKey'] = $username
     $null = Invoke-AuthentikRequest -Method PATCH -Path "/core/users/$userPk/" -Connection $connection -Body @{
-        name       = '{0}Automation' -f $marker.Prefix
-        path       = $marker.UserPath
+        name = '{0}Automation' -f $marker.Prefix
+        path = $marker.UserPath
         attributes = $attributes
     }
 
@@ -187,14 +187,14 @@ function New-AuthentikServiceApp {
 
     # --- The record --------------------------------------------------------------------------
     $exportArgs = @{
-        Path           = $recordPath
-        BaseUrl        = $connection.BaseUrl
-        Username       = $username
-        UserPk         = $userPk
-        Token          = $token
+        Path = $recordPath
+        BaseUrl = $connection.BaseUrl
+        Username = $username
+        UserPk = $userPk
+        Token = $token
         UseSecretStore = $UseSecretStore
-        VaultName      = $VaultName
-        Confirm        = $false
+        VaultName = $VaultName
+        Confirm = $false
     }
     if ($VaultPassword) { $exportArgs['VaultPassword'] = $VaultPassword }
     $stored = Export-AuthentikCredential @exportArgs
@@ -224,16 +224,16 @@ function New-AuthentikServiceApp {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName       = 'AuthentikServiceApp'
-            BaseUrl          = $connection.BaseUrl
-            Username         = $username
-            UserPk           = $userPk
-            SuperuserGroup   = $(if ($superuserGroup) { $superuserGroup.name } else { $null })
-            CredentialPath   = $recordPath
-            Protection       = $stored.Protection
-            VaultName        = $stored.VaultName
+            PSTypeName = 'AuthentikServiceApp'
+            BaseUrl = $connection.BaseUrl
+            Username = $username
+            UserPk = $userPk
+            SuperuserGroup = $(if ($superuserGroup) { $superuserGroup.name } else { $null })
+            CredentialPath = $recordPath
+            Protection = $stored.Protection
+            VaultName = $stored.VaultName
             HandoverVerified = $handover
-            Warnings         = $warnings
+            Warnings = $warnings
         }
     }
 }

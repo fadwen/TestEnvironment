@@ -29,14 +29,14 @@ function New-FreeIPAHbacRule {
     }
 
     $result = [PSCustomObject]@{
-        TotalRules           = $ruleRows.Count
-        CreatedRules         = 0
-        UpdatedRules         = 0
-        ServicesCreated      = 0
+        TotalRules = $ruleRows.Count
+        CreatedRules = 0
+        UpdatedRules = 0
+        ServicesCreated = 0
         ServiceGroupsCreated = 0
-        MembershipsApplied   = 0
-        Rules                = @()
-        Errors               = @()
+        MembershipsApplied = 0
+        Rules = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

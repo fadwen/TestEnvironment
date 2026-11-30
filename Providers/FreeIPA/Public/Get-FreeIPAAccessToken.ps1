@@ -59,11 +59,11 @@ function Get-FreeIPAAccessToken {
 
     return [PSCustomObject]@{
         PSTypeName = 'FreeIPAAccessToken'
-        BaseUrl    = $connection.BaseUrl
-        Identity   = $connection.Identity
-        AuthType   = $connection.AuthType
+        BaseUrl = $connection.BaseUrl
+        Identity = $connection.Identity
+        AuthType = $connection.AuthType
         CookieName = 'ipa_session'
-        Referer    = '{0}/ipa' -f $connection.BaseUrl
-        Token      = (ConvertTo-SecureString -String $cookieValue -AsPlainText -Force)
+        Referer = '{0}/ipa' -f $connection.BaseUrl
+        Token = (ConvertTo-SecureString -String $cookieValue -AsPlainText -Force)
     }
 }

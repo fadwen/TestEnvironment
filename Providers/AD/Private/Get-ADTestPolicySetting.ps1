@@ -51,16 +51,16 @@
     [PSCustomObject]@{
         # Prefixed like everything else this module creates. One literal, read by both the
         # function that creates the policy and the one that removes it, so they cannot disagree.
-        Name       = '{0}Deny Service Account Logon' -f (Get-ADTestSeedMarker).Prefix
-        Marker     = $marker
-        Comment    = "$marker Denies interactive, remote interactive and network logon " +
+        Name = '{0}Deny Service Account Logon' -f (Get-ADTestSeedMarker).Prefix
+        Marker = $marker
+        Comment = "$marker Denies interactive, remote interactive and network logon " +
                      'to the generated service accounts. Linked to the test Devices OU only.'
         LinkTarget = "OU=Devices,OU=$($script:ADTestRootName),$DomainDN"
-        AccountOU  = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$DomainDN"
+        AccountOU = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$DomainDN"
 
         # The three rights the service account creation path documents but cannot apply
         # itself. Order is kept stable so a regenerated GptTmpl.inf diffs cleanly.
-        Right      = @(
+        Right = @(
             'SeDenyInteractiveLogonRight'
             'SeDenyRemoteInteractiveLogonRight'
             'SeDenyNetworkLogonRight'

@@ -31,13 +31,13 @@
     }
 
     $result = [PSCustomObject]@{
-        TotalApps      = $rows.Count
-        CreatedApps    = 0
-        ExistingApps   = 0
+        TotalApps = $rows.Count
+        CreatedApps = 0
+        ExistingApps = 0
         GroupsAssigned = 0
-        UsersAssigned  = 0
-        Apps           = @()
-        Errors         = @()
+        UsersAssigned = 0
+        Apps = @()
+        Errors = @()
     }
 
     # Resolve both directories once. At this scale the whole mapping costs two calls, and doing
@@ -90,14 +90,14 @@
                     $connection.EmailDomain
 
                 $body = [ordered]@{
-                    name       = $row.Template
-                    label      = $label
+                    name = $row.Template
+                    label = $label
                     signOnMode = $row.SignOnMode
                     # Okta accepts this and then silently discards it for every sign-on mode
                     # except OPENID_CONNECT - verified against a live tenant, and a follow-up
                     # PUT does not help. It is still sent because it IS honoured for OIDC apps,
                     # but Get-OktaSeededApp cannot rely on it and falls back to the URL.
-                    profile    = @{ labSeedTag = $connection.SeedTag; labCategory = $row.Category }
+                    profile = @{ labSeedTag = $connection.SeedTag; labCategory = $row.Category }
                 }
 
                 switch ($row.Template) {
@@ -106,10 +106,10 @@
                     }
                     'template_swa' {
                         $body.settings = @{ app = @{
-                            url           = $url
+                            url = $url
                             usernameField = '#txtbox-username'
                             passwordField = '#txtbox-password'
-                            buttonField   = 'btn-login'
+                            buttonField = 'btn-login'
                         } 
                         }
                     }
@@ -119,10 +119,10 @@
                         }
                         $logoutUri = '{0}://{1}/' -f ([uri]$url).Scheme, ([uri]$url).Host
                         $body.settings = @{ oauthClient = @{
-                            application_type          = 'web'
-                            grant_types               = @('authorization_code')
-                            response_types            = @('code')
-                            redirect_uris             = @($url)
+                            application_type = 'web'
+                            grant_types = @('authorization_code')
+                            response_types = @('code')
+                            redirect_uris = @($url)
                             post_logout_redirect_uris = @($logoutUri)
                         } 
                         }
@@ -188,12 +188,12 @@
             }
 
             $apps.Add([PSCustomObject]@{
-                Id         = $app.id
-                Key        = $row.Name
-                Label      = $label
+                Id = $app.id
+                Key = $row.Name
+                Label = $label
                 SignOnMode = $row.SignOnMode
-                Category   = $row.Category
-                Groups     = $assignedGroups
+                Category = $row.Category
+                Groups = $assignedGroups
                 DirectUsers = $assignedUsers
             })
         } catch {

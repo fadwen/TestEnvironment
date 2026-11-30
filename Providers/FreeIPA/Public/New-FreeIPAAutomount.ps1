@@ -20,12 +20,12 @@ function New-FreeIPAAutomount {
 
     $result = [PSCustomObject]@{
         LocationsCreated = 0
-        MapsCreated      = 0
-        MapsUpdated      = 0
-        KeysCreated      = 0
-        KeysUpdated      = 0
-        Keys             = @()
-        Errors           = @()
+        MapsCreated = 0
+        MapsUpdated = 0
+        KeysCreated = 0
+        KeysUpdated = 0
+        Keys = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -66,7 +66,7 @@ function New-FreeIPAAutomount {
                 # The mount point travels as 'key', the name the API gives what the CLI calls
                 # --mount: it becomes the key of the entry in the parent map.
                 $null = Invoke-FreeIPARequest -Method 'automountmap_add_indirect' -Arguments @($location, $row.Map) -Connection $connection -Options @{
-                    key         = $row.MountPoint
+                    key = $row.MountPoint
                     description = $row.Description
                 }
                 $result.MapsCreated++
@@ -88,13 +88,13 @@ function New-FreeIPAAutomount {
             $shown = Invoke-FreeIPARequest -Method 'automountkey_show' -Arguments @($location, $row.Map) -Options @{ automountkey = $row.Key } -Connection $connection -IgnoreError 'NotFound', 'EmptyResult'
             if ($shown) {
                 $null = Invoke-FreeIPARequest -Method 'automountkey_mod' -Arguments @($location, $row.Map) -Connection $connection -IgnoreError 'EmptyModlist' -Options @{
-                    automountkey         = $row.Key
+                    automountkey = $row.Key
                     automountinformation = $info
                 }
                 $result.KeysUpdated++
             } else {
                 $null = Invoke-FreeIPARequest -Method 'automountkey_add' -Arguments @($location, $row.Map) -Connection $connection -Options @{
-                    automountkey         = $row.Key
+                    automountkey = $row.Key
                     automountinformation = $info
                 }
                 $result.KeysCreated++

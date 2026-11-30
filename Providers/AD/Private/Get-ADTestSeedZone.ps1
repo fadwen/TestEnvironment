@@ -67,9 +67,9 @@ function Get-ADTestSeedZone {
     [array]::Reverse($octets)
 
     return @{
-        Forward   = '{0}-lab.{1}' -f $label, $Domain.DNSName
-        Reverse   = '{0}.in-addr.arpa' -f ($octets -join '.')
-        Subnet    = $script:ADTestSeedSubnet
+        Forward = '{0}-lab.{1}' -f $label, $Domain.DNSName
+        Reverse = '{0}.in-addr.arpa' -f ($octets -join '.')
+        Subnet = $script:ADTestSeedSubnet
         NetworkId = '{0}.0.0/16' -f $script:ADTestSeedSubnet
     }
 }

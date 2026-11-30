@@ -191,22 +191,22 @@ function New-OneLoginEnvironment {
             $stepErrors = @()
             if ($result -and $result.Errors) { $stepErrors = @($result.Errors) }
             $steps.Add([PSCustomObject]@{
-                    Name      = $step.Name
+                    Name = $step.Name
                     Attempted = $true
-                    Success   = ($stepErrors.Count -eq 0)
-                    Result    = $result
-                    Errors    = $stepErrors
+                    Success = ($stepErrors.Count -eq 0)
+                    Result = $result
+                    Errors = $stepErrors
                 })
         } catch {
             # A step that throws is recorded rather than allowed to end the run, so the steps after
             # it that do not depend on it still happen and the summary says what stopped.
             Write-Warning "Step $($step.Name) failed: $($_.Exception.Message)"
             $steps.Add([PSCustomObject]@{
-                    Name      = $step.Name
+                    Name = $step.Name
                     Attempted = $true
-                    Success   = $false
-                    Result    = $null
-                    Errors    = @("Step $($step.Name) failed: $($_.Exception.Message)")
+                    Success = $false
+                    Result = $null
+                    Errors = @("Step $($step.Name) failed: $($_.Exception.Message)")
                 })
         }
     }
@@ -225,18 +225,18 @@ function New-OneLoginEnvironment {
     if ($PassThru) {
         return [PSCustomObject]@{
             CorrelationId = $correlationId
-            Subdomain     = $connection.Subdomain
-            Prefix        = $connection.Prefix
-            StartTime     = $startTime
-            EndTime       = $endTime
-            Duration      = $endTime - $startTime
-            Skipped       = @($Skip)
-            Steps         = $steps.ToArray()
-            Summary       = [PSCustomObject]@{
-                TotalSteps      = $steps.Count
-                AttemptedSteps  = $attempted.Count
+            Subdomain = $connection.Subdomain
+            Prefix = $connection.Prefix
+            StartTime = $startTime
+            EndTime = $endTime
+            Duration = $endTime - $startTime
+            Skipped = @($Skip)
+            Steps = $steps.ToArray()
+            Summary = [PSCustomObject]@{
+                TotalSteps = $steps.Count
+                AttemptedSteps = $attempted.Count
                 SuccessfulSteps = $attempted.Count - $failed.Count
-                FailedSteps     = $failed.Count
+                FailedSteps = $failed.Count
             }
         }
     }

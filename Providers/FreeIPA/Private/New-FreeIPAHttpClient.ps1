@@ -126,7 +126,7 @@ namespace TestEnvironment.FreeIPA
     $client.DefaultRequestHeaders.Referrer = [uri]('{0}/ipa' -f $BaseUrl.TrimEnd('/'))
 
     return [PSCustomObject]@{
-        Client  = $client
+        Client = $client
         Cookies = $handler.CookieContainer
     }
 }

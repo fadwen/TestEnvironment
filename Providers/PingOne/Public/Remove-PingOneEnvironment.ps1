@@ -91,24 +91,24 @@ function Remove-PingOneEnvironment {
 
     $removed = [ordered]@{
         Applications = 0
-        Resources    = 0
-        Users        = 0
-        Groups       = 0
-        Populations  = 0
-        Attributes   = 0
+        Resources = 0
+        Users = 0
+        Groups = 0
+        Populations = 0
+        Attributes = 0
     }
     $errors = [System.Collections.Generic.List[string]]::new()
 
     $buildResult = {
         param([bool]$Cancelled)
         [PSCustomObject]@{
-            CorrelationId   = $correlationId
-            EnvironmentId   = $connection.EnvironmentId
+            CorrelationId = $correlationId
+            EnvironmentId = $connection.EnvironmentId
             EnvironmentName = $connection.EnvironmentName
-            Cancelled       = $Cancelled
-            Removed         = [PSCustomObject]$removed
-            TotalRemoved    = ($removed.Values | Measure-Object -Sum).Sum
-            Errors          = $errors.ToArray()
+            Cancelled = $Cancelled
+            Removed = [PSCustomObject]$removed
+            TotalRemoved = ($removed.Values | Measure-Object -Sum).Sum
+            Errors = $errors.ToArray()
         }
     }
 

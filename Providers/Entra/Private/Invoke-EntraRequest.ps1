@@ -168,7 +168,7 @@
             $token = Get-EntraAccessToken -AsPlainText -Connection $Connection
             $headers = @{
                 'Authorization' = "Bearer $token"
-                'Accept'        = 'application/json'
+                'Accept' = 'application/json'
             }
             if ($ConsistencyLevel) { $headers['ConsistencyLevel'] = 'eventual' }
 

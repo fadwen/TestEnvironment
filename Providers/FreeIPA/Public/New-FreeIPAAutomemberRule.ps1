@@ -30,13 +30,13 @@ function New-FreeIPAAutomemberRule {
     }
 
     $result = [PSCustomObject]@{
-        TotalRules        = $rows.Count
-        CreatedRules      = 0
-        UpdatedRules      = 0
+        TotalRules = $rows.Count
+        CreatedRules = 0
+        UpdatedRules = 0
         ConditionsApplied = 0
-        EntriesRebuilt    = 0
-        Rules             = @()
-        Errors            = @()
+        EntriesRebuilt = 0
+        Rules = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

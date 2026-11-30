@@ -168,19 +168,19 @@ function Connect-PingOneEnvironment {
     # Held in a local until it is proved, so a failed connect cannot leave a half-built
     # connection in module scope for the next call to trip over.
     $candidate = @{
-        EnvironmentId     = $EnvironmentId
+        EnvironmentId = $EnvironmentId
         AuthEnvironmentId = $AuthEnvironmentId
-        ClientId          = $ClientId
-        ClientSecret      = $secret
-        Region            = $Region
-        ApiHost           = $hosts.Api
-        AuthHost          = $hosts.Auth
-        ConsoleHost       = $hosts.Console
-        Prefix            = $Prefix
-        EmailDomain       = $EmailDomain
-        AccessToken       = $null
-        TokenExpiresUtc   = $null
-        TokenScopes       = @()
+        ClientId = $ClientId
+        ClientSecret = $secret
+        Region = $Region
+        ApiHost = $hosts.Api
+        AuthHost = $hosts.Auth
+        ConsoleHost = $hosts.Console
+        Prefix = $Prefix
+        EmailDomain = $EmailDomain
+        AccessToken = $null
+        TokenExpiresUtc = $null
+        TokenScopes = @()
     }
 
     # The cheapest possible call that proves all three of the credential, the region and the
@@ -214,17 +214,17 @@ function Connect-PingOneEnvironment {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName        = 'PingOneConnection'
-            EnvironmentId     = $EnvironmentId
-            EnvironmentName   = $environment.name
-            EnvironmentType   = $environment.type
+            PSTypeName = 'PingOneConnection'
+            EnvironmentId = $EnvironmentId
+            EnvironmentName = $environment.name
+            EnvironmentType = $environment.type
             AuthEnvironmentId = $AuthEnvironmentId
-            OrganizationId    = $environment.organization.id
-            ClientId          = $ClientId
-            Region            = $Region
-            ApiHost           = $hosts.Api
-            Prefix            = $Prefix
-            EmailDomain       = $EmailDomain
+            OrganizationId = $environment.organization.id
+            ClientId = $ClientId
+            Region = $Region
+            ApiHost = $hosts.Api
+            Prefix = $Prefix
+            EmailDomain = $EmailDomain
         }
     }
 }

@@ -115,17 +115,17 @@ function Get-OneLoginEnvironmentReport {
 
     $userRows = foreach ($user in ($users | Sort-Object username)) {
         [PSCustomObject]@{
-            Username   = $user.username
-            FirstName  = $user.firstname
-            LastName   = $user.lastname
-            Status     = & $nameOf $script:OneLoginUserStatus $user.status
-            State      = & $nameOf $script:OneLoginUserState $user.state
-            Group      = $(if ($user.group_id) { $groupName[[string]$user.group_id] } else { $null })
-            Manager    = $(if ($user.manager_user_id) { $userName[[string]$user.manager_user_id] } else { $null })
-            Roles      = @($user.role_ids).Count
+            Username = $user.username
+            FirstName = $user.firstname
+            LastName = $user.lastname
+            Status = & $nameOf $script:OneLoginUserStatus $user.status
+            State = & $nameOf $script:OneLoginUserState $user.state
+            Group = $(if ($user.group_id) { $groupName[[string]$user.group_id] } else { $null })
+            Manager = $(if ($user.manager_user_id) { $userName[[string]$user.manager_user_id] } else { $null })
+            Roles = @($user.role_ids).Count
             Contractor = $(if ($user.custom_attributes) { $user.custom_attributes.zztest_contractor } else { $null })
             AdUserName = $user.samaccountname
-            Locale     = $user.preferred_locale_code
+            Locale = $user.preferred_locale_code
             LockedUntil = $user.locked_until
         }
     }
@@ -140,12 +140,12 @@ function Get-OneLoginEnvironmentReport {
     $policyRows = foreach ($policy in ($policies | Sort-Object name)) {
         $detail = Invoke-OneLoginRequest -Method GET -Path "policies/$($policy.id)" -Connection $connection
         [PSCustomObject]@{
-            Name                   = $policy.name
-            Groups                 = @($policy.GroupIds).Count
-            MinimumPasswordLength  = $detail.minimum_password_length
+            Name = $policy.name
+            Groups = @($policy.GroupIds).Count
+            MinimumPasswordLength = $detail.minimum_password_length
             PasswordExpirationDays = $detail.password_expiration_days
-            MaxInvalidAttempts     = $detail.maximum_invalid_login_attempts
-            LockMinutes            = $detail.lock_effective_minutes
+            MaxInvalidAttempts = $detail.maximum_invalid_login_attempts
+            LockMinutes = $detail.lock_effective_minutes
         }
     }
     $apiRows = foreach ($server in ($apiServers | Sort-Object name)) {
@@ -187,26 +187,26 @@ function Get-OneLoginEnvironmentReport {
 
     $report = New-TestEnvironmentReport -Provider 'OneLogin' -Target $connection.Subdomain -TypeName 'OneLoginEnvironmentReport' `
         -Property ([ordered]@{
-            Subdomain          = $connection.Subdomain
-            AccountId          = $connection.AccountId
-            Prefix             = $connection.Prefix
-            UsersByStatus      = [PSCustomObject]$byStatus
-            UsersByState       = [PSCustomObject]$byState
-            UsersWithManager   = @($users | Where-Object { $_.manager_user_id }).Count
-            UsersInNoGroup     = @($users | Where-Object { -not $_.group_id }).Count
-            UsersLocked        = @($users | Where-Object { [int]$_.status -eq $script:OneLoginUserStatus['Locked'] }).Count
+            Subdomain = $connection.Subdomain
+            AccountId = $connection.AccountId
+            Prefix = $connection.Prefix
+            UsersByStatus = [PSCustomObject]$byStatus
+            UsersByState = [PSCustomObject]$byState
+            UsersWithManager = @($users | Where-Object { $_.manager_user_id }).Count
+            UsersInNoGroup = @($users | Where-Object { -not $_.group_id }).Count
+            UsersLocked = @($users | Where-Object { [int]$_.status -eq $script:OneLoginUserStatus['Locked'] }).Count
         }) `
         -Section ([ordered]@{
             Attributes = @($attributeRows)
-            Users      = @($userRows)
-            Roles      = @($roleRows)
-            Groups     = @($groupRows)
-            Apps       = @($appRows)
-            Mappings   = @($mappingRows)
-            Policies   = @($policyRows)
+            Users = @($userRows)
+            Roles = @($roleRows)
+            Groups = @($groupRows)
+            Apps = @($appRows)
+            Mappings = @($mappingRows)
+            Policies = @($policyRows)
             ApiAuthorizations = @($apiRows)
-            AppRules   = @($appRuleRows)
-            Hooks      = @($hookRows)
+            AppRules = @($appRuleRows)
+            Hooks = @($hookRows)
             SelfRegistration = @($registrationRows)
         })
 

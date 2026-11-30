@@ -90,13 +90,13 @@ function New-OneLoginUser {
         # afterwards through the lock call, and their status is never sent again.
         $locked = $row.Status -eq 'Locked'
         $desired = [ordered]@{
-            firstname  = $row.GivenName
-            lastname   = $row.Surname
-            title      = $row.Title
+            firstname = $row.GivenName
+            lastname = $row.Surname
+            title = $row.Title
             department = $row.Department
-            company    = $row.Company
-            status     = $(if ($locked) { $script:OneLoginUserStatus['Active'] } else { $script:OneLoginUserStatus[$row.Status] })
-            state      = $script:OneLoginUserState[$row.State]
+            company = $row.Company
+            status = $(if ($locked) { $script:OneLoginUserStatus['Active'] } else { $script:OneLoginUserStatus[$row.Status] })
+            state = $script:OneLoginUserState[$row.State]
         }
         # The directory identifiers, every one of them in the seed's namespace, so none can name or be
         # matched to a real AD account, UPN or employee.
@@ -158,7 +158,7 @@ function New-OneLoginUser {
 
             $body = [ordered]@{
                 username = $login
-                email    = Resolve-OneLoginSeedName -Key $row.Key -Kind Email -Connection $connection
+                email = Resolve-OneLoginSeedName -Key $row.Key -Kind Email -Connection $connection
             }
             foreach ($name in $desired.Keys) { if ($null -ne $desired[$name] -and $desired[$name] -ne '') { $body[$name] = $desired[$name] } }
             foreach ($name in $directory.Keys) { if ($directory[$name]) { $body[$name] = $directory[$name] } }
@@ -333,16 +333,16 @@ function New-OneLoginUser {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalUsers         = @($rows).Count
-            CreatedUsers       = $created.Count
-            ReusedUsers        = $reused.Count
-            UpdatedUsers       = $updated
-            ManagersSet        = $managersSet
-            UsersLocked        = $lockedCount
+            TotalUsers = @($rows).Count
+            CreatedUsers = $created.Count
+            ReusedUsers = $reused.Count
+            UpdatedUsers = $updated
+            ManagersSet = $managersSet
+            UsersLocked = $lockedCount
             MembershipsApplied = $membershipsApplied
-            GrantsNotYetShown  = $pendingGrants
-            Users              = (@($created) + @($reused))
-            Errors             = $errors.ToArray()
+            GrantsNotYetShown = $pendingGrants
+            Users = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

@@ -129,14 +129,14 @@
         } else {
             try {
                 $probe = @{
-                    TenantId       = $TenantId
-                    ClientId       = $record.clientId
-                    Certificate    = $certificate
-                    AuthMode       = 'Certificate'
-                    GraphBaseUri   = if ($script:EntraConnection) { $script:EntraConnection.GraphBaseUri } else { 'https://graph.microsoft.com' }
-                    AccessToken    = $null
+                    TenantId = $TenantId
+                    ClientId = $record.clientId
+                    Certificate = $certificate
+                    AuthMode = 'Certificate'
+                    GraphBaseUri = if ($script:EntraConnection) { $script:EntraConnection.GraphBaseUri } else { 'https://graph.microsoft.com' }
+                    AccessToken = $null
                     TokenExpiresOn = $null
-                    TokenRoles     = @()
+                    TokenRoles = @()
                 }
                 $null = Get-EntraAccessToken -Connection $probe
                 $credentialWorks = $true
@@ -148,21 +148,21 @@
     }
 
     return [PSCustomObject]@{
-        PSTypeName            = 'EntraServiceAppStatus'
-        TenantId              = $record.tenantId
-        TenantName            = $record.tenantName
-        DisplayName           = $record.displayName
-        ClientId              = $record.clientId
+        PSTypeName = 'EntraServiceAppStatus'
+        TenantId = $record.tenantId
+        TenantName = $record.tenantName
+        DisplayName = $record.displayName
+        ClientId = $record.clientId
         CertificateThumbprint = $record.certificateThumbprint
-        CertificateExpires    = $record.certificateExpires
-        KeyProtection         = $protection
-        VaultName             = $(if ($record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
-        CertificatePresent    = [bool]$certificate
-        ApplicationExists     = $applicationExists
-        GrantedAtBootstrap    = @($record.grantedPermissions)
-        GrantedNow            = $grantedNow
-        CredentialWorks       = $credentialWorks
-        RecordPath            = $recordPath
-        CreatedOn             = $record.createdOn
+        CertificateExpires = $record.certificateExpires
+        KeyProtection = $protection
+        VaultName = $(if ($record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
+        CertificatePresent = [bool]$certificate
+        ApplicationExists = $applicationExists
+        GrantedAtBootstrap = @($record.grantedPermissions)
+        GrantedNow = $grantedNow
+        CredentialWorks = $credentialWorks
+        RecordPath = $recordPath
+        CreatedOn = $record.createdOn
     }
 }

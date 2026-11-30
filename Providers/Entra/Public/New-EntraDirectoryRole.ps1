@@ -46,12 +46,12 @@
         if ($already) {
             Write-Verbose "Custom role '$displayName' already exists"
             $created.Add([PSCustomObject]@{
-                    PSTypeName  = 'EntraDirectoryRole'
-                    Key         = $definition.Key
-                    Id          = $already.id
+                    PSTypeName = 'EntraDirectoryRole'
+                    Key = $definition.Key
+                    Id = $already.id
                     DisplayName = $displayName
-                    Actions     = @($already.rolePermissions.allowedResourceActions)
-                    Purpose     = $definition.Purpose
+                    Actions = @($already.rolePermissions.allowedResourceActions)
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -67,9 +67,9 @@
         try {
             $role = Invoke-EntraRequest -Method POST -Connection $connection `
                 -Path '/roleManagement/directory/roleDefinitions' -Body @{
-                displayName     = $displayName
-                description     = $marker.Description
-                isEnabled       = $true
+                displayName = $displayName
+                description = $marker.Description
+                isEnabled = $true
                 rolePermissions = @(@{ allowedResourceActions = $actions })
             }
         } catch {
@@ -78,12 +78,12 @@
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName  = 'EntraDirectoryRole'
-                Key         = $definition.Key
-                Id          = $role.id
+                PSTypeName = 'EntraDirectoryRole'
+                Key = $definition.Key
+                Id = $role.id
                 DisplayName = $displayName
-                Actions     = $actions
-                Purpose     = $definition.Purpose
+                Actions = $actions
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created custom role '$displayName' ($($role.id))"

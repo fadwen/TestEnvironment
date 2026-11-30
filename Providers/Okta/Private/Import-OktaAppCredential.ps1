@@ -82,16 +82,16 @@
     }
 
     return [PSCustomObject]@{
-        orgUrl     = $record.orgUrl
-        clientId   = $record.clientId
-        appId      = $record.appId
-        label      = $record.label
-        scopes     = @($record.scopes)
+        orgUrl = $record.orgUrl
+        clientId = $record.clientId
+        appId = $record.appId
+        label = $record.label
+        scopes = @($record.scopes)
         protection = $protection
-        vaultName  = $(if ($record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
+        vaultName = $(if ($record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
         secretName = $(if ($record.PSObject.Properties['secretName']) { $record.secretName } else { $null })
         createdUtc = $(if ($record.PSObject.Properties['createdUtc']) { $record.createdUtc } else { $null })
         privateJwk = $privateJwk
-        path       = $Path
+        path = $Path
     }
 }
