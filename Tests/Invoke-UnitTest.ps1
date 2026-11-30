@@ -12,8 +12,11 @@ a workstation means what it means in CI.
 For that to hold, the module has to run under the same error preference in both places. A
 module's functions read the global $ErrorActionPreference, which is Stop in a workflow step and
 Continue at a prompt, so a function that writes a non-terminating error would end in one and
-carry on in the other. The script sets the global preference to Continue while Pester runs,
-which is what a person who imports the module has, and puts back the caller's value afterwards.
+carry on in the other. The script sets the global preference to Stop while Pester runs, and
+puts back the caller's value afterwards. Stop is the stricter of the two and the one the
+workflow has always used: an error the module writes and nobody handles ends the test that
+caused it, where under Continue it would be printed and the test could still pass. A test of
+a failure that is meant to be non-terminating passes -ErrorAction to say so.
 
 The run fails when Pester returns nothing, when it found no tests, and when its result is not
 Passed. The result is tested, not the count of failed tests, because a failed BeforeAll or a
@@ -163,16 +166,16 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 # depend on which script started Pester, so the suite runs in a scope with strict mode off.
 #
 # The global error preference is the one the module's functions see, and it differs between a
-# workflow step and a prompt. It is held at Continue for the run and restored afterwards.
+# workflow step and a prompt. It is held at Stop for the run, the stricter value and the one a
+# workflow step has, and restored afterwards.
 $callerErrorPreference = $global:ErrorActionPreference
 $result = $null
 try {
-    $global:ErrorActionPreference = 'Continue'
+    $global:ErrorActionPreference = 'Stop'
     $result = & {
         Set-StrictMode -Off
-        # Set here, as a local of this scope, for the test files. Started with -File, this
-        # script's own scope is the global scope, so the assignment above replaced the Stop
-        # it set for itself and the test files would run under Continue.
+        # The test files read this scope's preference, not the global one. Set here so that
+        # they are under Stop as well, however the script was started.
         $ErrorActionPreference = 'Stop'
         Invoke-Pester -Configuration $configuration
     }
