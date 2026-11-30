@@ -37,8 +37,10 @@ name: 'Quality Gates'
 on:
   push:
     branches: [main]
+  # Every pull request, whatever branch it targets. A stacked pull request has the branch below
+  # it as its base, not main, and a filter on main left every one above the first without a
+  # single check until the ones below it had merged.
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
   # Callable so release.yml can run these exact gates before publishing. A tag can be pushed
