@@ -88,7 +88,7 @@
     # Windows only, and worth saying plainly. The RSAT modules do not exist elsewhere, and the
     # error from a failed import would otherwise be about a missing module rather than a
     # platform that was never going to work.
-    if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) {
+    if ((Get-TestRuntime).Platform -ne 'Windows') {
         Write-Error 'The AD provider needs the RSAT ActiveDirectory and GroupPolicy modules, which exist only on Windows. The Entra provider runs anywhere.' -ErrorAction Stop
         return
     }

@@ -164,7 +164,7 @@
                 Write-Verbose "Password documentation written to: $filePath"
                 
                 # Set restrictive file permissions (Windows)
-                if ($IsWindows -or $PSVersionTable.PSVersion.Major -lt 6) {
+                if ((Get-TestRuntime).Platform -eq 'Windows') {
                     try {
                         # Remove inheritance and set restricted permissions
                         $acl = Get-Acl $filePath

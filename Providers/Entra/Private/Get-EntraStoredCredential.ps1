@@ -77,7 +77,7 @@
                 # Ephemeral where available: reading the credential should not have the side
                 # effect of installing it. PowerShell 5.1 has no such flag, so it falls back to
                 # a non-persisted user key set there.
-                $flags = if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                $flags = if ((Get-TestRuntime).Edition -eq 'Desktop') {
                     [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::UserKeySet
                 }
                 else {

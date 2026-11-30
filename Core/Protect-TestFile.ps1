@@ -46,9 +46,7 @@ function Protect-TestFile {
         return $false
     }
 
-    $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or
-        ($PSVersionTable.PSObject.Properties['Platform'] -and $PSVersionTable.Platform -eq 'Win32NT') -or
-        ($env:OS -eq 'Windows_NT')
+    $onWindows = (Get-TestRuntime).Platform -eq 'Windows'
 
     try {
         if ($onWindows) {

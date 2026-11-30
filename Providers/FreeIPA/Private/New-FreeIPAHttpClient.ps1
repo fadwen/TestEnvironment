@@ -58,7 +58,8 @@ function New-FreeIPAHttpClient {
     # An older Windows PowerShell names Ssl3 and Tls and nothing newer. TLS 1.2 is added to such
     # a set and nothing is removed, and SystemDefault is left for the operating system: either
     # change would alter behaviour for everything else in the session.
-    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    $runtime = Get-TestRuntime
+    if ($runtime.Edition -eq 'Desktop') {
         $enabledProtocol = [System.Net.ServicePointManager]::SecurityProtocol
         $neededProtocol = Resolve-TestSecurityProtocol -Current $enabledProtocol
         if ($neededProtocol -ne $enabledProtocol) {
@@ -104,7 +105,7 @@ namespace TestEnvironment.FreeIPA
 }
 '@
             $addTypeArgs = @{ TypeDefinition = $source; ErrorAction = 'Stop' }
-            if ($PSVersionTable.PSEdition -eq 'Desktop') { $addTypeArgs['ReferencedAssemblies'] = @('System.Net.Http') }
+            if ($runtime.Edition -eq 'Desktop') { $addTypeArgs['ReferencedAssemblies'] = @('System.Net.Http') }
             Add-Type @addTypeArgs
         }
 

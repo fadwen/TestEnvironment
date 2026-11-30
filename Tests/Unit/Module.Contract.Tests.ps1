@@ -382,6 +382,39 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($offending -join '; ') | Should-Be ''
     }
 
+    It 'reads the edition and the platform in Get-TestRuntime and nowhere else' {
+        # Get-TestRuntime decides once what the running PowerShell is, and everything that
+        # differs by edition or operating system reads its answer. Six files had drifted back
+        # to testing $PSVersionTable and $IsWindows for themselves, one of them by the major
+        # version alone, which is how the same question comes to have several answers.
+        # $PSEdition holds what $PSVersionTable.PSEdition holds, and $env:OS is the other way
+        # two of those files asked whether this is Windows.
+        $automatic = 'PSVersionTable', 'PSEdition', 'IsWindows', 'IsLinux', 'IsMacOS', 'IsCoreCLR', 'env:OS'
+        $files = @(
+            Get-Item -LiteralPath (Join-Path $script:ModuleRoot 'TestEnvironment.psm1')
+            foreach ($folder in 'Core', 'Providers', 'Public') {
+                Get-ChildItem -Path (Join-Path $script:ModuleRoot $folder) -Filter *.ps1 -Recurse
+            }
+        )
+        $files.Count | Should-BeGreaterThan 300
+
+        $offending = @(
+            foreach ($file in $files) {
+                if ($file.Name -eq 'Get-TestRuntime.ps1') { continue }
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                foreach ($read in $ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                            $automatic -contains $node.VariablePath.UserPath
+                        }, $true)) {
+                    '{0}:{1} reads ${2}' -f $file.Name, $read.Extent.StartLineNumber, $read.VariablePath.UserPath
+                }
+            }
+        )
+
+        ($offending -join '; ') | Should-Be ''
+    }
+
     It 'keeps provider-specific calls out of Core' {
         # Core exists to hold what every provider shares. The moment a Core function calls into
         # one, the next provider inherits a dependency on a directory it has never heard of and
