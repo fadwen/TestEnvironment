@@ -48,7 +48,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         # the key out of it.
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'default.json'
-            $splat = @{
+            $credentialArgs = @{
                 Path = $path
                 OrgUrl = 'https://trial-1.okta.com'
                 ClientId = '0oaTEST'
@@ -58,7 +58,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
                 PrivateJwk = $script:Jwk
                 Confirm = $false
             }
-            $null = Export-OktaAppCredential @splat
+            $null = Export-OktaAppCredential @credentialArgs
 
             $raw = Get-Content -Path $path -Raw
             $raw.Contains('U0VDUkVUS0VZTUFURVJJQUw') | Should-BeFalse
@@ -69,7 +69,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
     It 'records the protection method it actually used' {
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'method.json'
-            $splat = @{
+            $credentialArgs = @{
                 Path = $path
                 OrgUrl = 'https://trial-1.okta.com'
                 ClientId = '0oaTEST'
@@ -79,7 +79,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
                 PrivateJwk = $script:Jwk
                 Confirm = $false
             }
-            $result = Export-OktaAppCredential @splat
+            $result = Export-OktaAppCredential @credentialArgs
 
             $stored = Get-Content -Path $path -Raw | ConvertFrom-Json
             $stored.schemaVersion | Should-Be 2
@@ -90,7 +90,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
     It 'round-trips the key through the file unchanged' {
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'roundtrip.json'
-            $splat = @{
+            $credentialArgs = @{
                 Path = $path
                 OrgUrl = 'https://trial-1.okta.com'
                 ClientId = '0oaTEST'
@@ -100,7 +100,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
                 PrivateJwk = $script:Jwk
                 Confirm = $false
             }
-            $null = Export-OktaAppCredential @splat
+            $null = Export-OktaAppCredential @credentialArgs
 
             $read = Import-OktaAppCredential -Path $path
 
@@ -118,7 +118,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
             $keyPair = New-OktaRsaKeyPair -KeySize 2048
             $path = Join-Path $script:Scratch 'signing.json'
 
-            $splat = @{
+            $credentialArgs = @{
                 Path = $path
                 OrgUrl = 'https://trial-1.okta.com'
                 ClientId = '0oaTEST'
@@ -128,15 +128,15 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
                 PrivateJwk = $keyPair.PrivateJwk
                 Confirm = $false
             }
-            $null = Export-OktaAppCredential @splat
+            $null = Export-OktaAppCredential @credentialArgs
 
             $read = Import-OktaAppCredential -Path $path
-            $splat = @{
+            $assertionArgs = @{
                 PrivateJwk = $read.privateJwk
                 ClientId = '0oaTEST'
                 Audience = 'https://trial-1.okta.com/oauth2/v1/token'
             }
-            $assertion = New-OktaClientAssertion @splat
+            $assertion = New-OktaClientAssertion @assertionArgs
 
             @($assertion -split '\.').Count | Should-Be 3
         }
@@ -200,7 +200,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
                 $path = Join-Path $script:Scratch 'acl.json'
-                $splat = @{
+                $credentialArgs = @{
                     Path = $path
                     OrgUrl = 'https://trial-1.okta.com'
                     ClientId = '0oaTEST'
@@ -210,7 +210,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
                     PrivateJwk = $script:Jwk
                     Confirm = $false
                 }
-                $null = Export-OktaAppCredential @splat
+                $null = Export-OktaAppCredential @credentialArgs
 
                 $acl = Get-Acl -Path $path
                 $acl.AreAccessRulesProtected | Should-BeTrue

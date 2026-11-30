@@ -94,13 +94,13 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
             # names arrive as mojibake, which is exactly the defect the rows exist to catch,
             # so asserting on them here is the point rather than incidental.
             InModuleScope TestEnvironment {
-                $splat = @{
+                $groupArgs = @{
                     GroupName = 'Site-Zurich', 'Ingenierie-Reseau'
                     SkipMemberAssignment = $true
                     PassThru = $true
                     Confirm = $false
                 }
-                $r = New-OktaGroup @splat
+                $r = New-OktaGroup @groupArgs
 
                 @($r.Groups.Name) | Should-BeCollection @(
                     'OKTALAB-Zürich Site Access', 'OKTALAB-Ingénierie Réseau')
@@ -173,13 +173,13 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                     })
                 }
 
-                $splat = @{
+                $groupArgs = @{
                     GroupName = 'Dept-Engineering'
                     PassThru = $true
                     Confirm = $false
                     WarningAction = 'SilentlyContinue'
                 }
-                $r = New-OktaGroup @splat
+                $r = New-OktaGroup @groupArgs
 
                 $r.CreatedGroups | Should-Be 1
                 $r.MembersAdded | Should-Be 1
@@ -232,14 +232,14 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                     return [PSCustomObject]@{ id = 'grp-ok' }
                 }
 
-                $splat = @{
+                $groupArgs = @{
                     GroupName = 'Dept-Sales', 'Dept-Finance'
                     SkipMemberAssignment = $true
                     PassThru = $true
                     Confirm = $false
                     ErrorAction = 'SilentlyContinue'
                 }
-                $r = New-OktaGroup @splat
+                $r = New-OktaGroup @groupArgs
 
                 $r.CreatedGroups | Should-Be 1
                 @($r.Errors) | Should-BeCollection -Count 1

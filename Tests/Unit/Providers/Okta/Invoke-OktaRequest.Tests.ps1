@@ -51,13 +51,13 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 }
 
                 $accented = [string][char]0x5A + [string][char]0xFC + 'rich'
-                $splat = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/api/v1/groups'
                     Connection = $script:Connection
                     Body = @{ name = $accented }
                 }
-                $null = Invoke-OktaRequest @splat
+                $null = Invoke-OktaRequest @requestArgs
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Body -is [byte[]] -and
@@ -72,13 +72,13 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
                     Connection = $script:Connection
                     Query = @{ filter = 'status eq "ACTIVE"' }
                 }
-                $null = Invoke-OktaRequest @splat
+                $null = Invoke-OktaRequest @requestArgs
 
                 # AbsoluteUri, not ToString(). Invoke-WebRequest types -Uri as [uri], and
                 # Uri.ToString() UNESCAPES the string it returns, so interpolating the object
@@ -97,14 +97,14 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/oauth2/v1/token'
                     Connection = @{ OrgUrl = 'https://trial-123456.okta.com'; AuthorizationHeader = $null }
                     Body = 'grant_type=client_credentials'
                     ContentType = 'application/x-www-form-urlencoded'
                 }
-                $null = Invoke-OktaRequest @splat
+                $null = Invoke-OktaRequest @requestArgs
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     -not $Headers.ContainsKey('Authorization')
@@ -154,14 +154,14 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
 
                 $thrown = $null
                 try {
-                    $splat = @{
+                    $requestArgs = @{
                         Method = 'POST'
                         Path = '/api/v1/users'
                         Connection = $script:Connection
                         Body = @{ x = 1 }
                         MaxRetry = 1
                     }
-                    $null = Invoke-OktaRequest @splat
+                    $null = Invoke-OktaRequest @requestArgs
                 }
                 catch { $thrown = $_ }
 
@@ -180,13 +180,13 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
 
                 $thrown = $null
                 try {
-                    $splat = @{
+                    $requestArgs = @{
                         Method = 'GET'
                         Path = '/api/v1/users'
                         Connection = $script:Connection
                         MaxRetry = 1
                     }
-                    $null = Invoke-OktaRequest @splat
+                    $null = Invoke-OktaRequest @requestArgs
                 }
                 catch { $thrown = $_ }
 
@@ -207,13 +207,13 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 }
 
                 try {
-                    $splat = @{
+                    $requestArgs = @{
                         Method = 'GET'
                         Path = '/api/v1/users'
                         Connection = $script:Connection
                         MaxRetry = 5
                     }
-                    $null = Invoke-OktaRequest @splat
+                    $null = Invoke-OktaRequest @requestArgs
                 }
                 catch { $null = $_ }
 
@@ -241,13 +241,13 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     return [PSCustomObject]@{ Content = '[{"id":"b"}]'; Headers = @{}; RawContentStream = $null }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
                     Connection = $script:Connection
                     Paginate = $true
                 }
-                $result = @(Invoke-OktaRequest @splat)
+                $result = @(Invoke-OktaRequest @requestArgs)
 
                 $result.Count | Should-Be 2
                 @($result.id) | Should-BeCollection @('a', 'b')
@@ -265,13 +265,13 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
                     Connection = $script:Connection
                     Paginate = $true
                 }
-                $result = @(Invoke-OktaRequest @splat)
+                $result = @(Invoke-OktaRequest @requestArgs)
 
                 $result.Count | Should-Be 1
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
@@ -304,13 +304,13 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = '[]'; Headers = @{}; RawContentStream = $null }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
                     Connection = $script:Connection
                     Paginate = $true
                 }
-                $result = Invoke-OktaRequest @splat
+                $result = Invoke-OktaRequest @requestArgs
 
                 @($result).Count | Should-Be 0
             }

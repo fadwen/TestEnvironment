@@ -24,7 +24,7 @@ Describe 'New-TestEnvironmentReport' -Tag 'Unit', 'Private' {
 
     It 'builds Provider, Target, GeneratedOn, the extra facts, Counts, Sections and one property per section, in order' {
         InModuleScope TestEnvironment {
-            $splat = @{
+            $reportArgs = @{
                 Provider = 'Okta'
                 Target = 'https://dev-1.okta.com'
                 TypeName = 'OktaEnvironmentReport'
@@ -35,7 +35,7 @@ Describe 'New-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                         Apps = @($null, [PSCustomObject]@{ Label = 'x' })
                     })
             }
-            $report = New-TestEnvironmentReport @splat
+            $report = New-TestEnvironmentReport @reportArgs
 
             @($report.PSObject.Properties.Name) | Should-BeCollection @('Provider', 'Target', 'GeneratedOn', 'Prefix', 'Licence', 'Users', 'Groups', 'Apps', 'Counts', 'Sections')
             $report.Provider | Should-Be 'Okta'
@@ -61,7 +61,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
             $script:Accented = $accented
-            $splat = @{
+            $reportArgs = @{
                 Provider = 'Authentik'
                 Target = 'https://auth.example.com'
                 Property = ([ordered]@{ Prefix = 'ZZ-TEST-' })
@@ -71,7 +71,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                     Apps   = @([PSCustomObject]@{ Name = 'Tom & Jerry <Wiki>' })
                 })
             }
-            $script:Report = New-TestEnvironmentReport @splat
+            $script:Report = New-TestEnvironmentReport @reportArgs
         }
     }
 

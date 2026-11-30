@@ -92,13 +92,13 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 $roleNames = @{}; foreach ($row in (Import-Csv (Join-Path $data 'OneLoginRoles.csv') -Encoding UTF8)) { $roleNames[$row.Key] = $row.Name }
                 $groupNames = @{}; foreach ($row in (Import-Csv (Join-Path $data 'OneLoginGroups.csv') -Encoding UTF8)) { $groupNames[$row.Key] = $row.Name }
                 $adaRow = Import-Csv (Join-Path $data 'OneLoginUsers.csv') -Encoding UTF8 | Where-Object Key -eq 'awhitfield'
-                $splat = @{
+                $identityArgs = @{
                     Row = $adaRow
                     RoleNameByKey = $roleNames
                     GroupNameByKey = $groupNames
                     Connection = @{ Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' }
                 }
-                $script:AdaDirectory = Resolve-OneLoginDirectoryIdentity @splat
+                $script:AdaDirectory = Resolve-OneLoginDirectoryIdentity @identityArgs
                 $script:NewAda = {
                     param([int]$Status)
                     $ada = [PSCustomObject]@{ id = 4001; username = 'zz-test-awhitfield'; firstname = 'Ada'; lastname = 'Whitfield'; title = 'Chief Executive'; department = 'Executive'; company = $null

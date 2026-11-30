@@ -115,13 +115,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
 
         It 'grants every requested scope and assigns every requested role' {
             InModuleScope TestEnvironment {
-                $splat = @{
+                $appArgs = @{
                     Scope = 'okta.users.read', 'okta.groups.read'
                     AdminRole = 'READ_ONLY_ADMIN'
                     PassThru = $true
                     Confirm = $false
                 }
-                $r = New-OktaServiceApp @splat
+                $r = New-OktaServiceApp @appArgs
 
                 @($r.Scopes) | Should-BeCollection @('okta.users.read', 'okta.groups.read')
                 @($r.AdminRoles) | Should-BeCollection @('READ_ONLY_ADMIN')
@@ -137,13 +137,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                     @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'; AuthType = 'ServiceApp' }
                 }
 
-                $splat = @{
+                $appArgs = @{
                     PassThru = $true
                     Confirm = $false
                     WarningVariable = 'warned'
                     WarningAction = 'SilentlyContinue'
                 }
-                $null = New-OktaServiceApp @splat
+                $null = New-OktaServiceApp @appArgs
 
                 @($warned) | Should-BeCollection -Count 1
                 "$warned" | Should-MatchString 'okta\.clients\.manage'
@@ -281,13 +281,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Get-OktaAccessToken { throw 'HTTP 403 grant not yet propagated' }
 
-                $splat = @{
+                $appArgs = @{
                     RevokeApiToken = 'bootstrap'
                     PassThru = $true
                     Confirm = $false
                     WarningAction = 'SilentlyContinue'
                 }
-                $r = New-OktaServiceApp @splat
+                $r = New-OktaServiceApp @appArgs
 
                 Should-NotInvoke Revoke-OktaApiToken
                 Should-NotInvoke Resolve-OktaApiToken
@@ -302,13 +302,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Resolve-OktaApiToken { throw "More than one token matches 'bootstrap'" }
 
-                $splat = @{
+                $appArgs = @{
                     RevokeApiToken = 'bootstrap'
                     PassThru = $true
                     Confirm = $false
                     WarningAction = 'SilentlyContinue'
                 }
-                $r = New-OktaServiceApp @splat
+                $r = New-OktaServiceApp @appArgs
 
                 Should-NotInvoke Revoke-OktaApiToken
                 $r.ApiTokenRevoked | Should-BeNull
@@ -347,13 +347,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                     return $null
                 }
 
-                $splat = @{
+                $appArgs = @{
                     Scope = 'okta.users.read', 'okta.groups.read'
                     PassThru = $true
                     Confirm = $false
                     WarningAction = 'SilentlyContinue'
                 }
-                $r = New-OktaServiceApp @splat
+                $r = New-OktaServiceApp @appArgs
 
                 @($r.Scopes) | Should-BeCollection @('okta.users.read')
                 @($r.Warnings | Where-Object { $_ -match 'okta\.groups\.read' }) |

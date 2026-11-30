@@ -49,13 +49,13 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'GET'
                     Path = '/core/groups/'
                     Connection = $script:Connection
                     Query = @{ search = 'ZZ TEST'; path = $null; empty = '' }
                 }
-                $null = Invoke-AuthentikRequest @splat
+                $null = Invoke-AuthentikRequest @requestArgs
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Uri -eq 'https://auth.example.com/api/v3/core/groups/?search=ZZ%20TEST'

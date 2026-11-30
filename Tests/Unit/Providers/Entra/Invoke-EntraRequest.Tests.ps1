@@ -112,13 +112,13 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'GET'
                     Path = '/users'
                     Connection = $script:TestConnection
                     Query = @{ '$filter' = "startswith(displayName,'A B')" }
                 }
-                Invoke-EntraRequest @splat | Out-Null
+                Invoke-EntraRequest @requestArgs | Out-Null
 
                 # AbsoluteUri, not ToString(). Invoke-WebRequest types -Uri as [uri], and
                 # Uri.ToString() renders the value back in its UNESCAPED form - so asserting
@@ -141,13 +141,13 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'GET'
                     Path = '/users'
                     Connection = $script:TestConnection
                     Query = @{ '$select' = 'id'; '$filter' = '' }
                 }
-                Invoke-EntraRequest @splat | Out-Null
+                Invoke-EntraRequest @requestArgs | Out-Null
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -notlike '*filter*' }
             }
@@ -160,13 +160,13 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
 
                 $name = 'Zo' + [char]0x00EB + ' M' + [char]0x00FC + 'ller'
-                $splat = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/users'
                     Connection = $script:TestConnection
                     Body = @{ displayName = $name }
                 }
-                Invoke-EntraRequest @splat | Out-Null
+                Invoke-EntraRequest @requestArgs | Out-Null
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     # Decoding the bytes back as UTF-8 must yield the original name. On
@@ -182,13 +182,13 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/users'
                     Connection = $script:TestConnection
                     Body = '{"already":"json"}'
                 }
-                Invoke-EntraRequest @splat | Out-Null
+                Invoke-EntraRequest @requestArgs | Out-Null
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     ([System.Text.Encoding]::UTF8.GetString($Body)) -eq '{"already":"json"}'
@@ -395,14 +395,14 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"sp1"}'; Headers = @{} }
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/servicePrincipals'
                     Connection = $script:TestConnection
                     RetryOnErrorMatch = 'does not reference a valid application object'
                     Body = @{ appId = 'x' }
                 }
-                $result = Invoke-EntraRequest @splat
+                $result = Invoke-EntraRequest @requestArgs
 
                 $script:CallCount | Should-Be 2
                 $result.id | Should-Be 'sp1'
@@ -423,14 +423,14 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     throw $record
                 }
 
-                $splat = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/servicePrincipals'
                     Connection = $script:TestConnection
                     RetryOnErrorMatch = 'does not reference a valid application object'
                     Body = @{ appId = 'x' }
                 }
-                { Invoke-EntraRequest @splat } |
+                { Invoke-EntraRequest @requestArgs } |
                     Should-Throw -ExceptionMessage '*failed with HTTP 400*Something else entirely*'
 
                 $script:CallCount | Should-Be 1

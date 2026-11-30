@@ -62,13 +62,13 @@ Describe 'Connect-OktaEnvironment' -Tag 'Unit', 'Public' {
         # call then 404s without naming the cause.
         InModuleScope TestEnvironment {
             $token = ConvertTo-SecureString 'good' -AsPlainText -Force
-            $splat = @{
+            $environmentArgs = @{
                 OrgUrl = 'https://trial-1-admin.okta.com'
                 ApiToken = $token
                 PassThru = $true
                 WarningAction = 'SilentlyContinue'
             }
-            $c = Connect-OktaEnvironment @splat
+            $c = Connect-OktaEnvironment @environmentArgs
 
             $c.OrgUrl | Should-Be 'https://trial-1.okta.com'
         }

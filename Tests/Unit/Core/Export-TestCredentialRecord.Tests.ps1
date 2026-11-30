@@ -45,7 +45,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
 
     It 'writes the public fields in order, never the secret as plaintext where the platform can protect it, and reads it back unchanged' {
         InModuleScope TestEnvironment {
-            $splat = @{
+            $recordArgs = @{
                 Path = $script:Record
                 Record = $script:Fields
                 Secret = 'tok-Zoë-秘密'
@@ -54,7 +54,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
                 Confirm = $false
                 WarningAction = 'SilentlyContinue'
             }
-            $written = Export-TestCredentialRecord @splat
+            $written = Export-TestCredentialRecord @recordArgs
 
             $bytes = [System.IO.File]::ReadAllBytes($script:Record)
             ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) | Should-BeFalse
@@ -75,7 +75,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
 
     It 'stores only a vault pointer under -UseSecretStore and reads the secret from the vault' {
         InModuleScope TestEnvironment {
-            $splat = @{
+            $recordArgs = @{
                 Path = $script:Record
                 Record = $script:Fields
                 Secret = 'tok'
@@ -85,7 +85,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
                 VaultName = 'LabVault'
                 Confirm = $false
             }
-            $written = Export-TestCredentialRecord @splat
+            $written = Export-TestCredentialRecord @recordArgs
 
             $stored = [System.IO.File]::ReadAllText($script:Record) | ConvertFrom-Json
             $stored.protection | Should-Be 'SecretStore'

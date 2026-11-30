@@ -25,12 +25,12 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
     BeforeAll {
         InModuleScope TestEnvironment {
             $script:KeyPair = New-OktaRsaKeyPair -KeySize 2048
-            $splat = @{
+            $assertionArgs = @{
                 PrivateJwk = $script:KeyPair.PrivateJwk
                 ClientId = '0oaTESTCLIENTID'
                 Audience = 'https://trial-123456.okta.com/oauth2/v1/token'
             }
-            $script:Assertion = New-OktaClientAssertion @splat
+            $script:Assertion = New-OktaClientAssertion @assertionArgs
         }
     }
 
@@ -122,12 +122,12 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
 
     It 'produces a different assertion each time' {
         InModuleScope TestEnvironment {
-            $splat = @{
+            $assertionArgs = @{
                 PrivateJwk = $script:KeyPair.PrivateJwk
                 ClientId = '0oaTESTCLIENTID'
                 Audience = 'https://trial-123456.okta.com/oauth2/v1/token'
             }
-            $second = New-OktaClientAssertion @splat
+            $second = New-OktaClientAssertion @assertionArgs
 
             $second | Should-NotBe $script:Assertion
         }
@@ -138,12 +138,12 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
         # symptom is an ImportParameters error about key lengths rather than anything that
         # names the cause.
         InModuleScope TestEnvironment {
-            $splat = @{
+            $assertionArgs = @{
                 PrivateJwk = $script:KeyPair.PublicJwk
                 ClientId = '0oaTESTCLIENTID'
                 Audience = 'https://x/oauth2/v1/token'
             }
-            { New-OktaClientAssertion @splat } |
+            { New-OktaClientAssertion @assertionArgs } |
                 Should-Throw -ExceptionMessage '*public key*'
         }
     }

@@ -289,12 +289,12 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
 
     It 'forwards the service app scope and credential path' {
         InModuleScope TestEnvironment {
-            $splat = @{
+            $environmentArgs = @{
                 ServiceAppScope = 'okta.users.read'
                 CredentialPath = 'TestDrive:/cred.json'
                 Confirm = $false
             }
-            $null = New-OktaEnvironment @splat
+            $null = New-OktaEnvironment @environmentArgs
 
             Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
                 $Scope -contains 'okta.users.read' -and $CredentialPath -eq 'TestDrive:/cred.json'
@@ -312,13 +312,13 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
             $vaultPassword.MakeReadOnly()
 
-            $splat = @{
+            $environmentArgs = @{
                 UseSecretStore = $true
                 VaultName = 'MyVault'
                 VaultPassword = $vaultPassword
                 Confirm = $false
             }
-            $null = New-OktaEnvironment @splat
+            $null = New-OktaEnvironment @environmentArgs
 
             Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
                 $UseSecretStore -and $VaultName -eq 'MyVault' -and $null -ne $VaultPassword
