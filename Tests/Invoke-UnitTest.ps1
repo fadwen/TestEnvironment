@@ -1,0 +1,223 @@
+#requires -Version 5.1
+
+<#
+.SYNOPSIS
+Runs the unit tests the way the quality gate runs them.
+
+.DESCRIPTION
+Runs the Pester tests under Tests/Unit in a shuffled order and fails, by throwing, unless the
+run passed. A developer and both test jobs of the workflow run this one script, so a result on
+a workstation means what it means in CI.
+
+The run fails when Pester returns nothing, when it found no tests, and when its result is not
+Passed. The result is tested, not the count of failed tests, because a failed BeforeAll or a
+file that failed discovery fails no test.
+
+The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
+start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
+
+With -Coverage the script measures command coverage of the shipped code and fails when it is
+below -MinimumCoverage. It lists the coverage of each area, because one figure for the module
+hides an area that is far below the rest. Code that runs in a Start-Job body is in another
+process and is never counted as covered.
+
+The suite reaches no tenant, domain, org, instance, realm or environment.
+
+.PARAMETER Path
+The test file or folder to run. The default is the Unit folder next to this script.
+
+.PARAMETER PesterVersion
+The exact version of Pester to import. The default is the version the workflow installs.
+
+.PARAMETER ShuffleSeed
+The seed of an earlier run, to repeat its order. A new seed is chosen when it is left out.
+
+.PARAMETER TagFilter
+Runs only the tests that have one of these tags, such as Contract, Safety or Destructive.
+
+.PARAMETER Coverage
+Measures command coverage and enforces -MinimumCoverage.
+
+.PARAMETER MinimumCoverage
+The lowest coverage, in percent of commands, that passes. The default is the floor the
+workflow enforces. It is ignored without -Coverage.
+
+.PARAMETER Verbosity
+How much Pester writes while it runs: None, Normal, Detailed or Diagnostic.
+
+.PARAMETER PassThru
+Returns the Pester result object after the checks have passed.
+
+.EXAMPLE
+./Tests/Invoke-UnitTest.ps1
+
+Runs the whole unit suite in a new shuffled order.
+
+.EXAMPLE
+./Tests/Invoke-UnitTest.ps1 -ShuffleSeed 1719944540 -Verbosity Detailed
+
+Repeats the order of the run that printed that seed, naming each test as it runs.
+
+.EXAMPLE
+./Tests/Invoke-UnitTest.ps1 -Coverage
+
+Runs the suite, lists the coverage of each area, and fails below the floor.
+
+.INPUTS
+None. This script does not accept pipeline input.
+
+.OUTPUTS
+None by default. With -PassThru, the Pester result object, Pester.Run.
+#>
+[CmdletBinding()]
+[OutputType('Pester.Run')]
+param(
+    [Parameter()]
+    [string]$Path = (Join-Path -Path $PSScriptRoot -ChildPath 'Unit'),
+
+    [Parameter()]
+    [version]$PesterVersion = '6.2.0',
+
+    [Parameter()]
+    [ValidateRange(1, 2147483647)]
+    [int]$ShuffleSeed,
+
+    [Parameter()]
+    [string[]]$TagFilter,
+
+    [Parameter()]
+    [switch]$Coverage,
+
+    [Parameter()]
+    [ValidateRange(0, 100)]
+    [double]$MinimumCoverage = 72,
+
+    [Parameter()]
+    [ValidateSet('None', 'Normal', 'Detailed', 'Diagnostic')]
+    [string]$Verbosity = 'Normal',
+
+    [Parameter()]
+    [switch]$PassThru
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+# Status lines are for the person or the log that runs the script, and are not its output.
+$InformationPreference = 'Continue'
+
+$repositoryRoot = Split-Path -Path $PSScriptRoot -Parent
+$testPath = Convert-Path -LiteralPath $Path
+
+Import-Module -Name Pester -RequiredVersion $PesterVersion -DisableNameChecking -ErrorAction Stop
+
+$seed = $ShuffleSeed
+if (-not $PSBoundParameters.ContainsKey('ShuffleSeed')) {
+    $seed = Get-Random -Minimum 1 -Maximum 2147483647
+}
+
+$configuration = New-PesterConfiguration
+$configuration.Run.Path = $testPath
+$configuration.Run.PassThru = $true
+$configuration.Run.Shuffle = $true
+$configuration.Run.ShuffleSeed = $seed
+$configuration.Output.Verbosity = $Verbosity
+if ($TagFilter) {
+    $configuration.Filter.Tag = $TagFilter
+}
+
+if ($Coverage) {
+    # Every entry has to match something: a pattern that matches nothing is reported as zero
+    # commands in zero files, and the run still passes.
+    $coveragePatterns = @(
+        'TestEnvironment.psm1'
+        'Core/*.ps1'
+        'Public/*.ps1'
+        'Providers/*/Private/*.ps1'
+        'Providers/*/Public/*.ps1'
+        'Providers/*/Initialize.ps1'
+    )
+    $coveragePaths = foreach ($pattern in $coveragePatterns) {
+        $fullPattern = Join-Path -Path $repositoryRoot -ChildPath $pattern
+        if (@(Get-ChildItem -Path $fullPattern -File).Count -eq 0) {
+            throw "The coverage path '$pattern' matches no file."
+        }
+        $fullPattern
+    }
+    $configuration.CodeCoverage.Enabled = $true
+    $configuration.CodeCoverage.Path = @($coveragePaths)
+    $configuration.CodeCoverage.CoveragePercentTarget = $MinimumCoverage
+    $configuration.CodeCoverage.OutputPath = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath 'TestEnvironment-coverage.xml'
+}
+
+Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersion, shuffle seed $seed"
+
+# Strict mode is inherited by every scope a script calls, so left on here it would be applied
+# to the test files as well. They are not run under it anywhere else, and three tests fail under
+# it for reasons that have nothing to do with the code they test. Whether a test passes must not
+# depend on which script started Pester, so the suite runs in a scope with strict mode off.
+$result = & {
+    Set-StrictMode -Off
+    Invoke-Pester -Configuration $configuration
+}
+
+# TotalCount is what discovery found, whatever the filter left of it, so the tests that ran
+# are counted from their outcomes.
+if ($null -eq $result -or ($result.PassedCount + $result.FailedCount) -eq 0) {
+    throw "Pester ran no tests from '$testPath'."
+}
+
+if ($result.Result -ne 'Passed') {
+    $summary = 'Failed tests: {0}. Failed blocks: {1}. Failed files: {2}.' -f @(
+        $result.FailedCount, $result.FailedBlocksCount, $result.FailedContainersCount)
+    throw "Pester result is '$($result.Result)'. $summary Repeat the order with -ShuffleSeed $seed."
+}
+
+Write-Information ('{0} passed, {1} skipped, in {2:n0} seconds.' -f @(
+        $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
+
+if ($Coverage) {
+    $analyzed = $result.CodeCoverage.CommandsAnalyzedCount
+    if ($analyzed -eq 0) {
+        throw 'Coverage analysed no commands, so the figure means nothing.'
+    }
+
+    # Missed and executed commands by area: Core, Public, the root module, and each provider.
+    $areaOf = {
+        param([string]$file)
+        $relative = $file.Substring($repositoryRoot.Length).TrimStart('\', '/') -replace '\\', '/'
+        $parts = $relative -split '/'
+        if ($parts[0] -eq 'Providers' -and $parts.Count -gt 1) {
+            return 'Providers/' + $parts[1]
+        }
+        if ($parts.Count -eq 1) {
+            return 'Root module'
+        }
+        $parts[0]
+    }
+    $areas = @{}
+    foreach ($kind in 'CommandsExecuted', 'CommandsMissed') {
+        foreach ($command in @($result.CodeCoverage.$kind)) {
+            $area = & $areaOf $command.File
+            if (-not $areas.ContainsKey($area)) {
+                $areas[$area] = @{ CommandsExecuted = 0; CommandsMissed = 0 }
+            }
+            $areas[$area][$kind]++
+        }
+    }
+    Write-Information 'Coverage by area, in percent of commands:'
+    foreach ($area in ($areas.Keys | Sort-Object)) {
+        $executed = $areas[$area]['CommandsExecuted']
+        $total = $executed + $areas[$area]['CommandsMissed']
+        Write-Information ('  {0,-22} {1,6:n1}  of {2,5} commands' -f $area, (100 * $executed / $total), $total)
+    }
+
+    $percent = [math]::Round($result.CodeCoverage.CoveragePercent, 2)
+    Write-Information "Coverage of the module: $percent percent of $analyzed commands. The minimum is $MinimumCoverage."
+    if ($percent -lt $MinimumCoverage) {
+        throw "Code coverage is $percent percent. The minimum is $MinimumCoverage."
+    }
+}
+
+if ($PassThru) {
+    $result
+}

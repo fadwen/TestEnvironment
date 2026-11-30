@@ -31,7 +31,7 @@ Everything specific to this module is in `CLAUDE.md`. The ones most often trippe
 ## The checks
 
 ```powershell
-Invoke-Pester ./Tests/Unit                                  # about a minute, no directory needed
+./Tests/Invoke-UnitTest.ps1                                 # the unit suite as CI runs it, no directory needed
 Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning
 ./Build/Build-Help.ps1                                      # after editing docs/
 ./Build/Publish-Module.ps1 -WhatIf                          # the full release rehearsal

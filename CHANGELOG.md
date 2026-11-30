@@ -28,6 +28,12 @@ All notable changes to this module are recorded here. Format follows
   FreeIPA client stops following redirects with the session cookie. The Okta, Entra and PingOne
   request functions refuse a next-page link whose scheme, host or port differs from the request's,
   before the token is sent to it. (#75)
+- **One script runs the unit suite, for a developer and for CI.** `Tests/Invoke-UnitTest.ps1`
+  shuffles every run, fails unless Pester's result is `Passed` and a test ran, and with `-Coverage`
+  measures the shipped code and fails below a floor of 72 percent of commands, the figure measured
+  when the gate was added (72.86). Both test jobs call it, Pester is pinned to 6.2.0 and
+  PSScriptAnalyzer to 1.25.0 in every job, and a pull request now rehearses the release with
+  `./Build/Publish-Module.ps1 -WhatIf`. (#76)
 
 ### Fixed
 

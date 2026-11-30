@@ -18,23 +18,24 @@ there with a seed to replay. `Module.Contract.Tests.ps1` still forces a fresh im
 asserts what a freshly imported module looks like.
 
 ```powershell
-Invoke-Pester -Path .\Tests
+.\Tests\Invoke-UnitTest.ps1
 
-Invoke-Pester -Path .\Tests -TagFilter 'Contract'     # manifest, exports, layout, seed data
-Invoke-Pester -Path .\Tests -TagFilter 'Safety'       # ownership proof, report-only, scoping
-Invoke-Pester -Path .\Tests -TagFilter 'Destructive'  # the teardown paths
+.\Tests\Invoke-UnitTest.ps1 -TagFilter 'Contract'     # manifest, exports, layout, seed data
+.\Tests\Invoke-UnitTest.ps1 -TagFilter 'Safety'       # ownership proof, report-only, scoping
+.\Tests\Invoke-UnitTest.ps1 -TagFilter 'Destructive'  # the teardown paths
+.\Tests\Invoke-UnitTest.ps1 -Coverage                 # coverage by area, and the floor CI enforces
 ```
 
-CI runs the suite shuffled with a fresh seed each time and prints the seed, so a test that only
-passes because of what ran before it fails there rather than on somebody's machine. Replay a
-failing order locally with the printed seed:
+`Invoke-UnitTest.ps1` is what both test jobs in CI run. It imports Pester 6.2.0, shuffles, and
+fails unless Pester's result is `Passed` and at least one test ran: a failed `BeforeAll` or a file
+that failed discovery fails no test, so a count of failed tests would let both through.
+
+Every run is shuffled with a fresh seed, on a workstation and in CI, and prints the seed, so a
+test that only passes because of what ran before it fails rather than hiding in file order. Repeat
+a failing order with the seed from the log or the failure message:
 
 ```powershell
-$cfg = New-PesterConfiguration
-$cfg.Run.Path = './Tests/Unit'
-$cfg.Run.Shuffle = $true
-$cfg.Run.ShuffleSeed = <seed from the job log>
-Invoke-Pester -Configuration $cfg
+.\Tests\Invoke-UnitTest.ps1 -ShuffleSeed 1719944540
 ```
 
 The `desktop` job in CI imports the module under Windows PowerShell 5.1, checks its exports, and then runs
