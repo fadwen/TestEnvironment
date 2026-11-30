@@ -9,6 +9,12 @@ Runs the Pester tests under Tests/Unit in a shuffled order and fails, by throwin
 run passed. A developer and both test jobs of the workflow run this one script, so a result on
 a workstation means what it means in CI.
 
+For that to hold, the module has to run under the same error preference in both places. A
+module's functions read the global $ErrorActionPreference, which is Stop in a workflow step and
+Continue at a prompt, so a function that writes a non-terminating error would end in one and
+carry on in the other. The script sets the global preference to Continue while Pester runs,
+which is what a person who imports the module has, and puts back the caller's value afterwards.
+
 The run fails when Pester returns nothing, when it found no tests, and when its result is not
 Passed. The result is tested, not the count of failed tests, because a failed BeforeAll or a
 file that failed discovery fails no test.
@@ -155,9 +161,19 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 # to the test files as well. They are not run under it anywhere else, and three tests fail under
 # it for reasons that have nothing to do with the code they test. Whether a test passes must not
 # depend on which script started Pester, so the suite runs in a scope with strict mode off.
-$result = & {
-    Set-StrictMode -Off
-    Invoke-Pester -Configuration $configuration
+#
+# The global error preference is the one the module's functions see, and it differs between a
+# workflow step and a prompt. It is held at Continue for the run and restored afterwards.
+$callerErrorPreference = $global:ErrorActionPreference
+$result = $null
+try {
+    $global:ErrorActionPreference = 'Continue'
+    $result = & {
+        Set-StrictMode -Off
+        Invoke-Pester -Configuration $configuration
+    }
+} finally {
+    $global:ErrorActionPreference = $callerErrorPreference
 }
 
 # TotalCount is what discovery found, whatever the filter left of it, so the tests that ran

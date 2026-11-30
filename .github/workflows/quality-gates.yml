@@ -63,9 +63,9 @@ jobs:
       - name: Install build modules
         shell: pwsh
         run: |
-          # Runners ship Pester 5.x, so Pester 6 is installed explicitly. Both tools are at an
-          # exact version: an unpinned install can change what a passing build means. The
-          # suites carry #Requires 6.1.0, a minimum that 6.2.0 satisfies.
+          # Runners ship Pester 5.x, so Pester 6 is installed explicitly. Everything this step
+          # installs is at an exact version: an unpinned install can change what a passing
+          # build means. The suites carry #Requires 6.1.0, a minimum that 6.2.0 satisfies.
           Install-PSResource -Name Pester -Version '6.2.0' -Scope CurrentUser -TrustRepository
           Install-PSResource -Name PSScriptAnalyzer -Version '1.25.0' -Scope CurrentUser -TrustRepository
 
@@ -74,7 +74,8 @@ jobs:
           # command to attach each mock to. Installing the real modules binds the suites
           # against the true parameter surface instead, which the stubs README says is the
           # preferred case wherever it is available.
-          Install-PSResource -Name Microsoft.PowerShell.SecretManagement, Microsoft.PowerShell.SecretStore -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Microsoft.PowerShell.SecretManagement -Version '1.1.2' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Microsoft.PowerShell.SecretStore -Version '1.0.6' -Scope CurrentUser -TrustRepository
           $PSVersionTable | ConvertTo-Json -Depth 3
 
       - name: PSScriptAnalyzer
