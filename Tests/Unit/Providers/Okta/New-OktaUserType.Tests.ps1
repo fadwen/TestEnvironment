@@ -163,7 +163,7 @@ Describe 'New-OktaProfileAttribute across user types' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $null = New-OktaProfileAttribute -Remove -PassThru -Confirm:$false
 
-            Should-Invoke Invoke-OktaPendingCleanupRequest -ParameterFilter {
+            Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                 $null -eq $Body.definitions.custom.properties['labSeedTag']
             }
         }

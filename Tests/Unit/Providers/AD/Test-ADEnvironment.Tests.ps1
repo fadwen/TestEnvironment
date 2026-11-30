@@ -112,7 +112,9 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
             Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
             Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            Should-Invoke Resolve-ADTestGroupMember -ParameterFilter { $SeedRoot -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+            # How often the rules are resolved follows the data; that none is resolved outside the
+            # seed root is what this test is about.
+            Should-Invoke Resolve-ADTestGroupMember -Times 0 -Exactly -ParameterFilter { $SeedRoot -ne 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
         }
     }
 

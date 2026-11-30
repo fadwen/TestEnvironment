@@ -90,7 +90,8 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
             $nest = @($script:Added | Where-Object { $_.Members -like 'CN=ZZ-TEST-Sales Management,*' })
             $nest.Count | Should-Be 1
             $nest[0].Group | Should-Be "CN=ZZ-TEST-Sales,OU=Groups,$($script:Root)"
-            Should-Invoke Get-ADGroup -ParameterFilter { $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+            # Every lookup is under the seed OU; how many there are follows the data.
+            Should-Invoke Get-ADGroup -Times 0 -Exactly -ParameterFilter { $SearchBase -ne 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
             Should-NotInvoke Get-ADGroup -ParameterFilter { -not $SearchBase }
         }
     }

@@ -106,7 +106,7 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
             $null = New-ADTestPasswordPolicy -Confirm:$false
             @($script:Applied | ForEach-Object { $_.Identity }) |
                 Should-BeCollection @('ZZ-TEST-executives', 'ZZ-TEST-privileged', 'ZZ-TEST-contractors')
-            Should-Invoke Get-ADGroup -ParameterFilter { $Filter -like "*ZZ-TEST-Executives*" }
+            Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $Filter -like "*ZZ-TEST-Executives*" }
         }
     }
 

@@ -53,7 +53,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
 
                 Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
 
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Uri -eq 'https://graph.microsoft.com/v1.0/users'
                 }
             }
@@ -67,7 +67,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
 
                 Invoke-EntraRequest -Method GET -Path '/users' -ApiVersion beta -Connection $script:TestConnection | Out-Null
 
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Uri -eq 'https://graph.microsoft.com/beta/users'
                 }
             }
@@ -81,7 +81,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
 
                 Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
 
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Headers['Authorization'] -eq 'Bearer test-token'
                 }
             }
@@ -94,10 +94,10 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
 
                 Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter { -not $Headers.ContainsKey('ConsistencyLevel') }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { -not $Headers.ContainsKey('ConsistencyLevel') }
 
                 Invoke-EntraRequest -Method GET -Path '/users' -ConsistencyLevel -Connection $script:TestConnection | Out-Null
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter { $Headers['ConsistencyLevel'] -eq 'eventual' }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Headers['ConsistencyLevel'] -eq 'eventual' }
             }
         }
 
@@ -139,7 +139,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection `
                     -Query @{ '$select' = 'id'; '$filter' = '' } | Out-Null
 
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter { $Uri -notlike '*filter*' }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -notlike '*filter*' }
             }
         }
 
@@ -153,7 +153,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 Invoke-EntraRequest -Method POST -Path '/users' -Connection $script:TestConnection `
                     -Body @{ displayName = $name } | Out-Null
 
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     # Decoding the bytes back as UTF-8 must yield the original name. On
                     # Windows PowerShell an unencoded body would arrive as question marks.
                     ([System.Text.Encoding]::UTF8.GetString($Body)) -like "*$name*"
@@ -170,7 +170,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 Invoke-EntraRequest -Method POST -Path '/users' -Connection $script:TestConnection `
                     -Body '{"already":"json"}' | Out-Null
 
-                Should-Invoke Invoke-WebRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     ([System.Text.Encoding]::UTF8.GetString($Body)) -eq '{"already":"json"}'
                 }
             }

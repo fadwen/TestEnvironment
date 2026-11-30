@@ -100,7 +100,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                 $null = New-OktaProfileAttribute -Attribute labClearanceLevel `
                     -PassThru -Confirm:$false
 
-                Should-Invoke Invoke-OktaPendingCleanupRequest -ParameterFilter {
+                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                     $p = $Body.definitions.custom.properties['labClearanceLevel']
                     @($p.enum) -join ',' -eq 'Low,Standard,High' -and
                     (@($p.oneOf | ForEach-Object { $_.const }) -join ',') -eq 'Low,Standard,High' -and
@@ -114,7 +114,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                 $null = New-OktaProfileAttribute -Attribute labEntitlements `
                     -PassThru -Confirm:$false
 
-                Should-Invoke Invoke-OktaPendingCleanupRequest -ParameterFilter {
+                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                     $p = $Body.definitions.custom.properties['labEntitlements']
                     $p.type -eq 'array' -and $p.items.type -eq 'string' -and $p.union -eq 'DISABLE'
                 }
@@ -128,7 +128,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                 $null = New-OktaProfileAttribute -Attribute labBadgeId, labIsContractor `
                     -PassThru -Confirm:$false
 
-                Should-Invoke Invoke-OktaPendingCleanupRequest -ParameterFilter {
+                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                     $badge = $Body.definitions.custom.properties['labBadgeId']
                     $flag = $Body.definitions.custom.properties['labIsContractor']
                     $badge.minLength -eq 4 -and $badge.maxLength -eq 12 -and
@@ -158,7 +158,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $r = New-OktaProfileAttribute -Remove -PassThru -Confirm:$false
 
-                Should-Invoke Invoke-OktaPendingCleanupRequest -ParameterFilter {
+                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                     $props = $Body.definitions.custom.properties
                     @($props.Keys).Count -gt 0 -and
                     @($props.Keys | Where-Object { $null -ne $props[$_] }).Count -eq 0

@@ -171,9 +171,9 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
             $r.ZonesExisting | Should-Be 1
             $r.Errors | Should-BeCollection -Count 0
-            Should-Invoke Get-ADObject -ParameterFilter { $SearchBase -eq 'DC=ForestDnsZones,DC=contoso,DC=com' }
+            Should-Invoke Get-ADObject -Times 2 -Exactly -ParameterFilter { $SearchBase -eq 'DC=ForestDnsZones,DC=contoso,DC=com' }
             Should-NotInvoke Get-ADObject -ParameterFilter { $SearchBase -eq 'DC=ForestDnsZones,DC=child,DC=contoso,DC=com' }
-            Should-Invoke Get-ADObject -ParameterFilter { $SearchBase -eq 'DC=DomainDnsZones,DC=child,DC=contoso,DC=com' }
+            Should-Invoke Get-ADObject -Times 2 -Exactly -ParameterFilter { $SearchBase -eq 'DC=DomainDnsZones,DC=child,DC=contoso,DC=com' }
         }
     }
 
@@ -187,7 +187,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
             $null = New-ADTestDnsZone -SkipDeviceRecords -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
-            Should-Invoke Get-ADObject -ParameterFilter { $SearchBase -eq 'DC=ForestDnsZones,DC=contoso,DC=com' }
+            Should-Invoke Get-ADObject -Times 2 -Exactly -ParameterFilter { $SearchBase -eq 'DC=ForestDnsZones,DC=contoso,DC=com' }
         }
     }
 

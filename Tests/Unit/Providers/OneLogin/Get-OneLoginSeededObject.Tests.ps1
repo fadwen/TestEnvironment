@@ -57,7 +57,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                 @(Get-OneLoginSeededObject -Type Users -Connection $script:Connection).id | Should-BeCollection @(10)
                 # The listing leaves custom_attributes out unless it is named; found live, when the
                 # first seed proved nobody.
-                Should-Invoke Invoke-OneLoginRequest -ParameterFilter {
+                Should-Invoke Invoke-OneLoginRequest -Times 1 -Exactly -ParameterFilter {
                     $Path -eq 'users' -and $Query['custom_attributes.zztest_seed_tag'] -eq 'ZZ-TEST-seed' -and $Query.fields -like '*custom_attributes*'
                 }
             }

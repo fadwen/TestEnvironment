@@ -63,13 +63,13 @@ Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
     It 'prints the counts, the matches, each side''s own people, the states and the verdict' {
         InModuleScope TestEnvironment {
             $null = Compare-TestEnvironment -Provider Entra, PingOne
-            Should-Invoke Write-TestMessage -ParameterFilter { $Type -eq 'Header' -and $Message -like '*Entra and PingOne*' }
-            Should-Invoke Write-TestMessage -ParameterFilter { $Message -eq 'Entra: 2 people in tenant-1' }
-            Should-Invoke Write-TestMessage -ParameterFilter { $Message -eq 'Matched 1: 1 by login key, 0 by display name' }
-            Should-Invoke Write-TestMessage -ParameterFilter { $Message -eq 'Only in Entra: 1 (awhitfield (Ada Whitfield))' }
-            Should-Invoke Write-TestMessage -ParameterFilter { $Message -eq 'Only in PingOne: none' }
-            Should-Invoke Write-TestMessage -ParameterFilter { $Message -like 'Enabled differs for 1*' -and $Type -eq 'Info' }
-            Should-Invoke Write-TestMessage -ParameterFilter { $Type -eq 'Success' -and $Message -like 'Names agree*' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' -and $Message -like '*Entra and PingOne*' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Entra: 2 people in tenant-1' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Matched 1: 1 by login key, 0 by display name' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Only in Entra: 1 (awhitfield (Ada Whitfield))' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Only in PingOne: none' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -like 'Enabled differs for 1*' -and $Type -eq 'Info' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Success' -and $Message -like 'Names agree*' }
         }
     }
 
