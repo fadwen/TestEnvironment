@@ -17,6 +17,10 @@ BeforeDiscovery {
         @{ Name = 'Tls, Tls11'; Current = 'Tls, Tls11'; Expected = 'Tls, Tls11, Tls12' }
         @{ Name = 'Tls12'; Current = 'Tls12'; Expected = 'Tls12' }
         @{ Name = 'Tls11, Tls12'; Current = 'Tls11, Tls12'; Expected = 'Tls11, Tls12' }
+        # A session restricted to something newer already reaches the providers and is not loosened.
+        @{ Name = 'Tls13'; Current = 'Tls13'; Expected = 'Tls13' }
+        @{ Name = 'Tls11, Tls13'; Current = 'Tls11, Tls13'; Expected = 'Tls11, Tls13' }
+        @{ Name = 'Tls12, Tls13'; Current = 'Tls12, Tls13'; Expected = 'Tls12, Tls13' }
     )
 }
 

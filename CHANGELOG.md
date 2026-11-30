@@ -19,10 +19,12 @@ All notable changes to this module are recorded here. Format follows
   `[System.Net.ServicePointManager]::SecurityProtocol` whenever the bit was not set. On a current
   Windows the value is `SystemDefault`, which is 0 and means the operating system chooses, so the
   result was `Tls12` alone: TLS 1.3 was lost for the module and for everything else in the session.
-  TLS 1.2 is now added only to a set that names protocols and lacks it, which is the case the code
-  was written for, and `SystemDefault` is left alone. The three copies of the decision, in
-  `Invoke-TestWebRequest`, `New-EntraDeviceCodeToken` and `New-FreeIPAHttpClient`, call one
-  function, `Resolve-TestSecurityProtocol`. PowerShell 7 was never affected. (#73)
+  TLS 1.2 is now added only to a set that names nothing but older protocols, which is the case the
+  code was written for. `SystemDefault` is left alone, and so is a session restricted to TLS 1.3,
+  which the module used to loosen. `Invoke-TestWebRequest` and `New-FreeIPAHttpClient` call one
+  function, `Resolve-TestSecurityProtocol`, in place of their own copies of the decision; the
+  third copy, in `New-EntraDeviceCodeToken`, is gone, because both of its requests already go
+  through `Invoke-TestWebRequest`. PowerShell 7 was never affected. (#73)
 
 ## [1.5.0] - 2026-09-29
 

@@ -85,15 +85,6 @@
         [string[]]$Scope = @('.default')
     )
 
-    if (-not (Get-TestRuntime).Capability.ModernTls) {
-        # Assigned only when the value changes: SystemDefault is left for the operating system.
-        $enabledProtocol = [System.Net.ServicePointManager]::SecurityProtocol
-        $neededProtocol = Resolve-TestSecurityProtocol -Current $enabledProtocol
-        if ($neededProtocol -ne $enabledProtocol) {
-            [System.Net.ServicePointManager]::SecurityProtocol = $neededProtocol
-        }
-    }
-
     $previousProgress = $ProgressPreference
     $ProgressPreference = 'SilentlyContinue'
 

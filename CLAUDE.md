@@ -239,7 +239,8 @@ and its error and retry handling:
   none, which turned every accented name into mojibake. A service that declares UTF-8 today is not a
   reason to trust it, because the header is not this module's to control.
 - **TLS 1.2 is added on the Desktop edition**, only ever adding to the enabled set, and only to a
-  set that names protocols. `SystemDefault` is the value 0 and means the operating system chooses,
+  set that names nothing newer than TLS 1.1; a session restricted to TLS 1.3 is not loosened.
+  `SystemDefault` is the value 0 and means the operating system chooses,
   so `-bor Tls12` on it gives `Tls12` alone and pins the whole session to TLS 1.2: the module did
   that on every current Windows through 1.5.0. `Core/Resolve-TestSecurityProtocol.ps1` is the one
   place the decision is made, a pure function so it is tested on both editions. PowerShell 7

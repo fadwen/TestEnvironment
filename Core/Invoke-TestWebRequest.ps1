@@ -25,8 +25,10 @@
           New-TestWebRequestError describes: the status as an integer, the headers as a
           case-insensitive hashtable, the body in ErrorDetails. A transport failure with no
           response propagates untouched.
-        - TLS 1.2 is added on Windows PowerShell, which can still default to TLS 1.0, only ever
-          adding to the enabled set. PowerShell 7 negotiates on its own.
+        - On Windows PowerShell, TLS 1.2 is added to a session that names only older protocols,
+          never removing any. A session set to SystemDefault, or one that already names TLS 1.2
+          or newer, is left alone: Resolve-TestSecurityProtocol decides. PowerShell 7 negotiates
+          on its own.
         - The progress bar is suppressed around the call, which on 5.1 costs more than the call,
           and the preference is restored whether the call threw or not.
 
