@@ -139,8 +139,7 @@
         throw ("Could not generate a password avoiding all $($NotContaining.Count) forbidden " +
             "substrings in $attemptLimit attempts. Check that they are not so short or so many " +
             'that no password of this length could satisfy them.')
-    }
-    finally {
+    } finally {
         $rng.Dispose()
     }
 }

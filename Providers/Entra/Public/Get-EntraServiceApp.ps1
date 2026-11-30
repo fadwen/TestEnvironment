@@ -69,8 +69,7 @@
     $record = $null
     try {
         $record = Get-Content -LiteralPath $recordPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    }
-    catch {
+    } catch {
         Write-Error "The credential record at $recordPath could not be read: $($_.Exception.Message)" -ErrorAction Stop
         return
     }
@@ -78,8 +77,7 @@
     # Records written before the vault path existed carry no keyProtection and mean the store.
     $protection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
         $record.keyProtection
-    }
-    else { 'CertificateStore' }
+    } else { 'CertificateStore' }
 
     # The private key, checked separately from the record that names it, and looked for where
     # the record says it is rather than always in the store.
@@ -92,12 +90,10 @@
             # succeeded, which is worse than not reporting at all.
             $stored = Get-EntraStoredCredential -TenantId $TenantId -VaultPassword $VaultPassword -ErrorAction Stop
             $certificate = $stored.Certificate
-        }
-        else {
+        } else {
             $certificate = Get-TestCertificate -Thumbprint $record.certificateThumbprint -ErrorAction Stop
         }
-    }
-    catch {
+    } catch {
         Write-Verbose "The private key is not usable: $($_.Exception.Message)"
     }
 
@@ -120,8 +116,7 @@
             $grantedNow = @($assignments | ForEach-Object {
                     if ($catalogue.ContainsKey($_.appRoleId)) { $catalogue[$_.appRoleId] } else { $_.appRoleId }
                 } | Sort-Object)
-        }
-        catch {
+        } catch {
             $applicationExists = $false
             Write-Verbose "Could not read the application back: $($_.Exception.Message)"
         }
@@ -131,8 +126,7 @@
     if ($TestCredential) {
         if (-not $certificate) {
             $credentialWorks = $false
-        }
-        else {
+        } else {
             try {
                 $probe = @{
                     TenantId       = $TenantId
@@ -146,8 +140,7 @@
                 }
                 $null = Get-EntraAccessToken -Connection $probe
                 $credentialWorks = $true
-            }
-            catch {
+            } catch {
                 $credentialWorks = $false
                 Write-Verbose "Credential test failed: $($_.Exception.Message)"
             }

@@ -70,8 +70,7 @@ function New-FreeIPACertificate {
         $wanted = if ($row.State -eq 'Revoked') { 'REVOKED' } else { 'VALID' }
         try {
             $target = & $describe $row
-        }
-        catch {
+        } catch {
             $result.Errors += $_.Exception.Message
             Write-Error $_.Exception.Message
             continue
@@ -129,8 +128,7 @@ function New-FreeIPACertificate {
                     Subject   = (& $first $issued.result.subject); State = $row.State
                     NotAfter  = (ConvertFrom-FreeIPACertificateDate -Value $issued.result.valid_not_after)
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to issue certificate '$($row.Key)' to $($target.Principal): $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

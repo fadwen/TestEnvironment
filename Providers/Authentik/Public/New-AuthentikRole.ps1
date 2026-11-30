@@ -65,8 +65,7 @@ function New-AuthentikRole {
                 $role = $existingByName[$name]
                 $result.UpdatedRoles++
                 Write-Verbose "Role $name already exists"
-            }
-            else {
+            } else {
                 $role = Invoke-AuthentikRequest -Method POST -Path '/rbac/roles/' -Body @{ name = $name } -Connection $connection
                 $result.CreatedRoles++
                 Write-Verbose "Created role $name"
@@ -108,8 +107,7 @@ function New-AuthentikRole {
                     Permissions = $permissions
                     Groups      = $assigned
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create role '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

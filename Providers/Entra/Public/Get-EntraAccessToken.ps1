@@ -93,8 +93,7 @@
                 grant_type    = 'refresh_token'
                 refresh_token = $Connection.RefreshToken
             }
-        }
-        else {
+        } else {
             $assertion = New-EntraClientAssertion -Certificate $Connection.Certificate `
                 -ClientId $Connection.ClientId -TenantId $Connection.TenantId
             @{
@@ -114,8 +113,7 @@
             $response = Invoke-TestWebRequest -Uri $tokenUri -Method POST -Body $body `
                 -ContentType 'application/x-www-form-urlencoded'
             $payload = $response.Content | ConvertFrom-Json
-        }
-        catch {
+        } catch {
             # Entra puts the actionable part in error_description, including the AADSTS code,
             # and PowerShell discards the response body by default on both editions.
             $detail = Get-EntraErrorDetail -ErrorRecord $_

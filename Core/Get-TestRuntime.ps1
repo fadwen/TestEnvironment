@@ -105,11 +105,9 @@ function Get-TestRuntime {
     $preferred = ($edition -eq 'Core' -and $version -ge [version]'7.6')
     $recommendation = if ($preferred) {
         'PowerShell 7.6 or later: the preferred PowerShell for every provider.'
-    }
-    elseif ($edition -eq 'Core') {
+    } elseif ($edition -eq 'Core') {
         'PowerShell 7.6 or later is preferred; this build has the same HTTP paths and is supported.'
-    }
-    else {
+    } else {
         'Windows PowerShell 5.1 is supported and is what a freshly built domain controller has; the Entra, Okta, Authentik, FreeIPA and PingOne providers are better served by PowerShell 7.6 or later.'
     }
 

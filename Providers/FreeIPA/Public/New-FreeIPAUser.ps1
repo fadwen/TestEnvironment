@@ -148,17 +148,14 @@ function New-FreeIPAUser {
             if ($isStaged) {
                 if ($existingStaged.ContainsKey($login)) { $plan.Method = 'stageuser_mod'; $plan.IgnoreError = @('EmptyModlist'); $plan.Outcome = 'Updated' }
                 else { $plan.Method = 'stageuser_add'; $plan.Outcome = 'Created' }
-            }
-            elseif ($existingPreserved.ContainsKey($login)) {
+            } elseif ($existingPreserved.ContainsKey($login)) {
                 # Already preserved. Every membership is gone and the entry is the audit trail;
                 # re-adding would mean un-preserving, which is not what a re-run means.
                 $plan.LeftPreserved = $true
                 $plan.Outcome = 'Updated'
-            }
-            elseif ($existingActive.ContainsKey($login)) {
+            } elseif ($existingActive.ContainsKey($login)) {
                 $plan.Method = 'user_mod'; $plan.IgnoreError = @('EmptyModlist'); $plan.Outcome = 'Updated'
-            }
-            else {
+            } else {
                 if ($row.NoPrivateGroup -eq 'TRUE') {
                     $groupKey = $row.PrimaryGroup
                     if (-not $gidByGroupKey.ContainsKey($groupKey)) {
@@ -177,8 +174,7 @@ function New-FreeIPAUser {
                 $plan.Method = 'user_add'; $plan.Outcome = 'Created'
             }
             $plans.Add($plan)
-        }
-        catch {
+        } catch {
             $message = "Failed to create user '$login': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -218,8 +214,7 @@ function New-FreeIPAUser {
                 Set-FreeIPAPassword -Connection $connection -Username $plan.Login -OldPassword $plan.Temporary -NewPassword $plainPassword -Confirm:$false
             }
             $result.PasswordsSet++
-        }
-        catch {
+        } catch {
             $message = "Failed to set the password of '$($plan.Login)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -284,8 +279,7 @@ function New-FreeIPAUser {
                     $result.Errors += $message
                     Write-Error $message
                 }
-            }
-            catch {
+            } catch {
                 $message = "Failed to add members to group '$groupName': $($_.Exception.Message)"
                 $result.Errors += $message
                 Write-Error $message

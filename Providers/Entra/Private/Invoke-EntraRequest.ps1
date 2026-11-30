@@ -179,8 +179,7 @@
                 Write-Verbose "Graph $Method $nextUri (attempt $attempt)"
                 $response = Invoke-TestWebRequest @requestArgs
                 break
-            }
-            catch {
+            } catch {
                 $statusCode = 0
                 if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) {
                     try { $statusCode = [int]$_.Exception.Response.StatusCode } catch { $statusCode = 0 }
@@ -231,8 +230,7 @@
                             $waitSeconds = [Math]::Min(60, $parsed)
                         }
                     }
-                }
-                catch {
+                } catch {
                     Write-Verbose "No usable Retry-After header; backing off instead."
                 }
 

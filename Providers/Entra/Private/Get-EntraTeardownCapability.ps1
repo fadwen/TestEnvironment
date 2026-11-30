@@ -61,8 +61,7 @@ function Get-EntraTeardownCapability {
     if ($segments.Count -ge 2) {
         try {
             $claims = [System.Text.Encoding]::UTF8.GetString((ConvertFrom-TestBase64Url -Text $segments[1])) | ConvertFrom-Json
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not decode the token claims: $($_.Exception.Message)"
         }
     }
@@ -89,8 +88,7 @@ function Get-EntraTeardownCapability {
         if ($identityKind -eq 'User') {
             $me = Invoke-EntraRequest -Method GET -Path '/me' -Query @{ '$select' = 'id' } -Connection $Connection
             $identityObjectId = [string]$me.id
-        }
-        elseif ($Connection.ClientId) {
+        } elseif ($Connection.ClientId) {
             $principal = @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $Connection -Paginate -ConsistencyLevel `
                     -Query @{ '$filter' = "appId eq '$($Connection.ClientId)'"; '$select' = 'id' }) | Select-Object -First 1
             if ($principal) { $identityObjectId = [string]$principal.id }
@@ -104,8 +102,7 @@ function Get-EntraTeardownCapability {
             $directoryRoles = @($memberships | ForEach-Object { [string]$_.roleTemplateId } | Where-Object { $_ })
             $rolesKnown = $true
         }
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not read the identity's directory roles, so they are treated as unknown: $($_.Exception.Message)"
     }
     $directoryRoles = @($directoryRoles + $tokenRoles | Sort-Object -Unique)

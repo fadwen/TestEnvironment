@@ -55,8 +55,7 @@ function New-FreeIPAIdView {
             if ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'idview_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedViews++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'idview_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedViews++
                 Write-Verbose "Created ID view $name"
@@ -78,8 +77,7 @@ function New-FreeIPAIdView {
                     if ($override.Shell) { $fields['loginshell'] = $override.Shell }
                     if ($override.HomeDirectory) { $fields['homedirectory'] = $override.HomeDirectory }
                     if ($override.Gecos) { $fields['gecos'] = $override.Gecos }
-                }
-                else {
+                } else {
                     if ($override.Login) { $fields['cn'] = $override.Login }
                     if ($override.Gid -match '^\d+$') { $fields['gidnumber'] = [int]$override.Gid }
                 }
@@ -90,8 +88,7 @@ function New-FreeIPAIdView {
                 if ($shown) {
                     $null = Invoke-FreeIPARequest -Method "${noun}_mod" -Arguments @($name, $anchor) -Options $fields -Connection $connection -IgnoreError 'EmptyModlist'
                     $result.OverridesUpdated++
-                }
-                else {
+                } else {
                     $null = Invoke-FreeIPARequest -Method "${noun}_add" -Arguments @($name, $anchor) -Options $fields -Connection $connection
                     $result.OverridesCreated++
                 }
@@ -106,8 +103,7 @@ function New-FreeIPAIdView {
             }
 
             $views.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Overrides = @($overrideRows | Where-Object { $_.View -eq $row.Name }).Count })
-        }
-        catch { & $record "Failed to create ID view '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create ID view '$name': $($_.Exception.Message)" }
     }
 
     $result.Views = $views.ToArray()

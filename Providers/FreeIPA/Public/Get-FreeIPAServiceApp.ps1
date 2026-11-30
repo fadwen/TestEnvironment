@@ -81,8 +81,7 @@ function Get-FreeIPAServiceApp {
         try {
             $shown = Invoke-FreeIPARequest -Method 'user_show' -Arguments $credential.Username -IgnoreError 'NotFound' -Connection $connection
             $accountExists = [bool]$shown
-        }
-        catch {
+        } catch {
             $accountExists = $false
             Write-Verbose "Could not read the account back: $($_.Exception.Message)"
         }
@@ -100,12 +99,10 @@ function Get-FreeIPAServiceApp {
             $login = Connect-FreeIPASession -Connection $probe
             $credentialWorks = [bool]$login.Success
             if (-not $login.Success) { Write-Verbose "Credential test failed: $($login.Reason)" }
-        }
-        catch {
+        } catch {
             $credentialWorks = $false
             Write-Verbose "Credential test failed: $($_.Exception.Message)"
-        }
-        finally {
+        } finally {
             if ($probeHttp) { $probeHttp.Client.Dispose() }
         }
     }

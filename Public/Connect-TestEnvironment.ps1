@@ -62,8 +62,7 @@
         $connection = $null
         try {
             $connection = & $target @forward
-        }
-        catch {
+        } catch {
             $script:ActiveProvider = $null
             throw
         }

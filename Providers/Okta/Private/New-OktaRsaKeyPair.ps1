@@ -59,8 +59,7 @@
         # the concrete CSP type, which has taken a key size in its constructor since .NET 1.
         try {
             $rsa = [System.Security.Cryptography.RSA]::Create($KeySize)
-        }
-        catch {
+        } catch {
             Write-Verbose "RSA::Create(int) unavailable ($($_.Exception.Message)); using RSACryptoServiceProvider."
             $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider($KeySize)
         }
@@ -103,8 +102,7 @@
             PublicJwk  = $publicJwk
             PrivateJwk = $privateJwk
         }
-    }
-    finally {
+    } finally {
         if ($rsa -is [System.IDisposable]) { $rsa.Dispose() }
     }
 }

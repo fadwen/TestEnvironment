@@ -88,8 +88,7 @@
         # installer was called directly, and not at the import below with a different error.
         try {
             Install-TestRequiredModule -Name $required -Scope CurrentUser -Confirm:$false -ErrorAction Stop
-        }
-        catch {
+        } catch {
             throw
         }
     }
@@ -119,8 +118,7 @@
             -Interaction None -Confirm:$false -ErrorAction Stop
         Write-Verbose 'Configured SecretStore for unattended password authentication'
         $state.Authentication = 'Password'
-    }
-    else {
+    } else {
         # Never reconfigured. SecretStore configuration is per USER and shared with every other
         # module using it - ADTestEnvironment and OktaTestEnvironment both do - so changing it
         # here would change it for them. Whatever the store already is, this adapts to it.
@@ -155,8 +153,7 @@
                 Unlock-SecretStore -Password $attempt -ErrorAction Stop
                 $unlocked = $true
                 break
-            }
-            catch {
+            } catch {
                 $unlockError = $_
             }
         }
@@ -169,8 +166,7 @@
                 "-VaultPassword with the existing password.") -ErrorAction Stop
             return $result
         }
-    }
-    else {
+    } else {
         Write-Verbose 'Store uses no authentication; no unlock needed'
     }
 

@@ -60,8 +60,7 @@ function ConvertFrom-AuthentikSetting {
 
         if ($value.Contains('|')) {
             $result[$key] = @($value -split '\|' | ForEach-Object { & $typed $_ })
-        }
-        else {
+        } else {
             $result[$key] = & $typed $value
         }
     }

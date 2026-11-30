@@ -115,8 +115,7 @@
             if ($_ -match '^\s*Version\s*=') { "Version=$newVersion" } else { $_ }
         }
         Set-Content -LiteralPath $gptIni -Value $ini -Encoding ASCII
-    }
-    else {
+    } else {
         Set-Content -LiteralPath $gptIni -Value @('[General]', "Version=$newVersion") -Encoding ASCII
     }
 

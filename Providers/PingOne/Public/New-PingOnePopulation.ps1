@@ -52,8 +52,7 @@ function New-PingOnePopulation {
             $result = Invoke-PingOneRequest -Method POST -Path 'populations' -Body $body -Connection $connection
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id })
             Write-Verbose "Created population $name"
-        }
-        catch {
+        } catch {
             $errors.Add("Could not create population ${name}: $($_.Exception.Message)")
             Write-Warning "Could not create population ${name}: $($_.Exception.Message)"
         }

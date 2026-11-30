@@ -64,15 +64,13 @@ function New-FreeIPAPasswordPolicy {
             if ($existing.ContainsKey($groupNameInRealm)) {
                 $null = Invoke-FreeIPARequest -Method 'pwpolicy_mod' -Arguments $groupNameInRealm -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedPolicies++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'pwpolicy_add' -Arguments $groupNameInRealm -Options $options -Connection $connection
                 $result.CreatedPolicies++
                 Write-Verbose "Created password policy for $groupNameInRealm"
             }
             $policies.Add([PSCustomObject]@{ Key = $row.Group; Group = $groupNameInRealm; Priority = $row.Priority })
-        }
-        catch {
+        } catch {
             $message = "Failed to create the password policy for '$groupNameInRealm': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

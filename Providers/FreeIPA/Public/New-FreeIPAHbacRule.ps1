@@ -59,13 +59,11 @@ function New-FreeIPAHbacRule {
             $options = @{ description = & $describe $row.Description }
             if ($existingServices.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'hbacsvc_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'hbacsvc_add' -Arguments $name -Options $options -Connection $connection
                 $result.ServicesCreated++
             }
-        }
-        catch { & $record "Failed to create HBAC service '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create HBAC service '$name': $($_.Exception.Message)" }
     }
 
     foreach ($row in ($serviceRows | Where-Object Kind -eq 'Group')) {
@@ -75,16 +73,14 @@ function New-FreeIPAHbacRule {
             $options = @{ description = & $describe $row.Description }
             if ($existingGroups.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'hbacsvcgroup_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'hbacsvcgroup_add' -Arguments $name -Options $options -Connection $connection
                 $result.ServiceGroupsCreated++
             }
             $outcome = Add-FreeIPAMember -Method 'hbacsvcgroup_add_member' -Name $name -Members @{ hbacsvc = @(& $resolve $row.Members 'Name') } -Connection $connection
             $result.MembershipsApplied += $outcome.Completed
             foreach ($problem in $outcome.Errors) { & $record $problem }
-        }
-        catch { & $record "Failed to create HBAC service group '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create HBAC service group '$name': $($_.Exception.Message)" }
     }
 
     # --- Rules ----------------------------------------------------------------------------------
@@ -101,8 +97,7 @@ function New-FreeIPAHbacRule {
             if ($existingRules.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'hbacrule_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedRules++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'hbacrule_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedRules++
                 Write-Verbose "Created HBAC rule $name"
@@ -121,14 +116,12 @@ function New-FreeIPAHbacRule {
 
             if ($row.Enabled -eq 'FALSE') {
                 $null = Invoke-FreeIPARequest -Method 'hbacrule_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            }
-            elseif ($existingRules.ContainsKey($name)) {
+            } elseif ($existingRules.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'hbacrule_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
             }
 
             $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE') })
-        }
-        catch { & $record "Failed to create HBAC rule '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create HBAC rule '$name': $($_.Exception.Message)" }
     }
 
     $result.Rules = $rules.ToArray()

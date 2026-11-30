@@ -39,8 +39,7 @@ function New-PingOneResource {
             Write-Verbose "Resource $name already exists; reusing"
             $resource = $existing[$name]
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $resource.id })
-        }
-        else {
+        } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create PingOne resource')) { continue }
 
             # The audience takes the prefix too, because it is the value an access token names
@@ -56,8 +55,7 @@ function New-PingOneResource {
                 $resource = Invoke-PingOneRequest -Method POST -Path 'resources' -Body $body -Connection $connection
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $resource.id })
                 Write-Verbose "Created resource $name"
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not create resource ${name}: $($_.Exception.Message)")
                 Write-Warning "Could not create resource ${name}: $($_.Exception.Message)"
                 continue
@@ -77,8 +75,7 @@ function New-PingOneResource {
                 $null = Invoke-PingOneRequest -Method POST -Path "resources/$($resource.id)/scopes" `
                     -Body @{ name = $scopeName; description = $marker.Tag } -Connection $connection
                 $scopesCreated++
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not create scope $scopeName on ${name}: $($_.Exception.Message)")
             }
         }

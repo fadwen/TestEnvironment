@@ -64,8 +64,7 @@ function New-PingOneGroup {
             $scopedName = $populationNameByKey[$row.Population]
             if ($scopedName -and $populationId.ContainsKey($scopedName)) {
                 $scopedPopulationId = $populationId[$scopedName]
-            }
-            else {
+            } else {
                 $errors.Add("Population '$($row.Population)' for group $name does not exist; run New-PingOnePopulation first")
                 continue
             }
@@ -92,8 +91,7 @@ function New-PingOneGroup {
             $idByKey[$row.Key] = $result.id
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id; Filter = $body['userFilter'] })
             Write-Verbose "Created group $name"
-        }
-        catch {
+        } catch {
             $errors.Add("Could not create group ${name}: $($_.Exception.Message)")
             Write-Warning "Could not create group ${name}: $($_.Exception.Message)"
         }
@@ -126,8 +124,7 @@ function New-PingOneGroup {
             $null = Invoke-PingOneRequest -Method POST -Path "groups/$childId/memberOfGroups" `
                 -Body @{ id = $parentId } -Connection $connection -IgnoreError 'UNIQUENESS_VIOLATION'
             $nestingsApplied++
-        }
-        catch {
+        } catch {
             $errors.Add("Could not nest '$($row.Key)' in '$($row.Parent)': $($_.Exception.Message)")
         }
     }

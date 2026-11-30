@@ -144,8 +144,7 @@
                 $result.Warnings += $secretResult.Warnings
             }
 
-        }
-        catch {
+        } catch {
             $errorMsg = "SecretStore orchestration failed: $($_.Exception.Message)"
             $result.Errors += $errorMsg
             Write-Error $errorMsg

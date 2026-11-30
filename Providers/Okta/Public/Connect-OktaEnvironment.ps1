@@ -141,8 +141,7 @@
         $authorizationHeader = 'SSWS {0}' -f (ConvertFrom-TestSecureString -SecureString $ApiToken)
         $authType = 'ApiToken'
         $resolvedCredentialPath = $null
-    }
-    else {
+    } else {
         $resolvedCredentialPath = Get-OktaCredentialPath -OrgUrl $normalisedOrg -Path $CredentialPath
         $token = Get-OktaAccessToken -CredentialPath $resolvedCredentialPath -OrgUrl $normalisedOrg
         $authorizationHeader = "Bearer $($token.AccessToken)"
@@ -184,8 +183,7 @@
     try {
         $null = Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Query @{ limit = 1 } `
             -Connection $candidate
-    }
-    catch {
+    } catch {
         throw ("Could not authenticate to $normalisedOrg as $authType`: $($_.Exception.Message)")
     }
 

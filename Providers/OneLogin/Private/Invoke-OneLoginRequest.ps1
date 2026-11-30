@@ -148,8 +148,7 @@ function Invoke-OneLoginRequest {
             try {
                 Write-Verbose "OneLogin $Method $Uri"
                 return (Invoke-TestWebRequest @arguments)
-            }
-            catch {
+            } catch {
                 $detail = Get-OneLoginErrorDetail -ErrorRecord $_
 
                 if ($ignoredStatus -contains $detail.Status) {

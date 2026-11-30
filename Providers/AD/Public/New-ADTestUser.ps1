@@ -205,8 +205,7 @@
                             # Verify OU exists
                             try {
                                 Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
-                            }
-                            catch {
+                            } catch {
                                 Write-Verbose "OU not found: $ouPath. Using default Users container."
                                 $ouPath = "CN=Users,$($Domain.DomainDN)"
                             }
@@ -251,8 +250,7 @@
                                 Path = $ouPath
                                 Enabled = if ([string]::IsNullOrWhiteSpace($user.Enabled)) {
                                     $true
-                                }
-                                else {
+                                } else {
                                     [bool]::Parse($user.Enabled)
                                 }
                                 PasswordNeverExpires = $true
@@ -280,20 +278,17 @@
                                             }
                                             Write-Verbose "Added photo for $($user.Name)"
                                             $batchResults.PhotosAdded++
-                                        }
-                                        catch {
+                                        } catch {
                                             $batchResults.Errors += ("Photo error for $($user.Name): " +
                                                 "$($_.Exception.Message)")
                                         }
                                     }
                                 }
-                            }
-                            else {
+                            } else {
                                 Write-Verbose "Would create user: $($user.Name) in $ouPath"
                                 $batchResults.Created++
                             }
-                        }
-                        catch {
+                        } catch {
                             $batchResults.Errors += ("User creation error for $($user.Name): " +
                                 "$($_.Exception.Message)")
                         }
@@ -445,12 +440,10 @@
                                         Set-ADUser @setADUserArgs1
                                         Write-Verbose "Set manager for $($user.Name): $managerName"
                                         $batchResults.ManagersSet++
-                                    }
-                                    else {
+                                    } else {
                                         $batchResults.Errors += "Manager not found for $($user.Name): $managerName"
                                     }
-                                }
-                                catch {
+                                } catch {
                                     $batchResults.Errors += ("Manager assignment error for $($user.Name): " +
                                         "$($_.Exception.Message)")
                                 }

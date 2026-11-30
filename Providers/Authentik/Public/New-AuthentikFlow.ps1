@@ -129,15 +129,13 @@ function New-AuthentikFlow {
                 $stage = Invoke-AuthentikRequest -Method PATCH -Path "/stages/$($stagePath[$row.Type])/$($existing.pk)/" -Body $body -Connection $connection
                 $result.StagesUpdated++
                 Write-Verbose "Updated $($row.Type) stage $name"
-            }
-            else {
+            } else {
                 $stage = Invoke-AuthentikRequest -Method POST -Path "/stages/$($stagePath[$row.Type])/" -Body $body -Connection $connection
                 $result.StagesCreated++
                 Write-Verbose "Created $($row.Type) stage $name"
             }
             $stagePkByKey[$row.Name] = [string]$stage.pk
-        }
-        catch {
+        } catch {
             $message = "Failed to create stage '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -169,8 +167,7 @@ function New-AuthentikFlow {
                 $flow = Invoke-AuthentikRequest -Method PATCH -Path "/flows/instances/$slug/" -Body $body -Connection $connection
                 $result.UpdatedFlows++
                 Write-Verbose "Updated flow $slug"
-            }
-            else {
+            } else {
                 $flow = Invoke-AuthentikRequest -Method POST -Path '/flows/instances/' -Body $body -Connection $connection
                 $result.CreatedFlows++
                 Write-Verbose "Created flow $slug"
@@ -202,8 +199,7 @@ function New-AuthentikFlow {
                         order  = $order
                     }
                     $result.BindingsCreated++
-                }
-                elseif ([int]$existingBinding[0].order -ne $order) {
+                } elseif ([int]$existingBinding[0].order -ne $order) {
                     $null = Invoke-AuthentikRequest -Method PATCH -Path "/flows/bindings/$($existingBinding[0].pk)/" `
                         -Body @{ order = $order } -Connection $connection
                 }
@@ -239,8 +235,7 @@ function New-AuthentikFlow {
                     $result.ProvidersUpdated++
                     $attached += $applicationSlug
                 }
-            }
-            elseif (-not $SkipProvider -and $row.Applications) {
+            } elseif (-not $SkipProvider -and $row.Applications) {
                 $message = "Flow '$slug' is a $($row.Designation) flow, which no provider holds a field for. Not attached."
                 $result.Errors += $message
                 Write-Warning $message
@@ -255,8 +250,7 @@ function New-AuthentikFlow {
                     Stages       = $boundStages
                     Applications = $attached
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create flow '$slug': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

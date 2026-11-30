@@ -76,8 +76,7 @@ function Get-OneLoginAccessToken {
             $pair = '{0}:{1}' -f $Connection.ClientId, [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
             $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pair))
             $pair = $null
-        }
-        finally {
+        } finally {
             [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
         }
 
@@ -86,16 +85,14 @@ function Get-OneLoginAccessToken {
             $response = Invoke-TestWebRequest -Method POST -Uri $uri -Headers @{ Authorization = "Basic $basic" } `
                 -Body @{ grant_type = 'client_credentials' }
             $payload = $response.Content | ConvertFrom-Json
-        }
-        catch {
+        } catch {
             $detail = Get-OneLoginErrorDetail -ErrorRecord $_
             # Formatted as one string first: -f binds tighter than +, and a template built by
             # concatenation in the same expression goes out with its placeholders unfilled.
             $template = 'Could not get a OneLogin access token from {0}: {1}. A 401 here means the client id or secret is ' +
                 'wrong, or the API credential was deleted in the admin portal.'
             throw ($template -f $uri, $detail.Summary)
-        }
-        finally {
+        } finally {
             $basic = $null
         }
 

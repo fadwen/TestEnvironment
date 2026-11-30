@@ -39,8 +39,7 @@
 
             try {
                 Import-Module GroupPolicy -ErrorAction Stop -Verbose:$false
-            }
-            catch {
+            } catch {
                 $msg = 'GroupPolicy module not available - install RSAT-GPMC to create ' +
                        'the companion policy'
                 Write-Warning $msg
@@ -75,13 +74,11 @@
             if ($existing) {
                 Write-Verbose "Policy '$($policy.Name)' already exists - reusing it"
                 $gpo = $existing
-            }
-            elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Create Group Policy object')) {
+            } elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Create Group Policy object')) {
                 $gpo = New-GPO -Name $policy.Name -Comment $policy.Comment -ErrorAction Stop
                 $result.Created = $true
                 Write-Verbose "Created GPO $($gpo.Id)"
-            }
-            else {
+            } else {
                 # Under -WhatIf there is no object to configure, so stop here rather than
                 # reporting work that did not happen.
                 return
@@ -110,8 +107,7 @@
             Write-Host "  Policy: $($policy.Name)" -ForegroundColor Green
             Write-Host "  Linked to: $($policy.LinkTarget)" -ForegroundColor Green
             Write-Host "  Accounts denied logon: $($accounts.Count)" -ForegroundColor Green
-        }
-        catch {
+        } catch {
             $errorMsg = "Failed to create test Group Policy: $($_.Exception.Message)"
             $result.Errors += $errorMsg
             Write-Error $errorMsg

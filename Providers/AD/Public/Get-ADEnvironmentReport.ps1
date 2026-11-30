@@ -98,8 +98,7 @@
                         @{Name='ParentOU';Expression={($_.DistinguishedName -split ',',2)[1]}}
 
                 $reportData.TestOUs = $testOUs
-            }
-            catch {
+            } catch {
                 Write-Warning "Error collecting OU data: $($_.Exception.Message)"
                 $reportData.TestOUs = @()
             }
@@ -113,8 +112,7 @@
                     -Properties DisplayName, Department, Title, Office, Manager, Description
 
                 $reportData.TestUsers = $testUsers
-            }
-            catch {
+            } catch {
                 Write-Warning "Error collecting user data: $($_.Exception.Message)"
                 $reportData.TestUsers = @()
             }
@@ -128,8 +126,7 @@
                     -Properties Description, ServicePrincipalNames, TrustedForDelegation
 
                 $reportData.TestServiceAccounts = $testServiceAccounts
-            }
-            catch {
+            } catch {
                 Write-Warning "Error collecting service account data: $($_.Exception.Message)"
                 $reportData.TestServiceAccounts = @()
             }
@@ -143,8 +140,7 @@
                     -Properties OperatingSystem, OperatingSystemVersion, Description
 
                 $reportData.TestDevices = $testDevices
-            }
-            catch {
+            } catch {
                 Write-Warning "Error collecting device data: $($_.Exception.Message)"
                 $reportData.TestDevices = @()
             }
@@ -195,8 +191,7 @@
                                     MemberSamAccountName = $member.SamAccountName
                                 }
                             }
-                        }
-                        catch {
+                        } catch {
                             $group | Add-Member -MemberType NoteProperty -Name 'MemberCount' -Value 0 -Force
                             $group | Add-Member -MemberType NoteProperty -Name 'Members' -Value @() -Force
                         }
@@ -204,8 +199,7 @@
                     $reportData.GroupMembers = $groupMembers
 
                 $reportData.TestGroups = $testGroups
-            }
-            catch {
+            } catch {
                 Write-Warning "Error collecting group data: $($_.Exception.Message)"
                 $reportData.TestGroups = @()
             }
@@ -297,8 +291,7 @@
                     Write-Host ("Total {0}: {1}" -f $property.Name, $property.Value) -ForegroundColor Green
                 }
                 Write-Host ""
-            }
-            else {
+            } else {
                 Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
                     -FilePrefix 'ADLab' -Title 'Active Directory Test Environment Report' -Note @("Domain $($domain.DNSName)")
             }

@@ -59,8 +59,7 @@ function Compare-TestEnvironment {
         }
         if ($result.Passed) {
             Write-TestMessage -Message ('Names agree by codepoint for all {0} matched people whose names both sides hold.' -f $result.NamesCompared) -Type Success
-        }
-        else {
+        } else {
             Write-TestMessage -Message ('Names differ for {0} of {1} matched people: {2}' -f @($result.NameMismatch).Count, $result.NamesCompared, (Format-TestEnvironmentSample -Item $result.NameMismatch -Limit 3)) -Type Error
         }
     }

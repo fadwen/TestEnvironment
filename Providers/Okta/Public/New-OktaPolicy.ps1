@@ -96,8 +96,7 @@
                 $policy = $existingPolicies[0]
                 $result.ExistingPolicies++
                 Write-Verbose "Reusing policy $name"
-            }
-            else {
+            } else {
                 $body = [ordered]@{
                     type        = $row.Type
                     name        = $name
@@ -136,8 +135,7 @@
                     if ($row.RuleZone) {
                         if ($zoneIdByKey.ContainsKey($row.RuleZone)) {
                             $network = @{ connection = 'ZONE'; include = @($zoneIdByKey[$row.RuleZone]) }
-                        }
-                        else {
+                        } else {
                             $message = ("Policy '$name' rule references zone '$($row.RuleZone)', which " +
                                 'does not exist. The rule was created for ANYWHERE instead.')
                             $result.Errors += $message
@@ -162,7 +160,8 @@
                                 access        = $row.RuleAccess
                                 requireFactor = $false
                                 session       = $session
-                            } }
+                            } 
+                            }
                         }
                     $result.RulesCreated++
                     Write-Verbose "Created rule $ruleName"
@@ -178,8 +177,7 @@
                 Rule     = $ruleName
                 Groups   = @($row.Groups -split ';' | Where-Object { $_ })
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create policy '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

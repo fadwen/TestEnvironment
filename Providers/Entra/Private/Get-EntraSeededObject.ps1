@@ -155,13 +155,11 @@
 
                 foreach ($member in $members) { & $claim $member 'unit' }
                 Write-Verbose "Administrative unit '$($unit.displayName)' holds $($members.Count) $Type"
-            }
-            catch {
+            } catch {
                 Write-Warning ("Could not read the members of '$($unit.displayName)': $($_.Exception.Message). " +
                     "Falling back to matching on the name prefix.")
             }
-        }
-        else {
+        } else {
             Write-Verbose "No administrative unit for $Type; using the name-based fallback only."
         }
     }
@@ -359,8 +357,7 @@
                 $all = @(Invoke-EntraRequest -Method GET -Connection $Connection -Paginate `
                         -Path '/roleManagement/directory/roleEligibilitySchedules' `
                         -Query @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId,status' })
-            }
-            catch {
+            } catch {
                 # Warned rather than passed over, and the distinction matters more here than
                 # anywhere else in this function. Every other type has a name or tag fallback,
                 # so a failed read costs one route out of two. An eligibility has neither: its

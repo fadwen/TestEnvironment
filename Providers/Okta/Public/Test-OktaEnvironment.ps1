@@ -107,8 +107,7 @@ function Test-OktaEnvironment {
                 foreach ($user in @(Invoke-OktaRequest -Method GET -Path "/api/v1/groups/$($group.id)/users" -Query @{ limit = 200 } -Paginate)) {
                     if ($user.profile.login) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.profile.login)) }
                 }
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not read the members of '$groupName': $($_.Exception.Message). They are counted as missing."
             }
         }

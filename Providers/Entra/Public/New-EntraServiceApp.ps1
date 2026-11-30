@@ -127,8 +127,7 @@
             return
         }
         @($catalogue | Where-Object { $Scope -contains $_.Permission })
-    }
-    else {
+    } else {
         $catalogue
     }
 
@@ -156,8 +155,7 @@
                     '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
                     '$select' = 'id,appId,displayName'
                 }) | Select-Object -First 1
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not check for an existing service app: $($_.Exception.Message)"
     }
 
@@ -176,8 +174,7 @@
                 }
                 Invoke-EntraRequest -Method DELETE -Path "/applications/$($existing.id)" -Connection $connection -RetryOnNotFound | Out-Null
                 Write-Verbose "Removed the previous '$appName'"
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not remove the previous service app: $($_.Exception.Message)"
             }
         }
@@ -202,8 +199,7 @@
         $certificate = $request.CreateSelfSigned(
             [DateTimeOffset]::UtcNow.AddMinutes(-5),
             [DateTimeOffset]::UtcNow.AddDays($CertificateValidityDays))
-    }
-    finally {
+    } finally {
         $rsa.Dispose()
     }
 
@@ -217,8 +213,7 @@
             notes          = "Authenticates EntraEnvironment. $($marker.Description)"
         }
         Write-Verbose "Created application '$appName' ($($application.appId))"
-    }
-    catch {
+    } catch {
         $certificate.Dispose()
         throw (New-Object System.Exception("Could not create the service app: $($_.Exception.Message)", $_.Exception))
     }
@@ -235,8 +230,7 @@
                 })
         } | Out-Null
         Write-Verbose 'Uploaded the certificate public key'
-    }
-    catch {
+    } catch {
         $certificate.Dispose()
         throw (New-Object System.Exception("Could not attach the certificate: $($_.Exception.Message)", $_.Exception))
     }
@@ -250,8 +244,7 @@
             tags  = @($marker.Tag, 'EntraEnvironmentServiceApp')
         }
         Write-Verbose "Created the service principal ($($principal.id))"
-    }
-    catch {
+    } catch {
         $certificate.Dispose()
         throw (New-Object System.Exception("Could not create the service principal: $($_.Exception.Message)", $_.Exception))
     }
@@ -262,8 +255,7 @@
     try {
         $graphPrincipal = (Invoke-EntraRequest -Method GET -Connection $connection `
                 -Path "/servicePrincipals?`$filter=appId eq '$graphAppId'").value | Select-Object -First 1
-    }
-    catch {
+    } catch {
         Write-Warning "Could not resolve the Microsoft Graph service principal: $($_.Exception.Message)"
     }
 
@@ -282,8 +274,7 @@
                 } | Out-Null
                 $granted.Add($permission.Permission)
                 Write-Verbose "Consented: $($permission.Permission)"
-            }
-            catch {
+            } catch {
                 $refused.Add($permission.Permission)
                 Write-Warning "Could not grant '$($permission.Permission)': $($_.Exception.Message)"
             }
@@ -318,8 +309,7 @@
             $handoverRoles = @($probe.TokenRoles)
             $handover = $true
             break
-        }
-        catch {
+        } catch {
             Write-Verbose "Handover not ready yet: $($_.Exception.Message)"
         }
     }
@@ -350,24 +340,20 @@
                 -PlainText $transitPassword -Confirm:$false
 
             Write-Verbose "Private key stored in SecretStore vault '$VaultName' as '$secretName'"
-        }
-        catch {
+        } catch {
             $certificate.Dispose()
             throw (New-Object System.Exception(
                 "The application was created but its private key could not be stored in the vault: $($_.Exception.Message)",
                 $_.Exception))
-        }
-        finally {
+        } finally {
             [Array]::Clear($pfx, 0, $pfx.Length)
         }
-    }
-    else {
+    } else {
         try {
             if (-not (Save-TestCertificate -Certificate $certificate)) {
                 Write-Warning "The certificate was stored without a usable private key; the handover will not work."
             }
-        }
-        catch {
+        } catch {
             Write-Warning ("Could not add the certificate to the store: $($_.Exception.Message). The application " +
                 "exists but you will need to supply the certificate another way.")
         }
@@ -395,8 +381,7 @@
             createdOn             = (Get-Date).ToString('o')
         } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recordPath -Encoding UTF8
         Write-Verbose "Wrote the credential record to $recordPath"
-    }
-    catch {
+    } catch {
         Write-Warning "Could not write the credential record to ${recordPath}: $($_.Exception.Message)"
     }
 
@@ -414,8 +399,7 @@
         Write-Host "    Connect-TestEnvironment -Provider Entra -TenantId $($connection.TenantId) -UseSecretStore" -ForegroundColor Cyan
         Write-Host ''
         Write-Host "    (private key in vault '$VaultName'; the client id and thumbprint come from the record)" -ForegroundColor DarkGray
-    }
-    else {
+    } else {
         Write-Host "    Connect-TestEnvironment -Provider Entra -TenantId $($connection.TenantId) ``" -ForegroundColor Cyan
         Write-Host "        -ClientId $($application.appId) ``" -ForegroundColor Cyan
         Write-Host "        -CertificateThumbprint $storedThumbprint" -ForegroundColor Cyan

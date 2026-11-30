@@ -278,11 +278,9 @@ function Get-OneLoginSeededObject {
                         $reason = 'It holds no users and no apps, so nothing about it says who made it. If it was seeded moments ago, ' +
                             'OneLogin may not be showing its members yet; run the teardown again in a minute'
                     }
-                }
-                elseif (@($users | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
+                } elseif (@($users | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
                     $reason = 'It holds {0} user(s) that are not seeded' -f @($users | Where-Object { -not $ownedUsers.Contains($_) }).Count
-                }
-                elseif (@($apps | Where-Object { -not $ownedApps.Contains($_) }).Count -gt 0) {
+                } elseif (@($apps | Where-Object { -not $ownedApps.Contains($_) }).Count -gt 0) {
                     $reason = 'It holds {0} app(s) that are not seeded' -f @($apps | Where-Object { -not $ownedApps.Contains($_) }).Count
                 }
 
@@ -315,11 +313,9 @@ function Get-OneLoginSeededObject {
                 if ($admins.Count -gt 0) { $reason = 'It has administrators, and the seed never gives a group one' }
                 elseif ($detail.policy_id -and (-not $policy -or $policy.is_default -or -not (& $hasPrefix $policy.name))) {
                     $reason = 'It carries a security policy the seed did not make'
-                }
-                elseif ($members.Count -eq 0) {
+                } elseif ($members.Count -eq 0) {
                     if (-not $AllowEmpty) { $reason = 'It has no members, so nothing about it says who made it' }
-                }
-                elseif (@($members | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
+                } elseif (@($members | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
                     $reason = 'It holds {0} user(s) that are not seeded' -f @($members | Where-Object { -not $ownedUsers.Contains($_) }).Count
                 }
 
@@ -354,8 +350,7 @@ function Get-OneLoginSeededObject {
                 elseif ([string]$policy.kind -and [string]$policy.kind -ne 'user') { $reason = "It is a $($policy.kind) policy, and the seed makes user policies only" }
                 elseif ($groups.Count -eq 0) {
                     if (-not $AllowEmpty) { $reason = 'No group uses it, so nothing about it says who made it' }
-                }
-                elseif (@($groups | Where-Object { -not $ownedGroups.Contains($_) }).Count -gt 0) {
+                } elseif (@($groups | Where-Object { -not $ownedGroups.Contains($_) }).Count -gt 0) {
                     $reason = 'It is used by {0} group(s) that are not seeded' -f @($groups | Where-Object { -not $ownedGroups.Contains($_) }).Count
                 }
 

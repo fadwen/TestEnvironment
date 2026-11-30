@@ -164,8 +164,7 @@
         try {
             $members = @(Invoke-OktaRequest -Method GET -Path "/api/v1/groups/$($group.id)/users" `
                 -Query @{ limit = 200 } -Paginate)
-        }
-        catch {
+        } catch {
             Write-Warning ("Could not read members of '$($group.profile.name)': " +
                 "$($_.Exception.Message). Its count is reported as zero.")
         }
@@ -191,8 +190,7 @@
                 -Path "/api/v1/apps/$($app.id)/groups" -Query @{ limit = 200 } -Paginate)
             $assignedUsers = @(Invoke-OktaRequest -Method GET `
                 -Path "/api/v1/apps/$($app.id)/users" -Query @{ limit = 200 } -Paginate)
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not read assignments for '$($app.label)': $($_.Exception.Message)"
         }
 

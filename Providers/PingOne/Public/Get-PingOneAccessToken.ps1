@@ -82,8 +82,7 @@ function Get-PingOneAccessToken {
             $secret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
             $pair = '{0}:{1}' -f $Connection.ClientId, $secret
             $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pair))
-        }
-        finally {
+        } finally {
             [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
         }
 
@@ -97,8 +96,7 @@ function Get-PingOneAccessToken {
                 -Body 'grant_type=client_credentials' `
                 -ContentType 'application/x-www-form-urlencoded'
             $payload = $response.Content | ConvertFrom-Json
-        }
-        catch {
+        } catch {
             $detail = Get-PingOneErrorDetail -ErrorRecord $_
             # Formatted as one string first. Written as 'a {0}' + 'b' + 'c' -f ..., the -f binds
             # to the last literal only, because it binds tighter than +, and the message went out
@@ -107,8 +105,7 @@ function Get-PingOneAccessToken {
                 'usually means the worker application lives in a different environment from the ' +
                 'one named by -AuthEnvironmentId, or that it is disabled.'
             throw ($template -f $uri, $detail.Summary)
-        }
-        finally {
+        } finally {
             $basic = $null
             $pair = $null
             $secret = $null

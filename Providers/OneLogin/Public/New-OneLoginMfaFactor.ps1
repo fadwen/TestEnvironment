@@ -63,8 +63,7 @@ function New-OneLoginMfaFactor {
                 verified     = $true
             }
             $enrolled.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Factor = $row.Mfa })
-        }
-        catch { $errors.Add("Could not enrol $($row.Mfa) for ${login}: $($_.Exception.Message)") }
+        } catch { $errors.Add("Could not enrol $($row.Mfa) for ${login}: $($_.Exception.Message)") }
     }
 
     if ($skipped.Count -gt 0) {

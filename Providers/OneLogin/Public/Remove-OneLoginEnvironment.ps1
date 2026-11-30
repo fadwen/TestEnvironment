@@ -231,8 +231,7 @@ function Remove-OneLoginEnvironment {
         param($Record)
         try {
             if (Remove-OneLoginAppSecret -Record $Record) { $secretsDeleted.Add($Record.Path) }
-        }
-        catch {
+        } catch {
             $errors.Add("Could not delete the saved client secret at $($Record.Path): $($_.Exception.Message)")
         }
     }
@@ -260,8 +259,7 @@ function Remove-OneLoginEnvironment {
                     & $removeSecret $secret
                     $secretByAppId.Remove([string]$object.id)
                 }
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not delete $($noun[$type]) '${label}': $($_.Exception.Message)")
                 Write-Warning "Could not delete $($noun[$type]) '${label}': $($_.Exception.Message)"
             }
@@ -275,8 +273,7 @@ function Remove-OneLoginEnvironment {
         try {
             $liveAppIds = @(Invoke-OneLoginRequest -Method GET -Path 'apps' -Paginate -Connection $connection |
                     Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
-        }
-        catch {
+        } catch {
             $errors.Add("Could not list the account's apps, so saved client secrets of apps deleted elsewhere were left: $($_.Exception.Message)")
         }
         if ($null -ne $liveAppIds) {

@@ -224,8 +224,7 @@
                     Reason     = $null
                 })
             Write-Verbose "Step $($step.Name) produced $($items.Count) object(s)"
-        }
-        catch {
+        } catch {
             # Isolated on purpose. See the description: abandoning the run leaves a
             # half-seeded tenant, which is harder to clean up than a complete one.
             Write-Warning "Step '$($step.Name)' failed: $($_.Exception.Message)"

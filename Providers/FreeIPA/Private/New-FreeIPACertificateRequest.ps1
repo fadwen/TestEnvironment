@@ -84,8 +84,7 @@ function New-FreeIPACertificateRequest {
         }
 
         $der = $request.CreateSigningRequest()
-    }
-    finally {
+    } finally {
         $rsa.Dispose()
     }
 

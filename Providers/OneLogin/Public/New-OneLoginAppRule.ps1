@@ -93,8 +93,7 @@ function New-OneLoginAppRule {
             $result = Invoke-OneLoginRequest -Method POST -Path "apps/$($app.id)/rules" -Body $body -Connection $connection
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id; AppId = $app.id })
             Write-Verbose "Created app rule $name on $($app.name)"
-        }
-        catch {
+        } catch {
             $errors.Add("Could not create app rule $name on $($app.name): $($_.Exception.Message)")
             Write-Warning "Could not create app rule $name on $($app.name): $($_.Exception.Message)"
         }

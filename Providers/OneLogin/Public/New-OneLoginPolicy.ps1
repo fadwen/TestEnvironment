@@ -97,11 +97,9 @@ function New-OneLoginPolicy {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "policies/$($policy.id)" -Body $change -Connection $connection
                     $settingsUpdated++
-                }
-                catch { $errors.Add("Could not update policy ${name}: $($_.Exception.Message)") }
+                } catch { $errors.Add("Could not update policy ${name}: $($_.Exception.Message)") }
             }
-        }
-        else {
+        } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create OneLogin user policy')) { continue }
             $body = [ordered]@{ name = $name; kind = 'user' }
             foreach ($field in $settings.Keys) { $body[$field] = $settings[$field] }
@@ -109,8 +107,7 @@ function New-OneLoginPolicy {
                 $policy = Invoke-OneLoginRequest -Method POST -Path 'policies' -Body $body -Connection $connection
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $policy.id })
                 Write-Verbose "Created policy $name"
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not create policy ${name}: $($_.Exception.Message)")
                 Write-Warning "Could not create policy ${name}: $($_.Exception.Message)"
                 continue
@@ -128,8 +125,7 @@ function New-OneLoginPolicy {
             try {
                 $null = Invoke-OneLoginRequest -Method PUT -Path "groups/$($group.id)" -Body @{ policy_id = [long]$policy.id } -Connection $connection
                 $attached++
-            }
-            catch { $errors.Add("Could not attach policy $name to group $($group.name): $($_.Exception.Message)") }
+            } catch { $errors.Add("Could not attach policy $name to group $($group.name): $($_.Exception.Message)") }
         }
     }
 

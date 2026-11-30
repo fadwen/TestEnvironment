@@ -70,8 +70,7 @@ function New-FreeIPASudoRule {
             }
             $null = Invoke-FreeIPARequest -Method 'sudocmd_add' -Arguments $path -Options @{ description = & $describe $row.Description } -Connection $connection
             $result.CommandsCreated++
-        }
-        catch { & $record "Failed to create sudo command '$path': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create sudo command '$path': $($_.Exception.Message)" }
     }
 
     foreach ($row in ($commandRows | Where-Object Kind -eq 'Group')) {
@@ -81,16 +80,14 @@ function New-FreeIPASudoRule {
             $options = @{ description = & $describe $row.Description }
             if ($existingGroups.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'sudocmdgroup_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'sudocmdgroup_add' -Arguments $name -Options $options -Connection $connection
                 $result.CommandGroupsCreated++
             }
             $outcome = Add-FreeIPAMember -Method 'sudocmdgroup_add_member' -Name $name -Members @{ sudocmd = @(& $split $row.Members) } -Connection $connection
             $result.MembershipsApplied += $outcome.Completed
             foreach ($problem in $outcome.Errors) { & $record $problem }
-        }
-        catch { & $record "Failed to create sudo command group '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create sudo command group '$name': $($_.Exception.Message)" }
     }
 
     # --- Rules ----------------------------------------------------------------------------------
@@ -109,8 +106,7 @@ function New-FreeIPASudoRule {
             if ($existingRules.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'sudorule_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedRules++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'sudorule_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedRules++
                 Write-Verbose "Created sudo rule $name"
@@ -135,14 +131,12 @@ function New-FreeIPASudoRule {
 
             if ($row.Enabled -eq 'FALSE') {
                 $null = Invoke-FreeIPARequest -Method 'sudorule_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            }
-            elseif ($existingRules.ContainsKey($name)) {
+            } elseif ($existingRules.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'sudorule_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
             }
 
             $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE'); Order = $row.Order })
-        }
-        catch { & $record "Failed to create sudo rule '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create sudo rule '$name': $($_.Exception.Message)" }
     }
 
     $result.Rules = $rules.ToArray()

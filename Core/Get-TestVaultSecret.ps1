@@ -84,8 +84,7 @@
         # fallback for the unattended case, not an override of an explicit choice.
         $attempts = if ($VaultPassword) {
             @($VaultPassword)
-        }
-        else {
+        } else {
             foreach ($default in 'TestEnvironmentPassword', 'OktaTestEnvironmentPassword',
                                  'ADTestEnvironmentPassword', 'EntraTestEnvironmentPassword') {
                 ConvertTo-SecureString -String $default -AsPlainText -Force
@@ -96,8 +95,7 @@
             try {
                 Unlock-SecretStore -Password $attempt -ErrorAction Stop
                 break
-            }
-            catch {
+            } catch {
                 # Wrong password, or a store that needs no unlocking at all. Either way the
                 # read below is the authority on whether the store is open, and its error
                 # names the fix.
@@ -109,8 +107,7 @@
     $secret = $null
     try {
         $secret = Get-Secret -Name $SecretName -Vault $VaultName -ErrorAction Stop
-    }
-    catch {
+    } catch {
         throw (New-Object System.Exception(
             "Could not read secret '$SecretName' from vault '$VaultName': $($_.Exception.Message). " +
             'If the vault is locked, unlock it with Unlock-SecretStore.', $_.Exception))

@@ -40,8 +40,7 @@ function Test-ADTestDirectoryReachable {
         # same thing at both ends of a run. The pin supplies -Server.
         $null = Get-ADDomain -ErrorAction Stop
         return $true
-    }
-    catch {
+    } catch {
         Write-Verbose "The directory did not answer: $($_.Exception.Message)"
         return $false
     }

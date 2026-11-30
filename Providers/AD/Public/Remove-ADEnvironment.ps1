@@ -239,15 +239,13 @@
                             Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false
                             Write-Verbose "Removed user: $($user.Name)"
                             $script:UsersRemoved++
-                        }
-                        catch {
+                        } catch {
                             Write-Warning "Failed to remove user $($user.Name): $($_.Exception.Message)"
                             $script:Errors += "User removal error: $($user.Name)"
                         }
                     }
                 }
-            }
-            catch {
+            } catch {
                 if ($_.Exception.Message -like "*Directory object not found*") {
                     Write-Verbose "No test users found (TestData OU may not exist)"
                 } else {
@@ -272,15 +270,13 @@
                             Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false
                             Write-Verbose "Removed device: $($device.Name)"
                             $script:DevicesRemoved++
-                        }
-                        catch {
+                        } catch {
                             Write-Warning "Failed to remove device $($device.Name): $($_.Exception.Message)"
                             $script:Errors += "Device removal error: $($device.Name)"
                         }
                     }
                 }
-            }
-            catch {
+            } catch {
                 if ($_.Exception.Message -like "*Directory object not found*") {
                     Write-Verbose "No test devices found (TestData OU may not exist)"
                 } else {
@@ -309,16 +305,14 @@
                             Remove-ADUser -Identity $serviceAccount.DistinguishedName -Confirm:$false
                             Write-Verbose "Removed service account: $($serviceAccount.Name)"
                             $script:UsersRemoved++
-                        }
-                        catch {
+                        } catch {
                             Write-Warning ("Failed to remove service account $($serviceAccount.Name): " +
                                 "$($_.Exception.Message)")
                             $script:Errors += "Service account removal error: $($serviceAccount.Name)"
                         }
                     }
                 }
-            }
-            catch {
+            } catch {
                 if ($_.Exception.Message -like "*Directory object not found*") {
                     Write-Verbose "No test service accounts found (ServiceAccounts OU may not exist)"
                 } else {
@@ -348,15 +342,13 @@
                             Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false
                             Write-Verbose "Removed group: $($group.Name)"
                             $script:GroupsRemoved++
-                        }
-                        catch {
+                        } catch {
                             Write-Warning "Failed to remove group $($group.Name): $($_.Exception.Message)"
                             $script:Errors += "Group removal error: $($group.Name)"
                         }
                     }
                 }
-            }
-            catch {
+            } catch {
                 if ($_.Exception.Message -like "*Directory object not found*") {
                     Write-Verbose "No test groups found (Groups OU may not exist)"
                 } else {
@@ -402,16 +394,14 @@
                             Remove-ADFineGrainedPasswordPolicy -Identity $policy.DistinguishedName -Confirm:$false
                             Write-Verbose "Removed password settings object: $($policy.Name)"
                             $script:PoliciesRemoved++
-                        }
-                        catch {
+                        } catch {
                             Write-Warning ("Failed to remove password policy $($policy.Name): " +
                                 "$($_.Exception.Message)")
                             $script:Errors += "Password policy removal error: $($policy.Name)"
                         }
                     }
                 }
-            }
-            catch {
+            } catch {
                 Write-Verbose "No password settings objects found: $($_.Exception.Message)"
             }
             }
@@ -434,14 +424,12 @@
 
                 if (-not $testGpo) {
                     Write-Verbose "No test Group Policy found (already clean)"
-                }
-                elseif ([string]$testGpo.Description -notlike "*$($policy.Marker)*") {
+                } elseif ([string]$testGpo.Description -notlike "*$($policy.Marker)*") {
                     $skipMsg = "A GPO named '$($policy.Name)' exists but does not carry " +
                                'this module marker, so it was left alone'
                     Write-Warning $skipMsg
                     $script:Errors += $skipMsg
-                }
-                elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Remove Group Policy object')) {
+                } elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Remove Group Policy object')) {
                     # Unlink first where the target still exists. Remove-GPO drops the links
                     # too, but doing it explicitly keeps the intent readable and survives a
                     # partially removed OU tree.
@@ -457,11 +445,9 @@
                     $script:GroupPoliciesRemoved++
                     Write-Verbose "Removed Group Policy: $($policy.Name)"
                 }
-            }
-            catch [System.IO.FileNotFoundException] {
+            } catch [System.IO.FileNotFoundException] {
                 Write-Verbose "GroupPolicy module not available - skipping policy removal"
-            }
-            catch {
+            } catch {
                 Write-Warning "Failed to remove test Group Policy: $($_.Exception.Message)"
                 $script:Errors += "Group Policy removal error: $($_.Exception.Message)"
             }
@@ -514,21 +500,18 @@
                                                 -RRType NS -Force @dnsTarget -ErrorAction Stop
                                             Write-Verbose "Removed the delegation for $label from $($domain.DNSName)"
                                         }
-                                    }
-                                    catch {
+                                    } catch {
                                         Write-Warning ("The zone $zoneName was removed but its delegation in " +
                                             "$($domain.DNSName) was not: $($_.Exception.Message)")
                                     }
                                 }
-                            }
-                            catch {
+                            } catch {
                                 Write-Warning "Failed to remove DNS zone ${zoneName}: $($_.Exception.Message)"
                                 $script:Errors += "DNS zone removal error: $zoneName"
                             }
                         }
                     }
-                }
-                catch {
+                } catch {
                     Write-Verbose "DNS zones not removed: $($_.Exception.Message)"
                 }
             }
@@ -585,8 +568,7 @@
                             if ($edgeOUs.Count -gt 0) {
                                 $ouRemovalOrder = @($edgeOUs.DistinguishedName) + $ouRemovalOrder
                             }
-                        }
-                        catch {
+                        } catch {
                             Write-Verbose "No edge case OUs found or error accessing them"
                         }
 
@@ -603,8 +585,7 @@
                                     $ouRemovalOrder = @($userOU.DistinguishedName) + $ouRemovalOrder
                                 }
                             }
-                        }
-                        catch {
+                        } catch {
                             Write-Verbose "No user department OUs found or error accessing them"
                         }
 
@@ -667,27 +648,23 @@
                                         Write-Verbose "Removed OU: $ouPath"
                                         $script:OUsRemoved++
                                     }
-                                }
-                                catch {
+                                } catch {
                                     # Only warn for actual failures, not missing OUs
                                     if ($_.Exception.Message -notmatch "Directory object not found") {
                                         Write-Warning "Failed to remove OU $ouPath : $($_.Exception.Message)"
                                         $script:Errors += "OU removal error: $ouPath"
-                                    }
-                                    else {
+                                    } else {
                                         Write-Verbose "OU not found (already removed): $ouPath"
                                     }
                                 }
                             }
                         }
-                    }
-                    catch {
+                    } catch {
                         # Only warn for actual failures, not missing search bases
                         if ($_.Exception.Message -notmatch "Directory object not found") {
                             Write-Warning "Error during OU removal: $($_.Exception.Message)"
                             $script:Errors += "OU removal process error: $($_.Exception.Message)"
-                        }
-                        else {
+                        } else {
                             Write-Verbose "OU structure not found (already clean): $($_.Exception.Message)"
                         }
                     }
@@ -719,8 +696,7 @@
                         if ($vaultResult.SecretStoreReset) {
                             Write-Host "  Reset SecretStore configuration to defaults" -ForegroundColor Green
                         }
-                    }
-                    elseif ($vaultResult.VaultExists -eq $false) {
+                    } elseif ($vaultResult.VaultExists -eq $false) {
                         Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
                     }
 
@@ -731,8 +707,7 @@
                         }
                     }
                 }
-            }
-            catch {
+            } catch {
                 Write-Warning "Error during vault removal: $($_.Exception.Message)"
                 $script:Errors += "Vault removal process error: $($_.Exception.Message)"
             }
@@ -793,8 +768,7 @@
             if ($results.Errors.Count -gt 0) {
                 Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red
                 $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
-            }
-            else {
+            } else {
                 Write-Host "  No errors encountered!" -ForegroundColor Green
             }
 

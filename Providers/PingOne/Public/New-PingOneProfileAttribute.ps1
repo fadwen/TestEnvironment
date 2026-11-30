@@ -63,8 +63,7 @@ function New-PingOneProfileAttribute {
             $result = Invoke-PingOneRequest -Method POST -Path "schemas/$schemaId/attributes" -Body $body -Connection $connection
             $created.Add([PSCustomObject]@{ Name = $row.Name; Id = $result.id; Type = $row.Type })
             Write-Verbose "Created attribute $($row.Name)"
-        }
-        catch {
+        } catch {
             $errors.Add("Could not create attribute $($row.Name): $($_.Exception.Message)")
             Write-Warning "Could not create attribute $($row.Name): $($_.Exception.Message)"
         }

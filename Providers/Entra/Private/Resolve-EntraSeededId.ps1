@@ -80,17 +80,14 @@
             $user = Invoke-EntraRequest -Method GET -Path "/users/$([uri]::EscapeDataString($upn))" `
                 -Query @{ '$select' = 'id' } -Connection $Connection
             $id = $user.id
-        }
-        catch {
+        } catch {
             Write-Verbose "No seeded user for key '$Key' ($upn): $($_.Exception.Message)"
         }
-    }
-    else {
+    } else {
         $definition = @(Get-EntraSeedData -Name 'EntraGroups') | Where-Object { $_.Key -eq $Key } | Select-Object -First 1
         if (-not $definition) {
             Write-Verbose "No group seed definition with key '$Key'"
-        }
-        else {
+        } else {
             $displayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
             # Escaped for OData, where a single quote inside a string literal is doubled. No
             # seeded name contains one today, and a resolver that breaks the first time

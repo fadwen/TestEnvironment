@@ -110,8 +110,7 @@
             $response = Invoke-TestWebRequest -Uri "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/devicecode" `
                 -Method POST -Body $body -ContentType 'application/x-www-form-urlencoded'
             $device = $response.Content | ConvertFrom-Json
-        }
-        catch {
+        } catch {
             throw (New-Object System.Exception(
                 "Could not start device code sign-in: $(Get-EntraErrorDetail -ErrorRecord $_)", $_.Exception))
         }
@@ -152,8 +151,7 @@
                     ExpiresOn    = [DateTimeOffset]::UtcNow.AddSeconds([int]$token.expires_in)
                     ClientId     = $ClientId
                 }
-            }
-            catch {
+            } catch {
                 # authorization_pending is the normal state for as long as the human is still
                 # typing, so it is not an error. Everything else is.
                 $detail = Get-EntraErrorDetail -ErrorRecord $_
@@ -172,8 +170,7 @@
         }
 
         Write-Error "Timed out after $TimeoutSeconds seconds waiting for sign-in." -ErrorAction Stop
-    }
-    finally {
+    } finally {
         $ProgressPreference = $previousProgress
     }
 }

@@ -167,8 +167,7 @@ function Connect-OneLoginEnvironment {
     # The token proves the credential; one read proves the API answers to it.
     try {
         $null = Invoke-OneLoginRequest -Method GET -Path 'roles' -Query @{ limit = 1 } -Connection $candidate -ErrorAction Stop
-    }
-    catch {
+    } catch {
         throw ("Could not connect to OneLogin account '$name' at https://$($candidate.ApiHost): $($_.Exception.Message)")
     }
 
@@ -179,8 +178,7 @@ function Connect-OneLoginEnvironment {
         try {
             $null = Export-OneLoginCredential -Path (Get-OneLoginCredentialPath -Subdomain $name) -Subdomain $name `
                 -ClientId $clientIdentifier -ClientSecret $plain -UseSecretStore:$UseSecretStore -VaultPassword $VaultPassword -Confirm:$false
-        }
-        finally {
+        } finally {
             $plain = $null
         }
         Write-Verbose "Wrote the OneLogin credential record for $name"

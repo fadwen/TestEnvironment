@@ -176,8 +176,7 @@ if (-not (Test-Path $built)) {
     $outputDir = Join-Path $mamlRoot $moduleName
     $produced = if (Test-Path $outputDir) {
         (Get-ChildItem $outputDir -File).Name -join ', '
-    }
-    else {
+    } else {
         '(nothing - the output folder was never created)'
     }
     throw "Expected '$helpFileName' but PlatyPS produced: $produced. Every .EXTERNALHELP value must match the produced name exactly, including the capital H."

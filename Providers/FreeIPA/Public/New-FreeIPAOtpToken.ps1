@@ -55,8 +55,7 @@ function New-FreeIPAOtpToken {
             if ($existing.ContainsKey($id)) {
                 $null = Invoke-FreeIPARequest -Method 'otptoken_mod' -Arguments $id -Options $mutable -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedTokens++
-            }
-            else {
+            } else {
                 $options = @{
                     type                 = $row.Type
                     ipatokenowner        = $row.Owner
@@ -79,8 +78,7 @@ function New-FreeIPAOtpToken {
                     Enabled = ($row.Enabled -ne 'FALSE')
                     Expired = ($row.ExpiresInDays -match '^-\d+$')
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create OTP token '$id': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

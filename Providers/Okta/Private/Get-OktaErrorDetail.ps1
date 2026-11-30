@@ -51,8 +51,7 @@
     # it, and Okta always answers an API error with JSON, so nothing structured is lost here.
     $fallbackSource = if ([string]::IsNullOrWhiteSpace($rawBody)) {
         $ErrorRecord.Exception.Message
-    }
-    else {
+    } else {
         $rawBody
     }
     $fallback = (@($fallbackSource -split "`r?`n") |

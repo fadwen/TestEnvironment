@@ -147,8 +147,7 @@ function New-TestEnvironmentCheck {
             if ($PSBoundParameters.ContainsKey('ExpectedCount')) {
                 $result.Expected = $ExpectedCount
                 $result.Passed = ($FoundCount -eq $ExpectedCount)
-            }
-            else {
+            } else {
                 $result.Expected = $null
             }
         }

@@ -66,16 +66,14 @@ function Get-OneLoginErrorDetail {
         if ($raw.TrimStart().StartsWith('<')) {
             # An HTML error page. Nothing in it is worth quoting; the status says as much.
             $message = 'OneLogin answered with an HTML error page rather than JSON'
-        }
-        else {
+        } else {
             try {
                 $parsed = $raw | ConvertFrom-Json
                 if ($parsed.PSObject.Properties['status'] -and $parsed.status -is [PSCustomObject]) {
                     $code = [string]$parsed.status.type
                     $message = [string]$parsed.status.message
                     if (-not $status -and $parsed.status.code) { $status = [int]$parsed.status.code }
-                }
-                else {
+                } else {
                     if ($parsed.PSObject.Properties['name']) { $code = [string]$parsed.name }
                     elseif ($parsed.PSObject.Properties['error']) { $code = [string]$parsed.error }
                     if ($parsed.PSObject.Properties['message']) { $message = [string]$parsed.message }
@@ -85,8 +83,7 @@ function Get-OneLoginErrorDetail {
                         elseif ($parsed.PSObject.Properties['status'] -and $parsed.status -is [ValueType]) { $status = [int]$parsed.status }
                     }
                 }
-            }
-            catch {
+            } catch {
                 Write-Verbose 'The error body was not JSON; using it as the message.'
                 $message = ($raw -replace '\s+', ' ')
             }

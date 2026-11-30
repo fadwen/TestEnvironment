@@ -71,8 +71,7 @@ function New-AuthentikScopeMapping {
                 $mapping = Invoke-AuthentikRequest -Method PATCH -Path "/propertymappings/provider/scope/$($existingByName[$name].pk)/" -Body $body -Connection $connection
                 $result.UpdatedMappings++
                 Write-Verbose "Updated scope mapping $name"
-            }
-            else {
+            } else {
                 $mapping = Invoke-AuthentikRequest -Method POST -Path '/propertymappings/provider/scope/' -Body $body -Connection $connection
                 $result.CreatedMappings++
                 Write-Verbose "Created scope mapping $name"
@@ -118,8 +117,7 @@ function New-AuthentikScopeMapping {
                     ScopeName    = $row.ScopeName
                     Applications = $attached
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create scope mapping '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

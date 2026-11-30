@@ -74,8 +74,7 @@ function New-AuthentikApplication {
                 if ($existingProviderByName.ContainsKey($providerName)) {
                     $providerPk = [int]$existingProviderByName[$providerName].pk
                     Write-Verbose "Reusing provider $providerName"
-                }
-                else {
+                } else {
                     $authorization = Get-AuthentikFlow -Designation authorization -Connection $connection
                     $invalidation = Get-AuthentikFlow -Designation invalidation -Connection $connection
 
@@ -186,8 +185,7 @@ function New-AuthentikApplication {
                 $application = Invoke-AuthentikRequest -Method PATCH -Path "/core/applications/$slug/" -Body $body -Connection $connection
                 $result.UpdatedApplications++
                 Write-Verbose "Updated application $name"
-            }
-            else {
+            } else {
                 $application = Invoke-AuthentikRequest -Method POST -Path '/core/applications/' -Body $body -Connection $connection
                 $result.CreatedApplications++
                 Write-Verbose "Created application $name"
@@ -203,8 +201,7 @@ function New-AuthentikApplication {
                     ProviderId   = $providerPk
                     Hidden       = ($row.Hidden -eq 'TRUE')
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create application '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

@@ -104,8 +104,7 @@
                         $moduleResult.Available = $true
                         $moduleResult.Version = $availableModule.Version.ToString()
                         Write-Verbose "Module $moduleName is available (Version: $($moduleResult.Version))"
-                    }
-                    else {
+                    } else {
                         Write-Verbose "Module $moduleName is not available"
                         $results.AllModulesAvailable = $false
 
@@ -125,8 +124,7 @@
                                 }
 
                                 Write-Verbose "Successfully installed module: $moduleName (Version: $($moduleResult.Version))"
-                            }
-                            catch {
+                            } catch {
                                 # Check if it's a "module in use" error
                                 if ($_.Exception.Message -like "*currently in use*" -or $_.Exception.Message -like "*version*is currently in use*") {
                                     Write-Verbose "Module $moduleName is in use, attempting retry with force unload and wait"
@@ -160,8 +158,7 @@
                                             }
 
                                             Write-Verbose "Successfully installed module on retry $retryAttempt : $moduleName (Version: $($moduleResult.Version))"
-                                        }
-                                        catch {
+                                        } catch {
                                             Write-Verbose "Retry $retryAttempt failed for $moduleName : $($_.Exception.Message)"
                                             if ($retryAttempt -eq $MaxRetries) {
                                                 # Final attempt failed, check if module is actually available now
@@ -173,8 +170,7 @@
                                                     $moduleResult.Error = "Installation completed with warnings after $retryAttempt retries: $($_.Exception.Message)"
                                                     $results.Errors += "Installation warning for '$moduleName': $($_.Exception.Message)"
                                                     $retrySuccess = $true
-                                                }
-                                                else {
+                                                } else {
                                                     $errorMsg = "Failed to install module '$moduleName' after $MaxRetries retries: $($_.Exception.Message)"
                                                     $moduleResult.Error = $errorMsg
                                                     $results.Errors += $errorMsg
@@ -183,8 +179,7 @@
                                             }
                                         }
                                     }
-                                }
-                                else {
+                                } else {
                                     $errorMsg = "Failed to install module '$moduleName': $($_.Exception.Message)"
                                     $moduleResult.Error = $errorMsg
                                     $results.Errors += $errorMsg
@@ -202,8 +197,7 @@
                             $moduleResult.Imported = $true
                             $results.ModulesImported += $moduleName
                             Write-Verbose "Successfully imported module: $moduleName"
-                        }
-                        catch {
+                        } catch {
                             # Check if it's a conflict issue and try alternative approach
                             if ($_.Exception.Message -like "*could not be loaded*" -or $_.Exception.Message -like "*in use*") {
                                 Write-Verbose "Module import conflict detected for $moduleName, attempting alternative import"
@@ -224,8 +218,7 @@
                                         $results.ModulesImported += $moduleName
                                         $importSuccess = $true
                                         Write-Verbose "Successfully imported module on retry $importRetryAttempt : $moduleName"
-                                    }
-                                    catch {
+                                    } catch {
                                         Write-Verbose "Import retry $importRetryAttempt failed for $moduleName : $($_.Exception.Message)"
                                         if ($importRetryAttempt -eq $MaxRetries) {
                                             # Try to check if module functions are actually available
@@ -235,8 +228,7 @@
                                                 $results.ModulesImported += $moduleName
                                                 $moduleResult.Error = "Import completed with warnings after $importRetryAttempt retries: $($_.Exception.Message)"
                                                 $importSuccess = $true
-                                            }
-                                            else {
+                                            } else {
                                                 $errorMsg = "Failed to import module '$moduleName' after $MaxRetries retries: $($_.Exception.Message)"
                                                 $moduleResult.Error = $errorMsg
                                                 $results.Errors += $errorMsg
@@ -245,8 +237,7 @@
                                         }
                                     }
                                 }
-                            }
-                            else {
+                            } else {
                                 $errorMsg = "Failed to import module '$moduleName': $($_.Exception.Message)"
                                 $moduleResult.Error = $errorMsg
                                 $results.Errors += $errorMsg
@@ -254,8 +245,7 @@
                             }
                         }
                     }
-                }
-                catch {
+                } catch {
                     $errorMsg = "Error processing module '$moduleName': $($_.Exception.Message)"
                     $moduleResult.Error = $errorMsg
                     $results.Errors += $errorMsg
@@ -273,14 +263,12 @@
 
             if ($availableCount -eq $requiredModules.Count -and $importedCount -eq $requiredModules.Count) {
                 Write-Verbose "All SecretStore prerequisites are satisfied"
-            }
-            else {
+            } else {
                 Write-Warning "Some SecretStore prerequisites are not satisfied"
                 $results.AllModulesAvailable = $false
             }
 
-        }
-        catch {
+        } catch {
             $errorMsg = "Failed to check SecretStore prerequisites: $($_.Exception.Message)"
             $results.Errors += $errorMsg
             Write-Error $errorMsg -ErrorAction Stop

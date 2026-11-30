@@ -170,8 +170,7 @@ function Get-PingOneEnvironmentReport {
         $report.Groups | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
         Write-Host 'Applications'
         $report.Applications | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-    }
-    else {
+    } else {
         Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
             -FilePrefix 'PingOneLab' -Title 'PingOne Test Environment Report' `
             -Note @("Environment $($connection.EnvironmentName) ($($connection.EnvironmentId))")

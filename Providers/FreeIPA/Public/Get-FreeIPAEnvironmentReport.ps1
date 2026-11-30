@@ -440,8 +440,7 @@ function Get-FreeIPAEnvironmentReport {
                 Write-Host "$section ($(@($report.$section).Count)):" -ForegroundColor Cyan
                 if (@($report.$section).Count -gt 0) {
                     $report.$section | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
-                }
-                else { Write-Host '' }
+                } else { Write-Host '' }
             }
         }
         default {

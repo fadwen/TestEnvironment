@@ -75,8 +75,7 @@ function Set-ADTestSeedTag {
             try {
                 Set-ADObject -Identity $object.DistinguishedName -Replace @{ adminDescription = $tag } -ErrorAction Stop
                 $stamped++
-            }
-            catch {
+            } catch {
                 # A failure here costs ownership proof rather than the object, so it is worth
                 # naming loudly: teardown will refuse to remove whatever was missed.
                 Write-Warning ("Could not stamp the seed tag on $($object.DistinguishedName): " +

@@ -53,8 +53,7 @@ function New-OneLoginGroup {
             if ($usable.ContainsKey([string]$group.id)) {
                 Write-Verbose "Group $name already exists; reusing it"
                 $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $group.id })
-            }
-            else {
+            } else {
                 $errors.Add("Group '$name' already exists and holds users, a policy or administrators this module did not seed. It is left alone, and nobody will be put in it.")
             }
             continue
@@ -68,8 +67,7 @@ function New-OneLoginGroup {
             $result = Invoke-OneLoginRequest -Method POST -Path 'groups' -Body @{ name = $name } -Connection $connection
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id })
             Write-Verbose "Created group $name"
-        }
-        catch {
+        } catch {
             $errors.Add("Could not create group ${name}: $($_.Exception.Message)")
             Write-Warning "Could not create group ${name}: $($_.Exception.Message)"
         }

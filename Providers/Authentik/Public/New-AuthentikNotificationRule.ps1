@@ -57,8 +57,7 @@ function New-AuthentikNotificationRule {
             $transportPk = $null
             if ($existingTransportByName.ContainsKey($transportName)) {
                 $transportPk = [string]$existingTransportByName[$transportName].pk
-            }
-            else {
+            } else {
                 $transport = Invoke-AuthentikRequest -Method POST -Path '/events/transports/' -Connection $connection -Body @{
                     name        = $transportName
                     mode        = 'webhook'
@@ -82,8 +81,7 @@ function New-AuthentikNotificationRule {
                 $rule = Invoke-AuthentikRequest -Method PATCH -Path "/events/rules/$($existingRuleByName[$name].pk)/" -Body $body -Connection $connection
                 $result.UpdatedRules++
                 Write-Verbose "Updated rule $name"
-            }
-            else {
+            } else {
                 $rule = Invoke-AuthentikRequest -Method POST -Path '/events/rules/' -Body $body -Connection $connection
                 $result.CreatedRules++
                 Write-Verbose "Created rule $name"
@@ -97,8 +95,7 @@ function New-AuthentikNotificationRule {
                     Transport = $transportName
                     SendOnce  = ($row.SendOnce -eq 'TRUE')
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create notification rule '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

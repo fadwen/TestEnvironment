@@ -79,8 +79,7 @@ function New-AuthentikEntitlement {
                 $entitlement = Invoke-AuthentikRequest -Method PATCH -Path "/core/application_entitlements/$($existingByKey[$key].pbm_uuid)/" -Body $body -Connection $connection
                 $result.UpdatedEntitlements++
                 Write-Verbose "Updated entitlement $key"
-            }
-            else {
+            } else {
                 $entitlement = Invoke-AuthentikRequest -Method POST -Path '/core/application_entitlements/' -Body $body -Connection $connection
                 $result.CreatedEntitlements++
                 Write-Verbose "Created entitlement $key"
@@ -92,8 +91,7 @@ function New-AuthentikEntitlement {
                     Name        = $name
                     Application = $slug
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create entitlement '$key': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

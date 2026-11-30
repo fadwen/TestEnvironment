@@ -80,8 +80,7 @@ function Invoke-FreeIPABatch {
         try {
             $envelope = Invoke-FreeIPARequest -Method 'batch' -Arguments $calls -Options @{} -Connection $Connection
             if ($envelope -and $envelope.PSObject.Properties['results']) { $answers = @($envelope.results) }
-        }
-        catch {
+        } catch {
             $message = $_.Exception.Message
             foreach ($item in $chunk) { & $answerFor $item $false $false $null 'BatchFailed' $message }
             continue

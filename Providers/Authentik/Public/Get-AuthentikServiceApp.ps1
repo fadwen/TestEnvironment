@@ -80,8 +80,7 @@ function Get-AuthentikServiceApp {
         try {
             $null = Invoke-AuthentikRequest -Method GET -Path "/core/users/$($credential.UserPk)/" -Connection $connection
             $accountExists = $true
-        }
-        catch {
+        } catch {
             $accountExists = $false
             Write-Verbose "Could not read the account back: $($_.Exception.Message)"
         }
@@ -93,8 +92,7 @@ function Get-AuthentikServiceApp {
             $probe = @{ BaseUrl = $credential.BaseUrl; AuthorizationHeader = "Bearer $($credential.Token)"; AuthType = 'ServiceAccount' }
             $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $probe
             $credentialWorks = [bool]($me -and $me.user -and $me.user.username -eq $credential.Username)
-        }
-        catch {
+        } catch {
             $credentialWorks = $false
             Write-Verbose "Credential test failed: $($_.Exception.Message)"
         }

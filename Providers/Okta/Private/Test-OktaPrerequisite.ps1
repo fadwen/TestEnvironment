@@ -68,8 +68,7 @@
                     $issues += "Required data file missing: $filePath"
                 }
             }
-        }
-        catch {
+        } catch {
             $issues += "Data path validation failed: $($_.Exception.Message)"
         }
     }
@@ -83,16 +82,14 @@
             if ($headroom.AvailableForSeed -lt $RequiredUserSlots) {
                 $reuse = if ($headroom.SeededInUse -gt 0) {
                     " ($($headroom.SeededInUse) of them already seeded and reusable)"
-                }
-                else { '' }
+                } else { '' }
 
                 $issues += ("The tenant holds $($headroom.InUse) of its $($headroom.Limit) active " +
                     "users$reuse, leaving room for $($headroom.AvailableForSeed). Seeding needs " +
                     "$RequiredUserSlots. Remove users, lower -UserCount, or raise " +
                     '-ActiveUserLimit if this tenant is not on the Integrator Free Plan.')
             }
-        }
-        catch {
+        } catch {
             $issues += "Could not read the tenant's current user count: $($_.Exception.Message)"
         }
     }

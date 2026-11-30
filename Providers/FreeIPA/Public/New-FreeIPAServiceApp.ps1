@@ -147,8 +147,7 @@ function New-FreeIPAServiceApp {
         $null = Invoke-FreeIPARequest -Method 'user_mod' -Arguments $username -Connection $connection -Options @{
             krbpasswordexpiration = ConvertTo-FreeIPADateTime -Value ([DateTimeOffset]::UtcNow.AddYears(10))
         }
-    }
-    catch {
+    } catch {
         $warnings += "Could not extend the password expiry: $($_.Exception.Message). The realm's policy applies and the connect will rotate the password when it expires."
         Write-Warning $warnings[-1]
     }
@@ -159,8 +158,7 @@ function New-FreeIPAServiceApp {
         if ($membership -and $membership.completed -ne 1) {
             throw "the realm reported $($membership.completed) completed additions"
         }
-    }
-    catch {
+    } catch {
         $warnings += "Could not add the account to '$adminGroup': $($_.Exception.Message). It exists but cannot seed anything until it has rights."
         Write-Warning $warnings[-1]
     }
@@ -192,12 +190,10 @@ function New-FreeIPAServiceApp {
         if (-not $login.Success) { throw "login was rejected ($($login.Reason))" }
         $who = Invoke-FreeIPARequest -Method 'whoami' -Connection $probe
         $handover = [bool]($who -and $who.arguments -and (@($who.arguments)[0]) -eq $username)
-    }
-    catch {
+    } catch {
         $warnings += "The account was created but its password did not authenticate: $($_.Exception.Message)"
         Write-Warning $warnings[-1]
-    }
-    finally {
+    } finally {
         if ($probeHttp) { $probeHttp.Client.Dispose() }
     }
 
@@ -208,8 +204,7 @@ function New-FreeIPAServiceApp {
     Write-Host ''
     if ($UseSecretStore) {
         Write-Host "    (password in vault '$VaultName'; the account comes from the record at $recordPath)" -ForegroundColor DarkGray
-    }
-    else {
+    } else {
         Write-Host "    (password $($stored.Protection)-protected in the record at $recordPath)" -ForegroundColor DarkGray
     }
     Write-Host ''

@@ -83,8 +83,7 @@ function New-OneLoginSmartHook {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "hooks/$($hook.id)" -Body $body -Connection $connection
                     $disabledAgain++
-                }
-                catch { $errors.Add("Could not disable the seeded $($row.Type) hook: $($_.Exception.Message)") }
+                } catch { $errors.Add("Could not disable the seeded $($row.Type) hook: $($_.Exception.Message)") }
             }
             continue
         }
@@ -94,8 +93,7 @@ function New-OneLoginSmartHook {
             $result = Invoke-OneLoginRequest -Method POST -Path 'hooks' -Body $body -Connection $connection
             $created.Add([PSCustomObject]@{ Key = $row.Key; Id = $result.id; Type = $row.Type })
             Write-Verbose "Created the $($row.Type) hook, disabled"
-        }
-        catch {
+        } catch {
             # OneLogin allows one hook of a type per account; an account that already has its own is
             # left with it.
             $errors.Add("Could not create the $($row.Type) hook: $($_.Exception.Message). An account can hold one hook of a type; if it already has its own, pass -Skip Hooks.")

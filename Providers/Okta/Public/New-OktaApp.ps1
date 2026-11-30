@@ -82,8 +82,7 @@
                 $app = $existing[0]
                 $result.ExistingApps++
                 Write-Verbose "Reusing existing app $label"
-            }
-            else {
+            } else {
                 # The CSV URLs carry the module's default domain. Rewriting them to the
                 # connection's domain is what keeps the teardown marker working under a custom
                 # -EmailDomain, since the URL is the only marker every app type preserves.
@@ -111,7 +110,8 @@
                             usernameField = '#txtbox-username'
                             passwordField = '#txtbox-password'
                             buttonField   = 'btn-login'
-                        } }
+                        } 
+                        }
                     }
                     'oidc_client' {
                         $body.credentials = @{
@@ -124,7 +124,8 @@
                             response_types            = @('code')
                             redirect_uris             = @($url)
                             post_logout_redirect_uris = @($logoutUri)
-                        } }
+                        } 
+                        }
                     }
                     default { throw "Unknown app template '$($row.Template)'." }
                 }
@@ -195,8 +196,7 @@
                 Groups     = $assignedGroups
                 DirectUsers = $assignedUsers
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create app '$label': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

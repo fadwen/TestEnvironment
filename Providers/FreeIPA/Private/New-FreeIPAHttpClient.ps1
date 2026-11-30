@@ -113,8 +113,7 @@ namespace TestEnvironment.FreeIPA
         $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
             [System.Text.Encoding]::ASCII.GetBytes($CaCertificate))
         $handler = [TestEnvironment.FreeIPA.PinnedCaHandler]::Create($certificate)
-    }
-    else {
+    } else {
         $handler = [System.Net.Http.HttpClientHandler]::new()
         $handler.UseCookies = $true
         # A redirect is not followed: the session cookie would go to wherever it pointed.

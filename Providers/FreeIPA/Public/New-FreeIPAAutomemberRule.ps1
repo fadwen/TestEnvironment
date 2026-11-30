@@ -55,8 +55,7 @@ function New-FreeIPAAutomemberRule {
             if ($existing.ContainsKey("$type/$name")) {
                 $null = Invoke-FreeIPARequest -Method 'automember_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedRules++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'automember_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedRules++
                 Write-Verbose "Created automember rule $name"
@@ -81,8 +80,7 @@ function New-FreeIPAAutomemberRule {
             }
 
             $rules.Add([PSCustomObject]@{ Key = $row.Target; Name = $name; Type = $type; Conditions = @(& $split $row.Conditions) })
-        }
-        catch {
+        } catch {
             $message = "Failed to create automember rule '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -112,8 +110,7 @@ function New-FreeIPAAutomemberRule {
                     $rebuildOptions[$rebuild.Option] = [object[]]$chunk
                     $null = Invoke-FreeIPARequest -Method 'automember_rebuild' -Options $rebuildOptions -Connection $connection
                     $result.EntriesRebuilt += $chunk.Count
-                }
-                catch {
+                } catch {
                     $message = "Failed to rebuild $($chunk.Count) $($rebuild.Option): $($_.Exception.Message)"
                     $result.Errors += $message
                     Write-Error $message

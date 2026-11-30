@@ -74,8 +74,7 @@ function New-FreeIPAService {
                     $null = Invoke-FreeIPARequest -Method 'service_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 }
                 $result.UpdatedServices++
-            }
-            else {
+            } else {
                 # Force, because the host is a record in the seed's own zone, not a machine.
                 $options['force'] = $true
                 $null = Invoke-FreeIPARequest -Method 'service_add' -Arguments $name -Options $options -Connection $connection
@@ -91,8 +90,7 @@ function New-FreeIPAService {
             }
 
             $services.Add([PSCustomObject]@{ Key = $row.Principal; Principal = $name })
-        }
-        catch { & $record "Failed to create service '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create service '$name': $($_.Exception.Message)" }
     }
 
     # --- Delegation: targets first, then the rules that name them -----------------------------
@@ -108,8 +106,7 @@ function New-FreeIPAService {
             $outcome = Add-FreeIPAMember -Method 'servicedelegationtarget_add_member' -Name $name -Members @{ principal = $members } -Connection $connection
             $result.MembershipsApplied += $outcome.Completed
             foreach ($problem in $outcome.Errors) { & $record $problem }
-        }
-        catch { & $record "Failed to create delegation target '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create delegation target '$name': $($_.Exception.Message)" }
     }
 
     foreach ($row in ($delegationRows | Where-Object Kind -eq 'Rule')) {
@@ -129,8 +126,7 @@ function New-FreeIPAService {
             $outcome = Add-FreeIPAMember -Method 'servicedelegationrule_add_target' -Name $name -Members @{ servicedelegationtarget = $targets } -Connection $connection
             $result.MembershipsApplied += $outcome.Completed
             foreach ($problem in $outcome.Errors) { & $record $problem }
-        }
-        catch { & $record "Failed to create delegation rule '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create delegation rule '$name': $($_.Exception.Message)" }
     }
 
     $result.Services = $services.ToArray()

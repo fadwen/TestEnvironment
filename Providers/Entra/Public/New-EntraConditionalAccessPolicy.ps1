@@ -96,8 +96,7 @@
         foreach ($strength in (Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/authenticationStrength/policies' -Connection $connection).value) {
             $strengthsByName[$strength.displayName] = $strength.id
         }
-    }
-    catch {
+    } catch {
         Write-Warning "Could not read the tenant's authentication strengths: $($_.Exception.Message)"
     }
 
@@ -241,8 +240,7 @@
         # trusted, so a typo in the CSV cannot produce an enabled policy.
         $requestedState = if ($definition.PSObject.Properties.Name -contains 'State' -and $definition.State) {
             $definition.State.Trim()
-        }
-        else { 'enabledForReportingButNotEnforced' }
+        } else { 'enabledForReportingButNotEnforced' }
 
         if ($requestedState -notin @('enabledForReportingButNotEnforced', 'disabled')) {
             Write-Error ("Policy '$($definition.Key)' asks for state '$requestedState'. Only " +
@@ -280,8 +278,7 @@
                 if ($strengthName) {
                     $grant.authenticationStrength = @{ id = $strengthsByName[$strengthName] }
                     Write-Verbose "Policy '$($definition.Key)' uses authentication strength '$strengthName'"
-                }
-                else {
+                } else {
                     Write-Warning ("Policy '$($definition.Key)' wants an authentication strength, and neither the " +
                         "seeded one nor the built-in exists. Falling back to a plain MFA grant.")
                     $grant.builtInControls = @($builtIn + 'mfa')
@@ -326,8 +323,7 @@
             # development the body was genuinely wrong, and retrying only delayed the message
             # by half a minute. The verbose body dump above is what actually diagnoses it.
             $policy = Invoke-EntraRequest -Method POST -Path '/identity/conditionalAccess/policies' -Body $body
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create Conditional Access policy '${displayName}': $($_.Exception.Message)"
             continue
         }

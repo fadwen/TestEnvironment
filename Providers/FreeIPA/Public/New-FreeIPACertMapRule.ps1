@@ -60,8 +60,7 @@ function New-FreeIPACertMapRule {
             if ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'certmaprule_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedRules++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'certmaprule_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedRules++
                 Write-Verbose "Created certificate mapping rule $name"
@@ -69,14 +68,12 @@ function New-FreeIPACertMapRule {
 
             if ($row.Enabled -eq 'FALSE') {
                 $null = Invoke-FreeIPARequest -Method 'certmaprule_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            }
-            elseif ($existing.ContainsKey($name)) {
+            } elseif ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'certmaprule_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
             }
 
             $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE'); Priority = $row.Priority })
-        }
-        catch {
+        } catch {
             $message = "Failed to create certificate mapping rule '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

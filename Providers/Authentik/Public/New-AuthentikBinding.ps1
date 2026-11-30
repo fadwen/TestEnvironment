@@ -101,8 +101,7 @@ function New-AuthentikBinding {
                 $binding = $duplicate[0]
                 $result.ExistingBindings++
                 Write-Verbose "Binding $label already exists"
-            }
-            else {
+            } else {
                 $body = @{
                     target  = $targetUuid
                     order   = [int]$row.Order
@@ -122,8 +121,7 @@ function New-AuthentikBinding {
                     Order   = [int]$row.Order
                     Enabled = ($row.Enabled -eq 'TRUE')
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create binding '$label': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

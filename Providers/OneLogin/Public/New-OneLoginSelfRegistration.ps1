@@ -68,8 +68,7 @@ function New-OneLoginSelfRegistration {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "self_registration_profiles/$($registration.id)" -Body @{ self_registration_profile = $safe } -Connection $connection
                     $restored++
-                }
-                catch { $errors.Add("Could not restore self-registration profile ${name}: $($_.Exception.Message)") }
+                } catch { $errors.Add("Could not restore self-registration profile ${name}: $($_.Exception.Message)") }
             }
             continue
         }
@@ -80,8 +79,7 @@ function New-OneLoginSelfRegistration {
             $id = if ($result.self_registration_profile) { $result.self_registration_profile.id } else { $result.id }
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $id })
             Write-Verbose "Created self-registration profile $name, disabled"
-        }
-        catch {
+        } catch {
             $errors.Add("Could not create self-registration profile ${name}: $($_.Exception.Message)")
             Write-Warning "Could not create self-registration profile ${name}: $($_.Exception.Message)"
         }

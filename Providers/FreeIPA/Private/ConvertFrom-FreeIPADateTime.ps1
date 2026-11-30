@@ -58,8 +58,7 @@ function ConvertFrom-FreeIPADateTime {
     }
     try {
         return [DateTimeOffset]::Parse($text, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal)
-    }
-    catch {
+    } catch {
         return $null
     }
 }

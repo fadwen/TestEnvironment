@@ -65,8 +65,7 @@ function New-ADTestPasswordPolicy {
                 Set-ADFineGrainedPasswordPolicy -Identity $existing.DistinguishedName @settings -ErrorAction Stop
                 $result.UpdatedPolicies++
                 Write-Verbose "Updated password policy $name"
-            }
-            else {
+            } else {
                 # Protection off on purpose: a protected object cannot be deleted without
                 # clearing the flag first, and this module has to be able to remove what it made.
                 $null = New-ADFineGrainedPasswordPolicy -Name $name @settings `
@@ -86,8 +85,7 @@ function New-ADTestPasswordPolicy {
             if ($group) {
                 Add-ADFineGrainedPasswordPolicySubject -Identity $name -Subjects $group.DistinguishedName -ErrorAction Stop
                 $result.SubjectsApplied++
-            }
-            else {
+            } else {
                 $message = "Password policy '$name' names the group '$groupName', which does not exist. Applied to nobody."
                 $result.Errors += $message
                 Write-Error $message
@@ -99,8 +97,7 @@ function New-ADTestPasswordPolicy {
                 Precedence = [int]$row.Precedence
                 AppliesTo  = $groupName
             }
-        }
-        catch {
+        } catch {
             $message = "Failed to create password policy '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

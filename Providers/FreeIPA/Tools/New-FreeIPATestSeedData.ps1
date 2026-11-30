@@ -370,13 +370,11 @@ foreach ($key in @($adUserByKey.Keys | Sort-Object)) {
         & $addMembership $key 'contractors'
         & $addMembership $key 'allcontractors'
         & $addMembership $key 'contractworkers'
-    }
-    elseif ($isIntern) {
+    } elseif ($isIntern) {
         & $addMembership $key 'all-staff'
         & $addMembership $key 'allinterns'
         & $addMembership $key 'internemployees'
-    }
-    else {
+    } else {
         & $addMembership $key 'all-staff'
         & $addMembership $key 'allemployees'
         & $addMembership $key 'fulltimeemployees'

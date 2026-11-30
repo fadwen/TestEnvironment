@@ -94,11 +94,9 @@ function New-TestEnvironmentVerification {
 
         if ($judged.Count -eq 0) {
             Write-TestMessage -Message 'Nothing was judged: every check was observational.' -Type Warning
-        }
-        elseif ($failed.Count -eq 0) {
+        } elseif ($failed.Count -eq 0) {
             Write-TestMessage -Message ('Verified: all {0} checks passed.' -f $judged.Count) -Type Success
-        }
-        else {
+        } else {
             Write-TestMessage -Message ('Not verified: {0} of {1} checks failed.' -f $failed.Count, $judged.Count) -Type Error
         }
     }

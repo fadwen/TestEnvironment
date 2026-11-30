@@ -99,8 +99,7 @@
                         EdgeCase = 'AclDelegation'
                         Detail   = "$delegateName granted GenericAll over $delegatedOU (inherited by 3 objects)"
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("AclDelegation: $($_.Exception.Message)")
                 }
             }
@@ -150,8 +149,7 @@
                             Detail   = "$domainSid-$orphanRid planted on $($target.Name)"
                         })
                     }
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("OrphanedSid: $($_.Exception.Message)")
                 }
             }
@@ -181,15 +179,20 @@
                     # real defect in the DES remediation script.
                     $kerbAccount = @(
                         @{ Sam = 'EdgeCaseKerbRc4'; Name = 'EdgeCase Kerb RC4 Only'; Enc = 0
-                           Desc = 'RC4-only: no explicit encryption types set' }
+                           Desc = 'RC4-only: no explicit encryption types set' 
+                        }
                         @{ Sam = 'EdgeCaseKerbDesCrc'; Name = 'EdgeCase Kerb DES CRC'; Enc = 1
-                           Desc = 'DES-CBC-CRC only: missed by a -band 3 filter' }
+                           Desc = 'DES-CBC-CRC only: missed by a -band 3 filter' 
+                        }
                         @{ Sam = 'EdgeCaseKerbDesMd5'; Name = 'EdgeCase Kerb DES MD5'; Enc = 2
-                           Desc = 'DES-CBC-MD5 only: missed by a -band 3 filter' }
+                           Desc = 'DES-CBC-MD5 only: missed by a -band 3 filter' 
+                        }
                         @{ Sam = 'EdgeCaseKerbDesBoth'; Name = 'EdgeCase Kerb DES Both'; Enc = 3
-                           Desc = 'Both DES types set' }
+                           Desc = 'Both DES types set' 
+                        }
                         @{ Sam = 'EdgeCaseKerbAes'; Name = 'EdgeCase Kerb AES'; Enc = 24
-                           Desc = 'AES only: negative control, must not be selected for remediation' }
+                           Desc = 'AES only: negative control, must not be selected for remediation' 
+                        }
                     )
 
                     foreach ($account in $kerbAccount) {
@@ -230,8 +233,7 @@
                         EdgeCase = 'LegacyEncryption'
                         Detail   = "${desOnlySam}: USE_DES_KEY_ONLY (0x200000) set in userAccountControl"
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("LegacyEncryption: $($_.Exception.Message)")
                 }
             }
@@ -304,8 +306,7 @@
                         EdgeCase = 'PasswordExpiry'
                         Detail   = 'Four accounts covering expires / never / must-change / smart-card'
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("PasswordExpiry: $($_.Exception.Message)")
                 }
             }
@@ -343,8 +344,7 @@
                         EdgeCase = 'AmbiguousName'
                         Detail   = "'$ambiguousName' exists twice (EdgeCaseAmbiguousA, EdgeCaseAmbiguousB)"
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("AmbiguousName: $($_.Exception.Message)")
                 }
             }
@@ -363,8 +363,7 @@
                         EdgeCase = 'MoveTarget'
                         Detail   = "Empty OU available at $moveOU"
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("MoveTarget: $($_.Exception.Message)")
                 }
             }
@@ -421,8 +420,7 @@
                         EdgeCase = 'CommaName'
                         Detail   = "'Acme, Inc Contractors' and 'Nakamura, Yuki' created with escaped commas"
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("CommaName: $($_.Exception.Message)")
                 }
             }
@@ -441,8 +439,7 @@
                         EdgeCase = 'MissingUpn'
                         Detail   = 'EdgeCaseNoUpn has no userPrincipalName'
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("MissingUpn: $($_.Exception.Message)")
                 }
             }
@@ -503,8 +500,7 @@
                         EdgeCase = 'MixedMembership'
                         Detail   = "'EdgeCase Mixed Members' holds a computer, a contact and a user"
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("MixedMembership: $($_.Exception.Message)")
                 }
             }
@@ -559,8 +555,7 @@
                         EdgeCase = 'FineGrainedPolicy'
                         Detail   = "'$policyName' (1 day max age) applied to $fgppSubjectSam"
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("FineGrainedPolicy: $($_.Exception.Message)")
                 }
             }
@@ -582,13 +577,16 @@
                         @{ Sam = 'EdgeCaseGovPayroll'; Name = 'EdgeCase Gov Payroll'
                            Note = 'SOX in scope; recertified quarterly'
                            Doc = 'https://runbooks.example/groups/payroll'
-                           MultiValued = 'Payroll' }
+                           MultiValued = 'Payroll' 
+                        }
                         @{ Sam = 'EdgeCaseGovSourceCtl'; Name = 'EdgeCase Gov Source Control'
                            Note = 'Export-controlled content'
                            Doc = 'https://runbooks.example/groups/source-control'
-                           MultiValued = 'SourceControl' }
+                           MultiValued = 'SourceControl' 
+                        }
                         @{ Sam = 'EdgeCaseGovUnmanaged'; Name = 'EdgeCase Gov Unmanaged'
-                           Note = ''; Doc = ''; MultiValued = '' }
+                           Note = ''; Doc = ''; MultiValued = '' 
+                        }
                     )
 
                     foreach ($item in $govGroup) {
@@ -623,8 +621,7 @@
                         Detail   = 'extensionName / info / wWWHomePage populated on 2 of 3 ' +
                                'groups under OU=Governance'
                     })
-                }
-                catch {
+                } catch {
                     $script:EdgeErrors.Add("GovernanceAttribute: $($_.Exception.Message)")
                 }
             }
@@ -671,8 +668,7 @@
             if ($PassThru) {
                 return $results
             }
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create edge cases: $($_.Exception.Message)" -ErrorAction Stop
         }
     }

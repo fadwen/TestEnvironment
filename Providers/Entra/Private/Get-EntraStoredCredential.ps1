@@ -64,8 +64,7 @@
     # that did not exist when they were written.
     $protection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
         $record.keyProtection
-    }
-    else { 'CertificateStore' }
+    } else { 'CertificateStore' }
 
     $certificate = switch ($protection) {
         'SecretStore' {
@@ -79,13 +78,11 @@
                 # a non-persisted user key set there.
                 $flags = if ((Get-TestRuntime).Edition -eq 'Desktop') {
                     [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::UserKeySet
-                }
-                else {
+                } else {
                     [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
                 }
                 [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfx, $password, $flags)
-            }
-            finally {
+            } finally {
                 [Array]::Clear($pfx, 0, $pfx.Length)
             }
         }

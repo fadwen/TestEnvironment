@@ -38,8 +38,7 @@
         $adminRole = [Security.Principal.WindowsBuiltInRole]::Administrator
 
         return $principal.IsInRole($adminRole)
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not determine admin status: $($_.Exception.Message)"
         return $false
     }

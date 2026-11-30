@@ -132,8 +132,7 @@ function Test-PingOneEnvironment {
                     $groupName = if ($membership.name) { [string]$membership.name } else { $groupNameById[[string]$membership.id] }
                     if ($groupName) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.username)) }
                 }
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not read the groups of '$username': $($_.Exception.Message). They are counted as missing."
             }
         }

@@ -75,8 +75,7 @@ function Send-FreeIPAHttpRequest {
             $fields = [System.Collections.Generic.Dictionary[string, string]]::new()
             foreach ($key in $Form.Keys) { $fields[[string]$key] = [string]$Form[$key] }
             $request.Content = [System.Net.Http.FormUrlEncodedContent]::new($fields)
-        }
-        else {
+        } else {
             $request.Content = [System.Net.Http.StringContent]::new($Json, [System.Text.Encoding]::UTF8, 'application/json')
         }
         $request.Headers.Accept.ParseAdd($Accept)
@@ -96,12 +95,10 @@ function Send-FreeIPAHttpRequest {
                 Headers    = $headers
                 Body       = $body
             }
-        }
-        finally {
+        } finally {
             $response.Dispose()
         }
-    }
-    finally {
+    } finally {
         $request.Dispose()
     }
 }

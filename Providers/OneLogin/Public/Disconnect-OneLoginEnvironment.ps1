@@ -57,11 +57,9 @@ function Disconnect-OneLoginEnvironment {
             $null = Invoke-TestWebRequest -Method POST -Uri ('https://{0}/auth/oauth2/revoke' -f $connection.ApiHost) `
                 -Headers @{ Authorization = "Basic $basic" } -Body @{ access_token = $connection.AccessToken }
             Write-Verbose 'Revoked the OneLogin access token'
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not revoke the OneLogin access token: $($_.Exception.Message)"
-        }
-        finally {
+        } finally {
             if ($bstr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
             $basic = $null
         }

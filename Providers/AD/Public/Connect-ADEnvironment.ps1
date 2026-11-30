@@ -99,8 +99,7 @@
         try {
             Import-Module -Name $name -ErrorAction Stop -Verbose:$false
             Write-Verbose "Imported $name"
-        }
-        catch {
+        } catch {
             if ($InstallRsat) {
                 Write-Verbose "Importing $name failed; attempting to install the RSAT feature"
                 if (-not (Install-ADTestRsatFeature -Module $name)) {
@@ -109,8 +108,7 @@
                 }
 
                 Import-Module -Name $name -ErrorAction Stop -Verbose:$false
-            }
-            else {
+            } else {
                 Write-Error ("The $name module is not available, so the AD provider cannot run. " +
                     'Install RSAT (Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools ' +
                     'and Rsat.GroupPolicy.Management.Tools), or re-run with -InstallRsat.') -ErrorAction Stop
@@ -134,8 +132,7 @@
     # twenty minutes and then failing halfway with a half-built directory behind it.
     try {
         $selectedServer = Select-ADTestServer -Server $Server -Credential $Credential
-    }
-    catch {
+    } catch {
         Write-Error "Could not reach a domain: $($_.Exception.Message)" -ErrorAction Stop
         return
     }
@@ -145,8 +142,7 @@
         if ($Credential) { $domainParameter['Credential'] = $Credential }
 
         $domain = Get-ADDomain @domainParameter
-    }
-    catch {
+    } catch {
         Write-Error "Could not reach a domain: $($_.Exception.Message)" -ErrorAction Stop
         return
     }
@@ -160,8 +156,7 @@
     # own DN only in a single-domain forest. Get-ADDomain reports the root as a DNS name.
     $forestDN = if ($domain.Forest) {
         ($domain.Forest.Split('.') | ForEach-Object { "DC=$_" }) -join ','
-    }
-    else {
+    } else {
         $domain.DistinguishedName
     }
 

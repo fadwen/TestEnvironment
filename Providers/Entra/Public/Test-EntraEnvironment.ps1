@@ -165,8 +165,7 @@ function Test-EntraEnvironment {
         try {
             $count = @(Get-EntraSeededObject -Type $type -Connection $connection).Count
             $checks.Add((New-TestEnvironmentCheck -Name $type -FoundCount $count))
-        }
-        catch {
+        } catch {
             Write-Warning "Could not count the seeded $type`: $($_.Exception.Message)"
         }
     }

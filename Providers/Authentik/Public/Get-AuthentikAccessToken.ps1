@@ -80,8 +80,7 @@ function Get-AuthentikAccessToken {
         $identity = $credential.Username
         $authType = 'ServiceAccount'
         $resolvedUrl = $credential.BaseUrl
-    }
-    else {
+    } else {
         $token = $connection.AuthorizationHeader -replace '^Bearer\s+', ''
         $identity = $connection.Identity
         $authType = $connection.AuthType

@@ -72,8 +72,7 @@ function Install-ADTestRsatFeature {
             $null = Add-WindowsCapability -Online -Name $target.Name -ErrorAction Stop
             Write-Verbose "Installed capability $($target.Name)"
             return $true
-        }
-        catch {
+        } catch {
             Write-Verbose "Add-WindowsCapability could not install $capability : $($_.Exception.Message)"
         }
     }
@@ -86,8 +85,7 @@ function Install-ADTestRsatFeature {
             $null = Install-WindowsFeature -Name $feature -IncludeManagementTools -ErrorAction Stop
             Write-Verbose "Installed Windows feature $feature"
             return $true
-        }
-        catch {
+        } catch {
             Write-Verbose "Install-WindowsFeature could not install $feature : $($_.Exception.Message)"
         }
     }

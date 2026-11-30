@@ -70,8 +70,7 @@
                     -Body @{ profile = @{ name = $oktaName; description = $description } }
                 $result.UpdatedGroups++
                 Write-Verbose "Updated group $oktaName"
-            }
-            else {
+            } else {
                 $group = Invoke-OktaRequest -Method POST -Path '/api/v1/groups' `
                     -Body @{ profile = @{ name = $oktaName; description = $description } }
                 $result.CreatedGroups++
@@ -108,8 +107,7 @@
                 Assignment = $row.Assignment
                 Members    = $assigned
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create group '$oktaName': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

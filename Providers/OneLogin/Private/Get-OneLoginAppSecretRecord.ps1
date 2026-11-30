@@ -54,8 +54,7 @@ function Get-OneLoginAppSecretRecord {
         try {
             $text = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($file.FullName)).TrimStart([char]0xFEFF)
             $record = $text | ConvertFrom-Json
-        }
-        catch {
+        } catch {
             Write-Warning "Skipping $($file.FullName): it is not valid JSON."
             continue
         }

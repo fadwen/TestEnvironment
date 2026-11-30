@@ -155,8 +155,7 @@ function Get-AuthentikEnvironmentReport {
                 if (-not $grantedTo.ContainsKey($bindingTarget.Uuid)) { $grantedTo[$bindingTarget.Uuid] = @() }
                 $grantedTo[$bindingTarget.Uuid] += $subject
             }
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not read bindings for $($bindingTarget.Label): $($_.Exception.Message)"
         }
     }
@@ -303,8 +302,7 @@ function Get-AuthentikEnvironmentReport {
                 Write-Host "$section ($(@($report.$section).Count)):" -ForegroundColor Cyan
                 if (@($report.$section).Count -gt 0) {
                     $report.$section | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
-                }
-                else { Write-Host '' }
+                } else { Write-Host '' }
             }
         }
         default {

@@ -158,8 +158,7 @@
                     # Verify OU exists
                     try {
                         Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
-                    }
-                    catch {
+                    } catch {
                         Write-Warning ("OU not found: $ouPath. Skipping service account creation for " +
                             "$($serviceAccount.SamAccountName). Please ensure OU structure is created first.")
                         $script:ServiceAccountsSkipped++
@@ -252,8 +251,7 @@
                                     -Add @{ 'msDS-AllowedToDelegateTo' = $targets } -ErrorAction Stop
                                 Write-Verbose ("Constrained delegation on $($serviceAccount.SamAccountName) " +
                                     "to $($targets -join ', ')")
-                            }
-                            catch {
+                            } catch {
                                 Write-Warning ("Could not set constrained delegation on " +
                                     "$($serviceAccount.SamAccountName): $($_.Exception.Message)")
                             }
@@ -261,13 +259,11 @@
 
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) created successfully"
                         $script:ServiceAccountsCreated++
-                    }
-                    else {
+                    } else {
                         Write-Host ("Would create service account: " +
                             "$($serviceAccount.SamAccountName)") -ForegroundColor Green
                     }
-                }
-                catch {
+                } catch {
                     Write-Error ("Failed to create service account $($serviceAccount.SamAccountName): " +
                         "$($_.Exception.Message)")
                     $script:Errors += ("Service account creation error for $($serviceAccount.SamAccountName): " +
@@ -293,8 +289,7 @@
                                 Remove-ADUser -Identity $orphan -Confirm:$false -ErrorAction Stop
                                 Write-Verbose ("Removed the half-created account " +
                                     "$($serviceAccount.SamAccountName) so the next run can retry it")
-                            }
-                            catch {
+                            } catch {
                                 $script:Errors += ("Could not remove the half-created account " +
                                     "$($serviceAccount.SamAccountName): $($_.Exception.Message)")
                             }
@@ -337,13 +332,11 @@
                             }
                             $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs2
                             Write-Warning "Passwords exported to file as fallback: $passwordFile"
-                        }
-                        else {
+                        } else {
                             Write-Verbose ("Successfully stored $($secretStoreResult.PasswordsStored) passwords " +
                                 "in SecretStore vault: $VaultName")
                         }
-                    }
-                    catch {
+                    } catch {
                         Write-Warning "SecretStore orchestration failed: $($_.Exception.Message)"
                         # Fall back to file export
                         $exportPasswordDocumentationArgs3 = @{
@@ -353,8 +346,7 @@
                         $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs3
                         Write-Warning "Passwords exported to file as fallback: $passwordFile"
                     }
-                }
-                else {
+                } else {
                     # Export to file when not using SecretStore
                     $exportPasswordDocumentationArgs4 = @{
                         PasswordData = $script:PasswordExports

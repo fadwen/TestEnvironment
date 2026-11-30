@@ -157,8 +157,7 @@ function Test-FreeIPAEnvironment {
         try {
             $count = @(Get-FreeIPASeededObject -Type $type -Connection $connection).Count
             $checks.Add((New-TestEnvironmentCheck -Name $type -FoundCount $count))
-        }
-        catch {
+        } catch {
             Write-Warning "Could not count the seeded $type`: $($_.Exception.Message)"
         }
     }

@@ -224,8 +224,7 @@
             $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
                 -Activity 'Placing groups in their administrative unit' -ShowProgress:$ShowProgress
             Write-Verbose "Placed $placed group(s) in '$($unit.displayName)'"
-        }
-        else {
+        } else {
             Write-Warning ("No $($marker.Prefix)Groups administrative unit exists, so the created groups are not " +
                 "contained. Run New-EntraAdministrativeUnit first.")
         }

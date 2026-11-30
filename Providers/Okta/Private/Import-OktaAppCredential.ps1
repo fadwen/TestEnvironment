@@ -71,8 +71,7 @@
         $record = $peek
         $privateJwk = $peek.privateJwk
         $protection = 'None'
-    }
-    else {
+    } else {
         $read = Import-TestCredentialRecord -Path $Path -Required orgUrl, clientId, appId -SecretField 'privateJwkProtected' `
             -SecretLabel 'key' -MissingRecordMessage 'Run New-OktaServiceApp while connected with an SSWS token to create one.' `
             -VaultPassword $VaultPassword

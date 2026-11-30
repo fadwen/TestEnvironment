@@ -62,8 +62,7 @@ function New-PingOneApplication {
             Write-Verbose "Application $name already exists; reusing"
             $application = $existing[$name]
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $application.id })
-        }
-        else {
+        } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create PingOne application')) { continue }
 
             $body = @{
@@ -78,8 +77,7 @@ function New-PingOneApplication {
                 $body['spEntityId'] = & $expand $row.SpEntityId
                 $body['acsUrls'] = @(& $split (& $expand $row.AcsUrls))
                 $body['assertionDuration'] = 3600
-            }
-            else {
+            } else {
                 $body['grantTypes'] = @(& $split $row.GrantTypes)
                 $body['responseTypes'] = @(& $split $row.ResponseTypes)
                 $body['tokenEndpointAuthMethod'] = $row.TokenAuth
@@ -93,8 +91,7 @@ function New-PingOneApplication {
                 $groupName = $groupNameByKey[$groupKey]
                 if ($groupName -and $groupByName.ContainsKey($groupName)) {
                     @{ id = $groupByName[$groupName].id }
-                }
-                else {
+                } else {
                     $errors.Add("Group '$groupKey' for application $name does not exist; run New-PingOneGroup first")
                 }
             }
@@ -106,8 +103,7 @@ function New-PingOneApplication {
                 $application = Invoke-PingOneRequest -Method POST -Path 'applications' -Body $body -Connection $connection
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $application.id; Protocol = $row.Protocol })
                 Write-Verbose "Created application $name"
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not create application ${name}: $($_.Exception.Message)")
                 Write-Warning "Could not create application ${name}: $($_.Exception.Message)"
                 continue
@@ -153,8 +149,7 @@ function New-PingOneApplication {
                 $null = Invoke-PingOneRequest -Method POST -Path "applications/$($application.id)/grants" `
                     -Body @{ resource = @{ id = $resource.id }; scopes = @($wanted) } -Connection $connection
                 $grantsApplied++
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not grant $resourceName to ${name}: $($_.Exception.Message)")
             }
         }

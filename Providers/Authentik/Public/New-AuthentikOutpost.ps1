@@ -92,8 +92,7 @@ function New-AuthentikOutpost {
                 $outpost = Invoke-AuthentikRequest -Method PATCH -Path "/outposts/instances/$($existingByName[$name].pk)/" -Body $body -Connection $connection
                 $result.UpdatedOutposts++
                 Write-Verbose "Updated outpost $name"
-            }
-            else {
+            } else {
                 $outpost = Invoke-AuthentikRequest -Method POST -Path '/outposts/instances/' -Body $body -Connection $connection
                 $result.CreatedOutposts++
                 Write-Verbose "Created outpost $name"
@@ -107,8 +106,7 @@ function New-AuthentikOutpost {
                     Applications = $carried
                     Deployed     = $false
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create outpost '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

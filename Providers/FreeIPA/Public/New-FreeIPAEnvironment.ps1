@@ -288,8 +288,7 @@ function New-FreeIPAEnvironment {
                     foreach ($stepError in $stepErrors) {
                         Write-Error "$($step.Title): $stepError"
                     }
-                }
-                else {
+                } else {
                     $results.Operations[$step.Key].Success = $true
                     $results.Summary.SuccessfulOperations++
                 }
@@ -297,8 +296,7 @@ function New-FreeIPAEnvironment {
                 if ($ShowProgress -and $stepResult) {
                     Write-Verbose (& $step.Report $stepResult)
                 }
-            }
-            catch {
+            } catch {
                 $results.Operations[$step.Key].Results = $_.Exception.Message
                 $results.Summary.FailedOperations++
                 Write-Error "$($step.Title) failed: $($_.Exception.Message)"
@@ -318,8 +316,7 @@ function New-FreeIPAEnvironment {
             Write-Warning 'Inspect the results object with -PassThru for the detail.'
             Write-TestMessage -Message ('Test environment creation finished with ' +
                 "$($results.Summary.FailedOperations) failed step(s).") -Type Error
-        }
-        else {
+        } else {
             Write-TestMessage -Message 'Test environment creation complete.' -Type Success
         }
 
