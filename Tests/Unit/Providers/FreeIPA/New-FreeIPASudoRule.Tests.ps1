@@ -43,6 +43,7 @@ Describe 'New-FreeIPASudoRule' -Tag 'Unit', 'Public', 'Safety' {
             $r.CreatedRules | Should-Be 7
             $adds = @($script:Calls | Where-Object { $_.Method -eq 'sudocmd_add' })
             $adds.Arguments | Should-ContainCollection '/usr/bin/vim'
+            @($adds).Count | Should-BeGreaterThan 0
             foreach ($add in $adds) { $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]$' }
             ($script:Calls | Where-Object { $_.Method -eq 'sudocmdgroup_add_member' -and $_.Arguments[0] -eq 'zz-test-editors' }).Options.sudocmd | Should-BeCollection @('/usr/bin/vim', '/usr/bin/less')
             $methods = [string[]]@($script:Calls | ForEach-Object { $_.Method })

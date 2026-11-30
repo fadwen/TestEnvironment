@@ -155,7 +155,9 @@ Describe 'Provider discovery' -Tag 'Unit', 'Contract' {
     It 'gives every provider seed data' {
         # A provider whose Data folder is empty loads cleanly and then seeds nothing, reporting
         # success the whole way.
-        foreach ($provider in (Get-TestEnvironmentProvider)) {
+        $providers = @(Get-TestEnvironmentProvider)
+        $providers.Count | Should-BeGreaterThan 0
+        foreach ($provider in $providers) {
             $provider.SeedFiles | Should-BeGreaterThan 0
         }
     }

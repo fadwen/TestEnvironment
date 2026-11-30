@@ -160,6 +160,7 @@ Describe 'New-FreeIPAHostgroup' -Tag 'Unit', 'Public' {
             $r.CreatedHostgroups | Should-Be 3
             $adds = @($script:Calls | Where-Object { $_.Method -eq 'hostgroup_add' })
             $adds.Arguments[0] | Should-Be 'zz-test-all-servers'
+            @($adds).Count | Should-BeGreaterThan 0
             foreach ($add in $adds) { $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]$' }
             $nests = @($script:Calls | Where-Object { $_.Method -eq 'hostgroup_add_member' })
             $nests.Count | Should-Be 1

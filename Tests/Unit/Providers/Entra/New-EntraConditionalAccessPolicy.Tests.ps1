@@ -140,6 +140,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
         InModuleScope TestEnvironment {
             New-EntraConditionalAccessPolicy | Out-Null
 
+            @($script:SentBodies).Count | Should-BeGreaterThan 0
             foreach ($body in $script:SentBodies) {
                 @($body.conditions.users.includeGroups).Count | Should-BeGreaterThan 0
                 @($body.conditions.users.includeUsers) | Should-NotContainCollection @('All')
@@ -258,6 +259,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
         InModuleScope TestEnvironment {
             New-EntraConditionalAccessPolicy | Out-Null
 
+            @($script:SentBodies).Count | Should-BeGreaterThan 0
             foreach ($body in $script:SentBodies) {
                 $body.displayName | Should-MatchString '^ENTRALAB-'
             }

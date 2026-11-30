@@ -81,6 +81,7 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
     It 'never sends more than one subject on a binding' {
         InModuleScope TestEnvironment {
             $null = New-AuthentikBinding -Confirm:$false
+            @($script:Created).Count | Should-BeGreaterThan 0
             foreach ($body in $script:Created) {
                 @(@('group', 'user', 'policy') | Where-Object { $body.ContainsKey($_) }).Count | Should-Be 1
             }

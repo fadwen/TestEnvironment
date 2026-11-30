@@ -181,7 +181,9 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 $known = @(4001) + @(5001..($script:NextId))
                 $created = @($script:Sent | Where-Object Path -eq 'users')
                 @($created | Where-Object { $_.Body.manager_user_id -and $known -notcontains [int]$_.Body.manager_user_id }) | Should-BeCollection -Count 0
-                foreach ($grant in @($script:Sent | Where-Object Path -like 'roles/*/users')) {
+                $grantItems = @($script:Sent | Where-Object Path -like 'roles/*/users')
+                $grantItems.Count | Should-BeGreaterThan 0
+                foreach ($grant in $grantItems) {
                     # Assigned before it is wrapped: Windows PowerShell's ConvertFrom-Json emits a
                     # JSON array as one object, so @(... | ConvertFrom-Json) nests it there.
                     $parsed = $grant.Body | ConvertFrom-Json
@@ -348,7 +350,9 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                     $script:Sent.Add([PSCustomObject]@{ Path = $Path; Body = $Body }); [PSCustomObject]@{ id = 900 + $script:Sent.Count }
                 }
                 $null = New-OneLoginApiAuthorization -Confirm:$false
-                foreach ($server in @($script:Sent | Where-Object Path -eq 'api_authorizations')) {
+                $servers = @($script:Sent | Where-Object Path -eq 'api_authorizations')
+                $servers.Count | Should-BeGreaterThan 0
+                foreach ($server in $servers) {
                     $server.Body.description | Should-MatchString '\[ZZ-TEST-seed\]'
                     $server.Body.configuration.resource_identifier | Should-MatchString '^https://api\.onelogin-lab\.example\.com/'
                 }
@@ -433,7 +437,9 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -like 'mfa/users/*/factors' } { , @([PSCustomObject]@{ factor_id = 77; name = 'Email'; auth_factor_name = 'OneLogin Email' }) }
                 $enrolled = New-OneLoginMfaFactor -PassThru -Confirm:$false
                 $enrolled.EnrolledFactors | Should-Be 3
-                foreach ($request in @($script:Sent | Where-Object Path -like 'mfa/users/*/registrations')) {
+                $registrations = @($script:Sent | Where-Object Path -like 'mfa/users/*/registrations')
+                $registrations.Count | Should-BeGreaterThan 0
+                foreach ($request in $registrations) {
                     $request.Body.verified | Should-BeTrue
                     $request.Body.factor_id | Should-Be 77
                 }
@@ -500,6 +506,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 ($result | ConvertTo-Json -Depth 6) | Should-NotMatchString 'do-not-keep-me'
 
                 $apps = @($script:Sent | Where-Object Path -eq 'apps' | ForEach-Object Body)
+                @($apps).Count | Should-BeGreaterThan 0
                 foreach ($app in $apps) { $app.description | Should-MatchString '\[ZZ-TEST-seed\]' }
                 @($apps | Where-Object { $_.connector_id -eq 108419 -and $_.configuration.token_endpoint_auth_method -eq 2 }).Count | Should-BeGreaterThan 0
                 @($apps | ForEach-Object { $_.configuration.redirect_uri; $_.configuration.consumer_url } | Where-Object { $_ -like 'http*' -and $_ -notlike '*onelogin-lab.example.com*' }) |

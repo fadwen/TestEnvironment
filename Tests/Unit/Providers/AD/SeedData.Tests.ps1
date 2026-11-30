@@ -397,6 +397,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDevices.csv') -Encoding UTF8)
         $deviceNames = @($devices.DeviceName | ForEach-Object { $_.ToLowerInvariant() })
 
+        @($records).Count | Should-BeGreaterThan 0
         foreach ($record in $records) {
             $record.Zone | Should-MatchString '^(Forward|Reverse)$'
             $record.Type | Should-MatchString '^(A|CNAME|TXT|PTR)$'

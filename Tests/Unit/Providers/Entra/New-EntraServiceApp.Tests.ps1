@@ -105,8 +105,10 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
 
-                foreach ($call in $script:Calls) {
-                    if ($null -eq $call.Body) { continue }
+                # Only a call with a body can carry a key, and there has to be one to look at.
+                $withBody = @($script:Calls | Where-Object { $null -ne $_.Body })
+                $withBody.Count | Should-BeGreaterThan 0
+                foreach ($call in $withBody) {
                     $json = $call.Body | ConvertTo-Json -Depth 10 -Compress
                     $json | Should-NotMatchString 'PRIVATE KEY'
                     $json | Should-NotMatchString 'passwordCredentials'

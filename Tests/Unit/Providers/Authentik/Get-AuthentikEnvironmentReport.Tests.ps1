@@ -78,6 +78,7 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
     It 'reports every section, in the one shared order' {
         InModuleScope TestEnvironment {
             $r = Get-AuthentikEnvironmentReport -PassThru
+            @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
             foreach ($section in $script:AuthentikReportSections) { $r.PSObject.Properties[$section] | Should-NotBeNull }
             @($r.PSObject.Properties.Name | Where-Object { $script:AuthentikReportSections -contains $_ }) | Should-BeCollection $script:AuthentikReportSections
         }
@@ -159,6 +160,7 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
             $html = Join-Path $TestDrive 'report.html'
             $null = Get-AuthentikEnvironmentReport -OutputFormat HTML -OutputPath $html
             $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
+            @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
             foreach ($section in $script:AuthentikReportSections) { $page | Should-MatchString "<h2>$section \(" }
             $page | Should-MatchString 'charset="utf-8"'
 
@@ -169,6 +171,7 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
     It 'prints one heading per section to the console' {
         InModuleScope TestEnvironment {
             $null = Get-AuthentikEnvironmentReport
+            @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
             foreach ($section in $script:AuthentikReportSections) {
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
             }
