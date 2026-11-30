@@ -154,7 +154,7 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
 
         It 'rejects a step name it does not know' {
             InModuleScope TestEnvironment {
-                { New-EntraEnvironment -Skip 'NotAStep' } | Should-Throw
+                { New-EntraEnvironment -Skip 'NotAStep' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,New-EntraEnvironment'
             }
         }
     }

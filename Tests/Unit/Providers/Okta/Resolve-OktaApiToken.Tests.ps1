@@ -74,13 +74,13 @@ Describe 'Resolve-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive' {
     It 'does not match on a prefix' {
         # 'claud' must not resolve to 'claude'. A near miss here deletes a credential.
         InModuleScope TestEnvironment {
-            { Resolve-OktaApiToken -NameOrId 'claud' } | Should-Throw
+            { Resolve-OktaApiToken -NameOrId 'claud' } | Should-Throw -ExceptionMessage "*No API token matches 'claud'*"
         }
     }
 
     It 'does not treat a wildcard as a wildcard' {
         InModuleScope TestEnvironment {
-            { Resolve-OktaApiToken -NameOrId '*' } | Should-Throw
+            { Resolve-OktaApiToken -NameOrId '*' } | Should-Throw -ExceptionMessage "*No API token matches '[*]'*"
         }
     }
 

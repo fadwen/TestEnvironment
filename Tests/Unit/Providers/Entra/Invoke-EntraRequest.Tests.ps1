@@ -315,7 +315,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                 }
 
-                { Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection } | Should-Throw
+                { Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 403*'
                 $script:CallCount | Should-Be 1
             }
         }
@@ -331,7 +331,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                 }
 
-                { Invoke-EntraRequest -Method GET -Path '/users/1' -Connection $script:TestConnection } | Should-Throw
+                { Invoke-EntraRequest -Method GET -Path '/users/1' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 404*'
                 $script:CallCount | Should-Be 1
             }
         }
@@ -398,7 +398,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
 
                 { Invoke-EntraRequest -Method POST -Path '/servicePrincipals' -Connection $script:TestConnection `
-                        -RetryOnErrorMatch 'does not reference a valid application object' -Body @{ appId = 'x' } } | Should-Throw
+                        -RetryOnErrorMatch 'does not reference a valid application object' -Body @{ appId = 'x' } } | Should-Throw -ExceptionMessage '*failed with HTTP 400*Something else entirely*'
 
                 $script:CallCount | Should-Be 1
             }
@@ -415,7 +415,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                 }
 
-                { Invoke-EntraRequest -Method GET -Path '/users' -MaxRetry 3 -Connection $script:TestConnection } | Should-Throw
+                { Invoke-EntraRequest -Method GET -Path '/users' -MaxRetry 3 -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 503*'
                 $script:CallCount | Should-Be 3
             }
         }

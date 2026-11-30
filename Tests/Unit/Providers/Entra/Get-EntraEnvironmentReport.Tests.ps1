@@ -94,7 +94,7 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
             $path = Join-Path $TestDrive 'alias.json'
             $null = Get-EntraEnvironmentReport -Format JSON -Path $path -WarningAction SilentlyContinue
             Test-Path -LiteralPath $path | Should-BeTrue
-            { Get-EntraEnvironmentReport -Format Object } | Should-Throw
+            { Get-EntraEnvironmentReport -Format Object } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Get-EntraEnvironmentReport'
         }
     }
 

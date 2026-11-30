@@ -151,7 +151,7 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
 
     It 'rejects a prefix with no trailing separator and a CA file that is not PEM' {
         InModuleScope TestEnvironment {
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -Prefix 'LAB' } | Should-Throw
+            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-FreeIPAEnvironment'
             $notPem = Join-Path $TestDrive 'ca.txt'
             [System.IO.File]::WriteAllText($notPem, 'not a certificate')
             { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -CertificateAuthorityPath $notPem } | Should-Throw -ExceptionMessage '*PEM*'

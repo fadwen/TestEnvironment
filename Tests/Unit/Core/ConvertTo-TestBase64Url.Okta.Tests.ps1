@@ -76,7 +76,7 @@ Describe 'ConvertTo-TestBase64Url' -Tag 'Unit', 'Private' {
 
     It 'rejects a string whose length cannot be valid base64url' {
         InModuleScope TestEnvironment {
-            { ConvertFrom-TestBase64Url -Text 'AAAAA' } | Should-Throw
+            { ConvertFrom-TestBase64Url -Text 'AAAAA' } | Should-Throw -ExceptionMessage '*Not valid base64url*'
         }
     }
 
