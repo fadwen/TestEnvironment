@@ -158,7 +158,6 @@ Describe 'New-FreeIPACertificate' -Tag 'Unit', 'Public', 'Safety' {
             @($revocations | ForEach-Object { $_.Options.revocation_reason }) | Should-BeCollection @(1, 6, 5)
             # Every serial revoked is one this run was issued.
             $issued = @($r.Certificates.Serial)
-            @($revocations).Count | Should-BeGreaterThan 0
             foreach ($revocation in $revocations) { $issued | Should-ContainCollection $revocation.Arguments[0] }
 
             ($r.Certificates | Where-Object Key -eq 'zmueller-compromised').State | Should-Be 'Revoked'

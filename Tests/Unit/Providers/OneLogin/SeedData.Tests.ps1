@@ -240,12 +240,12 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
         It 'writes every mapping condition as source|operator|value, and none that names the seed tag itself' {
             # The provider adds the seed-tag condition to every mapping; the data never carries it,
             # so there is no way to write a mapping whose gate differs from the one the code writes.
-            @($script:Mappings).Count | Should-BeGreaterThan 0
-            foreach ($mapping in $script:Mappings) {
-                foreach ($condition in (& $script:Split $mapping.Conditions)) {
-                    @($condition -split '\|').Count | Should-Be 3
-                    $condition | Should-NotMatchString 'zztest_seed_tag'
-                }
+            # The conditions themselves, flattened, so that an unread column fails here.
+            $conditions = @($script:Mappings | ForEach-Object { & $script:Split $_.Conditions })
+            $conditions.Count | Should-BeGreaterThan 0
+            foreach ($condition in $conditions) {
+                @($condition -split '\|').Count | Should-Be 3
+                $condition | Should-NotMatchString 'zztest_seed_tag'
             }
         }
     }

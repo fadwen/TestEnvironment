@@ -110,7 +110,6 @@ Describe 'New-FreeIPAOtpToken' -Tag 'Unit', 'Public', 'Safety' {
             $r.CreatedTokens | Should-Be 4
             $adds = @($script:Calls | Where-Object { $_.Method -eq 'otptoken_add' })
             $adds.Arguments | Should-BeCollection @('zz-test-jnino-phone', 'zz-test-zmueller-key', 'zz-test-talvarez-old', 'zz-test-mbell-expired')
-            @($adds).Count | Should-BeGreaterThan 0
             foreach ($add in $adds) {
                 $add.Options.no_qrcode | Should-BeTrue
                 $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]$'

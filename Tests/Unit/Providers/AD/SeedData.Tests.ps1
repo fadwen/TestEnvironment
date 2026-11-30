@@ -49,7 +49,6 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         $rows = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot "$Name.csv") -Encoding UTF8)
         $columns = @($rows[0].PSObject.Properties.Name)
 
-        @($Required).Count | Should-BeGreaterThan 0
         foreach ($required in $Required) {
             $columns | Should-ContainCollection @($required)
         }
@@ -141,7 +140,6 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
             Devanagari = '\p{IsDevanagari}'
         }
 
-        @($blocks.Keys).Count | Should-BeGreaterThan 0
         foreach ($name in $blocks.Keys) {
             @($users | Where-Object { $_.Name -match $blocks[$name] }).Count |
                 Should-BeGreaterThan 0

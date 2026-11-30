@@ -57,7 +57,6 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $rows = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot "$Name.csv") -Encoding UTF8)
         $columns = @($rows[0].PSObject.Properties.Name)
 
-        @($Required).Count | Should-BeGreaterThan 0
         foreach ($required in $Required) {
             $columns | Should-ContainCollection @($required)
         }
@@ -96,7 +95,6 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
             Devanagari = '\p{IsDevanagari}'
         }
 
-        @($blocks.Keys).Count | Should-BeGreaterThan 0
         foreach ($name in $blocks.Keys) {
             @($users | Where-Object { $_.DisplayName -match $blocks[$name] }).Count |
                 Should-BeGreaterThan 0
@@ -193,8 +191,9 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         # real external accounts into a seeded group on the first live run.
         $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraGroups.csv') -Encoding UTF8)
 
-        @($groups | Where-Object { $_.MembershipType -eq 'Dynamic' }).Count | Should-BeGreaterThan 0
-        foreach ($group in ($groups | Where-Object { $_.MembershipType -eq 'Dynamic' })) {
+        $groupItems = @($groups | Where-Object { $_.MembershipType -eq 'Dynamic' })
+        $groupItems.Count | Should-BeGreaterThan 0
+        foreach ($group in $groupItems) {
             $group.MembershipRule | Should-MatchString '\{Prefix\}'
         }
     }
@@ -204,11 +203,16 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $policies = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraConditionalAccessPolicies.csv') -Encoding UTF8)
         $groupKeys = @($groups.Key)
 
-        @($policies).Count | Should-BeGreaterThan 0
-        foreach ($policy in $policies) {
-            foreach ($key in (@($policy.IncludeGroups -split ';') + @($policy.ExcludeGroups -split ';') | Where-Object { $_ })) {
-                $groupKeys | Should-ContainCollection @($key.Trim())
-            }
+        # The keys the rows name, flattened, so that a column that stops being read fails here and
+        # is not a loop that never runs.
+        $referencedKeys = @(
+            $policies |
+                ForEach-Object { @($_.IncludeGroups -split ';') + @($_.ExcludeGroups -split ';') } |
+                Where-Object { $_ }
+        )
+        $referencedKeys.Count | Should-BeGreaterThan 0
+        foreach ($key in $referencedKeys) {
+            $groupKeys | Should-ContainCollection @($key.Trim())
         }
     }
 
@@ -296,11 +300,12 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         # routable range is a policy that could lock a real person out.
         $locations = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraNamedLocations.csv') -Encoding UTF8)
 
-        @($locations | Where-Object { $_.LocationType -eq 'Ip' }).Count | Should-BeGreaterThan 0
-        foreach ($location in ($locations | Where-Object { $_.LocationType -eq 'Ip' })) {
-            foreach ($range in ($location.Value -split ';' | Where-Object { $_ })) {
-                $range.Trim() | Should-MatchString '^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|2001:db8:)'
-            }
+        # The ranges themselves, flattened, so that an unread Value column fails here.
+        $ranges = @($locations | Where-Object { $_.LocationType -eq 'Ip' } |
+                ForEach-Object { $_.Value -split ';' } | Where-Object { $_ })
+        $ranges.Count | Should-BeGreaterThan 0
+        foreach ($range in $ranges) {
+            $range.Trim() | Should-MatchString '^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|2001:db8:)'
         }
     }
 
@@ -309,11 +314,16 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $policies = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraConditionalAccessPolicies.csv') -Encoding UTF8)
         $locationKeys = @($locations.Key)
 
-        @($policies).Count | Should-BeGreaterThan 0
-        foreach ($policy in $policies) {
-            foreach ($key in (@($policy.IncludeLocations -split ';') + @($policy.ExcludeLocations -split ';') | Where-Object { $_ })) {
-                $locationKeys | Should-ContainCollection @($key.Trim())
-            }
+        # The keys the rows name, flattened, so that a column that stops being read fails here and
+        # is not a loop that never runs.
+        $referencedKeys = @(
+            $policies |
+                ForEach-Object { @($_.IncludeLocations -split ';') + @($_.ExcludeLocations -split ';') } |
+                Where-Object { $_ }
+        )
+        $referencedKeys.Count | Should-BeGreaterThan 0
+        foreach ($key in $referencedKeys) {
+            $locationKeys | Should-ContainCollection @($key.Trim())
         }
     }
 
@@ -323,11 +333,13 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $applications = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraApplications.csv') -Encoding UTF8)
         $known = @($users.Key) + @($groups.Key)
 
-        @($applications).Count | Should-BeGreaterThan 0
-        foreach ($application in $applications) {
-            foreach ($key in ($application.AppRoleAssignments -split ';' | Where-Object { $_ })) {
-                $known | Should-ContainCollection @($key.Trim())
-            }
+        # The keys the rows name, flattened, so that a column that stops being read fails here and
+        # is not a loop that never runs.
+        $referencedKeys = @($applications | ForEach-Object { $_.AppRoleAssignments -split ';' } |
+                Where-Object { $_ })
+        $referencedKeys.Count | Should-BeGreaterThan 0
+        foreach ($key in $referencedKeys) {
+            $known | Should-ContainCollection @($key.Trim())
         }
     }
 
@@ -336,8 +348,9 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraDevices.csv') -Encoding UTF8)
         $userKeys = @($users.Key)
 
-        @($devices | Where-Object { $_.RegisteredOwner }).Count | Should-BeGreaterThan 0
-        foreach ($device in ($devices | Where-Object { $_.RegisteredOwner })) {
+        $deviceItems = @($devices | Where-Object { $_.RegisteredOwner })
+        $deviceItems.Count | Should-BeGreaterThan 0
+        foreach ($device in $deviceItems) {
             $userKeys | Should-ContainCollection @($device.RegisteredOwner.Trim())
         }
     }
@@ -351,11 +364,12 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraGroups.csv') -Encoding UTF8)
         $groupKeys = @($groups.Key)
 
-        @($groups).Count | Should-BeGreaterThan 0
-        foreach ($group in $groups) {
-            foreach ($key in ($group.MemberGroups -split ';' | Where-Object { $_ })) {
-                $groupKeys | Should-ContainCollection @($key.Trim())
-            }
+        # The keys the rows name, flattened, so that a column that stops being read fails here and
+        # is not a loop that never runs.
+        $referencedKeys = @($groups | ForEach-Object { $_.MemberGroups -split ';' } | Where-Object { $_ })
+        $referencedKeys.Count | Should-BeGreaterThan 0
+        foreach ($key in $referencedKeys) {
+            $groupKeys | Should-ContainCollection @($key.Trim())
         }
     }
 
@@ -364,11 +378,12 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraGroups.csv') -Encoding UTF8)
         $userKeys = @($users.Key)
 
-        @($groups).Count | Should-BeGreaterThan 0
-        foreach ($group in $groups) {
-            foreach ($key in ($group.Members -split ';' | Where-Object { $_ })) {
-                $userKeys | Should-ContainCollection @($key.Trim())
-            }
+        # The keys the rows name, flattened, so that a column that stops being read fails here and
+        # is not a loop that never runs.
+        $referencedKeys = @($groups | ForEach-Object { $_.Members -split ';' } | Where-Object { $_ })
+        $referencedKeys.Count | Should-BeGreaterThan 0
+        foreach ($key in $referencedKeys) {
+            $userKeys | Should-ContainCollection @($key.Trim())
         }
     }
 
@@ -415,7 +430,6 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
 
         # At least one row exercises the comma-bearing form, or the rule is untested.
         @($withCommas).Count | Should-BeGreaterThan 0
-        @($strengths).Count | Should-BeGreaterThan 0
         foreach ($strength in $strengths) {
             $strength.AllowedCombinations | Should-MatchString ';'
         }
@@ -505,8 +519,9 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         # prefixed UPN.
         $guests = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraGuestUsers.csv') -Encoding UTF8)
 
-        @($guests | Where-Object { $_.InvitedEmail }).Count | Should-BeGreaterThan 0
-        foreach ($guest in @($guests | Where-Object { $_.InvitedEmail })) {
+        $guestItems = @($guests | Where-Object { $_.InvitedEmail })
+        $guestItems.Count | Should-BeGreaterThan 0
+        foreach ($guest in $guestItems) {
             $guest.InvitedEmail | Should-MatchString '^\{Prefix\}'
         }
     }
@@ -530,11 +545,12 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $guests = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraGuestUsers.csv') -Encoding UTF8)
         $groupKeys = @((Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraGroups.csv') -Encoding UTF8).Key)
 
-        @($guests).Count | Should-BeGreaterThan 0
-        foreach ($guest in $guests) {
-            foreach ($key in @($guest.Groups -split ';' | Where-Object { $_ })) {
-                $groupKeys | Should-ContainCollection @($key.Trim())
-            }
+        # The keys the rows name, flattened, so that a column that stops being read fails here and
+        # is not a loop that never runs.
+        $referencedKeys = @($guests | ForEach-Object { $_.Groups -split ';' } | Where-Object { $_ })
+        $referencedKeys.Count | Should-BeGreaterThan 0
+        foreach ($key in $referencedKeys) {
+            $groupKeys | Should-ContainCollection @($key.Trim())
         }
     }
 
