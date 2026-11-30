@@ -166,8 +166,9 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'never carries the prefix or the tag as a literal, only as a placeholder' {
             # The prefix is applied at creation time from the connection, and the tag with it.
             # A literal in the data would survive a prefix change and stop matching.
-            @(Get-ChildItem -Path $script:DataPath -Filter *.csv).Count | Should-BeGreaterThan 0
-            foreach ($file in (Get-ChildItem -Path $script:DataPath -Filter *.csv)) {
+            $files = @(Get-ChildItem -Path $script:DataPath -Filter *.csv)
+            $files.Count | Should-BeGreaterThan 0
+            foreach ($file in $files) {
                 $text = [System.IO.File]::ReadAllText($file.FullName)
                 $text | Should-NotMatchString '(?i)zz-test'
                 @([regex]::Matches($text, '\{[a-z]+\}') | ForEach-Object { $_.Value } | Sort-Object -Unique | Where-Object { $_ -notin '{prefix}', '{tag}', '{realm}', '{zone}' }) | Should-BeCollection -Count 0
@@ -383,7 +384,6 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
                 Devanagari = '\p{IsDevanagari}'
             }
 
-            @($blocks.Keys).Count | Should-BeGreaterThan 0
             foreach ($name in $blocks.Keys) {
                 @($script:Users | Where-Object { $_.DisplayName -match $blocks[$name] }).Count |
                     Should-BeGreaterThan 0
@@ -452,7 +452,6 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'has two proxies and two providers of the kinds FreeIPA has templates for, pointed at the seed zone or nowhere' {
             @($script:IdentityProviders | Where-Object Kind -eq 'Radius').Count | Should-Be 2
             @($script:IdentityProviders | Where-Object Kind -eq 'Idp').Count | Should-Be 2
-            @($script:IdentityProviders).Count | Should-BeGreaterThan 0
             foreach ($p in $script:IdentityProviders) {
                 $p.Kind | Should-MatchString '^(Radius|Idp)$'
                 if ($p.Kind -eq 'Radius') {
@@ -585,8 +584,9 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'has services and service groups whose members are seeded services or allowed stock ones' {
             @($script:HbacServices | Where-Object { $_.Kind -notin 'Service', 'Group' }) | Should-BeCollection -Count 0
             $services = @($script:HbacServices | Where-Object Kind -eq 'Service' | ForEach-Object { $_.Name })
-            @($script:HbacServices | Where-Object Kind -eq 'Group').Count | Should-BeGreaterThan 0
-            foreach ($g in ($script:HbacServices | Where-Object Kind -eq 'Group')) {
+            $serviceGroups = @($script:HbacServices | Where-Object Kind -eq 'Group')
+            $serviceGroups.Count | Should-BeGreaterThan 0
+            foreach ($g in $serviceGroups) {
                 @(& $script:Seeded $g.Members | Where-Object { $services -notcontains $_ }) | Should-BeCollection -Count 0
                 @(& $script:Builtin $g.Members | Where-Object { $script:AllowedBuiltinServices -notcontains $_ }) | Should-BeCollection -Count 0
             }
@@ -630,8 +630,9 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'names commands by path, groups them only from seeded commands, and leaves one group empty' {
             $commands = @($script:SudoCommands | Where-Object Kind -eq 'Command')
             @($commands | Where-Object { $_.Name -notmatch '^/' -or $_.Members }) | Should-BeCollection -Count 0
-            @($script:SudoCommands | Where-Object Kind -eq 'Group').Count | Should-BeGreaterThan 0
-            foreach ($g in ($script:SudoCommands | Where-Object Kind -eq 'Group')) {
+            $commandGroups = @($script:SudoCommands | Where-Object Kind -eq 'Group')
+            $commandGroups.Count | Should-BeGreaterThan 0
+            foreach ($g in $commandGroups) {
                 $g.Name | Should-MatchString $script:NamePattern
                 @(& $script:Split $g.Members | Where-Object { $commands.Name -notcontains $_ }) | Should-BeCollection -Count 0
             }
@@ -811,8 +812,9 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             @($script:Automount | Where-Object { $locations -notcontains $_.Location }) | Should-BeCollection -Count 0
             $maps = @($script:Automount | Where-Object Kind -eq 'Map')
             @($maps | Where-Object { -not $_.MountPoint -or $_.MountPoint -notmatch '^/' }) | Should-BeCollection -Count 0
-            @($script:Automount | Where-Object Kind -eq 'Key').Count | Should-BeGreaterThan 0
-            foreach ($k in ($script:Automount | Where-Object Kind -eq 'Key')) {
+            $automountKeys = @($script:Automount | Where-Object Kind -eq 'Key')
+            $automountKeys.Count | Should-BeGreaterThan 0
+            foreach ($k in $automountKeys) {
                 (@($maps | Where-Object Location -eq $k.Location | ForEach-Object { $_.Map }) + @('auto.master', 'auto.direct')) | Should-ContainCollection $k.Map
                 $k.Info | Should-MatchString '\{prefix\}nfs0[12]\.ipalab\.example\.com:'
             }

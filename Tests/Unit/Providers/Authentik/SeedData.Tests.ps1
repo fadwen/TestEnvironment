@@ -197,7 +197,6 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
                 Devanagari = '\p{IsDevanagari}'
             }
 
-            @($blocks.Keys).Count | Should-BeGreaterThan 0
             foreach ($name in $blocks.Keys) {
                 @($script:Users | Where-Object { $_.Name -match $blocks[$name] }).Count |
                     Should-BeGreaterThan 0
@@ -264,17 +263,18 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'hides the providers that are served only through an outpost' {
-            @($script:Applications | Where-Object { $_.ProviderType -in 'LDAP', 'RADIUS' }).Count |
-                Should-BeGreaterThan 0
-            foreach ($a in ($script:Applications | Where-Object { $_.ProviderType -in 'LDAP', 'RADIUS' })) {
+            $directoryApps = @($script:Applications | Where-Object { $_.ProviderType -in 'LDAP', 'RADIUS' })
+            $directoryApps.Count | Should-BeGreaterThan 0
+            foreach ($a in $directoryApps) {
                 $a.Hidden | Should-Be 'TRUE'
                 $a.LaunchUrl | Should-Be ''
             }
         }
 
         It 'gives every OAuth2 client a type and a redirect' {
-            @($script:Applications | Where-Object ProviderType -eq 'OAuth2').Count | Should-BeGreaterThan 0
-            foreach ($a in ($script:Applications | Where-Object ProviderType -eq 'OAuth2')) {
+            $oauthApps = @($script:Applications | Where-Object ProviderType -eq 'OAuth2')
+            $oauthApps.Count | Should-BeGreaterThan 0
+            foreach ($a in $oauthApps) {
                 $a.ClientType | Should-MatchString '^(confidential|public)$'
                 $a.RedirectUri | Should-MatchString '^https://'
             }
@@ -283,8 +283,9 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         It 'gives every proxy an external host and an internal one' {
             # Authentik refuses a proxy provider with no internal host unless forward auth is
             # on, so a row without one is created fine in a mock and fails against an instance.
-            @($script:Applications | Where-Object ProviderType -eq 'Proxy').Count | Should-BeGreaterThan 0
-            foreach ($a in ($script:Applications | Where-Object ProviderType -eq 'Proxy')) {
+            $proxyApps = @($script:Applications | Where-Object ProviderType -eq 'Proxy')
+            $proxyApps.Count | Should-BeGreaterThan 0
+            foreach ($a in $proxyApps) {
                 $a.ExternalHost | Should-MatchString '^https://'
                 $a.InternalHost | Should-MatchString '^https?://'
             }
@@ -467,8 +468,9 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         It 'keeps every expiring token an app password within the default lifetime an instance allows' {
             # An instance refuses an app password that outlives its default token duration,
             # thirty minutes out of the box, and assigns an API token's expiry itself.
-            @($script:Tokens | Where-Object { $_.ExpiresInMinutes }).Count | Should-BeGreaterThan 0
-            foreach ($t in ($script:Tokens | Where-Object { $_.ExpiresInMinutes })) {
+            $expiringTokens = @($script:Tokens | Where-Object { $_.ExpiresInMinutes })
+            $expiringTokens.Count | Should-BeGreaterThan 0
+            foreach ($t in $expiringTokens) {
                 $t.Intent | Should-Be 'app_password'
                 [int]$t.ExpiresInMinutes | Should-BeLessThan 30
             }

@@ -151,7 +151,6 @@ Describe 'New-FreeIPAService' -Tag 'Unit', 'Public', 'Safety' {
             $r.CreatedServices | Should-Be 4
             $adds = @($script:Calls | Where-Object { $_.Method -eq 'service_add' })
             $adds.Arguments | Should-BeCollection @('HTTP/zz-test-web01.zz-test-lab.ipa.example.com', 'postgres/zz-test-db01.zz-test-lab.ipa.example.com', 'ldap/zz-test-legacy01.zz-test-lab.ipa.example.com', 'HTTP/zz-test-bastion01.zz-test-lab.ipa.example.com')
-            @($adds).Count | Should-BeGreaterThan 0
             foreach ($add in $adds) { $add.Options.force | Should-BeTrue }
             ($adds | Where-Object { $_.Arguments[0] -like 'HTTP/zz-test-bastion01*' }).Options.krbprincipalauthind | Should-BeCollection @('otp')
             Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'service_add_host' -and $Arguments[0] -eq 'postgres/zz-test-db01.zz-test-lab.ipa.example.com' -and $Options.host -contains 'zz-test-web01.zz-test-lab.ipa.example.com' }

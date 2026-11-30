@@ -201,7 +201,6 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
                 Arabic     = '\p{IsArabic}'
                 Devanagari = '\p{IsDevanagari}'
             }
-            @($blocks.Keys).Count | Should-BeGreaterThan 0
             foreach ($name in $blocks.Keys) {
                 @($script:Users | Where-Object { "$($_.GivenName) $($_.FamilyName)" -match $blocks[$name] }).Count |
                     Should-BeGreaterThan 0
