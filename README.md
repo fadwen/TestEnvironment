@@ -203,8 +203,11 @@ is safe to run on a workstation. It takes about a minute on a workstation, and a
 on a GitHub-hosted runner.
 
 ```powershell
-Invoke-Pester -Path .\Tests
+.\Tests\Invoke-UnitTest.ps1
 ```
+
+That script is what CI runs: it shuffles the order, prints the seed, and fails unless Pester's
+result is `Passed`. Add `-Coverage` for the coverage of each area and the floor CI enforces.
 
 [Tests/README.md](https://github.com/fadwen/TestEnvironment/blob/main/Tests/README.md) lists
 what each suite pins, the tag filters for the contract, safety and teardown subsets, and the

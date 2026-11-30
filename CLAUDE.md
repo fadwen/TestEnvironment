@@ -581,7 +581,8 @@ that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fi
 ## Checks
 
 ```powershell
-Invoke-Pester ./Tests/Unit              # about a minute on a workstation; CI runs it shuffled
+./Tests/Invoke-UnitTest.ps1             # the unit suite as CI runs it: shuffled, Result checked
+./Tests/Invoke-UnitTest.ps1 -Coverage   # also measures coverage and fails below the floor
 Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning
 ./Build/Build-Help.ps1                  # rebuild MAML after editing docs/
 ./Build/Publish-Module.ps1 -WhatIf      # full release rehearsal, publishes nothing

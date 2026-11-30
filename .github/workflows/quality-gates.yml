@@ -1,6 +1,6 @@
 # Quality gates for TestEnvironment.
 #
-# Four jobs, because the module makes four claims that can only fail on different platforms:
+# Five jobs, because the module makes five claims that fail in different places:
 #
 #   tests     Windows, PowerShell 7. Pester and PSScriptAnalyzer. Every Graph call, RSAT cmdlet
 #             and Okta request in the suite is mocked, so it reaches no tenant, no domain and
@@ -14,6 +14,10 @@
 #             too, because 5.1 also differs at run time: it sends a string body as Latin-1,
 #             decodes a response by its declared charset, and measures a name above the basic
 #             plane one longer than 7 does. Those faults are invisible to a suite run on 7.
+#
+#   rehearsal Ubuntu. The release script with -WhatIf: it stages the package, imports the
+#             staged copy in a new process and checks the Gallery's limits, and stops before
+#             the upload.
 #
 #   linux     Ubuntu. RequiredModules is empty precisely so the Entra and Okta providers can
 #             seed from a container with no RSAT. This proves the module imports and serves
@@ -59,18 +63,19 @@ jobs:
       - name: Install build modules
         shell: pwsh
         run: |
-          # Runners ship Pester 5.x. Pester 6 must be installed explicitly, and the version
-          # range keeps a future Pester 7 from silently changing the assertion surface. The
-          # floor is 6.1 to match the #Requires line every suite carries.
-          Install-PSResource -Name Pester -Version '[6.1.0,7.0.0)' -Scope CurrentUser -TrustRepository
-          Install-PSResource -Name PSScriptAnalyzer -Scope CurrentUser -TrustRepository
+          # Runners ship Pester 5.x, so Pester 6 is installed explicitly. Everything this step
+          # installs is at an exact version: an unpinned install can change what a passing
+          # build means. The suites carry #Requires 6.1.0, a minimum that 6.2.0 satisfies.
+          Install-PSResource -Name Pester -Version '6.2.0' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name PSScriptAnalyzer -Version '1.25.0' -Scope CurrentUser -TrustRepository
 
           # The real SecretManagement modules, not the stubs. The Core suites mock every
           # SecretStore call, and the stubs under Tests/Stubs exist only so Pester has a
           # command to attach each mock to. Installing the real modules binds the suites
           # against the true parameter surface instead, which the stubs README says is the
           # preferred case wherever it is available.
-          Install-PSResource -Name Microsoft.PowerShell.SecretManagement, Microsoft.PowerShell.SecretStore -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Microsoft.PowerShell.SecretManagement -Version '1.1.2' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Microsoft.PowerShell.SecretStore -Version '1.0.6' -Scope CurrentUser -TrustRepository
           $PSVersionTable | ConvertTo-Json -Depth 3
 
       - name: PSScriptAnalyzer
@@ -88,22 +93,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Import-Module Pester -MinimumVersion 6.1.0
-          $cfg = New-PesterConfiguration
-          $cfg.Run.Path = './Tests/Unit'
-          $cfg.Run.PassThru = $true
-          $cfg.Output.Verbosity = 'Detailed'
-          # Shuffled, so a test that only passes because of what ran before it fails here rather
-          # than on somebody's machine. The seed is printed so a failing order can be replayed
-          # locally with $cfg.Run.ShuffleSeed.
-          $seed = Get-Random -Minimum 1 -Maximum 2147483647
-          $cfg.Run.Shuffle = $true
-          $cfg.Run.ShuffleSeed = $seed
-          Write-Host "Pester shuffle seed: $seed"
-          $result = Invoke-Pester -Configuration $cfg
-          if ($result.FailedCount -gt 0) {
-              throw "$($result.FailedCount) test(s) failed under shuffle seed $seed."
-          }
+          # The script a developer runs. It shuffles and prints the seed, so a test that only
+          # passes because of what ran before it fails here rather than on somebody's machine,
+          # and it fails unless the result is Passed: a failed BeforeAll or a file that failed
+          # discovery fails no test, so counting failed tests would let both through.
+          # -Coverage measures the shipped code and fails below the floor the script holds.
+          ./Tests/Invoke-UnitTest.ps1 -Coverage -Verbosity Detailed
 
   desktop:
     name: 'Windows PowerShell 5.1'
@@ -145,29 +140,37 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          Install-Module -Name Pester -RequiredVersion 6.1.0 -Scope CurrentUser -Force -SkipPublisherCheck -AllowClobber
-          Import-Module Pester -RequiredVersion 6.1.0
+          Install-Module -Name Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck -AllowClobber
+          Import-Module Pester -RequiredVersion 6.2.0
           "Pester $((Get-Module Pester).Version) on PowerShell $($PSVersionTable.PSVersion)" | Write-Host
 
       - name: Pester under Windows PowerShell 5.1
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          Import-Module Pester -RequiredVersion 6.1.0
-          $cfg = New-PesterConfiguration
-          $cfg.Run.Path = './Tests/Unit'
-          $cfg.Run.PassThru = $true
-          $cfg.Output.Verbosity = 'Detailed'
-          $seed = Get-Random -Minimum 1 -Maximum 2147483647
-          $cfg.Run.Shuffle = $true
-          $cfg.Run.ShuffleSeed = $seed
-          Write-Host "Pester shuffle seed: $seed"
-          $result = Invoke-Pester -Configuration $cfg
-          if ($result.FailedCount -gt 0) {
-              throw "$($result.FailedCount) test(s) failed under Windows PowerShell 5.1, shuffle seed $seed."
-          }
+          # The same script as the PowerShell 7 job, without coverage: the figure is measured
+          # once, there.
+          ./Tests/Invoke-UnitTest.ps1 -Verbosity Detailed
 
-          Write-Host "All $($actual.Count) commands exported with help under Windows PowerShell 5.1."
+  rehearsal:
+    name: 'Release rehearsal'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Pinned to match the help job and release.yml: the publish script rebuilds the MAML.
+      - name: Install PlatyPS
+        shell: pwsh
+        run: Install-PSResource -Name Microsoft.PowerShell.PlatyPS -Version '1.0.3' -Scope CurrentUser -TrustRepository
+
+      # Everything the release does except the upload: stage the allowlist, import the staged
+      # copy in a new process, check the Gallery's limits. A change that breaks staging fails
+      # its pull request here, and not the tag that would have published it.
+      - name: Stage and verify (no publish)
+        shell: pwsh
+        run: ./Build/Publish-Module.ps1 -WhatIf
 
   linux:
     name: 'Import on Linux'
