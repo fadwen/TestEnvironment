@@ -56,9 +56,9 @@ function New-TestEnvironmentReport {
     )
 
     $report = [ordered]@{
-        PSTypeName  = 'TestEnvironmentReport'
-        Provider    = $Provider
-        Target      = $Target
+        PSTypeName = 'TestEnvironmentReport'
+        Provider = $Provider
+        Target = $Target
         GeneratedOn = Get-Date
     }
     if ($Property) {

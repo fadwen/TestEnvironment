@@ -66,11 +66,11 @@ function New-PingOneApplication {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create PingOne application')) { continue }
 
             $body = @{
-                name        = $name
+                name = $name
                 description = '{0} {1}' -f $row.Purpose, $marker.Tag
-                enabled     = [bool]::Parse($row.Enabled)
-                type        = $row.Type
-                protocol    = $row.Protocol
+                enabled = [bool]::Parse($row.Enabled)
+                type = $row.Type
+                protocol = $row.Protocol
             }
 
             if ($row.Protocol -eq 'SAML') {
@@ -160,12 +160,12 @@ function New-PingOneApplication {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalApplications   = @($rows).Count
+            TotalApplications = @($rows).Count
             CreatedApplications = $created.Count
-            ReusedApplications  = $reused.Count
-            GrantsApplied       = $grantsApplied
-            Applications        = (@($created) + @($reused))
-            Errors              = $errors.ToArray()
+            ReusedApplications = $reused.Count
+            GrantsApplied = $grantsApplied
+            Applications = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

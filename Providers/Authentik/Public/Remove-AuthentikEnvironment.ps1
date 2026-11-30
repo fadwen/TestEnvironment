@@ -94,27 +94,27 @@ function Remove-AuthentikEnvironment {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $results = [PSCustomObject]@{
-        BaseUrl           = $connection.BaseUrl
-        Prefix            = $connection.Prefix
-        StartTime         = Get-Date
-        EndTime           = $null
-        Invitations       = @{ Removed = @(); Errors = @() }
-        Tokens            = @{ Removed = @(); Errors = @() }
-        Bindings          = @{ Removed = @(); Errors = @() }
-        Policies          = @{ Removed = @(); Errors = @() }
-        Entitlements      = @{ Removed = @(); Errors = @() }
-        Outposts          = @{ Removed = @(); Errors = @() }
-        Applications      = @{ Removed = @(); Errors = @() }
-        Providers         = @{ Removed = @(); Errors = @() }
-        ScopeMappings     = @{ Removed = @(); Errors = @() }
-        Certificates      = @{ Removed = @(); Errors = @() }
-        Flows             = @{ Removed = @(); Errors = @() }
-        Stages            = @{ Removed = @(); Errors = @() }
-        Roles             = @{ Removed = @(); Errors = @() }
-        Users             = @{ Removed = @(); Errors = @() }
-        Groups            = @{ Removed = @(); Errors = @() }
+        BaseUrl = $connection.BaseUrl
+        Prefix = $connection.Prefix
+        StartTime = Get-Date
+        EndTime = $null
+        Invitations = @{ Removed = @(); Errors = @() }
+        Tokens = @{ Removed = @(); Errors = @() }
+        Bindings = @{ Removed = @(); Errors = @() }
+        Policies = @{ Removed = @(); Errors = @() }
+        Entitlements = @{ Removed = @(); Errors = @() }
+        Outposts = @{ Removed = @(); Errors = @() }
+        Applications = @{ Removed = @(); Errors = @() }
+        Providers = @{ Removed = @(); Errors = @() }
+        ScopeMappings = @{ Removed = @(); Errors = @() }
+        Certificates = @{ Removed = @(); Errors = @() }
+        Flows = @{ Removed = @(); Errors = @() }
+        Stages = @{ Removed = @(); Errors = @() }
+        Roles = @{ Removed = @(); Errors = @() }
+        Users = @{ Removed = @(); Errors = @() }
+        Groups = @{ Removed = @(); Errors = @() }
         NotificationRules = @{ Removed = @(); Errors = @() }
-        ServiceAccount    = @{ Removed = @(); Errors = @() }
+        ServiceAccount = @{ Removed = @(); Errors = @() }
     }
 
     Write-TestMessage -Message "Authentik Test Environment Teardown ($($connection.BaseUrl))" -Type Header

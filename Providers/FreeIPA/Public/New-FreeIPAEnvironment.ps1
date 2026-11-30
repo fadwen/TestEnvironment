@@ -102,37 +102,37 @@ function New-FreeIPAEnvironment {
 
         $results = [PSCustomObject]@{
             CorrelationId = $correlationId
-            BaseUrl       = $connection.BaseUrl
-            Prefix        = $connection.Prefix
-            StartTime     = Get-Date
-            EndTime       = $null
-            Duration      = $null
-            Operations    = [ordered]@{
-                Groups     = @{ Attempted = $false; Success = $false; Results = $null }
+            BaseUrl = $connection.BaseUrl
+            Prefix = $connection.Prefix
+            StartTime = Get-Date
+            EndTime = $null
+            Duration = $null
+            Operations = [ordered]@{
+                Groups = @{ Attempted = $false; Success = $false; Results = $null }
                 IdentityProviders = @{ Attempted = $false; Success = $false; Results = $null }
-                Users      = @{ Attempted = $false; Success = $false; Results = $null }
-                Hostgroups       = @{ Attempted = $false; Success = $false; Results = $null }
-                Dns              = @{ Attempted = $false; Success = $false; Results = $null }
-                Hosts            = @{ Attempted = $false; Success = $false; Results = $null }
-                Netgroups        = @{ Attempted = $false; Success = $false; Results = $null }
-                HbacRules        = @{ Attempted = $false; Success = $false; Results = $null }
-                SudoRules        = @{ Attempted = $false; Success = $false; Results = $null }
-                Roles            = @{ Attempted = $false; Success = $false; Results = $null }
+                Users = @{ Attempted = $false; Success = $false; Results = $null }
+                Hostgroups = @{ Attempted = $false; Success = $false; Results = $null }
+                Dns = @{ Attempted = $false; Success = $false; Results = $null }
+                Hosts = @{ Attempted = $false; Success = $false; Results = $null }
+                Netgroups = @{ Attempted = $false; Success = $false; Results = $null }
+                HbacRules = @{ Attempted = $false; Success = $false; Results = $null }
+                SudoRules = @{ Attempted = $false; Success = $false; Results = $null }
+                Roles = @{ Attempted = $false; Success = $false; Results = $null }
                 PasswordPolicies = @{ Attempted = $false; Success = $false; Results = $null }
-                Services         = @{ Attempted = $false; Success = $false; Results = $null }
-                IdViews          = @{ Attempted = $false; Success = $false; Results = $null }
-                OtpTokens        = @{ Attempted = $false; Success = $false; Results = $null }
-                AutomemberRules  = @{ Attempted = $false; Success = $false; Results = $null }
-                Automount        = @{ Attempted = $false; Success = $false; Results = $null }
-                SelinuxUserMaps  = @{ Attempted = $false; Success = $false; Results = $null }
-                CertMapRules     = @{ Attempted = $false; Success = $false; Results = $null }
-                CaAcls           = @{ Attempted = $false; Success = $false; Results = $null }
-                Certificates     = @{ Attempted = $false; Success = $false; Results = $null }
+                Services = @{ Attempted = $false; Success = $false; Results = $null }
+                IdViews = @{ Attempted = $false; Success = $false; Results = $null }
+                OtpTokens = @{ Attempted = $false; Success = $false; Results = $null }
+                AutomemberRules = @{ Attempted = $false; Success = $false; Results = $null }
+                Automount = @{ Attempted = $false; Success = $false; Results = $null }
+                SelinuxUserMaps = @{ Attempted = $false; Success = $false; Results = $null }
+                CertMapRules = @{ Attempted = $false; Success = $false; Results = $null }
+                CaAcls = @{ Attempted = $false; Success = $false; Results = $null }
+                Certificates = @{ Attempted = $false; Success = $false; Results = $null }
             }
-            Summary       = [ordered]@{
-                TotalOperations      = 0
+            Summary = [ordered]@{
+                TotalOperations = 0
                 SuccessfulOperations = 0
-                FailedOperations     = 0
+                FailedOperations = 0
             }
         }
 
@@ -142,123 +142,123 @@ function New-FreeIPAEnvironment {
 
         $steps = @(
             @{
-                Key    = 'Groups'
-                Title  = 'Step 1: Creating groups'
-                Run    = { New-FreeIPAGroup @stepArgs }
+                Key = 'Groups'
+                Title = 'Step 1: Creating groups'
+                Run = { New-FreeIPAGroup @stepArgs }
                 Report = { param($r) "$($r.CreatedGroups) created, $($r.UpdatedGroups) updated, $($r.NestingsApplied) nestings" }
             }
             @{
-                Key    = 'IdentityProviders'
-                Title  = 'Step 2: Creating RADIUS proxies and identity providers'
-                Run    = { New-FreeIPAIdentityProvider -PassThru -Confirm:$false }
+                Key = 'IdentityProviders'
+                Title = 'Step 2: Creating RADIUS proxies and identity providers'
+                Run = { New-FreeIPAIdentityProvider -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedProxies) proxies, $($r.CreatedIdps) providers" }
             }
             @{
-                Key    = 'Users'
-                Title  = 'Step 3: Creating users'
-                Run    = { New-FreeIPAUser @userArgs }
+                Key = 'Users'
+                Title = 'Step 3: Creating users'
+                Run = { New-FreeIPAUser @userArgs }
                 Report = { param($r) "$($r.CreatedUsers) created, $($r.UpdatedUsers) updated, $($r.MembershipsApplied) memberships" }
             }
             @{
-                Key    = 'Hostgroups'
-                Title  = 'Step 4: Creating host groups'
-                Run    = { New-FreeIPAHostgroup @stepArgs }
+                Key = 'Hostgroups'
+                Title = 'Step 4: Creating host groups'
+                Run = { New-FreeIPAHostgroup @stepArgs }
                 Report = { param($r) "$($r.CreatedHostgroups) created, $($r.UpdatedHostgroups) updated, $($r.NestingsApplied) nestings" }
             }
             @{
-                Key    = 'Dns'
-                Title  = 'Step 5: Creating the DNS zones and records'
-                Run    = { New-FreeIPADnsZone -PassThru -Confirm:$false }
+                Key = 'Dns'
+                Title = 'Step 5: Creating the DNS zones and records'
+                Run = { New-FreeIPADnsZone -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.ZonesCreated) zones, $($r.RecordsCreated) records" }
             }
             @{
-                Key    = 'Hosts'
-                Title  = 'Step 6: Creating hosts'
-                Run    = { New-FreeIPAHost @stepArgs }
+                Key = 'Hosts'
+                Title = 'Step 6: Creating hosts'
+                Run = { New-FreeIPAHost @stepArgs }
                 Report = { param($r) "$($r.CreatedHosts) created, $($r.UpdatedHosts) updated, $($r.MembershipsApplied) memberships" }
             }
             @{
-                Key    = 'Netgroups'
-                Title  = 'Step 7: Creating netgroups'
-                Run    = { New-FreeIPANetgroup -PassThru -Confirm:$false }
+                Key = 'Netgroups'
+                Title = 'Step 7: Creating netgroups'
+                Run = { New-FreeIPANetgroup -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedNetgroups) created, $($r.MembershipsApplied) memberships" }
             }
             @{
-                Key    = 'HbacRules'
-                Title  = 'Step 8: Creating HBAC services and rules'
-                Run    = { New-FreeIPAHbacRule -PassThru -Confirm:$false }
+                Key = 'HbacRules'
+                Title = 'Step 8: Creating HBAC services and rules'
+                Run = { New-FreeIPAHbacRule -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedRules) rules, $($r.ServicesCreated) services, $($r.ServiceGroupsCreated) service groups" }
             }
             @{
-                Key    = 'SudoRules'
-                Title  = 'Step 9: Creating sudo commands and rules'
-                Run    = { New-FreeIPASudoRule -PassThru -Confirm:$false }
+                Key = 'SudoRules'
+                Title = 'Step 9: Creating sudo commands and rules'
+                Run = { New-FreeIPASudoRule -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedRules) rules, $($r.CommandsCreated) commands, $($r.CommandsReused) reused" }
             }
             @{
-                Key    = 'Roles'
-                Title  = 'Step 10: Creating permissions, privileges and roles'
-                Run    = { New-FreeIPARole -PassThru -Confirm:$false }
+                Key = 'Roles'
+                Title = 'Step 10: Creating permissions, privileges and roles'
+                Run = { New-FreeIPARole -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedRoles) roles, $($r.PrivilegesCreated) privileges, $($r.PermissionsCreated) permissions" }
             }
             @{
-                Key    = 'PasswordPolicies'
-                Title  = 'Step 11: Creating password policies'
-                Run    = { New-FreeIPAPasswordPolicy -PassThru -Confirm:$false }
+                Key = 'PasswordPolicies'
+                Title = 'Step 11: Creating password policies'
+                Run = { New-FreeIPAPasswordPolicy -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedPolicies) created, $($r.UpdatedPolicies) updated" }
             }
             @{
-                Key    = 'Services'
-                Title  = 'Step 12: Creating services and delegation rules'
-                Run    = { New-FreeIPAService -PassThru -Confirm:$false }
+                Key = 'Services'
+                Title = 'Step 12: Creating services and delegation rules'
+                Run = { New-FreeIPAService -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedServices) services, $($r.DelegationRulesCreated) rules, $($r.DelegationTargetsCreated) targets" }
             }
             @{
-                Key    = 'IdViews'
-                Title  = 'Step 13: Creating ID views and overrides'
-                Run    = { New-FreeIPAIdView -PassThru -Confirm:$false }
+                Key = 'IdViews'
+                Title = 'Step 13: Creating ID views and overrides'
+                Run = { New-FreeIPAIdView -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedViews) views, $($r.OverridesCreated) overrides, $($r.HostsApplied) applied" }
             }
             @{
-                Key    = 'OtpTokens'
-                Title  = 'Step 14: Creating OTP tokens'
-                Run    = { New-FreeIPAOtpToken -PassThru -Confirm:$false }
+                Key = 'OtpTokens'
+                Title = 'Step 14: Creating OTP tokens'
+                Run = { New-FreeIPAOtpToken -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedTokens) created, $($r.UpdatedTokens) updated" }
             }
             @{
-                Key    = 'AutomemberRules'
-                Title  = 'Step 15: Creating automember rules and rebuilding the seeded entries'
-                Run    = { New-FreeIPAAutomemberRule -PassThru -Confirm:$false }
+                Key = 'AutomemberRules'
+                Title = 'Step 15: Creating automember rules and rebuilding the seeded entries'
+                Run = { New-FreeIPAAutomemberRule -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedRules) rules, $($r.ConditionsApplied) conditions, $($r.EntriesRebuilt) entries rebuilt" }
             }
             @{
-                Key    = 'Automount'
-                Title  = 'Step 16: Creating the automount location, maps and keys'
-                Run    = { New-FreeIPAAutomount -PassThru -Confirm:$false }
+                Key = 'Automount'
+                Title = 'Step 16: Creating the automount location, maps and keys'
+                Run = { New-FreeIPAAutomount -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.LocationsCreated) locations, $($r.MapsCreated) maps, $($r.KeysCreated) keys" }
             }
             @{
-                Key    = 'SelinuxUserMaps'
-                Title  = 'Step 17: Creating SELinux user maps'
-                Run    = { New-FreeIPASelinuxUserMap -PassThru -Confirm:$false }
+                Key = 'SelinuxUserMaps'
+                Title = 'Step 17: Creating SELinux user maps'
+                Run = { New-FreeIPASelinuxUserMap -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedMaps) created, $($r.MembershipsApplied) memberships" }
             }
             @{
-                Key    = 'CertMapRules'
-                Title  = 'Step 18: Creating certificate mapping rules'
-                Run    = { New-FreeIPACertMapRule -PassThru -Confirm:$false }
+                Key = 'CertMapRules'
+                Title = 'Step 18: Creating certificate mapping rules'
+                Run = { New-FreeIPACertMapRule -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedRules) created, $($r.UpdatedRules) updated" }
             }
             @{
-                Key    = 'CaAcls'
-                Title  = 'Step 19: Creating CA ACLs'
-                Run    = { New-FreeIPACaAcl -PassThru -Confirm:$false }
+                Key = 'CaAcls'
+                Title = 'Step 19: Creating CA ACLs'
+                Run = { New-FreeIPACaAcl -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedAcls) created, $($r.MembershipsApplied) memberships" }
             }
             @{
-                Key    = 'Certificates'
-                Title  = 'Step 20: Issuing certificates from the realm CA'
-                Run    = { New-FreeIPACertificate -PassThru -Confirm:$false }
+                Key = 'Certificates'
+                Title = 'Step 20: Issuing certificates from the realm CA'
+                Run = { New-FreeIPACertificate -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.Issued) issued, $($r.Revoked) revoked, $($r.Existing) already there" }
             }
         )

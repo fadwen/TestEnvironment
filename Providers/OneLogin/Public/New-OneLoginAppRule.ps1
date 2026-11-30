@@ -83,11 +83,11 @@ function New-OneLoginAppRule {
         # The action is the provider's, not the data's: set the OIDC groups claim from member_of,
         # which on a seeded person names only seeded groups in the lab domain.
         $body = @{
-            name       = $name
-            match      = 'all'
-            enabled    = [bool]::Parse($row.Enabled)
+            name = $name
+            match = 'all'
+            enabled = [bool]::Parse($row.Enabled)
             conditions = @(@{ source = 'has_role'; operator = $row.Operator; value = [string]$role.id })
-            actions    = @(@{ action = 'set_groups'; value = @('member_of'); expression = $row.Expression })
+            actions = @(@{ action = 'set_groups'; value = @('member_of'); expression = $row.Expression })
         }
         try {
             $result = Invoke-OneLoginRequest -Method POST -Path "apps/$($app.id)/rules" -Body $body -Connection $connection
@@ -101,12 +101,12 @@ function New-OneLoginAppRule {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalAppRules   = @($rows).Count
+            TotalAppRules = @($rows).Count
             CreatedAppRules = $created.Count
-            ReusedAppRules  = $reused.Count
+            ReusedAppRules = $reused.Count
             SkippedAppRules = $skipped.ToArray()
-            AppRules        = (@($created) + @($reused))
-            Errors          = $errors.ToArray()
+            AppRules = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

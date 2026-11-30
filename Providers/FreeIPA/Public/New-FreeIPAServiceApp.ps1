@@ -125,13 +125,13 @@ function New-FreeIPAServiceApp {
     # The server mints the first password and hands it back once. It is expired on arrival,
     # as every admin-set password is, so it is changed immediately as the user.
     $created = Invoke-FreeIPARequest -Method 'user_add' -Arguments $username -Connection $connection -Options @{
-        givenname   = 'TestEnvironment'
-        sn          = 'Automation'
-        cn          = '{0}Automation' -f $marker.Prefix
+        givenname = 'TestEnvironment'
+        sn = 'Automation'
+        cn = '{0}Automation' -f $marker.Prefix
         displayname = '{0}Automation' -f $marker.Prefix
-        userclass   = @($marker.Tag)
-        loginshell  = '/sbin/nologin'
-        random      = $true
+        userclass = @($marker.Tag)
+        loginshell = '/sbin/nologin'
+        random = $true
     }
     if (-not $created -or -not $created.result -or -not $created.result.randompassword) {
         throw 'FreeIPA created the service account but returned no password.'
@@ -165,14 +165,14 @@ function New-FreeIPAServiceApp {
 
     # --- The record --------------------------------------------------------------------------
     $exportArgs = @{
-        Path           = $recordPath
-        BaseUrl        = $connection.BaseUrl
-        Username       = $username
-        Password       = $password
-        CaCertificate  = $connection.CaCertificate
+        Path = $recordPath
+        BaseUrl = $connection.BaseUrl
+        Username = $username
+        Password = $password
+        CaCertificate = $connection.CaCertificate
         UseSecretStore = $UseSecretStore
-        VaultName      = $VaultName
-        Confirm        = $false
+        VaultName = $VaultName
+        Confirm = $false
     }
     if ($VaultPassword) { $exportArgs['VaultPassword'] = $VaultPassword }
     $stored = Export-FreeIPACredential @exportArgs
@@ -211,15 +211,15 @@ function New-FreeIPAServiceApp {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName       = 'FreeIPAServiceApp'
-            BaseUrl          = $connection.BaseUrl
-            Username         = $username
-            AdminGroup       = $adminGroup
-            CredentialPath   = $recordPath
-            Protection       = $stored.Protection
-            VaultName        = $stored.VaultName
+            PSTypeName = 'FreeIPAServiceApp'
+            BaseUrl = $connection.BaseUrl
+            Username = $username
+            AdminGroup = $adminGroup
+            CredentialPath = $recordPath
+            Protection = $stored.Protection
+            VaultName = $stored.VaultName
             HandoverVerified = $handover
-            Warnings         = $warnings
+            Warnings = $warnings
         }
     }
 }

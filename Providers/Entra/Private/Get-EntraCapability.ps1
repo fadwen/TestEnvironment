@@ -51,9 +51,9 @@ function Get-EntraCapability {
 
     return [PSCustomObject]@{
         PSTypeName = 'EntraCapability'
-        Known      = $known
-        EntraP1    = $p1
-        EntraP2    = $p2
-        Plans      = @($plans | Sort-Object -Unique)
+        Known = $known
+        EntraP1 = $p1
+        EntraP2 = $p2
+        Plans = @($plans | Sort-Object -Unique)
     }
 }

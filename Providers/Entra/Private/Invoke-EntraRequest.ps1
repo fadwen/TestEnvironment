@@ -168,7 +168,7 @@
             $token = Get-EntraAccessToken -AsPlainText -Connection $Connection
             $headers = @{
                 'Authorization' = "Bearer $token"
-                'Accept'        = 'application/json'
+                'Accept' = 'application/json'
             }
             if ($ConsistencyLevel) { $headers['ConsistencyLevel'] = 'eventual' }
 
@@ -238,7 +238,9 @@
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds
             }
-        }            $content = $response.Content
+        }
+
+        $content = $response.Content
 
         $page = $null
         if (-not [string]::IsNullOrWhiteSpace($content)) {

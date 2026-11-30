@@ -69,15 +69,15 @@
             }
 
             $created.Add([PSCustomObject]@{
-                    PSTypeName         = 'EntraApplication'
-                    Key                = $definition.Key
-                    Id                 = $existingApp.id
-                    AppId              = $existingApp.appId
+                    PSTypeName = 'EntraApplication'
+                    Key = $definition.Key
+                    Id = $existingApp.id
+                    AppId = $existingApp.appId
                     ServicePrincipalId = $existingPrincipal.id
-                    DisplayName        = $displayName
-                    Tags               = @($existingApp.tags)
-                    Assignments        = @($definition.AppRoleAssignments -split ';' | Where-Object { $_ })
-                    Purpose            = $definition.Purpose
+                    DisplayName = $displayName
+                    Tags = @($existingApp.tags)
+                    Assignments = @($definition.AppRoleAssignments -split ';' | Where-Object { $_ })
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -90,10 +90,10 @@
         $tags = @($marker.Tag) + @($definition.Tags -split ';' | Where-Object { $_ })
 
         $body = @{
-            displayName    = $displayName
+            displayName = $displayName
             signInAudience = $definition.SignInAudience
-            tags           = $tags
-            notes          = $marker.Description
+            tags = $tags
+            notes = $marker.Description
         }
 
         # Reply URLs are the nearest thing Entra has to Okta's trusted origins, and the two
@@ -125,7 +125,7 @@
                 $servicePrincipal = Invoke-EntraRequest -Method POST -Path '/servicePrincipals' `
                     -RetryOnNotFound -RetryOnErrorMatch 'does not reference a valid application object' -Body @{
                     appId = $application.appId
-                    tags  = $tags
+                    tags = $tags
                 }
                 $servicePrincipalId = $servicePrincipal.id
                 Write-Verbose "Created service principal for '$displayName' ($servicePrincipalId)"
@@ -158,8 +158,8 @@
                 try {
                     Invoke-EntraRequest -Method POST -Path "/servicePrincipals/$servicePrincipalId/appRoleAssignedTo" -RetryOnNotFound -Body @{
                         principalId = $principalId
-                        resourceId  = $servicePrincipalId
-                        appRoleId   = $defaultAccessRoleId
+                        resourceId = $servicePrincipalId
+                        appRoleId = $defaultAccessRoleId
                     } | Out-Null
                     Write-Verbose "Assigned '$key' to '$displayName'"
                 } catch {
@@ -173,15 +173,15 @@
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName         = 'EntraApplication'
-                Key                = $definition.Key
-                Id                 = $application.id
-                AppId              = $application.appId
+                PSTypeName = 'EntraApplication'
+                Key = $definition.Key
+                Id = $application.id
+                AppId = $application.appId
                 ServicePrincipalId = $servicePrincipalId
-                DisplayName        = $displayName
-                Tags               = $tags
-                Assignments        = @($definition.AppRoleAssignments -split ';' | Where-Object { $_ })
-                Purpose            = $definition.Purpose
+                DisplayName = $displayName
+                Tags = $tags
+                Assignments = @($definition.AppRoleAssignments -split ';' | Where-Object { $_ })
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created application '$displayName' ($($application.id))"

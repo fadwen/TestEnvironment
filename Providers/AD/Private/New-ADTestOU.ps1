@@ -69,8 +69,8 @@
         if (-not (Get-ADOrganizationalUnit -Filter "DistinguishedName -eq '$fullPath'" -ErrorAction SilentlyContinue)) {
             if ($PSCmdlet.ShouldProcess($fullPath, "Create OU")) {
                 $ouParam = @{
-                    Name        = $Name
-                    Path        = $Path
+                    Name = $Name
+                    Path = $Path
                     Description = $Description
 
                     # Every object this module creates carries the seed tag here, including the

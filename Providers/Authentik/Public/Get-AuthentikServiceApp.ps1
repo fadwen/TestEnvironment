@@ -99,16 +99,16 @@ function Get-AuthentikServiceApp {
     }
 
     return [PSCustomObject]@{
-        PSTypeName      = 'AuthentikServiceAppStatus'
-        BaseUrl         = $credential.BaseUrl
-        Username        = $credential.Username
-        UserPk          = $credential.UserPk
-        Protection      = $credential.Protection
-        VaultName       = $credential.VaultName
-        SecretName      = $credential.SecretName
-        CredentialPath  = $recordPath
-        CreatedUtc      = $credential.CreatedUtc
-        AccountExists   = $accountExists
+        PSTypeName = 'AuthentikServiceAppStatus'
+        BaseUrl = $credential.BaseUrl
+        Username = $credential.Username
+        UserPk = $credential.UserPk
+        Protection = $credential.Protection
+        VaultName = $credential.VaultName
+        SecretName = $credential.SecretName
+        CredentialPath = $recordPath
+        CreatedUtc = $credential.CreatedUtc
+        AccountExists = $accountExists
         CredentialWorks = $credentialWorks
     }
 }

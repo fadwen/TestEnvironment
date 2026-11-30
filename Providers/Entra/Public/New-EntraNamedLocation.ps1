@@ -51,14 +51,14 @@
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Named location '$displayName' already exists; reusing it"
             $created.Add([PSCustomObject]@{
-                    PSTypeName   = 'EntraNamedLocation'
-                    Key          = $definition.Key
-                    Id           = $existingByName[$displayName].id
-                    DisplayName  = $displayName
+                    PSTypeName = 'EntraNamedLocation'
+                    Key = $definition.Key
+                    Id = $existingByName[$displayName].id
+                    DisplayName = $displayName
                     LocationType = $definition.LocationType
-                    Values       = @($definition.Value -split ';' | Where-Object { $_ })
-                    IsTrusted    = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
-                    Purpose      = $definition.Purpose
+                    Values = @($definition.Value -split ';' | Where-Object { $_ })
+                    IsTrusted = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -69,9 +69,9 @@
 
         $body = if ($definition.LocationType -eq 'Country') {
             @{
-                '@odata.type'                     = '#microsoft.graph.countryNamedLocation'
-                displayName                       = $displayName
-                countriesAndRegions               = $values
+                '@odata.type' = '#microsoft.graph.countryNamedLocation'
+                displayName = $displayName
+                countriesAndRegions = $values
                 # Stated explicitly rather than left to default, because the two behave
                 # differently and the difference is invisible unless it is set on purpose: a
                 # sign-in Entra cannot geolocate matches a location with this set and misses
@@ -81,9 +81,9 @@
         } else {
             @{
                 '@odata.type' = '#microsoft.graph.ipNamedLocation'
-                displayName   = $displayName
-                isTrusted     = [bool]::Parse($definition.IsTrusted)
-                ipRanges      = @(foreach ($range in $values) {
+                displayName = $displayName
+                isTrusted = [bool]::Parse($definition.IsTrusted)
+                ipRanges = @(foreach ($range in $values) {
                         # The OData type is per-range, not per-location, and Graph rejects a
                         # v4 range declared as v6 rather than inferring it.
                         $type = if ($range -like '*:*') { '#microsoft.graph.iPv6CidrRange' } else { '#microsoft.graph.iPv4CidrRange' }
@@ -100,14 +100,14 @@
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName   = 'EntraNamedLocation'
-                Key          = $definition.Key
-                Id           = $location.id
-                DisplayName  = $displayName
+                PSTypeName = 'EntraNamedLocation'
+                Key = $definition.Key
+                Id = $location.id
+                DisplayName = $displayName
                 LocationType = $definition.LocationType
-                Values       = $values
-                IsTrusted    = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
-                Purpose      = $definition.Purpose
+                Values = $values
+                IsTrusted = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created named location '$displayName' ($($location.id))"

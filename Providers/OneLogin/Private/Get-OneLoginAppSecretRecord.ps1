@@ -64,14 +64,14 @@ function Get-OneLoginAppSecretRecord {
         }
 
         [PSCustomObject]@{
-            Path       = $file.FullName
-            Subdomain  = $account
-            AppId      = [string]$record.appId
-            AppKey     = [string]$record.appKey
-            AppName    = [string]$record.appName
-            ClientId   = [string]$record.clientId
+            Path = $file.FullName
+            Subdomain = $account
+            AppId = [string]$record.appId
+            AppKey = [string]$record.appKey
+            AppName = [string]$record.appName
+            ClientId = [string]$record.clientId
             Protection = [string]$record.protection
-            VaultName  = $(if ($record.PSObject.Properties['vaultName']) { [string]$record.vaultName } else { $null })
+            VaultName = $(if ($record.PSObject.Properties['vaultName']) { [string]$record.vaultName } else { $null })
             SecretName = $(if ($record.PSObject.Properties['secretName']) { [string]$record.secretName } else { $null })
         }
     }

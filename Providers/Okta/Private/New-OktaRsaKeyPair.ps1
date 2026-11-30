@@ -75,8 +75,8 @@
             kid = $KeyId
             use = 'sig'
             alg = 'RS256'
-            e   = ConvertTo-TestBase64Url -Bytes $parameters.Exponent
-            n   = ConvertTo-TestBase64Url -Bytes $parameters.Modulus
+            e = ConvertTo-TestBase64Url -Bytes $parameters.Exponent
+            n = ConvertTo-TestBase64Url -Bytes $parameters.Modulus
         }
 
         # The private members are the CRT parameters. Keeping all of them, rather than just
@@ -86,20 +86,20 @@
             kid = $KeyId
             use = 'sig'
             alg = 'RS256'
-            e   = $publicJwk.e
-            n   = $publicJwk.n
-            d   = ConvertTo-TestBase64Url -Bytes $parameters.D
-            p   = ConvertTo-TestBase64Url -Bytes $parameters.P
-            q   = ConvertTo-TestBase64Url -Bytes $parameters.Q
-            dp  = ConvertTo-TestBase64Url -Bytes $parameters.DP
-            dq  = ConvertTo-TestBase64Url -Bytes $parameters.DQ
-            qi  = ConvertTo-TestBase64Url -Bytes $parameters.InverseQ
+            e = $publicJwk.e
+            n = $publicJwk.n
+            d = ConvertTo-TestBase64Url -Bytes $parameters.D
+            p = ConvertTo-TestBase64Url -Bytes $parameters.P
+            q = ConvertTo-TestBase64Url -Bytes $parameters.Q
+            dp = ConvertTo-TestBase64Url -Bytes $parameters.DP
+            dq = ConvertTo-TestBase64Url -Bytes $parameters.DQ
+            qi = ConvertTo-TestBase64Url -Bytes $parameters.InverseQ
         }
 
         return [PSCustomObject]@{
-            KeyId      = $KeyId
-            KeySize    = $rsa.KeySize
-            PublicJwk  = $publicJwk
+            KeyId = $KeyId
+            KeySize = $rsa.KeySize
+            PublicJwk = $publicJwk
             PrivateJwk = $privateJwk
         }
     } finally {

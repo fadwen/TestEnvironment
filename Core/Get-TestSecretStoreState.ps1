@@ -41,10 +41,10 @@
     param()
 
     $state = [PSCustomObject]@{
-        PSTypeName     = 'TestSecretStoreState'
-        Configured     = $false
+        PSTypeName = 'TestSecretStoreState'
+        Configured = $false
         Authentication = $null
-        Locked         = $false
+        Locked = $false
     }
 
     try {

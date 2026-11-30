@@ -29,15 +29,15 @@ function New-FreeIPASudoRule {
     }
 
     $result = [PSCustomObject]@{
-        TotalRules           = $ruleRows.Count
-        CreatedRules         = 0
-        UpdatedRules         = 0
-        CommandsCreated      = 0
-        CommandsReused       = 0
+        TotalRules = $ruleRows.Count
+        CreatedRules = 0
+        UpdatedRules = 0
+        CommandsCreated = 0
+        CommandsReused = 0
         CommandGroupsCreated = 0
-        MembershipsApplied   = 0
-        Rules                = @()
-        Errors               = @()
+        MembershipsApplied = 0
+        Rules = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

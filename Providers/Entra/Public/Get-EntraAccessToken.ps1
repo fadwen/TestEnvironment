@@ -88,20 +88,20 @@
                 return
             }
             @{
-                client_id     = $Connection.ClientId
-                scope         = "$($Connection.GraphBaseUri)/.default offline_access"
-                grant_type    = 'refresh_token'
+                client_id = $Connection.ClientId
+                scope = "$($Connection.GraphBaseUri)/.default offline_access"
+                grant_type = 'refresh_token'
                 refresh_token = $Connection.RefreshToken
             }
         } else {
             $assertion = New-EntraClientAssertion -Certificate $Connection.Certificate `
                 -ClientId $Connection.ClientId -TenantId $Connection.TenantId
             @{
-                client_id             = $Connection.ClientId
-                scope                 = "$($Connection.GraphBaseUri)/.default"
-                grant_type            = 'client_credentials'
+                client_id = $Connection.ClientId
+                scope = "$($Connection.GraphBaseUri)/.default"
+                grant_type = 'client_credentials'
                 client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
-                client_assertion      = $assertion
+                client_assertion = $assertion
             }
         }
         $body = ($form.GetEnumerator() | ForEach-Object {
@@ -136,11 +136,11 @@
     if ($AsPlainText) { return $Connection.AccessToken }
 
     return [PSCustomObject]@{
-        PSTypeName       = 'EntraAccessToken'
-        TenantId         = $Connection.TenantId
-        ClientId         = $Connection.ClientId
-        ExpiresOn        = $Connection.TokenExpiresOn.ToLocalTime()
+        PSTypeName = 'EntraAccessToken'
+        TenantId = $Connection.TenantId
+        ClientId = $Connection.ClientId
+        ExpiresOn = $Connection.TokenExpiresOn.ToLocalTime()
         ExpiresInMinutes = [Math]::Round(($Connection.TokenExpiresOn - [DateTimeOffset]::UtcNow).TotalMinutes, 1)
-        Roles            = $Connection.TokenRoles
+        Roles = $Connection.TokenRoles
     }
 }

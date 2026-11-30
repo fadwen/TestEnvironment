@@ -45,9 +45,9 @@ function New-PingOneResource {
             # The audience takes the prefix too, because it is the value an access token names
             # and two environments seeded from the same data must not mint look-alike tokens.
             $body = @{
-                name                       = $name
-                description                = '{0} {1}' -f $row.Description, $marker.Tag
-                audience                   = ('{0}{1}' -f $marker.Prefix, $row.Audience).ToLowerInvariant()
+                name = $name
+                description = '{0} {1}' -f $row.Description, $marker.Tag
+                audience = ('{0}{1}' -f $marker.Prefix, $row.Audience).ToLowerInvariant()
                 accessTokenValiditySeconds = [int]$row.TokenSeconds
             }
 
@@ -83,12 +83,12 @@ function New-PingOneResource {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalResources   = @($rows).Count
+            TotalResources = @($rows).Count
             CreatedResources = $created.Count
-            ReusedResources  = $reused.Count
-            ScopesCreated    = $scopesCreated
-            Resources        = (@($created) + @($reused))
-            Errors           = $errors.ToArray()
+            ReusedResources = $reused.Count
+            ScopesCreated = $scopesCreated
+            Resources = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

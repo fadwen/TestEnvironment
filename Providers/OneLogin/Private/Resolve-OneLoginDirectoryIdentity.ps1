@@ -105,14 +105,14 @@ function Resolve-OneLoginDirectoryIdentity {
     }
 
     $fields = [ordered]@{
-        samaccountname        = $sam
-        userprincipalname     = Resolve-OneLoginSeedName -Key $Row.Key -Kind Email -Connection $Connection
-        distinguished_name    = $dn
-        member_of             = ($groupDns -join ';')
-        external_id           = $(if ($Row.EmployeeId) { '{0}{1}' -f $prefix, $Row.EmployeeId } else { '' })
-        phone                 = [string]$Row.Phone
+        samaccountname = $sam
+        userprincipalname = Resolve-OneLoginSeedName -Key $Row.Key -Kind Email -Connection $Connection
+        distinguished_name = $dn
+        member_of = ($groupDns -join ';')
+        external_id = $(if ($Row.EmployeeId) { '{0}{1}' -f $prefix, $Row.EmployeeId } else { '' })
+        phone = [string]$Row.Phone
         preferred_locale_code = [string]$Row.Locale
-        comment               = $marker.Description
+        comment = $marker.Description
     }
     return $fields
 }

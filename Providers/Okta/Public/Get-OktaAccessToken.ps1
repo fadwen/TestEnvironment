@@ -138,13 +138,13 @@
     if ($AsPlainText) { return $response.access_token }
 
     return [PSCustomObject]@{
-        AccessToken      = $response.access_token
-        TokenType        = $response.token_type
-        Scopes           = @($response.scope -split ' ' | Where-Object { $_ })
+        AccessToken = $response.access_token
+        TokenType = $response.token_type
+        Scopes = @($response.scope -split ' ' | Where-Object { $_ })
         ExpiresInSeconds = $response.expires_in
-        ExpiresUtc       = [DateTime]::UtcNow.AddSeconds([int]$response.expires_in)
-        ClientId         = $credential.clientId
-        OrgUrl           = $tokenOrg
-        CredentialPath   = $CredentialPath
+        ExpiresUtc = [DateTime]::UtcNow.AddSeconds([int]$response.expires_in)
+        ClientId = $credential.clientId
+        OrgUrl = $tokenOrg
+        CredentialPath = $CredentialPath
     }
 }

@@ -99,7 +99,7 @@
             $userBatches = @()
             for ($i = 0; $i -lt $totalUsers; $i += $BatchSize) {
                 $batchEnd = [Math]::Min($i + $BatchSize - 1, $totalUsers - 1)
-                $userBatches += ,@($sortedUsers[$i..$batchEnd])
+                $userBatches += , @($sortedUsers[$i..$batchEnd])
             }
 
             Write-Verbose "Created $($userBatches.Count) batches for processing"
@@ -355,7 +355,7 @@
 
                     for ($i = 0; $i -lt $usersWithManagers.Count; $i += $managerBatchSize) {
                         $batchEnd = [Math]::Min($i + $managerBatchSize - 1, $usersWithManagers.Count - 1)
-                        $managerBatches += ,@($usersWithManagers[$i..$batchEnd])
+                        $managerBatches += , @($usersWithManagers[$i..$batchEnd])
                     }
 
                     Write-Verbose ("Created $($managerBatches.Count) manager assignment batches of size " +
@@ -435,7 +435,7 @@
                                     if ($managerUser) {
                                         $setADUserArgs1 = @{
                                             Identity = $user.SamAccountName
-                                            Manager  = $managerUser.DistinguishedName
+                                            Manager = $managerUser.DistinguishedName
                                         }
                                         Set-ADUser @setADUserArgs1
                                         Write-Verbose "Set manager for $($user.Name): $managerName"

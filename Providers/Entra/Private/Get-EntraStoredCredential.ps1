@@ -97,9 +97,9 @@
     }
 
     return @{
-        ClientId      = $record.clientId
-        Certificate   = $certificate
+        ClientId = $record.clientId
+        Certificate = $certificate
         KeyProtection = $protection
-        DisplayName   = $record.displayName
+        DisplayName = $record.displayName
     }
 }

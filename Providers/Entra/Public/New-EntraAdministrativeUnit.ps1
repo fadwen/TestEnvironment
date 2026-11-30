@@ -50,11 +50,11 @@
         if ($already) {
             Write-Verbose "Administrative unit '$displayName' already exists ($($already.id))"
             $created.Add([PSCustomObject]@{
-                    PSTypeName  = 'EntraAdministrativeUnit'
-                    Key         = $definition.Key
-                    Id          = $already.id
+                    PSTypeName = 'EntraAdministrativeUnit'
+                    Key = $definition.Key
+                    Id = $already.id
                     DisplayName = $displayName
-                    Created     = $false
+                    Created = $false
                 })
             continue
         }
@@ -67,7 +67,7 @@
                 # The seed tag goes in the description, as it does for groups, so a unit is
                 # identifiable even if somebody renames it.
                 description = "$($definition.Description). $($marker.Description)"
-                visibility  = 'Public'
+                visibility = 'Public'
             }
         } catch {
             Write-Error "Failed to create administrative unit '${displayName}': $($_.Exception.Message)"
@@ -75,11 +75,11 @@
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName  = 'EntraAdministrativeUnit'
-                Key         = $definition.Key
-                Id          = $unit.id
+                PSTypeName = 'EntraAdministrativeUnit'
+                Key = $definition.Key
+                Id = $unit.id
                 DisplayName = $displayName
-                Created     = $true
+                Created = $true
             })
 
         Write-Verbose "Created administrative unit '$displayName' ($($unit.id))"

@@ -176,13 +176,13 @@ foreach ($adGroup in $adGroups) {
     $groupKeyByAdName[$adGroup.GroupName] = $key
 
     $bulkGroups.Add([ordered]@{
-            Name        = $key
+            Name = $key
             DisplayName = $adGroup.GroupName
-            Parent      = ''   # resolved below, once every key exists
-            Category    = $adGroup.Category
+            Parent = ''   # resolved below, once every key exists
+            Category = $adGroup.Category
             Description = $adGroup.Description
-            Tier        = 'Bulk'
-            Purpose     = "Bulk directory volume, mapped from the AD provider ($($adGroup.Category))"
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume, mapped from the AD provider ($($adGroup.Category))"
         })
 }
 
@@ -231,39 +231,39 @@ foreach ($adUser in $adUsers) {
 # of the same name; the few that do not are folded into the nearest one, and a department
 # with no sensible home gets none, which is itself a realistic state.
 $departmentGroup = @{
-    'Sales'                         = 'sales'
-    'Sales Engagement Management'   = 'sales'
-    'Strategy Consulting'           = 'strategyconsulting'
-    'Project Management'            = 'projectmanagement'
-    'Operations'                    = 'operations'
+    'Sales' = 'sales'
+    'Sales Engagement Management' = 'sales'
+    'Strategy Consulting' = 'strategyconsulting'
+    'Project Management' = 'projectmanagement'
+    'Operations' = 'operations'
     'Content Management Consulting' = 'contentmanagement'
-    'Engineering Operations'        = 'engineeringoperations'
-    'Marketing'                     = 'marketing'
-    'Creative'                      = 'marketing'
-    'Accounting'                    = 'accounting'
-    'CRM Strategy'                  = 'crmstrategy'
-    'Senior Management'             = 'seniormanagement'
-    'CVP of IT'                     = 'seniormanagement'
-    'Executive'                     = 'executives'
-    'Engineering'                   = 'engineering'
-    'Human Resources'               = 'humanresources'
+    'Engineering Operations' = 'engineeringoperations'
+    'Marketing' = 'marketing'
+    'Creative' = 'marketing'
+    'Accounting' = 'accounting'
+    'CRM Strategy' = 'crmstrategy'
+    'Senior Management' = 'seniormanagement'
+    'CVP of IT' = 'seniormanagement'
+    'Executive' = 'executives'
+    'Engineering' = 'engineering'
+    'Human Resources' = 'humanresources'
 }
 
 # Which office group a person's AD office maps to.
 $officeGroup = @{
-    'Seattle - Main'        = 'seattlemainoffice'
+    'Seattle - Main' = 'seattlemainoffice'
     'Seattle - Engineering' = 'seattleengineeringoffice'
-    'Seattle - Finance'     = 'seattlefinanceoffice'
-    'Houston - Sales'       = 'houstonoffice'
-    'New York - Strategy'   = 'newyorkoffice'
-    'New York - Northeast'  = 'newyorkoffice'
-    'Chicago - Central'     = 'chicagooffice'
-    'Atlanta - Southeast'   = 'atlantaoffice'
-    'Boston - Northeast'    = 'bostonoffice'
-    'Los Angeles - West'    = 'losangelesoffice'
-    'Richmond - East'       = 'richmondoffice'
+    'Seattle - Finance' = 'seattlefinanceoffice'
+    'Houston - Sales' = 'houstonoffice'
+    'New York - Strategy' = 'newyorkoffice'
+    'New York - Northeast' = 'newyorkoffice'
+    'Chicago - Central' = 'chicagooffice'
+    'Atlanta - Southeast' = 'atlantaoffice'
+    'Boston - Northeast' = 'bostonoffice'
+    'Los Angeles - West' = 'losangelesoffice'
+    'Richmond - East' = 'richmondoffice'
     'London - International' = 'londonoffice'
-    'Remote - Field Sales'  = 'remoteworkers'
+    'Remote - Field Sales' = 'remoteworkers'
 }
 
 $clearances = @('Unclassified', 'Unclassified', 'Confidential', 'Confidential', 'Confidential', 'Secret')
@@ -324,21 +324,21 @@ foreach ($key in @($adUserByKey.Keys | Sort-Object)) {
     }
 
     $bulkUsers.Add([ordered]@{
-            Username          = $key
-            Name              = $adUser.Name
-            Type              = $(if ($isContractor) { 'external' } else { 'internal' })
-            IsActive          = $(if ($adUser.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
-            Title             = $title
-            Department        = $adUser.Department
-            Manager           = ''   # resolved in a second pass, once every key exists
-            Groups            = ''   # resolved after the sampled groups are filled
-            LabBadgeId        = $(if ($adUser.EmployeeID -match '(\d+)$') { 'B-{0}' -f (3000 + [int]$Matches[1]) } else { '' })
+            Username = $key
+            Name = $adUser.Name
+            Type = $(if ($isContractor) { 'external' } else { 'internal' })
+            IsActive = $(if ($adUser.Enabled -eq 'False') { 'FALSE' } else { 'TRUE' })
+            Title = $title
+            Department = $adUser.Department
+            Manager = ''   # resolved in a second pass, once every key exists
+            Groups = ''   # resolved after the sampled groups are filled
+            LabBadgeId = $(if ($adUser.EmployeeID -match '(\d+)$') { 'B-{0}' -f (3000 + [int]$Matches[1]) } else { '' })
             LabClearanceLevel = $clearances[$hash % $clearances.Count]
-            LabIsContractor   = $(if ($isContractor) { 'TRUE' } else { 'FALSE' })
-            LabRiskScore      = [string](($hash -shr 5) % 100)
-            LabEntitlements   = ''   # derived from membership below
-            Tier              = 'Bulk'
-            Purpose           = "Bulk directory volume, mapped from the AD provider ($($adUser.Department))"
+            LabIsContractor = $(if ($isContractor) { 'TRUE' } else { 'FALSE' })
+            LabRiskScore = [string](($hash -shr 5) % 100)
+            LabEntitlements = ''   # derived from membership below
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume, mapped from the AD provider ($($adUser.Department))"
         })
 }
 
@@ -371,10 +371,10 @@ foreach ($adUser in $adUsers) { $adManagerByName[$adUser.Name] = ($adUser.Manage
 
 # Entitlements follow from what the person can reach, so they agree with the groups.
 $entitlementByGroup = @{
-    'vpnusers'            = 'vpn'
-    'engineering'         = 'wiki'
+    'vpnusers' = 'vpn'
+    'engineering' = 'wiki'
     'engineeringoperations' = 'wiki'
-    'developmenttools'    = 'wiki'
+    'developmenttools' = 'wiki'
     'expensesystemaccess' = 'expenses'
     'payrollsystemaccess' = 'payroll'
 }

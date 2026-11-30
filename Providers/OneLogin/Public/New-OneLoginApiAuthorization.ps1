@@ -61,11 +61,11 @@ function New-OneLoginApiAuthorization {
         } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create OneLogin API authorization server')) { continue }
             $body = @{
-                name          = $name
-                description   = '{0}. {1}' -f $row.Description, $marker.Description
+                name = $name
+                description = '{0}. {1}' -f $row.Description, $marker.Description
                 configuration = @{
-                    resource_identifier             = $identifier
-                    audiences                       = @($identifier)
+                    resource_identifier = $identifier
+                    audiences = @($identifier)
                     access_token_expiration_minutes = [int]$row.TokenMinutes
                 }
             }
@@ -138,14 +138,14 @@ function New-OneLoginApiAuthorization {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalApiAuthorizations   = @($rows).Count
+            TotalApiAuthorizations = @($rows).Count
             CreatedApiAuthorizations = $created.Count
-            ReusedApiAuthorizations  = $reused.Count
-            ScopesAdded              = $scopesAdded
-            ClaimsAdded              = $claimsAdded
-            ClientsLinked            = $clientsLinked
-            ApiAuthorizations        = (@($created) + @($reused))
-            Errors                   = $errors.ToArray()
+            ReusedApiAuthorizations = $reused.Count
+            ScopesAdded = $scopesAdded
+            ClaimsAdded = $claimsAdded
+            ClientsLinked = $clientsLinked
+            ApiAuthorizations = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

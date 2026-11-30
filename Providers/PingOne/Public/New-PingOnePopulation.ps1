@@ -44,7 +44,7 @@ function New-PingOnePopulation {
         # The tag goes in the description, which is free text nothing else in the environment
         # writes. Note what is absent: no `default`, deliberately.
         $body = @{
-            name        = $name
+            name = $name
             description = '{0} {1}' -f $row.Description, $marker.Tag
         }
 
@@ -60,11 +60,11 @@ function New-PingOnePopulation {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalPopulations   = @($rows).Count
+            TotalPopulations = @($rows).Count
             CreatedPopulations = $created.Count
-            ReusedPopulations  = $reused.Count
-            Populations        = (@($created) + @($reused))
-            Errors             = $errors.ToArray()
+            ReusedPopulations = $reused.Count
+            Populations = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

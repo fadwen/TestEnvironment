@@ -51,13 +51,13 @@ function New-FreeIPAHostgroup {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Name } }, Name)
 
     $result = [PSCustomObject]@{
-        TotalHostgroups   = $rows.Count
+        TotalHostgroups = $rows.Count
         CreatedHostgroups = 0
         UpdatedHostgroups = 0
-        NestingsApplied   = 0
-        ManagersApplied   = 0
-        Hostgroups        = @()
-        Errors            = @()
+        NestingsApplied = 0
+        ManagersApplied = 0
+        Hostgroups = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -95,8 +95,8 @@ function New-FreeIPAHostgroup {
 
             $created[$row.Name] = $name
             $hostgroups.Add([PSCustomObject]@{
-                    Key     = $row.Name
-                    Name    = $name
+                    Key = $row.Name
+                    Name = $name
                     Parents = @($parentsOf[$row.Name])
                 })
         } catch {
@@ -147,7 +147,7 @@ function New-FreeIPAHostgroup {
     foreach ($row in $rows) {
         if (-not $created.ContainsKey($row.Name)) { continue }
         $managers = @{
-            user  = @(& $split $row.ManagerUsers)
+            user = @(& $split $row.ManagerUsers)
             group = @(& $split $row.ManagerGroups | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Marker $marker -Connection $connection })
         }
         if (($managers.user.Count + $managers.group.Count) -eq 0) { continue }

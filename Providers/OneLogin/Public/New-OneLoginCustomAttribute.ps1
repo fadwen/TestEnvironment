@@ -53,11 +53,11 @@ function New-OneLoginCustomAttribute {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalAttributes   = @($rows).Count
+            TotalAttributes = @($rows).Count
             CreatedAttributes = $created.Count
-            ReusedAttributes  = $reused.Count
-            Attributes        = (@($created) + @($reused))
-            Errors            = $errors.ToArray()
+            ReusedAttributes = $reused.Count
+            Attributes = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

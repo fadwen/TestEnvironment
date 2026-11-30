@@ -29,11 +29,11 @@ function New-AuthentikEntitlement {
     }
 
     $result = [PSCustomObject]@{
-        TotalEntitlements   = $rows.Count
+        TotalEntitlements = $rows.Count
         CreatedEntitlements = 0
         UpdatedEntitlements = 0
-        Entitlements        = @()
-        Errors              = @()
+        Entitlements = @()
+        Errors = @()
     }
 
     $applicationBySlug = @{}
@@ -69,8 +69,8 @@ function New-AuthentikEntitlement {
             $attributes['labKey'] = $key
 
             $body = @{
-                name       = $name
-                app        = [string]$application.pk
+                name = $name
+                app = [string]$application.pk
                 attributes = $attributes
             }
 
@@ -86,9 +86,9 @@ function New-AuthentikEntitlement {
             }
 
             $entitlements.Add([PSCustomObject]@{
-                    PbmUuid     = [string]$entitlement.pbm_uuid
-                    Key         = $key
-                    Name        = $name
+                    PbmUuid = [string]$entitlement.pbm_uuid
+                    Key = $key
+                    Name = $name
                     Application = $slug
                 })
         } catch {

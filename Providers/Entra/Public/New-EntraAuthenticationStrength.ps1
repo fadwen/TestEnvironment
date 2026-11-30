@@ -46,12 +46,12 @@
         if ($already) {
             Write-Verbose "Authentication strength '$displayName' already exists"
             $created.Add([PSCustomObject]@{
-                    PSTypeName          = 'EntraAuthenticationStrength'
-                    Key                 = $definition.Key
-                    Id                  = $already.id
-                    DisplayName         = $displayName
+                    PSTypeName = 'EntraAuthenticationStrength'
+                    Key = $definition.Key
+                    Id = $already.id
+                    DisplayName = $displayName
                     AllowedCombinations = @($already.allowedCombinations)
-                    Purpose             = $definition.Purpose
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -81,8 +81,8 @@
         try {
             $strength = Invoke-EntraRequest -Method POST -Connection $connection `
                 -Path '/identity/conditionalAccess/authenticationStrength/policies' -Body @{
-                displayName         = $displayName
-                description         = $marker.Description
+                displayName = $displayName
+                description = $marker.Description
                 allowedCombinations = $combinations
             }
         } catch {
@@ -91,12 +91,12 @@
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName          = 'EntraAuthenticationStrength'
-                Key                 = $definition.Key
-                Id                  = $strength.id
-                DisplayName         = $displayName
+                PSTypeName = 'EntraAuthenticationStrength'
+                Key = $definition.Key
+                Id = $strength.id
+                DisplayName = $displayName
                 AllowedCombinations = $combinations
-                Purpose             = $definition.Purpose
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created authentication strength '$displayName' ($($strength.id))"

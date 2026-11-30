@@ -48,12 +48,12 @@ function Get-FreeIPASeedMarker {
     $namePrefix = ($shared.Prefix.ToLowerInvariant() -replace '[^a-z0-9._-]', '-')
 
     return [PSCustomObject]@{
-        PSTypeName  = 'FreeIPASeedMarker'
-        Prefix      = $shared.Prefix
-        NamePrefix  = $namePrefix
-        Tag         = $shared.Tag
-        Marker      = '[{0}]' -f $shared.Tag
-        Attribute   = 'userclass'
+        PSTypeName = 'FreeIPASeedMarker'
+        Prefix = $shared.Prefix
+        NamePrefix = $namePrefix
+        Tag = $shared.Tag
+        Marker = '[{0}]' -f $shared.Tag
+        Attribute = 'userclass'
         Description = $shared.Description
     }
 }

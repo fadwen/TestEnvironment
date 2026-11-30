@@ -53,12 +53,12 @@ function Invoke-FreeIPABatch {
     $answerFor = {
         param($item, $success, $ignored, $result, $name, $message)
         [PSCustomObject]@{
-            PSTypeName   = 'FreeIPABatchResult'
-            Command      = $item
-            Success      = [bool]$success
-            Ignored      = [bool]$ignored
-            Result       = $result
-            ErrorName    = $name
+            PSTypeName = 'FreeIPABatchResult'
+            Command = $item
+            Success = [bool]$success
+            Ignored = [bool]$ignored
+            Result = $result
+            ErrorName = $name
             ErrorMessage = $message
         }
     }

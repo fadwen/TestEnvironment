@@ -47,14 +47,14 @@ function Import-AuthentikCredential {
         -VaultPassword $VaultPassword
 
     return [PSCustomObject]@{
-        BaseUrl    = [string]$read.Record.baseUrl
-        Username   = [string]$read.Record.username
-        UserPk     = [int]$read.Record.userPk
-        Token      = $read.Secret
+        BaseUrl = [string]$read.Record.baseUrl
+        Username = [string]$read.Record.username
+        UserPk = [int]$read.Record.userPk
+        Token = $read.Secret
         Protection = $read.Protection
-        VaultName  = $read.VaultName
+        VaultName = $read.VaultName
         SecretName = $read.SecretName
         CreatedUtc = $read.CreatedUtc
-        Path       = $Path
+        Path = $Path
     }
 }

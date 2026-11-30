@@ -109,31 +109,31 @@ function Remove-FreeIPAEnvironment {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $results = [PSCustomObject]@{
-        BaseUrl        = $connection.BaseUrl
-        Prefix         = $connection.Prefix
-        StartTime      = Get-Date
-        EndTime          = $null
-        Certificates     = @{ Removed = @(); Errors = @() }
-        CaAcls           = @{ Removed = @(); Errors = @() }
-        CertMapRules     = @{ Removed = @(); Errors = @() }
-        SelinuxUserMaps  = @{ Removed = @(); Errors = @() }
-        Automount        = @{ Removed = @(); Errors = @() }
-        AutomemberRules  = @{ Removed = @(); Errors = @() }
-        OtpTokens        = @{ Removed = @(); Errors = @() }
-        IdViews          = @{ Removed = @(); Errors = @() }
-        Services         = @{ Removed = @(); Errors = @() }
+        BaseUrl = $connection.BaseUrl
+        Prefix = $connection.Prefix
+        StartTime = Get-Date
+        EndTime = $null
+        Certificates = @{ Removed = @(); Errors = @() }
+        CaAcls = @{ Removed = @(); Errors = @() }
+        CertMapRules = @{ Removed = @(); Errors = @() }
+        SelinuxUserMaps = @{ Removed = @(); Errors = @() }
+        Automount = @{ Removed = @(); Errors = @() }
+        AutomemberRules = @{ Removed = @(); Errors = @() }
+        OtpTokens = @{ Removed = @(); Errors = @() }
+        IdViews = @{ Removed = @(); Errors = @() }
+        Services = @{ Removed = @(); Errors = @() }
         PasswordPolicies = @{ Removed = @(); Errors = @() }
-        Roles            = @{ Removed = @(); Errors = @() }
-        SudoRules        = @{ Removed = @(); Errors = @() }
-        HbacRules        = @{ Removed = @(); Errors = @() }
-        Netgroups        = @{ Removed = @(); Errors = @() }
-        Hosts            = @{ Removed = @(); Errors = @() }
-        Dns              = @{ Removed = @(); Errors = @() }
-        Hostgroups       = @{ Removed = @(); Errors = @() }
-        Users            = @{ Removed = @(); Errors = @() }
+        Roles = @{ Removed = @(); Errors = @() }
+        SudoRules = @{ Removed = @(); Errors = @() }
+        HbacRules = @{ Removed = @(); Errors = @() }
+        Netgroups = @{ Removed = @(); Errors = @() }
+        Hosts = @{ Removed = @(); Errors = @() }
+        Dns = @{ Removed = @(); Errors = @() }
+        Hostgroups = @{ Removed = @(); Errors = @() }
+        Users = @{ Removed = @(); Errors = @() }
         IdentityProviders = @{ Removed = @(); Errors = @() }
-        Groups           = @{ Removed = @(); Errors = @() }
-        ServiceAccount   = @{ Removed = @(); Errors = @() }
+        Groups = @{ Removed = @(); Errors = @() }
+        ServiceAccount = @{ Removed = @(); Errors = @() }
     }
 
     Write-TestMessage -Message "FreeIPA Test Environment Teardown ($($connection.BaseUrl))" -Type Header

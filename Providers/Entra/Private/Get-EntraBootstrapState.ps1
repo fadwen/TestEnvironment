@@ -144,19 +144,19 @@ function Get-EntraBootstrapState {
     }
 
     return [PSCustomObject]@{
-        PSTypeName         = 'EntraBootstrapState'
-        Scenario           = $scenario
-        TenantId           = $tenantId
-        TenantName         = $Connection.TenantName
-        TenantChecked      = $tenantChecked
-        CheckError         = $checkError
-        Applications       = @($applications)
-        RecordPath         = $recordPath
-        RecordExists       = [bool]$record
-        RecordClientId     = $(if ($record) { $record.clientId } else { $null })
-        RecordMatchesApp   = $recordMatches
-        KeyProtection      = $keyProtection
-        VaultName          = $(if ($record -and $record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
-        Commands           = @($commands)
+        PSTypeName = 'EntraBootstrapState'
+        Scenario = $scenario
+        TenantId = $tenantId
+        TenantName = $Connection.TenantName
+        TenantChecked = $tenantChecked
+        CheckError = $checkError
+        Applications = @($applications)
+        RecordPath = $recordPath
+        RecordExists = [bool]$record
+        RecordClientId = $(if ($record) { $record.clientId } else { $null })
+        RecordMatchesApp = $recordMatches
+        KeyProtection = $keyProtection
+        VaultName = $(if ($record -and $record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
+        Commands = @($commands)
     }
 }

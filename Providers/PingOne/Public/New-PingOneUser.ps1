@@ -83,11 +83,11 @@ function New-PingOneUser {
             if (-not $PSCmdlet.ShouldProcess($login, 'Create PingOne user')) { continue }
 
             $body = @{
-                username   = $login
-                email      = Resolve-PingOneSeedName -Key $row.Key -Kind Email -Connection $connection
+                username = $login
+                email = Resolve-PingOneSeedName -Key $row.Key -Kind Email -Connection $connection
                 population = @{ id = $populationId[$populationName] }
-                enabled    = [bool]::Parse($row.Enabled)
-                name       = @{}
+                enabled = [bool]::Parse($row.Enabled)
+                name = @{}
             }
             if ($row.GivenName) { $body.name['given'] = $row.GivenName }
             if ($row.FamilyName) { $body.name['family'] = $row.FamilyName }
@@ -155,12 +155,12 @@ function New-PingOneUser {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalUsers         = @($rows).Count
-            CreatedUsers       = $created.Count
-            ReusedUsers        = $reused.Count
+            TotalUsers = @($rows).Count
+            CreatedUsers = $created.Count
+            ReusedUsers = $reused.Count
             MembershipsApplied = $membershipsApplied
-            Users              = (@($created) + @($reused))
-            Errors             = $errors.ToArray()
+            Users = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

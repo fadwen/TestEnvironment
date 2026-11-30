@@ -25,13 +25,13 @@ function New-ADTestDnsZone {
     $zone = Get-ADTestSeedZone -Marker $seed -Domain $domain
 
     $result = [PSCustomObject]@{
-        DnsAvailable  = $true
-        ZonesCreated  = 0
+        DnsAvailable = $true
+        ZonesCreated = 0
         ZonesExisting = 0
         DeviceRecords = 0
-        ExtraRecords  = 0
-        Zones         = @()
-        Errors        = @()
+        ExtraRecords = 0
+        Zones = @()
+        Errors = @()
     }
 
     try {

@@ -42,12 +42,12 @@ function New-AuthentikUser {
     }
 
     $result = [PSCustomObject]@{
-        TotalUsers   = $rows.Count
+        TotalUsers = $rows.Count
         CreatedUsers = 0
         UpdatedUsers = 0
         PasswordsSet = 0
-        Users        = @()
-        Errors       = @()
+        Users = @()
+        Errors = @()
     }
 
     $groupPkByKey = @{}
@@ -105,13 +105,13 @@ function New-AuthentikUser {
             $attributes['labEntitlements'] = $entitlements
 
             $body = @{
-                username   = $row.Username
-                name       = $row.Name
-                email      = $email
-                is_active  = ($row.IsActive -eq 'TRUE')
-                type       = $row.Type
-                path       = $marker.UserPath
-                groups     = $groups
+                username = $row.Username
+                name = $row.Name
+                email = $email
+                is_active = ($row.IsActive -eq 'TRUE')
+                type = $row.Type
+                path = $marker.UserPath
+                groups = $groups
                 attributes = $attributes
             }
 
@@ -160,13 +160,13 @@ function New-AuthentikUser {
         }
         if ($made.PasswordSet) { $result.PasswordsSet++ }
         $users.Add([PSCustomObject]@{
-                Id         = [int]$made.Pk
-                Username   = $plan.Row.Username
-                Name       = $plan.Row.Name
-                Email      = $plan.Email
-                Type       = $plan.Row.Type
-                IsActive   = ($plan.Row.IsActive -eq 'TRUE')
-                Groups     = @($plan.Row.Groups -split ';' | Where-Object { $_ })
+                Id = [int]$made.Pk
+                Username = $plan.Row.Username
+                Name = $plan.Row.Name
+                Email = $plan.Email
+                Type = $plan.Row.Type
+                IsActive = ($plan.Row.IsActive -eq 'TRUE')
+                Groups = @($plan.Row.Groups -split ';' | Where-Object { $_ })
                 Contractor = ($plan.Row.LabIsContractor -eq 'TRUE')
             })
     }

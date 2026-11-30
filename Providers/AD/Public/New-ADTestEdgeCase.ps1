@@ -97,7 +97,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'AclDelegation'
-                        Detail   = "$delegateName granted GenericAll over $delegatedOU (inherited by 3 objects)"
+                        Detail = "$delegateName granted GenericAll over $delegatedOU (inherited by 3 objects)"
                     })
                 } catch {
                     $script:EdgeErrors.Add("AclDelegation: $($_.Exception.Message)")
@@ -146,7 +146,7 @@
 
                         $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'OrphanedSid'
-                            Detail   = "$domainSid-$orphanRid planted on $($target.Name)"
+                            Detail = "$domainSid-$orphanRid planted on $($target.Name)"
                         })
                     }
                 } catch {
@@ -209,7 +209,7 @@
 
                         $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'LegacyEncryption'
-                            Detail   = "$($account.Sam): msDS-SupportedEncryptionTypes = $($account.Enc)"
+                            Detail = "$($account.Sam): msDS-SupportedEncryptionTypes = $($account.Enc)"
                         })
                     }
 
@@ -231,7 +231,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'LegacyEncryption'
-                        Detail   = "${desOnlySam}: USE_DES_KEY_ONLY (0x200000) set in userAccountControl"
+                        Detail = "${desOnlySam}: USE_DES_KEY_ONLY (0x200000) set in userAccountControl"
                     })
                 } catch {
                     $script:EdgeErrors.Add("LegacyEncryption: $($_.Exception.Message)")
@@ -267,44 +267,44 @@
                     # branch coverage - it is kept because it is a real configuration a
                     # report will meet, and because it documents that non-equivalence.
                     $pwExpires = @{
-                        Name           = 'EdgeCase Password Expires'
+                        Name = 'EdgeCase Password Expires'
                         SamAccountName = 'EdgeCasePwExpires'
-                        Path           = $pwOU
-                        Description    = 'Password expires on the domain schedule'
-                        Extra          = @{ PasswordNeverExpires = $false }
+                        Path = $pwOU
+                        Description = 'Password expires on the domain schedule'
+                        Extra = @{ PasswordNeverExpires = $false }
                     }
                     $null = New-ADTestEdgeUser @pwExpires
 
                     $pwNever = @{
-                        Name           = 'EdgeCase Password Never Expires'
+                        Name = 'EdgeCase Password Never Expires'
                         SamAccountName = 'EdgeCasePwNever'
-                        Path           = $pwOU
-                        Description    = 'PasswordNeverExpires: reports no expiry'
-                        Extra          = @{ PasswordNeverExpires = $true }
+                        Path = $pwOU
+                        Description = 'PasswordNeverExpires: reports no expiry'
+                        Extra = @{ PasswordNeverExpires = $true }
                     }
                     $null = New-ADTestEdgeUser @pwNever
 
                     $pwMustChange = @{
-                        Name           = 'EdgeCase Password Must Change'
+                        Name = 'EdgeCase Password Must Change'
                         SamAccountName = 'EdgeCasePwMustChange'
-                        Path           = $pwOU
-                        Description    = 'Must change at next logon: expiry computes to 0'
-                        Extra          = @{ PasswordNeverExpires = $false; ChangePasswordAtLogon = $true }
+                        Path = $pwOU
+                        Description = 'Must change at next logon: expiry computes to 0'
+                        Extra = @{ PasswordNeverExpires = $false; ChangePasswordAtLogon = $true }
                     }
                     $null = New-ADTestEdgeUser @pwMustChange
 
                     $pwSmartcard = @{
-                        Name           = 'EdgeCase Password Smartcard'
+                        Name = 'EdgeCase Password Smartcard'
                         SamAccountName = 'EdgeCasePwSmartcard'
-                        Path           = $pwOU
-                        Description    = 'Smart card required: password still expires normally'
-                        Extra          = @{ PasswordNeverExpires = $false; SmartcardLogonRequired = $true }
+                        Path = $pwOU
+                        Description = 'Smart card required: password still expires normally'
+                        Extra = @{ PasswordNeverExpires = $false; SmartcardLogonRequired = $true }
                     }
                     $null = New-ADTestEdgeUser @pwSmartcard
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'PasswordExpiry'
-                        Detail   = 'Four accounts covering expires / never / must-change / smart-card'
+                        Detail = 'Four accounts covering expires / never / must-change / smart-card'
                     })
                 } catch {
                     $script:EdgeErrors.Add("PasswordExpiry: $($_.Exception.Message)")
@@ -342,7 +342,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'AmbiguousName'
-                        Detail   = "'$ambiguousName' exists twice (EdgeCaseAmbiguousA, EdgeCaseAmbiguousB)"
+                        Detail = "'$ambiguousName' exists twice (EdgeCaseAmbiguousA, EdgeCaseAmbiguousB)"
                     })
                 } catch {
                     $script:EdgeErrors.Add("AmbiguousName: $($_.Exception.Message)")
@@ -361,7 +361,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'MoveTarget'
-                        Detail   = "Empty OU available at $moveOU"
+                        Detail = "Empty OU available at $moveOU"
                     })
                 } catch {
                     $script:EdgeErrors.Add("MoveTarget: $($_.Exception.Message)")
@@ -418,7 +418,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'CommaName'
-                        Detail   = "'Acme, Inc Contractors' and 'Nakamura, Yuki' created with escaped commas"
+                        Detail = "'Acme, Inc Contractors' and 'Nakamura, Yuki' created with escaped commas"
                     })
                 } catch {
                     $script:EdgeErrors.Add("CommaName: $($_.Exception.Message)")
@@ -437,7 +437,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'MissingUpn'
-                        Detail   = 'EdgeCaseNoUpn has no userPrincipalName'
+                        Detail = 'EdgeCaseNoUpn has no userPrincipalName'
                     })
                 } catch {
                     $script:EdgeErrors.Add("MissingUpn: $($_.Exception.Message)")
@@ -498,7 +498,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'MixedMembership'
-                        Detail   = "'EdgeCase Mixed Members' holds a computer, a contact and a user"
+                        Detail = "'EdgeCase Mixed Members' holds a computer, a contact and a user"
                     })
                 } catch {
                     $script:EdgeErrors.Add("MixedMembership: $($_.Exception.Message)")
@@ -553,7 +553,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'FineGrainedPolicy'
-                        Detail   = "'$policyName' (1 day max age) applied to $fgppSubjectSam"
+                        Detail = "'$policyName' (1 day max age) applied to $fgppSubjectSam"
                     })
                 } catch {
                     $script:EdgeErrors.Add("FineGrainedPolicy: $($_.Exception.Message)")
@@ -618,7 +618,7 @@
 
                     $script:Created.Add([PSCustomObject]@{
                         EdgeCase = 'GovernanceAttribute'
-                        Detail   = 'extensionName / info / wWWHomePage populated on 2 of 3 ' +
+                        Detail = 'extensionName / info / wWWHomePage populated on 2 of 3 ' +
                                'groups under OU=Governance'
                     })
                 } catch {
@@ -629,10 +629,10 @@
 
             $results = [PSCustomObject]@{
                 CorrelationId = $correlationId
-                EdgeCaseRoot  = $edgeOU
-                Requested     = $EdgeCase
-                Created       = $script:Created
-                Errors        = @($script:EdgeErrors)
+                EdgeCaseRoot = $edgeOU
+                Requested = $EdgeCase
+                Created = $script:Created
+                Errors = @($script:EdgeErrors)
             }
 
             Write-TestMessage -Message "Edge Case Creation Summary" -Type Success

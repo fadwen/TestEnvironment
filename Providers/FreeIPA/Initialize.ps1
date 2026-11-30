@@ -28,14 +28,14 @@ $script:FreeIPAReportSections = @(
 # Group memberships live on the users step and host group memberships on the hosts step, which
 # is where each is applied.
 $script:FreeIPARepairStep = @{
-    Step   = @{
-        'Users'                 = 'Users'
-        'Staged users'          = 'Users'
-        'Preserved users'       = 'Users'
-        'User display names'    = 'Users'
-        'Groups'                = 'Groups'
-        'Group memberships'     = 'Users'
-        'Hosts'                 = 'Hosts'
+    Step = @{
+        'Users' = 'Users'
+        'Staged users' = 'Users'
+        'Preserved users' = 'Users'
+        'User display names' = 'Users'
+        'Groups' = 'Groups'
+        'Group memberships' = 'Users'
+        'Hosts' = 'Hosts'
         'Hostgroup memberships' = 'Hosts'
     }
     Always = @()

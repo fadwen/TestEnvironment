@@ -25,11 +25,11 @@
     }
 
     $result = [PSCustomObject]@{
-        TotalZones    = $rows.Count
-        CreatedZones  = 0
+        TotalZones = $rows.Count
+        CreatedZones = 0
         ExistingZones = 0
-        Zones         = @()
-        Errors        = @()
+        Zones = @()
+        Errors = @()
     }
 
     $existingZones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' -Query @{ limit = 200 } -Paginate)
@@ -57,10 +57,10 @@
                 )
 
                 $body = [ordered]@{
-                    type     = $row.Type
-                    name     = $name
-                    status   = 'ACTIVE'
-                    usage    = $row.Usage
+                    type = $row.Type
+                    name = $name
+                    status = 'ACTIVE'
+                    usage = $row.Usage
                     gateways = $gateways
                 }
 
@@ -70,9 +70,9 @@
             }
 
             $zones.Add([PSCustomObject]@{
-                Id    = $zone.id
-                Key   = $row.Name
-                Name  = $name
+                Id = $zone.id
+                Key = $row.Name
+                Name = $name
                 Usage = $row.Usage
             })
         } catch {

@@ -61,9 +61,9 @@ function Get-TestSeedMarker {
     $tag = '{0}seed' -f $Prefix
 
     [PSCustomObject]@{
-        PSTypeName  = 'TestSeedMarker'
-        Prefix      = $Prefix
-        Tag         = $tag
+        PSTypeName = 'TestSeedMarker'
+        Prefix = $Prefix
+        Tag = $tag
 
         # The tag sits inside a sentence so the description still reads like a description in a
         # portal, where somebody will eventually be looking at it and wondering what created

@@ -83,7 +83,7 @@ function Split-EntraOwnedObject {
     }
 
     return [PSCustomObject]@{
-        Owned   = $owned.ToArray()
+        Owned = $owned.ToArray()
         Unowned = $unowned.ToArray()
     }
 }

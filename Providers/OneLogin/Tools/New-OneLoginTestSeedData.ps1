@@ -329,29 +329,29 @@ foreach ($adUser in $adUsers) {
     $costCenter = 'CC-{0}' -f (700 + ((Get-StableHash $department) % 200))
 
     $bulkRows.Add([ordered]@{
-            Key        = $key
-            GivenName  = $adUser.GivenName
-            Surname    = $adUser.Surname
-            Title      = $adUser.Title
+            Key = $key
+            GivenName = $adUser.GivenName
+            Surname = $adUser.Surname
+            Title = $adUser.Title
             Department = $adUser.Department
-            Company    = $(if ($isContractor) { 'Northwind Staffing' } else { '' })
-            Manager    = $manager
-            Status     = $status
-            State      = 'Unlicensed'
-            Group      = (& $groupOf $adUser)
-            Roles      = ''
-            BadgeId    = ''
+            Company = $(if ($isContractor) { 'Northwind Staffing' } else { '' })
+            Manager = $manager
+            Status = $status
+            State = 'Unlicensed'
+            Group = (& $groupOf $adUser)
+            Roles = ''
+            BadgeId = ''
             Contractor = $(if ($isContractor) { 'TRUE' } else { 'FALSE' })
             CostCenter = $costCenter
             DisplayName = $adUser.Name
             EmployeeId = $(if ($adUser.EmployeeID) { $adUser.EmployeeID } else { 'EMP-B{0:D3}' -f ($bulkRows.Count + 1) })
             # Never the AD row's own number, which is not reliably fictional; 555-0100 to 555-0199 is
             # the range reserved for fiction, so no seeded number can reach a real phone.
-            Phone      = '(206) 555-01{0:D2}' -f ($hash % 100)
-            Locale     = ''
-            Mfa        = ''
-            Tier       = 'Bulk'
-            Purpose    = "Bulk directory volume ($department)"
+            Phone = '(206) 555-01{0:D2}' -f ($hash % 100)
+            Locale = ''
+            Mfa = ''
+            Tier = 'Bulk'
+            Purpose = "Bulk directory volume ($department)"
         })
 }
 

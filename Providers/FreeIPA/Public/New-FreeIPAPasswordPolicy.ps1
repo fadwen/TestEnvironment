@@ -27,11 +27,11 @@ function New-FreeIPAPasswordPolicy {
     }
 
     $result = [PSCustomObject]@{
-        TotalPolicies   = $rows.Count
+        TotalPolicies = $rows.Count
         CreatedPolicies = 0
         UpdatedPolicies = 0
-        Policies        = @()
-        Errors          = @()
+        Policies = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -39,16 +39,16 @@ function New-FreeIPAPasswordPolicy {
 
     # The CSV columns, in the API's own attribute names.
     $attributeOf = [ordered]@{
-        Priority     = 'cospriority'
-        MaxLife      = 'krbmaxpwdlife'
-        MinLife      = 'krbminpwdlife'
-        History      = 'krbpwdhistorylength'
-        MinClasses   = 'krbpwdmindiffchars'
-        MinLength    = 'krbpwdminlength'
-        MaxFail      = 'krbpwdmaxfailure'
+        Priority = 'cospriority'
+        MaxLife = 'krbmaxpwdlife'
+        MinLife = 'krbminpwdlife'
+        History = 'krbpwdhistorylength'
+        MinClasses = 'krbpwdmindiffchars'
+        MinLength = 'krbpwdminlength'
+        MaxFail = 'krbpwdmaxfailure'
         FailInterval = 'krbpwdfailurecountinterval'
-        LockoutTime  = 'krbpwdlockoutduration'
-        GraceLimit   = 'passwordgracelimit'
+        LockoutTime = 'krbpwdlockoutduration'
+        GraceLimit = 'passwordgracelimit'
     }
 
     $policies = [System.Collections.Generic.List[object]]::new()

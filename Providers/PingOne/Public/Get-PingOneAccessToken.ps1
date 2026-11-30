@@ -119,12 +119,12 @@ function Get-PingOneAccessToken {
     if ($AsPlainText) { return $Connection.AccessToken }
 
     return [PSCustomObject]@{
-        PSTypeName       = 'PingOneAccessToken'
-        EnvironmentId    = $Connection.EnvironmentId
+        PSTypeName = 'PingOneAccessToken'
+        EnvironmentId = $Connection.EnvironmentId
         AuthEnvironmentId = $Connection.AuthEnvironmentId
-        ClientId         = $Connection.ClientId
-        ExpiresUtc       = $Connection.TokenExpiresUtc
+        ClientId = $Connection.ClientId
+        ExpiresUtc = $Connection.TokenExpiresUtc
         ExpiresInSeconds = [int]([Math]::Max(0, ($Connection.TokenExpiresUtc - [DateTime]::UtcNow).TotalSeconds))
-        Scopes           = $Connection.TokenScopes
+        Scopes = $Connection.TokenScopes
     }
 }

@@ -27,12 +27,12 @@ function New-FreeIPASelinuxUserMap {
     }
 
     $result = [PSCustomObject]@{
-        TotalMaps          = $rows.Count
-        CreatedMaps        = 0
-        UpdatedMaps        = 0
+        TotalMaps = $rows.Count
+        CreatedMaps = 0
+        UpdatedMaps = 0
         MembershipsApplied = 0
-        Maps               = @()
-        Errors             = @()
+        Maps = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
@@ -48,7 +48,7 @@ function New-FreeIPASelinuxUserMap {
         try {
             $options = @{
                 ipaselinuxuser = $row.SelinuxUser
-                description    = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
+                description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
             }
             if ($row.HbacRule) { $options['seealso'] = Resolve-FreeIPASeedName -Key $row.HbacRule -Marker $marker -Connection $connection }
 

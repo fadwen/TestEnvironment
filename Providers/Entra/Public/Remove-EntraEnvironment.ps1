@@ -143,11 +143,11 @@
         param($Type, $Name, $Id, $Outcome, $Detail)
         $entry = [PSCustomObject]@{
             PSTypeName = 'EntraTeardownEntry'
-            Type       = $Type
-            Name       = $Name
-            Id         = $Id
-            Outcome    = $Outcome
-            Detail     = $Detail
+            Type = $Type
+            Name = $Name
+            Id = $Id
+            Outcome = $Outcome
+            Detail = $Detail
         }
         if ($Outcome -eq 'Removed') { $removed.Add($entry) } else { $skipped.Add($entry) }
     }
@@ -160,10 +160,10 @@
         param($Path, $Type, $Name, $Id, $ErrorMatch)
         try {
             $deleteArgs = @{
-                Method          = 'DELETE'
-                Path            = $Path
+                Method = 'DELETE'
+                Path = $Path
                 RetryOnNotFound = $true
-                Connection      = $connection
+                Connection = $connection
             }
             if ($ErrorMatch) { $deleteArgs.RetryOnErrorMatch = $ErrorMatch }
             Invoke-EntraRequest @deleteArgs | Out-Null
@@ -188,9 +188,9 @@
             if (-not $PSCmdlet.ShouldProcess($name, "Delete $Type")) { continue }
             $approved.Add([PSCustomObject]@{
                     Reference = $object.id
-                    Method    = 'DELETE'
-                    Url       = "$UrlPrefix/$($object.id)"
-                    Name      = $name
+                    Method = 'DELETE'
+                    Url = "$UrlPrefix/$($object.id)"
+                    Name = $name
                 })
         }
 
@@ -353,11 +353,11 @@
             try {
                 Invoke-EntraRequest -Method POST -Connection $connection -RetryOnNotFound `
                     -Path '/roleManagement/directory/roleEligibilityScheduleRequests' -Body @{
-                    action           = 'adminRemove'
-                    principalId      = $eligibility.principalId
+                    action = 'adminRemove'
+                    principalId = $eligibility.principalId
                     roleDefinitionId = $eligibility.roleDefinitionId
                     directoryScopeId = $eligibility.directoryScopeId
-                    justification    = $marker.Description
+                    justification = $marker.Description
                 } | Out-Null
                 & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Removed' $null
                 Write-Verbose "Withdrew eligibility '$($eligibility.displayName)'"
@@ -402,7 +402,7 @@
                     Invoke-EntraRequest -Method PATCH -Path "/identity/conditionalAccess/namedLocations/$($location.id)" `
                         -RetryOnNotFound -Connection $connection -Body @{
                         '@odata.type' = '#microsoft.graph.ipNamedLocation'
-                        isTrusted     = $false
+                        isTrusted = $false
                     } | Out-Null
                     Write-Verbose "Unmarked '$($location.displayName)' as trusted so it can be deleted"
                 } catch {
@@ -435,7 +435,7 @@
             if (-not $PSCmdlet.ShouldProcess($group.displayName, "Remove $($skuIds.Count) licence(s)")) { continue }
             try {
                 Invoke-EntraRequest -Method POST -Path "/groups/$($group.id)/assignLicense" -RetryOnNotFound -Connection $connection -Body @{
-                    addLicenses    = @()
+                    addLicenses = @()
                     removeLicenses = $skuIds
                 } | Out-Null
                 & $record 'GroupLicense' $group.displayName $group.id 'Removed' "$($skuIds.Count) SKU(s)"
@@ -620,14 +620,14 @@
     Write-TestProgress -Activity 'Removing environment' -Completed -ShowProgress:$ShowProgress
 
     $result = [PSCustomObject]@{
-        PSTypeName   = 'EntraTeardownResult'
-        TenantId     = $connection.TenantId
-        TenantName   = $connection.TenantName
-        Prefix       = $marker.Prefix
+        PSTypeName = 'EntraTeardownResult'
+        TenantId = $connection.TenantId
+        TenantName = $connection.TenantName
+        Prefix = $marker.Prefix
         RemovedCount = $removed.Count
         SkippedCount = $skipped.Count
-        Removed      = $removed.ToArray()
-        Skipped      = $skipped.ToArray()
+        Removed = $removed.ToArray()
+        Skipped = $skipped.ToArray()
     }
 
     if ($skipped.Count -gt 0) {

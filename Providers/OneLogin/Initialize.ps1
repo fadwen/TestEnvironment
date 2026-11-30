@@ -37,18 +37,18 @@ $script:OneLoginConnector = @{
 # fifteen minutes out and unlocks the account itself; Unactivated, which read back as
 # PasswordPending moments after creation; and the Unapproved state, which read back as Approved.
 $script:OneLoginUserStatus = [ordered]@{
-    Unactivated           = 0
-    Active                = 1
-    Suspended             = 2
-    Locked                = 3
-    PasswordExpired       = 4
+    Unactivated = 0
+    Active = 1
+    Suspended = 2
+    Locked = 3
+    PasswordExpired = 4
     AwaitingPasswordReset = 5
-    PasswordPending       = 7
+    PasswordPending = 7
 }
 $script:OneLoginUserState = [ordered]@{
     Unapproved = 0
-    Approved   = 1
-    Rejected   = 2
+    Approved = 1
+    Rejected = 2
     Unlicensed = 3
 }
 
@@ -56,8 +56,8 @@ $script:OneLoginUserState = [ordered]@{
 # on OneLogin choosing it is choosing PKCE: the connector offers no public client without it.
 $script:OneLoginTokenAuth = @{
     Basic = 0
-    Post  = 1
-    None  = 2
+    Post = 1
+    None = 2
 }
 
 # What a person may be for a role to hold them. Verified live: OneLogin accepts a role grant for anyone
@@ -88,17 +88,17 @@ $script:OneLoginHookMarker = '// {0}'
 # people and apps in it, a group by its people, a policy by the groups using it, a mapping and a hook by
 # the roles they name, an app rule by its app and the roles it names, a person by the tag field.
 $script:OneLoginProofDependency = @{
-    Users             = @('Attributes')
-    Roles             = @('Users', 'Apps')
-    Groups            = @('Users')
-    Policies          = @('Groups')
-    Mappings          = @('Roles')
-    Hooks             = @('Roles')
-    AppRules          = @('Apps', 'Roles')
-    Apps              = @()
+    Users = @('Attributes')
+    Roles = @('Users', 'Apps')
+    Groups = @('Users')
+    Policies = @('Groups')
+    Mappings = @('Roles')
+    Hooks = @('Roles')
+    AppRules = @('Apps', 'Roles')
+    Apps = @()
     ApiAuthorizations = @()
-    SelfRegistration  = @()
-    Attributes        = @()
+    SelfRegistration = @()
+    Attributes = @()
 }
 
 # The page size every list request asks for. OneLogin's v2 endpoints take limit and page and answer the
@@ -109,29 +109,29 @@ $script:OneLoginPageSize = 100
 # users step converges a reused user's names, lifecycle, group, manager and roles, so everything about
 # a person is put back by it.
 $script:OneLoginRepairStep = @{
-    Step   = @{
-        'Attributes'       = 'Attributes'
-        'Roles'            = 'Roles'
-        'Groups'           = 'Groups'
-        'Apps'             = 'Apps'
-        'App assignments'  = 'Apps'
-        'Mappings'         = 'Mappings'
-        'Users'            = 'Users'
-        'User names'       = 'Users'
-        'User lifecycle'   = 'Users'
-        'Managers'         = 'Users'
+    Step = @{
+        'Attributes' = 'Attributes'
+        'Roles' = 'Roles'
+        'Groups' = 'Groups'
+        'Apps' = 'Apps'
+        'App assignments' = 'Apps'
+        'Mappings' = 'Mappings'
+        'Users' = 'Users'
+        'User names' = 'Users'
+        'User lifecycle' = 'Users'
+        'Managers' = 'Users'
         'Group membership' = 'Users'
         'Role memberships' = 'Users'
         'Directory fields' = 'Users'
-        'Policies'         = 'Policies'
-        'Group policies'   = 'Policies'
-        'Policy settings'  = 'Policies'
+        'Policies' = 'Policies'
+        'Group policies' = 'Policies'
+        'Policy settings' = 'Policies'
         'API authorizations' = 'ApiAuthorizations'
-        'API scopes'       = 'ApiAuthorizations'
-        'API claims'       = 'ApiAuthorizations'
-        'API clients'      = 'ApiAuthorizations'
-        'App rules'        = 'AppRules'
-        'Smart hooks'      = 'Hooks'
+        'API scopes' = 'ApiAuthorizations'
+        'API claims' = 'ApiAuthorizations'
+        'API clients' = 'ApiAuthorizations'
+        'App rules' = 'AppRules'
+        'Smart hooks' = 'Hooks'
         'Self-registration' = 'SelfRegistration'
     }
     Always = @()

@@ -153,14 +153,14 @@ function Connect-OneLoginEnvironment {
     # Held in a local until it is proved, so a failed connect cannot leave a half-built
     # connection in module scope for the next call to trip over.
     $candidate = @{
-        Subdomain       = $name
-        ApiHost         = '{0}.onelogin.com' -f $name
-        ClientId        = $clientIdentifier
-        ClientSecret    = $secret
-        Prefix          = $Prefix
-        EmailDomain     = $EmailDomain
-        AccountId       = $null
-        AccessToken     = $null
+        Subdomain = $name
+        ApiHost = '{0}.onelogin.com' -f $name
+        ClientId = $clientIdentifier
+        ClientSecret = $secret
+        Prefix = $Prefix
+        EmailDomain = $EmailDomain
+        AccountId = $null
+        AccessToken = $null
         TokenExpiresUtc = $null
     }
 
@@ -188,12 +188,12 @@ function Connect-OneLoginEnvironment {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName  = 'OneLoginConnection'
-            Subdomain   = $name
-            AccountId   = $candidate.AccountId
-            ApiHost     = $candidate.ApiHost
-            ClientId    = $clientIdentifier
-            Prefix      = $Prefix
+            PSTypeName = 'OneLoginConnection'
+            Subdomain = $name
+            AccountId = $candidate.AccountId
+            ApiHost = $candidate.ApiHost
+            ClientId = $clientIdentifier
+            Prefix = $Prefix
             EmailDomain = $EmailDomain
         }
     }

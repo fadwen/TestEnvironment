@@ -64,9 +64,9 @@
 
     $result = [PSCustomObject]@{
         PSTypeName = 'TestVaultState'
-        VaultName  = $VaultName
-        Created    = $false
-        Available  = $false
+        VaultName = $VaultName
+        Created = $false
+        Available = $false
     }
 
     foreach ($required in 'Microsoft.PowerShell.SecretManagement', 'Microsoft.PowerShell.SecretStore') {

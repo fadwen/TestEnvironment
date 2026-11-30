@@ -65,11 +65,11 @@
     $available = [Math]::Max(0, $ActiveUserLimit - $inUse)
 
     return [PSCustomObject]@{
-        Limit            = $ActiveUserLimit
-        InUse            = $inUse
-        Available        = $available
-        SeededInUse      = $seeded.Count
+        Limit = $ActiveUserLimit
+        InUse = $inUse
+        Available = $available
+        SeededInUse = $seeded.Count
         AvailableForSeed = $available + $seeded.Count
-        ExistingLogins   = @($existing | ForEach-Object { $_.profile.login })
+        ExistingLogins = @($existing | ForEach-Object { $_.profile.login })
     }
 }

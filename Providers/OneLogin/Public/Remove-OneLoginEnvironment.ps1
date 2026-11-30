@@ -121,13 +121,13 @@ function Remove-OneLoginEnvironment {
         param([bool]$Cancelled)
         [PSCustomObject]@{
             CorrelationId = $correlationId
-            Subdomain     = $connection.Subdomain
-            Cancelled     = $Cancelled
-            Removed       = [PSCustomObject]$removed
-            TotalRemoved      = ($removed.Values | Measure-Object -Sum).Sum
+            Subdomain = $connection.Subdomain
+            Cancelled = $Cancelled
+            Removed = [PSCustomObject]$removed
+            TotalRemoved = ($removed.Values | Measure-Object -Sum).Sum
             AppSecretsRemoved = $appSecretsRemoved
-            LeftAlone         = $leftAlone.ToArray()
-            Errors            = $errors.ToArray()
+            LeftAlone = $leftAlone.ToArray()
+            Errors = $errors.ToArray()
         }
     }
 
@@ -177,17 +177,17 @@ function Remove-OneLoginEnvironment {
     $groupIds = @($groups | ForEach-Object { [string]$_.id })
     $owned = @{ OwnedUserId = $userIds; OwnedAppId = $appIds; OwnedRoleId = $roleIds; OwnedGroupId = $groupIds; Connection = $connection }
     $found = [ordered]@{
-        SelfRegistration  = @(Get-OneLoginSeededObject -Type SelfRegistration -Connection $connection)
-        Hooks             = @(Get-OneLoginSeededObject -Type Hooks @owned)
-        Mappings          = @(Get-OneLoginSeededObject -Type Mappings @owned)
-        AppRules          = @(Get-OneLoginSeededObject -Type AppRules @owned)
+        SelfRegistration = @(Get-OneLoginSeededObject -Type SelfRegistration -Connection $connection)
+        Hooks = @(Get-OneLoginSeededObject -Type Hooks @owned)
+        Mappings = @(Get-OneLoginSeededObject -Type Mappings @owned)
+        AppRules = @(Get-OneLoginSeededObject -Type AppRules @owned)
         ApiAuthorizations = @(Get-OneLoginSeededObject -Type ApiAuthorizations -Connection $connection)
-        Roles             = $roles
-        Groups            = $groups
-        Policies          = @(Get-OneLoginSeededObject -Type Policies @owned)
-        Apps              = $apps
-        Users             = $users
-        Attributes        = @(Get-OneLoginSeededObject -Type Attributes -Connection $connection)
+        Roles = $roles
+        Groups = $groups
+        Policies = @(Get-OneLoginSeededObject -Type Policies @owned)
+        Apps = $apps
+        Users = $users
+        Attributes = @(Get-OneLoginSeededObject -Type Attributes -Connection $connection)
     }
 
     foreach ($type in 'SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles', 'Groups', 'Policies', 'Apps') {

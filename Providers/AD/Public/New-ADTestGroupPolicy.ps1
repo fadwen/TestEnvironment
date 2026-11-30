@@ -23,13 +23,13 @@
 
         $result = [PSCustomObject]@{
             CorrelationId = $correlationId
-            Name          = $policy.Name
-            Created       = $false
-            Linked        = $false
-            AccountCount  = 0
-            LinkTarget    = $policy.LinkTarget
-            Errors        = @()
-            Warnings      = @()
+            Name = $policy.Name
+            Created = $false
+            Linked = $false
+            AccountCount = 0
+            LinkTarget = $policy.LinkTarget
+            Errors = @()
+            Warnings = @()
         }
     }
 

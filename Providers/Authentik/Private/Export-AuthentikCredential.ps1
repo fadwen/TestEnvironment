@@ -90,10 +90,10 @@ function Export-AuthentikCredential {
 
     $record = [ordered]@{
         schemaVersion = 1
-        baseUrl       = $BaseUrl
-        username      = $Username
-        userPk        = $UserPk
-        createdUtc    = [DateTime]::UtcNow.ToString('o')
+        baseUrl = $BaseUrl
+        username = $Username
+        userPk = $UserPk
+        createdUtc = [DateTime]::UtcNow.ToString('o')
     }
 
     Export-TestCredentialRecord -Path $Path -Record $record -Secret $Token -SecretField 'tokenProtected' `

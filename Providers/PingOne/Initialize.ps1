@@ -10,10 +10,10 @@
 # Connect-PingOneEnvironment takes -Region rather than guessing.
 $script:PingOneRegionHost = @{
     NorthAmerica = @{ Api = 'api.pingone.com'; Auth = 'auth.pingone.com'; Console = 'console.pingone.com' }
-    Europe       = @{ Api = 'api.pingone.eu'; Auth = 'auth.pingone.eu'; Console = 'console.pingone.eu' }
-    Canada       = @{ Api = 'api.pingone.ca'; Auth = 'auth.pingone.ca'; Console = 'console.pingone.ca' }
-    AsiaPacific  = @{ Api = 'api.pingone.asia'; Auth = 'auth.pingone.asia'; Console = 'console.pingone.asia' }
-    Australia    = @{ Api = 'api.pingone.com.au'; Auth = 'auth.pingone.com.au'; Console = 'console.pingone.com.au' }
+    Europe = @{ Api = 'api.pingone.eu'; Auth = 'auth.pingone.eu'; Console = 'console.pingone.eu' }
+    Canada = @{ Api = 'api.pingone.ca'; Auth = 'auth.pingone.ca'; Console = 'console.pingone.ca' }
+    AsiaPacific = @{ Api = 'api.pingone.asia'; Auth = 'auth.pingone.asia'; Console = 'console.pingone.asia' }
+    Australia = @{ Api = 'api.pingone.com.au'; Auth = 'auth.pingone.com.au'; Console = 'console.pingone.com.au' }
 }
 
 # The domain seeded usernames and emails are written against, substituted for the connection's
@@ -50,15 +50,15 @@ $script:PingOnePlatformResourceType = @('PINGONE_API', 'OPENID_CONNECT')
 # Which seed step owns each check Test-PingOneEnvironment judges, for Repair-TestEnvironment.
 # Memberships live on the users step, which places each user in the groups its row lists.
 $script:PingOneRepairStep = @{
-    Step   = @{
-        'Populations'       = 'Populations'
-        'Users'             = 'Users'
-        'User names'        = 'Users'
-        'Groups'            = 'Groups'
+    Step = @{
+        'Populations' = 'Populations'
+        'Users' = 'Users'
+        'User names' = 'Users'
+        'Groups' = 'Groups'
         'Group memberships' = 'Users'
-        'Applications'      = 'Applications'
-        'Resources'         = 'Resources'
-        'Attributes'        = 'Attributes'
+        'Applications' = 'Applications'
+        'Resources' = 'Resources'
+        'Attributes' = 'Attributes'
     }
     Always = @()
 }

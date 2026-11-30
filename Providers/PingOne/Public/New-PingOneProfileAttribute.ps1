@@ -49,14 +49,14 @@ function New-PingOneProfileAttribute {
         if (-not $PSCmdlet.ShouldProcess($row.Name, 'Create PingOne user attribute')) { continue }
 
         $body = @{
-            name        = $row.Name
+            name = $row.Name
             displayName = $row.DisplayName
             description = $row.Purpose
-            type        = $row.Type
-            unique      = [bool]::Parse($row.Unique)
+            type = $row.Type
+            unique = [bool]::Parse($row.Unique)
             multiValued = [bool]::Parse($row.MultiValued)
-            required    = [bool]::Parse($row.Required)
-            enabled     = $true
+            required = [bool]::Parse($row.Required)
+            enabled = $true
         }
 
         try {
@@ -71,12 +71,12 @@ function New-PingOneProfileAttribute {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            SchemaId            = $schemaId
-            TotalAttributes     = @($rows).Count
-            CreatedAttributes   = $created.Count
-            ExistingAttributes  = $skipped.Count
-            Attributes          = $created.ToArray()
-            Errors              = $errors.ToArray()
+            SchemaId = $schemaId
+            TotalAttributes = @($rows).Count
+            CreatedAttributes = $created.Count
+            ExistingAttributes = $skipped.Count
+            Attributes = $created.ToArray()
+            Errors = $errors.ToArray()
         }
     }
 }

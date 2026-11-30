@@ -103,11 +103,11 @@ function New-TestEnvironmentVerification {
 
     return [PSCustomObject]@{
         PSTypeName = 'TestEnvironmentVerification'
-        Provider   = $Provider
-        Target     = $Target
+        Provider = $Provider
+        Target = $Target
         VerifiedOn = Get-Date
-        Checks     = $checks
-        Failed     = $failed.Count
-        Passed     = ($judged.Count -gt 0 -and $failed.Count -eq 0)
+        Checks = $checks
+        Failed = $failed.Count
+        Passed = ($judged.Count -gt 0 -and $failed.Count -eq 0)
     }
 }

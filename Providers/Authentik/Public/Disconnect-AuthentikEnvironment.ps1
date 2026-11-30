@@ -50,8 +50,8 @@ function Disconnect-AuthentikEnvironment {
         if ($PassThru) {
             return [PSCustomObject]@{
                 PSTypeName = 'AuthentikDisconnectResult'
-                BaseUrl    = $connection.BaseUrl
-                Identity   = $connection.Identity
+                BaseUrl = $connection.BaseUrl
+                Identity = $connection.Identity
             }
         }
     }

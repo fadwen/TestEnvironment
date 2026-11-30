@@ -187,21 +187,21 @@
         }
 
         [PSCustomObject]@{
-            PSTypeName        = 'EntraReportUser'
-            DisplayName       = $user.displayName
+            PSTypeName = 'EntraReportUser'
+            DisplayName = $user.displayName
             UserPrincipalName = $user.userPrincipalName
-            Enabled           = $user.accountEnabled
-            Department        = $user.department
-            UsageLocation     = $user.usageLocation
-            Manager           = $manager
-            Licenses          = @($licenseDetail)
+            Enabled = $user.accountEnabled
+            Department = $user.department
+            UsageLocation = $user.usageLocation
+            Manager = $manager
+            Licenses = @($licenseDetail)
 
             # All three, never one derived from the others. A caller that wants to know whether
             # this identity is external has to decide which question it is actually asking.
-            UserType          = $user.userType
+            UserType = $user.userType
             ExternalUserState = $user.externalUserState
-            IsExternalUpn     = [bool]($user.userPrincipalName -like '*#EXT#@*')
-            SeedProof         = $user.SeedProof
+            IsExternalUpn = [bool]($user.userPrincipalName -like '*#EXT#@*')
+            SeedProof = $user.SeedProof
         }
     }
 
@@ -219,11 +219,11 @@
         $requests = foreach ($group in $groups) {
             [PSCustomObject]@{
                 Reference = $group.id
-                Method    = 'GET'
-                Url       = "/groups/$($group.id)/$Relationship/`$count"
+                Method = 'GET'
+                Url = "/groups/$($group.id)/$Relationship/`$count"
                 # Graph refuses a $count segment without this, and the header has to sit on
                 # the inner request: the outer batch call's headers do not reach it.
-                Headers   = @{ 'ConsistencyLevel' = 'eventual' }
+                Headers = @{ 'ConsistencyLevel' = 'eventual' }
             }
         }
         foreach ($result in (Invoke-EntraBatch -Request @($requests) -Connection $connection -Activity "Counting $Relationship")) {
@@ -240,18 +240,18 @@
         $transitive = if ($transitiveCounts.ContainsKey($group.id)) { $transitiveCounts[$group.id] } else { 0 }
 
         [PSCustomObject]@{
-            PSTypeName        = 'EntraReportGroup'
-            DisplayName       = $group.displayName
-            Kind              = if (@($group.groupTypes) -contains 'Unified') { 'Unified' } else { 'Security' }
-            Membership        = if (@($group.groupTypes) -contains 'DynamicMembership') { 'Dynamic' } else { 'Assigned' }
-            MembershipRule    = $group.membershipRule
-            DirectMembers     = $direct
+            PSTypeName = 'EntraReportGroup'
+            DisplayName = $group.displayName
+            Kind = if (@($group.groupTypes) -contains 'Unified') { 'Unified' } else { 'Security' }
+            Membership = if (@($group.groupTypes) -contains 'DynamicMembership') { 'Dynamic' } else { 'Assigned' }
+            MembershipRule = $group.membershipRule
+            DirectMembers = $direct
             TransitiveMembers = $transitive
-            RoleAssignable    = [bool]$group.isAssignableToRole
-            Licenses          = @($group.assignedLicenses | ForEach-Object {
+            RoleAssignable = [bool]$group.isAssignableToRole
+            Licenses = @($group.assignedLicenses | ForEach-Object {
                     if ($skuNameById.ContainsKey($_.skuId)) { $skuNameById[$_.skuId] } else { $_.skuId }
                 })
-            SeedProof         = $group.SeedProof
+            SeedProof = $group.SeedProof
         }
     }
 
@@ -268,76 +268,76 @@
         }
 
         [PSCustomObject]@{
-            PSTypeName          = 'EntraReportApplication'
-            DisplayName         = $application.displayName
-            AppId               = $application.appId
+            PSTypeName = 'EntraReportApplication'
+            DisplayName = $application.displayName
+            AppId = $application.appId
             HasServicePrincipal = [bool]$principal
-            Hidden              = (@($application.tags) -contains 'HideApp')
-            Assignments         = $assignments
-            AssignmentCount     = $assignments.Count
-            SeedProof           = $application.SeedProof
+            Hidden = (@($application.tags) -contains 'HideApp')
+            Assignments = $assignments
+            AssignmentCount = $assignments.Count
+            SeedProof = $application.SeedProof
         }
     }
 
     $sections = [ordered]@{
-        Users             = @($userDetail)
-        Groups            = @($groupDetail)
-        Applications      = @($applicationDetail)
-        Devices           = @($devices | ForEach-Object {
+        Users = @($userDetail)
+        Groups = @($groupDetail)
+        Applications = @($applicationDetail)
+        Devices = @($devices | ForEach-Object {
                 [PSCustomObject]@{
-                    PSTypeName      = 'EntraReportDevice'
-                    DisplayName     = $_.displayName
-                    OperatingSystem = $_.operatingSystem
-                    IsCompliant     = $_.isCompliant
-                    IsManaged       = $_.isManaged
-                    Enabled         = $_.accountEnabled
-                    TrustType       = $_.trustType
-                }
-            })
-        NamedLocations    = @($locations | ForEach-Object {
-                [PSCustomObject]@{
-                    PSTypeName  = 'EntraReportNamedLocation'
+                    PSTypeName = 'EntraReportDevice'
                     DisplayName = $_.displayName
-                    Type        = ($_.'@odata.type' -replace '#microsoft.graph.', '')
+                    OperatingSystem = $_.operatingSystem
+                    IsCompliant = $_.isCompliant
+                    IsManaged = $_.isManaged
+                    Enabled = $_.accountEnabled
+                    TrustType = $_.trustType
                 }
             })
-        Policies          = @($policies | ForEach-Object {
+        NamedLocations = @($locations | ForEach-Object {
                 [PSCustomObject]@{
-                    PSTypeName    = 'EntraReportPolicy'
-                    DisplayName   = $_.displayName
-                    State         = $_.state
+                    PSTypeName = 'EntraReportNamedLocation'
+                    DisplayName = $_.displayName
+                    Type = ($_.'@odata.type' -replace '#microsoft.graph.', '')
+                }
+            })
+        Policies = @($policies | ForEach-Object {
+                [PSCustomObject]@{
+                    PSTypeName = 'EntraReportPolicy'
+                    DisplayName = $_.displayName
+                    State = $_.state
                     GrantControls = @($_.grantControls.builtInControls)
-                    Operator      = $_.grantControls.operator
+                    Operator = $_.grantControls.operator
                 }
             })
         RoleEligibilities = @($eligibilities | ForEach-Object {
                 [PSCustomObject]@{
-                    PSTypeName  = 'EntraReportRoleEligibility'
-                    Role        = $_.displayName
+                    PSTypeName = 'EntraReportRoleEligibility'
+                    Role = $_.displayName
                     PrincipalId = $_.principalId
-                    Scope       = $_.directoryScopeId
+                    Scope = $_.directoryScopeId
 
                     # Spelled out rather than left for the reader to infer from the scope string.
                     # A directory-wide eligibility and one confined to an administrative unit
                     # look nearly identical in the portal and are not remotely the same grant.
-                    ScopeKind   = if ($_.directoryScopeId -eq '/') { 'Directory' } else { 'AdministrativeUnit' }
-                    Status      = $_.status
+                    ScopeKind = if ($_.directoryScopeId -eq '/') { 'Directory' } else { 'AdministrativeUnit' }
+                    Status = $_.status
                 }
             })
     }
     $report = New-TestEnvironmentReport -Provider 'Entra' -Target $connection.TenantId -TypeName 'EntraEnvironmentReport' -Section $sections `
         -Property ([ordered]@{
-            TenantId                = $connection.TenantId
-            TenantName              = $connection.TenantName
-            Prefix                  = $marker.Prefix
-            UpnSuffix               = $marker.UpnSuffix
-            ServicePrincipals       = $principals.Count
-            GuestsByUserType        = $externalByType.Count
-            GuestsByExternalUpn     = $externalByUpn.Count
+            TenantId = $connection.TenantId
+            TenantName = $connection.TenantName
+            Prefix = $marker.Prefix
+            UpnSuffix = $marker.UpnSuffix
+            ServicePrincipals = $principals.Count
+            GuestsByUserType = $externalByType.Count
+            GuestsByExternalUpn = $externalByUpn.Count
             GuestsPendingAcceptance = $externalPending.Count
             # $null when the tenant refused the read, which is "unknown" and not zero.
-            RoleEligibilityCount    = $eligibilityCount
-            RoleAssignments         = $activeAssignments.Count
+            RoleEligibilityCount = $eligibilityCount
+            RoleAssignments = $activeAssignments.Count
         })
 
     if ($OutputFormat -eq 'Console') {

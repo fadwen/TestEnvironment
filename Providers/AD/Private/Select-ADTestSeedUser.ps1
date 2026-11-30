@@ -76,7 +76,7 @@ function Select-ADTestSeedUser {
         })
 
     [PSCustomObject]@{
-        Users              = $ordered
+        Users = $ordered
         ManagerAssignments = $assignments
     }
 }

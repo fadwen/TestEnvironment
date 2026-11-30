@@ -74,14 +74,14 @@ function New-EntraGuestUser {
             Write-Verbose "External identity '$target' already exists ($existingId)"
             $idByKey[$definition.Key] = $existingId
             $created.Add([PSCustomObject]@{
-                    PSTypeName  = 'EntraGuestUser'
-                    Key         = $definition.Key
-                    Id          = $existingId
+                    PSTypeName = 'EntraGuestUser'
+                    Key = $definition.Key
+                    Id = $existingId
                     DisplayName = $definition.DisplayName
-                    Method      = $definition.CreationMethod
-                    UserType    = $definition.UserType
+                    Method = $definition.CreationMethod
+                    UserType = $definition.UserType
                     InvitedMail = if ($isInvited) { $email } else { $null }
-                    Purpose     = $definition.Purpose
+                    Purpose = $definition.Purpose
                 })
             continue
         }
@@ -98,13 +98,13 @@ function New-EntraGuestUser {
                 # one call means there is no window where the row is half-applied.
                 $invitation = Invoke-EntraRequest -Method POST -Path '/invitations' -Connection $connection -Body @{
                     invitedUserEmailAddress = $email
-                    invitedUserDisplayName  = $definition.DisplayName
-                    invitedUserType         = $definition.UserType
-                    inviteRedirectUrl       = 'https://example.com/entralab/redeem'
+                    invitedUserDisplayName = $definition.DisplayName
+                    invitedUserType = $definition.UserType
+                    inviteRedirectUrl = 'https://example.com/entralab/redeem'
 
                     # Not a parameter, deliberately. See the description: there is no way to
                     # make this module send mail.
-                    sendInvitationMessage   = $false
+                    sendInvitationMessage = $false
                 }
                 $newId = $invitation.invitedUser.id
             } catch {
@@ -136,17 +136,17 @@ function New-EntraGuestUser {
         } else {
             try {
                 $user = Invoke-EntraRequest -Method POST -Path '/users' -Connection $connection -Body @{
-                    accountEnabled    = $true
-                    displayName       = $definition.DisplayName
-                    mailNickname      = ('{0}{1}' -f $marker.Prefix, $definition.Key) -replace '[^A-Za-z0-9]', ''
+                    accountEnabled = $true
+                    displayName = $definition.DisplayName
+                    mailNickname = ('{0}{1}' -f $marker.Prefix, $definition.Key) -replace '[^A-Za-z0-9]', ''
                     userPrincipalName = $target
 
                     # The whole point of this row: userType is just a property on an otherwise
                     # ordinary cloud account. Nothing about the UPN or the mail says external.
-                    userType          = $definition.UserType
-                    passwordProfile   = @{
+                    userType = $definition.UserType
+                    passwordProfile = @{
                         forceChangePasswordNextSignIn = $false
-                        password                      = New-TestPassword
+                        password = New-TestPassword
                     }
                 }
                 $newId = $user.id
@@ -165,7 +165,7 @@ function New-EntraGuestUser {
         # directory attributes at all beyond the display name.
         $patch = @{
             onPremisesExtensionAttributes = @{ extensionAttribute15 = $marker.Tag }
-            companyName                   = $marker.Tag
+            companyName = $marker.Tag
         }
         if ($definition.GivenName) { $patch.givenName = $definition.GivenName }
         if ($definition.Surname) { $patch.surname = $definition.Surname }
@@ -184,14 +184,14 @@ function New-EntraGuestUser {
         }
 
         $created.Add([PSCustomObject]@{
-                PSTypeName  = 'EntraGuestUser'
-                Key         = $definition.Key
-                Id          = $newId
+                PSTypeName = 'EntraGuestUser'
+                Key = $definition.Key
+                Id = $newId
                 DisplayName = $definition.DisplayName
-                Method      = $definition.CreationMethod
-                UserType    = $definition.UserType
+                Method = $definition.CreationMethod
+                UserType = $definition.UserType
                 InvitedMail = if ($isInvited) { $email } else { $null }
-                Purpose     = $definition.Purpose
+                Purpose = $definition.Purpose
             })
 
         Write-Verbose "Created external identity '$($definition.DisplayName)' ($newId)"
@@ -214,9 +214,9 @@ function New-EntraGuestUser {
 
                 $memberRequests.Add([PSCustomObject]@{
                         Reference = "$($definition.Key)->$groupKey"
-                        Method    = 'POST'
-                        Url       = "/groups/$groupId/members/`$ref"
-                        Body      = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/directoryObjects/$($idByKey[$definition.Key])" }
+                        Method = 'POST'
+                        Url = "/groups/$groupId/members/`$ref"
+                        Body = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/directoryObjects/$($idByKey[$definition.Key])" }
                     })
             }
         }

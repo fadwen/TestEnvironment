@@ -161,22 +161,22 @@ function Connect-FreeIPAEnvironment {
     $http = New-FreeIPAHttpClient -BaseUrl $normalisedUrl -CaCertificate $caCertificate
 
     $candidate = @{
-        BaseUrl        = $normalisedUrl
-        Username       = $username
-        Password       = $password
-        AuthType       = $authType
-        Prefix         = $sharedMarker.Prefix
-        SeedTag        = $sharedMarker.Tag
-        SeedMarker     = '[{0}]' -f $sharedMarker.Tag
-        Client         = $http.Client
-        Cookies        = $http.Cookies
-        CaCertificate  = $caCertificate
+        BaseUrl = $normalisedUrl
+        Username = $username
+        Password = $password
+        AuthType = $authType
+        Prefix = $sharedMarker.Prefix
+        SeedTag = $sharedMarker.Tag
+        SeedMarker = '[{0}]' -f $sharedMarker.Tag
+        Client = $http.Client
+        Cookies = $http.Cookies
+        CaCertificate = $caCertificate
         CredentialPath = $resolvedCredentialPath
-        Identity       = $username
-        Domain         = $null
-        Realm          = $null
-        ApiVersion     = $null
-        ConnectedAt    = Get-Date
+        Identity = $username
+        Domain = $null
+        Realm = $null
+        ApiVersion = $null
+        ConnectedAt = Get-Date
     }
 
     try {
@@ -191,12 +191,12 @@ function Connect-FreeIPAEnvironment {
                 Set-FreeIPAPassword -Connection $candidate -Username $username -OldPassword $password -NewPassword $fresh -Confirm:$false
                 $candidate.Password = $fresh
                 $exportArgs = @{
-                    Path          = $resolvedCredentialPath
-                    BaseUrl       = $normalisedUrl
-                    Username      = $username
-                    Password      = $fresh
+                    Path = $resolvedCredentialPath
+                    BaseUrl = $normalisedUrl
+                    Username = $username
+                    Password = $fresh
                     CaCertificate = $caCertificate
-                    Confirm       = $false
+                    Confirm = $false
                 }
                 if ($record.Protection -eq 'SecretStore') {
                     $exportArgs['UseSecretStore'] = $true
@@ -266,18 +266,18 @@ function Connect-FreeIPAEnvironment {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName     = 'FreeIPAConnection'
-            BaseUrl        = $candidate.BaseUrl
-            AuthType       = $candidate.AuthType
-            Identity       = $candidate.Identity
-            Domain         = $candidate.Domain
-            Realm          = $candidate.Realm
-            ApiVersion     = $candidate.ApiVersion
-            Prefix         = $candidate.Prefix
-            SeedTag        = $candidate.SeedTag
-            PinnedCa       = [bool]$candidate.CaCertificate
+            PSTypeName = 'FreeIPAConnection'
+            BaseUrl = $candidate.BaseUrl
+            AuthType = $candidate.AuthType
+            Identity = $candidate.Identity
+            Domain = $candidate.Domain
+            Realm = $candidate.Realm
+            ApiVersion = $candidate.ApiVersion
+            Prefix = $candidate.Prefix
+            SeedTag = $candidate.SeedTag
+            PinnedCa = [bool]$candidate.CaCertificate
             CredentialPath = $candidate.CredentialPath
-            ConnectedAt    = $candidate.ConnectedAt
+            ConnectedAt = $candidate.ConnectedAt
         }
     }
 }

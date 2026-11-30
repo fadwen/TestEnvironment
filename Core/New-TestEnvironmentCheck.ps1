@@ -102,13 +102,13 @@ function New-TestEnvironmentCheck {
 
     $result = [ordered]@{
         PSTypeName = 'TestEnvironmentCheck'
-        Name       = $Name
-        Kind       = $PSCmdlet.ParameterSetName
-        Expected   = 0
-        Found      = 0
-        Missing    = @()
+        Name = $Name
+        Kind = $PSCmdlet.ParameterSetName
+        Expected = 0
+        Found = 0
+        Missing = @()
         Unexpected = @()
-        Passed     = $null
+        Passed = $null
     }
 
     switch ($PSCmdlet.ParameterSetName) {

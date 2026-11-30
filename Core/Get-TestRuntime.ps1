@@ -95,17 +95,17 @@ function Get-TestRuntime {
 
     $capability = [PSCustomObject]@{
         SkipHttpErrorCheck = ($webRequest -contains 'SkipHttpErrorCheck')
-        HttpTimeouts       = ($webRequest -contains 'ConnectionTimeoutSeconds')
-        JsonAsHashtable    = ($fromJson -contains 'AsHashtable')
-        ModernTls          = ($edition -eq 'Core')
-        NativeUtf8         = ($edition -eq 'Core')
+        HttpTimeouts = ($webRequest -contains 'ConnectionTimeoutSeconds')
+        JsonAsHashtable = ($fromJson -contains 'AsHashtable')
+        ModernTls = ($edition -eq 'Core')
+        NativeUtf8 = ($edition -eq 'Core')
     }
 
     $http = [PSCustomObject]@{
         ErrorBody = if ($capability.SkipHttpErrorCheck) { 'SkipHttpErrorCheck' } else { 'ResponseStream' }
-        Tls       = if ($capability.ModernTls) { 'Default' } else { 'Tls12Added' }
-        Encoding  = 'Utf8Bytes'
-        Progress  = 'Suppressed'
+        Tls = if ($capability.ModernTls) { 'Default' } else { 'Tls12Added' }
+        Encoding = 'Utf8Bytes'
+        Progress = 'Suppressed'
     }
 
     $preferred = ($edition -eq 'Core' -and $version -ge [version]'7.6')
@@ -118,15 +118,15 @@ function Get-TestRuntime {
     }
 
     $script:TestEnvironmentRuntime = [PSCustomObject]@{
-        PSTypeName     = 'TestEnvironmentRuntime'
-        Edition        = $edition
-        Version        = $version
-        Platform       = $platform
-        Preferred      = $preferred
+        PSTypeName = 'TestEnvironmentRuntime'
+        Edition = $edition
+        Version = $version
+        Platform = $platform
+        Preferred = $preferred
         Recommendation = $recommendation
-        Capability     = $capability
-        Http           = $http
-        Parallel       = 'RunspacePool'
+        Capability = $capability
+        Http = $http
+        Parallel = 'RunspacePool'
     }
     Write-Verbose ("Running on PowerShell $version ($edition, $platform): failed HTTP bodies read by " +
         "$($http.ErrorBody), TLS $($http.Tls)")

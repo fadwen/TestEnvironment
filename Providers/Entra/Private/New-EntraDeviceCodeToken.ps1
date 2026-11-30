@@ -150,10 +150,10 @@
 
                 Write-Host '  Signed in.' -ForegroundColor Green
                 return @{
-                    AccessToken  = $token.access_token
+                    AccessToken = $token.access_token
                     RefreshToken = $token.refresh_token
-                    ExpiresOn    = [DateTimeOffset]::UtcNow.AddSeconds([int]$token.expires_in)
-                    ClientId     = $ClientId
+                    ExpiresOn = [DateTimeOffset]::UtcNow.AddSeconds([int]$token.expires_in)
+                    ClientId = $ClientId
                 }
             } catch {
                 # authorization_pending is the normal state for as long as the human is still

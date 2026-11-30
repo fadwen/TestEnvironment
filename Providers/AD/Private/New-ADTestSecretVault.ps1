@@ -171,10 +171,10 @@
                 Write-Verbose "Configuring SecretStore with no authentication (passwordless)..."
                 $setSecretStoreConfigurationArgs1 = @{
                     Authentication = 'None'
-                    Interaction    = 'None'
-                    Scope          = 'CurrentUser'
-                    Confirm        = $false
-                    ErrorAction    = 'Stop'
+                    Interaction = 'None'
+                    Scope = 'CurrentUser'
+                    Confirm = $false
+                    ErrorAction = 'Stop'
                 }
                 Set-SecretStoreConfiguration @setSecretStoreConfigurationArgs1
                 Write-Verbose ("Configured SecretStore with no authentication - individual vaults can still be " +
@@ -292,16 +292,16 @@
             try {
                 if ($vaultParams.Count -gt 0) {
                     $registerSecretVaultArgs2 = @{
-                        Name            = $VaultName
-                        ModuleName      = 'Microsoft.PowerShell.SecretStore'
+                        Name = $VaultName
+                        ModuleName = 'Microsoft.PowerShell.SecretStore'
                         VaultParameters = $vaultParams
-                        ErrorAction     = 'Stop'
+                        ErrorAction = 'Stop'
                     }
                     Register-SecretVault @registerSecretVaultArgs2
                 } else {
                     $registerSecretVaultArgs3 = @{
-                        Name        = $VaultName
-                        ModuleName  = 'Microsoft.PowerShell.SecretStore'
+                        Name = $VaultName
+                        ModuleName = 'Microsoft.PowerShell.SecretStore'
                         ErrorAction = 'Stop'
                     }
                     Register-SecretVault @registerSecretVaultArgs3

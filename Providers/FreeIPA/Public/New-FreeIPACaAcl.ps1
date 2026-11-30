@@ -27,12 +27,12 @@ function New-FreeIPACaAcl {
     }
 
     $result = [PSCustomObject]@{
-        TotalAcls          = $rows.Count
-        CreatedAcls        = 0
-        UpdatedAcls        = 0
+        TotalAcls = $rows.Count
+        CreatedAcls = 0
+        UpdatedAcls = 0
         MembershipsApplied = 0
-        Acls               = @()
-        Errors             = @()
+        Acls = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

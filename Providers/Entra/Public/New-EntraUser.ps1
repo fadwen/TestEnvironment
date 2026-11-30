@@ -54,19 +54,19 @@
         if (-not $PSCmdlet.ShouldProcess($upn, 'Create user')) { continue }
 
         $body = @{
-            accountEnabled    = [bool]::Parse($definition.AccountEnabled)
+            accountEnabled = [bool]::Parse($definition.AccountEnabled)
 
             # The one object that does NOT take the seed prefix on its name. Seeded people carry
             # real names on purpose: the same person exists in the AD lab, and matching them by
             # display name is what makes hybrid identity testable. Prefixing here broke that for
             # no gain, because a user's ownership is proved by the administrative unit holding
             # it and by the prefix still present on its UPN - neither of which a human reads.
-            displayName       = $definition.DisplayName
-            mailNickname      = ('{0}{1}' -f $marker.Prefix, $definition.Key) -replace '[^A-Za-z0-9]', ''
+            displayName = $definition.DisplayName
+            mailNickname = ('{0}{1}' -f $marker.Prefix, $definition.Key) -replace '[^A-Za-z0-9]', ''
             userPrincipalName = $upn
-            passwordProfile   = @{
+            passwordProfile = @{
                 forceChangePasswordNextSignIn = $false
-                password                      = New-TestPassword
+                password = New-TestPassword
             }
         }
 
@@ -86,9 +86,9 @@
 
         $createRequests.Add([PSCustomObject]@{
                 Reference = $definition.Key
-                Method    = 'POST'
-                Url       = '/users'
-                Body      = $body
+                Method = 'POST'
+                Url = '/users'
+                Body = $body
             })
     }
 
@@ -116,11 +116,11 @@
         $tagRequests = foreach ($key in $idByKey.Keys) {
             [PSCustomObject]@{
                 Reference = $key
-                Method    = 'PATCH'
-                Url       = "/users/$($idByKey[$key])"
-                Body      = @{
+                Method = 'PATCH'
+                Url = "/users/$($idByKey[$key])"
+                Body = @{
                     onPremisesExtensionAttributes = @{ extensionAttribute15 = $marker.Tag }
-                    companyName                   = $marker.Tag
+                    companyName = $marker.Tag
                 }
             }
         }
@@ -149,9 +149,9 @@
 
             $managerRequests.Add([PSCustomObject]@{
                     Reference = $key
-                    Method    = 'PUT'
-                    Url       = "/users/$($idByKey[$key])/manager/`$ref"
-                    Body      = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/users/$($idByKey[$definition.Manager])" }
+                    Method = 'PUT'
+                    Url = "/users/$($idByKey[$key])/manager/`$ref"
+                    Body = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/users/$($idByKey[$definition.Manager])" }
                 })
         }
 
@@ -188,16 +188,16 @@
         return @(foreach ($key in $idByKey.Keys) {
                 $definition = $definitionByKey[$key]
                 [PSCustomObject]@{
-                    PSTypeName        = 'EntraUser'
-                    Key               = $key
-                    Id                = $idByKey[$key]
-                    DisplayName       = $definition.DisplayName
+                    PSTypeName = 'EntraUser'
+                    Key = $key
+                    Id = $idByKey[$key]
+                    DisplayName = $definition.DisplayName
                     UserPrincipalName = '{0}{1}@{2}' -f $marker.Prefix, $key, $marker.UpnSuffix
-                    Department        = $definition.Department
-                    AccountEnabled    = [bool]::Parse($definition.AccountEnabled)
-                    UsageLocation     = $definition.UsageLocation
-                    Tier              = $definition.Tier
-                    Purpose           = $definition.Purpose
+                    Department = $definition.Department
+                    AccountEnabled = [bool]::Parse($definition.AccountEnabled)
+                    UsageLocation = $definition.UsageLocation
+                    Tier = $definition.Tier
+                    Purpose = $definition.Purpose
                 }
             })
     }

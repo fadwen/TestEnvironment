@@ -20,9 +20,9 @@
     $rows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') -Encoding UTF8)
 
     $result = [PSCustomObject]@{
-        Definitions  = @()
+        Definitions = @()
         LinksCreated = 0
-        Errors       = @()
+        Errors = @()
     }
 
     $userIdByLogin = @{}
@@ -44,16 +44,16 @@
                 $null = Invoke-OktaRequest -Method POST `
                     -Path '/api/v1/meta/schemas/user/linkedObjects' -Body @{
                         primary = @{
-                            name        = $row.PrimaryName
-                            title       = $row.PrimaryTitle
+                            name = $row.PrimaryName
+                            title = $row.PrimaryTitle
                             description = $row.PrimaryDescription
-                            type        = 'USER'
+                            type = 'USER'
                         }
                         associated = @{
-                            name        = $row.AssociatedName
-                            title       = $row.AssociatedTitle
+                            name = $row.AssociatedName
+                            title = $row.AssociatedTitle
                             description = $row.AssociatedDescription
-                            type        = 'USER'
+                            type = 'USER'
                         }
                     }
                 Write-Verbose "Created linked object definition $($row.PrimaryName)"
@@ -96,9 +96,9 @@
             }
 
             $definitions.Add([PSCustomObject]@{
-                Primary    = $row.PrimaryName
+                Primary = $row.PrimaryName
                 Associated = $row.AssociatedName
-                Links      = $linked
+                Links = $linked
             })
         } catch {
             $message = "Failed to create linked object '$($row.PrimaryName)': $($_.Exception.Message)"

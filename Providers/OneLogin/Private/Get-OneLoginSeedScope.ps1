@@ -56,7 +56,7 @@ function Get-OneLoginSeedScope {
     }
 
     return [PSCustomObject]@{
-        Roles  = $roles
+        Roles = $roles
         Groups = $groups
     }
 }

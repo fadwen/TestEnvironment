@@ -136,8 +136,8 @@ function Get-FreeIPAEnvironmentReport {
         $viewName = & $first0 $view.cn
         $shown = Invoke-FreeIPARequest -Method 'idview_show' -Arguments $viewName -Options @{ show_hosts = $true } -Connection $connection -IgnoreError 'NotFound'
         $viewDetail[$viewName] = @{
-            Hosts  = @(if ($shown -and $shown.result) { & $list (& $get $shown.result 'appliedtohosts') })
-            Users  = @(Invoke-FreeIPARequest -Method 'idoverrideuser_find' -Arguments $viewName -Options @{ all = $true } -Find -Connection $connection)
+            Hosts = @(if ($shown -and $shown.result) { & $list (& $get $shown.result 'appliedtohosts') })
+            Users = @(Invoke-FreeIPARequest -Method 'idoverrideuser_find' -Arguments $viewName -Options @{ all = $true } -Find -Connection $connection)
             Groups = @(Invoke-FreeIPARequest -Method 'idoverridegroup_find' -Arguments $viewName -Options @{ all = $true } -Find -Connection $connection)
         }
     }
@@ -148,9 +148,9 @@ function Get-FreeIPAEnvironmentReport {
             foreach ($key in @(Invoke-FreeIPARequest -Method 'automountkey_find' -Arguments @($locationName, $mapName) -Find -Connection $connection)) {
                 [PSCustomObject]@{
                     Location = $locationName
-                    Map      = $mapName
-                    Key      = (& $first0 $key.automountkey)
-                    Info     = (& $first0 (& $get $key 'automountinformation'))
+                    Map = $mapName
+                    Key = (& $first0 $key.automountkey)
+                    Info = (& $first0 (& $get $key 'automountinformation'))
                 }
             }
         }
@@ -162,19 +162,19 @@ function Get-FreeIPAEnvironmentReport {
     $userRow = {
         param($entry, $lifecycle)
         [PSCustomObject]@{
-            Login             = (& $first $entry.uid)
-            Name              = (& $first (& $get $entry 'cn'))
-            Lifecycle         = $lifecycle
-            Class             = (& $classOf $entry)
-            Title             = (& $first (& $get $entry 'title'))
-            OrgUnit           = (& $first (& $get $entry 'ou'))
-            Manager           = (& $first (& $get $entry 'manager'))
-            Groups            = ((& $prefixed (& $list (& $get $entry 'memberof_group'))) -join '; ')
-            AuthType          = ((& $list (& $get $entry 'ipauserauthtype')) -join '; ')
-            AuthLink          = ((@(& $list (& $get $entry 'ipatokenradiusconfiglink')) + @(& $list (& $get $entry 'ipaidpconfiglink')) | ForEach-Object { & $linkName $_ }) -join '; ')
-            PasswordExpires   = (& $whenUtc (& $get $entry 'krbpasswordexpiration'))
-            PrincipalExpires  = (& $whenUtc (& $get $entry 'krbprincipalexpiration'))
-            PublicKeys        = @(& $list (& $get $entry 'ipasshpubkey')).Count
+            Login = (& $first $entry.uid)
+            Name = (& $first (& $get $entry 'cn'))
+            Lifecycle = $lifecycle
+            Class = (& $classOf $entry)
+            Title = (& $first (& $get $entry 'title'))
+            OrgUnit = (& $first (& $get $entry 'ou'))
+            Manager = (& $first (& $get $entry 'manager'))
+            Groups = ((& $prefixed (& $list (& $get $entry 'memberof_group'))) -join '; ')
+            AuthType = ((& $list (& $get $entry 'ipauserauthtype')) -join '; ')
+            AuthLink = ((@(& $list (& $get $entry 'ipatokenradiusconfiglink')) + @(& $list (& $get $entry 'ipaidpconfiglink')) | ForEach-Object { & $linkName $_ }) -join '; ')
+            PasswordExpires = (& $whenUtc (& $get $entry 'krbpasswordexpiration'))
+            PrincipalExpires = (& $whenUtc (& $get $entry 'krbprincipalexpiration'))
+            PublicKeys = @(& $list (& $get $entry 'ipasshpubkey')).Count
         }
     }
 
@@ -191,112 +191,112 @@ function Get-FreeIPAEnvironmentReport {
     }
 
     $sections = [ordered]@{
-        Users        = @(
+        Users = @(
             @($active | ForEach-Object { & $userRow $_ $(if ((& $get $_ 'nsaccountlock') -eq $true) { 'Disabled' } else { 'Active' }) }) +
             @($preserved | ForEach-Object { & $userRow $_ 'Preserved' }) +
             @($staged | ForEach-Object { & $userRow $_ 'Staged' }) | Sort-Object Login
         )
-        Groups       = @($groups | ForEach-Object {
+        Groups = @($groups | ForEach-Object {
                 [PSCustomObject]@{
-                    Name         = (& $first $_.cn)
-                    Type         = (& $groupType $_)
-                    Gid          = (& $first (& $get $_ 'gidnumber'))
-                    Description  = (& $withoutMarker (& $first (& $get $_ 'description')))
-                    MemberUsers  = @(& $list (& $get $_ 'member_user')).Count
+                    Name = (& $first $_.cn)
+                    Type = (& $groupType $_)
+                    Gid = (& $first (& $get $_ 'gidnumber'))
+                    Description = (& $withoutMarker (& $first (& $get $_ 'description')))
+                    MemberUsers = @(& $list (& $get $_ 'member_user')).Count
                     MemberGroups = ((& $list (& $get $_ 'member_group')) -join '; ')
-                    MemberOf     = ((& $prefixed (& $list (& $get $_ 'memberof_group'))) -join '; ')
-                    Managers     = ((@(& $list (& $get $_ 'membermanager_user')) + @(& $list (& $get $_ 'membermanager_group'))) -join '; ')
+                    MemberOf = ((& $prefixed (& $list (& $get $_ 'memberof_group'))) -join '; ')
+                    Managers = ((@(& $list (& $get $_ 'membermanager_user')) + @(& $list (& $get $_ 'membermanager_group'))) -join '; ')
                 }
             } | Sort-Object Name)
-        Hostgroups   = @($hostgroups | ForEach-Object {
+        Hostgroups = @($hostgroups | ForEach-Object {
                 [PSCustomObject]@{
-                    Name         = (& $first $_.cn)
-                    Description  = (& $withoutMarker (& $first (& $get $_ 'description')))
-                    MemberHosts  = @(& $list (& $get $_ 'member_host')).Count
+                    Name = (& $first $_.cn)
+                    Description = (& $withoutMarker (& $first (& $get $_ 'description')))
+                    MemberHosts = @(& $list (& $get $_ 'member_host')).Count
                     MemberGroups = ((& $list (& $get $_ 'member_hostgroup')) -join '; ')
-                    MemberOf     = ((& $prefixed (& $list (& $get $_ 'memberof_hostgroup'))) -join '; ')
-                    Managers     = ((@(& $list (& $get $_ 'membermanager_user')) + @(& $list (& $get $_ 'membermanager_group'))) -join '; ')
+                    MemberOf = ((& $prefixed (& $list (& $get $_ 'memberof_hostgroup'))) -join '; ')
+                    Managers = ((@(& $list (& $get $_ 'membermanager_user')) + @(& $list (& $get $_ 'membermanager_group'))) -join '; ')
                 }
             } | Sort-Object Name)
-        Hosts        = @($hosts | ForEach-Object {
+        Hosts = @($hosts | ForEach-Object {
                 $fqdn = (& $first $_.fqdn)
                 [PSCustomObject]@{
-                    Name            = $fqdn
-                    Description     = (& $withoutMarker (& $first (& $get $_ 'description')))
+                    Name = $fqdn
+                    Description = (& $withoutMarker (& $first (& $get $_ 'description')))
                     OperatingSystem = (& $first (& $get $_ 'nsosversion'))
-                    Platform        = (& $first (& $get $_ 'nshardwareplatform'))
-                    Locality        = (& $first (& $get $_ 'l'))
-                    Class           = (& $classOf $_)
-                    Hostgroups      = ((& $prefixed (& $list (& $get $_ 'memberof_hostgroup'))) -join '; ')
-                    ManagedBy       = (@(& $list (& $get $_ 'managedby_host') | Where-Object { $_ -ne $fqdn }) -join '; ')
-                    Enrolled        = ((& $get $_ 'has_keytab') -eq $true)
+                    Platform = (& $first (& $get $_ 'nshardwareplatform'))
+                    Locality = (& $first (& $get $_ 'l'))
+                    Class = (& $classOf $_)
+                    Hostgroups = ((& $prefixed (& $list (& $get $_ 'memberof_hostgroup'))) -join '; ')
+                    ManagedBy = (@(& $list (& $get $_ 'managedby_host') | Where-Object { $_ -ne $fqdn }) -join '; ')
+                    Enrolled = ((& $get $_ 'has_keytab') -eq $true)
                 }
             } | Sort-Object Name)
-        Netgroups         = @($netgroups | ForEach-Object {
+        Netgroups = @($netgroups | ForEach-Object {
                 [PSCustomObject]@{
-                    Name        = (& $first $_.cn)
+                    Name = (& $first $_.cn)
                     Description = (& $withoutMarker (& $first (& $get $_ 'description')))
-                    Users       = (& $clause $_ 'usercategory' @('memberuser_user'))
-                    Groups      = (& $joined $_ 'memberuser_group')
-                    Hosts       = (& $clause $_ 'hostcategory' @('memberhost_host'))
-                    Hostgroups  = (& $joined $_ 'memberhost_hostgroup')
-                    Netgroups   = (& $joined $_ 'member_netgroup')
+                    Users = (& $clause $_ 'usercategory' @('memberuser_user'))
+                    Groups = (& $joined $_ 'memberuser_group')
+                    Hosts = (& $clause $_ 'hostcategory' @('memberhost_host'))
+                    Hostgroups = (& $joined $_ 'memberhost_hostgroup')
+                    Netgroups = (& $joined $_ 'member_netgroup')
                 }
             } | Sort-Object Name)
-        HbacRules         = @($hbacRules | ForEach-Object {
+        HbacRules = @($hbacRules | ForEach-Object {
                 [PSCustomObject]@{
-                    Name          = (& $first $_.cn)
-                    Enabled       = (& $isOn $_)
-                    Users         = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
-                    Hosts         = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
-                    Services      = (& $clause $_ 'servicecategory' @('memberservice_hbacsvc', 'memberservice_hbacsvcgroup'))
-                    Description   = (& $withoutMarker (& $first (& $get $_ 'description')))
+                    Name = (& $first $_.cn)
+                    Enabled = (& $isOn $_)
+                    Users = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
+                    Hosts = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
+                    Services = (& $clause $_ 'servicecategory' @('memberservice_hbacsvc', 'memberservice_hbacsvcgroup'))
+                    Description = (& $withoutMarker (& $first (& $get $_ 'description')))
                 }
             } | Sort-Object Name)
-        SudoRules         = @($sudoRules | ForEach-Object {
+        SudoRules = @($sudoRules | ForEach-Object {
                 [PSCustomObject]@{
-                    Name          = (& $first $_.cn)
-                    Enabled       = (& $isOn $_)
-                    Order         = (& $first (& $get $_ 'sudoorder'))
-                    Users         = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
-                    Hosts         = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
+                    Name = (& $first $_.cn)
+                    Enabled = (& $isOn $_)
+                    Order = (& $first (& $get $_ 'sudoorder'))
+                    Users = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
+                    Hosts = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
                     AllowCommands = (& $clause $_ 'cmdcategory' @('memberallowcmd_sudocmd', 'memberallowcmd_sudocmdgroup'))
-                    DenyCommands  = (& $joined $_ 'memberdenycmd_sudocmd')
-                    RunAsUsers    = (& $clause $_ 'ipasudorunasusercategory' @('ipasudorunas_user', 'ipasudorunasextuser'))
-                    Options       = (& $joined $_ 'ipasudoopt')
+                    DenyCommands = (& $joined $_ 'memberdenycmd_sudocmd')
+                    RunAsUsers = (& $clause $_ 'ipasudorunasusercategory' @('ipasudorunas_user', 'ipasudorunasextuser'))
+                    Options = (& $joined $_ 'ipasudoopt')
                 }
             } | Sort-Object Name)
-        Roles             = @($roles | ForEach-Object {
+        Roles = @($roles | ForEach-Object {
                 [PSCustomObject]@{
-                    Name        = (& $first $_.cn)
+                    Name = (& $first $_.cn)
                     Description = (& $withoutMarker (& $first (& $get $_ 'description')))
-                    Privileges  = (& $joined $_ 'memberof_privilege')
-                    Users       = (& $joined $_ 'member_user')
-                    Groups      = (& $joined $_ 'member_group')
-                    Hosts       = (& $joined $_ 'member_host')
+                    Privileges = (& $joined $_ 'memberof_privilege')
+                    Users = (& $joined $_ 'member_user')
+                    Groups = (& $joined $_ 'member_group')
+                    Hosts = (& $joined $_ 'member_host')
                 }
             } | Sort-Object Name)
-        PasswordPolicies  = @($policies | ForEach-Object {
+        PasswordPolicies = @($policies | ForEach-Object {
                 [PSCustomObject]@{
-                    Group       = (& $first $_.cn)
-                    Priority    = (& $first (& $get $_ 'cospriority'))
-                    MaxLife     = (& $first (& $get $_ 'krbmaxpwdlife'))
-                    MinLength   = (& $first (& $get $_ 'krbpwdminlength'))
-                    MinClasses  = (& $first (& $get $_ 'krbpwdmindiffchars'))
-                    History     = (& $first (& $get $_ 'krbpwdhistorylength'))
-                    MaxFail     = (& $first (& $get $_ 'krbpwdmaxfailure'))
+                    Group = (& $first $_.cn)
+                    Priority = (& $first (& $get $_ 'cospriority'))
+                    MaxLife = (& $first (& $get $_ 'krbmaxpwdlife'))
+                    MinLength = (& $first (& $get $_ 'krbpwdminlength'))
+                    MinClasses = (& $first (& $get $_ 'krbpwdmindiffchars'))
+                    History = (& $first (& $get $_ 'krbpwdhistorylength'))
+                    MaxFail = (& $first (& $get $_ 'krbpwdmaxfailure'))
                     LockoutTime = (& $first (& $get $_ 'krbpwdlockoutduration'))
-                    GraceLimit  = (& $first (& $get $_ 'passwordgracelimit'))
+                    GraceLimit = (& $first (& $get $_ 'passwordgracelimit'))
                 }
             } | Sort-Object Priority)
-        Services          = @($services | ForEach-Object {
+        Services = @($services | ForEach-Object {
                 $principal = (& $first $_.krbcanonicalname)
                 [PSCustomObject]@{
-                    Principal      = $principal
-                    Host           = ((($principal -split '@')[0] -split '/', 2)[-1])
+                    Principal = $principal
+                    Host = ((($principal -split '@')[0] -split '/', 2)[-1])
                     AuthIndicators = (& $joined $_ 'krbprincipalauthind')
-                    ManagedBy      = (@(& $list (& $get $_ 'managedby_host') | Where-Object { $_ -ne ((($principal -split '@')[0] -split '/', 2)[-1]) }) -join '; ')
-                    Enrolled       = ((& $get $_ 'has_keytab') -eq $true)
+                    ManagedBy = (@(& $list (& $get $_ 'managedby_host') | Where-Object { $_ -ne ((($principal -split '@')[0] -split '/', 2)[-1]) }) -join '; ')
+                    Enrolled = ((& $get $_ 'has_keytab') -eq $true)
                 }
             } | Sort-Object Principal)
         ServiceDelegation = @(
@@ -307,17 +307,17 @@ function Get-FreeIPAEnvironmentReport {
                     [PSCustomObject]@{ Kind = 'Target'; Name = (& $first $_.cn); Members = (& $joined $_ 'memberprincipal'); Targets = '' }
                 }) | Sort-Object Kind, Name
         )
-        IdViews           = @($views | ForEach-Object {
+        IdViews = @($views | ForEach-Object {
                 $viewName = (& $first $_.cn)
                 [PSCustomObject]@{
-                    Name           = $viewName
-                    Description    = (& $withoutMarker (& $first (& $get $_ 'description')))
-                    AppliedTo      = (@($viewDetail[$viewName].Hosts) -join '; ')
-                    UserOverrides  = @($viewDetail[$viewName].Users).Count
+                    Name = $viewName
+                    Description = (& $withoutMarker (& $first (& $get $_ 'description')))
+                    AppliedTo = (@($viewDetail[$viewName].Hosts) -join '; ')
+                    UserOverrides = @($viewDetail[$viewName].Users).Count
                     GroupOverrides = @($viewDetail[$viewName].Groups).Count
                 }
             } | Sort-Object Name)
-        IdOverrides       = @(
+        IdOverrides = @(
             @(foreach ($viewName in ($viewDetail.Keys | Sort-Object)) {
                     foreach ($o in $viewDetail[$viewName].Users) {
                         [PSCustomObject]@{ View = $viewName; Kind = 'User'; Anchor = (& $first0 (& $get $o 'ipaoriginaluid')); Login = (& $first0 (& $get $o 'uid')); Uid = (& $first0 (& $get $o 'uidnumber')); Gid = (& $first0 (& $get $o 'gidnumber')); Shell = (& $first0 (& $get $o 'loginshell')); Home = (& $first0 (& $get $o 'homedirectory')) }
@@ -327,105 +327,105 @@ function Get-FreeIPAEnvironmentReport {
                     }
                 })
         )
-        OtpTokens         = @($tokens | ForEach-Object {
+        OtpTokens = @($tokens | ForEach-Object {
                 $notAfter = & $whenUtc (& $get $_ 'ipatokennotafter')
                 [PSCustomObject]@{
-                    Id       = (& $first $_.ipatokenuniqueid)
-                    Owner    = (& $first (& $get $_ 'ipatokenowner'))
-                    Type     = (& $first (& $get $_ 'type'))
-                    Enabled  = -not ((& $get $_ 'ipatokendisabled') -eq $true)
+                    Id = (& $first $_.ipatokenuniqueid)
+                    Owner = (& $first (& $get $_ 'ipatokenowner'))
+                    Type = (& $first (& $get $_ 'type'))
+                    Enabled = -not ((& $get $_ 'ipatokendisabled') -eq $true)
                     NotAfter = $notAfter
-                    Expired  = ($null -ne $notAfter -and $notAfter -lt [DateTime]::UtcNow)
-                    Digits   = (& $first (& $get $_ 'ipatokenotpdigits'))
-                    Vendor   = (& $first (& $get $_ 'ipatokenvendor'))
-                    Model    = (& $first (& $get $_ 'ipatokenmodel'))
+                    Expired = ($null -ne $notAfter -and $notAfter -lt [DateTime]::UtcNow)
+                    Digits = (& $first (& $get $_ 'ipatokenotpdigits'))
+                    Vendor = (& $first (& $get $_ 'ipatokenvendor'))
+                    Model = (& $first (& $get $_ 'ipatokenmodel'))
                 }
             } | Sort-Object Id)
-        AutomemberRules   = @($automemberRules | ForEach-Object {
+        AutomemberRules = @($automemberRules | ForEach-Object {
                 [PSCustomObject]@{
-                    Target      = (& $first $_.cn)
-                    Type        = $_.automembertype
-                    Inclusive   = (& $joined $_ 'automemberinclusiveregex')
-                    Exclusive   = (& $joined $_ 'automemberexclusiveregex')
+                    Target = (& $first $_.cn)
+                    Type = $_.automembertype
+                    Inclusive = (& $joined $_ 'automemberinclusiveregex')
+                    Exclusive = (& $joined $_ 'automemberexclusiveregex')
                     Description = (& $withoutMarker (& $first (& $get $_ 'description')))
                 }
             } | Sort-Object Type, Target)
-        Automount         = @($automountKeys | Sort-Object Location, Map, Key)
-        SelinuxUserMaps   = @($selinuxMaps | ForEach-Object {
+        Automount = @($automountKeys | Sort-Object Location, Map, Key)
+        SelinuxUserMaps = @($selinuxMaps | ForEach-Object {
                 [PSCustomObject]@{
-                    Name        = (& $first $_.cn)
+                    Name = (& $first $_.cn)
                     SelinuxUser = (& $first (& $get $_ 'ipaselinuxuser'))
-                    Enabled     = (& $isOn $_)
-                    HbacRule    = (& $first (& $get $_ 'seealso'))
-                    Users       = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
-                    Hosts       = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
+                    Enabled = (& $isOn $_)
+                    HbacRule = (& $first (& $get $_ 'seealso'))
+                    Users = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
+                    Hosts = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
                 }
             } | Sort-Object Name)
-        CertMapRules      = @($certMapRules | ForEach-Object {
+        CertMapRules = @($certMapRules | ForEach-Object {
                 [PSCustomObject]@{
-                    Name      = (& $first $_.cn)
-                    Enabled   = (& $isOn $_)
-                    Priority  = (& $first (& $get $_ 'ipacertmappriority'))
+                    Name = (& $first $_.cn)
+                    Enabled = (& $isOn $_)
+                    Priority = (& $first (& $get $_ 'ipacertmappriority'))
                     MatchRule = (& $first (& $get $_ 'ipacertmapmatchrule'))
-                    MapRule   = (& $first (& $get $_ 'ipacertmapmaprule'))
+                    MapRule = (& $first (& $get $_ 'ipacertmapmaprule'))
                 }
             } | Sort-Object Name)
-        CaAcls            = @($caAcls | ForEach-Object {
+        CaAcls = @($caAcls | ForEach-Object {
                 [PSCustomObject]@{
-                    Name     = (& $first $_.cn)
-                    Enabled  = (& $isOn $_)
-                    Users    = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
-                    Hosts    = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
+                    Name = (& $first $_.cn)
+                    Enabled = (& $isOn $_)
+                    Users = (& $clause $_ 'usercategory' @('memberuser_user', 'memberuser_group'))
+                    Hosts = (& $clause $_ 'hostcategory' @('memberhost_host', 'memberhost_hostgroup'))
                     Services = (& $clause $_ 'servicecategory' @('memberservice_service'))
                     Profiles = (& $clause $_ 'ipacertprofilecategory' @('ipamembercertprofile_certprofile'))
-                    CAs      = (& $clause $_ 'ipacacategory' @('ipamemberca_ca'))
+                    CAs = (& $clause $_ 'ipacacategory' @('ipamemberca_ca'))
                 }
             } | Sort-Object Name)
-        Certificates      = @($certificates | ForEach-Object {
+        Certificates = @($certificates | ForEach-Object {
                 $notAfter = ConvertFrom-FreeIPACertificateDate -Value (& $get $_ 'valid_not_after')
                 $ownerAttribute = switch ($_.ownerkind) { 'user' { 'owner_user' } 'service' { 'owner_service' } default { 'owner_host' } }
                 [PSCustomObject]@{
-                    Serial   = (& $first $_.serial_number)
-                    Owner    = (& $first (& $get $_ $ownerAttribute))
-                    Kind     = $_.ownerkind
-                    Subject  = (& $first (& $get $_ 'subject'))
-                    Status   = (& $first (& $get $_ 'status'))
-                    Reason   = (& $first (& $get $_ 'revocation_reason'))
+                    Serial = (& $first $_.serial_number)
+                    Owner = (& $first (& $get $_ $ownerAttribute))
+                    Kind = $_.ownerkind
+                    Subject = (& $first (& $get $_ 'subject'))
+                    Status = (& $first (& $get $_ 'status'))
+                    Reason = (& $first (& $get $_ 'revocation_reason'))
                     NotAfter = $notAfter
-                    Expired  = ($null -ne $notAfter -and $notAfter -lt [DateTime]::UtcNow)
+                    Expired = ($null -ne $notAfter -and $notAfter -lt [DateTime]::UtcNow)
                 }
             } | Sort-Object Kind, Owner, Serial)
-        DnsZones          = @($dnsZones | ForEach-Object {
+        DnsZones = @($dnsZones | ForEach-Object {
                 $zoneName = ConvertFrom-FreeIPADnsName -Value $_.idnsname
                 [PSCustomObject]@{
-                    Name          = $zoneName
-                    Kind          = $_.zonekind
-                    Active        = ((& $first (& $get $_ 'idnszoneactive')) -ne $false)
+                    Name = $zoneName
+                    Kind = $_.zonekind
+                    Active = ((& $first (& $get $_ 'idnszoneactive')) -ne $false)
                     DynamicUpdate = ((& $first (& $get $_ 'idnsallowdynupdate')) -eq $true)
-                    Contact       = (ConvertFrom-FreeIPADnsName -Value (& $get $_ 'idnssoarname'))
-                    Records       = @($recordRows | Where-Object { $_.Zone -eq $zoneName }).Count
+                    Contact = (ConvertFrom-FreeIPADnsName -Value (& $get $_ 'idnssoarname'))
+                    Records = @($recordRows | Where-Object { $_.Zone -eq $zoneName }).Count
                 }
             } | Sort-Object Kind)
-        DnsRecords        = @($recordRows | Sort-Object Zone, Name, Type, Data)
+        DnsRecords = @($recordRows | Sort-Object Zone, Name, Type, Data)
         IdentityProviders = @(
             @($radiusProxies | ForEach-Object {
                     $proxyName = & $first $_.cn
                     [PSCustomObject]@{
-                        Name        = $proxyName
-                        Kind        = 'Radius'
-                        Endpoint    = (& $first (& $get $_ 'ipatokenradiusserver'))
-                        ClientId    = ''
-                        Scope       = ''
+                        Name = $proxyName
+                        Kind = 'Radius'
+                        Endpoint = (& $first (& $get $_ 'ipatokenradiusserver'))
+                        ClientId = ''
+                        Scope = ''
                         LinkedUsers = @($active | Where-Object { (& $linkName (& $first (& $get $_ 'ipatokenradiusconfiglink'))) -eq $proxyName }).Count
                     }
                 }) + @($identityProviders | ForEach-Object {
                     $idpName = & $first $_.cn
                     [PSCustomObject]@{
-                        Name        = $idpName
-                        Kind        = 'Idp'
-                        Endpoint    = (& $first (& $get $_ 'ipaidpauthendpoint'))
-                        ClientId    = (& $first (& $get $_ 'ipaidpclientid'))
-                        Scope       = (& $first (& $get $_ 'ipaidpscope'))
+                        Name = $idpName
+                        Kind = 'Idp'
+                        Endpoint = (& $first (& $get $_ 'ipaidpauthendpoint'))
+                        ClientId = (& $first (& $get $_ 'ipaidpclientid'))
+                        Scope = (& $first (& $get $_ 'ipaidpscope'))
                         LinkedUsers = @($active | Where-Object { (& $linkName (& $first (& $get $_ 'ipaidpconfiglink'))) -eq $idpName }).Count
                     }
                 }) | Sort-Object Kind, Name)

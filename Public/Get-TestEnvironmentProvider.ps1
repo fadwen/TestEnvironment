@@ -14,10 +14,10 @@ function Get-TestEnvironmentProvider {
 
         [PSCustomObject]@{
             PSTypeName = 'TestEnvironmentProviderInfo'
-            Name       = $name
-            Active     = ($script:ActiveProvider -eq $name)
-            DataPath   = $provider.DataPath
-            SeedFiles  = @(Get-ChildItem -Path $provider.DataPath -Filter *.csv -ErrorAction SilentlyContinue).Count
+            Name = $name
+            Active = ($script:ActiveProvider -eq $name)
+            DataPath = $provider.DataPath
+            SeedFiles = @(Get-ChildItem -Path $provider.DataPath -Filter *.csv -ErrorAction SilentlyContinue).Count
         }
     }
 }

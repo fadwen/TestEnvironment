@@ -31,12 +31,12 @@
     }
 
     $result = [PSCustomObject]@{
-        TotalRules     = $rows.Count
-        CreatedRules   = 0
-        UpdatedRules   = 0
+        TotalRules = $rows.Count
+        CreatedRules = 0
+        UpdatedRules = 0
         ActivatedRules = 0
-        Rules          = @()
-        Errors         = @()
+        Rules = @()
+        Errors = @()
     }
 
     # The CSV names a target by its ASCII key; Okta knows it by its prefixed display name.
@@ -71,19 +71,19 @@
         if (-not $PSCmdlet.ShouldProcess($ruleFullName, 'Create Okta group rule')) { continue }
 
         $body = @{
-            type       = 'group_rule'
-            name       = $ruleFullName
+            type = 'group_rule'
+            name = $ruleFullName
             conditions = @{
-                people     = @{
-                    users  = @{ exclude = @() }
+                people = @{
+                    users = @{ exclude = @() }
                     groups = @{ exclude = @() }
                 }
                 expression = @{
                     value = $row.Expression
-                    type  = 'urn:okta:expression:1.0'
+                    type = 'urn:okta:expression:1.0'
                 }
             }
-            actions    = @{
+            actions = @{
                 assignUserToGroups = @{ groupIds = @($groupIdByName[$targetOktaName]) }
             }
         }
@@ -118,11 +118,11 @@
             }
 
             $rules.Add([PSCustomObject]@{
-                Id          = $rule.id
-                Name        = $ruleFullName
+                Id = $rule.id
+                Name = $ruleFullName
                 TargetGroup = $targetOktaName
-                Expression  = $row.Expression
-                Active      = $activate
+                Expression = $row.Expression
+                Active = $activate
             })
         } catch {
             $message = "Failed to create rule '$ruleFullName': $($_.Exception.Message)"

@@ -127,16 +127,16 @@ function Connect-AuthentikEnvironment {
     }
 
     $candidate = @{
-        BaseUrl             = $normalisedUrl
+        BaseUrl = $normalisedUrl
         AuthorizationHeader = "Bearer $token"
-        AuthType            = $authType
-        Prefix              = $sharedMarker.Prefix
-        EmailDomain         = $EmailDomain.TrimStart('@')
-        SeedTag             = $sharedMarker.Tag
-        SeedMarker          = '[{0}]' -f $sharedMarker.Tag
-        CredentialPath      = $resolvedCredentialPath
-        Identity            = $identityHint
-        ConnectedAt         = Get-Date
+        AuthType = $authType
+        Prefix = $sharedMarker.Prefix
+        EmailDomain = $EmailDomain.TrimStart('@')
+        SeedTag = $sharedMarker.Tag
+        SeedMarker = '[{0}]' -f $sharedMarker.Tag
+        CredentialPath = $resolvedCredentialPath
+        Identity = $identityHint
+        ConnectedAt = Get-Date
     }
 
     # Proven before it is stored. The current-user endpoint needs nothing but a valid token
@@ -157,15 +157,15 @@ function Connect-AuthentikEnvironment {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            PSTypeName     = 'AuthentikConnection'
-            BaseUrl        = $candidate.BaseUrl
-            AuthType       = $candidate.AuthType
-            Identity       = $candidate.Identity
-            Prefix         = $candidate.Prefix
-            EmailDomain    = $candidate.EmailDomain
-            SeedTag        = $candidate.SeedTag
+            PSTypeName = 'AuthentikConnection'
+            BaseUrl = $candidate.BaseUrl
+            AuthType = $candidate.AuthType
+            Identity = $candidate.Identity
+            Prefix = $candidate.Prefix
+            EmailDomain = $candidate.EmailDomain
+            SeedTag = $candidate.SeedTag
             CredentialPath = $candidate.CredentialPath
-            ConnectedAt    = $candidate.ConnectedAt
+            ConnectedAt = $candidate.ConnectedAt
         }
     }
 }

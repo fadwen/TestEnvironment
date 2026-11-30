@@ -214,9 +214,9 @@
         $requiredSlots = if ('Users' -in $Skip) { 0 } else { $UserCount }
 
         $prerequisiteArgs = @{
-            CheckDataFiles    = $true
+            CheckDataFiles = $true
             RequiredUserSlots = $requiredSlots
-            ActiveUserLimit   = $ActiveUserLimit
+            ActiveUserLimit = $ActiveUserLimit
         }
         if (-not (Test-OktaPrerequisite @prerequisiteArgs)) {
             throw 'Prerequisites not met for Okta test environment creation'
@@ -228,29 +228,29 @@
 
         $results = [PSCustomObject]@{
             CorrelationId = $correlationId
-            OrgUrl        = $connection.OrgUrl
-            Prefix        = $connection.Prefix
-            StartTime     = Get-Date
-            EndTime       = $null
-            Duration      = $null
-            Operations    = [ordered]@{
-                UserTypes      = @{ Attempted = $false; Success = $false; Results = $null }
-                Schema         = @{ Attempted = $false; Success = $false; Results = $null }
-                Users      = @{ Attempted = $false; Success = $false; Results = $null }
-                Groups     = @{ Attempted = $false; Success = $false; Results = $null }
+            OrgUrl = $connection.OrgUrl
+            Prefix = $connection.Prefix
+            StartTime = Get-Date
+            EndTime = $null
+            Duration = $null
+            Operations = [ordered]@{
+                UserTypes = @{ Attempted = $false; Success = $false; Results = $null }
+                Schema = @{ Attempted = $false; Success = $false; Results = $null }
+                Users = @{ Attempted = $false; Success = $false; Results = $null }
+                Groups = @{ Attempted = $false; Success = $false; Results = $null }
                 GroupRules = @{ Attempted = $false; Success = $false; Results = $null }
-                Apps           = @{ Attempted = $false; Success = $false; Results = $null }
-                LinkedObjects  = @{ Attempted = $false; Success = $false; Results = $null }
-                NetworkZones   = @{ Attempted = $false; Success = $false; Results = $null }
-                Policies       = @{ Attempted = $false; Success = $false; Results = $null }
+                Apps = @{ Attempted = $false; Success = $false; Results = $null }
+                LinkedObjects = @{ Attempted = $false; Success = $false; Results = $null }
+                NetworkZones = @{ Attempted = $false; Success = $false; Results = $null }
+                Policies = @{ Attempted = $false; Success = $false; Results = $null }
                 TrustedOrigins = @{ Attempted = $false; Success = $false; Results = $null }
-                EventHooks     = @{ Attempted = $false; Success = $false; Results = $null }
+                EventHooks = @{ Attempted = $false; Success = $false; Results = $null }
                 ServiceApp = @{ Attempted = $false; Success = $false; Results = $null }
             }
-            Summary       = [ordered]@{
-                TotalOperations      = 0
+            Summary = [ordered]@{
+                TotalOperations = 0
                 SuccessfulOperations = 0
-                FailedOperations     = 0
+                FailedOperations = 0
             }
         }
 
@@ -259,51 +259,51 @@
         # the part of this function that actually matters.
         $steps = @(
             @{
-                Key   = 'UserTypes'
+                Key = 'UserTypes'
                 Title = 'Step 1: Creating the second user type'
-                Run   = { New-OktaUserType -PassThru -Confirm:$false }
+                Run = { New-OktaUserType -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedTypes) created" }
             }
             @{
-                Key   = 'Schema'
+                Key = 'Schema'
                 Title = 'Step 2: Adding custom profile attributes'
-                Run   = {
+                Run = {
                     New-OktaProfileAttribute -PassThru -Confirm:$false
                 }
                 Report = { param($r) "Applied $(@($r.Applied).Count) attributes" }
             }
             @{
-                Key   = 'Users'
+                Key = 'Users'
                 Title = "Step 3: Creating $UserCount users"
-                Run   = {
+                Run = {
                     $userArgs = @{ UserCount = $UserCount; PassThru = $true; Confirm = $false }
-                    if ($AccountPassword)     { $userArgs.AccountPassword = $AccountPassword }
+                    if ($AccountPassword) { $userArgs.AccountPassword = $AccountPassword }
                     if ($SkipLifecycleStates) { $userArgs.SkipLifecycleStates = $true }
-                    if ($Tier)                { $userArgs.Tier = $Tier }
+                    if ($Tier) { $userArgs.Tier = $Tier }
                     New-OktaUser @userArgs
                 }
                 Report = { param($r) "$($r.CreatedUsers) created, $($r.UpdatedUsers) updated" }
             }
             @{
-                Key   = 'Groups'
+                Key = 'Groups'
                 Title = 'Step 4: Creating groups and memberships'
-                Run   = {
+                Run = {
                     New-OktaGroup -PassThru -Confirm:$false
                 }
                 Report = { param($r) "$($r.CreatedGroups) created, $($r.MembersAdded) memberships" }
             }
             @{
-                Key   = 'GroupRules'
+                Key = 'GroupRules'
                 Title = 'Step 5: Creating group rules'
-                Run   = {
+                Run = {
                     New-OktaGroupRule -PassThru -Confirm:$false
                 }
                 Report = { param($r) "$($r.CreatedRules) created, $($r.ActivatedRules) activated" }
             }
             @{
-                Key   = 'Apps'
+                Key = 'Apps'
                 Title = 'Step 6: Creating app integrations and assignments'
-                Run   = {
+                Run = {
                     New-OktaApp -PassThru -Confirm:$false
                 }
                 Report = { param($r)
@@ -312,48 +312,48 @@
                 }
             }
             @{
-                Key   = 'LinkedObjects'
+                Key = 'LinkedObjects'
                 Title = 'Step 7: Creating linked objects'
-                Run   = { New-OktaLinkedObject -PassThru -Confirm:$false }
+                Run = { New-OktaLinkedObject -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.LinksCreated) links" }
             }
             @{
-                Key   = 'NetworkZones'
+                Key = 'NetworkZones'
                 Title = 'Step 8: Creating network zones'
-                Run   = { New-OktaNetworkZone -PassThru -Confirm:$false }
+                Run = { New-OktaNetworkZone -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedZones) created" }
             }
             @{
-                Key   = 'Policies'
+                Key = 'Policies'
                 Title = 'Step 9: Creating policies and rules'
-                Run   = { New-OktaPolicy -PassThru -Confirm:$false }
+                Run = { New-OktaPolicy -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedPolicies) policies, $($r.RulesCreated) rules" }
             }
             @{
-                Key   = 'TrustedOrigins'
+                Key = 'TrustedOrigins'
                 Title = 'Step 10: Creating trusted origins'
-                Run   = { New-OktaTrustedOrigin -PassThru -Confirm:$false }
+                Run = { New-OktaTrustedOrigin -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedOrigins) created" }
             }
             @{
-                Key   = 'EventHooks'
+                Key = 'EventHooks'
                 Title = 'Step 11: Creating event hooks'
-                Run   = { New-OktaEventHook -PassThru -Confirm:$false }
+                Run = { New-OktaEventHook -PassThru -Confirm:$false }
                 Report = { param($r) "$($r.CreatedHooks) created" }
             }
             @{
-                Key   = 'ServiceApp'
+                Key = 'ServiceApp'
                 Title = 'Step 12: Registering the service app'
-                Run   = {
+                Run = {
                     $appArgs = @{ PassThru = $true; Confirm = $false }
                     if ($ServiceAppLabel) { $appArgs.Label = $ServiceAppLabel }
                     if ($ServiceAppScope) { $appArgs.Scope = $ServiceAppScope }
-                    if ($CredentialPath)  { $appArgs.CredentialPath = $CredentialPath }
-                    if ($Force)           { $appArgs.Force = $true }
-                    if ($RevokeApiToken)  { $appArgs.RevokeApiToken = $RevokeApiToken }
+                    if ($CredentialPath) { $appArgs.CredentialPath = $CredentialPath }
+                    if ($Force) { $appArgs.Force = $true }
+                    if ($RevokeApiToken) { $appArgs.RevokeApiToken = $RevokeApiToken }
                     if ($UseSecretStore) {
                         $appArgs.UseSecretStore = $true
-                        $appArgs.VaultName      = $VaultName
+                        $appArgs.VaultName = $VaultName
                         if ($VaultPassword) { $appArgs.VaultPassword = $VaultPassword }
                     }
                     New-OktaServiceApp @appArgs

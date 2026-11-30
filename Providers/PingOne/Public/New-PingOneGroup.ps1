@@ -54,7 +54,7 @@ function New-PingOneGroup {
         if (-not $PSCmdlet.ShouldProcess($name, 'Create PingOne group')) { continue }
 
         $body = @{
-            name        = $name
+            name = $name
             description = '{0} {1}' -f $row.Description, $marker.Tag
         }
 
@@ -131,12 +131,12 @@ function New-PingOneGroup {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalGroups     = @($rows).Count
-            CreatedGroups   = $created.Count
-            ReusedGroups    = $reused.Count
+            TotalGroups = @($rows).Count
+            CreatedGroups = $created.Count
+            ReusedGroups = $reused.Count
             NestingsApplied = $nestingsApplied
-            Groups          = (@($created) + @($reused))
-            Errors          = $errors.ToArray()
+            Groups = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

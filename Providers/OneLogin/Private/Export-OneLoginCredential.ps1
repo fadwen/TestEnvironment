@@ -88,9 +88,9 @@ function Export-OneLoginCredential {
 
     $record = [ordered]@{
         schemaVersion = 1
-        subdomain     = $Subdomain
-        clientId      = $ClientId
-        createdUtc    = [DateTime]::UtcNow.ToString('o')
+        subdomain = $Subdomain
+        clientId = $ClientId
+        createdUtc = [DateTime]::UtcNow.ToString('o')
     }
 
     Export-TestCredentialRecord -Path $Path -Record $record -Secret $ClientSecret -SecretField 'clientSecretProtected' `

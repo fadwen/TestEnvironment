@@ -58,9 +58,9 @@ function New-OneLoginMfaFactor {
         if (-not $PSCmdlet.ShouldProcess("$login : $($row.Mfa)", 'Enrol a verified OneLogin MFA factor')) { continue }
         try {
             $null = Invoke-OneLoginRequest -Method POST -Path "mfa/users/$($user.id)/registrations" -Connection $connection -Body @{
-                factor_id    = $factor.factor_id
+                factor_id = $factor.factor_id
                 display_name = Resolve-OneLoginSeedName -Key $row.Mfa -Kind DisplayName -Connection $connection
-                verified     = $true
+                verified = $true
             }
             $enrolled.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Factor = $row.Mfa })
         } catch { $errors.Add("Could not enrol $($row.Mfa) for ${login}: $($_.Exception.Message)") }
@@ -72,12 +72,12 @@ function New-OneLoginMfaFactor {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalFactors    = @($rows).Count
+            TotalFactors = @($rows).Count
             EnrolledFactors = $enrolled.Count
             ExistingFactors = $existing.Count
-            Skipped         = $skipped.ToArray()
-            Factors         = (@($enrolled) + @($existing))
-            Errors          = $errors.ToArray()
+            Skipped = $skipped.ToArray()
+            Factors = (@($enrolled) + @($existing))
+            Errors = $errors.ToArray()
         }
     }
 }

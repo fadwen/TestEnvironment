@@ -158,24 +158,24 @@
     $sharedMarker = Get-TestSeedMarker -Prefix $separatorPrefix
 
     $candidate = @{
-        OrgUrl              = $normalisedOrg
+        OrgUrl = $normalisedOrg
         AuthorizationHeader = $authorizationHeader
-        AuthType            = $authType
+        AuthType = $authType
         # Held bare, without the trailing separator: this provider supplies its own hyphen when
         # it joins prefix to name, so keeping the separator here would double it.
-        Prefix              = $barePrefix
-        EmailDomain         = $EmailDomain.TrimStart('@')
-        ActiveUserLimit     = $ActiveUserLimit
+        Prefix = $barePrefix
+        EmailDomain = $EmailDomain.TrimStart('@')
+        ActiveUserLimit = $ActiveUserLimit
 
         # The bracketed tag Core defines, rather than this provider's old '[seed:OKTALAB]'.
         # Entra puts the same bracketed tag inside its description sentence, so one pattern now
         # finds a seeded object's metadata in either directory.
-        SeedMarker          = '[{0}]' -f $sharedMarker.Tag
-        SeedTag             = $sharedMarker.Tag
-        CredentialPath      = $resolvedCredentialPath
-        Scopes              = $scopes
-        TokenExpiresUtc     = $tokenExpiry
-        ConnectedAt         = Get-Date
+        SeedMarker = '[{0}]' -f $sharedMarker.Tag
+        SeedTag = $sharedMarker.Tag
+        CredentialPath = $resolvedCredentialPath
+        Scopes = $scopes
+        TokenExpiresUtc = $tokenExpiry
+        ConnectedAt = Get-Date
     }
 
     # Cheapest call that proves both the host and the credential. limit=1 keeps it to a single
@@ -196,20 +196,20 @@
         # The Authorization header is deliberately absent from what is returned. It is a live
         # credential and this object ends up in transcripts and PassThru result bundles.
         return [PSCustomObject]@{
-            OrgUrl          = $candidate.OrgUrl
-            AuthType        = $candidate.AuthType
-            Prefix          = $candidate.Prefix
+            OrgUrl = $candidate.OrgUrl
+            AuthType = $candidate.AuthType
+            Prefix = $candidate.Prefix
 
             # Surfaced because it is what a person checks when asking "is this object mine" -
             # it is written into every seeded user's labSeedTag and appended to every seeded
             # description, and it was invisible from the outside until now.
-            SeedTag         = $candidate.SeedTag
-            SeedMarker      = $candidate.SeedMarker
-            EmailDomain     = $candidate.EmailDomain
+            SeedTag = $candidate.SeedTag
+            SeedMarker = $candidate.SeedMarker
+            EmailDomain = $candidate.EmailDomain
             ActiveUserLimit = $candidate.ActiveUserLimit
-            Scopes          = $candidate.Scopes
+            Scopes = $candidate.Scopes
             TokenExpiresUtc = $candidate.TokenExpiresUtc
-            ConnectedAt     = $candidate.ConnectedAt
+            ConnectedAt = $candidate.ConnectedAt
         }
     }
 }

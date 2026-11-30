@@ -23,13 +23,13 @@ function New-FreeIPADnsZone {
     $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
 
     $result = [PSCustomObject]@{
-        DnsEnabled     = $true
-        ZonesCreated   = 0
-        ZonesExisting  = 0
+        DnsEnabled = $true
+        ZonesCreated = 0
+        ZonesExisting = 0
         RecordsCreated = 0
         RecordsUpdated = 0
-        Zones          = @()
-        Errors         = @()
+        Zones = @()
+        Errors = @()
     }
 
     $enabled = Invoke-FreeIPARequest -Method 'dns_is_enabled' -Connection $connection

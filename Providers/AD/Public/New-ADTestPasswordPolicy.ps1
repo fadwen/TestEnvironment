@@ -28,12 +28,12 @@ function New-ADTestPasswordPolicy {
     }
 
     $result = [PSCustomObject]@{
-        TotalPolicies   = $rows.Count
+        TotalPolicies = $rows.Count
         CreatedPolicies = 0
         UpdatedPolicies = 0
         SubjectsApplied = 0
-        Policies        = @()
-        Errors          = @()
+        Policies = @()
+        Errors = @()
     }
 
     # A day count of zero means "never" for both an age and a lockout, and that is the value
@@ -48,16 +48,16 @@ function New-ADTestPasswordPolicy {
 
         try {
             $settings = @{
-                Precedence                  = [int]$row.Precedence
-                MinPasswordLength           = [int]$row.MinPasswordLength
-                MaxPasswordAge              = & $days $row.MaxPasswordAgeDays
-                MinPasswordAge              = & $days $row.MinPasswordAgeDays
-                PasswordHistoryCount        = [int]$row.HistoryCount
-                ComplexityEnabled           = ($row.ComplexityEnabled -eq 'TRUE')
+                Precedence = [int]$row.Precedence
+                MinPasswordLength = [int]$row.MinPasswordLength
+                MaxPasswordAge = & $days $row.MaxPasswordAgeDays
+                MinPasswordAge = & $days $row.MinPasswordAgeDays
+                PasswordHistoryCount = [int]$row.HistoryCount
+                ComplexityEnabled = ($row.ComplexityEnabled -eq 'TRUE')
                 ReversibleEncryptionEnabled = ($row.ReversibleEncryption -eq 'TRUE')
-                LockoutThreshold            = [int]$row.LockoutThreshold
-                LockoutObservationWindow    = & $minutes $row.LockoutWindowMinutes
-                LockoutDuration             = & $minutes $row.LockoutDurationMinutes
+                LockoutThreshold = [int]$row.LockoutThreshold
+                LockoutObservationWindow = & $minutes $row.LockoutWindowMinutes
+                LockoutDuration = & $minutes $row.LockoutDurationMinutes
             }
 
             $existing = Get-ADFineGrainedPasswordPolicy -Filter "Name -eq '$($name.Replace("'", "''"))'" -ErrorAction SilentlyContinue
@@ -92,10 +92,10 @@ function New-ADTestPasswordPolicy {
             }
 
             $result.Policies += [PSCustomObject]@{
-                Key        = $row.Name
-                Name       = $name
+                Key = $row.Name
+                Name = $name
                 Precedence = [int]$row.Precedence
-                AppliesTo  = $groupName
+                AppliesTo = $groupName
             }
         } catch {
             $message = "Failed to create password policy '$name': $($_.Exception.Message)"

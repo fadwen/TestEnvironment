@@ -73,9 +73,9 @@
 
     # The Graph type name behind each class, needed for the typed member query.
     $graphType = @{
-        Users        = 'user'
-        Groups       = 'group'
-        Devices      = 'device'
+        Users = 'user'
+        Groups = 'group'
+        Devices = 'device'
         Applications = 'application'
     }
 
@@ -124,13 +124,13 @@
         Write-Verbose "$type : $($seeded.Count) seeded, $($contained.Count) already contained, $($missing.Count) missing, $added placed"
 
         $results.Add([PSCustomObject]@{
-                PSTypeName        = 'EntraContainmentResult'
-                ObjectType        = $type
+                PSTypeName = 'EntraContainmentResult'
+                ObjectType = $type
                 AdministrativeUnit = $unitName
-                Seeded            = $seeded.Count
-                AlreadyContained  = $contained.Count
-                Missing           = $missing.Count
-                Placed            = $added
+                Seeded = $seeded.Count
+                AlreadyContained = $contained.Count
+                Missing = $missing.Count
+                Placed = $added
             })
     }
 

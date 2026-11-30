@@ -120,12 +120,12 @@ function Import-TestCredentialRecord {
     }
 
     return [PSCustomObject]@{
-        Record     = $record
-        Secret     = $secret
+        Record = $record
+        Secret = $secret
         Protection = $protection
-        VaultName  = $(if ($record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
+        VaultName = $(if ($record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
         SecretName = $(if ($record.PSObject.Properties['secretName']) { $record.secretName } else { $null })
         CreatedUtc = $(if ($record.PSObject.Properties['createdUtc']) { $record.createdUtc } else { $null })
-        Path       = $Path
+        Path = $Path
     }
 }

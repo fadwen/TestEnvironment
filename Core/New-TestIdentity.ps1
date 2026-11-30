@@ -70,13 +70,13 @@ function New-TestIdentity {
     if ($null -ne $Enabled) { $enabledValue = [bool]$Enabled }
 
     return [PSCustomObject]@{
-        PSTypeName  = 'TestIdentity'
-        Provider    = $Provider
-        Key         = $Key.ToLowerInvariant()
-        Login       = $Login
+        PSTypeName = 'TestIdentity'
+        Provider = $Provider
+        Key = $Key.ToLowerInvariant()
+        Login = $Login
         DisplayName = $(if ($DisplayName) { $DisplayName } else { $null })
-        GivenName   = $(if ($GivenName) { $GivenName } else { $null })
-        Surname     = $(if ($Surname) { $Surname } else { $null })
-        Enabled     = $enabledValue
+        GivenName = $(if ($GivenName) { $GivenName } else { $null })
+        Surname = $(if ($Surname) { $Surname } else { $null })
+        Enabled = $enabledValue
     }
 }

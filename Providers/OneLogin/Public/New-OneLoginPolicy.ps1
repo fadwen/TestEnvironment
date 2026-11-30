@@ -52,11 +52,11 @@ function New-OneLoginPolicy {
     # The settings the data can carry, by column and by OneLogin field. Nothing else about a policy
     # is written; in particular is_default is never sent.
     $settingField = [ordered]@{
-        MinimumPasswordLength       = 'minimum_password_length'
-        PasswordExpirationDays      = 'password_expiration_days'
-        PasswordsRemembered         = 'passwords_remembered'
+        MinimumPasswordLength = 'minimum_password_length'
+        PasswordExpirationDays = 'password_expiration_days'
+        PasswordsRemembered = 'passwords_remembered'
         MaximumInvalidLoginAttempts = 'maximum_invalid_login_attempts'
-        LockEffectiveMinutes        = 'lock_effective_minutes'
+        LockEffectiveMinutes = 'lock_effective_minutes'
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
@@ -131,14 +131,14 @@ function New-OneLoginPolicy {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalPolicies    = @($rows).Count
-            CreatedPolicies  = $created.Count
-            ReusedPolicies   = $reused.Count
-            SkippedPolicies  = $skipped.ToArray()
-            SettingsUpdated  = $settingsUpdated
-            GroupsAttached   = $attached
-            Policies         = (@($created) + @($reused))
-            Errors           = $errors.ToArray()
+            TotalPolicies = @($rows).Count
+            CreatedPolicies = $created.Count
+            ReusedPolicies = $reused.Count
+            SkippedPolicies = $skipped.ToArray()
+            SettingsUpdated = $settingsUpdated
+            GroupsAttached = $attached
+            Policies = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

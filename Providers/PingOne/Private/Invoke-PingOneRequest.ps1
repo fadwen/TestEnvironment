@@ -140,8 +140,8 @@
         # out as UTF-8 bytes and the response comes back decoded from its raw bytes, which is
         # what Windows PowerShell 5.1 got wrong here when this function did it itself.
         $arguments = @{
-            Method  = $Method
-            Uri     = $uri
+            Method = $Method
+            Uri = $uri
             Headers = @{
                 Authorization = 'Bearer {0}' -f (Get-PingOneAccessToken -Connection $Connection -AsPlainText)
             }
@@ -162,7 +162,9 @@
             $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
             $message = 'PingOne {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
             throw (New-Object System.Exception($message, $_.Exception))
-        }            $content = $response.Content
+        }
+
+        $content = $response.Content
 
         $page = $null
         if (-not [string]::IsNullOrWhiteSpace($content)) { $page = $content | ConvertFrom-Json }

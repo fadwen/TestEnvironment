@@ -54,8 +54,8 @@
         if ($PassThru) {
             return [PSCustomObject]@{
                 PSTypeName = 'EntraDisconnectResult'
-                Cleared    = $false
-                TenantId   = $null
+                Cleared = $false
+                TenantId = $null
                 TenantName = $null
             }
         }
@@ -73,8 +73,8 @@
         if ($PassThru) {
             return [PSCustomObject]@{
                 PSTypeName = 'EntraDisconnectResult'
-                Cleared    = $true
-                TenantId   = $tenantId
+                Cleared = $true
+                TenantId = $tenantId
                 TenantName = $tenantName
             }
         }
@@ -84,8 +84,8 @@
     if ($PassThru) {
         return [PSCustomObject]@{
             PSTypeName = 'EntraDisconnectResult'
-            Cleared    = $false
-            TenantId   = $tenantId
+            Cleared = $false
+            TenantId = $tenantId
             TenantName = $tenantName
         }
     }

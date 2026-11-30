@@ -25,11 +25,11 @@
     }
 
     $result = [PSCustomObject]@{
-        TotalOrigins    = $rows.Count
-        CreatedOrigins  = 0
+        TotalOrigins = $rows.Count
+        CreatedOrigins = 0
         ExistingOrigins = 0
-        Origins         = @()
-        Errors          = @()
+        Origins = @()
+        Errors = @()
     }
 
     $existingOrigins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' `
@@ -56,7 +56,7 @@
                 )
 
                 $origin = Invoke-OktaRequest -Method POST -Path '/api/v1/trustedOrigins' -Body @{
-                    name   = $name
+                    name = $name
                     origin = $row.Origin
                     scopes = $scopes
                 }
@@ -65,9 +65,9 @@
             }
 
             $origins.Add([PSCustomObject]@{
-                Id     = $origin.id
-                Key    = $row.Name
-                Name   = $name
+                Id = $origin.id
+                Key = $row.Name
+                Name = $name
                 Origin = $row.Origin
                 Scopes = @($row.Scopes -split ';' | Where-Object { $_ })
             })

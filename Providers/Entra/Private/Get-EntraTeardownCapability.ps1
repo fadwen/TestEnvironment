@@ -129,47 +129,47 @@ function Get-EntraTeardownCapability {
     $requirements = [ordered]@{
         ConditionalAccessPolicies = @{
             Permissions = @('Policy.ReadWrite.ConditionalAccess')
-            Roles       = @($globalAdministrator, $securityAdministrator, $conditionalAccessAdministrator)
+            Roles = @($globalAdministrator, $securityAdministrator, $conditionalAccessAdministrator)
         }
-        AuthenticationStrengths   = @{
+        AuthenticationStrengths = @{
             Permissions = @('Policy.ReadWrite.ConditionalAccess', 'Policy.ReadWrite.AuthenticationMethod')
-            Roles       = @($globalAdministrator, $securityAdministrator, $conditionalAccessAdministrator, $authenticationPolicyAdministrator)
+            Roles = @($globalAdministrator, $securityAdministrator, $conditionalAccessAdministrator, $authenticationPolicyAdministrator)
         }
-        RoleEligibilities         = @{
+        RoleEligibilities = @{
             Permissions = @('RoleManagement.ReadWrite.Directory', 'RoleEligibilitySchedule.ReadWrite.Directory')
-            Roles       = @($globalAdministrator, $privilegedRoleAdministrator)
+            Roles = @($globalAdministrator, $privilegedRoleAdministrator)
         }
-        DirectoryRoles            = @{
+        DirectoryRoles = @{
             Permissions = @('RoleManagement.ReadWrite.Directory')
-            Roles       = @($globalAdministrator, $privilegedRoleAdministrator)
+            Roles = @($globalAdministrator, $privilegedRoleAdministrator)
         }
-        NamedLocations            = @{
+        NamedLocations = @{
             Permissions = @('Policy.ReadWrite.ConditionalAccess')
-            Roles       = @($globalAdministrator, $securityAdministrator, $conditionalAccessAdministrator)
+            Roles = @($globalAdministrator, $securityAdministrator, $conditionalAccessAdministrator)
         }
-        Licenses                  = @{
+        Licenses = @{
             Permissions = @('Group.ReadWrite.All', 'Directory.ReadWrite.All')
-            Roles       = @($globalAdministrator, $groupsAdministrator, $userAdministrator, $licenseAdministrator)
+            Roles = @($globalAdministrator, $groupsAdministrator, $userAdministrator, $licenseAdministrator)
         }
-        Applications              = @{
+        Applications = @{
             Permissions = @('Application.ReadWrite.All', 'Directory.ReadWrite.All')
-            Roles       = @($globalAdministrator, $applicationAdministrator, $cloudApplicationAdministrator)
+            Roles = @($globalAdministrator, $applicationAdministrator, $cloudApplicationAdministrator)
         }
-        Devices                   = @{
+        Devices = @{
             Permissions = @('Device.ReadWrite.All', 'Directory.ReadWrite.All', 'Directory.AccessAsUser.All')
-            Roles       = @($globalAdministrator, $cloudDeviceAdministrator, $intuneAdministrator)
+            Roles = @($globalAdministrator, $cloudDeviceAdministrator, $intuneAdministrator)
         }
-        Groups                    = @{
+        Groups = @{
             Permissions = @('Group.ReadWrite.All', 'Directory.ReadWrite.All')
-            Roles       = @($globalAdministrator, $groupsAdministrator, $userAdministrator)
+            Roles = @($globalAdministrator, $groupsAdministrator, $userAdministrator)
         }
-        Users                     = @{
+        Users = @{
             Permissions = @('User.ReadWrite.All', 'User.DeleteRestore.All', 'Directory.ReadWrite.All')
-            Roles       = @($globalAdministrator, $userAdministrator)
+            Roles = @($globalAdministrator, $userAdministrator)
         }
-        AdministrativeUnits       = @{
+        AdministrativeUnits = @{
             Permissions = @('AdministrativeUnit.ReadWrite.All', 'Directory.ReadWrite.All')
-            Roles       = @($globalAdministrator, $privilegedRoleAdministrator)
+            Roles = @($globalAdministrator, $privilegedRoleAdministrator)
         }
     }
 
@@ -202,13 +202,13 @@ function Get-EntraTeardownCapability {
     }
 
     return [PSCustomObject]@{
-        PSTypeName            = 'EntraTeardownCapability'
-        Known                 = $known
-        IdentityKind          = $identityKind
-        IdentityObjectId      = $identityObjectId
-        Permissions           = @($permissions | Sort-Object)
-        DirectoryRoles        = $directoryRoles
-        Layers                = $layers
+        PSTypeName = 'EntraTeardownCapability'
+        Known = $known
+        IdentityKind = $identityKind
+        IdentityObjectId = $identityObjectId
+        Permissions = @($permissions | Sort-Object)
+        DirectoryRoles = $directoryRoles
+        Layers = $layers
         ApplicationsOwnedOnly = $ownedOnly
     }
 }

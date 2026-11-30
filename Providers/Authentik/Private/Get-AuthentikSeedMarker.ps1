@@ -50,13 +50,13 @@ function Get-AuthentikSeedMarker {
     $slugPrefix = ($shared.Prefix.ToLowerInvariant() -replace '[^a-z0-9-]', '-').TrimEnd('-')
 
     return [PSCustomObject]@{
-        PSTypeName  = 'AuthentikSeedMarker'
-        Prefix      = $shared.Prefix
-        SlugPrefix  = $slugPrefix
-        UserPath    = $slugPrefix
-        Tag         = $shared.Tag
-        Marker      = '[{0}]' -f $shared.Tag
-        Attribute   = 'labSeedTag'
+        PSTypeName = 'AuthentikSeedMarker'
+        Prefix = $shared.Prefix
+        SlugPrefix = $slugPrefix
+        UserPath = $slugPrefix
+        Tag = $shared.Tag
+        Marker = '[{0}]' -f $shared.Tag
+        Attribute = 'labSeedTag'
         Description = $shared.Description
     }
 }

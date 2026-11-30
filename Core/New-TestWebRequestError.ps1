@@ -97,10 +97,10 @@ function New-TestWebRequestError {
 
     $exception = if ($InnerException) { New-Object System.Exception($message, $InnerException) } else { New-Object System.Exception($message) }
     $response = [PSCustomObject]@{
-        PSTypeName        = 'TestWebResponse'
-        StatusCode        = $StatusCode
+        PSTypeName = 'TestWebResponse'
+        StatusCode = $StatusCode
         StatusDescription = $StatusDescription
-        Headers           = if ($Headers) { $Headers } else { @{} }
+        Headers = if ($Headers) { $Headers } else { @{} }
     }
     # An added property survives the exception being handed around as a .NET object: PowerShell
     # keeps instance members it added in a table keyed by the object, so $_.Exception.Response

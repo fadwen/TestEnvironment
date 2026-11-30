@@ -115,10 +115,10 @@ function Get-OneLoginErrorDetail {
     $summary = if ($code) { '{0}: {1}' -f $code, $message } else { $message }
 
     return [PSCustomObject]@{
-        Status            = $status
-        Code              = $code
-        Message           = $message
+        Status = $status
+        Code = $code
+        Message = $message
         RetryAfterSeconds = $retryAfter
-        Summary           = $summary
+        Summary = $summary
     }
 }

@@ -28,12 +28,12 @@
     }
 
     $result = [PSCustomObject]@{
-        TotalPolicies    = $rows.Count
-        CreatedPolicies  = 0
+        TotalPolicies = $rows.Count
+        CreatedPolicies = 0
         ExistingPolicies = 0
-        RulesCreated     = 0
-        Policies         = @()
-        Errors           = @()
+        RulesCreated = 0
+        Policies = @()
+        Errors = @()
     }
 
     $oktaNameByKey = @{}
@@ -97,11 +97,11 @@
                 Write-Verbose "Reusing policy $name"
             } else {
                 $body = [ordered]@{
-                    type        = $row.Type
-                    name        = $name
+                    type = $row.Type
+                    name = $name
                     description = '{0} {1}' -f $row.Description, $connection.SeedMarker
-                    status      = 'ACTIVE'
-                    conditions  = @{ people = @{ groups = @{ include = $groupIds } } }
+                    status = 'ACTIVE'
+                    conditions = @{ people = @{ groups = @{ include = $groupIds } } }
                 }
 
                 if ($row.Type -eq 'PASSWORD') {
@@ -152,13 +152,13 @@
 
                     $null = Invoke-OktaRequest -Method POST `
                         -Path "/api/v1/policies/$($policy.id)/rules" -Body @{
-                            type       = 'SIGN_ON'
-                            name       = $ruleName
+                            type = 'SIGN_ON'
+                            name = $ruleName
                             conditions = @{ network = $network; authContext = @{ authType = 'ANY' } }
-                            actions    = @{ signon = @{
-                                access        = $row.RuleAccess
+                            actions = @{ signon = @{
+                                access = $row.RuleAccess
                                 requireFactor = $false
-                                session       = $session
+                                session = $session
                             } 
                             }
                         }
@@ -168,13 +168,13 @@
             }
 
             $policies.Add([PSCustomObject]@{
-                Id       = $policy.id
-                Key      = $row.Name
-                Name     = $name
-                Type     = $row.Type
+                Id = $policy.id
+                Key = $row.Name
+                Name = $name
+                Type = $row.Type
                 Priority = $policy.priority
-                Rule     = $ruleName
-                Groups   = @($row.Groups -split ';' | Where-Object { $_ })
+                Rule = $ruleName
+                Groups = @($row.Groups -split ';' | Where-Object { $_ })
             })
         } catch {
             $message = "Failed to create policy '$name': $($_.Exception.Message)"

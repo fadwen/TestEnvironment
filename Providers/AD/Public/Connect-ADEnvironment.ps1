@@ -161,16 +161,16 @@
     }
 
     $script:ADConnection = [PSCustomObject]@{
-        PSTypeName  = 'ADEnvironmentConnection'
-        Prefix      = $Prefix
-        RootOU      = $script:ADTestRootName
-        SeedTag     = (Get-TestSeedMarker -Prefix $Prefix).Tag
-        DNSName     = $domain.DNSRoot
-        DomainDN    = $domain.DistinguishedName
-        ForestDN    = $forestDN
+        PSTypeName = 'ADEnvironmentConnection'
+        Prefix = $Prefix
+        RootOU = $script:ADTestRootName
+        SeedTag = (Get-TestSeedMarker -Prefix $Prefix).Tag
+        DNSName = $domain.DNSRoot
+        DomainDN = $domain.DistinguishedName
+        ForestDN = $forestDN
         NetBIOSName = $domain.NetBIOSName
-        Server      = $selectedServer
-        Credential  = $Credential
+        Server = $selectedServer
+        Credential = $Credential
         ConnectedAt = Get-Date
     }
 

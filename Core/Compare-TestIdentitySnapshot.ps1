@@ -123,19 +123,19 @@ function Compare-TestIdentitySnapshot {
     $sort = { param($list) $array = [string[]]@($list); [Array]::Sort($array, [System.StringComparer]::Ordinal); $array }
 
     return [PSCustomObject]@{
-        PSTypeName      = 'TestEnvironmentComparison'
-        Left            = [PSCustomObject]@{ Provider = $Left.Provider; Target = $Left.Target; Count = $leftIdentities.Count }
-        Right           = [PSCustomObject]@{ Provider = $Right.Provider; Target = $Right.Target; Count = $rightIdentities.Count }
-        ComparedOn      = Get-Date
-        Matched         = $pairs.Count
-        MatchedByKey    = @($pairs | Where-Object { $_.By -eq 'Key' }).Count
-        MatchedByName   = @($pairs | Where-Object { $_.By -eq 'Name' }).Count
-        NamesCompared   = $namesCompared
+        PSTypeName = 'TestEnvironmentComparison'
+        Left = [PSCustomObject]@{ Provider = $Left.Provider; Target = $Left.Target; Count = $leftIdentities.Count }
+        Right = [PSCustomObject]@{ Provider = $Right.Provider; Target = $Right.Target; Count = $rightIdentities.Count }
+        ComparedOn = Get-Date
+        Matched = $pairs.Count
+        MatchedByKey = @($pairs | Where-Object { $_.By -eq 'Key' }).Count
+        MatchedByName = @($pairs | Where-Object { $_.By -eq 'Name' }).Count
+        NamesCompared = $namesCompared
         # Typed, so a list of one comes back as a list of one rather than as a string.
-        OnlyLeft        = [string[]]@(& $sort $onlyLeft)
-        OnlyRight       = [string[]]@(& $sort $onlyRight)
-        NameMismatch    = [string[]]@(& $sort $nameMismatch)
+        OnlyLeft = [string[]]@(& $sort $onlyLeft)
+        OnlyRight = [string[]]@(& $sort $onlyRight)
+        NameMismatch = [string[]]@(& $sort $nameMismatch)
         StateDifference = [string[]]@(& $sort $stateDifference)
-        Passed          = ($nameMismatch.Count -eq 0)
+        Passed = ($nameMismatch.Count -eq 0)
     }
 }

@@ -28,11 +28,11 @@ function New-AuthentikOutpost {
     }
 
     $result = [PSCustomObject]@{
-        TotalOutposts   = $rows.Count
+        TotalOutposts = $rows.Count
         CreatedOutposts = 0
         UpdatedOutposts = 0
-        Outposts        = @()
-        Errors          = @()
+        Outposts = @()
+        Errors = @()
     }
 
     $existingByName = @{}
@@ -81,10 +81,10 @@ function New-AuthentikOutpost {
             }
 
             $body = @{
-                name      = $name
-                type      = $row.Type
+                name = $name
+                type = $row.Type
                 providers = $providers
-                config    = @{ authentik_host = $connection.BaseUrl; log_level = 'info' }
+                config = @{ authentik_host = $connection.BaseUrl; log_level = 'info' }
             }
 
             $outpost = $null
@@ -99,12 +99,12 @@ function New-AuthentikOutpost {
             }
 
             $outposts.Add([PSCustomObject]@{
-                    Id           = [string]$outpost.pk
-                    Key          = $row.Name
-                    Name         = $name
-                    Type         = $row.Type
+                    Id = [string]$outpost.pk
+                    Key = $row.Name
+                    Name = $name
+                    Type = $row.Type
                     Applications = $carried
-                    Deployed     = $false
+                    Deployed = $false
                 })
         } catch {
             $message = "Failed to create outpost '$name': $($_.Exception.Message)"

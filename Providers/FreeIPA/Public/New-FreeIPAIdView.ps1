@@ -29,14 +29,14 @@ function New-FreeIPAIdView {
     }
 
     $result = [PSCustomObject]@{
-        TotalViews       = $viewRows.Count
-        CreatedViews     = 0
-        UpdatedViews     = 0
+        TotalViews = $viewRows.Count
+        CreatedViews = 0
+        UpdatedViews = 0
         OverridesCreated = 0
         OverridesUpdated = 0
-        HostsApplied     = 0
-        Views            = @()
-        Errors           = @()
+        HostsApplied = 0
+        Views = @()
+        Errors = @()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

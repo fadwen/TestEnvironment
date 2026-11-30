@@ -209,16 +209,16 @@
     $resolvedCredentialPath = Get-OktaCredentialPath -OrgUrl $connection.OrgUrl -Path $CredentialPath
 
     $result = [PSCustomObject]@{
-        ClientId       = $null
-        AppId          = $null
-        Label          = $Label
-        Scopes         = @()
-        AdminRoles     = @()
-        CredentialPath  = $resolvedCredentialPath
-        Protection      = $null
-        VaultName       = $null
+        ClientId = $null
+        AppId = $null
+        Label = $Label
+        Scopes = @()
+        AdminRoles = @()
+        CredentialPath = $resolvedCredentialPath
+        Protection = $null
+        VaultName = $null
         ApiTokenRevoked = $null
-        Warnings        = @()
+        Warnings = @()
     }
 
     $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' `
@@ -269,12 +269,12 @@
     # client shape, which is the documented way to register a service app with an inline JWKS,
     # and it returns the client_id that the grant and role endpoints both key off.
     $registration = @{
-        client_name                = $Label
-        response_types             = @('token')
-        grant_types                = @('client_credentials')
+        client_name = $Label
+        response_types = @('token')
+        grant_types = @('client_credentials')
         token_endpoint_auth_method = 'private_key_jwt'
-        application_type           = 'service'
-        jwks                       = @{ keys = @($keyPair.PublicJwk) }
+        application_type = 'service'
+        jwks = @{ keys = @($keyPair.PublicJwk) }
     }
 
     $client = Invoke-OktaRequest -Method POST -Path '/oauth2/v1/clients' -Body $registration
@@ -295,7 +295,7 @@
         try {
             $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$appId/grants" -Body @{
                 scopeId = $scopeId
-                issuer  = $connection.OrgUrl
+                issuer = $connection.OrgUrl
             }
             $result.Scopes += $scopeId
             Write-Verbose "Granted $scopeId"
@@ -322,24 +322,24 @@
     }
 
     $exportArgs = @{
-        Path       = $resolvedCredentialPath
-        OrgUrl     = $connection.OrgUrl
-        ClientId   = $client.client_id
-        AppId      = $appId
-        Label      = $Label
-        Scopes     = $result.Scopes
+        Path = $resolvedCredentialPath
+        OrgUrl = $connection.OrgUrl
+        ClientId = $client.client_id
+        AppId = $appId
+        Label = $Label
+        Scopes = $result.Scopes
         PrivateJwk = $keyPair.PrivateJwk
-        Confirm    = $false
+        Confirm = $false
     }
     if ($UseSecretStore) {
         $exportArgs.UseSecretStore = $true
-        $exportArgs.VaultName      = $VaultName
+        $exportArgs.VaultName = $VaultName
         if ($VaultPassword) { $exportArgs.VaultPassword = $VaultPassword }
     }
 
     $export = Export-OktaAppCredential @exportArgs
     $result.Protection = $export.Protection
-    $result.VaultName  = $export.VaultName
+    $result.VaultName = $export.VaultName
 
     if ($export -and -not $export.FileProtected) {
         $result.Warnings += ("The credential file at '$resolvedCredentialPath' could not be " +
@@ -407,8 +407,8 @@
 
     $where = switch ($export.Protection) {
         'SecretStore' { "SecretStore vault '$($export.VaultName)' (pointer: $resolvedCredentialPath)" }
-        'DPAPI'       { "$resolvedCredentialPath (DPAPI-encrypted)" }
-        default       { "$resolvedCredentialPath (UNENCRYPTED)" }
+        'DPAPI' { "$resolvedCredentialPath (DPAPI-encrypted)" }
+        default { "$resolvedCredentialPath (UNENCRYPTED)" }
     }
     Write-TestMessage -Message "Service app '$Label' created. Key: $where" -Type Info
     Write-TestMessage -Message ("Reconnect with: Connect-OktaEnvironment -OrgUrl " +

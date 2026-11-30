@@ -45,7 +45,7 @@ function Get-EntraDelegatedScope {
     param()
 
     $delegatedFor = @{
-        'Device.ReadWrite.All'          = 'Directory.AccessAsUser.All'
+        'Device.ReadWrite.All' = 'Directory.AccessAsUser.All'
         'Application.ReadWrite.OwnedBy' = 'Application.ReadWrite.All'
     }
 

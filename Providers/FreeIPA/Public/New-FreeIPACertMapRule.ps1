@@ -27,11 +27,11 @@ function New-FreeIPACertMapRule {
     }
 
     $result = [PSCustomObject]@{
-        TotalRules   = $rows.Count
+        TotalRules = $rows.Count
         CreatedRules = 0
         UpdatedRules = 0
-        Rules        = @()
-        Errors       = @()
+        Rules = @()
+        Errors = @()
     }
 
     $existing = @{}
@@ -51,9 +51,9 @@ function New-FreeIPACertMapRule {
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA certificate mapping rule')) { continue }
         try {
             $options = @{
-                description          = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
-                ipacertmapmatchrule  = & $substitute $row.MatchRule
-                ipacertmapmaprule    = $row.MapRule
+                description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
+                ipacertmapmatchrule = & $substitute $row.MatchRule
+                ipacertmapmaprule = $row.MapRule
             }
             if ($row.Priority -match '^\d+$') { $options['ipacertmappriority'] = [int]$row.Priority }
 

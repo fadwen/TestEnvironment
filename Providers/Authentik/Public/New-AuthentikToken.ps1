@@ -28,11 +28,11 @@ function New-AuthentikToken {
     }
 
     $result = [PSCustomObject]@{
-        TotalTokens   = $rows.Count
+        TotalTokens = $rows.Count
         CreatedTokens = 0
         UpdatedTokens = 0
-        Tokens        = @()
-        Errors        = @()
+        Tokens = @()
+        Errors = @()
     }
 
     $userByName = @{}
@@ -62,11 +62,11 @@ function New-AuthentikToken {
 
             $expires = $null
             $body = @{
-                identifier  = $tokenIdentifier
-                intent      = $row.Intent
-                user        = [int]$userByName[$row.User].pk
+                identifier = $tokenIdentifier
+                intent = $row.Intent
+                user = [int]$userByName[$row.User].pk
                 description = $row.Description
-                expiring    = $false
+                expiring = $false
             }
             # Minutes, not days: an instance caps an app password at its default token
             # duration, thirty minutes out of the box, and refuses anything longer. An API
@@ -92,11 +92,11 @@ function New-AuthentikToken {
 
             $tokens.Add([PSCustomObject]@{
                     Identifier = $tokenIdentifier
-                    Key        = $row.Identifier
-                    User       = $row.User
-                    Intent     = $row.Intent
-                    Expires    = $(if ($expires) { $expires.UtcDateTime } else { $null })
-                    Expired    = ($null -ne $expires -and $expires -lt [DateTimeOffset]::UtcNow)
+                    Key = $row.Identifier
+                    User = $row.User
+                    Intent = $row.Intent
+                    Expires = $(if ($expires) { $expires.UtcDateTime } else { $null })
+                    Expired = ($null -ne $expires -and $expires -lt [DateTimeOffset]::UtcNow)
                 })
         } catch {
             $message = "Failed to create token '$tokenIdentifier': $($_.Exception.Message)"

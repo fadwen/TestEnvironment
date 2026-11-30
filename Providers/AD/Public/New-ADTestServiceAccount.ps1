@@ -122,8 +122,8 @@
                     # Store password for export
                     $newPasswordExportEntryArgs1 = @{
                         ServiceAccountName = $serviceAccount.SamAccountName
-                        Password           = $password
-                        Description        = $serviceAccount.Description
+                        Password = $password
+                        Description = $serviceAccount.Description
                     }
                     # Collected, not discarded. This used to call the builder and throw the
                     # result away, which did two things: the password documentation had
@@ -328,7 +328,7 @@
                             # Fall back to file export
                             $exportPasswordDocumentationArgs2 = @{
                                 PasswordData = $script:PasswordExports
-                                FilePrefix   = "ServiceAccountPW"
+                                FilePrefix = "ServiceAccountPW"
                             }
                             $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs2
                             Write-Warning "Passwords exported to file as fallback: $passwordFile"
@@ -341,7 +341,7 @@
                         # Fall back to file export
                         $exportPasswordDocumentationArgs3 = @{
                             PasswordData = $script:PasswordExports
-                            FilePrefix   = "ServiceAccountPW"
+                            FilePrefix = "ServiceAccountPW"
                         }
                         $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs3
                         Write-Warning "Passwords exported to file as fallback: $passwordFile"
@@ -350,7 +350,7 @@
                     # Export to file when not using SecretStore
                     $exportPasswordDocumentationArgs4 = @{
                         PasswordData = $script:PasswordExports
-                        FilePrefix   = "ServiceAccountPW"
+                        FilePrefix = "ServiceAccountPW"
                     }
                     $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs4
                     Write-Verbose "Service account passwords exported to: $passwordFile"

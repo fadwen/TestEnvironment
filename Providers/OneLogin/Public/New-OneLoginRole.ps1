@@ -82,12 +82,12 @@ function New-OneLoginRole {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalRoles   = @($rows).Count
+            TotalRoles = @($rows).Count
             CreatedRoles = $created.Count
-            ReusedRoles  = $reused.Count
+            ReusedRoles = $reused.Count
             SkippedRoles = $skipped.ToArray()
-            Roles        = (@($created) + @($reused))
-            Errors       = $errors.ToArray()
+            Roles = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }

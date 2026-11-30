@@ -40,16 +40,16 @@ function New-OneLoginSelfRegistration {
         # lab domain, which RFC 2606 reserves, so no real address can register; and no default role
         # or group, so a registrant could never land in anything.
         $safe = [ordered]@{
-            name                    = $name
-            url                     = (Resolve-OneLoginSeedName -Key $row.Key -Kind Username -Connection $connection)
-            enabled                 = $false
-            moderated               = $true
-            helptext                = $marker.Description
+            name = $name
+            url = (Resolve-OneLoginSeedName -Key $row.Key -Kind Username -Connection $connection)
+            enabled = $false
+            moderated = $true
+            helptext = $marker.Description
             email_verification_type = 'Email MagicLink'
-            domain_list_strategy    = 0
-            domain_whitelist        = [string]$connection.EmailDomain
-            default_role_id         = $null
-            default_group_id        = $null
+            domain_list_strategy = 0
+            domain_whitelist = [string]$connection.EmailDomain
+            default_role_id = $null
+            default_group_id = $null
         }
 
         if ($byName.ContainsKey($name)) {
@@ -87,12 +87,12 @@ function New-OneLoginSelfRegistration {
 
     if ($PassThru) {
         return [PSCustomObject]@{
-            TotalSelfRegistrations   = @($rows).Count
+            TotalSelfRegistrations = @($rows).Count
             CreatedSelfRegistrations = $created.Count
-            ReusedSelfRegistrations  = $reused.Count
-            Restored                 = $restored
-            SelfRegistrations        = (@($created) + @($reused))
-            Errors                   = $errors.ToArray()
+            ReusedSelfRegistrations = $reused.Count
+            Restored = $restored
+            SelfRegistrations = (@($created) + @($reused))
+            Errors = $errors.ToArray()
         }
     }
 }
