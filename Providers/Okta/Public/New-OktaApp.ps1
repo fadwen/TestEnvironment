@@ -110,7 +110,7 @@
                                 usernameField = '#txtbox-username'
                                 passwordField = '#txtbox-password'
                                 buttonField = 'btn-login'
-                            } 
+                            }
                         }
                     }
                     'oidc_client' {
@@ -124,7 +124,7 @@
                                 response_types = @('code')
                                 redirect_uris = @($url)
                                 post_logout_redirect_uris = @($logoutUri)
-                            } 
+                            }
                         }
                     }
                     default { throw "Unknown app template '$($row.Template)'." }

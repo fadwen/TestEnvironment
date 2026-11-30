@@ -179,19 +179,19 @@
                     # real defect in the DES remediation script.
                     $kerbAccount = @(
                         @{ Sam = 'EdgeCaseKerbRc4'; Name = 'EdgeCase Kerb RC4 Only'; Enc = 0
-                            Desc = 'RC4-only: no explicit encryption types set' 
+                            Desc = 'RC4-only: no explicit encryption types set'
                         }
                         @{ Sam = 'EdgeCaseKerbDesCrc'; Name = 'EdgeCase Kerb DES CRC'; Enc = 1
-                            Desc = 'DES-CBC-CRC only: missed by a -band 3 filter' 
+                            Desc = 'DES-CBC-CRC only: missed by a -band 3 filter'
                         }
                         @{ Sam = 'EdgeCaseKerbDesMd5'; Name = 'EdgeCase Kerb DES MD5'; Enc = 2
-                            Desc = 'DES-CBC-MD5 only: missed by a -band 3 filter' 
+                            Desc = 'DES-CBC-MD5 only: missed by a -band 3 filter'
                         }
                         @{ Sam = 'EdgeCaseKerbDesBoth'; Name = 'EdgeCase Kerb DES Both'; Enc = 3
-                            Desc = 'Both DES types set' 
+                            Desc = 'Both DES types set'
                         }
                         @{ Sam = 'EdgeCaseKerbAes'; Name = 'EdgeCase Kerb AES'; Enc = 24
-                            Desc = 'AES only: negative control, must not be selected for remediation' 
+                            Desc = 'AES only: negative control, must not be selected for remediation'
                         }
                     )
 
@@ -577,15 +577,15 @@
                         @{ Sam = 'EdgeCaseGovPayroll'; Name = 'EdgeCase Gov Payroll'
                             Note = 'SOX in scope; recertified quarterly'
                             Doc = 'https://runbooks.example/groups/payroll'
-                            MultiValued = 'Payroll' 
+                            MultiValued = 'Payroll'
                         }
                         @{ Sam = 'EdgeCaseGovSourceCtl'; Name = 'EdgeCase Gov Source Control'
                             Note = 'Export-controlled content'
                             Doc = 'https://runbooks.example/groups/source-control'
-                            MultiValued = 'SourceControl' 
+                            MultiValued = 'SourceControl'
                         }
                         @{ Sam = 'EdgeCaseGovUnmanaged'; Name = 'EdgeCase Gov Unmanaged'
-                            Note = ''; Doc = ''; MultiValued = '' 
+                            Note = ''; Doc = ''; MultiValued = ''
                         }
                     )
 

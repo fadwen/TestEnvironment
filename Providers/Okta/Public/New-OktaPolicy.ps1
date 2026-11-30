@@ -160,7 +160,7 @@
                                 access = $row.RuleAccess
                                 requireFactor = $false
                                 session = $session
-                            } 
+                            }
                         }
                     }
                     $result.RulesCreated++

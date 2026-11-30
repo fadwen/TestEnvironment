@@ -162,16 +162,16 @@
     # "policies" into "Delete Okta policie" in the confirmation prompt.
     $simpleSweeps = @(
         @{ Key = 'EventHooks'; Label = 'event hooks'; One = 'event hook'
-            Path = '/api/v1/eventHooks'; Deactivate = $true 
+            Path = '/api/v1/eventHooks'; Deactivate = $true
         }
         @{ Key = 'TrustedOrigins'; Label = 'trusted origins'; One = 'trusted origin'
-            Path = '/api/v1/trustedOrigins'; Deactivate = $true 
+            Path = '/api/v1/trustedOrigins'; Deactivate = $true
         }
         @{ Key = 'Policies'; Label = 'policies'; One = 'policy'
-            Path = '/api/v1/policies'; Deactivate = $false 
+            Path = '/api/v1/policies'; Deactivate = $false
         }
         @{ Key = 'NetworkZones'; Label = 'network zones'; One = 'network zone'
-            Path = '/api/v1/zones'; Deactivate = $true 
+            Path = '/api/v1/zones'; Deactivate = $true
         }
     )
 
