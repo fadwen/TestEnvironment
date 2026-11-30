@@ -170,6 +170,10 @@ try {
     $global:ErrorActionPreference = 'Continue'
     $result = & {
         Set-StrictMode -Off
+        # Set here, as a local of this scope, for the test files. Started with -File, this
+        # script's own scope is the global scope, so the assignment above replaced the Stop
+        # it set for itself and the test files would run under Continue.
+        $ErrorActionPreference = 'Stop'
         Invoke-Pester -Configuration $configuration
     }
 } finally {
