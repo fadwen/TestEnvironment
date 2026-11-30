@@ -63,7 +63,7 @@ function New-OneLoginSelfRegistration {
 
             # Put the safe shape back if anybody loosened it.
             $loosened = $registration.enabled -or -not $registration.moderated -or $registration.default_role_id -or $registration.default_group_id -or
-                ([string]$registration.domain_whitelist -ne [string]$connection.EmailDomain)
+            ([string]$registration.domain_whitelist -ne [string]$connection.EmailDomain)
             if ($loosened -and $PSCmdlet.ShouldProcess($name, 'Restore the seeded self-registration profile to disabled and moderated')) {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "self_registration_profiles/$($registration.id)" -Body @{ self_registration_profile = $safe } -Connection $connection

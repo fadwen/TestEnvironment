@@ -54,7 +54,7 @@
         Name = '{0}Deny Service Account Logon' -f (Get-ADTestSeedMarker).Prefix
         Marker = $marker
         Comment = "$marker Denies interactive, remote interactive and network logon " +
-                     'to the generated service accounts. Linked to the test Devices OU only.'
+        'to the generated service accounts. Linked to the test Devices OU only.'
         LinkTarget = "OU=Devices,OU=$($script:ADTestRootName),$DomainDN"
         AccountOU = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$DomainDN"
 

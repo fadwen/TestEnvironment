@@ -222,7 +222,7 @@
     }
 
     $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' `
-        -Query @{ q = $Label; limit = 50 } -Paginate | Where-Object { $_.label -eq $Label })
+            -Query @{ q = $Label; limit = 50 } -Paginate | Where-Object { $_.label -eq $Label })
 
     if ($existing.Count -gt 0) {
         if (-not $Force) {

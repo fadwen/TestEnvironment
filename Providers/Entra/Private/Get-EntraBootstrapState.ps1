@@ -67,9 +67,9 @@ function Get-EntraBootstrapState {
     try {
         $candidates = @(Invoke-EntraRequest -Method GET -Path '/applications' -Connection $Connection `
                 -Paginate -ConsistencyLevel -Query @{
-                    '$filter' = "startswith(displayName,'$($marker.Prefix.Replace("'", "''"))')"
-                    '$select' = 'id,appId,displayName,tags'
-                })
+                '$filter' = "startswith(displayName,'$($marker.Prefix.Replace("'", "''"))')"
+                '$select' = 'id,appId,displayName,tags'
+            })
         $applications = @($candidates | Where-Object { @($_.tags) -contains 'EntraEnvironmentServiceApp' } |
                 ForEach-Object { [PSCustomObject]@{ DisplayName = $_.displayName; ClientId = $_.appId; Id = $_.id } })
     } catch {

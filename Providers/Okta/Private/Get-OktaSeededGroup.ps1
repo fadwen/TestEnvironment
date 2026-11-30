@@ -49,13 +49,13 @@
     )
 
     $groups = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups' `
-        -Query @{ limit = 200; q = $Prefix } -Paginate)
+            -Query @{ limit = 200; q = $Prefix } -Paginate)
 
     return @($groups | Where-Object {
-        $_.type -eq 'OKTA_GROUP' -and
-        $_.profile.name -and
-        $_.profile.name.StartsWith("$Prefix-", [StringComparison]::OrdinalIgnoreCase) -and
-        $_.profile.description -and
-        $_.profile.description.EndsWith($SeedMarker, [StringComparison]::OrdinalIgnoreCase)
-    })
+            $_.type -eq 'OKTA_GROUP' -and
+            $_.profile.name -and
+            $_.profile.name.StartsWith("$Prefix-", [StringComparison]::OrdinalIgnoreCase) -and
+            $_.profile.description -and
+            $_.profile.description.EndsWith($SeedMarker, [StringComparison]::OrdinalIgnoreCase)
+        })
 }

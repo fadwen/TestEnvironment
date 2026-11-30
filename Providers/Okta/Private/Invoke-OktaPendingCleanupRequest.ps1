@@ -83,7 +83,7 @@
             return Invoke-OktaRequest -Method $Method -Path $Path -Body $Body
         } catch {
             $isPending = $_.Exception.Message -match 'HTTP 400' -and
-                $_.Exception.Message -match $pendingPattern
+            $_.Exception.Message -match $pendingPattern
 
             if (-not $isPending -or $waited -ge $MaxWaitSeconds) { throw }
 

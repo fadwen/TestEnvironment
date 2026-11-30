@@ -148,7 +148,7 @@ function Connect-AuthentikEnvironment {
         }
     } catch {
         throw (New-Object System.Exception(
-            "Could not authenticate to $normalisedUrl as $authType`: $($_.Exception.Message)", $_.Exception))
+                "Could not authenticate to $normalisedUrl as $authType`: $($_.Exception.Message)", $_.Exception))
     }
 
     $script:AuthentikConnection = $candidate

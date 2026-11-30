@@ -70,11 +70,11 @@
             }
 
             $zones.Add([PSCustomObject]@{
-                Id = $zone.id
-                Key = $row.Name
-                Name = $name
-                Usage = $row.Usage
-            })
+                    Id = $zone.id
+                    Key = $row.Name
+                    Name = $name
+                    Usage = $row.Usage
+                })
         } catch {
             $message = "Failed to create network zone '$name': $($_.Exception.Message)"
             $result.Errors += $message

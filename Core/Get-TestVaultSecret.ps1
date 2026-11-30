@@ -86,7 +86,7 @@
             @($VaultPassword)
         } else {
             foreach ($default in 'TestEnvironmentPassword', 'OktaTestEnvironmentPassword',
-                                 'ADTestEnvironmentPassword', 'EntraTestEnvironmentPassword') {
+                'ADTestEnvironmentPassword', 'EntraTestEnvironmentPassword') {
                 ConvertTo-SecureString -String $default -AsPlainText -Force
             }
         }
@@ -109,8 +109,8 @@
         $secret = Get-Secret -Name $SecretName -Vault $VaultName -ErrorAction Stop
     } catch {
         throw (New-Object System.Exception(
-            "Could not read secret '$SecretName' from vault '$VaultName': $($_.Exception.Message). " +
-            'If the vault is locked, unlock it with Unlock-SecretStore.', $_.Exception))
+                "Could not read secret '$SecretName' from vault '$VaultName': $($_.Exception.Message). " +
+                'If the vault is locked, unlock it with Unlock-SecretStore.', $_.Exception))
     }
 
     if (-not $secret) {

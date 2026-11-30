@@ -119,7 +119,7 @@
         'grant_type=client_credentials'
         'scope={0}' -f [uri]::EscapeDataString(($requestedScopes -join ' '))
         'client_assertion_type={0}' -f
-            [uri]::EscapeDataString('urn:ietf:params:oauth:client-assertion-type:jwt-bearer')
+        [uri]::EscapeDataString('urn:ietf:params:oauth:client-assertion-type:jwt-bearer')
         'client_assertion={0}' -f [uri]::EscapeDataString($assertion)
     ) -join '&'
 

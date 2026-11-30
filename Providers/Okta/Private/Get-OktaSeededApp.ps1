@@ -66,56 +66,56 @@
     )
 
     $apps = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' `
-        -Query @{ q = $Prefix; limit = 200 } -Paginate)
+            -Query @{ q = $Prefix; limit = 200 } -Paginate)
 
     $domain = $EmailDomain.TrimStart('@')
 
     return @($apps | Where-Object {
-        if (-not $_.label) { return $false }
+            if (-not $_.label) { return $false }
 
-        $isLabApp = $_.label.StartsWith("$Prefix-", [StringComparison]::OrdinalIgnoreCase)
+            $isLabApp = $_.label.StartsWith("$Prefix-", [StringComparison]::OrdinalIgnoreCase)
 
-        if (-not $isLabApp) {
-            # The service app carries neither marker: it predates them, and its OIDC profile is
-            # not set. It is identified by its label alone, which is safe because the prefix is
-            # followed by a space rather than being an open-ended pattern.
-            if ($IncludeServiceApp) {
-                return $_.label.StartsWith("$Prefix ", [StringComparison]::OrdinalIgnoreCase)
+            if (-not $isLabApp) {
+                # The service app carries neither marker: it predates them, and its OIDC profile is
+                # not set. It is identified by its label alone, which is safe because the prefix is
+                # followed by a space rather than being an open-ended pattern.
+                if ($IncludeServiceApp) {
+                    return $_.label.StartsWith("$Prefix ", [StringComparison]::OrdinalIgnoreCase)
+                }
+                return $false
             }
-            return $false
-        }
 
-        $tagged = $_.settings -and $_.profile -and
+            $tagged = $_.settings -and $_.profile -and
             $_.profile.PSObject.Properties['labSeedTag'] -and
             $_.profile.labSeedTag -eq (Get-OktaSeedTag -Prefix $Prefix)
 
-        if ($tagged) { return $true }
+            if ($tagged) { return $true }
 
-        # Gather every URL the app exposes, whichever shape it uses.
-        $urls = @()
-        if ($_.settings) {
-            if ($_.settings.PSObject.Properties['app'] -and $_.settings.app -and
-                $_.settings.app.PSObject.Properties['url']) {
-                $urls += $_.settings.app.url
+            # Gather every URL the app exposes, whichever shape it uses.
+            $urls = @()
+            if ($_.settings) {
+                if ($_.settings.PSObject.Properties['app'] -and $_.settings.app -and
+                    $_.settings.app.PSObject.Properties['url']) {
+                    $urls += $_.settings.app.url
+                }
+                if ($_.settings.PSObject.Properties['oauthClient'] -and $_.settings.oauthClient) {
+                    $urls += @($_.settings.oauthClient.redirect_uris)
+                }
             }
-            if ($_.settings.PSObject.Properties['oauthClient'] -and $_.settings.oauthClient) {
-                $urls += @($_.settings.oauthClient.redirect_uris)
+
+            foreach ($url in ($urls | Where-Object { $_ })) {
+                $urlHost = $null
+                try { $urlHost = ([uri]$url).Host } catch { continue }
+                if (-not $urlHost) { continue }
+
+                # Suffix match on a dot boundary, or the domain exactly. A bare -like '*domain*'
+                # would match notoktalab.example.com.evil.test, the same trap the user lookup avoids.
+                if ($urlHost.Equals($domain, [StringComparison]::OrdinalIgnoreCase) -or
+                    $urlHost.EndsWith(".$domain", [StringComparison]::OrdinalIgnoreCase)) {
+                    return $true
+                }
             }
-        }
 
-        foreach ($url in ($urls | Where-Object { $_ })) {
-            $urlHost = $null
-            try { $urlHost = ([uri]$url).Host } catch { continue }
-            if (-not $urlHost) { continue }
-
-            # Suffix match on a dot boundary, or the domain exactly. A bare -like '*domain*'
-            # would match notoktalab.example.com.evil.test, the same trap the user lookup avoids.
-            if ($urlHost.Equals($domain, [StringComparison]::OrdinalIgnoreCase) -or
-                $urlHost.EndsWith(".$domain", [StringComparison]::OrdinalIgnoreCase)) {
-                return $true
-            }
-        }
-
-        return $false
-    })
+            return $false
+        })
 }

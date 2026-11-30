@@ -95,7 +95,7 @@
                 $ouProps = 'Description', 'ProtectedFromAccidentalDeletion'
                 $testOUs = Get-ADOrganizationalUnit -Filter '*' -SearchBase $searchBase -Properties $ouProps |
                     Select-Object Name, DistinguishedName, Description, ProtectedFromAccidentalDeletion,
-                        @{Name = 'ParentOU'; Expression = { ($_.DistinguishedName -split ',', 2)[1] } }
+                    @{Name = 'ParentOU'; Expression = { ($_.DistinguishedName -split ',', 2)[1] } }
 
                 $reportData.TestOUs = $testOUs
             } catch {
@@ -188,15 +188,15 @@
                                 MemberName = $member.Name
                                 MemberType = $member.objectClass
                                 MemberDistinguishedName = $member.DistinguishedName
-                                    MemberSamAccountName = $member.SamAccountName
-                                }
+                                MemberSamAccountName = $member.SamAccountName
                             }
-                        } catch {
-                            $group | Add-Member -MemberType NoteProperty -Name 'MemberCount' -Value 0 -Force
-                            $group | Add-Member -MemberType NoteProperty -Name 'Members' -Value @() -Force
                         }
+                    } catch {
+                        $group | Add-Member -MemberType NoteProperty -Name 'MemberCount' -Value 0 -Force
+                        $group | Add-Member -MemberType NoteProperty -Name 'Members' -Value @() -Force
                     }
-                    $reportData.GroupMembers = $groupMembers
+                }
+                $reportData.GroupMembers = $groupMembers
 
                 $reportData.TestGroups = $testGroups
             } catch {

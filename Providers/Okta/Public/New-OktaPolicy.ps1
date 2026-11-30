@@ -50,7 +50,7 @@
 
     $zoneIdByKey = @{}
     $liveZones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' `
-        -Query @{ limit = 200 } -Paginate)
+            -Query @{ limit = 200 } -Paginate)
     foreach ($zone in $liveZones) {
         if ($zone.name -and $zone.name.StartsWith("$($connection.Prefix)-",
                 [StringComparison]::OrdinalIgnoreCase)) {
@@ -89,8 +89,8 @@
 
         try {
             $existingPolicies = @(Invoke-OktaRequest -Method GET -Path '/api/v1/policies' `
-                -Query @{ type = $row.Type; limit = 200 } -Paginate |
-                Where-Object { $_.name -eq $name })
+                    -Query @{ type = $row.Type; limit = 200 } -Paginate |
+                    Where-Object { $_.name -eq $name })
 
             if ($existingPolicies.Count -gt 0) {
                 $policy = $existingPolicies[0]
@@ -127,8 +127,8 @@
                 $ruleName = '{0}-{1}' -f $connection.Prefix, $row.RuleName
 
                 $existingRules = @(Invoke-OktaRequest -Method GET `
-                    -Path "/api/v1/policies/$($policy.id)/rules" |
-                    Where-Object { $_.name -eq $ruleName })
+                        -Path "/api/v1/policies/$($policy.id)/rules" |
+                        Where-Object { $_.name -eq $ruleName })
 
                 if ($existingRules.Count -eq 0) {
                     $network = @{ connection = 'ANYWHERE' }
@@ -153,30 +153,30 @@
 
                     $null = Invoke-OktaRequest -Method POST `
                         -Path "/api/v1/policies/$($policy.id)/rules" -Body @{
-                            type = 'SIGN_ON'
-                            name = $ruleName
-                            conditions = @{ network = $network; authContext = @{ authType = 'ANY' } }
-                            actions = @{ signon = @{
+                        type = 'SIGN_ON'
+                        name = $ruleName
+                        conditions = @{ network = $network; authContext = @{ authType = 'ANY' } }
+                        actions = @{ signon = @{
                                 access = $row.RuleAccess
                                 requireFactor = $false
                                 session = $session
                             } 
-                            }
                         }
+                    }
                     $result.RulesCreated++
                     Write-Verbose "Created rule $ruleName"
                 }
             }
 
             $policies.Add([PSCustomObject]@{
-                Id = $policy.id
-                Key = $row.Name
-                Name = $name
-                Type = $row.Type
-                Priority = $policy.priority
-                Rule = $ruleName
-                Groups = @($row.Groups -split ';' | Where-Object { $_ })
-            })
+                    Id = $policy.id
+                    Key = $row.Name
+                    Name = $name
+                    Type = $row.Type
+                    Priority = $policy.priority
+                    Rule = $ruleName
+                    Groups = @($row.Groups -split ';' | Where-Object { $_ })
+                })
         } catch {
             $message = "Failed to create policy '$name': $($_.Exception.Message)"
             $result.Errors += $message

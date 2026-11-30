@@ -41,7 +41,7 @@ function New-OneLoginSmartHook {
     # The code. The marker line is what proves the hook ours; the handler changes nothing about a
     # sign-in - it hands back the policy the person already has.
     $code = ($script:OneLoginHookMarker -f $marker.Description) + "`n" +
-        "exports.handler = async (context) => {`n  return { success: true, user: { policy_id: context.user.policy_id } };`n};`n"
+    "exports.handler = async (context) => {`n  return { success: true, user: { policy_id: context.user.policy_id } };`n};`n"
     $function = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($code))
 
     $created = [System.Collections.Generic.List[object]]::new()

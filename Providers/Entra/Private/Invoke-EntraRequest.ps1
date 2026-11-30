@@ -203,7 +203,7 @@
                 $retryable = ($statusCode -eq 429 -or $statusCode -ge 500 -or
                     ($RetryOnNotFound -and $statusCode -eq 404) -or
                     ($RetryOnErrorMatch -and $statusCode -ge 400 -and $statusCode -lt 500 -and
-                        $detail -match $RetryOnErrorMatch))
+                    $detail -match $RetryOnErrorMatch))
 
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # The message is built into its own variable rather than inline. A

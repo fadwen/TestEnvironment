@@ -41,7 +41,7 @@
                 Import-Module GroupPolicy -ErrorAction Stop -Verbose:$false
             } catch {
                 $msg = 'GroupPolicy module not available - install RSAT-GPMC to create ' +
-                       'the companion policy'
+                'the companion policy'
                 Write-Warning $msg
                 $result.Warnings += $msg
                 return
@@ -52,7 +52,7 @@
             $linkOU = Get-ADOrganizationalUnit -Identity $policy.LinkTarget -ErrorAction SilentlyContinue
             if (-not $linkOU) {
                 $msg = "Link target not found: $($policy.LinkTarget). Create the OU " +
-                       'structure before the policy.'
+                'structure before the policy.'
                 Write-Warning $msg
                 $result.Warnings += $msg
                 return
@@ -89,7 +89,7 @@
                 $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction SilentlyContinue
                 if ($inheritance) {
                     $alreadyLinked = @($inheritance.GpoLinks |
-                        Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0
+                            Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0
                 }
 
                 if (-not $alreadyLinked) {

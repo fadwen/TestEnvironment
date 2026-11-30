@@ -102,8 +102,8 @@ function Get-PingOneAccessToken {
             # to the last literal only, because it binds tighter than +, and the message went out
             # with its placeholders unfilled.
             $template = 'Could not get a PingOne access token from {0}: {1}. An invalid_client here ' +
-                'usually means the worker application lives in a different environment from the ' +
-                'one named by -AuthEnvironmentId, or that it is disabled.'
+            'usually means the worker application lives in a different environment from the ' +
+            'one named by -AuthEnvironmentId, or that it is disabled.'
             throw ($template -f $uri, $detail.Summary)
         } finally {
             $basic = $null

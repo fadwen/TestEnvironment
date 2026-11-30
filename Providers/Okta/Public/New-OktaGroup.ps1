@@ -43,7 +43,7 @@
     $userIdByLogin = @{}
     if (-not $SkipMemberAssignment) {
         $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix `
-            -EmailDomain $connection.EmailDomain)
+                -EmailDomain $connection.EmailDomain)
         foreach ($user in $seeded) {
             $userIdByLogin[$user.profile.login] = $user.id
         }
@@ -62,8 +62,8 @@
 
         try {
             $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups' `
-                -Query @{ q = $oktaName; limit = 50 } -Paginate |
-                Where-Object { $_.profile.name -eq $oktaName })
+                    -Query @{ q = $oktaName; limit = 50 } -Paginate |
+                    Where-Object { $_.profile.name -eq $oktaName })
 
             if ($existing.Count -gt 0) {
                 $group = Invoke-OktaRequest -Method PUT -Path "/api/v1/groups/$($existing[0].id)" `
@@ -100,13 +100,13 @@
             }
 
             $groups.Add([PSCustomObject]@{
-                Id = $group.id
-                Key = $row.Name
-                Name = $oktaName
-                Category = $row.Category
-                Assignment = $row.Assignment
-                Members = $assigned
-            })
+                    Id = $group.id
+                    Key = $row.Name
+                    Name = $oktaName
+                    Category = $row.Category
+                    Assignment = $row.Assignment
+                    Members = $assigned
+                })
         } catch {
             $message = "Failed to create group '$oktaName': $($_.Exception.Message)"
             $result.Errors += $message

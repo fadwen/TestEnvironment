@@ -256,8 +256,8 @@
             Select-Object -First 1
     } catch {
         throw (New-Object System.Exception(
-            "Authenticated as $ClientId but could not read /organization. The app needs at least " +
-            "Organization.Read.All or Directory.Read.All: $($_.Exception.Message)", $_.Exception))
+                "Authenticated as $ClientId but could not read /organization. The app needs at least " +
+                "Organization.Read.All or Directory.Read.All: $($_.Exception.Message)", $_.Exception))
     }
 
     if (-not $organization) {

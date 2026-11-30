@@ -152,7 +152,7 @@
                     # stringified into it, and no InnerException set at all.
                     $statusText = if ($statusCode) { " with HTTP $statusCode" } else { '' }
                     $message = "Okta $Method $Path failed${statusText}: " +
-                        (Get-OktaErrorDetail -ErrorRecord $_)
+                    (Get-OktaErrorDetail -ErrorRecord $_)
 
                     throw (New-Object System.Exception($message, $_.Exception))
                 }

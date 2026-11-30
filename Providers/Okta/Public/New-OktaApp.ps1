@@ -51,14 +51,14 @@
         }
 
         $seededGroups = @(Get-OktaSeededGroup -Prefix $connection.Prefix `
-            -SeedMarker $connection.SeedMarker)
+                -SeedMarker $connection.SeedMarker)
         foreach ($group in $seededGroups) {
             $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
             if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
         }
 
         $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix `
-            -EmailDomain $connection.EmailDomain)
+                -EmailDomain $connection.EmailDomain)
         foreach ($user in $seeded) { $userIdByLogin[$user.profile.login] = $user.id }
     }
 
@@ -71,8 +71,8 @@
 
         try {
             $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' `
-                -Query @{ q = $label; limit = 50 } -Paginate |
-                Where-Object { $_.label -eq $label })
+                    -Query @{ q = $label; limit = 50 } -Paginate |
+                    Where-Object { $_.label -eq $label })
 
             if ($existing.Count -gt 0) {
                 # Reused rather than updated. An app's settings are bound up with its sign-on
@@ -87,7 +87,7 @@
                 # connection's domain is what keeps the teardown marker working under a custom
                 # -EmailDomain, since the URL is the only marker every app type preserves.
                 $url = $row.Url -replace [regex]::Escape($script:DefaultSeedDomain),
-                    $connection.EmailDomain
+                $connection.EmailDomain
 
                 $body = [ordered]@{
                     name = $row.Template
@@ -106,11 +106,11 @@
                     }
                     'template_swa' {
                         $body.settings = @{ app = @{
-                            url = $url
-                            usernameField = '#txtbox-username'
-                            passwordField = '#txtbox-password'
-                            buttonField = 'btn-login'
-                        } 
+                                url = $url
+                                usernameField = '#txtbox-username'
+                                passwordField = '#txtbox-password'
+                                buttonField = 'btn-login'
+                            } 
                         }
                     }
                     'oidc_client' {
@@ -119,12 +119,12 @@
                         }
                         $logoutUri = '{0}://{1}/' -f ([uri]$url).Scheme, ([uri]$url).Host
                         $body.settings = @{ oauthClient = @{
-                            application_type = 'web'
-                            grant_types = @('authorization_code')
-                            response_types = @('code')
-                            redirect_uris = @($url)
-                            post_logout_redirect_uris = @($logoutUri)
-                        } 
+                                application_type = 'web'
+                                grant_types = @('authorization_code')
+                                response_types = @('code')
+                                redirect_uris = @($url)
+                                post_logout_redirect_uris = @($logoutUri)
+                            } 
                         }
                     }
                     default { throw "Unknown app template '$($row.Template)'." }
@@ -160,8 +160,8 @@
                 $alreadyAssigned = @()
                 if ($result.ExistingApps -gt 0 -or $existing.Count -gt 0) {
                     $alreadyAssigned = @(Invoke-OktaRequest -Method GET `
-                        -Path "/api/v1/apps/$($app.id)/users" -Paginate |
-                        ForEach-Object { $_.id })
+                            -Path "/api/v1/apps/$($app.id)/users" -Paginate |
+                            ForEach-Object { $_.id })
                 }
 
                 foreach ($loginPrefix in @($row.DirectUsers -split ';' | Where-Object { $_ })) {
@@ -188,14 +188,14 @@
             }
 
             $apps.Add([PSCustomObject]@{
-                Id = $app.id
-                Key = $row.Name
-                Label = $label
-                SignOnMode = $row.SignOnMode
-                Category = $row.Category
-                Groups = $assignedGroups
-                DirectUsers = $assignedUsers
-            })
+                    Id = $app.id
+                    Key = $row.Name
+                    Label = $label
+                    SignOnMode = $row.SignOnMode
+                    Category = $row.Category
+                    Groups = $assignedGroups
+                    DirectUsers = $assignedUsers
+                })
         } catch {
             $message = "Failed to create app '$label': $($_.Exception.Message)"
             $result.Errors += $message

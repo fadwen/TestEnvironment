@@ -58,7 +58,7 @@
     $peek = ([System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($Path))).TrimStart([char]0xFEFF)
     try { $peek = $peek | ConvertFrom-Json } catch { throw "'$Path' is not valid JSON: $($_.Exception.Message)" }
     $legacy = (-not $peek.PSObject.Properties['protection'] -or -not $peek.protection) -and
-        $peek.PSObject.Properties['privateJwk'] -and $peek.privateJwk
+    $peek.PSObject.Properties['privateJwk'] -and $peek.privateJwk
 
     if ($legacy) {
         foreach ($required in @('orgUrl', 'clientId', 'appId')) {

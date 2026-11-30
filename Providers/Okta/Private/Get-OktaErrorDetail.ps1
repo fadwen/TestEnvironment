@@ -55,7 +55,7 @@
         $rawBody
     }
     $fallback = (@($fallbackSource -split "`r?`n") |
-        Where-Object { $_.Trim() } | Select-Object -First 1)
+            Where-Object { $_.Trim() } | Select-Object -First 1)
     $fallback = if ($fallback) { $fallback.Trim() } else { 'no further detail was returned' }
 
     if ([string]::IsNullOrWhiteSpace($rawBody)) { return $fallback }

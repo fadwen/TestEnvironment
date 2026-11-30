@@ -112,7 +112,7 @@
             $device = $response.Content | ConvertFrom-Json
         } catch {
             throw (New-Object System.Exception(
-                "Could not start device code sign-in: $(Get-EntraErrorDetail -ErrorRecord $_)", $_.Exception))
+                    "Could not start device code sign-in: $(Get-EntraErrorDetail -ErrorRecord $_)", $_.Exception))
         }
 
         # Write-Host is the right call here and the only place in the module that uses it.
@@ -131,9 +131,9 @@
         $interval = [Math]::Max(5, [int]$device.interval)
 
         $pollBody = 'grant_type={0}&client_id={1}&device_code={2}' -f
-            [uri]::EscapeDataString('urn:ietf:params:oauth:grant-type:device_code'),
-            [uri]::EscapeDataString($ClientId),
-            [uri]::EscapeDataString($device.device_code)
+        [uri]::EscapeDataString('urn:ietf:params:oauth:grant-type:device_code'),
+        [uri]::EscapeDataString($ClientId),
+        [uri]::EscapeDataString($device.device_code)
 
         while ([DateTimeOffset]::UtcNow -lt $deadline) {
             Start-Sleep -Seconds $interval

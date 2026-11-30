@@ -162,16 +162,16 @@
     # "policies" into "Delete Okta policie" in the confirmation prompt.
     $simpleSweeps = @(
         @{ Key = 'EventHooks'; Label = 'event hooks'; One = 'event hook'
-           Path = '/api/v1/eventHooks'; Deactivate = $true 
+            Path = '/api/v1/eventHooks'; Deactivate = $true 
         }
         @{ Key = 'TrustedOrigins'; Label = 'trusted origins'; One = 'trusted origin'
-           Path = '/api/v1/trustedOrigins'; Deactivate = $true 
+            Path = '/api/v1/trustedOrigins'; Deactivate = $true 
         }
         @{ Key = 'Policies'; Label = 'policies'; One = 'policy'
-           Path = '/api/v1/policies'; Deactivate = $false 
+            Path = '/api/v1/policies'; Deactivate = $false 
         }
         @{ Key = 'NetworkZones'; Label = 'network zones'; One = 'network zone'
-           Path = '/api/v1/zones'; Deactivate = $true 
+            Path = '/api/v1/zones'; Deactivate = $true 
         }
     )
 
@@ -184,16 +184,16 @@
             # The policy list endpoint requires a type; there is no "all policies" listing.
             $items = if ($sweep.Key -eq 'Policies') {
                 @(foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
-                    Invoke-OktaRequest -Method GET -Path $sweep.Path `
-                        -Query @{ type = $policyType; limit = 200 } -Paginate
-                })
+                        Invoke-OktaRequest -Method GET -Path $sweep.Path `
+                            -Query @{ type = $policyType; limit = 200 } -Paginate
+                    })
             } else {
                 @(Invoke-OktaRequest -Method GET -Path $sweep.Path -Query $query -Paginate)
             }
 
             $owned = @($items | Where-Object {
-                $_.name -and $_.name.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
-            })
+                    $_.name -and $_.name.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
+                })
 
             foreach ($item in $owned) {
                 $what = 'Delete Okta {0}' -f $sweep.One
@@ -227,10 +227,10 @@
         try {
             $rulePrefix = '{0}-Rule-' -f $connection.Prefix
             $rules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' `
-                -Query @{ limit = 200 } -Paginate |
-                Where-Object {
-                    $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase)
-                })
+                    -Query @{ limit = 200 } -Paginate |
+                    Where-Object {
+                        $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase)
+                    })
 
             foreach ($rule in $rules) {
                 if (-not $PSCmdlet.ShouldProcess($rule.name, 'Delete group rule')) { continue }
@@ -345,10 +345,10 @@
         Write-TestMessage -Message 'Step 5: Removing the service app' -Type Info
         try {
             $serviceApps = @(Get-OktaSeededApp -Prefix $connection.Prefix `
-                -EmailDomain $connection.EmailDomain -IncludeServiceApp |
-                Where-Object {
-                    -not $_.label.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
-                })
+                    -EmailDomain $connection.EmailDomain -IncludeServiceApp |
+                    Where-Object {
+                        -not $_.label.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
+                    })
 
             foreach ($app in $serviceApps) {
                 if (-not $PSCmdlet.ShouldProcess($app.label, 'Deactivate and delete Okta app')) { continue }
@@ -417,7 +417,7 @@
         Write-TestMessage -Message 'Removing linked object definitions' -Type Info
         try {
             $linkRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') `
-                -Encoding UTF8)
+                    -Encoding UTF8)
             $defined = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
 
             foreach ($linkRow in $linkRows) {
@@ -499,9 +499,9 @@
     $tracked = @('GroupRules', 'Users', 'Groups', 'Apps', 'ServiceApp', 'Schema',
         'EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'LinkedObjects', 'UserTypes')
     $removedCount = @($tracked | ForEach-Object { @($results.$_.Removed).Count } |
-        Measure-Object -Sum).Sum
+            Measure-Object -Sum).Sum
     $errorCount = @($tracked | ForEach-Object { @($results.$_.Errors).Count } |
-        Measure-Object -Sum).Sum
+            Measure-Object -Sum).Sum
 
     Write-TestMessage -Message 'Teardown Summary' -Type Header
     Write-Host "Objects removed: $removedCount" -ForegroundColor Green

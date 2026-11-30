@@ -90,7 +90,7 @@ function Get-OneLoginAccessToken {
             # Formatted as one string first: -f binds tighter than +, and a template built by
             # concatenation in the same expression goes out with its placeholders unfilled.
             $template = 'Could not get a OneLogin access token from {0}: {1}. A 401 here means the client id or secret is ' +
-                'wrong, or the API credential was deleted in the admin portal.'
+            'wrong, or the API credential was deleted in the admin portal.'
             throw ($template -f $uri, $detail.Summary)
         } finally {
             $basic = $null
