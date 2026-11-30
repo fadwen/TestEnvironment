@@ -263,7 +263,14 @@
         $nextUri = $null
         if ($page -and $page.PSObject.Properties['@odata.nextLink']) {
             $link = [string]$page.'@odata.nextLink'
-            if (-not [string]::IsNullOrWhiteSpace($link) -and $link -ne $currentUri) { $nextUri = $link }
+            if (-not [string]::IsNullOrWhiteSpace($link) -and $link -ne $currentUri) {
+                $nextUri = $link
+                # The authorization header goes only to the origin that was asked. A next link
+                # that points anywhere else ends the request before the credential is sent there.
+                if (-not (Test-TestSameOrigin -Uri $nextUri -Reference $currentUri)) {
+                    throw "Graph $Method $ApiVersion$Path returned a next-page link to another origin, which is not followed."
+                }
+            }
         }
     }
 

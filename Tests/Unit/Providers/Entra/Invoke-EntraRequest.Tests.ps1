@@ -234,6 +234,25 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
             }
         }
 
+        It 'refuses a nextLink to another origin before the token is sent there' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-WebRequest {
+                    $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://elsewhere.example/v1.0/users?$skiptoken=abc"}'
+                    [PSCustomObject]@{
+                        RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
+                        Content          = $body
+                        Headers          = @{}
+                    }
+                }
+
+                { Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection } |
+                    Should-Throw -ExceptionMessage '*next-page link to another origin*'
+
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly
+                Should-Invoke Invoke-WebRequest -Times 0 -Exactly -ParameterFilter { $Uri -like '*elsewhere.example*' }
+            }
+        }
+
         It 'stops when nextLink points at the page just fetched' {
             InModuleScope TestEnvironment {
                 # The regression. Graph really does return a self-referential nextLink, and

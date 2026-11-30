@@ -255,6 +255,22 @@ bytes, and a test that an accented response is read correctly from the raw strea
 lives in `Send-FreeIPAHttpRequest`, the one function that suite mocks away; keep that in mind before
 changing it.
 
+### A credential goes only to the origin that was asked
+
+`Invoke-TestWebRequest` passes `-MaximumRedirection 0` and turns a 3xx into the error
+`TestWebRequestRedirectRefused`; the FreeIPA `HttpClientHandler` has `AllowAutoRedirect` off, in
+the compiled handler and the plain one. Nothing follows a redirect. Measured against a local
+server on both editions: with redirects on, `Invoke-WebRequest` drops the `Authorization` header
+on the redirected request and turns a POST into a GET, so no authenticated call can have been
+relying on one, and a refused redirect arrives as `MaximumRedirectExceeded` with no response on
+the exception, so the `Location` cannot be read.
+
+The Okta, Entra and PingOne request functions page by following an absolute link the response
+names. Each calls `Test-TestSameOrigin` first and ends with an error when the link has another
+scheme, host or port, before the token is sent there. Authentik pages by number and OneLogin by
+cursor, so they build their own address. A new provider that follows a link from a response
+needs the same check.
+
 These lessons were in the code from 1.0.0 and not written down, and the PingOne provider was written
 without them. It shipped a string body, and the fault was found only because the seed data carries
 writing systems beyond Latin. **Verify a round trip on Windows PowerShell 5.1, and compare by codepoint

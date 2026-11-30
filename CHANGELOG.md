@@ -22,6 +22,12 @@ All notable changes to this module are recorded here. Format follows
 - **A missing SecretManagement module is installed with `Install-PSResource` where the host has
   it**, and with `Install-Module` where it does not, through one function,
   `Install-TestRequiredModule`. (#74)
+- **No request follows a redirect, and a paging link is followed only on the origin that was
+  asked.** A 3xx from any REST provider now ends the call with an error that says so, where it
+  used to be followed without the authorization header and fail later as something else; the
+  FreeIPA client stops following redirects with the session cookie. The Okta, Entra and PingOne
+  request functions refuse a next-page link whose scheme, host or port differs from the request's,
+  before the token is sent to it. (#75)
 
 ### Fixed
 

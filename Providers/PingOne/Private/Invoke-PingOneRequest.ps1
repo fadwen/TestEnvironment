@@ -185,6 +185,12 @@
         # The self-comparison is the loop guard: a next link identical to the page just fetched
         # would otherwise fetch it forever.
         if (-not $next -or $next -eq $uri) { break }
+
+        # The authorization header goes only to the origin that was asked. A next link that
+        # points anywhere else ends the request before the credential is sent there.
+        if (-not (Test-TestSameOrigin -Uri $next -Reference $uri)) {
+            throw "PingOne $Method $Path returned a next-page link to another origin, which is not followed."
+        }
         $uri = $next
     }
 

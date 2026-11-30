@@ -143,6 +143,20 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'refuses a next link to another origin before the token is sent there' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-WebRequest {
+                    & $script:Respond '{"_embedded":{"users":[{"id":"a"}]},"_links":{"next":{"href":"https://elsewhere.example/v1/page2"}}}'
+                }
+
+                { Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection } |
+                    Should-Throw -ExceptionMessage '*next-page link to another origin*'
+
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly
+                Should-Invoke Invoke-WebRequest -Times 0 -Exactly -ParameterFilter { $Uri -like '*elsewhere.example*' }
+            }
+        }
+
         It 'stops when a next link points back at the page just fetched' {
             # Without the guard a self-referencing link fetches forever.
             InModuleScope TestEnvironment {

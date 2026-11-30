@@ -207,6 +207,11 @@
             $match = [regex]::Match($linkText, '<(?<url>[^>]+)>\s*;\s*rel="next"')
             if ($match.Success -and $match.Groups['url'].Value -ne $currentUri) {
                 $nextUri = $match.Groups['url'].Value
+                # The authorization header goes only to the origin that was asked. A next link
+                # that points anywhere else ends the request before the credential is sent there.
+                if (-not (Test-TestSameOrigin -Uri $nextUri -Reference $currentUri)) {
+                    throw "Okta $Method $Path returned a next-page link to another origin, which is not followed."
+                }
             }
         }
     }

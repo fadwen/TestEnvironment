@@ -239,6 +239,24 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'refuses a next link to another origin before the credential is sent there' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-WebRequest {
+                    [PSCustomObject]@{
+                        Content = '[{"id":"a"}]'
+                        Headers = @{ Link = '<https://elsewhere.example/api/v1/users?after=a>; rel="next"' }
+                        RawContentStream = $null
+                    }
+                }
+
+                { Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Connection $script:Connection -Paginate } |
+                    Should-Throw -ExceptionMessage '*next-page link to another origin*'
+
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly
+                Should-Invoke Invoke-WebRequest -Times 0 -Exactly -ParameterFilter { $Uri -like '*elsewhere.example*' }
+            }
+        }
+
         It 'returns an empty array rather than null when there is nothing to page' {
             # @() and $null behave differently under .Count on Windows PowerShell, and every
             # caller of this treats the result as a collection.
