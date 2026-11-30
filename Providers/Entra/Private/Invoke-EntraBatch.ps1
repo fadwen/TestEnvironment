@@ -197,10 +197,11 @@
                 # Some replication failures arrive as a 400 whose only signal is the message,
                 # such as a just-created directory extension reporting itself "not available",
                 # so the caller can name that text as retryable too.
-                $retryThis = $status -eq 429 -or $status -ge 500 -or
-                ($RetryOnNotFound -and $status -eq 404) -or
-                ($RetryOnErrorMatch -and $errorText -and $status -ge 400 -and $status -lt 500 -and
-                $errorText -match $RetryOnErrorMatch)
+                $isClientError = $status -ge 400 -and $status -lt 500
+                $matchesRetryText = ($RetryOnErrorMatch -and $errorText -and $isClientError -and
+                    $errorText -match $RetryOnErrorMatch)
+                $retryThis = ($status -eq 429 -or $status -ge 500 -or
+                    ($RetryOnNotFound -and $status -eq 404) -or $matchesRetryText)
 
                 if ($retryThis) {
                     $retryable.Add($original)

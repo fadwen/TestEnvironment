@@ -115,11 +115,11 @@
     $assertion = New-OktaClientAssertion -PrivateJwk $credential.privateJwk `
         -ClientId $credential.clientId -Audience $audience
 
+    $assertionType = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
     $form = @(
         'grant_type=client_credentials'
         'scope={0}' -f [uri]::EscapeDataString(($requestedScopes -join ' '))
-        'client_assertion_type={0}' -f
-        [uri]::EscapeDataString('urn:ietf:params:oauth:client-assertion-type:jwt-bearer')
+        'client_assertion_type={0}' -f [uri]::EscapeDataString($assertionType)
         'client_assertion={0}' -f [uri]::EscapeDataString($assertion)
     ) -join '&'
 

@@ -93,9 +93,9 @@
             try {
                 $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                 $ouProps = 'Description', 'ProtectedFromAccidentalDeletion'
+                $parentOU = @{ Name = 'ParentOU'; Expression = { ($_.DistinguishedName -split ',', 2)[1] } }
                 $testOUs = Get-ADOrganizationalUnit -Filter '*' -SearchBase $searchBase -Properties $ouProps |
-                    Select-Object Name, DistinguishedName, Description, ProtectedFromAccidentalDeletion,
-                    @{Name = 'ParentOU'; Expression = { ($_.DistinguishedName -split ',', 2)[1] } }
+                    Select-Object Name, DistinguishedName, Description, ProtectedFromAccidentalDeletion, $parentOU
 
                 $reportData.TestOUs = $testOUs
             } catch {

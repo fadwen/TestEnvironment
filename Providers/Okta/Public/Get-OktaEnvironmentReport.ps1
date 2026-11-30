@@ -306,8 +306,8 @@
                 Out-String | Write-Host
 
             Write-Host "Network zones ($(@($report.NetworkZones).Count)):" -ForegroundColor Cyan
-            $report.NetworkZones | Select-Object Name, Usage, Status,
-            @{ Name = 'Gateways'; Expression = { $_.Gateways -join ', ' } } |
+            $gateways = @{ Name = 'Gateways'; Expression = { $_.Gateways -join ', ' } }
+            $report.NetworkZones | Select-Object Name, Usage, Status, $gateways |
                 Format-Table -AutoSize | Out-String | Write-Host
 
             Write-Host "Policies ($(@($report.Policies).Count)):" -ForegroundColor Cyan
@@ -315,13 +315,13 @@
                 Out-String | Write-Host
 
             Write-Host "Trusted origins ($(@($report.TrustedOrigins).Count)):" -ForegroundColor Cyan
-            $report.TrustedOrigins | Select-Object Name, Origin,
-            @{ Name = 'Scopes'; Expression = { $_.Scopes -join ', ' } } |
+            $scopes = @{ Name = 'Scopes'; Expression = { $_.Scopes -join ', ' } }
+            $report.TrustedOrigins | Select-Object Name, Origin, $scopes |
                 Format-Table -AutoSize | Out-String | Write-Host
 
             Write-Host "Event hooks ($(@($report.EventHooks).Count)):" -ForegroundColor Cyan
-            $report.EventHooks | Select-Object Name, Status, Uri,
-            @{ Name = 'Events'; Expression = { @($_.Events).Count } } |
+            $eventCount = @{ Name = 'Events'; Expression = { @($_.Events).Count } }
+            $report.EventHooks | Select-Object Name, Status, Uri, $eventCount |
                 Format-Table -AutoSize | Out-String | Write-Host
 
             Write-Host "Linked objects ($(@($report.LinkedObjects).Count)):" -ForegroundColor Cyan

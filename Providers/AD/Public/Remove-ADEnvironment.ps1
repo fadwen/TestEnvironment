@@ -356,11 +356,10 @@
                     }
                     $script:Errors += "Group search error: $($_.Exception.Message)"
                 }
-
-                # Step 4b: Remove edge case password settings objects
-                #
             }
 
+            # Step 4b: Remove edge case password settings objects
+            #
             # A password settings object lives in CN=Password Settings Container,CN=System,
             # not under OU=TestData, so it is the one thing outside the tree that a recursive
             # OU delete cannot reach.
@@ -732,10 +731,10 @@
                 # Every removed object that the summary lists above it. The password settings
                 # objects, DNS zones and Group Policy object were once left out, so a full
                 # teardown printed a total six lower than its own lines added up to.
-                TotalRemoved = $script:UsersRemoved + $script:DevicesRemoved +
-                $script:GroupsRemoved + $script:OUsRemoved +
-                $script:PoliciesRemoved + $script:DnsZonesRemoved +
-                $script:GroupPoliciesRemoved + $script:VaultsRemoved
+                TotalRemoved = ($script:UsersRemoved + $script:DevicesRemoved +
+                    $script:GroupsRemoved + $script:OUsRemoved +
+                    $script:PoliciesRemoved + $script:DnsZonesRemoved +
+                    $script:GroupPoliciesRemoved + $script:VaultsRemoved)
             }
 
             # Display summary
