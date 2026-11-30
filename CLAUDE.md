@@ -238,7 +238,11 @@ and its error and retry handling:
   `Invoke-RestMethod`. 5.1 decodes by the declared charset and falls back to Latin-1; Okta declares
   none, which turned every accented name into mojibake. A service that declares UTF-8 today is not a
   reason to trust it, because the header is not this module's to control.
-- **TLS 1.2 is added on the Desktop edition**, only ever adding to the enabled set. PowerShell 7
+- **TLS 1.2 is added on the Desktop edition**, only ever adding to the enabled set, and only to a
+  set that names protocols. `SystemDefault` is the value 0 and means the operating system chooses,
+  so `-bor Tls12` on it gives `Tls12` alone and pins the whole session to TLS 1.2: the module did
+  that on every current Windows through 1.5.0. `Core/Resolve-TestSecurityProtocol.ps1` is the one
+  place the decision is made, a pure function so it is tested on both editions. PowerShell 7
   negotiates on its own, and `Get-TestRuntime` is what says which this is.
 - **The progress bar is suppressed** around `Invoke-WebRequest`, which on 5.1 costs more than the calls.
 

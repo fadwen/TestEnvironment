@@ -240,14 +240,48 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    It 'adds TLS 1.2 to the enabled protocols on the Desktop edition without removing any' -Skip:($PSVersionTable.PSEdition -ne 'Desktop') {
-        InModuleScope TestEnvironment {
-            $before = [System.Net.ServicePointManager]::SecurityProtocol
-            $null = Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET
-            $after = [System.Net.ServicePointManager]::SecurityProtocol
+    Context 'TLS on the Desktop edition' {
 
-            ($after -band [System.Net.SecurityProtocolType]::Tls12) -eq [System.Net.SecurityProtocolType]::Tls12 | Should-BeTrue
-            ($after -band $before) -eq $before | Should-BeTrue
+        # ServicePointManager is process-wide, so each test puts back what it found.
+        BeforeEach {
+            $script:ProtocolBefore = [System.Net.ServicePointManager]::SecurityProtocol
+        }
+
+        AfterEach {
+            [System.Net.ServicePointManager]::SecurityProtocol = $script:ProtocolBefore
+        }
+
+        It 'adds TLS 1.2 to a set that names older protocols, without removing any' -Skip:($PSVersionTable.PSEdition -ne 'Desktop') {
+            $older = [System.Net.SecurityProtocolType]'Ssl3, Tls'
+            [System.Net.ServicePointManager]::SecurityProtocol = $older
+
+            InModuleScope TestEnvironment {
+                $null = Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET
+            }
+
+            [System.Net.ServicePointManager]::SecurityProtocol |
+                Should-Be ([System.Net.SecurityProtocolType]'Ssl3, Tls, Tls12')
+        }
+
+        It 'leaves SystemDefault alone, because adding to it would pin the session to TLS 1.2' -Skip:($PSVersionTable.PSEdition -ne 'Desktop') {
+            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::SystemDefault
+
+            InModuleScope TestEnvironment {
+                $null = Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET
+            }
+
+            [System.Net.ServicePointManager]::SecurityProtocol |
+                Should-Be ([System.Net.SecurityProtocolType]::SystemDefault)
+        }
+
+        It 'never touches the protocols on PowerShell 7' -Skip:($PSVersionTable.PSEdition -ne 'Core') {
+            InModuleScope TestEnvironment {
+                Mock Resolve-TestSecurityProtocol { throw 'The TLS decision must not be asked on PowerShell 7.' }
+
+                $null = Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET
+
+                Should-Invoke Resolve-TestSecurityProtocol -Times 0 -Exactly
+            }
         }
     }
 }
