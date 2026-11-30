@@ -176,7 +176,9 @@ function Invoke-OneLoginRequest {
                     continue
                 }
 
-                $message = 'OneLogin {0} {1} failed with HTTP {2}: {3}' -f $Method, $Path, $detail.Status, $detail.Summary
+                # No status when no response arrived, or when a redirect was refused.
+                $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
+                $message = 'OneLogin {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
                 throw (New-Object System.Exception($message, $_.Exception))
             }
         }

@@ -14,8 +14,9 @@ function Test-TestSameOrigin {
     the authorization header to that link. A link that points at another origin would
     otherwise receive the credential.
 
-    An address that is empty, relative, or not an address at all has no origin, and the
-    result is $false.
+    Only http and https addresses have an origin here. An address that is empty, relative, of
+    another scheme, or not an address at all has none, and the result is $false. That includes a
+    rooted path such as /api/users, which .NET reads as a file address on Linux and macOS.
 
     .PARAMETER Uri
     The address that is about to be requested, such as the next-page link of a response.
@@ -62,6 +63,12 @@ function Test-TestSameOrigin {
     }
 
     $ignoreCase = [System.StringComparison]::OrdinalIgnoreCase
+    foreach ($address in $candidate, $expected) {
+        if ($address.Scheme -notin 'http', 'https') {
+            return $false
+        }
+    }
+
     [string]::Equals($candidate.Scheme, $expected.Scheme, $ignoreCase) -and
     [string]::Equals($candidate.Host, $expected.Host, $ignoreCase) -and
     $candidate.Port -eq $expected.Port

@@ -155,8 +155,12 @@ function Invoke-AuthentikRequest {
                 # is retried only for the verbs that are safe to repeat: a GET reads the
                 # same thing twice, a DELETE that already happened answers 404, but a POST
                 # repeated after a lost response creates a second object.
+                #
+                # A refused redirect has no status either, and is not a transport failure:
+                # the server answered, and asking again gets the same answer.
+                $redirectRefused = $_.FullyQualifiedErrorId -like 'TestWebRequestRedirectRefused*'
                 $retryable = ($statusCode -eq 429 -or $statusCode -ge 500) -or
-                    ($statusCode -eq 0 -and $Method -in 'GET', 'DELETE')
+                    ($statusCode -eq 0 -and -not $redirectRefused -and $Method -in 'GET', 'DELETE')
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # Built into a variable first. A concatenation written inline inside
                     # New-Object's argument list binds as one array argument, and the

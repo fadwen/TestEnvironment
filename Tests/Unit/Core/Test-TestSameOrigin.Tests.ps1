@@ -22,6 +22,9 @@ BeforeDiscovery {
         @{ Why = 'another scheme'; Uri = 'http://example.okta.com/x'; Reference = 'https://example.okta.com/x' }
         @{ Why = 'another port'; Uri = 'https://example.okta.com:8443/x'; Reference = 'https://example.okta.com/x' }
         @{ Why = 'a relative address'; Uri = '/api/v1/users?after=a'; Reference = 'https://example.okta.com/x' }
+        @{ Why = 'two rooted paths, which are file addresses on Linux and macOS'; Uri = '/a'; Reference = '/b' }
+        @{ Why = 'two file addresses on one host'; Uri = 'file://server/share/a'; Reference = 'file://server/share/b' }
+        @{ Why = 'two ftp addresses on one host'; Uri = 'ftp://example.okta.com/a'; Reference = 'ftp://example.okta.com/b' }
         @{ Why = 'an empty address'; Uri = ''; Reference = 'https://example.okta.com/x' }
         @{ Why = 'an empty reference'; Uri = 'https://example.okta.com/x'; Reference = '' }
         @{ Why = 'text that is not an address'; Uri = 'not an address'; Reference = 'https://example.okta.com/x' }
