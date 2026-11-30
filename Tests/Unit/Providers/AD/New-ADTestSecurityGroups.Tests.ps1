@@ -90,9 +90,10 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
             $nest = @($script:Added | Where-Object { $_.Members -like 'CN=ZZ-TEST-Sales Management,*' })
             $nest.Count | Should-Be 1
             $nest[0].Group | Should-Be "CN=ZZ-TEST-Sales,OU=Groups,$($script:Root)"
-            # Every lookup is under the seed OU; how many there are follows the data.
-            Should-Invoke Get-ADGroup -Times 0 -Exactly -ParameterFilter { $SearchBase -ne 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            Should-NotInvoke Get-ADGroup -ParameterFilter { -not $SearchBase }
+            # Three existence checks, the child and the parent of the nesting, and two membership
+            # lookups, all under the seed OU: the second line is the total, so none went elsewhere.
+            Should-Invoke Get-ADGroup -Times 7 -Exactly -ParameterFilter { $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+            Should-Invoke Get-ADGroup -Times 7 -Exactly
         }
     }
 
