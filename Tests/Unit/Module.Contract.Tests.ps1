@@ -384,10 +384,12 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
     It 'reads the edition and the platform in Get-TestRuntime and nowhere else' {
         # Get-TestRuntime decides once what the running PowerShell is, and everything that
-        # differs by edition or operating system reads its answer. Seven files had drifted back
+        # differs by edition or operating system reads its answer. Six files had drifted back
         # to testing $PSVersionTable and $IsWindows for themselves, one of them by the major
         # version alone, which is how the same question comes to have several answers.
-        $automatic = 'PSVersionTable', 'IsWindows', 'IsLinux', 'IsMacOS', 'IsCoreCLR'
+        # $PSEdition holds what $PSVersionTable.PSEdition holds, and $env:OS is the other way
+        # two of those files asked whether this is Windows.
+        $automatic = 'PSVersionTable', 'PSEdition', 'IsWindows', 'IsLinux', 'IsMacOS', 'IsCoreCLR', 'env:OS'
         $files = @(
             Get-Item -LiteralPath (Join-Path $script:ModuleRoot 'TestEnvironment.psm1')
             foreach ($folder in 'Core', 'Providers', 'Public') {

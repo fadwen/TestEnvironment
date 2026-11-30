@@ -16,7 +16,7 @@ All notable changes to this module are recorded here. Format follows
   support with 7.5 on 10 November 2026. `Get-TestEnvironmentRuntime` reports `Preferred` from 7.6
   and its recommendation names 7.6; an older PowerShell 7 still works and is told so. The build
   scripts under `Build/` require 7.6. Windows PowerShell 5.1 is supported as before. (#74)
-- **The edition and the platform are read in one place again.** Seven functions tested
+- **The edition and the platform are read in one place again.** Six functions tested
   `$PSVersionTable` or `$IsWindows` for themselves, one by the major version alone; they now read
   `Get-TestRuntime`, and a contract test fails on such a read anywhere else. (#74)
 - **A missing SecretManagement module is installed with `Install-PSResource` where the host has

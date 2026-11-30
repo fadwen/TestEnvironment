@@ -230,7 +230,7 @@ REQUIREMENTS
     absent.
 
     Windows PowerShell 5.1 is kept because a freshly built domain controller has
-    nothing else. The REST providers are better served by PowerShell 7.4, and the
+    nothing else. The REST providers are better served by PowerShell 7.6, and the
     module detects which PowerShell it is running on once, at import, and uses what
     that one can do: on 7 a failed response is read back whole rather than dug out
     of an exception, and TLS needs no help. Get-TestEnvironmentRuntime

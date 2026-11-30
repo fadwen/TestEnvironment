@@ -24,13 +24,13 @@ Describe 'Install-TestRequiredModule' -Tag 'Unit', 'Private' {
             # The bodies only name the parameters, so that the analyzer does not report them unused.
             function script:Install-PSResource {
                 [CmdletBinding()]
-                param([string]$Name, [string]$Scope, [switch]$TrustRepository)
-                $null = $Name, $Scope, $TrustRepository
+                param([string]$Name, [string]$Repository, [string]$Scope, [switch]$TrustRepository)
+                $null = $Name, $Repository, $Scope, $TrustRepository
             }
             function script:Install-Module {
                 [CmdletBinding()]
-                param([string]$Name, [string]$Scope, [switch]$Force, [switch]$AllowClobber, [switch]$SkipPublisherCheck)
-                $null = $Name, $Scope, $Force, $AllowClobber, $SkipPublisherCheck
+                param([string]$Name, [string]$Repository, [string]$Scope, [switch]$Force, [switch]$AllowClobber, [switch]$SkipPublisherCheck)
+                $null = $Name, $Repository, $Scope, $Force, $AllowClobber, $SkipPublisherCheck
             }
             Mock Install-PSResource { }
             Mock Install-Module { }
@@ -52,7 +52,7 @@ Describe 'Install-TestRequiredModule' -Tag 'Unit', 'Private' {
                 Install-TestRequiredModule -Name 'Example.Module' -Scope AllUsers -Confirm:$false -ErrorAction Stop
 
                 Should-Invoke Install-PSResource -Times 1 -Exactly -ParameterFilter {
-                    $Name -eq 'Example.Module' -and $Scope -eq 'AllUsers' -and $TrustRepository
+                    $Name -eq 'Example.Module' -and $Repository -eq 'PSGallery' -and $Scope -eq 'AllUsers' -and $TrustRepository
                 }
                 Should-Invoke Install-Module -Times 0 -Exactly
             }
@@ -65,7 +65,8 @@ Describe 'Install-TestRequiredModule' -Tag 'Unit', 'Private' {
                 Install-TestRequiredModule -Name 'Example.Module' -Confirm:$false -ErrorAction Stop
 
                 Should-Invoke Install-Module -Times 1 -Exactly -ParameterFilter {
-                    $Name -eq 'Example.Module' -and $Scope -eq 'CurrentUser' -and $Force -and $AllowClobber -and
+                    $Name -eq 'Example.Module' -and $Repository -eq 'PSGallery' -and $Scope -eq 'CurrentUser' -and $Force -and
+                    $AllowClobber -and
                     -not $SkipPublisherCheck
                 }
                 Should-Invoke Install-PSResource -Times 0 -Exactly
