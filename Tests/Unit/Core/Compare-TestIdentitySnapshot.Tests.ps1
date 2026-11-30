@@ -1,14 +1,15 @@
-﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.1.0' }
+﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
     The comparison behind Compare-TestEnvironment, on identities alone. What has to hold: a
     person is matched by login key first and by display name among what is left, because the
     Active Directory data logs its people in as first name and initial and agrees with the
     others only on the names; what matches in neither way is reported as only on one side and is
-    not a failure; matched names are compared by codepoint, so the decomposed José that -eq calls
-    equal to the precomposed one is the finding; a display name is never compared against a name
-    composed from parts, because that would call every family-name-first person a mismatch; and
-    the enabled state is reported without a verdict.
+    not a failure; matched names are compared by codepoint, so the decomposed Jose (e with a
+    combining acute accent) that -eq calls equal to the precomposed one is the finding; a
+    display name is never compared against a name composed from parts, because that would call
+    every family-name-first person a mismatch; and the enabled state is reported without a
+    verdict.
 #>
 
 BeforeAll {
@@ -125,7 +126,7 @@ Describe 'Compare-TestIdentitySnapshot' -Tag 'Unit', 'Private' {
             # by codepoint, and never FreeIPA's display name against a name composed from PingOne's.
             $parts = Compare-TestIdentitySnapshot -Left $freeIpa -Right $pingOne
             $parts.NamesCompared | Should-Be 1
-            $parts.NameMismatch[0] | Should-MatchString "Ni" # Nino against Niño
+            $parts.NameMismatch[0] | Should-MatchString "Ni" # Nino against the same name spelled with n-tilde
             $parts.Passed | Should-BeFalse
         }
     }

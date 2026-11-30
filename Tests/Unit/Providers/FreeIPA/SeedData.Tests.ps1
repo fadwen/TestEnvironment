@@ -1,4 +1,4 @@
-﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.1.0' }
+﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
     The seed data is the specification of what the provider builds, and the shapes in it are
@@ -503,7 +503,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             @($addressed | Where-Object { $_.IPAddress -notmatch '^10\.213\.\d{1,3}\.\d{1,3}$' }) | Should-BeCollection -Count 0
             @($addressed | ForEach-Object { [ipaddress]$_.IPAddress }) | Should-BeCollection -Count $addressed.Count
             @($addressed.IPAddress | Sort-Object -Unique).Count | Should-Be $addressed.Count
-            # The core sits in 10.213.0.0/24 with the Zürich kiosk on its own; the bulk starts at .10.
+            # The core sits in 10.213.0.0/24 with the Zurich kiosk on its own; the bulk starts at .10.
             @($script:Hosts | Where-Object { $_.Tier -eq 'Core' -and $_.IPAddress -like '10.213.0.*' }).Count | Should-Be 6
             ($script:Hosts | Where-Object Name -eq 'kiosk01').IPAddress | Should-Be '10.213.9.20'
             @($script:Hosts | Where-Object { $_.Tier -eq 'Bulk' -and [int](($_.IPAddress -split '\.')[2]) -lt 10 }) | Should-BeCollection -Count 0
