@@ -82,8 +82,7 @@ function Import-TestCredentialRecord {
     # this file. Strip it rather than failing on it.
     $text = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($Path)).TrimStart([char]0xFEFF)
     $record = $null
-    try { $record = $text | ConvertFrom-Json }
-    catch { throw "'$Path' is not valid JSON: $($_.Exception.Message)" }
+    try { $record = $text | ConvertFrom-Json } catch { throw "'$Path' is not valid JSON: $($_.Exception.Message)" }
 
     foreach ($field in $Required) {
         if (-not $record.PSObject.Properties[$field] -or [string]::IsNullOrWhiteSpace([string]$record.$field)) {

@@ -233,8 +233,13 @@
                 }
             } catch { Write-Verbose "Could not read the failed response's body: $($_.Exception.Message)" }
         }
-        $description = if ($errorResponse.PSObject.Properties['StatusDescription']) { [string]$errorResponse.StatusDescription }
-        elseif ($errorResponse.PSObject.Properties['ReasonPhrase']) { [string]$errorResponse.ReasonPhrase } else { '' }
+        $description = if ($errorResponse.PSObject.Properties['StatusDescription']) {
+            [string]$errorResponse.StatusDescription
+        } elseif ($errorResponse.PSObject.Properties['ReasonPhrase']) {
+            [string]$errorResponse.ReasonPhrase
+        } else {
+            ''
+        }
         # Assigned inside the if, not from it as an expression: a statement's output is
         # enumerated on the way out, and a WebHeaderCollection assigned that way arrives as an
         # array of its key names, with every value gone.

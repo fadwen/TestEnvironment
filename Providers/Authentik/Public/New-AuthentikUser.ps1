@@ -83,8 +83,7 @@ function New-AuthentikUser {
             $groups = @()
             if (-not $SkipGroups) {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                    if ($groupPkByKey.ContainsKey($key)) { $groups += $groupPkByKey[$key] }
-                    else {
+                    if ($groupPkByKey.ContainsKey($key)) { $groups += $groupPkByKey[$key] } else {
                         $message = "User '$($row.Username)' lists group '$key', which does not exist. Skipped."
                         $result.Errors += $message
                         Write-Warning $message
@@ -154,8 +153,11 @@ function New-AuthentikUser {
             continue
         }
         $made = @($answer.Output)[-1]
-        if ($plan.ExistingPk) { $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Row.Username)" }
-        else { $result.CreatedUsers++; Write-Verbose "Created user $($plan.Row.Username)" }
+        if ($plan.ExistingPk) {
+            $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Row.Username)"
+        } else {
+            $result.CreatedUsers++; Write-Verbose "Created user $($plan.Row.Username)"
+        }
         if ($made.PasswordSet) { $result.PasswordsSet++ }
         $users.Add([PSCustomObject]@{
                 Id         = [int]$made.Pk

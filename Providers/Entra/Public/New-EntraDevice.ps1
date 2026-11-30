@@ -85,8 +85,11 @@
 
     $idByKey = @{}
     foreach ($result in $createResults) {
-        if ($result.Success -and $result.Body.id) { $idByKey[$result.Reference] = $result.Body.id }
-        else { Write-Warning "Could not create device '$($result.Reference)': $($result.Error)" }
+        if ($result.Success -and $result.Body.id) {
+            $idByKey[$result.Reference] = $result.Body.id
+        } else {
+            Write-Warning "Could not create device '$($result.Reference)': $($result.Error)"
+        }
     }
     Write-Verbose "Created $($idByKey.Count) of $($createRequests.Count) device(s)"
 

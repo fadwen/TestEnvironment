@@ -146,8 +146,11 @@ function New-FreeIPAUser {
                 LeftPreserved = $false; Preserve = ($isPreserved -and -not $existingPreserved.ContainsKey($login))
             }
             if ($isStaged) {
-                if ($existingStaged.ContainsKey($login)) { $plan.Method = 'stageuser_mod'; $plan.IgnoreError = @('EmptyModlist'); $plan.Outcome = 'Updated' }
-                else { $plan.Method = 'stageuser_add'; $plan.Outcome = 'Created' }
+                if ($existingStaged.ContainsKey($login)) {
+                    $plan.Method = 'stageuser_mod'; $plan.IgnoreError = @('EmptyModlist'); $plan.Outcome = 'Updated'
+                } else {
+                    $plan.Method = 'stageuser_add'; $plan.Outcome = 'Created'
+                }
             } elseif ($existingPreserved.ContainsKey($login)) {
                 # Already preserved. Every membership is gone and the entry is the audit trail;
                 # re-adding would mean un-preserving, which is not what a re-run means.
@@ -166,8 +169,9 @@ function New-FreeIPAUser {
                     $options['noprivate'] = $true
                     $options['gidnumber'] = $gidByGroupKey[$groupKey]
                 }
-                if ($plainPassword -and $row.PasswordState -eq 'MustChange') { $options['userpassword'] = $plainPassword }
-                elseif ($plainPassword -and $row.PasswordState -eq 'Current') {
+                if ($plainPassword -and $row.PasswordState -eq 'MustChange') {
+                    $options['userpassword'] = $plainPassword
+                } elseif ($plainPassword -and $row.PasswordState -eq 'Current') {
                     $plan.Temporary = New-TestPassword -Length 24
                     $options['userpassword'] = $plan.Temporary
                 }
@@ -199,8 +203,11 @@ function New-FreeIPAUser {
     }
     $done = @($plans | Where-Object { -not $failed.ContainsKey($_.Login) })
     foreach ($plan in $done) {
-        if ($plan.Outcome -eq 'Created') { $result.CreatedUsers++; Write-Verbose "Created user $($plan.Login)" }
-        else { $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Login)" }
+        if ($plan.Outcome -eq 'Created') {
+            $result.CreatedUsers++; Write-Verbose "Created user $($plan.Login)"
+        } else {
+            $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Login)"
+        }
         if ($plan.IsStaged) { $result.StagedUsers++ }
         if ($plan.LeftPreserved) { $result.PreservedUsers++; Write-Verbose "Left $($plan.Login) preserved" }
     }

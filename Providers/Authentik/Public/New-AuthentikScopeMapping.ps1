@@ -92,8 +92,9 @@ function New-AuthentikScopeMapping {
                     # standard openid, email and profile scopes it was created with.
                     $providerPk = $providerBySlug[$slug]
                     $provider = $null
-                    try { $provider = Invoke-AuthentikRequest -Method GET -Path "/providers/oauth2/$providerPk/" -Connection $connection }
-                    catch {
+                    try {
+                        $provider = Invoke-AuthentikRequest -Method GET -Path "/providers/oauth2/$providerPk/" -Connection $connection
+                    } catch {
                         $message = "Scope mapping '$name' names application '$slug', whose provider is not OAuth2. Skipped."
                         $result.Errors += $message
                         Write-Warning $message

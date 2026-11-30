@@ -67,8 +67,11 @@ function New-FreeIPAAutomemberRule {
                 $exclusive = $condition.StartsWith('!')
                 $attribute, $pattern = $condition.TrimStart('!') -split '=', 2
                 $conditionOptions = @{ type = $type; key = $attribute }
-                if ($exclusive) { $conditionOptions['automemberexclusiveregex'] = [object[]]@($pattern) }
-                else { $conditionOptions['automemberinclusiveregex'] = [object[]]@($pattern) }
+                if ($exclusive) {
+                    $conditionOptions['automemberexclusiveregex'] = [object[]]@($pattern)
+                } else {
+                    $conditionOptions['automemberinclusiveregex'] = [object[]]@($pattern)
+                }
                 $outcome = Invoke-FreeIPARequest -Method 'automember_add_condition' -Arguments $name -Options $conditionOptions -Connection $connection
                 if ($outcome -and $outcome.PSObject.Properties['completed']) { $result.ConditionsApplied += [int]$outcome.completed }
                 foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {

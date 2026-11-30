@@ -165,9 +165,11 @@
         # nothing and made "which policies affect this app" unanswerable in the lab.
         $includeApplicationIds = @(foreach ($key in ($definition.IncludeApplications -split ';' | Where-Object { $_ })) {
                 $trimmed = $key.Trim()
-                if ($trimmed -eq 'All') { 'All' }
-                elseif ($applicationsByKey.ContainsKey($trimmed)) { $applicationsByKey[$trimmed] }
-                else {
+                if ($trimmed -eq 'All') {
+                    'All'
+                } elseif ($applicationsByKey.ContainsKey($trimmed)) {
+                    $applicationsByKey[$trimmed]
+                } else {
                     Write-Warning "Policy '$($definition.Key)' targets application '$trimmed', which does not exist. Skipping the policy rather than widening it to All."
                     $null
                 }
@@ -200,12 +202,18 @@
         }
 
         $includeLocationIds = @(foreach ($key in ($definition.IncludeLocations -split ';' | Where-Object { $_ })) {
-                if ($locationsByKey.ContainsKey($key.Trim())) { $locationsByKey[$key.Trim()] }
-                else { Write-Warning "Policy '$($definition.Key)' includes location '$($key.Trim())', which does not exist. The condition is weaker than intended." }
+                if ($locationsByKey.ContainsKey($key.Trim())) {
+                    $locationsByKey[$key.Trim()]
+                } else {
+                    Write-Warning "Policy '$($definition.Key)' includes location '$($key.Trim())', which does not exist. The condition is weaker than intended."
+                }
             })
         $excludeLocationIds = @(foreach ($key in ($definition.ExcludeLocations -split ';' | Where-Object { $_ })) {
-                if ($locationsByKey.ContainsKey($key.Trim())) { $locationsByKey[$key.Trim()] }
-                else { Write-Warning "Policy '$($definition.Key)' excludes location '$($key.Trim())', which does not exist. The condition is weaker than intended." }
+                if ($locationsByKey.ContainsKey($key.Trim())) {
+                    $locationsByKey[$key.Trim()]
+                } else {
+                    Write-Warning "Policy '$($definition.Key)' excludes location '$($key.Trim())', which does not exist. The condition is weaker than intended."
+                }
             })
 
         if ($includeLocationIds -or $excludeLocationIds) {

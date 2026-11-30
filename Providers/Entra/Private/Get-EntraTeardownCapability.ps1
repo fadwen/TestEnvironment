@@ -181,9 +181,11 @@ function Get-EntraTeardownCapability {
 
         $allowed = $true
         $reason = 'unknown identity; attempting'
-        if ($byPermission.Count -gt 0) { $reason = "permission $($byPermission[0])" }
-        elseif ($byRole.Count -gt 0) { $reason = 'a directory role' }
-        elseif ($known) {
+        if ($byPermission.Count -gt 0) {
+            $reason = "permission $($byPermission[0])"
+        } elseif ($byRole.Count -gt 0) {
+            $reason = 'a directory role'
+        } elseif ($known) {
             $allowed = $false
             $reason = "the token carries none of $($need.Permissions -join ', ') and the identity holds no directory role that permits it"
         }

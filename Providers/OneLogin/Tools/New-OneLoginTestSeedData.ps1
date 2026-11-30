@@ -313,11 +313,17 @@ foreach ($adUser in $adUsers) {
     $managerOf[$key] = $manager
 
     $bucket = $hash % 100
-    $status = if ($adUser.Enabled -eq 'False') { 'Suspended' }
-    elseif ($bucket -lt 80) { 'Active' }
-    elseif ($bucket -lt 92) { 'PasswordPending' }
-    elseif ($bucket -lt 97) { 'PasswordExpired' }
-    else { 'AwaitingPasswordReset' }
+    $status = if ($adUser.Enabled -eq 'False') {
+        'Suspended'
+    } elseif ($bucket -lt 80) {
+        'Active'
+    } elseif ($bucket -lt 92) {
+        'PasswordPending'
+    } elseif ($bucket -lt 97) {
+        'PasswordExpired'
+    } else {
+        'AwaitingPasswordReset'
+    }
 
     $department = if ($adUser.Department) { $adUser.Department } else { 'General' }
     $costCenter = 'CC-{0}' -f (700 + ((Get-StableHash $department) % 200))

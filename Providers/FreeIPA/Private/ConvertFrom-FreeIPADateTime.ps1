@@ -47,8 +47,11 @@ function ConvertFrom-FreeIPADateTime {
     if ($Value -is [DateTime]) { return [DateTimeOffset]::new($Value.ToUniversalTime(), [TimeSpan]::Zero) }
 
     $text = $null
-    if ($Value -is [string]) { $text = $Value }
-    elseif ($Value.PSObject.Properties['__datetime__']) { $text = [string]$Value.__datetime__ }
+    if ($Value -is [string]) {
+        $text = $Value
+    } elseif ($Value.PSObject.Properties['__datetime__']) {
+        $text = [string]$Value.__datetime__
+    }
     if ([string]::IsNullOrWhiteSpace($text)) { return $null }
 
     $parsed = [DateTime]::MinValue

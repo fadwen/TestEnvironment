@@ -78,11 +78,17 @@ function Get-TestRuntime {
     # lacks PSEdition altogether.
     $edition = if ($PSVersionTable['PSEdition']) { [string]$PSVersionTable['PSEdition'] } else { 'Desktop' }
     $version = [version]$PSVersionTable['PSVersion']
-    $platform = if ($edition -eq 'Desktop') { 'Windows' }
-    elseif ($PSVersionTable['Platform'] -eq 'Win32NT') { 'Windows' }
-    elseif ([string]$PSVersionTable['OS'] -match 'Darwin') { 'macOS' }
-    elseif ($PSVersionTable['Platform'] -eq 'Unix') { 'Linux' }
-    else { 'Unknown' }
+    $platform = if ($edition -eq 'Desktop') {
+        'Windows'
+    } elseif ($PSVersionTable['Platform'] -eq 'Win32NT') {
+        'Windows'
+    } elseif ([string]$PSVersionTable['OS'] -match 'Darwin') {
+        'macOS'
+    } elseif ($PSVersionTable['Platform'] -eq 'Unix') {
+        'Linux'
+    } else {
+        'Unknown'
+    }
 
     $webRequest = @((Get-Command -Name Invoke-WebRequest -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)
     $fromJson = @((Get-Command -Name ConvertFrom-Json -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)

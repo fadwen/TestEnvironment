@@ -117,8 +117,11 @@ function Invoke-OneLoginRequest {
     $requestBody = $Body
     $ignoredStatus = $IgnoreStatus
 
-    $base = if ($Path.StartsWith('/')) { 'https://{0}{1}' -f $Connection.ApiHost, $Path }
-    else { 'https://{0}/api/2/{1}' -f $Connection.ApiHost, $Path }
+    $base = if ($Path.StartsWith('/')) {
+        'https://{0}{1}' -f $Connection.ApiHost, $Path
+    } else {
+        'https://{0}/api/2/{1}' -f $Connection.ApiHost, $Path
+    }
 
     $buildUri = {
         param([hashtable]$Values)

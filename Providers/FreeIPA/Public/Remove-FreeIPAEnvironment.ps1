@@ -431,8 +431,11 @@ function Remove-FreeIPAEnvironment {
                         $record = $null
                         try { $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json } catch { $record = $null }
                         if ($record -and $record.PSObject.Properties['secretName'] -and $record.secretName) {
-                            try { Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false }
-                            catch { Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)" }
+                            try {
+                                Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false
+                            } catch {
+                                Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)"
+                            }
                         }
                         Remove-Item -LiteralPath $recordPath -Force
                         $results.ServiceAccount.Removed += $recordPath

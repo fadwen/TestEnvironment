@@ -147,8 +147,11 @@ function Invoke-FreeIPARequest {
         }
 
         $parsed = $null
-        try { $parsed = $response.Body | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw "FreeIPA $Method answered something that is not JSON: $($_.Exception.Message)" }
+        try {
+            $parsed = $response.Body | ConvertFrom-Json -ErrorAction Stop
+        } catch {
+            throw "FreeIPA $Method answered something that is not JSON: $($_.Exception.Message)"
+        }
 
         if ($parsed.PSObject.Properties['error'] -and $parsed.error) {
             $errorName = [string]$parsed.error.name

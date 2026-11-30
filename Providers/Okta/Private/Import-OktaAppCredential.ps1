@@ -77,8 +77,11 @@
             -VaultPassword $VaultPassword
         $record = $read.Record
         $protection = $read.Protection
-        try { $privateJwk = $read.Secret | ConvertFrom-Json }
-        catch { throw "The stored private key in '$Path' is not valid JSON: $($_.Exception.Message)" }
+        try {
+            $privateJwk = $read.Secret | ConvertFrom-Json
+        } catch {
+            throw "The stored private key in '$Path' is not valid JSON: $($_.Exception.Message)"
+        }
     }
 
     return [PSCustomObject]@{

@@ -67,8 +67,11 @@ function Get-AuthentikErrorDetail {
             if ($property.Name -eq 'code') { continue }
             $messages = @($property.Value | ForEach-Object { [string]$_ } | Where-Object { $_ })
             if ($messages.Count -eq 0) { continue }
-            if ($property.Name -eq 'non_field_errors') { $messages -join '; ' }
-            else { '{0}: {1}' -f $property.Name, ($messages -join '; ') }
+            if ($property.Name -eq 'non_field_errors') {
+                $messages -join '; '
+            } else {
+                '{0}: {1}' -f $property.Name, ($messages -join '; ')
+            }
         }
         if ($parts) { return ($parts -join ' | ') }
     }

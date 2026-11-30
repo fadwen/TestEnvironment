@@ -82,8 +82,11 @@ function New-AuthentikGroup {
         try {
             $parents = @()
             foreach ($parentKey in $parentsOf[$row.Name]) {
-                if ($pkByKey.ContainsKey($parentKey)) { $parents += $pkByKey[$parentKey] }
-                else { Write-Warning "Group '$name' names parent '$parentKey', which does not exist yet. Created without it." }
+                if ($pkByKey.ContainsKey($parentKey)) {
+                    $parents += $pkByKey[$parentKey]
+                } else {
+                    Write-Warning "Group '$name' names parent '$parentKey', which does not exist yet. Created without it."
+                }
             }
 
             $attributes = [ordered]@{}

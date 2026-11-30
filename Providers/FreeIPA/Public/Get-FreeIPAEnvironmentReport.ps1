@@ -181,9 +181,13 @@ function Get-FreeIPAEnvironmentReport {
     $groupType = {
         param($entry)
         $classes = @(& $list (& $get $entry 'objectclass'))
-        if ($classes -contains 'ipaexternalgroup') { 'external' }
-        elseif ($classes -contains 'posixgroup') { 'posix' }
-        else { 'nonposix' }
+        if ($classes -contains 'ipaexternalgroup') {
+            'external'
+        } elseif ($classes -contains 'posixgroup') {
+            'posix'
+        } else {
+            'nonposix'
+        }
     }
 
     $sections = [ordered]@{
