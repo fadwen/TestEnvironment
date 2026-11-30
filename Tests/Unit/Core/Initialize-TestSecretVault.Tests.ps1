@@ -103,7 +103,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' -Skip:(-not $script:
 
             Initialize-TestSecretVault -VaultName 'Test' -Install -Confirm:$false | Out-Null
 
-            Should-Invoke Set-SecretStoreConfiguration -Times 1
+            Should-Invoke Set-SecretStoreConfiguration -Times 1 -Exactly
         }
     }
 

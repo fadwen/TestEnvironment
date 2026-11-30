@@ -74,7 +74,7 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             $result.After.Passed | Should-BeTrue
             $result.SeedResult.Skipped | Should-ContainCollection 'Groups'
             # The stray user is reported and left alone.
-            Should-Invoke Write-TestMessage -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Users: 1 object(s) the data does not describe are left alone*zz-test-stray*' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Users: 1 object(s) the data does not describe are left alone*zz-test-stray*' }
         }
     }
 
@@ -95,7 +95,7 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             $script:Verdicts.Add($script:Failing)
             $result = Repair-TestEnvironment
             $result.Repaired | Should-BeFalse
-            Should-Invoke Write-TestMessage -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Not repaired: 2 check(s) still fail*' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Not repaired: 2 check(s) still fail*' }
         }
     }
 

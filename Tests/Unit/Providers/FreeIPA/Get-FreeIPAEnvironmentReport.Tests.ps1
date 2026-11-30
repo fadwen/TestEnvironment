@@ -205,7 +205,7 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $null = Get-FreeIPAEnvironmentReport
             foreach ($section in $script:FreeIPAReportSections) {
-                Should-Invoke Write-Host -Times 1 -ParameterFilter { $Object -like "$section (*" }
+                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
             }
             $script:FreeIPAReportSections | Should-BeCollection @('Users', 'Groups', 'Hostgroups', 'Hosts', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies', 'Services', 'ServiceDelegation', 'IdViews', 'IdOverrides', 'OtpTokens', 'AutomemberRules', 'Automount', 'SelinuxUserMaps', 'CertMapRules', 'CaAcls', 'Certificates', 'DnsZones', 'DnsRecords', 'IdentityProviders')
         }

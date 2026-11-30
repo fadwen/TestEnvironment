@@ -288,7 +288,7 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 Get-EntraSeededObject -Type Groups -Connection $script:TestConnection | Out-Null
 
-                Should-Invoke Invoke-EntraRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
                     $Path -like '/directory/administrativeUnits/*/members/microsoft.graph.group'
                 }
             }
@@ -300,7 +300,7 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
                 # tenant rather than one prefix, quite apart from being slow at this volume.
                 Get-EntraSeededObject -Type Groups -Connection $script:TestConnection | Out-Null
 
-                Should-Invoke Invoke-EntraRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
                     $Path -eq '/groups' -and $Query['$filter'] -eq "startswith(displayName,'ENTRALAB-')"
                 }
             }
@@ -310,7 +310,7 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 Get-EntraSeededObject -Type Users -Connection $script:TestConnection | Out-Null
 
-                Should-Invoke Invoke-EntraRequest -Times 1 -ParameterFilter {
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
                     $Path -eq '/users' -and $Query['$filter'] -eq "startswith(userPrincipalName,'ENTRALAB-')"
                 }
             }

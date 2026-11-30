@@ -59,7 +59,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
                 $null = Invoke-PingOneRequest -Method GET -Path 'groups/abc' -Connection $script:Connection
-                Should-Invoke Invoke-WebRequest -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Uri -eq 'https://api.pingone.com/v1/environments/00000000-0000-4000-8000-000000000001/groups/abc'
                 }
             }
@@ -69,7 +69,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
                 $null = Invoke-PingOneRequest -Method GET -Path '/environments/abc' -Connection $script:Connection
-                Should-Invoke Invoke-WebRequest -ParameterFilter { $Uri -eq 'https://api.pingone.com/v1/environments/abc' }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://api.pingone.com/v1/environments/abc' }
             }
         }
 
@@ -77,7 +77,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
                 $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:Connection
-                Should-Invoke Invoke-WebRequest -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Headers.Authorization -eq 'Bearer test-token' -and $UseBasicParsing
                 }
             }
@@ -93,10 +93,10 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
 
                 $null = Invoke-PingOneRequest -Method POST -Path 'users' -Body @{ name = $name } -Connection $script:Connection
 
-                Should-Invoke Invoke-WebRequest -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Body -is [byte[]] -and $ContentType -eq 'application/json; charset=utf-8'
                 }
-                Should-Invoke Invoke-WebRequest -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $sent = ([System.Text.Encoding]::UTF8.GetString($Body) | ConvertFrom-Json).name
                     [string]::Equals($sent, ('Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7), [StringComparison]::Ordinal)
                 }

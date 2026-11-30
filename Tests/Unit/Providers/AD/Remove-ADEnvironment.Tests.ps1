@@ -370,7 +370,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
                 $null = Remove-ADEnvironment -Force
 
-                Should-Invoke Get-ADGroup -ParameterFilter {
+                Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter {
                     $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                 }
             }
@@ -434,7 +434,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $null = Remove-ADEnvironment -Force
 
                 Should-NotInvoke Remove-ADFineGrainedPasswordPolicy
-                Should-Invoke Write-Warning -ParameterFilter { $Message -like '*EdgeCase Quarterly Review*' }
+                Should-Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -like '*EdgeCase Quarterly Review*' }
             }
         }
 
@@ -588,7 +588,11 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
                 Remove-ADEnvironment -RemoveOUs -Force -WarningAction SilentlyContinue | Out-Null
 
-                Should-Invoke Remove-ADOrganizationalUnit
+                # The container itself is removed exactly once, and nothing outside it is removed.
+                # The count of sub-OU removals follows the function's own list and this mock, which
+                # answers every query with the same OU, so it is not pinned.
+                Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter { $Identity -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                Should-Invoke Remove-ADOrganizationalUnit -Times 0 -Exactly -ParameterFilter { $Identity -notlike '*OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
             }
         }
     }

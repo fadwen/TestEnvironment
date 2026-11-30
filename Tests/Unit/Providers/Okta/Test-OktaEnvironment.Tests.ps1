@@ -137,7 +137,7 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             Should-NotInvoke Write-TestMessage
 
             $null = Test-OktaEnvironment -SkipMembership
-            Should-Invoke Write-TestMessage -ParameterFilter { $Type -eq 'Header' }
+            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' }
         }
     }
 }

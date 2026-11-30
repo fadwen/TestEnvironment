@@ -64,8 +64,8 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":1}' }
                 $null = Invoke-OneLoginRequest -Method GET -Path 'roles/5' -Connection $script:Connection
                 $null = Invoke-OneLoginRequest -Method GET -Path '/auth/rate_limit' -Connection $script:Connection
-                Should-Invoke Invoke-WebRequest -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/api/2/roles/5' }
-                Should-Invoke Invoke-WebRequest -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/auth/rate_limit' }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/api/2/roles/5' }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/auth/rate_limit' }
             }
         }
 
@@ -73,7 +73,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '[]' }
                 $null = Invoke-OneLoginRequest -Method GET -Path 'users' -Query @{ 'custom_attributes.zztest_seed_tag' = 'ZZ-TEST-seed'; fields = 'id,username' } -Connection $script:Connection
-                Should-Invoke Invoke-WebRequest -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Headers.Authorization -eq 'Bearer test-token' -and
                     $Uri -eq 'https://contoso.onelogin.com/api/2/users?custom_attributes.zztest_seed_tag=ZZ-TEST-seed&fields=id%2Cusername'
                 }
@@ -90,8 +90,8 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
 
                 $null = Invoke-OneLoginRequest -Method POST -Path 'users' -Body @{ firstname = $name } -Connection $script:Connection
 
-                Should-Invoke Invoke-WebRequest -ParameterFilter { $Body -is [byte[]] -and $ContentType -eq 'application/json; charset=utf-8' }
-                Should-Invoke Invoke-WebRequest -ParameterFilter {
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Body -is [byte[]] -and $ContentType -eq 'application/json; charset=utf-8' }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $sent = ([System.Text.Encoding]::UTF8.GetString($Body) | ConvertFrom-Json).firstname
                     [string]::Equals($sent, ('Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7), [StringComparison]::Ordinal)
                 }
@@ -120,7 +120,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '[{"id":7}]' }
                 $null = Invoke-OneLoginRequest -Method POST -Path 'roles/1/users' -Body '[7]' -Connection $script:Connection
-                Should-Invoke Invoke-WebRequest -ParameterFilter { [System.Text.Encoding]::UTF8.GetString($Body) -eq '[7]' }
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { [System.Text.Encoding]::UTF8.GetString($Body) -eq '[7]' }
             }
         }
     }
@@ -136,7 +136,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
 
                     @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection).id | Should-BeCollection @(1, 2, 3)
                     Should-Invoke Invoke-WebRequest -Times 2 -Exactly
-                    Should-Invoke Invoke-WebRequest -ParameterFilter { $Uri -like '*limit=2&page=1' }
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -like '*limit=2&page=1' }
                 }
                 finally { $script:OneLoginPageSize = 100 }
             }

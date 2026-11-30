@@ -109,11 +109,11 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'proves roles against the users and apps it found, and policies, mappings, rules and hooks against those' {
             InModuleScope TestEnvironment {
                 $null = Remove-OneLoginEnvironment -Force
-                Should-Invoke Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' -and -not $Unproven -and @($OwnedUserId) -contains '10' -and @($OwnedAppId) -contains '50' }
-                foreach ($type in 'Mappings', 'Hooks', 'AppRules') {
-                    Should-Invoke Get-OneLoginSeededObject -ParameterFilter { $Type -eq $type -and -not $Unproven -and @($OwnedRoleId) -contains '1' }
+                Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Roles' -and -not $Unproven -and @($OwnedUserId) -contains '10' -and @($OwnedAppId) -contains '50' }
+                foreach ($kind in 'Mappings', 'Hooks', 'AppRules') {
+                    Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq $kind -and -not $Unproven -and @($OwnedRoleId) -contains '1' }
                 }
-                Should-Invoke Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Policies' -and -not $Unproven -and @($OwnedGroupId) -contains '2' }
+                Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Policies' -and -not $Unproven -and @($OwnedGroupId) -contains '2' }
             }
         }
 

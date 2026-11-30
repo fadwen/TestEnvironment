@@ -76,7 +76,7 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 $result = Remove-PingOneEnvironment -WhatIf -PassThru 6>$null
                 $result.Cancelled | Should-BeFalse
-                Should-Invoke Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Users' }
+                Should-Invoke Get-PingOneSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' }
                 Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' }
             }
         }
