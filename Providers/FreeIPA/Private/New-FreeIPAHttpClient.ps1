@@ -87,6 +87,7 @@ namespace TestEnvironment.FreeIPA
         {
             var handler = new HttpClientHandler();
             handler.UseCookies = true;
+            handler.AllowAutoRedirect = false;
             handler.CookieContainer = new System.Net.CookieContainer();
             handler.ServerCertificateCustomValidationCallback = (request, cert, chain, errors) =>
             {
@@ -116,6 +117,8 @@ namespace TestEnvironment.FreeIPA
     else {
         $handler = [System.Net.Http.HttpClientHandler]::new()
         $handler.UseCookies = $true
+        # A redirect is not followed: the session cookie would go to wherever it pointed.
+        $handler.AllowAutoRedirect = $false
         $handler.CookieContainer = [System.Net.CookieContainer]::new()
     }
 

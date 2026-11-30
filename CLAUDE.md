@@ -262,6 +262,22 @@ or with an ordinal `[string]::Equals`** - never by `.Length`, which three questi
 a three-unit name pass, and never with `-eq`, which is linguistic and calls a decomposed and a
 precomposed name equal.
 
+### A credential goes only to the origin that was asked
+
+`Invoke-TestWebRequest` passes `-MaximumRedirection 0` and turns a 3xx into the error
+`TestWebRequestRedirectRefused`; the FreeIPA `HttpClientHandler` has `AllowAutoRedirect` off, in
+the compiled handler and the plain one. Nothing follows a redirect. Measured against a local
+server on both editions: with redirects on, `Invoke-WebRequest` drops the `Authorization` header
+on the redirected request and turns a POST into a GET, so no authenticated call can have been
+relying on one, and a refused redirect arrives as `MaximumRedirectExceeded` with no response on
+the exception, so the `Location` cannot be read.
+
+The Okta, Entra and PingOne request functions page by following an absolute link the response
+names. Each calls `Test-TestSameOrigin` first and ends with an error when the link has another
+scheme, host or port, before the token is sent there. Authentik pages by number and OneLogin by
+cursor, so they build their own address. A new provider that follows a link from a response
+needs the same check.
+
 ### The PingOne token comes from the worker's home environment
 
 A worker application's token endpoint belongs to the environment the worker lives in, not the one it

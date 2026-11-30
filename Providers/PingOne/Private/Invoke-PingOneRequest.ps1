@@ -161,7 +161,9 @@
                 return $null
             }
 
-            $message = 'PingOne {0} {1} failed with HTTP {2}: {3}' -f $Method, $Path, $detail.Status, $detail.Summary
+            # No status when no response arrived, or when a redirect was refused.
+            $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
+            $message = 'PingOne {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
             throw (New-Object System.Exception($message, $_.Exception))
         }            $content = $response.Content
 
@@ -185,6 +187,12 @@
         # The self-comparison is the loop guard: a next link identical to the page just fetched
         # would otherwise fetch it forever.
         if (-not $next -or $next -eq $uri) { break }
+
+        # The authorization header goes only to the origin that was asked. A next link that
+        # points anywhere else ends the request before the credential is sent there.
+        if (-not (Test-TestSameOrigin -Uri $next -Reference $uri)) {
+            throw "PingOne $Method $Path returned a next-page link that is not an absolute address on the origin that was asked, and it is not followed."
+        }
         $uri = $next
     }
 

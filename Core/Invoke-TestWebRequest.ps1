@@ -31,6 +31,11 @@
           on its own.
         - The progress bar is suppressed around the call, which on 5.1 costs more than the call,
           and the preference is restored whether the call threw or not.
+        - No redirect is followed. The request can carry a credential, and where a redirect
+          points is the server's choice. A 3xx ends the call with the error
+          TestWebRequestRedirectRefused, whose message names the address without its query
+          string. Both editions report a refused redirect with no response attached, so the
+          error carries no status and no Location.
 
         Get-TestRuntime detects each of those on the cmdlet itself, not from a version number.
 
@@ -120,6 +125,24 @@
         Method          = $Method
         UseBasicParsing = $true
         ErrorAction     = 'Stop'
+        # A redirect is refused, never followed: the request can carry a credential, and the
+        # address a redirect names is the server's choice, not the caller's.
+        MaximumRedirection = 0
+    }
+
+    # The address without its query string, which can hold a token, for a message.
+    $refuseRedirect = {
+        param($status)
+        $target = $Uri
+        $parsed = $null
+        if ([System.Uri]::TryCreate($Uri, [System.UriKind]::Absolute, [ref]$parsed)) {
+            $target = $parsed.GetLeftPart([System.UriPartial]::Path)
+        }
+        $answered = if ($status) { "answered HTTP $status, a redirect" } else { 'answered with a redirect' }
+        $exception = [System.InvalidOperationException]::new(
+            "$Method $target $answered. A redirect is not followed, because the request can carry a credential.")
+        [System.Management.Automation.ErrorRecord]::new(
+            $exception, 'TestWebRequestRedirectRefused', [System.Management.Automation.ErrorCategory]::SecurityError, $target)
     }
     if ($runtime.Capability.SkipHttpErrorCheck) { $arguments['SkipHttpErrorCheck'] = $true }
     if ($Headers -and $Headers.Count -gt 0) { $arguments['Headers'] = $Headers }
@@ -189,6 +212,12 @@
         # exception with no response at all is a transport failure and is not this function's
         # to describe.
         $thrown = $_
+
+        # Both editions report a refused redirect the same way, with no response attached.
+        if ($thrown.FullyQualifiedErrorId -like 'MaximumRedirectExceeded*') {
+            $PSCmdlet.ThrowTerminatingError((& $refuseRedirect $null))
+        }
+
         $errorResponse = $null
         if ($thrown.Exception.PSObject.Properties['Response'] -and $thrown.Exception.Response) { $errorResponse = $thrown.Exception.Response }
         if ($null -eq $errorResponse) { throw }
@@ -229,6 +258,11 @@
     $content = & $decode $response
     $headerTable = & $toHeaderTable $response.Headers
     $statusCode = [int]$response.StatusCode
+
+    # A redirect that arrives as a response is refused like one the cmdlet reported.
+    if ($statusCode -ge 300 -and $statusCode -lt 400) {
+        $PSCmdlet.ThrowTerminatingError((& $refuseRedirect $statusCode))
+    }
 
     # PowerShell 7's way: with -SkipHttpErrorCheck a failed response arrives here like any other,
     # body already decoded from its raw bytes, and becomes the same record the catch above builds.

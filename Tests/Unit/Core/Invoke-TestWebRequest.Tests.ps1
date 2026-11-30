@@ -240,6 +240,58 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
+    Context 'Redirects' {
+
+        It 'tells Invoke-WebRequest to follow no redirect' {
+            InModuleScope TestEnvironment {
+                $null = Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET
+
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $MaximumRedirection -eq 0 }
+            }
+        }
+
+        It 'reports a redirect the cmdlet refused as its own error, without the query string' {
+            InModuleScope TestEnvironment {
+                # What both editions raise for a 3xx under -MaximumRedirection 0: this error ID,
+                # and no response on the exception.
+                Mock Invoke-WebRequest {
+                    $exception = [System.InvalidOperationException]::new('Operation is not valid due to the current state of the object.')
+                    throw [System.Management.Automation.ErrorRecord]::new(
+                        $exception, 'MaximumRedirectExceeded', [System.Management.Automation.ErrorCategory]::InvalidOperation, $null)
+                }
+
+                $caught = $null
+                try {
+                    Invoke-TestWebRequest -Uri 'https://api.example.com/x?token=secret' -Method GET
+                }
+                catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.FullyQualifiedErrorId | Should-Be 'TestWebRequestRedirectRefused,Invoke-TestWebRequest'
+                $caught.Exception.Message | Should-BeLikeString 'GET https://api.example.com/x answered with a redirect.*'
+                $caught.Exception.Message | Should-NotBeLikeString '*secret*'
+            }
+        }
+
+        It 'refuses a redirect that arrives as a response, and names its status' {
+            InModuleScope TestEnvironment {
+                $script:Respond = {
+                    [PSCustomObject]@{
+                        StatusCode       = 302
+                        Headers          = @{ Location = 'https://elsewhere.example/' }
+                        Content          = ''
+                        RawContentStream = $null
+                    }
+                }
+
+                { Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method POST -Body '{}' } |
+                    Should-Throw -FullyQualifiedErrorId 'TestWebRequestRedirectRefused,Invoke-TestWebRequest' -ExceptionMessage '*HTTP 302*'
+            }
+        }
+    }
+
     Context 'TLS on the Desktop edition' {
 
         # ServicePointManager is process-wide, so each test puts back what it found.
