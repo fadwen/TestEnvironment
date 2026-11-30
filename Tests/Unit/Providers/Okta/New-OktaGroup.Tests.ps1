@@ -94,8 +94,13 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
             # names arrive as mojibake, which is exactly the defect the rows exist to catch,
             # so asserting on them here is the point rather than incidental.
             InModuleScope TestEnvironment {
-                $r = New-OktaGroup -GroupName Site-Zurich, Ingenierie-Reseau `
-                    -SkipMemberAssignment -PassThru -Confirm:$false
+                $splat = @{
+                    GroupName = 'Site-Zurich', 'Ingenierie-Reseau'
+                    SkipMemberAssignment = $true
+                    PassThru = $true
+                    Confirm = $false
+                }
+                $r = New-OktaGroup @splat
 
                 @($r.Groups.Name) | Should-BeCollection @(
                     'OKTALAB-Zürich Site Access', 'OKTALAB-Ingénierie Réseau')
@@ -114,8 +119,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                     return [PSCustomObject]@{ id = 'grp-existing' }
                 }
 
-                $r = New-OktaGroup -GroupName Dept-Finance -SkipMemberAssignment `
-                    -PassThru -Confirm:$false
+                $r = New-OktaGroup -GroupName Dept-Finance -SkipMemberAssignment -PassThru -Confirm:$false
 
                 $r.UpdatedGroups | Should-Be 1
                 $r.CreatedGroups | Should-Be 0
@@ -169,8 +173,13 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                     })
                 }
 
-                $r = New-OktaGroup -GroupName Dept-Engineering -PassThru -Confirm:$false `
-                    -WarningAction SilentlyContinue
+                $splat = @{
+                    GroupName = 'Dept-Engineering'
+                    PassThru = $true
+                    Confirm = $false
+                    WarningAction = 'SilentlyContinue'
+                }
+                $r = New-OktaGroup @splat
 
                 $r.CreatedGroups | Should-Be 1
                 $r.MembersAdded | Should-Be 1
@@ -196,8 +205,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
 
         It 'restricts the run to the named groups' {
             InModuleScope TestEnvironment {
-                $r = New-OktaGroup -GroupName Dept-Sales -SkipMemberAssignment `
-                    -PassThru -Confirm:$false
+                $r = New-OktaGroup -GroupName Dept-Sales -SkipMemberAssignment -PassThru -Confirm:$false
 
                 $r.TotalGroups | Should-Be 1
                 $r.Groups[0].Name | Should-Be 'OKTALAB-Sales'
@@ -224,8 +232,14 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                     return [PSCustomObject]@{ id = 'grp-ok' }
                 }
 
-                $r = New-OktaGroup -GroupName Dept-Sales, Dept-Finance `
-                    -SkipMemberAssignment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+                $splat = @{
+                    GroupName = 'Dept-Sales', 'Dept-Finance'
+                    SkipMemberAssignment = $true
+                    PassThru = $true
+                    Confirm = $false
+                    ErrorAction = 'SilentlyContinue'
+                }
+                $r = New-OktaGroup @splat
 
                 $r.CreatedGroups | Should-Be 1
                 @($r.Errors) | Should-BeCollection -Count 1

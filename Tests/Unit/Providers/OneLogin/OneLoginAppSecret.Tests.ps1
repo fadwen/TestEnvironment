@@ -45,8 +45,17 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
         It 'writes a record the reader lists and the credential command returns as a PSCredential, with no secret on the pipeline' {
             InModuleScope TestEnvironment {
                 $secret = 'app-secret-' + [char]0xE9 + '-42'
-                $null = Export-OneLoginAppSecret -Subdomain Contoso -AppId 4001 -AppKey expenses -AppName 'ZZ-TEST-Expenses Web' `
-                    -ClientId 'client-4001' -ClientSecret $secret -Confirm:$false -WarningAction SilentlyContinue
+                $splat = @{
+                    Subdomain = 'Contoso'
+                    AppId = 4001
+                    AppKey = 'expenses'
+                    AppName = 'ZZ-TEST-Expenses Web'
+                    ClientId = 'client-4001'
+                    ClientSecret = $secret
+                    Confirm = $false
+                    WarningAction = 'SilentlyContinue'
+                }
+                $null = Export-OneLoginAppSecret @splat
 
                 $path = Join-Path $script:CredentialRoot 'contoso.onelogin-app.4001.json'
                 Test-Path -LiteralPath $path | Should-BeTrue
@@ -70,8 +79,17 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
         It 'filters by key, and reads nothing for another account' {
             InModuleScope TestEnvironment {
                 foreach ($entry in @(@{ Id = 1; Key = 'expenses' }, @{ Id = 2; Key = 'payroll' })) {
-                    $null = Export-OneLoginAppSecret -Subdomain contoso -AppId $entry.Id -AppKey $entry.Key -AppName "ZZ-TEST-$($entry.Key)" `
-                        -ClientId "c$($entry.Id)" -ClientSecret "s$($entry.Id)" -Confirm:$false -WarningAction SilentlyContinue
+                    $splat = @{
+                        Subdomain = 'contoso'
+                        AppId = $entry.Id
+                        AppKey = $entry.Key
+                        AppName = "ZZ-TEST-$($entry.Key)"
+                        ClientId = "c$($entry.Id)"
+                        ClientSecret = "s$($entry.Id)"
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @splat
                 }
                 @(Get-OneLoginAppCredential -Key payroll -WarningAction SilentlyContinue).Key | Should-BeCollection @('payroll')
                 @(Get-OneLoginAppCredential -Subdomain fabrikam) | Should-BeCollection -Count 0
@@ -80,8 +98,17 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
 
         It 'ignores a file whose content names another app than its file name' {
             InModuleScope TestEnvironment {
-                $null = Export-OneLoginAppSecret -Subdomain contoso -AppId 7 -AppKey expenses -AppName 'ZZ-TEST-Expenses Web' `
-                    -ClientId c -ClientSecret s -Confirm:$false -WarningAction SilentlyContinue
+                $splat = @{
+                    Subdomain = 'contoso'
+                    AppId = 7
+                    AppKey = 'expenses'
+                    AppName = 'ZZ-TEST-Expenses Web'
+                    ClientId = 'c'
+                    ClientSecret = 's'
+                    Confirm = $false
+                    WarningAction = 'SilentlyContinue'
+                }
+                $null = Export-OneLoginAppSecret @splat
                 Rename-Item -LiteralPath (Join-Path $script:CredentialRoot 'contoso.onelogin-app.7.json') -NewName 'contoso.onelogin-app.8.json'
                 @(Get-OneLoginAppSecretRecord -Subdomain contoso -WarningAction SilentlyContinue) | Should-BeCollection -Count 0
             }
@@ -89,8 +116,17 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
 
         It 'removes the record, and the vault secret it points to, only when ShouldProcess allows' {
             InModuleScope TestEnvironment {
-                $null = Export-OneLoginAppSecret -Subdomain contoso -AppId 9 -AppKey expenses -AppName 'ZZ-TEST-Expenses Web' `
-                    -ClientId c -ClientSecret s -Confirm:$false -WarningAction SilentlyContinue
+                $splat = @{
+                    Subdomain = 'contoso'
+                    AppId = 9
+                    AppKey = 'expenses'
+                    AppName = 'ZZ-TEST-Expenses Web'
+                    ClientId = 'c'
+                    ClientSecret = 's'
+                    Confirm = $false
+                    WarningAction = 'SilentlyContinue'
+                }
+                $null = Export-OneLoginAppSecret @splat
                 $record = @(Get-OneLoginAppSecretRecord -Subdomain contoso)[0]
 
                 Remove-OneLoginAppSecret -Record $record -WhatIf | Should-BeFalse
@@ -201,8 +237,17 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 # Seeded app 50 is deleted; app 60 is somebody else's and stays in the account;
                 # app 70 is already gone. Every app has a saved record, and another account has one too.
                 foreach ($entry in @(@{ Id = 50; Sub = 'contoso' }, @{ Id = 60; Sub = 'contoso' }, @{ Id = 70; Sub = 'contoso' }, @{ Id = 50; Sub = 'fabrikam' })) {
-                    $null = Export-OneLoginAppSecret -Subdomain $entry.Sub -AppId $entry.Id -AppKey expenses -AppName "app $($entry.Id)" `
-                        -ClientId c -ClientSecret s -Confirm:$false -WarningAction SilentlyContinue
+                    $splat = @{
+                        Subdomain = $entry.Sub
+                        AppId = $entry.Id
+                        AppKey = 'expenses'
+                        AppName = "app $($entry.Id)"
+                        ClientId = 'c'
+                        ClientSecret = 's'
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @splat
                 }
                 Mock Get-OneLoginSeededObject -ParameterFilter { $Unproven } { }
                 Mock Get-OneLoginSeededObject -ParameterFilter { -not $Unproven } {

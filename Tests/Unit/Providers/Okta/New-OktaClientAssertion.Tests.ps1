@@ -25,8 +25,12 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
     BeforeAll {
         InModuleScope TestEnvironment {
             $script:KeyPair = New-OktaRsaKeyPair -KeySize 2048
-            $script:Assertion = New-OktaClientAssertion -PrivateJwk $script:KeyPair.PrivateJwk `
-                -ClientId '0oaTESTCLIENTID' -Audience 'https://trial-123456.okta.com/oauth2/v1/token'
+            $splat = @{
+                PrivateJwk = $script:KeyPair.PrivateJwk
+                ClientId = '0oaTESTCLIENTID'
+                Audience = 'https://trial-123456.okta.com/oauth2/v1/token'
+            }
+            $script:Assertion = New-OktaClientAssertion @splat
         }
     }
 
@@ -118,8 +122,12 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
 
     It 'produces a different assertion each time' {
         InModuleScope TestEnvironment {
-            $second = New-OktaClientAssertion -PrivateJwk $script:KeyPair.PrivateJwk `
-                -ClientId '0oaTESTCLIENTID' -Audience 'https://trial-123456.okta.com/oauth2/v1/token'
+            $splat = @{
+                PrivateJwk = $script:KeyPair.PrivateJwk
+                ClientId = '0oaTESTCLIENTID'
+                Audience = 'https://trial-123456.okta.com/oauth2/v1/token'
+            }
+            $second = New-OktaClientAssertion @splat
 
             $second | Should-NotBe $script:Assertion
         }
@@ -130,8 +138,12 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
         # symptom is an ImportParameters error about key lengths rather than anything that
         # names the cause.
         InModuleScope TestEnvironment {
-            { New-OktaClientAssertion -PrivateJwk $script:KeyPair.PublicJwk `
-                -ClientId '0oaTESTCLIENTID' -Audience 'https://x/oauth2/v1/token' } |
+            $splat = @{
+                PrivateJwk = $script:KeyPair.PublicJwk
+                ClientId = '0oaTESTCLIENTID'
+                Audience = 'https://x/oauth2/v1/token'
+            }
+            { New-OktaClientAssertion @splat } |
                 Should-Throw -ExceptionMessage '*public key*'
         }
     }

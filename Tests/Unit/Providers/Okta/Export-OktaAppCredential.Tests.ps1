@@ -48,9 +48,17 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         # the key out of it.
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'default.json'
-            $null = Export-OktaAppCredential -Path $path -OrgUrl 'https://trial-1.okta.com' `
-                -ClientId '0oaTEST' -AppId '0oaTEST' -Label 'Lab' -Scopes @('okta.users.manage') `
-                -PrivateJwk $script:Jwk -Confirm:$false
+            $splat = @{
+                Path = $path
+                OrgUrl = 'https://trial-1.okta.com'
+                ClientId = '0oaTEST'
+                AppId = '0oaTEST'
+                Label = 'Lab'
+                Scopes = @('okta.users.manage')
+                PrivateJwk = $script:Jwk
+                Confirm = $false
+            }
+            $null = Export-OktaAppCredential @splat
 
             $raw = Get-Content -Path $path -Raw
             $raw.Contains('U0VDUkVUS0VZTUFURVJJQUw') | Should-BeFalse
@@ -61,9 +69,17 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
     It 'records the protection method it actually used' {
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'method.json'
-            $result = Export-OktaAppCredential -Path $path -OrgUrl 'https://trial-1.okta.com' `
-                -ClientId '0oaTEST' -AppId '0oaTEST' -Label 'Lab' -Scopes @('okta.users.manage') `
-                -PrivateJwk $script:Jwk -Confirm:$false
+            $splat = @{
+                Path = $path
+                OrgUrl = 'https://trial-1.okta.com'
+                ClientId = '0oaTEST'
+                AppId = '0oaTEST'
+                Label = 'Lab'
+                Scopes = @('okta.users.manage')
+                PrivateJwk = $script:Jwk
+                Confirm = $false
+            }
+            $result = Export-OktaAppCredential @splat
 
             $stored = Get-Content -Path $path -Raw | ConvertFrom-Json
             $stored.schemaVersion | Should-Be 2
@@ -74,9 +90,17 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
     It 'round-trips the key through the file unchanged' {
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'roundtrip.json'
-            $null = Export-OktaAppCredential -Path $path -OrgUrl 'https://trial-1.okta.com' `
-                -ClientId '0oaTEST' -AppId '0oaTEST' -Label 'Lab' -Scopes @('okta.users.manage') `
-                -PrivateJwk $script:Jwk -Confirm:$false
+            $splat = @{
+                Path = $path
+                OrgUrl = 'https://trial-1.okta.com'
+                ClientId = '0oaTEST'
+                AppId = '0oaTEST'
+                Label = 'Lab'
+                Scopes = @('okta.users.manage')
+                PrivateJwk = $script:Jwk
+                Confirm = $false
+            }
+            $null = Export-OktaAppCredential @splat
 
             $read = Import-OktaAppCredential -Path $path
 
@@ -94,13 +118,25 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
             $keyPair = New-OktaRsaKeyPair -KeySize 2048
             $path = Join-Path $script:Scratch 'signing.json'
 
-            $null = Export-OktaAppCredential -Path $path -OrgUrl 'https://trial-1.okta.com' `
-                -ClientId '0oaTEST' -AppId '0oaTEST' -Label 'Lab' -Scopes @('okta.users.manage') `
-                -PrivateJwk $keyPair.PrivateJwk -Confirm:$false
+            $splat = @{
+                Path = $path
+                OrgUrl = 'https://trial-1.okta.com'
+                ClientId = '0oaTEST'
+                AppId = '0oaTEST'
+                Label = 'Lab'
+                Scopes = @('okta.users.manage')
+                PrivateJwk = $keyPair.PrivateJwk
+                Confirm = $false
+            }
+            $null = Export-OktaAppCredential @splat
 
             $read = Import-OktaAppCredential -Path $path
-            $assertion = New-OktaClientAssertion -PrivateJwk $read.privateJwk `
-                -ClientId '0oaTEST' -Audience 'https://trial-1.okta.com/oauth2/v1/token'
+            $splat = @{
+                PrivateJwk = $read.privateJwk
+                ClientId = '0oaTEST'
+                Audience = 'https://trial-1.okta.com/oauth2/v1/token'
+            }
+            $assertion = New-OktaClientAssertion @splat
 
             @($assertion -split '\.').Count | Should-Be 3
         }
@@ -121,8 +157,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
             Set-Content -Path $path -Value ($legacy | ConvertTo-Json -Depth 10)
 
             $warnings = @()
-            $read = Import-OktaAppCredential -Path $path -WarningVariable warnings `
-                -WarningAction SilentlyContinue
+            $read = Import-OktaAppCredential -Path $path -WarningVariable warnings -WarningAction SilentlyContinue
 
             $read.privateJwk.d | Should-Be 'U0VDUkVUS0VZTUFURVJJQUw'
             $read.protection | Should-Be 'None'
@@ -165,9 +200,17 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
                 $path = Join-Path $script:Scratch 'acl.json'
-                $null = Export-OktaAppCredential -Path $path -OrgUrl 'https://trial-1.okta.com' `
-                    -ClientId '0oaTEST' -AppId '0oaTEST' -Label 'Lab' -Scopes @('okta.users.manage') `
-                    -PrivateJwk $script:Jwk -Confirm:$false
+                $splat = @{
+                    Path = $path
+                    OrgUrl = 'https://trial-1.okta.com'
+                    ClientId = '0oaTEST'
+                    AppId = '0oaTEST'
+                    Label = 'Lab'
+                    Scopes = @('okta.users.manage')
+                    PrivateJwk = $script:Jwk
+                    Confirm = $false
+                }
+                $null = Export-OktaAppCredential @splat
 
                 $acl = Get-Acl -Path $path
                 $acl.AreAccessRulesProtected | Should-BeTrue
