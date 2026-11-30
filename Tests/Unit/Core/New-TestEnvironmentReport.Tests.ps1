@@ -29,7 +29,11 @@ Describe 'New-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 Target = 'https://dev-1.okta.com'
                 TypeName = 'OktaEnvironmentReport'
                 Property = ([ordered]@{ Prefix = 'OKTALAB'; Licence = [PSCustomObject]@{ Limit = 10 } })
-                Section = ([ordered]@{ Users = @([PSCustomObject]@{ Login = 'a' }, [PSCustomObject]@{ Login = 'b' }); Groups = @(); Apps = @($null, [PSCustomObject]@{ Label = 'x' }) })
+                Section = ([ordered]@{
+                        Users = @([PSCustomObject]@{ Login = 'a' }, [PSCustomObject]@{ Login = 'b' })
+                        Groups = @()
+                        Apps = @($null, [PSCustomObject]@{ Label = 'x' })
+                    })
             }
             $report = New-TestEnvironmentReport @splat
 

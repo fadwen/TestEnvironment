@@ -430,7 +430,8 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     RetryOnErrorMatch = 'does not reference a valid application object'
                     Body = @{ appId = 'x' }
                 }
-                { Invoke-EntraRequest @splat } | Should-Throw -ExceptionMessage '*failed with HTTP 400*Something else entirely*'
+                { Invoke-EntraRequest @splat } |
+                    Should-Throw -ExceptionMessage '*failed with HTTP 400*Something else entirely*'
 
                 $script:CallCount | Should-Be 1
             }
