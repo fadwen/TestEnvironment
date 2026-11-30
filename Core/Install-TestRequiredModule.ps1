@@ -12,9 +12,10 @@ function Install-TestRequiredModule {
     The installer is detected on the command, not from the version of PowerShell, so a 5.1
     host with PSResourceGet installed uses it.
 
-    The module is installed without a prompt. Install-PSResource is called with
-    -TrustRepository and Install-Module with -Force, and an existing command of the same name is
-    replaced on both paths.
+    The module is taken from the repository registered as PSGallery, and from no other, on
+    both paths: a feed registered ahead of it is not asked. It is installed without a prompt.
+    Install-PSResource is called with -TrustRepository and Install-Module with -Force, and an
+    existing command of the same name is replaced on both paths.
 
     A failure of either installer is a terminating error of this function.
 
@@ -69,11 +70,14 @@ function Install-TestRequiredModule {
     try {
         if ($usePSResourceGet) {
             Write-Verbose "Installing $Name with Install-PSResource"
-            $null = Install-PSResource -Name $Name -Scope $Scope -TrustRepository -ErrorAction Stop
+            # The repository is named: -TrustRepository alone trusts every registered feed, and
+            # the first one that has a package of this name would supply it.
+            $null = Install-PSResource -Name $Name -Repository 'PSGallery' -Scope $Scope -TrustRepository -ErrorAction Stop
         } else {
             Write-Verbose "Installing $Name with Install-Module"
             $arguments = @{
                 Name = $Name
+                Repository = 'PSGallery'
                 Scope = $Scope
                 Force = $true
                 AllowClobber = $true
