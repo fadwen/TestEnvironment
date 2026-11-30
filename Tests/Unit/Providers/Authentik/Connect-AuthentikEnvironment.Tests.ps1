@@ -69,7 +69,7 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
     It 'rejects a prefix with no trailing separator' {
         InModuleScope TestEnvironment {
-            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:Token -Prefix 'LAB' } | Should-Throw
+            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:Token -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-AuthentikEnvironment'
         }
     }
 

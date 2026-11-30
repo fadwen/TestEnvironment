@@ -37,13 +37,13 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
             # asked for less - the two real callers use 16 and 24 - and a lab password short
             # enough to be worth attacking is not worth the parameter range that allows it.
             InModuleScope TestEnvironment {
-                { New-TestPassword -Length 15 } | Should-Throw
+                { New-TestPassword -Length 15 } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,New-TestPassword'
             }
         }
 
         It 'rejects a length above the documented maximum of 128' {
             InModuleScope TestEnvironment {
-                { New-TestPassword -Length 129 } | Should-Throw
+                { New-TestPassword -Length 129 } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,New-TestPassword'
             }
         }
 
@@ -213,7 +213,7 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
                             'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '2', '3', '4', '5', '6',
                             '7', '8', '9', '!', '#', '$', '%', '*', '+', '-', '=', '?', '@'))
                 }
-            } | Should-Throw
+            } | Should-Throw -ExceptionMessage '*Could not generate a password avoiding*'
         }
 
         It 'behaves as before when no substrings are given' {

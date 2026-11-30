@@ -97,7 +97,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' -Skip:(-not $script:HasSecr
             $own = ConvertTo-SecureString -String 'MyOwnPassword' -AsPlainText -Force
 
             { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' -VaultPassword $own } |
-                Should-Throw
+                Should-Throw -ExceptionMessage "*Could not read secret 'key' from vault 'EntraEnvironment'*"
 
             $script:Attempts | Should-BeCollection @('MyOwnPassword')
         }

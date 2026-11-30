@@ -145,7 +145,7 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
             $path | Should-MatchString '\.testenvironment'
             (Split-Path $path -Leaf) | Should-Be 'auth.example.com.serviceaccount.json'
             Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com' -Path 'C:\elsewhere\x.json' | Should-Be 'C:\elsewhere\x.json'
-            { Get-AuthentikCredentialPath -BaseUrl 'not a url' } | Should-Throw
+            { Get-AuthentikCredentialPath -BaseUrl 'not a url' } | Should-Throw -ExceptionMessage '*is not a usable URL*'
         }
     }
 }

@@ -97,7 +97,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
 
             $r = Invoke-FreeIPARequest -Method 'user_show' -Arguments 'nobody' -IgnoreError 'NotFound' -Connection $script:Connection
             $r | Should-BeNull
-            { Invoke-FreeIPARequest -Method 'user_show' -Arguments 'nobody' -IgnoreError 'EmptyModlist' -Connection $script:Connection } | Should-Throw
+            { Invoke-FreeIPARequest -Method 'user_show' -Arguments 'nobody' -IgnoreError 'EmptyModlist' -Connection $script:Connection } | Should-Throw -ExceptionMessage '*failed (NotFound 4001)*'
         }
     }
 

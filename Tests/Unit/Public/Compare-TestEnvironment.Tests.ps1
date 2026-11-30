@@ -77,7 +77,7 @@ Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             { Compare-TestEnvironment -Provider Entra, Nowhere -Quiet } | Should-Throw -ExceptionMessage "*No provider called 'Nowhere'*"
             { Compare-TestEnvironment -Provider Entra, Entra -Quiet } | Should-Throw -ExceptionMessage '*two different providers*'
-            { Compare-TestEnvironment -Provider Entra -Quiet } | Should-Throw
+            { Compare-TestEnvironment -Provider Entra -Quiet } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Compare-TestEnvironment'
         }
     }
 

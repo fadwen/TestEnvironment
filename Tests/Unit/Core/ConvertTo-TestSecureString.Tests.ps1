@@ -41,13 +41,13 @@ Describe 'ConvertTo-TestSecureString' -Tag 'Unit', 'Private' {
 
         It 'rejects an empty string' {
             InModuleScope TestEnvironment {
-                { ConvertTo-TestSecureString -PlainText '' } | Should-Throw
+                { ConvertTo-TestSecureString -PlainText '' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError*,ConvertTo-TestSecureString'
             }
         }
 
         It 'rejects null' {
             InModuleScope TestEnvironment {
-                { ConvertTo-TestSecureString -PlainText $null } | Should-Throw
+                { ConvertTo-TestSecureString -PlainText $null } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError*,ConvertTo-TestSecureString'
             }
         }
     }

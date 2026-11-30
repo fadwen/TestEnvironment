@@ -51,7 +51,7 @@ Describe 'Test-TestEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $script:ActiveProvider = 'Okta'
             Mock Test-OktaEnvironment { }
-            { Test-TestEnvironment -NoSuchSwitch } | Should-Throw
+            { Test-TestEnvironment -NoSuchSwitch } | Should-Throw -FullyQualifiedErrorId 'NamedParameterNotFound,Test-TestEnvironment'
             Should-NotInvoke Test-OktaEnvironment
         }
     }

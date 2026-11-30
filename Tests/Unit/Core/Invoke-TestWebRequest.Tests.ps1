@@ -111,7 +111,7 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
             $ProgressPreference | Should-Be 'Continue'
 
             Mock Invoke-WebRequest { throw 'boom' }
-            { Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET } | Should-Throw
+            { Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET } | Should-Throw -ExceptionMessage 'boom'
             $ProgressPreference | Should-Be 'Continue'
         }
     }

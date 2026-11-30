@@ -133,7 +133,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
             $path | Should-MatchString '\.testenvironment'
             (Split-Path $path -Leaf) | Should-Be 'ipa.example.com.freeipa.json'
             Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' -Path 'C:\elsewhere\x.json' | Should-Be 'C:\elsewhere\x.json'
-            { Get-FreeIPACredentialPath -BaseUrl 'not a url' } | Should-Throw
+            { Get-FreeIPACredentialPath -BaseUrl 'not a url' } | Should-Throw -ExceptionMessage '*is not a usable URL*'
         }
     }
 }
