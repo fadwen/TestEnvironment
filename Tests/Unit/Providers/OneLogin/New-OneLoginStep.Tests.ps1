@@ -181,6 +181,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 $known = @(4001) + @(5001..($script:NextId))
                 $created = @($script:Sent | Where-Object Path -eq 'users')
                 @($created | Where-Object { $_.Body.manager_user_id -and $known -notcontains [int]$_.Body.manager_user_id }) | Should-BeCollection -Count 0
+                @($script:Sent | Where-Object Path -like 'roles/*/users').Count | Should-BeGreaterThan 0
                 foreach ($grant in @($script:Sent | Where-Object Path -like 'roles/*/users')) {
                     # Assigned before it is wrapped: Windows PowerShell's ConvertFrom-Json emits a
                     # JSON array as one object, so @(... | ConvertFrom-Json) nests it there.
@@ -196,6 +197,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 $null = New-OneLoginUser -Tier Core -Confirm:$false
                 $grants = @($script:Sent | Where-Object Path -like 'roles/*/users')
                 ($grants.Path | Sort-Object) | Should-BeCollection @('roles/31/users', 'roles/32/users', 'roles/33/users', 'roles/34/users')
+                @($grants).Count | Should-BeGreaterThan 0
                 foreach ($grant in $grants) { $grant.Body | Should-MatchString '^\[\d+(,\d+)*\]$' }
                 ($grants | Where-Object Path -eq 'roles/31/users').Body | Should-NotMatchString '4001'
                 ($grants | Where-Object Path -eq 'roles/33/users').Body | Should-MatchString '^\[\d+\]$'
@@ -348,6 +350,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                     $script:Sent.Add([PSCustomObject]@{ Path = $Path; Body = $Body }); [PSCustomObject]@{ id = 900 + $script:Sent.Count }
                 }
                 $null = New-OneLoginApiAuthorization -Confirm:$false
+                @($script:Sent | Where-Object Path -eq 'api_authorizations').Count | Should-BeGreaterThan 0
                 foreach ($server in @($script:Sent | Where-Object Path -eq 'api_authorizations')) {
                     $server.Body.description | Should-MatchString '\[ZZ-TEST-seed\]'
                     $server.Body.configuration.resource_identifier | Should-MatchString '^https://api\.onelogin-lab\.example\.com/'
@@ -433,6 +436,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -like 'mfa/users/*/factors' } { , @([PSCustomObject]@{ factor_id = 77; name = 'Email'; auth_factor_name = 'OneLogin Email' }) }
                 $enrolled = New-OneLoginMfaFactor -PassThru -Confirm:$false
                 $enrolled.EnrolledFactors | Should-Be 3
+                @($script:Sent | Where-Object Path -like 'mfa/users/*/registrations').Count |
+                    Should-BeGreaterThan 0
                 foreach ($request in @($script:Sent | Where-Object Path -like 'mfa/users/*/registrations')) {
                     $request.Body.verified | Should-BeTrue
                     $request.Body.factor_id | Should-Be 77
@@ -500,6 +505,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 ($result | ConvertTo-Json -Depth 6) | Should-NotMatchString 'do-not-keep-me'
 
                 $apps = @($script:Sent | Where-Object Path -eq 'apps' | ForEach-Object Body)
+                @($apps).Count | Should-BeGreaterThan 0
                 foreach ($app in $apps) { $app.description | Should-MatchString '\[ZZ-TEST-seed\]' }
                 @($apps | Where-Object { $_.connector_id -eq 108419 -and $_.configuration.token_endpoint_auth_method -eq 2 }).Count | Should-BeGreaterThan 0
                 @($apps | ForEach-Object { $_.configuration.redirect_uri; $_.configuration.consumer_url } | Where-Object { $_ -like 'http*' -and $_ -notlike '*onelogin-lab.example.com*' }) |
@@ -507,6 +513,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
 
                 $grants = @($script:Sent | Where-Object Path -like 'roles/*/apps')
                 ($grants.Path | Sort-Object) | Should-BeCollection @('roles/31/apps', 'roles/33/apps', 'roles/34/apps')
+                @($grants).Count | Should-BeGreaterThan 0
                 foreach ($grant in $grants) { $grant.Body | Should-MatchString '^\[\d+(,\d+)*\]$' }
             }
         }

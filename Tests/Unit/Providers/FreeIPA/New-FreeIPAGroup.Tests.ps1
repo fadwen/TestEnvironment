@@ -42,6 +42,7 @@ Describe 'New-FreeIPAGroup' -Tag 'Unit', 'Public' {
             $r.Errors | Should-BeCollection -Count 0
             $adds = @($script:Calls | Where-Object { $_.Method -eq 'group_add' })
             $adds.Arguments | Should-BeCollection @('zz-test-all-staff', 'zz-test-ext-partners-posix', 'zz-test-dept-engineering', 'zz-test-ext-partners', 'zz-test-team-platform')
+            @($adds).Count | Should-BeGreaterThan 0
             foreach ($add in $adds) { $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]$' }
             ($adds | Where-Object { $_.Arguments[0] -eq 'zz-test-team-platform' }).Options.nonposix | Should-BeTrue
             ($adds | Where-Object { $_.Arguments[0] -eq 'zz-test-ext-partners' }).Options.external | Should-BeTrue
@@ -160,6 +161,7 @@ Describe 'New-FreeIPAHostgroup' -Tag 'Unit', 'Public' {
             $r.CreatedHostgroups | Should-Be 3
             $adds = @($script:Calls | Where-Object { $_.Method -eq 'hostgroup_add' })
             $adds.Arguments[0] | Should-Be 'zz-test-all-servers'
+            @($adds).Count | Should-BeGreaterThan 0
             foreach ($add in $adds) { $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]$' }
             $nests = @($script:Calls | Where-Object { $_.Method -eq 'hostgroup_add_member' })
             $nests.Count | Should-Be 1

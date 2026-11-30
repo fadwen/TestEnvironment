@@ -66,6 +66,7 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
             @($script:Created | ForEach-Object { $_.Name }) |
                 Should-BeCollection @('ZZ-TEST-executives', 'ZZ-TEST-privileged', 'ZZ-TEST-contractors')
+            @($script:Created).Count | Should-BeGreaterThan 0
             foreach ($policy in $script:Created) {
                 $policy.OtherAttributes['adminDescription'] | Should-Be 'ZZ-TEST-seed'
                 # A protected object cannot be deleted without clearing the flag first.

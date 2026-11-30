@@ -46,7 +46,10 @@ Describe 'The shared people' -Tag 'Unit', 'Contract' {
     }
 
     It 'is read by every seed generator, and none builds a name of its own for a shared person' {
-        foreach ($tool in (Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers') -Filter 'New-*TestSeedData.ps1' -Recurse)) {
+        $providers = Join-Path $script:ModuleRoot 'Providers'
+        $tools = @(Get-ChildItem -Path $providers -Filter 'New-*TestSeedData.ps1' -Recurse)
+        $tools.Count | Should-BeGreaterThan 0
+        foreach ($tool in $tools) {
             $text = Get-Content -LiteralPath $tool.FullName -Raw
             $text | Should-MatchString 'SeedPeople\.csv'
             $text | Should-NotMatchString 'joseDecomposed'

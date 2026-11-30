@@ -105,6 +105,7 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
 
+                @($script:Calls).Count | Should-BeGreaterThan 0
                 foreach ($call in $script:Calls) {
                     if ($null -eq $call.Body) { continue }
                     $json = $call.Body | ConvertTo-Json -Depth 10 -Compress

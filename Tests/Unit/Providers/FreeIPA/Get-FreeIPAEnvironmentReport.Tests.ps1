@@ -204,6 +204,7 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
     It 'renders every section in the shared order to the console' {
         InModuleScope TestEnvironment {
             $null = Get-FreeIPAEnvironmentReport
+            @($script:FreeIPAReportSections).Count | Should-BeGreaterThan 0
             foreach ($section in $script:FreeIPAReportSections) {
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
             }

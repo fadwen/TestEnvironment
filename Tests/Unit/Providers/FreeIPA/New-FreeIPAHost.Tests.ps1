@@ -50,6 +50,7 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             $r.CreatedHosts | Should-Be 3
             $adds = @($script:Calls | Where-Object { $_.Method -eq 'host_add' })
             $adds.Arguments | Should-BeCollection @('zz-test-web01.zz-test-lab.ipa.example.com', 'zz-test-bastion01.zz-test-lab.ipa.example.com', 'zz-test-orphan01.zz-test-lab.ipa.example.com')
+            @($adds).Count | Should-BeGreaterThan 0
             foreach ($add in $adds) {
                 $add.Options.force | Should-BeTrue
                 $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]'

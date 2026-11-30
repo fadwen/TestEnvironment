@@ -166,6 +166,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'never carries the prefix or the tag as a literal, only as a placeholder' {
             # The prefix is applied at creation time from the connection, and the tag with it.
             # A literal in the data would survive a prefix change and stop matching.
+            @(Get-ChildItem -Path $script:DataPath -Filter *.csv).Count | Should-BeGreaterThan 0
             foreach ($file in (Get-ChildItem -Path $script:DataPath -Filter *.csv)) {
                 $text = [System.IO.File]::ReadAllText($file.FullName)
                 $text | Should-NotMatchString '(?i)zz-test'
@@ -246,6 +247,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             @($script:Users | Where-Object { $_.Class -notin 'employee', 'contractor', 'intern', 'service' }) | Should-BeCollection -Count 0
             @($script:Users | Where-Object { $_.UserAuthType -and $_.UserAuthType -notin 'password', 'radius', 'otp', 'pkinit', 'hardened', 'idp', 'passkey' }) | Should-BeCollection -Count 0
             @($script:Users | Where-Object { $_.PasswordState -notin 'None', 'MustChange', 'Current' }) | Should-BeCollection -Count 0
+            @($script:Users).Count | Should-BeGreaterThan 0
             foreach ($u in $script:Users) { $u.NoPrivateGroup | Should-MatchString '^(TRUE|FALSE)$' }
         }
 
@@ -292,6 +294,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'links a radius user to a seeded proxy and an idp user to a seeded provider, and nobody else to either' {
             $proxies = @($script:IdentityProviders | Where-Object Kind -eq 'Radius').Name
             $idps = @($script:IdentityProviders | Where-Object Kind -eq 'Idp').Name
+            @($script:Users).Count | Should-BeGreaterThan 0
             foreach ($u in $script:Users) {
                 if ($u.RadiusProxy) { $proxies | Should-ContainCollection $u.RadiusProxy; $u.UserAuthType | Should-Be 'radius'; $u.RadiusUsername | Should-NotBe '' }
                 if ($u.IdentityProvider) { $idps | Should-ContainCollection $u.IdentityProvider; $u.UserAuthType | Should-Be 'idp'; $u.IdpUserId | Should-NotBe '' }
@@ -321,6 +324,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'gives the user with no private group a POSIX primary group that exists, and nobody else one' {
+            @($script:Users).Count | Should-BeGreaterThan 0
             foreach ($u in $script:Users) {
                 if ($u.NoPrivateGroup -eq 'TRUE') {
                     ($script:Groups | Where-Object Name -eq $u.PrimaryGroup).Type | Should-Be 'posix'
@@ -379,6 +383,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
                 Devanagari = '\p{IsDevanagari}'
             }
 
+            @($blocks.Keys).Count | Should-BeGreaterThan 0
             foreach ($name in $blocks.Keys) {
                 @($script:Users | Where-Object { $_.DisplayName -match $blocks[$name] }).Count |
                     Should-BeGreaterThan 0
@@ -447,6 +452,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'has two proxies and two providers of the kinds FreeIPA has templates for, pointed at the seed zone or nowhere' {
             @($script:IdentityProviders | Where-Object Kind -eq 'Radius').Count | Should-Be 2
             @($script:IdentityProviders | Where-Object Kind -eq 'Idp').Count | Should-Be 2
+            @($script:IdentityProviders).Count | Should-BeGreaterThan 0
             foreach ($p in $script:IdentityProviders) {
                 $p.Kind | Should-MatchString '^(Radius|Idp)$'
                 if ($p.Kind -eq 'Radius') {
@@ -509,6 +515,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             @($script:Hosts | Where-Object { $_.Tier -eq 'Bulk' -and [int](($_.IPAddress -split '\.')[2]) -lt 10 }) | Should-BeCollection -Count 0
             # Hosts at one office share a /24 (or spill into the next).
             $bySite = @($script:Hosts | Where-Object Tier -eq 'Bulk') | Group-Object { @(& $script:Split $_.Hostgroups | Where-Object { $_ -like 'site-*' })[0] }
+            @($bySite).Count | Should-BeGreaterThan 0
             foreach ($site in $bySite) {
                 @($site.Group | ForEach-Object { [int](($_.IPAddress -split '\.')[2]) } | Sort-Object -Unique).Count | Should-BeLessThanOrEqual 2
             }
@@ -536,6 +543,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Automember rules' {
         It 'targets a group or host group that exists, of the kind it says' {
+            @($script:AutomemberRules).Count | Should-BeGreaterThan 0
             foreach ($rule in $script:AutomemberRules) {
                 $rule.Kind | Should-MatchString '^(group|hostgroup)$'
                 $set = if ($rule.Kind -eq 'group') { $script:Groups } else { $script:Hostgroups }
@@ -559,6 +567,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Netgroups' {
         It 'names only members that exist, nests one netgroup in another, and leaves one empty' {
+            @($script:Netgroups).Count | Should-BeGreaterThan 0
             foreach ($n in $script:Netgroups) {
                 @(& $script:Split $n.Users | Where-Object { $script:Users.Username -notcontains $_ }) | Should-BeCollection -Count 0
                 @(& $script:Split $n.Groups | Where-Object { $script:Groups.Name -notcontains $_ }) | Should-BeCollection -Count 0
@@ -576,6 +585,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'has services and service groups whose members are seeded services or allowed stock ones' {
             @($script:HbacServices | Where-Object { $_.Kind -notin 'Service', 'Group' }) | Should-BeCollection -Count 0
             $services = @($script:HbacServices | Where-Object Kind -eq 'Service' | ForEach-Object { $_.Name })
+            @($script:HbacServices | Where-Object Kind -eq 'Group').Count | Should-BeGreaterThan 0
             foreach ($g in ($script:HbacServices | Where-Object Kind -eq 'Group')) {
                 @(& $script:Seeded $g.Members | Where-Object { $services -notcontains $_ }) | Should-BeCollection -Count 0
                 @(& $script:Builtin $g.Members | Where-Object { $script:AllowedBuiltinServices -notcontains $_ }) | Should-BeCollection -Count 0
@@ -586,6 +596,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'resolves every rule member, and uses a category only with no members of that kind' {
             $services = @($script:HbacServices | Where-Object Kind -eq 'Service' | ForEach-Object { $_.Name })
             $serviceGroups = @($script:HbacServices | Where-Object Kind -eq 'Group' | ForEach-Object { $_.Name })
+            @($script:HbacRules).Count | Should-BeGreaterThan 0
             foreach ($r in $script:HbacRules) {
                 $r.Enabled | Should-MatchString '^(TRUE|FALSE)$'
                 @(& $script:Split $r.Users | Where-Object { $script:Users.Username -notcontains $_ }) | Should-BeCollection -Count 0
@@ -619,6 +630,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         It 'names commands by path, groups them only from seeded commands, and leaves one group empty' {
             $commands = @($script:SudoCommands | Where-Object Kind -eq 'Command')
             @($commands | Where-Object { $_.Name -notmatch '^/' -or $_.Members }) | Should-BeCollection -Count 0
+            @($script:SudoCommands | Where-Object Kind -eq 'Group').Count | Should-BeGreaterThan 0
             foreach ($g in ($script:SudoCommands | Where-Object Kind -eq 'Group')) {
                 $g.Name | Should-MatchString $script:NamePattern
                 @(& $script:Split $g.Members | Where-Object { $commands.Name -notcontains $_ }) | Should-BeCollection -Count 0
@@ -630,6 +642,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             $commands = @($script:SudoCommands | Where-Object Kind -eq 'Command' | ForEach-Object { $_.Name })
             $groups = @($script:SudoCommands | Where-Object Kind -eq 'Group' | ForEach-Object { $_.Name })
             $localAccounts = @('root', 'postgres', 'nobody')
+            @($script:SudoRules).Count | Should-BeGreaterThan 0
             foreach ($r in $script:SudoRules) {
                 $r.Enabled | Should-MatchString '^(TRUE|FALSE)$'
                 $r.Order | Should-MatchString '^\d+$'
@@ -661,9 +674,11 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'RBAC' {
         It 'chains roles to privileges to permissions, with stock privileges only from the read-only list' {
+            @($script:Privileges).Count | Should-BeGreaterThan 0
             foreach ($p in $script:Privileges) {
                 @(& $script:Split $p.Permissions | Where-Object { $script:Permissions.Name -notcontains $_ }) | Should-BeCollection -Count 0
             }
+            @($script:Roles).Count | Should-BeGreaterThan 0
             foreach ($r in $script:Roles) {
                 @(& $script:Seeded $r.Privileges | Where-Object { $script:Privileges.Name -notcontains $_ }) | Should-BeCollection -Count 0
                 @(& $script:Builtin $r.Privileges | Where-Object { $script:AllowedBuiltinPrivileges -notcontains $_ }) | Should-BeCollection -Count 0
@@ -676,6 +691,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'scopes every permission that writes to the seed tag, and grants nothing beyond read and write' {
+            @($script:Permissions).Count | Should-BeGreaterThan 0
             foreach ($p in $script:Permissions) {
                 @(& $script:Split $p.Rights | Where-Object { $_ -notin 'read', 'search', 'compare', 'write' }) | Should-BeCollection -Count 0
                 $p.Type | Should-MatchString '^(user|group|host|hostgroup|sudorule|hbacrule)$'
@@ -697,6 +713,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             @($script:PasswordPolicies | Where-Object { $script:Groups.Name -notcontains $_.Group }) | Should-BeCollection -Count 0
             @($script:PasswordPolicies.Group | Sort-Object -Unique).Count | Should-Be $script:PasswordPolicies.Count
             @($script:PasswordPolicies.Priority | Sort-Object -Unique).Count | Should-Be $script:PasswordPolicies.Count
+            @($script:PasswordPolicies).Count | Should-BeGreaterThan 0
             foreach ($p in $script:PasswordPolicies) {
                 foreach ($column in 'Priority', 'MaxLife', 'MinLife', 'History', 'MinClasses', 'MinLength', 'MaxFail', 'FailInterval', 'LockoutTime') { $p.$column | Should-MatchString '^\d+$' }
                 $p.GraceLimit | Should-MatchString '^-?\d+$'
@@ -710,6 +727,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Services and delegation' {
         It 'places every service on a seeded host, managed only by a seeded host' {
+            @($script:Services).Count | Should-BeGreaterThan 0
             foreach ($s in $script:Services) {
                 $s.Principal | Should-MatchString '^[A-Za-z]+/[a-z0-9-]+$'
                 $script:Hosts.Name | Should-ContainCollection ($s.Principal -split '/')[1]
@@ -723,9 +741,11 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             $targets = @($script:ServiceDelegation | Where-Object Kind -eq 'Target')
             $rules = @($script:ServiceDelegation | Where-Object Kind -eq 'Rule')
             ($targets.Count + $rules.Count) | Should-Be $script:ServiceDelegation.Count
+            @($script:ServiceDelegation).Count | Should-BeGreaterThan 0
             foreach ($d in $script:ServiceDelegation) {
                 @(& $script:Split $d.Members | Where-Object { $script:Services.Principal -notcontains $_ }) | Should-BeCollection -Count 0
             }
+            @($rules).Count | Should-BeGreaterThan 0
             foreach ($r in $rules) {
                 @(& $script:Split $r.Targets | Where-Object { $targets.Name -notcontains $_ }) | Should-BeCollection -Count 0
                 $r.Members | Should-NotBe ''
@@ -737,6 +757,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'ID views' {
         It 'overrides only seeded users and groups in views that exist, and applies views only to seeded hosts' {
+            @($script:IdOverrides).Count | Should-BeGreaterThan 0
             foreach ($o in $script:IdOverrides) {
                 $script:IdViews.Name | Should-ContainCollection $o.View
                 $o.Kind | Should-MatchString '^(User|Group)$'
@@ -745,6 +766,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
                 foreach ($column in 'Uid', 'Gid') { if ($o.$column) { $o.$column | Should-MatchString '^\d+$' } }
                 if ($o.Login) { $o.Login | Should-MatchString $script:NamePattern }
             }
+            @($script:IdViews).Count | Should-BeGreaterThan 0
             foreach ($v in $script:IdViews) {
                 @(& $script:Split $v.Hosts | Where-Object { $script:Hosts.Name -notcontains $_ }) | Should-BeCollection -Count 0
                 @(& $script:Split $v.Hostgroups | Where-Object { $script:Hostgroups.Name -notcontains $_ }) | Should-BeCollection -Count 0
@@ -762,6 +784,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
     Context 'OTP tokens' {
         It 'belongs to seeded users, one disabled, one expired, and uses only what FreeIPA accepts' {
             @($script:OtpTokens | Where-Object { $script:Users.Username -notcontains $_.Owner }) | Should-BeCollection -Count 0
+            @($script:OtpTokens).Count | Should-BeGreaterThan 0
             foreach ($t in $script:OtpTokens) {
                 $t.Type | Should-MatchString '^(totp|hotp)$'
                 $t.Enabled | Should-MatchString '^(TRUE|FALSE)$'
@@ -788,6 +811,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             @($script:Automount | Where-Object { $locations -notcontains $_.Location }) | Should-BeCollection -Count 0
             $maps = @($script:Automount | Where-Object Kind -eq 'Map')
             @($maps | Where-Object { -not $_.MountPoint -or $_.MountPoint -notmatch '^/' }) | Should-BeCollection -Count 0
+            @($script:Automount | Where-Object Kind -eq 'Key').Count | Should-BeGreaterThan 0
             foreach ($k in ($script:Automount | Where-Object Kind -eq 'Key')) {
                 (@($maps | Where-Object Location -eq $k.Location | ForEach-Object { $_.Map }) + @('auto.master', 'auto.direct')) | Should-ContainCollection $k.Map
                 $k.Info | Should-MatchString '\{prefix\}nfs0[12]\.ipalab\.example\.com:'
@@ -799,6 +823,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
     Context 'SELinux user maps' {
         It 'uses SELinux users from the stock order, scopes by a rule or by members but never both, and resolves every member' {
             $order = @('guest_u:s0', 'xguest_u:s0', 'user_u:s0', 'staff_u:s0-s0:c0.c1023', 'sysadm_u:s0-s0:c0.c1023', 'unconfined_u:s0-s0:c0.c1023')
+            @($script:SelinuxUserMaps).Count | Should-BeGreaterThan 0
             foreach ($m in $script:SelinuxUserMaps) {
                 $order | Should-ContainCollection $m.SelinuxUser
                 $m.Enabled | Should-MatchString '^(TRUE|FALSE)$'
@@ -825,6 +850,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             @($script:CertMapRules | Where-Object Enabled -eq 'FALSE').Count | Should-Be 1
             ($script:CertMapRules | Where-Object Name -eq 'realm-ca').MatchRule | Should-MatchString 'O=\{realm\}$'
             ($script:CertMapRules | Where-Object Name -eq 'realm-ca').MapRule | Should-Be '(userCertificate;binary={cert!bin})'
+            @($script:CertMapRules).Count | Should-BeGreaterThan 0
             foreach ($r in $script:CertMapRules) {
                 $r.MatchRule | Should-MatchString '^<'
                 $r.MapRule | Should-MatchString '^\('
@@ -836,6 +862,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'DNS records' {
         It 'puts every record in one of the two seed zones, in a type the step can send, and names seeded hosts or the deliberately stale ones' {
+            @($script:DnsRecords).Count | Should-BeGreaterThan 0
             foreach ($r in $script:DnsRecords) {
                 $r.Zone | Should-MatchString '^(Forward|Reverse)$'
                 $r.Type | Should-MatchString '^(A|CNAME|MX|TXT|SRV|PTR)$'
@@ -860,6 +887,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'CA ACLs and certificates' {
         It 'names only seeded members and builtin profiles and CAs, has one disabled rule and one that matches nothing' {
+            @($script:CaAcls).Count | Should-BeGreaterThan 0
             foreach ($a in $script:CaAcls) {
                 @(& $script:Split $a.Users | Where-Object { $script:Users.Username -notcontains $_ }) | Should-BeCollection -Count 0
                 @(& $script:Split $a.Groups | Where-Object { $script:Groups.Name -notcontains $_ }) | Should-BeCollection -Count 0
@@ -887,6 +915,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             $covered = @($script:CaAcls | Where-Object { $_.Enabled -eq 'TRUE' -and (& $script:Builtin $_.Profiles) -contains 'IECUserRoles' })
             $coveredUsers = @($covered | ForEach-Object { & $script:Split $_.Users })
             $coveredGroups = @($covered | ForEach-Object { & $script:Split $_.Groups })
+            @($script:Certificates).Count | Should-BeGreaterThan 0
             foreach ($c in $script:Certificates) {
                 $c.Kind | Should-MatchString '^(User|Service|Host)$'
                 $c.State | Should-MatchString '^(Valid|Revoked)$'

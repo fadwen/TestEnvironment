@@ -133,6 +133,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
             InModuleScope TestEnvironment {
                 $result = New-OneLoginApp -SaveAppSecret -PassThru -Confirm:$false
                 ($script:Sent.AppKey | Sort-Object) | Should-BeCollection @('expenses', 'payroll')
+                @($script:Sent).Count | Should-BeGreaterThan 0
                 foreach ($saved in $script:Sent) { $saved.ClientSecret | Should-MatchString '^secret-\d+$'; $saved.ClientId | Should-MatchString '^cid-\d+$' }
                 $result.SecretsSaved | Should-Be 2
                 ($result | ConvertTo-Json -Depth 6) | Should-NotMatchString 'secret-\d'

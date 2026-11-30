@@ -160,6 +160,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'carries booleans that parse' {
+            @($script:Users).Count | Should-BeGreaterThan 0
             foreach ($u in $script:Users) {
                 $u.IsActive | Should-MatchString '^(TRUE|FALSE)$'
                 $u.LabIsContractor | Should-MatchString '^(TRUE|FALSE)$'
@@ -196,6 +197,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
                 Devanagari = '\p{IsDevanagari}'
             }
 
+            @($blocks.Keys).Count | Should-BeGreaterThan 0
             foreach ($name in $blocks.Keys) {
                 @($script:Users | Where-Object { $_.Name -match $blocks[$name] }).Count |
                     Should-BeGreaterThan 0
@@ -257,10 +259,13 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         It 'gives the SAML provider an assertion consumer URL on the seed domain, and never a secret to any provider' {
             $saml = $script:Applications | Where-Object ProviderType -eq 'SAML'
             $saml.Settings | Should-MatchString 'acs_url=https://[a-z.]+authentiklab\.example\.com'
+            @($script:Applications).Count | Should-BeGreaterThan 0
             foreach ($a in $script:Applications) { $a.Settings | Should-NotMatchString 'secret|password|signing_kp' }
         }
 
         It 'hides the providers that are served only through an outpost' {
+            @($script:Applications | Where-Object { $_.ProviderType -in 'LDAP', 'RADIUS' }).Count |
+                Should-BeGreaterThan 0
             foreach ($a in ($script:Applications | Where-Object { $_.ProviderType -in 'LDAP', 'RADIUS' })) {
                 $a.Hidden | Should-Be 'TRUE'
                 $a.LaunchUrl | Should-Be ''
@@ -268,6 +273,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'gives every OAuth2 client a type and a redirect' {
+            @($script:Applications | Where-Object ProviderType -eq 'OAuth2').Count | Should-BeGreaterThan 0
             foreach ($a in ($script:Applications | Where-Object ProviderType -eq 'OAuth2')) {
                 $a.ClientType | Should-MatchString '^(confidential|public)$'
                 $a.RedirectUri | Should-MatchString '^https://'
@@ -277,6 +283,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         It 'gives every proxy an external host and an internal one' {
             # Authentik refuses a proxy provider with no internal host unless forward auth is
             # on, so a row without one is created fine in a mock and fails against an instance.
+            @($script:Applications | Where-Object ProviderType -eq 'Proxy').Count | Should-BeGreaterThan 0
             foreach ($a in ($script:Applications | Where-Object ProviderType -eq 'Proxy')) {
                 $a.ExternalHost | Should-MatchString '^https://'
                 $a.InternalHost | Should-MatchString '^https?://'
@@ -301,6 +308,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
     Context 'Outposts' {
         It 'uses only the outpost types Authentik defines and names applications of the matching kind' {
             $kind = @{ proxy = 'Proxy'; ldap = 'LDAP'; radius = 'RADIUS' }
+            @($script:Outposts).Count | Should-BeGreaterThan 0
             foreach ($o in $script:Outposts) {
                 $kind.ContainsKey($o.Type) | Should-BeTrue
                 foreach ($slug in @($o.Applications -split ';' | Where-Object { $_ })) {
@@ -439,6 +447,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'reads only lab attributes, never anything a real user carries' {
+            @($script:Mappings).Count | Should-BeGreaterThan 0
             foreach ($m in $script:Mappings) {
                 $m.Expression | Should-MatchString 'request\.user\.attributes\.get\("lab'
                 $m.Expression | Should-NotMatchString 'request\.user\.(email|name|username|uid)'
@@ -458,6 +467,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         It 'keeps every expiring token an app password within the default lifetime an instance allows' {
             # An instance refuses an app password that outlives its default token duration,
             # thirty minutes out of the box, and assigns an API token's expiry itself.
+            @($script:Tokens | Where-Object { $_.ExpiresInMinutes }).Count | Should-BeGreaterThan 0
             foreach ($t in ($script:Tokens | Where-Object { $_.ExpiresInMinutes })) {
                 $t.Intent | Should-Be 'app_password'
                 [int]$t.ExpiresInMinutes | Should-BeLessThan 30
@@ -470,7 +480,9 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'uses slug-safe names for tokens and invitations, which the API validates' {
+            @($script:Tokens).Count | Should-BeGreaterThan 0
             foreach ($t in $script:Tokens) { $t.Identifier | Should-MatchString '^[-a-zA-Z0-9_]+$' }
+            @($script:Invitations).Count | Should-BeGreaterThan 0
             foreach ($i in $script:Invitations) { $i.Name | Should-MatchString '^[-a-zA-Z0-9_]+$' }
         }
 

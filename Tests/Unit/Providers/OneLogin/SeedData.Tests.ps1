@@ -81,10 +81,12 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
 
         It 'gives every role and every group a Core member who can hold it, so each can be proved at teardown' {
             $core = @($script:Users | Where-Object Tier -eq 'Core')
+            @($script:Roles).Count | Should-BeGreaterThan 0
             foreach ($role in $script:Roles) {
                 @($core | Where-Object { (& $script:Split $_.Roles) -contains $role.Key -and (& $script:CanHoldRole $_) }).Count |
                     Should-BeGreaterThan 0 -Because "role $($role.Key) would otherwise be empty, and an empty role cannot be proved"
             }
+            @($script:Groups).Count | Should-BeGreaterThan 0
             foreach ($group in $script:Groups) {
                 @($core | Where-Object Group -eq $group.Key).Count | Should-BeGreaterThan 0 -Because "group $($group.Key) would otherwise be empty"
             }
@@ -92,6 +94,7 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
 
         It 'attaches every policy to seeded groups that have a Core member, so each policy can be proved' {
             $core = @($script:Users | Where-Object Tier -eq 'Core' | ForEach-Object Group | Where-Object { $_ })
+            @($script:Policies).Count | Should-BeGreaterThan 0
             foreach ($policy in $script:Policies) {
                 $groups = @(& $script:Split $policy.Groups)
                 $groups.Count | Should-BeGreaterThan 0
@@ -237,6 +240,7 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
         It 'writes every mapping condition as source|operator|value, and none that names the seed tag itself' {
             # The provider adds the seed-tag condition to every mapping; the data never carries it,
             # so there is no way to write a mapping whose gate differs from the one the code writes.
+            @($script:Mappings).Count | Should-BeGreaterThan 0
             foreach ($mapping in $script:Mappings) {
                 foreach ($condition in (& $script:Split $mapping.Conditions)) {
                     @($condition -split '\|').Count | Should-Be 3

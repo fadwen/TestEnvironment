@@ -95,6 +95,7 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 New-EntraRoleEligibility | Out-Null
 
+                @($script:SentRequests | Where-Object { $_.Method -eq 'POST' }).Count | Should-BeGreaterThan 0
                 foreach ($post in @($script:SentRequests | Where-Object { $_.Method -eq 'POST' })) {
                     $post.Body.action | Should-Be 'adminAssign'
                 }
@@ -116,6 +117,7 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 New-EntraRoleEligibility | Out-Null
 
+                @($script:SentRequests | Where-Object { $_.Method -eq 'POST' }).Count | Should-BeGreaterThan 0
                 foreach ($post in @($script:SentRequests | Where-Object { $_.Method -eq 'POST' })) {
                     $post.Body.scheduleInfo.expiration.type | Should-Be 'afterDuration'
                     $post.Body.scheduleInfo.expiration.duration | Should-MatchString '^P\d+D$'
@@ -158,6 +160,7 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
 
                 New-EntraRoleEligibility -WarningAction SilentlyContinue | Out-Null
 
+                @($script:SentRequests | Where-Object { $_.Method -eq 'POST' }).Count | Should-BeGreaterThan 0
                 foreach ($post in @($script:SentRequests | Where-Object { $_.Method -eq 'POST' })) {
                     # Whatever survived must be a row that asked for the directory scope in the
                     # first place, never a unit-scoped row that lost its unit.

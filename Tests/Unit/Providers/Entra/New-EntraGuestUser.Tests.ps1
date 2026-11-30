@@ -94,6 +94,8 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 New-EntraGuestUser | Out-Null
 
+                @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' }).Count |
+                    Should-BeGreaterThan 0
                 foreach ($invitation in @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })) {
                     $domain = ($invitation.Body.invitedUserEmailAddress -split '@')[-1]
                     @('example.com', 'example.net', 'example.org') | Should-ContainCollection @($domain)
@@ -105,6 +107,8 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 New-EntraGuestUser | Out-Null
 
+                @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' }).Count |
+                    Should-BeGreaterThan 0
                 foreach ($invitation in @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })) {
                     $invitation.Body.inviteRedirectUrl | Should-MatchString '^https://example\.com/'
                 }
@@ -120,6 +124,8 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment {
                 New-EntraGuestUser | Out-Null
 
+                @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' }).Count |
+                    Should-BeGreaterThan 0
                 foreach ($invitation in @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })) {
                     $invitation.Body.invitedUserEmailAddress | Should-MatchString '^ENTRALAB-'
                 }

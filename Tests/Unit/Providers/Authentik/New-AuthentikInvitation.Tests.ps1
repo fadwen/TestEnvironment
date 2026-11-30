@@ -94,6 +94,7 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $r = New-AuthentikInvitation -PassThru -Confirm:$false
 
+            @($script:Created).Count | Should-BeGreaterThan 0
             foreach ($body in $script:Created) {
                 ([DateTimeOffset]::Parse($body.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow)
             }
