@@ -1,4 +1,4 @@
-#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.1.0' }
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
     Contract tests for the module itself - manifest, exports and layout.
@@ -450,7 +450,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     }
 }
 
-Describe 'Compiled help' {
+Describe 'Compiled help' -Tag 'Unit', 'Contract' {
     # The exported surface is documented in docs/TestEnvironment/*.md and compiled to MAML.
     # Everything else - Core, every Private folder, and the provider commands that are reached
     # only through the dispatchers - is invisible to PlatyPS and keeps full comment-based

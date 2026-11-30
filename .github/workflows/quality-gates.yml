@@ -65,7 +65,7 @@ jobs:
         run: |
           # Runners ship Pester 5.x, so Pester 6 is installed explicitly. Everything this step
           # installs is at an exact version: an unpinned install can change what a passing
-          # build means. The suites carry #Requires 6.1.0, a minimum that 6.2.0 satisfies.
+          # build means. The suites carry #Requires 6.2.0.
           Install-PSResource -Name Pester -Version '6.2.0' -Scope CurrentUser -TrustRepository
           Install-PSResource -Name PSScriptAnalyzer -Version '1.25.0' -Scope CurrentUser -TrustRepository
 
