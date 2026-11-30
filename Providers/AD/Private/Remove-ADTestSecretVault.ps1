@@ -47,7 +47,7 @@
         Author: Jeffrey Stuhr
         Version: 1.0.0
         Last Updated: 2025-08-05
-        
+
         Security Notes:
         - All secrets in the vault will be permanently deleted
         - Vault configuration will be removed from the system
@@ -60,13 +60,13 @@
         [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$VaultName = "ADTestEnvironment",
-        
+
         [Parameter()]
         [switch]$Force,
-        
+
         [Parameter()]
         [switch]$ResetSecretStore,
-        
+
         [Parameter()]
         [switch]$GlobalVault
     )
@@ -74,7 +74,7 @@
     begin {
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting Remove-ADTestSecretVault - CorrelationId: $correlationId"
-        
+
         $result = @{
             CorrelationId = $correlationId
             VaultName = $VaultName
@@ -124,11 +124,11 @@
             if ($modulesAvailable) {
                 # Check if vault exists
                 $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
-                
+
                 if ($existingVault) {
                     $result.VaultExists = $true
                     Write-Verbose "Found vault '$VaultName' - proceeding with removal"
-                    
+
                     try {
                         # Delete the secrets before unregistering the vault.
                         #
@@ -196,7 +196,7 @@
                         else {
                             Write-Verbose "Vault removal cancelled by ShouldProcess"
                         }
-                        
+
                     }
                     catch {
                         $errorMsg = "Failed to remove vault '$VaultName': $($_.Exception.Message)"
@@ -213,10 +213,10 @@
                 if ($ResetSecretStore) {
                     try {
                         Write-Verbose "Resetting SecretStore configuration..."
-                        
+
                         # Check if SecretStore is configured
                         $storeConfig = Get-SecretStoreConfiguration -ErrorAction SilentlyContinue
-                        
+
                         if ($storeConfig) {
                             if ($Force -or $PSCmdlet.ShouldProcess("SecretStore Configuration", ("Reset to no " +
                                 "authentication"))) {
@@ -247,7 +247,7 @@
                                     Reset-SecretStore @fallbackArgs
                                     Write-Verbose "SecretStore reset to no authentication"
                                 }
-                                
+
                                 $result.SecretStoreReset = $true
                                 Write-Verbose ("Successfully reset SecretStore configuration (no authentication " +
                                     "required)")
@@ -267,7 +267,7 @@
                     }
                 }
             }
-            
+
         }
         catch {
             $errorMsg = "Failed to remove AD test secret vault: $($_.Exception.Message)"

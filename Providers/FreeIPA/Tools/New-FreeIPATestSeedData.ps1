@@ -210,7 +210,7 @@ $coreHostgroups = @(
 )
 
 # IPAddress = the address FreeIPA writes into the seed's own zones as an A and a PTR record;
-# the core sits in 10.213.0.0/24 with the Zürich kiosk in 10.213.9.0/24, and one host has none.
+# the core sits in 10.213.0.0/24 with the Zurich kiosk in 10.213.9.0/24, and one host has none.
 # Hostgroups = the host groups this host is a member of. Every seeded host is a record with no
 # keytab: none of them ever enrols, and an inventory has to tell a record from a machine.
 $coreHosts = @(

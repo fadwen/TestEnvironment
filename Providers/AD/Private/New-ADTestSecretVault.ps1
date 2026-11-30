@@ -6,7 +6,7 @@
     .DESCRIPTION
         Creates a computer-level SecretStore vault for storing AD test environment passwords.
         Configures the vault with appropriate security settings and access controls.
-        
+
         The SecretStore itself is configured with no authentication for ease of automation,
         but individual vaults are password-protected for security.
 
@@ -57,7 +57,7 @@
         Author: Jeffrey Stuhr
         Version: 1.0.0
         Last Updated: 2025-08-05
-        
+
         Security Notes:
         - SecretStore is configured with no authentication for automation ease
         - Individual vaults are password-protected using Windows Data Protection API
@@ -73,19 +73,19 @@
         [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$VaultName = "ADTestEnvironment",
-        
+
         [Parameter()]
         [System.Security.SecureString]$VaultPassword,
-        
+
         [Parameter()]
         [bool]$UseDefaultPassword = $true,
-        
+
         [Parameter()]
         [switch]$Force,
-        
+
         [Parameter()]
         [switch]$AllowPlaintextVault,
-        
+
         [Parameter()]
         [switch]$GlobalVault
     )
@@ -93,7 +93,7 @@
     begin {
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting New-ADTestSecretVault - CorrelationId: $correlationId"
-        
+
         $result = @{
             CorrelationId = $correlationId
             VaultName = $VaultName
@@ -104,7 +104,7 @@
             Errors = @()
             Warnings = @()
         }
-        
+
         # Ensure SecretStore modules are available
         try {
             Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
@@ -115,7 +115,7 @@
             throw ("SecretStore modules not available. Run Test-ADTestSecretStorePrerequisite first. Error: " +
                 "$($_.Exception.Message)")
         }
-        
+
         # SecretStore configuration is per USER, not per vault, and it is shared with every
         # other module that registers a vault against it - OktaTestEnvironment and
         # EntraTestEnvironment both do, and both need Authentication = Password.
@@ -226,11 +226,11 @@
         try {
             # Check if vault already exists
             $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
-            
+
             if ($existingVault) {
                 $result.VaultExists = $true
                 Write-Verbose "Vault '$VaultName' already exists"
-                
+
                 if (-not $Force) {
                     Write-Verbose "Vault exists and Force not specified - skipping creation"
                     $result.VaultConfigured = $true
@@ -250,10 +250,10 @@
                     }
                 }
             }
-            
+
             # Prepare vault parameters - always use password for vault even though store has none
             $vaultParams = @{}
-            
+
             if ($VaultPassword) {
                 # Use provided password
                 $vaultParams.Password = $VaultPassword
@@ -277,7 +277,7 @@
                 $vaultParams.Password = Get-ADTestDefaultVaultPassword
                 Write-Verbose "No password specified - using the documented default vault password"
             }
-            
+
             # Configure vault scope based on GlobalVault parameter
             if ($GlobalVault) {
                 # Shared with Remove-ADTestSecretVault. This check used to be inlined here
@@ -299,7 +299,7 @@
                 Write-Verbose "Creating user-specific vault (CurrentUser scope)"
                 $vaultParams.Scope = 'CurrentUser'
             }
-            
+
             # Create the vault
             Write-Verbose "Creating SecretStore vault: $VaultName"
             try {
@@ -320,7 +320,7 @@
                     }
                     Register-SecretVault @registerSecretVaultArgs3
                 }
-                
+
                 $result.VaultCreated = $true
                 $result.VaultConfigured = $true
                 Write-Verbose "Successfully created SecretStore vault: $VaultName"
@@ -330,12 +330,12 @@
                 $result.Errors += $errorMsg
                 throw $errorMsg
             }
-            
+
             # Verify vault creation
             $newVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
             if ($newVault) {
                 Write-Verbose "Vault creation verified successfully"
-                
+
                 # Check if this is the default vault
                 $defaultVault = Get-SecretVault | Where-Object { $_.IsDefault -eq $true }
                 if (-not $defaultVault -or $defaultVault.Name -eq $VaultName) {
@@ -355,7 +355,7 @@
                 $result.Errors += $errorMsg
                 throw $errorMsg
             }
-            
+
         }
         catch {
             $errorMsg = "Failed to create AD test secret vault: $($_.Exception.Message)"
