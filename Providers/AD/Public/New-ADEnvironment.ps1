@@ -260,15 +260,13 @@
                             Write-Warning "Passwords exported to file as fallback: $passwordFile"
                             $serviceAccountResults | Add-Member -NotePropertyName 'PasswordFile' -NotePropertyValue $passwordFile -Force
                         }
-                    }
-                    catch {
+                    } catch {
                         Write-Warning "SecretStore orchestration failed: $($_.Exception.Message)"
                         $passwordFile = Export-ADTestPasswordDocumentation -PasswordData $serviceAccountResults.PasswordData -FilePrefix 'ServiceAccountPW'
                         Write-Warning "Passwords exported to file as fallback: $passwordFile"
                         $serviceAccountResults | Add-Member -NotePropertyName 'PasswordFile' -NotePropertyValue $passwordFile -Force
                     }
-                }
-                elseif ($serviceAccountResults.PasswordData.Count -gt 0) {
+                } elseif ($serviceAccountResults.PasswordData.Count -gt 0) {
                     $passwordFile = Export-ADTestPasswordDocumentation -PasswordData $serviceAccountResults.PasswordData -FilePrefix 'ServiceAccountPW'
                     $serviceAccountResults | Add-Member -NotePropertyName 'PasswordFile' -NotePropertyValue $passwordFile -Force
                 }
@@ -288,8 +286,7 @@
                     foreach ($policyWarning in @($policyResult.Warnings)) {
                         Write-Warning $policyWarning
                     }
-                }
-                catch {
+                } catch {
                     Write-Warning "Deny-logon policy not created: $($_.Exception.Message)"
                 }
             }
@@ -357,8 +354,7 @@
                         "Created $($r.CreatedAccounts) new service accounts"
                         if ($vault.UseSecretStore -and $r.SecretStoreResult) {
                             "Stored $($r.SecretStoreResult.TotalStored) passwords in vault: $($vault.VaultName)"
-                        }
-                        elseif ($r.PasswordFile) {
+                        } elseif ($r.PasswordFile) {
                             "Password file created: $($r.PasswordFile)"
                         }
                     }
@@ -439,8 +435,7 @@
                         $operation.Success = if ($step.ByErrors) { @($stepResult.Errors).Count -eq 0 } else { $true }
                         if ($operation.Success) {
                             $results.Summary.SuccessfulOperations++
-                        }
-                        else {
+                        } else {
                             $results.Summary.FailedOperations++
                         }
 
@@ -450,8 +445,7 @@
                             foreach ($line in @(& $step.Report $stepResult)) { Write-Verbose $line }
                         }
                     }
-                }
-                catch {
+                } catch {
                     $operation.Results = $_.Exception.Message
                     $results.Summary.FailedOperations++
                     Write-Error "$($step.Failed) failed: $($_.Exception.Message)"
@@ -481,8 +475,7 @@
                 # there announced success over four failed steps.
                 Write-TestMessage -Message ("Test environment creation finished with " +
                     "$($results.Summary.FailedOperations) failed operation(s).") -Type Error
-            }
-            else {
+            } else {
                 Write-TestMessage -Message "Test environment creation complete!" -Type Success
             }
 

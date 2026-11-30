@@ -55,8 +55,7 @@ function New-FreeIPASelinuxUserMap {
             if ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'selinuxusermap_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedMaps++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'selinuxusermap_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedMaps++
                 Write-Verbose "Created SELinux user map $name"
@@ -75,14 +74,12 @@ function New-FreeIPASelinuxUserMap {
 
             if ($row.Enabled -eq 'FALSE') {
                 $null = Invoke-FreeIPARequest -Method 'selinuxusermap_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            }
-            elseif ($existing.ContainsKey($name)) {
+            } elseif ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'selinuxusermap_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
             }
 
             $maps.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; SelinuxUser = $row.SelinuxUser; Enabled = ($row.Enabled -ne 'FALSE') })
-        }
-        catch {
+        } catch {
             $message = "Failed to create SELinux user map '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

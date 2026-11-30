@@ -142,8 +142,7 @@ function New-AuthentikServiceApp {
         foreach ($item in $leftover) {
             $null = Invoke-AuthentikRequest -Method DELETE -Path "/core/tokens/$($item.identifier)/" -Connection $connection
         }
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not remove the app-password token: $($_.Exception.Message)"
     }
 
@@ -181,8 +180,7 @@ function New-AuthentikServiceApp {
         $superuserGroup = $superusers[0]
         $null = Invoke-AuthentikRequest -Method POST -Path "/core/groups/$($superuserGroup.pk)/add_user/" `
             -Body @{ pk = $userPk } -Connection $connection
-    }
-    catch {
+    } catch {
         $warnings += "Could not add the account to a superuser group: $($_.Exception.Message). It exists but cannot seed anything until it has rights."
         Write-Warning $warnings[-1]
     }
@@ -207,8 +205,7 @@ function New-AuthentikServiceApp {
         $probe = @{ BaseUrl = $connection.BaseUrl; AuthorizationHeader = "Bearer $token"; AuthType = 'ServiceAccount' }
         $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $probe
         $handover = [bool]($me -and $me.user -and $me.user.username -eq $username)
-    }
-    catch {
+    } catch {
         $warnings += "The account was created but its token did not authenticate: $($_.Exception.Message)"
         Write-Warning $warnings[-1]
     }
@@ -220,8 +217,7 @@ function New-AuthentikServiceApp {
     Write-Host ''
     if ($UseSecretStore) {
         Write-Host "    (token in vault '$VaultName'; the account comes from the record at $recordPath)" -ForegroundColor DarkGray
-    }
-    else {
+    } else {
         Write-Host "    (token $($stored.Protection)-protected in the record at $recordPath)" -ForegroundColor DarkGray
     }
     Write-Host ''

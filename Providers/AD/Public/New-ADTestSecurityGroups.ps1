@@ -103,8 +103,7 @@
                     # Verify OU exists, skip group creation if not found
                     try {
                         Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
-                    }
-                    catch {
+                    } catch {
                         Write-Warning ("OU not found: $ouPath. Skipping group creation " +
                             "for $($group.GroupName). Please ensure OU structure is " +
                             'created first.')
@@ -167,8 +166,7 @@
 
                         if ($owner) {
                             $groupParams['ManagedBy'] = $owner.DistinguishedName
-                        }
-                        else {
+                        } else {
                             Write-Warning ("Owner '$ownerName' not found for " +
                                 "$($group.GroupName); ManagedBy left empty.")
                         }
@@ -179,14 +177,12 @@
                         Write-Verbose "Creating security group: $($group.GroupName) in $ouPath"
                         New-ADGroup @groupParams
                         $script:GroupsCreated++
-                    }
-                    else {
+                    } else {
                         $wouldCreate = 'Would create security group: ' +
                             "$($group.GroupName) in $ouPath"
                         Write-Host $wouldCreate -ForegroundColor Green
                     }
-                }
-                catch {
+                } catch {
                     Write-Error "Failed to create group $($group.GroupName): $($_.Exception.Message)"
                     $script:Errors += "Group creation error for $($group.GroupName): $($_.Exception.Message)"
                 }
@@ -244,8 +240,7 @@
                                 Add-ADGroupMember -Identity $parent.DistinguishedName `
                                     -Members $child.DistinguishedName -ErrorAction Stop
                                 $script:GroupsNested++
-                            }
-                            catch {
+                            } catch {
                                 if ($_.Exception.Message -notlike '*already a member*') {
                                     $script:Errors += "Nesting error: '$($row.GroupName)' " +
                                         "into '$parentName': $($_.Exception.Message)"
@@ -291,8 +286,7 @@
                             try {
                                 Add-ADGroupMember -Identity $adGroup.DistinguishedName -Members @($members.DistinguishedName) -ErrorAction Stop
                                 $script:MembersAdded += $members.Count
-                            }
-                            catch {
+                            } catch {
                                 # One refused member fails the whole batch, so fall back to one at a
                                 # time. A member the group already holds is neither an error nor an
                                 # addition.
@@ -301,16 +295,14 @@
                                     try {
                                         Add-ADGroupMember -Identity $adGroup.DistinguishedName -Members $member.DistinguishedName -ErrorAction Stop
                                         $script:MembersAdded++
-                                    }
-                                    catch {
+                                    } catch {
                                         if ($_.Exception.Message -notlike '*already a member*') {
                                             $script:Errors += "Failed to add $($member.SamAccountName) to $($group.GroupName): $($_.Exception.Message)"
                                         }
                                     }
                                 }
                             }
-                        }
-                        catch {
+                        } catch {
                             $script:Errors += "Membership error for $($group.GroupName): $($_.Exception.Message)"
                         }
                     }

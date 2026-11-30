@@ -48,8 +48,7 @@
                 $hook = $existing[0]
                 $result.ExistingHooks++
                 Write-Verbose "Reusing event hook $name"
-            }
-            else {
+            } else {
                 $events = @($row.Events -split ';' | Where-Object { $_ })
 
                 $hook = Invoke-OktaRequest -Method POST -Path '/api/v1/eventHooks' -Body @{
@@ -73,8 +72,7 @@
                 Status = $hook.status
                 Events = @($row.Events -split ';' | Where-Object { $_ })
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create event hook '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

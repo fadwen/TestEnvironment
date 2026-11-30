@@ -82,8 +82,11 @@ function New-AuthentikGroup {
         try {
             $parents = @()
             foreach ($parentKey in $parentsOf[$row.Name]) {
-                if ($pkByKey.ContainsKey($parentKey)) { $parents += $pkByKey[$parentKey] }
-                else { Write-Warning "Group '$name' names parent '$parentKey', which does not exist yet. Created without it." }
+                if ($pkByKey.ContainsKey($parentKey)) {
+                    $parents += $pkByKey[$parentKey]
+                } else {
+                    Write-Warning "Group '$name' names parent '$parentKey', which does not exist yet. Created without it."
+                }
             }
 
             $attributes = [ordered]@{}
@@ -104,8 +107,7 @@ function New-AuthentikGroup {
                 $group = Invoke-AuthentikRequest -Method PATCH -Path "/core/groups/$($pkByKey[$row.Name])/" -Body $body -Connection $connection
                 $result.UpdatedGroups++
                 Write-Verbose "Updated group $name"
-            }
-            else {
+            } else {
                 $group = Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Body $body -Connection $connection
                 $result.CreatedGroups++
                 Write-Verbose "Created group $name"
@@ -120,8 +122,7 @@ function New-AuthentikGroup {
                     Parent   = $row.Parent
                     Category = $row.Category
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create group '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

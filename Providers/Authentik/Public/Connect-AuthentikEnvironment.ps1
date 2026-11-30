@@ -114,8 +114,7 @@ function Connect-AuthentikEnvironment {
 
     if ($authType -eq 'ApiToken') {
         $token = ConvertFrom-TestSecureString -SecureString $ApiToken
-    }
-    else {
+    } else {
         $resolvedCredentialPath = Get-AuthentikCredentialPath -BaseUrl $normalisedUrl -Path $CredentialPath
         $credential = Import-AuthentikCredential -Path $resolvedCredentialPath -VaultPassword $VaultPassword
         $token = $credential.Token
@@ -147,8 +146,7 @@ function Connect-AuthentikEnvironment {
         if ($me -and $me.user -and $me.user.username) {
             $candidate.Identity = [string]$me.user.username
         }
-    }
-    catch {
+    } catch {
         throw (New-Object System.Exception(
             "Could not authenticate to $normalisedUrl as $authType`: $($_.Exception.Message)", $_.Exception))
     }

@@ -107,10 +107,15 @@ function New-TestWebRequestError {
     # is there in the caller's catch.
     $exception | Add-Member -NotePropertyName 'Response' -NotePropertyValue $response
 
-    $category = if ($StatusCode -eq 401 -or $StatusCode -eq 403) { [System.Management.Automation.ErrorCategory]::PermissionDenied }
-    elseif ($StatusCode -eq 404) { [System.Management.Automation.ErrorCategory]::ObjectNotFound }
-    elseif ($StatusCode -ge 500) { [System.Management.Automation.ErrorCategory]::ResourceUnavailable }
-    else { [System.Management.Automation.ErrorCategory]::InvalidOperation }
+    $category = if ($StatusCode -eq 401 -or $StatusCode -eq 403) {
+        [System.Management.Automation.ErrorCategory]::PermissionDenied
+    } elseif ($StatusCode -eq 404) {
+        [System.Management.Automation.ErrorCategory]::ObjectNotFound
+    } elseif ($StatusCode -ge 500) {
+        [System.Management.Automation.ErrorCategory]::ResourceUnavailable
+    } else {
+        [System.Management.Automation.ErrorCategory]::InvalidOperation
+    }
 
     $record = New-Object System.Management.Automation.ErrorRecord($exception, "TestWebRequest.HTTP$StatusCode", $category, $Uri)
     if (-not [string]::IsNullOrEmpty($Body)) {

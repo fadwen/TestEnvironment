@@ -92,8 +92,7 @@
         try {
             Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
             Write-Verbose "SecretManagement module imported successfully"
-        }
-        catch {
+        } catch {
             throw "SecretManagement module not available. Run Test-ADTestSecretStorePrerequisite first. Error: $($_.Exception.Message)"
         }
 
@@ -154,8 +153,7 @@
                     # protects nothing.
                     if ($SecretNamePrefix) {
                         $secretName = "$SecretNamePrefix-$($entry.ServiceAccountName)-$($result.Timestamp)"
-                    }
-                    else {
+                    } else {
                         $secretName = "ADTestEnvironment-$($entry.ServiceAccountName)-$($result.Timestamp)"
                     }
                     $secretResult.SecretName = $secretName
@@ -209,8 +207,7 @@
 
                     Write-Verbose "Successfully stored secret for: $($entry.ServiceAccountName)"
 
-                }
-                catch {
+                } catch {
                     $errorMsg = "Failed to store secret for '$($entry.ServiceAccountName)': $($_.Exception.Message)"
                     $secretResult.Error = $errorMsg
                     $result.FailedSecrets += [PSCustomObject]$secretResult
@@ -231,8 +228,7 @@
                 throw "No passwords were successfully stored. See errors for details."
             }
 
-        }
-        catch {
+        } catch {
             $errorMsg = "Failed to store AD test passwords: $($_.Exception.Message)"
             $result.Errors += $errorMsg
             Write-Error $errorMsg -ErrorAction Stop

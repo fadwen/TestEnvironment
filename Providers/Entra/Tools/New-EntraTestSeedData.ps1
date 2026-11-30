@@ -215,8 +215,7 @@ foreach ($row in $bulkUsers) {
     $managerName = $adManagerByName[$adName]
     if ($managerName -and $adKeyByName.ContainsKey($managerName)) {
         $row.Manager = $adKeyByName[$managerName]
-    }
-    elseif ($managerName) {
+    } elseif ($managerName) {
         # Their manager is one of the core users' territory, or was skipped as a duplicate.
         # Point them at the core chain rather than leaving an orphan, so the depth is real.
         $row.Manager = 'awhitfield'
@@ -258,8 +257,7 @@ foreach ($adGroup in $adGroups) {
     $members = @()
     if ($usersByDepartment.ContainsKey($adGroup.Category)) {
         $members = @($usersByDepartment[$adGroup.Category] | Select-Object -First 12)
-    }
-    else {
+    } else {
         $hash = Get-StableHash $key
         $take = 3 + ($hash % 6)
         # The members are the people whose hash with the group sorts lowest. Indexing into the pool

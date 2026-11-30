@@ -43,8 +43,7 @@
                 "$($sku.prepaidUnits.enabled) consumed). Assigning from it would fail.") -ErrorAction Stop
             return
         }
-    }
-    else {
+    } else {
         if (-not $available) {
             Write-Warning ("No subscribed SKU has a free unit, so no licence can be assigned. The licensing " +
                 "shapes will be absent from this environment; everything else still seeds.")
@@ -68,8 +67,7 @@
     $groupId = Resolve-EntraSeededId -Key 'lic-powerbi' -Kind Group -Cache $cache -Connection $connection
     if (-not $groupId) {
         Write-Warning "The seeded licence group does not exist, so no group-based assignment was made."
-    }
-    elseif ($PSCmdlet.ShouldProcess("Group lic-powerbi", "Assign $($sku.skuPartNumber)")) {
+    } elseif ($PSCmdlet.ShouldProcess("Group lic-powerbi", "Assign $($sku.skuPartNumber)")) {
         Write-TestProgress -Activity 'Assigning licences' -Status 'group-based' -PercentComplete 33 -ShowProgress:$ShowProgress
         try {
             Invoke-EntraRequest -Method POST -Path "/groups/$groupId/assignLicense" -RetryOnNotFound -Body @{
@@ -87,8 +85,7 @@
                     Detail        = 'Members inherit this licence'
                 })
             Write-Verbose "Assigned $($sku.skuPartNumber) to the seeded licence group"
-        }
-        catch {
+        } catch {
             Write-Warning "Group licence assignment failed: $($_.Exception.Message)"
         }
     }
@@ -130,8 +127,7 @@
                     Detail        = $target.Note
                 })
             Write-Verbose "Assigned $($sku.skuPartNumber) directly to '$($target.Key)'"
-        }
-        catch {
+        } catch {
             # Owen is expected to land here. Reported rather than thrown, because a seeding
             # step that stops the run over a failure it was designed to produce is worse than
             # useless.

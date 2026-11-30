@@ -97,13 +97,11 @@
     if ($capability -and $capability.Known -and -not $capability.EntraP2) {
         # Without P2 there can be none, and the read would be refused: zero, not unknown.
         $eligibilityCount = 0
-    }
-    else {
+    } else {
         try {
             $eligibilities = @(Get-EntraSeededObject -Type RoleEligibilities -Connection $connection -ErrorAction Stop)
             $eligibilityCount = $eligibilities.Count
-        }
-        catch {
+        } catch {
             Write-Warning "Could not read the role eligibilities, so they are reported as unknown: $($_.Exception.Message)"
         }
     }
@@ -127,8 +125,7 @@
             $activeAssignments += @(Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
                     -Path '/roleManagement/directory/roleAssignments' `
                     -Query @{ '$filter' = "roleDefinitionId eq '$roleId'"; '$select' = 'id,principalId,directoryScopeId' })
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not read active assignments for role $roleId : $($_.Exception.Message)"
         }
     }
@@ -142,8 +139,7 @@
         foreach ($sku in (Invoke-EntraRequest -Method GET -Path '/subscribedSkus' -Connection $connection).value) {
             $skuNameById[$sku.skuId] = $sku.skuPartNumber
         }
-    }
-    catch {
+    } catch {
         Write-Warning "Could not read the tenant's SKUs, so licences will be reported by id: $($_.Exception.Message)"
     }
 
@@ -186,8 +182,7 @@
             $path = if ($state.assignedByGroup) {
                 $viaName = if ($groupNameById.ContainsKey($state.assignedByGroup)) { $groupNameById[$state.assignedByGroup] } else { $state.assignedByGroup }
                 "Inherited from $viaName"
-            }
-            else { 'Direct' }
+            } else { 'Direct' }
             '{0} ({1})' -f $skuName, $path
         }
 
@@ -267,8 +262,7 @@
             try {
                 $assignments = @((Invoke-EntraRequest -Method GET -Path "/servicePrincipals/$($principal.id)/appRoleAssignedTo" `
                             -Connection $connection -Paginate) | ForEach-Object { $_.principalDisplayName })
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not read assignments for '$($application.displayName)': $($_.Exception.Message)"
             }
         }
@@ -381,8 +375,7 @@
         foreach ($p in $report.Policies) {
             Write-Host ('  {0,-46} {1}' -f $p.DisplayName, $p.State)
         }
-    }
-    else {
+    } else {
         Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
             -FilePrefix 'EntraLab' -Title 'Entra Test Environment Report' `
             -Note @("Tenant $($report.TenantName) ($($report.TenantId))", "Prefix $($report.Prefix) on $($report.UpnSuffix)")

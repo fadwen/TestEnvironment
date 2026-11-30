@@ -54,8 +54,7 @@ function New-FreeIPADnsZone {
                     throw "Zone $($entry.Name) already exists with the contact '$contact', which is not the seed's; it is left alone."
                 }
                 $result.ZonesExisting++
-            }
-            else {
+            } else {
                 # The reverse zone is named from the subnet by the server, so its name is
                 # not an argument; the forward zone's is.
                 $arguments = @()
@@ -66,8 +65,7 @@ function New-FreeIPADnsZone {
             }
             $ready[$entry.Kind] = $entry.Name
             $zones.Add([PSCustomObject]@{ Name = $entry.Name; Kind = $entry.Kind })
-        }
-        catch {
+        } catch {
             $message = "Failed to create DNS zone '$($entry.Name)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -109,8 +107,7 @@ function New-FreeIPADnsZone {
                     if ($state.ContainsKey($record.Index) -and $state[$record.Index] -eq 'failed') { continue }
                     if ($state.ContainsKey($record.Index)) {
                         @{ Method = 'dnsrecord_mod'; Arguments = @($record.Zone, $record.Row.Name); Options = $record.Options; IgnoreError = @('EmptyModlist'); Tag = $record.Index; Updates = $true }
-                    }
-                    else {
+                    } else {
                         @{ Method = 'dnsrecord_add'; Arguments = @($record.Zone, $record.Row.Name); Options = $record.Options; Tag = $record.Index; Updates = $false }
                     }
                 })
@@ -122,8 +119,7 @@ function New-FreeIPADnsZone {
                     Write-Error $message
                     continue
                 }
-                if ($answer.Command.Updates) { $result.RecordsUpdated++ }
-                else {
+                if ($answer.Command.Updates) { $result.RecordsUpdated++ } else {
                     $result.RecordsCreated++
                     Write-Verbose "Created DNS record $($record.Row.Name) $($record.Row.Type) in $($record.Zone)"
                 }

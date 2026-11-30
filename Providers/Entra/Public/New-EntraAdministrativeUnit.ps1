@@ -69,8 +69,7 @@
                 description = "$($definition.Description). $($marker.Description)"
                 visibility  = 'Public'
             }
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create administrative unit '${displayName}': $($_.Exception.Message)"
             continue
         }

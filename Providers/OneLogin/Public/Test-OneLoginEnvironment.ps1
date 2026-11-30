@@ -213,8 +213,7 @@ function Test-OneLoginEnvironment {
         }
         if ([int]$user.status -ne [int]$script:OneLoginUserStatus[$row.Status]) {
             $lifecycleMismatch.Add(('{0}: status {1} should be {2} ({3})' -f $row.Key, $user.status, $script:OneLoginUserStatus[$row.Status], $row.Status))
-        }
-        elseif ($row.Status -eq 'Locked') {
+        } elseif ($row.Status -eq 'Locked') {
             $until = $null
             if ($user.locked_until) { try { $until = [datetime]$user.locked_until } catch { $until = $null } }
             if (-not $until -or $until -lt (Get-Date).AddDays(1)) {

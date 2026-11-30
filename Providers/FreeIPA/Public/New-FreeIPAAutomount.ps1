@@ -47,8 +47,7 @@ function New-FreeIPAAutomount {
                 $result.LocationsCreated++
                 Write-Verbose "Created automount location $location"
             }
-        }
-        catch {
+        } catch {
             $message = "Failed to create automount location '$location': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -63,8 +62,7 @@ function New-FreeIPAAutomount {
             if ($shown) {
                 $null = Invoke-FreeIPARequest -Method 'automountmap_mod' -Arguments @($location, $row.Map) -Options @{ description = $row.Description } -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.MapsUpdated++
-            }
-            else {
+            } else {
                 # The mount point travels as 'key', the name the API gives what the CLI calls
                 # --mount: it becomes the key of the entry in the parent map.
                 $null = Invoke-FreeIPARequest -Method 'automountmap_add_indirect' -Arguments @($location, $row.Map) -Connection $connection -Options @{
@@ -74,8 +72,7 @@ function New-FreeIPAAutomount {
                 $result.MapsCreated++
                 Write-Verbose "Created automount map $($row.Map) in $location"
             }
-        }
-        catch {
+        } catch {
             $message = "Failed to create automount map '$($row.Map)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -95,8 +92,7 @@ function New-FreeIPAAutomount {
                     automountinformation = $info
                 }
                 $result.KeysUpdated++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'automountkey_add' -Arguments @($location, $row.Map) -Connection $connection -Options @{
                     automountkey         = $row.Key
                     automountinformation = $info
@@ -105,8 +101,7 @@ function New-FreeIPAAutomount {
                 Write-Verbose "Created automount key $($row.Key) in $($row.Map)"
             }
             $keys.Add([PSCustomObject]@{ Location = $location; Map = $row.Map; Key = $row.Key; Info = $info })
-        }
-        catch {
+        } catch {
             $message = "Failed to create automount key '$($row.Key)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

@@ -35,8 +35,7 @@ function Compare-TestEnvironment {
             Write-Error "The $name provider does not implement $reader." -ErrorAction Stop
             return
         }
-        try { & $reader }
-        catch {
+        try { & $reader } catch {
             throw (New-Object System.Exception(
                     "Could not read the seeded people from $name. Both providers must be connected in this session: $($_.Exception.Message)", $_.Exception))
         }
@@ -51,16 +50,18 @@ function Compare-TestEnvironment {
         Write-TestMessage -Message ('Matched {0}: {1} by login key, {2} by display name' -f $result.Matched, $result.MatchedByKey, $result.MatchedByName) -Type Info
         foreach ($side in @(@{ Label = "Only in $($result.Left.Provider)"; Items = $result.OnlyLeft }, @{ Label = "Only in $($result.Right.Provider)"; Items = $result.OnlyRight })) {
             $count = @($side.Items).Count
-            if ($count -eq 0) { Write-TestMessage -Message ('{0}: none' -f $side.Label) -Type Info }
-            else { Write-TestMessage -Message ('{0}: {1} ({2})' -f $side.Label, $count, (Format-TestEnvironmentSample -Item $side.Items)) -Type Info }
+            if ($count -eq 0) {
+                Write-TestMessage -Message ('{0}: none' -f $side.Label) -Type Info
+            } else {
+                Write-TestMessage -Message ('{0}: {1} ({2})' -f $side.Label, $count, (Format-TestEnvironmentSample -Item $side.Items)) -Type Info
+            }
         }
         if (@($result.StateDifference).Count -gt 0) {
             Write-TestMessage -Message ('Enabled differs for {0}, which the seed does on purpose ({1})' -f @($result.StateDifference).Count, (Format-TestEnvironmentSample -Item $result.StateDifference -Limit 3)) -Type Info
         }
         if ($result.Passed) {
             Write-TestMessage -Message ('Names agree by codepoint for all {0} matched people whose names both sides hold.' -f $result.NamesCompared) -Type Success
-        }
-        else {
+        } else {
             Write-TestMessage -Message ('Names differ for {0} of {1} matched people: {2}' -f @($result.NameMismatch).Count, $result.NamesCompared, (Format-TestEnvironmentSample -Item $result.NameMismatch -Limit 3)) -Type Error
         }
     }

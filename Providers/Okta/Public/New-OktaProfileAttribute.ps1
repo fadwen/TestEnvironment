@@ -77,8 +77,7 @@
         $schemaPath = $null
         try {
             $schemaPath = Get-OktaSchemaPath -UserTypeKey $userTypeKey -Prefix $connection.Prefix
-        }
-        catch {
+        } catch {
             # A missing type is only fatal when adding. During teardown it means the type has
             # already gone, which is the desired end state anyway.
             if ($Remove) {
@@ -165,13 +164,11 @@
             if ($Remove) {
                 $result.Removed += @($properties.Keys)
                 Write-Verbose "Removed $($properties.Count) attributes from $schemaPath"
-            }
-            else {
+            } else {
                 $result.Applied += @($properties.Keys)
                 Write-Verbose "Applied $($properties.Count) attributes to $schemaPath"
             }
-        }
-        catch {
+        } catch {
             $message = "Schema update failed for $typeLabel : $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

@@ -68,15 +68,13 @@ function Protect-TestSecret {
                 if ([System.Text.Encoding]::Unicode.GetString($raw).Contains($PlainText)) {
                     throw 'the protected value still contains the plaintext.'
                 }
-            }
-            catch [System.FormatException] {
+            } catch [System.FormatException] {
                 Write-Verbose 'Protected value is not a hex encoding, which is the desired outcome.'
             }
         }
 
         return [PSCustomObject]@{ Method = 'DPAPI'; Value = $protected }
-    }
-    catch {
+    } catch {
         Write-Warning ("This platform cannot encrypt the credential at rest with DPAPI " +
             "($($_.Exception.Message)). The secret will be written UNPROTECTED, guarded only by " +
             'file permissions. Pass -UseSecretStore for encrypted storage here.')

@@ -56,16 +56,14 @@ function New-FreeIPANetgroup {
             if ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'netgroup_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedNetgroups++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'netgroup_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedNetgroups++
                 Write-Verbose "Created netgroup $name"
             }
             $created[$row.Name] = $name
             $netgroups.Add([PSCustomObject]@{ Key = $row.Name; Name = $name })
-        }
-        catch {
+        } catch {
             $message = "Failed to create netgroup '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -90,8 +88,7 @@ function New-FreeIPANetgroup {
             $outcome = Add-FreeIPAMember -Method 'netgroup_add_member' -Name $name -Members $members -Connection $connection
             $result.MembershipsApplied += $outcome.Completed
             foreach ($problem in $outcome.Errors) { $result.Errors += $problem; Write-Error $problem }
-        }
-        catch {
+        } catch {
             $message = "Failed to add members to netgroup '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

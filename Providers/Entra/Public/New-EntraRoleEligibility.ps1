@@ -48,8 +48,7 @@ function New-EntraRoleEligibility {
         $existing = @(Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
                 -Path '/roleManagement/directory/roleEligibilitySchedules' `
                 -Query @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId' })
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not read the existing eligibility schedules: $($_.Exception.Message)"
     }
 
@@ -158,8 +157,7 @@ function New-EntraRoleEligibility {
                     }
                 }
             }
-        }
-        catch {
+        } catch {
             $message = $_.Exception.Message
 
             # An eligibility that is already there. Reached whenever the pre-read above failed -
@@ -189,8 +187,7 @@ function New-EntraRoleEligibility {
                 Write-Warning ("Could not create the eligibility '$($definition.Key)': $message. Privileged Identity " +
                     'Management requires Entra ID P2 - without it the custom roles still exist, and nothing is ' +
                     'eligible for them. Skip this step with -Skip RoleEligibilities.')
-            }
-            else {
+            } else {
                 Write-Warning "Could not create the eligibility '$($definition.Key)': $message"
             }
             continue

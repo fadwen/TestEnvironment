@@ -256,8 +256,11 @@ function Get-OneLoginSeededObject {
                 $registration = if ($detail -and $detail.self_registration_profile) { $detail.self_registration_profile } else { $summary }
                 $reason = $null
                 if (-not ([string]$registration.helptext).Contains($tag)) { $reason = 'The name carries the prefix but the help text does not carry the seed tag' }
-                if ($Unproven) { if ($reason) { $result.Add((& $refuse $registration $reason)) } }
-                elseif (-not $reason) { $result.Add($registration) }
+                if ($Unproven) {
+                    if ($reason) { $result.Add((& $refuse $registration $reason)) }
+                } elseif (-not $reason) {
+                    $result.Add($registration)
+                }
             }
             return $result.ToArray()
         }
@@ -272,22 +275,24 @@ function Get-OneLoginSeededObject {
                 $admins = @($role.admins | Where-Object { $null -ne $_ })
 
                 $reason = $null
-                if ($admins.Count -gt 0) { $reason = 'It has administrators, and the seed never gives a role one' }
-                elseif ($users.Count + $apps.Count -eq 0) {
+                if ($admins.Count -gt 0) {
+                    $reason = 'It has administrators, and the seed never gives a role one'
+                } elseif ($users.Count + $apps.Count -eq 0) {
                     if (-not $AllowEmpty) {
                         $reason = 'It holds no users and no apps, so nothing about it says who made it. If it was seeded moments ago, ' +
                             'OneLogin may not be showing its members yet; run the teardown again in a minute'
                     }
-                }
-                elseif (@($users | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
+                } elseif (@($users | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
                     $reason = 'It holds {0} user(s) that are not seeded' -f @($users | Where-Object { -not $ownedUsers.Contains($_) }).Count
-                }
-                elseif (@($apps | Where-Object { -not $ownedApps.Contains($_) }).Count -gt 0) {
+                } elseif (@($apps | Where-Object { -not $ownedApps.Contains($_) }).Count -gt 0) {
                     $reason = 'It holds {0} app(s) that are not seeded' -f @($apps | Where-Object { -not $ownedApps.Contains($_) }).Count
                 }
 
-                if ($Unproven) { if ($reason) { $result.Add((& $refuse $role $reason)) } }
-                elseif (-not $reason) { $result.Add($role) }
+                if ($Unproven) {
+                    if ($reason) { $result.Add((& $refuse $role $reason)) }
+                } elseif (-not $reason) {
+                    $result.Add($role)
+                }
             }
             return $result.ToArray()
         }
@@ -312,19 +317,17 @@ function Get-OneLoginSeededObject {
                 $policy = if ($detail.policy_id) { $policyById[[string]$detail.policy_id] } else { $null }
 
                 $reason = $null
-                if ($admins.Count -gt 0) { $reason = 'It has administrators, and the seed never gives a group one' }
-                elseif ($detail.policy_id -and (-not $policy -or $policy.is_default -or -not (& $hasPrefix $policy.name))) {
+                if ($admins.Count -gt 0) {
+                    $reason = 'It has administrators, and the seed never gives a group one'
+                } elseif ($detail.policy_id -and (-not $policy -or $policy.is_default -or -not (& $hasPrefix $policy.name))) {
                     $reason = 'It carries a security policy the seed did not make'
-                }
-                elseif ($members.Count -eq 0) {
+                } elseif ($members.Count -eq 0) {
                     if (-not $AllowEmpty) { $reason = 'It has no members, so nothing about it says who made it' }
-                }
-                elseif (@($members | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
+                } elseif (@($members | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
                     $reason = 'It holds {0} user(s) that are not seeded' -f @($members | Where-Object { -not $ownedUsers.Contains($_) }).Count
                 }
 
-                if ($Unproven) { if ($reason) { $result.Add((& $refuse $group $reason)) } }
-                elseif (-not $reason) {
+                if ($Unproven) { if ($reason) { $result.Add((& $refuse $group $reason)) } } elseif (-not $reason) {
                     $detail | Add-Member -NotePropertyName MemberIds -NotePropertyValue $members -Force
                     $result.Add($detail)
                 }
@@ -350,17 +353,19 @@ function Get-OneLoginSeededObject {
                 if ($usedBy.ContainsKey([string]$policy.id)) { $groups = @($usedBy[[string]$policy.id]) }
 
                 $reason = $null
-                if ($policy.is_default) { $reason = 'It is the account''s default policy' }
-                elseif ([string]$policy.kind -and [string]$policy.kind -ne 'user') { $reason = "It is a $($policy.kind) policy, and the seed makes user policies only" }
-                elseif ($groups.Count -eq 0) {
+                if ($policy.is_default) {
+                    $reason = 'It is the account''s default policy'
+                } elseif ([string]$policy.kind -and [string]$policy.kind -ne 'user') {
+                    $reason = "It is a $($policy.kind) policy, and the seed makes user policies only"
+                } elseif ($groups.Count -eq 0) {
                     if (-not $AllowEmpty) { $reason = 'No group uses it, so nothing about it says who made it' }
-                }
-                elseif (@($groups | Where-Object { -not $ownedGroups.Contains($_) }).Count -gt 0) {
+                } elseif (@($groups | Where-Object { -not $ownedGroups.Contains($_) }).Count -gt 0) {
                     $reason = 'It is used by {0} group(s) that are not seeded' -f @($groups | Where-Object { -not $ownedGroups.Contains($_) }).Count
                 }
 
-                if ($Unproven) { if ($reason) { $result.Add((& $refuse $policy $reason)) } }
-                elseif (-not $reason) {
+                if ($Unproven) {
+                    if ($reason) { $result.Add((& $refuse $policy $reason)) }
+                } elseif (-not $reason) {
                     $policy | Add-Member -NotePropertyName GroupIds -NotePropertyValue $groups -Force
                     $result.Add($policy)
                 }
@@ -391,14 +396,23 @@ function Get-OneLoginSeededObject {
                 $roleIds = @($actions | ForEach-Object { @($_.value) } | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
 
                 $reason = $null
-                if ([string]$mapping.match -ne 'all') { $reason = "It matches '$($mapping.match)' rather than all of its conditions" }
-                elseif (-not $gated) { $reason = 'It has no condition requiring the seed tag, so it could act on anybody' }
-                elseif ($actions.Count -eq 0) { $reason = 'It has no actions' }
-                elseif (@($actions | Where-Object { [string]$_.action -ne 'add_role' }).Count -gt 0) { $reason = 'It does something other than add a role' }
-                elseif (@($roleIds | Where-Object { -not (& $acceptableRole $_) }).Count -gt 0) { $reason = 'It adds a role that is not seeded' }
+                if ([string]$mapping.match -ne 'all') {
+                    $reason = "It matches '$($mapping.match)' rather than all of its conditions"
+                } elseif (-not $gated) {
+                    $reason = 'It has no condition requiring the seed tag, so it could act on anybody'
+                } elseif ($actions.Count -eq 0) {
+                    $reason = 'It has no actions'
+                } elseif (@($actions | Where-Object { [string]$_.action -ne 'add_role' }).Count -gt 0) {
+                    $reason = 'It does something other than add a role'
+                } elseif (@($roleIds | Where-Object { -not (& $acceptableRole $_) }).Count -gt 0) {
+                    $reason = 'It adds a role that is not seeded'
+                }
 
-                if ($Unproven) { if ($reason) { $result.Add((& $refuse $mapping $reason)) } }
-                elseif (-not $reason) { $result.Add($mapping) }
+                if ($Unproven) {
+                    if ($reason) { $result.Add((& $refuse $mapping $reason)) }
+                } elseif (-not $reason) {
+                    $result.Add($mapping)
+                }
             }
             return $result.ToArray()
         }
@@ -418,12 +432,18 @@ function Get-OneLoginSeededObject {
                     $foreign = @($conditions | Where-Object { [string]$_.source -ne 'has_role' -or -not (& $acceptableRole ([string]$_.value)) })
 
                     $reason = $null
-                    if ($conditions.Count -eq 0) { $reason = 'It has no conditions, so it applies to everybody the app serves' }
-                    elseif ($foreign.Count -gt 0) { $reason = 'It has a condition that is not a seeded role' }
+                    if ($conditions.Count -eq 0) {
+                        $reason = 'It has no conditions, so it applies to everybody the app serves'
+                    } elseif ($foreign.Count -gt 0) {
+                        $reason = 'It has a condition that is not a seeded role'
+                    }
 
                     $rule | Add-Member -NotePropertyName AppId -NotePropertyValue $appId -Force
-                    if ($Unproven) { if ($reason) { $result.Add((& $refuse $rule $reason)) } }
-                    elseif (-not $reason) { $result.Add($rule) }
+                    if ($Unproven) {
+                        if ($reason) { $result.Add((& $refuse $rule $reason)) }
+                    } elseif (-not $reason) {
+                        $result.Add($rule)
+                    }
                 }
             }
             return $result.ToArray()
@@ -439,8 +459,11 @@ function Get-OneLoginSeededObject {
                 $hook = Invoke-OneLoginRequest -Method GET -Path "hooks/$($summary.id)" -IgnoreStatus 404 -Connection $Connection
                 if ($null -eq $hook) { continue }
                 $code = ''
-                try { $code = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$hook.function)) }
-                catch { Write-Verbose "Hook $($hook.id) has code that is not base64; it is not the seed's" }
+                try {
+                    $code = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$hook.function))
+                } catch {
+                    Write-Verbose "Hook $($hook.id) has code that is not base64; it is not the seed's"
+                }
                 # The marker is the only thing a hook can carry, so a hook without it is not a
                 # candidate at all, and is never named as one left alone.
                 if (-not $code.StartsWith($line, [StringComparison]::Ordinal)) { continue }
@@ -448,14 +471,18 @@ function Get-OneLoginSeededObject {
                 $conditions = @($hook.conditions | Where-Object { $null -ne $_ })
                 $name = '{0} hook {1}' -f $hook.type, $hook.id
                 $reason = $null
-                if ($conditions.Count -eq 0) { $reason = 'It carries the seed marker but no conditions, so it could run for anybody' }
-                elseif (@($conditions | Where-Object { [string]$_.source -ne 'roles' -or -not (& $acceptableRole ([string]$_.value)) }).Count -gt 0) {
+                if ($conditions.Count -eq 0) {
+                    $reason = 'It carries the seed marker but no conditions, so it could run for anybody'
+                } elseif (@($conditions | Where-Object { [string]$_.source -ne 'roles' -or -not (& $acceptableRole ([string]$_.value)) }).Count -gt 0) {
                     $reason = 'It carries the seed marker but a condition that is not a seeded role'
                 }
 
                 $hook | Add-Member -NotePropertyName name -NotePropertyValue $name -Force
-                if ($Unproven) { if ($reason) { $result.Add((& $refuse $hook $reason $name)) } }
-                elseif (-not $reason) { $result.Add($hook) }
+                if ($Unproven) {
+                    if ($reason) { $result.Add((& $refuse $hook $reason $name)) }
+                } elseif (-not $reason) {
+                    $result.Add($hook)
+                }
             }
             return $result.ToArray()
         }

@@ -99,8 +99,7 @@
             if ($GlobalVault) {
                 if (Test-ADTestAdministrator) {
                     Write-Verbose 'Removing global vault (AllUsers scope) as administrator'
-                }
-                else {
+                } else {
                     $notAdmin = 'GlobalVault requested but not running as administrator - ' +
                                 'an AllUsers scope vault cannot be unregistered'
                     Write-Warning $notAdmin
@@ -114,8 +113,7 @@
                 Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
                 Import-Module Microsoft.PowerShell.SecretStore -Force -ErrorAction Stop
                 Write-Verbose "SecretStore modules imported successfully"
-            }
-            catch {
+            } catch {
                 $modulesAvailable = $false
                 $result.Warnings += "SecretStore modules not available - vault may not exist"
                 Write-Verbose "SecretStore modules not available: $($_.Exception.Message)"
@@ -155,8 +153,7 @@
                             $ownedSecrets = @(Get-SecretInfo -Vault $VaultName -ErrorAction Stop |
                                 Where-Object { $_.Metadata -and $_.Metadata['Source'] -eq 'ADTestEnvironment' })
                             Write-Verbose "Vault reports $($ownedSecrets.Count) secret(s) created by this module"
-                        }
-                        catch {
+                        } catch {
                             Write-Verbose ("Cannot enumerate vault contents (the store may be locked): " +
                                 "$($_.Exception.Message)")
                             $result.Errors += ("Could not enumerate secrets in '$VaultName': " +
@@ -165,8 +162,7 @@
 
                         $secretCountMsg = if ($ownedSecrets.Count -gt 0) {
                             "$($ownedSecrets.Count) secrets"
-                        }
-                        else {
+                        } else {
                             'contents'
                         }
 
@@ -178,8 +174,7 @@
                                 try {
                                     Remove-Secret -Name $secret.Name -Vault $VaultName -ErrorAction Stop
                                     $result.SecretsRemoved++
-                                }
-                                catch {
+                                } catch {
                                     Write-Verbose ("Failed to remove secret '$($secret.Name)': " +
                                         "$($_.Exception.Message)")
                                     $result.Errors += ("Could not remove secret '$($secret.Name)': " +
@@ -192,19 +187,16 @@
 
                             Write-Verbose "Successfully removed vault: $VaultName"
                             Write-Verbose "Removed $($result.SecretsRemoved) secret(s) created by this module"
-                        }
-                        else {
+                        } else {
                             Write-Verbose "Vault removal cancelled by ShouldProcess"
                         }
 
-                    }
-                    catch {
+                    } catch {
                         $errorMsg = "Failed to remove vault '$VaultName': $($_.Exception.Message)"
                         $result.Errors += $errorMsg
                         Write-Error $errorMsg
                     }
-                }
-                else {
+                } else {
                     Write-Verbose "Vault '$VaultName' does not exist - nothing to remove"
                     $result.Warnings += "Vault '$VaultName' was not found (may have been already removed)"
                 }
@@ -233,8 +225,7 @@
                                     }
                                     Reset-SecretStore @resetArgs
                                     Write-Verbose "SecretStore reset with known password to no authentication"
-                                }
-                                catch {
+                                } catch {
                                     # If that fails, try resetting to no authentication
                                     # without specifying the current password
                                     Write-Verbose "Trying alternative reset method: $($_.Exception.Message)"
@@ -251,16 +242,13 @@
                                 $result.SecretStoreReset = $true
                                 Write-Verbose ("Successfully reset SecretStore configuration (no authentication " +
                                     "required)")
-                            }
-                            else {
+                            } else {
                                 Write-Verbose "SecretStore reset cancelled by ShouldProcess"
                             }
-                        }
-                        else {
+                        } else {
                             Write-Verbose "SecretStore is not configured - nothing to reset"
                         }
-                    }
-                    catch {
+                    } catch {
                         $errorMsg = "Failed to reset SecretStore configuration: $($_.Exception.Message)"
                         $result.Errors += $errorMsg
                         Write-Warning $errorMsg
@@ -268,8 +256,7 @@
                 }
             }
 
-        }
-        catch {
+        } catch {
             $errorMsg = "Failed to remove AD test secret vault: $($_.Exception.Message)"
             $result.Errors += $errorMsg
             Write-Error $errorMsg

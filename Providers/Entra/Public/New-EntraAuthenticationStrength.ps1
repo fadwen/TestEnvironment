@@ -85,8 +85,7 @@
                 description         = $marker.Description
                 allowedCombinations = $combinations
             }
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create authentication strength '${displayName}': $($_.Exception.Message)"
             continue
         }

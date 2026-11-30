@@ -71,8 +71,7 @@ function New-AuthentikScopeMapping {
                 $mapping = Invoke-AuthentikRequest -Method PATCH -Path "/propertymappings/provider/scope/$($existingByName[$name].pk)/" -Body $body -Connection $connection
                 $result.UpdatedMappings++
                 Write-Verbose "Updated scope mapping $name"
-            }
-            else {
+            } else {
                 $mapping = Invoke-AuthentikRequest -Method POST -Path '/propertymappings/provider/scope/' -Body $body -Connection $connection
                 $result.CreatedMappings++
                 Write-Verbose "Created scope mapping $name"
@@ -93,8 +92,9 @@ function New-AuthentikScopeMapping {
                     # standard openid, email and profile scopes it was created with.
                     $providerPk = $providerBySlug[$slug]
                     $provider = $null
-                    try { $provider = Invoke-AuthentikRequest -Method GET -Path "/providers/oauth2/$providerPk/" -Connection $connection }
-                    catch {
+                    try {
+                        $provider = Invoke-AuthentikRequest -Method GET -Path "/providers/oauth2/$providerPk/" -Connection $connection
+                    } catch {
                         $message = "Scope mapping '$name' names application '$slug', whose provider is not OAuth2. Skipped."
                         $result.Errors += $message
                         Write-Warning $message
@@ -118,8 +118,7 @@ function New-AuthentikScopeMapping {
                     ScopeName    = $row.ScopeName
                     Applications = $attached
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create scope mapping '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

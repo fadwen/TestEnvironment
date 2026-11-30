@@ -48,8 +48,7 @@
                 $origin = $existing[0]
                 $result.ExistingOrigins++
                 Write-Verbose "Reusing trusted origin $name"
-            }
-            else {
+            } else {
                 $scopes = @(
                     foreach ($scope in @($row.Scopes -split ';' | Where-Object { $_ })) {
                         @{ type = $scope }
@@ -72,8 +71,7 @@
                 Origin = $row.Origin
                 Scopes = @($row.Scopes -split ';' | Where-Object { $_ })
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create trusted origin '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

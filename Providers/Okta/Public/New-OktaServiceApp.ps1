@@ -236,8 +236,7 @@
                 try {
                     $null = Invoke-OktaRequest -Method POST `
                         -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
-                }
-                catch {
+                } catch {
                     Write-Verbose "App $($app.id) was already inactive."
                 }
                 $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
@@ -287,8 +286,7 @@
     try {
         $app = Invoke-OktaRequest -Method GET -Path "/api/v1/apps/$($client.client_id)"
         $appId = $app.id
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not read the app instance back; assuming the app id equals the client id."
     }
     $result.AppId = $appId
@@ -301,8 +299,7 @@
             }
             $result.Scopes += $scopeId
             Write-Verbose "Granted $scopeId"
-        }
-        catch {
+        } catch {
             $message = "Could not grant '$scopeId': $($_.Exception.Message)"
             $result.Warnings += $message
             Write-Warning $message
@@ -315,8 +312,7 @@
                 -Path "/oauth2/v1/clients/$($client.client_id)/roles" -Body @{ type = $role }
             $result.AdminRoles += $role
             Write-Verbose "Assigned the $role role"
-        }
-        catch {
+        } catch {
             $message = ("Could not assign the $role role: $($_.Exception.Message). The app has " +
                 'scopes but no permissions, so every management call will return 403 until a ' +
                 'role is assigned in the admin console.')
@@ -367,8 +363,7 @@
         $verified = $true
         Write-TestMessage -Message ("Service app verified: token issued for " +
             "$($token.Scopes -join ', ')") -Type Success
-    }
-    catch {
+    } catch {
         $message = ("The app was created but a test token could not be issued yet: " +
             "$($_.Exception.Message). Grants can take a minute to propagate; retry with " +
             'Get-OktaAccessToken.')
@@ -393,8 +388,7 @@
                 'and revoke the API token by hand once it succeeds.')
             $result.Warnings += $message
             Write-Warning $message
-        }
-        else {
+        } else {
             try {
                 $apiToken = Resolve-OktaApiToken -NameOrId $RevokeApiToken
 
@@ -403,8 +397,7 @@
                     Write-TestMessage -Message ("Revoked API token '$($apiToken.name)'. " +
                         'This session can no longer make SSWS calls; reconnect with -ServiceApp.') -Type Info
                 }
-            }
-            catch {
+            } catch {
                 $message = "Could not revoke API token '$RevokeApiToken': $($_.Exception.Message)"
                 $result.Warnings += $message
                 Write-Warning $message

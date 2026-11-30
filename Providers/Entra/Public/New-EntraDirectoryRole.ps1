@@ -72,8 +72,7 @@
                 isEnabled       = $true
                 rolePermissions = @(@{ allowedResourceActions = $actions })
             }
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create custom role '${displayName}': $($_.Exception.Message)"
             continue
         }

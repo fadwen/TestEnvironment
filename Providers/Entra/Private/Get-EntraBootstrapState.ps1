@@ -72,8 +72,7 @@ function Get-EntraBootstrapState {
                 })
         $applications = @($candidates | Where-Object { @($_.tags) -contains 'EntraEnvironmentServiceApp' } |
                 ForEach-Object { [PSCustomObject]@{ DisplayName = $_.displayName; ClientId = $_.appId; Id = $_.id } })
-    }
-    catch {
+    } catch {
         # A delegated token without Application.Read.All lands here. Not knowing is a
         # scenario of its own, not a failure of the connect that just succeeded.
         $tenantChecked = $false
@@ -86,8 +85,7 @@ function Get-EntraBootstrapState {
     if (Test-Path -LiteralPath $recordPath) {
         try {
             $record = Get-Content -LiteralPath $recordPath -Raw -Encoding UTF8 | ConvertFrom-Json
-        }
-        catch {
+        } catch {
             Write-Verbose "The credential record at $recordPath could not be read: $($_.Exception.Message)"
         }
     }
@@ -96,8 +94,7 @@ function Get-EntraBootstrapState {
     if ($record) {
         $keyProtection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
             $record.keyProtection
-        }
-        else { 'CertificateStore' }
+        } else { 'CertificateStore' }
     }
 
     $recordMatches = [bool]($record -and ($applications.ClientId -contains $record.clientId))
@@ -105,17 +102,21 @@ function Get-EntraBootstrapState {
     # --- The scenario ----------------------------------------------------------------------
     $connectCommand = if ($record -and $keyProtection -eq 'SecretStore') {
         "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -UseSecretStore"
-    }
-    elseif ($record) {
+    } elseif ($record) {
         "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $($record.clientId) -CertificateThumbprint $($record.certificateThumbprint)"
-    }
-    else { $null }
+    } else { $null }
 
-    $scenario = if (-not $tenantChecked) { 'Unknown' }
-    elseif ($recordMatches) { 'ReadyToConnect' }
-    elseif ($applications.Count -gt 0) { 'AppWithoutCredential' }
-    elseif ($record) { 'StaleRecord' }
-    else { 'NothingYet' }
+    $scenario = if (-not $tenantChecked) {
+        'Unknown'
+    } elseif ($recordMatches) {
+        'ReadyToConnect'
+    } elseif ($applications.Count -gt 0) {
+        'AppWithoutCredential'
+    } elseif ($record) {
+        'StaleRecord'
+    } else {
+        'NothingYet'
+    }
 
     $commands = switch ($scenario) {
         'ReadyToConnect' {
@@ -134,8 +135,11 @@ function Get-EntraBootstrapState {
             @('New-TestServiceApp', 'New-TestServiceApp -UseSecretStore')
         }
         'Unknown' {
-            if ($connectCommand) { @($connectCommand, 'New-TestServiceApp -Force') }
-            else { @('New-TestServiceApp', 'New-TestServiceApp -Force') }
+            if ($connectCommand) {
+                @($connectCommand, 'New-TestServiceApp -Force')
+            } else {
+                @('New-TestServiceApp', 'New-TestServiceApp -Force')
+            }
         }
     }
 

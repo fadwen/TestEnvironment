@@ -77,8 +77,7 @@
 
     if ($PercentComplete -ge 0) {
         Write-Progress -Activity $Activity -Status $Status -PercentComplete $PercentComplete
-    }
-    else {
+    } else {
         Write-Progress -Activity $Activity -Status $Status
     }
 }

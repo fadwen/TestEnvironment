@@ -74,8 +74,7 @@ function Protect-TestFile {
                 $identity, 'FullControl', $inheritance, 'None', 'Allow')
             $acl.SetAccessRule($rule)
             if ($extensions) { $extensions::SetAccessControl($item, $acl) } else { $item.SetAccessControl($acl) }
-        }
-        else {
+        } else {
             $chmod = @(Get-Command -Name chmod -CommandType Application -ErrorAction SilentlyContinue |
                     Select-Object -First 1)
             if ($chmod.Count -eq 0) {
@@ -87,8 +86,7 @@ function Protect-TestFile {
             if ($LASTEXITCODE -ne 0) { throw "chmod $mode exited with $LASTEXITCODE" }
         }
         return $true
-    }
-    catch {
+    } catch {
         Write-Warning "Could not restrict permissions on '$Path': $($_.Exception.Message)"
         return $false
     }

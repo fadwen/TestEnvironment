@@ -58,8 +58,7 @@ function New-OneLoginApiAuthorization {
                 continue
             }
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $server.id })
-        }
-        else {
+        } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create OneLogin API authorization server')) { continue }
             $body = @{
                 name          = $name
@@ -74,8 +73,7 @@ function New-OneLoginApiAuthorization {
                 $server = Invoke-OneLoginRequest -Method POST -Path 'api_authorizations' -Body $body -Connection $connection
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $server.id })
                 Write-Verbose "Created API authorization $name"
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not create API authorization ${name}: $($_.Exception.Message)")
                 Write-Warning "Could not create API authorization ${name}: $($_.Exception.Message)"
                 continue
@@ -93,8 +91,7 @@ function New-OneLoginApiAuthorization {
                 $scope = Invoke-OneLoginRequest -Method POST -Path "api_authorizations/$($server.id)/scopes" -Body @{ value = $value; description = $description } -Connection $connection
                 $scopeByValue[$value] = [PSCustomObject]@{ id = $scope.id; value = $value }
                 $scopesAdded++
-            }
-            catch { $errors.Add("Could not create scope $value on ${name}: $($_.Exception.Message)") }
+            } catch { $errors.Add("Could not create scope $value on ${name}: $($_.Exception.Message)") }
         }
 
         # Claims, by name.
@@ -106,8 +103,7 @@ function New-OneLoginApiAuthorization {
             try {
                 $null = Invoke-OneLoginRequest -Method POST -Path "api_authorizations/$($server.id)/claims" -Body @{ name = $claim; user_attribute_mappings = $source } -Connection $connection
                 $claimsAdded++
-            }
-            catch { $errors.Add("Could not create claim $claim on ${name}: $($_.Exception.Message)") }
+            } catch { $errors.Add("Could not create claim $claim on ${name}: $($_.Exception.Message)") }
         }
 
         # Clients: seeded apps, each with the scopes the data grants it.
@@ -132,13 +128,11 @@ function New-OneLoginApiAuthorization {
             try {
                 if ($null -eq $have) {
                     $null = Invoke-OneLoginRequest -Method POST -Path "api_authorizations/$($server.id)/clients" -Body @{ app_id = [long]$app.id; scopes = $scopeIds } -Connection $connection
-                }
-                else {
+                } else {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "api_authorizations/$($server.id)/clients/$($app.id)" -Body @{ scopes = $scopeIds } -Connection $connection
                 }
                 $clientsLinked++
-            }
-            catch { $errors.Add("Could not let $($app.name) ask for ${name}: $($_.Exception.Message)") }
+            } catch { $errors.Add("Could not let $($app.name) ask for ${name}: $($_.Exception.Message)") }
         }
     }
 

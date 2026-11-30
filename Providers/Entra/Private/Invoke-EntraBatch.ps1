@@ -164,8 +164,7 @@
             try {
                 $response = Invoke-EntraRequest -Method POST -Path '/$batch' -ApiVersion $ApiVersion `
                     -Connection $Connection -Body @{ requests = $requests }
-            }
-            catch {
+            } catch {
                 # The batch call itself failed, so nothing inside it ran. Every request in the
                 # chunk is retryable rather than failed.
                 Write-Verbose "Batch call failed, will retry its $($chunk.Count) request(s): $($_.Exception.Message)"
@@ -186,8 +185,7 @@
                 if ($status -lt 200 -or $status -ge 300) {
                     $errorText = if ($item.body -and $item.body.error) {
                         '{0}: {1}' -f $item.body.error.code, $item.body.error.message
-                    }
-                    else { "HTTP $status" }
+                    } else { "HTTP $status" }
                 }
 
                 # Throttled or transiently failed: retried individually in a later batch, so

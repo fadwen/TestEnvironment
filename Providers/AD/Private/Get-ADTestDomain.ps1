@@ -70,8 +70,7 @@ function Get-ADTestDomain {
         # which is exact in a single-domain forest.
         $forestDN = if ($forestName) {
             ($forestName.Split('.') | ForEach-Object { "DC=$_" }) -join ','
-        }
-        else {
+        } else {
             $domainDN
         }
 
@@ -82,8 +81,7 @@ function Get-ADTestDomain {
             DomainDN = $domainDN
             ForestDN = $forestDN
         }
-    }
-    catch {
+    } catch {
         throw "Failed to detect domain: $($_.Exception.Message). Please ensure this is run on a domain-joined machine with the ActiveDirectory module available."
     }
 }

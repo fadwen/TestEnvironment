@@ -77,8 +77,7 @@ function Get-PingOneErrorDetail {
                 # useless "The request could not be completed."
                 if ($first.message) { $message = $first.message }
             }
-        }
-        catch {
+        } catch {
             Write-Verbose 'The error body was not JSON; using it as the message.'
             $message = ($raw -replace '\s+', ' ')
         }

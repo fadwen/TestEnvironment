@@ -146,8 +146,7 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
     if ($env:PSGALLERY_API_KEY) {
         $ApiKey = $env:PSGALLERY_API_KEY
         Write-Information 'API key: $env:PSGALLERY_API_KEY.' -InformationAction Continue
-    }
-    elseif (Get-Module -ListAvailable Microsoft.PowerShell.SecretManagement) {
+    } elseif (Get-Module -ListAvailable Microsoft.PowerShell.SecretManagement) {
         Import-Module Microsoft.PowerShell.SecretManagement
 
         # try/catch, not -ErrorAction SilentlyContinue. A locked SecretStore throws from
@@ -157,8 +156,7 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
         # tell someone to store a key they have already stored.
         try {
             $stored = Get-Secret -Name $SecretName -AsPlainText -ErrorAction Stop
-        }
-        catch {
+        } catch {
             $vaultError = $_.Exception.Message
             $stored = $null
         }
@@ -203,8 +201,7 @@ if (-not $SkipHelpBuild) {
     $WhatIfPreference = $false
     try {
         & (Join-Path $PSScriptRoot 'Build-Help.ps1') -ModuleRoot $ModuleRoot | Out-Null
-    }
-    finally {
+    } finally {
         $WhatIfPreference = $priorWhatIf
     }
     Write-Information 'Help gates passed and MAML rebuilt.' -InformationAction Continue

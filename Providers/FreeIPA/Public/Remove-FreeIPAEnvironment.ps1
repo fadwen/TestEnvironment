@@ -192,11 +192,9 @@ function Remove-FreeIPAEnvironment {
                     if ($failed.ContainsKey($name)) {
                         $results.$key.Errors += $failed[$name]
                         Write-Error "Failed to delete '$name': $($failed[$name])"
-                    }
-                    else { $results.$key.Removed += $name }
+                    } else { $results.$key.Removed += $name }
                 }
-            }
-            catch {
+            } catch {
                 foreach ($name in $chunk) { $results.$key.Errors += "${name}: $($_.Exception.Message)" }
                 Write-Error "Failed to delete a batch of $($chunk.Count) $label`: $($_.Exception.Message)"
             }
@@ -210,8 +208,7 @@ function Remove-FreeIPAEnvironment {
         try {
             $items = @(Get-FreeIPASeededObject -Type $type -Connection $connection)
             & $sweep $key $label $one $items { param($i) & $first $i.$attribute } $method $extraOptions
-        }
-        catch {
+        } catch {
             $results.$key.Errors += $_.Exception.Message
             Write-Error "Could not enumerate ${label}: $($_.Exception.Message)"
         }
@@ -237,14 +234,12 @@ function Remove-FreeIPAEnvironment {
                 try {
                     $null = Invoke-FreeIPARequest -Method 'cert_revoke' -Arguments $serial -Options @{ revocation_reason = 5 } -Connection $connection
                     $results.Certificates.Removed += $serial
-                }
-                catch {
+                } catch {
                     $results.Certificates.Errors += "${serial}: $($_.Exception.Message)"
                     Write-Error "Failed to revoke certificate ${serial}: $($_.Exception.Message)"
                 }
             }
-        }
-        catch {
+        } catch {
             $results.Certificates.Errors += $_.Exception.Message
             Write-Error "Could not enumerate certificates: $($_.Exception.Message)"
         }
@@ -269,8 +264,7 @@ function Remove-FreeIPAEnvironment {
                 # automember_del takes no 'continue'; a null option is dropped before it is sent.
                 & $sweep 'AutomemberRules' "automember $kind rules" "automember $kind rule" $ofKind { param($r) & $first $r.cn } 'automember_del' @{ type = $kind; continue = $null }
             }
-        }
-        catch {
+        } catch {
             $results.AutomemberRules.Errors += $_.Exception.Message
             Write-Error "Could not enumerate automember rules: $($_.Exception.Message)"
         }
@@ -291,8 +285,7 @@ function Remove-FreeIPAEnvironment {
                 }
             }
             & $sweep 'IdViews' 'ID views' 'ID view' $views { param($v) & $first $v.cn } 'idview_del' $null
-        }
-        catch {
+        } catch {
             $results.IdViews.Errors += $_.Exception.Message
             Write-Error "Could not enumerate ID views: $($_.Exception.Message)"
         }
@@ -334,8 +327,7 @@ function Remove-FreeIPAEnvironment {
         try {
             $hosts = @(Get-FreeIPASeededObject -Type Hosts -Connection $connection)
             & $sweep 'Hosts' 'hosts' 'host' $hosts { param($h) & $first $h.fqdn } 'host_del' @{ updatedns = $false }
-        }
-        catch {
+        } catch {
             $results.Hosts.Errors += $_.Exception.Message
             Write-Error "Could not enumerate hosts: $($_.Exception.Message)"
         }
@@ -348,8 +340,7 @@ function Remove-FreeIPAEnvironment {
         try {
             $zones = @(Get-FreeIPASeededObject -Type DnsZones -Connection $connection)
             & $sweep 'Dns' 'DNS zones' 'DNS zone' $zones { param($z) ConvertFrom-FreeIPADnsName -Value $z.idnsname } 'dnszone_del' $null
-        }
-        catch {
+        } catch {
             $results.Dns.Errors += $_.Exception.Message
             Write-Error "Could not enumerate DNS zones: $($_.Exception.Message)"
         }
@@ -359,8 +350,7 @@ function Remove-FreeIPAEnvironment {
         try {
             $hostgroups = @(Get-FreeIPASeededObject -Type Hostgroups -Connection $connection)
             & $sweep 'Hostgroups' 'host groups' 'host group' $hostgroups { param($g) & $first $g.cn } 'hostgroup_del' $null
-        }
-        catch {
+        } catch {
             $results.Hostgroups.Errors += $_.Exception.Message
             Write-Error "Could not enumerate host groups: $($_.Exception.Message)"
         }
@@ -377,8 +367,7 @@ function Remove-FreeIPAEnvironment {
             & $sweep 'Users' 'preserved users' 'preserved user' $preserved { param($u) & $first $u.uid } 'user_del' $null
             $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Connection $connection)
             & $sweep 'Users' 'staged users' 'staged user' $staged { param($u) & $first $u.uid } 'stageuser_del' $null
-        }
-        catch {
+        } catch {
             $results.Users.Errors += $_.Exception.Message
             Write-Error "Could not enumerate users: $($_.Exception.Message)"
         }
@@ -415,8 +404,7 @@ function Remove-FreeIPAEnvironment {
             }
             $ordered = @($groups | Sort-Object -Property @{ Expression = { & $depthOf $_ }; Descending = $true }, @{ Expression = { & $first $_.cn } })
             & $sweep 'Groups' 'groups' 'group' $ordered { param($g) & $first $g.cn } 'group_del' $null
-        }
-        catch {
+        } catch {
             $results.Groups.Errors += $_.Exception.Message
             Write-Error "Could not enumerate groups: $($_.Exception.Message)"
         }
@@ -443,16 +431,18 @@ function Remove-FreeIPAEnvironment {
                         $record = $null
                         try { $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json } catch { $record = $null }
                         if ($record -and $record.PSObject.Properties['secretName'] -and $record.secretName) {
-                            try { Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false }
-                            catch { Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)" }
+                            try {
+                                Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false
+                            } catch {
+                                Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)"
+                            }
                         }
                         Remove-Item -LiteralPath $recordPath -Force
                         $results.ServiceAccount.Removed += $recordPath
                     }
                 }
             }
-        }
-        catch {
+        } catch {
             $results.ServiceAccount.Errors += $_.Exception.Message
             Write-Error "Could not remove the service account: $($_.Exception.Message)"
         }

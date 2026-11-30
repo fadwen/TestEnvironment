@@ -65,8 +65,7 @@ function Compare-TestIdentitySnapshot {
             $other = $rightByKey[[string]$identity.Key]
             $pairs.Add([PSCustomObject]@{ Left = $identity; Right = $other; By = 'Key' })
             $null = $matchedRight.Add($other)
-        }
-        else { $unmatchedLeft.Add($identity) }
+        } else { $unmatchedLeft.Add($identity) }
     }
 
     # Then by display name among what is left on both sides. Matched on the normalised,
@@ -88,8 +87,7 @@ function Compare-TestIdentitySnapshot {
             $other = $rightByName[$name]
             $pairs.Add([PSCustomObject]@{ Left = $identity; Right = $other; By = 'Name' })
             $null = $matchedRight.Add($other)
-        }
-        else { $onlyLeft.Add((& $describe $identity)) }
+        } else { $onlyLeft.Add((& $describe $identity)) }
     }
     $onlyRight = @($rightIdentities | Where-Object { -not $matchedRight.Contains($_) } | ForEach-Object { & $describe $_ })
 
@@ -106,8 +104,7 @@ function Compare-TestIdentitySnapshot {
         if ($pair.Left.DisplayName -and $pair.Right.DisplayName) {
             $leftName = [string]$pair.Left.DisplayName
             $rightName = [string]$pair.Right.DisplayName
-        }
-        elseif (($pair.Left.GivenName -or $pair.Left.Surname) -and ($pair.Right.GivenName -or $pair.Right.Surname)) {
+        } elseif (($pair.Left.GivenName -or $pair.Left.Surname) -and ($pair.Right.GivenName -or $pair.Right.Surname)) {
             $leftName = ('{0} {1}' -f $pair.Left.GivenName, $pair.Left.Surname).Trim()
             $rightName = ('{0} {1}' -f $pair.Right.GivenName, $pair.Right.Surname).Trim()
         }

@@ -36,8 +36,7 @@ function New-ADTestDnsZone {
 
     try {
         Import-Module DnsServer -ErrorAction Stop -Verbose:$false
-    }
-    catch {
+    } catch {
         $result.DnsAvailable = $false
         Write-Warning ('The DnsServer module is not available, so no zone is created and the ' +
             "seeded computers will not resolve: $($_.Exception.Message)")
@@ -66,17 +65,14 @@ function New-ADTestDnsZone {
                 $zoneObject = Get-ADTestDnsZoneObject -ZoneName $entry.Name -DomainDN $domain.DomainDN -ForestDN $domain.ForestDN
                 if ($zoneObject -and $zoneObject.adminDescription -eq $seed.Tag) {
                     $result.ZonesExisting++
-                }
-                else {
+                } else {
                     throw ("A zone named $($entry.Name) already exists and does not carry " +
                         "$($seed.Tag) in adminDescription, so this module cannot prove it created it. Leaving it alone.")
                 }
-            }
-            else {
+            } else {
                 if ($entry.Kind -eq 'Forward') {
                     $null = Add-DnsServerPrimaryZone -Name $entry.Name -ReplicationScope 'Domain' @dnsTarget -ErrorAction Stop
-                }
-                else {
+                } else {
                     $null = Add-DnsServerPrimaryZone -NetworkId $zone.NetworkId -ReplicationScope 'Domain' @dnsTarget -ErrorAction Stop
                 }
                 $result.ZonesCreated++
@@ -87,16 +83,14 @@ function New-ADTestDnsZone {
                 $zoneObject = Get-ADTestDnsZoneObject -ZoneName $entry.Name -DomainDN $domain.DomainDN -ForestDN $domain.ForestDN
                 if ($zoneObject) {
                     Set-ADObject -Identity $zoneObject.DistinguishedName -Replace @{ adminDescription = $seed.Tag } -ErrorAction Stop
-                }
-                else {
+                } else {
                     Write-Warning ("Created $($entry.Name) but could not find its directory object to tag it. " +
                         'Teardown will not remove it; remove it by hand.')
                 }
             }
             $ready[$entry.Kind] = $entry.Name
             $result.Zones += [PSCustomObject]@{ Name = $entry.Name; Kind = $entry.Kind }
-        }
-        catch {
+        } catch {
             $message = "DNS zone '$($entry.Name)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -122,8 +116,7 @@ function New-ADTestDnsZone {
                 $null = Add-DnsServerResourceRecordA -ZoneName $ready.Forward -Name $recordName `
                     -IPv4Address $device.IPAddress -CreatePtr @dnsTarget -ErrorAction Stop
                 $result.DeviceRecords++
-            }
-            catch {
+            } catch {
                 $message = "DNS record '$recordName': $($_.Exception.Message)"
                 $result.Errors += $message
                 Write-Error $message
@@ -156,8 +149,7 @@ function New-ADTestDnsZone {
                 }
                 $result.ExtraRecords++
             }
-        }
-        catch {
+        } catch {
             $message = "DNS record '$($row.Name)' ($($row.Type)) in ${zoneName}: $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

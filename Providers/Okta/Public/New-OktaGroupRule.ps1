@@ -100,15 +100,13 @@
                 try {
                     $null = Invoke-OktaRequest -Method POST `
                         -Path "/api/v1/groups/rules/$ruleId/lifecycle/deactivate"
-                }
-                catch {
+                } catch {
                     Write-Verbose "Rule $ruleFullName was already inactive."
                 }
 
                 $rule = Invoke-OktaRequest -Method PUT -Path "/api/v1/groups/rules/$ruleId" -Body $body
                 $result.UpdatedRules++
-            }
-            else {
+            } else {
                 $rule = Invoke-OktaRequest -Method POST -Path '/api/v1/groups/rules' -Body $body
                 $result.CreatedRules++
             }
@@ -126,8 +124,7 @@
                 Expression  = $row.Expression
                 Active      = $activate
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create rule '$ruleFullName': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

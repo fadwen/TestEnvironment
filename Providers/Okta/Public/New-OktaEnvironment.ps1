@@ -405,8 +405,7 @@
                     foreach ($stepError in $stepErrors) {
                         Write-Error "$($step.Title): $stepError"
                     }
-                }
-                else {
+                } else {
                     $results.Operations[$step.Key].Success = $true
                     $results.Summary.SuccessfulOperations++
                 }
@@ -414,8 +413,7 @@
                 if ($ShowProgress -and $stepResult) {
                     Write-Verbose (& $step.Report $stepResult)
                 }
-            }
-            catch {
+            } catch {
                 $results.Operations[$step.Key].Results = $_.Exception.Message
                 $results.Summary.FailedOperations++
                 Write-Error "$($step.Title) failed: $($_.Exception.Message)"
@@ -438,8 +436,7 @@
             # the last thing a person reads, and it was overriding a screen of red above it.
             Write-TestMessage -Message ('Test environment creation finished with ' +
                 "$($results.Summary.FailedOperations) failed step(s).") -Type Error
-        }
-        else {
+        } else {
             Write-TestMessage -Message 'Test environment creation complete.' -Type Success
         }
 

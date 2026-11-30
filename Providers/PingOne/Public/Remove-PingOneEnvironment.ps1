@@ -146,8 +146,7 @@ function Remove-PingOneEnvironment {
         try {
             $null = Invoke-PingOneRequest -Method DELETE -Path $Path -Connection $connection -IgnoreError 'NOT_FOUND'
             $removed[$Type]++
-        }
-        catch {
+        } catch {
             $errors.Add("Could not delete $Type '${Label}': $($_.Exception.Message)")
             Write-Warning "Could not delete $Type '${Label}': $($_.Exception.Message)"
         }
@@ -191,8 +190,7 @@ function Remove-PingOneEnvironment {
     if ($Keep -notcontains 'Populations') {
         if ($Keep -contains 'Users') {
             $errors.Add('Populations were not removed: -Keep Users leaves them holding people, and PingOne only deletes an empty population.')
-        }
-        else {
+        } else {
             Write-Host 'Removing populations'
             foreach ($population in (Get-PingOneSeededObject -Type Populations -Connection $connection)) {
                 & $delete 'Populations' "populations/$($population.id)" $population.name
@@ -205,8 +203,7 @@ function Remove-PingOneEnvironment {
     if ($Keep -notcontains 'Attributes') {
         if ($Keep -contains 'Users') {
             $errors.Add('Custom attributes were not removed: -Keep Users leaves people holding values in them.')
-        }
-        else {
+        } else {
             Write-Host 'Removing custom attributes'
             foreach ($attribute in (Get-PingOneSeededObject -Type Attributes -Connection $connection)) {
                 & $delete 'Attributes' "schemas/$($attribute.SchemaId)/attributes/$($attribute.id)" $attribute.name

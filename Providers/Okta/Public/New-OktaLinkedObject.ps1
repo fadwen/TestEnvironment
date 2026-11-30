@@ -57,8 +57,7 @@
                         }
                     }
                 Write-Verbose "Created linked object definition $($row.PrimaryName)"
-            }
-            else {
+            } else {
                 Write-Verbose "Reusing linked object definition $($row.PrimaryName)"
             }
 
@@ -101,8 +100,7 @@
                 Associated = $row.AssociatedName
                 Links      = $linked
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create linked object '$($row.PrimaryName)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

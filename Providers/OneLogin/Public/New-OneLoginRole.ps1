@@ -58,8 +58,7 @@ function New-OneLoginRole {
             if ($usable.ContainsKey([string]$role.id)) {
                 Write-Verbose "Role $name already exists; reusing it"
                 $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $role.id })
-            }
-            else {
+            } else {
                 $errors.Add("Role '$name' already exists and holds users, apps or administrators this module did not seed. It is left alone, and nothing will be added to it.")
             }
             continue
@@ -71,8 +70,7 @@ function New-OneLoginRole {
             $result = Invoke-OneLoginRequest -Method POST -Path 'roles' -Body @{ name = $name } -Connection $connection
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id })
             Write-Verbose "Created role $name"
-        }
-        catch {
+        } catch {
             # OneLogin's own words for a plan limit are "max role limit is exceed", which does not
             # say how many; the trial's number is worth saying.
             $hint = ''

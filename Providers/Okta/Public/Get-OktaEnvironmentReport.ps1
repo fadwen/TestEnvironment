@@ -102,8 +102,11 @@
         }
 
         $schema = $null
-        try { $schema = Invoke-OktaRequest -Method GET -Path $schemaPath }
-        catch { Write-Verbose "Could not read schema for '$($type.name)': $($_.Exception.Message)" }
+        try {
+            $schema = Invoke-OktaRequest -Method GET -Path $schemaPath
+        } catch {
+            Write-Verbose "Could not read schema for '$($type.name)': $($_.Exception.Message)"
+        }
 
         if ($schema -and $schema.definitions.custom.properties) {
             $schema.definitions.custom.properties.PSObject.Properties |
@@ -164,8 +167,7 @@
         try {
             $members = @(Invoke-OktaRequest -Method GET -Path "/api/v1/groups/$($group.id)/users" `
                 -Query @{ limit = 200 } -Paginate)
-        }
-        catch {
+        } catch {
             Write-Warning ("Could not read members of '$($group.profile.name)': " +
                 "$($_.Exception.Message). Its count is reported as zero.")
         }
@@ -191,8 +193,7 @@
                 -Path "/api/v1/apps/$($app.id)/groups" -Query @{ limit = 200 } -Paginate)
             $assignedUsers = @(Invoke-OktaRequest -Method GET `
                 -Path "/api/v1/apps/$($app.id)/users" -Query @{ limit = 200 } -Paginate)
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not read assignments for '$($app.label)': $($_.Exception.Message)"
         }
 

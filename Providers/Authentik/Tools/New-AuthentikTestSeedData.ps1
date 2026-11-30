@@ -293,13 +293,11 @@ foreach ($key in @($adUserByKey.Keys | Sort-Object)) {
         & $addMembership $key 'Contractors'
         & $addMembership $key 'allcontractors'
         & $addMembership $key 'contractworkers'
-    }
-    elseif ($isIntern) {
+    } elseif ($isIntern) {
         & $addMembership $key 'All-Staff'
         & $addMembership $key 'allinterns'
         & $addMembership $key 'internemployees'
-    }
-    else {
+    } else {
         & $addMembership $key 'All-Staff'
         & $addMembership $key 'allemployees'
         & $addMembership $key 'fulltimeemployees'
@@ -309,8 +307,11 @@ foreach ($key in @($adUserByKey.Keys | Sort-Object)) {
     if ($officeGroup.ContainsKey($adUser.Office)) { & $addMembership $key $officeGroup[$adUser.Office] }
 
     # Management level from the title, which is how the AD data describes those groups.
-    if ($title -match '\b(CEO|COO|CFO|CTO)\b') { & $addMembership $key 'clevel'; & $addMembership $key 'vpsandabove' }
-    elseif ($title -match '\b(VP|SVP|CVP|Vice President)\b') { & $addMembership $key 'vpsandabove' }
+    if ($title -match '\b(CEO|COO|CFO|CTO)\b') {
+        & $addMembership $key 'clevel'; & $addMembership $key 'vpsandabove'
+    } elseif ($title -match '\b(VP|SVP|CVP|Vice President)\b') {
+        & $addMembership $key 'vpsandabove'
+    }
     if ($title -match '\bDirector\b') { & $addMembership $key 'directors' }
     if ($title -match '\bManager\b') { & $addMembership $key 'managers' }
 
@@ -380,8 +381,11 @@ $entitlementByGroup = @{
 
 foreach ($row in $bulkUsers) {
     $managerName = $adManagerByName[$row.Name]
-    if ($managerName -and $userKeyByAdName.ContainsKey($managerName)) { $row.Manager = $userKeyByAdName[$managerName] }
-    elseif ($managerName) { $row.Manager = 'awhitfield' }
+    if ($managerName -and $userKeyByAdName.ContainsKey($managerName)) {
+        $row.Manager = $userKeyByAdName[$managerName]
+    } elseif ($managerName) {
+        $row.Manager = 'awhitfield'
+    }
 
     $groups = @()
     if ($membership.ContainsKey($row.Username)) { $groups = @($membership[$row.Username]) }

@@ -148,8 +148,7 @@ function Connect-FreeIPAEnvironment {
         $username = $record.Username
         $password = $record.Password
         if (-not $caCertificate -and $record.CaCertificate) { $caCertificate = $record.CaCertificate }
-    }
-    else {
+    } else {
         $username = $Credential.UserName
         $password = $Credential.GetNetworkCredential().Password
     }
@@ -207,15 +206,13 @@ function Connect-FreeIPAEnvironment {
                 $null = Export-FreeIPACredential @exportArgs
                 Write-Warning "The realm had expired the service account's password. It was rotated and the record at $resolvedCredentialPath rewritten."
                 $login = Connect-FreeIPASession -Connection $candidate
-            }
-            elseif ($NewPassword) {
+            } elseif ($NewPassword) {
                 $plainNew = ConvertFrom-TestSecureString -SecureString $NewPassword
                 Set-FreeIPAPassword -Connection $candidate -Username $username -OldPassword $password -NewPassword $plainNew -Confirm:$false
                 $candidate.Password = $plainNew
                 Write-Verbose "Changed the expired password of $username before connecting."
                 $login = Connect-FreeIPASession -Connection $candidate
-            }
-            else {
+            } else {
                 throw ("the password for '$username' has expired. FreeIPA expires every password an administrator " +
                     'sets, so a new credential has to change it before it can be used: pass -NewPassword to change it ' +
                     'as part of connecting, or change it with kinit or the web UI first.')
@@ -242,8 +239,7 @@ function Connect-FreeIPAEnvironment {
                 $candidate.Domain = [string]$environment.result.domain
                 $candidate.Realm = [string]$environment.result.realm
             }
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not read the realm's environment: $($_.Exception.Message)"
         }
         if ([string]::IsNullOrWhiteSpace($candidate.Domain)) {
@@ -254,13 +250,11 @@ function Connect-FreeIPAEnvironment {
             if ($serverHost -match '^[^.]+\.(.+\..+)$') {
                 $candidate.Domain = $Matches[1]
                 Write-Warning "The realm did not report its domain; hosts will be seeded under '$($candidate.Domain)', derived from the server name."
-            }
-            else {
+            } else {
                 throw "the realm did not report its domain and it cannot be derived from '$serverHost'."
             }
         }
-    }
-    catch {
+    } catch {
         $http.Client.Dispose()
         throw (New-Object System.Exception(
                 "Could not authenticate to $normalisedUrl as ${username}: $($_.Exception.Message)", $_.Exception))

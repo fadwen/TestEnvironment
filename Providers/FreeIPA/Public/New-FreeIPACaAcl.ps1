@@ -73,8 +73,7 @@ function New-FreeIPACaAcl {
             if ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'caacl_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedAcls++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'caacl_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedAcls++
                 Write-Verbose "Created CA ACL $name"
@@ -100,14 +99,12 @@ function New-FreeIPACaAcl {
 
             if ($row.Enabled -eq 'FALSE') {
                 $null = Invoke-FreeIPARequest -Method 'caacl_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            }
-            elseif ($existing.ContainsKey($name)) {
+            } elseif ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'caacl_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
             }
 
             $acls.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE') })
-        }
-        catch {
+        } catch {
             $message = "Failed to create CA ACL '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

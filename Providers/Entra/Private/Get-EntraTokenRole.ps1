@@ -52,8 +52,7 @@
     try {
         $json = [System.Text.Encoding]::UTF8.GetString((ConvertFrom-TestBase64Url -Text $segments[1]))
         $claims = $json | ConvertFrom-Json
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not decode the token claims: $($_.Exception.Message)"
         return @()
     }

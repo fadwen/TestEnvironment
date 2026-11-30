@@ -74,8 +74,7 @@ function New-OneLoginMapping {
             if ($gated -and [string]$mapping.match -eq 'all') {
                 Write-Verbose "Mapping $name already exists; reusing it"
                 $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $mapping.id; Enabled = [bool]$mapping.enabled })
-            }
-            else {
+            } else {
                 $errors.Add("Mapping '$name' already exists without the seed-tag condition. It is somebody else's and is left alone.")
             }
             continue
@@ -112,8 +111,7 @@ function New-OneLoginMapping {
             $result = Invoke-OneLoginRequest -Method POST -Path 'mappings' -Body $body -Connection $connection
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id; Enabled = $body.enabled })
             Write-Verbose "Created mapping $name"
-        }
-        catch {
+        } catch {
             $errors.Add("Could not create mapping ${name}: $($_.Exception.Message)")
             Write-Warning "Could not create mapping ${name}: $($_.Exception.Message)"
         }

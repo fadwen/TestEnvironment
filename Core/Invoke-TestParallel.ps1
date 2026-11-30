@@ -104,8 +104,7 @@ if (-not $module) { throw "The $ModuleName module did not load in the worker run
             $failure = $null
             try {
                 $output = @($job.Shell.EndInvoke($job.Handle))
-            }
-            catch {
+            } catch {
                 $exception = $_.Exception
                 # The worker's own exception is wrapped in the invocation's; the inner one is the
                 # message the block threw.
@@ -133,8 +132,7 @@ if (-not $module) { throw "The $ModuleName module did not load in the worker run
             }
         }
         if ($Activity) { Write-TestProgress -Activity $Activity -Completed -ShowProgress:$ShowProgress }
-    }
-    finally {
+    } finally {
         $pool.Close()
         $pool.Dispose()
     }

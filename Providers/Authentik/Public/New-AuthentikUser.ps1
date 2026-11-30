@@ -83,8 +83,7 @@ function New-AuthentikUser {
             $groups = @()
             if (-not $SkipGroups) {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                    if ($groupPkByKey.ContainsKey($key)) { $groups += $groupPkByKey[$key] }
-                    else {
+                    if ($groupPkByKey.ContainsKey($key)) { $groups += $groupPkByKey[$key] } else {
                         $message = "User '$($row.Username)' lists group '$key', which does not exist. Skipped."
                         $result.Errors += $message
                         Write-Warning $message
@@ -119,8 +118,7 @@ function New-AuthentikUser {
             $existingPk = $null
             if ($existingByUsername.ContainsKey($row.Username)) { $existingPk = [string]$existingByUsername[$row.Username].pk }
             $plans.Add([PSCustomObject]@{ Row = $row; Email = $email; Body = $body; ExistingPk = $existingPk })
-        }
-        catch {
+        } catch {
             $message = "Failed to create user '$($row.Username)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -135,8 +133,7 @@ function New-AuthentikUser {
             param($Item, $Parameter)
             $user = if ($Item.ExistingPk) {
                 Invoke-AuthentikRequest -Method PATCH -Path "/core/users/$($Item.ExistingPk)/" -Body $Item.Body -Connection $Parameter.Connection
-            }
-            else {
+            } else {
                 Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body $Item.Body -Connection $Parameter.Connection
             }
             $passwordSet = $false
@@ -156,8 +153,11 @@ function New-AuthentikUser {
             continue
         }
         $made = @($answer.Output)[-1]
-        if ($plan.ExistingPk) { $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Row.Username)" }
-        else { $result.CreatedUsers++; Write-Verbose "Created user $($plan.Row.Username)" }
+        if ($plan.ExistingPk) {
+            $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Row.Username)"
+        } else {
+            $result.CreatedUsers++; Write-Verbose "Created user $($plan.Row.Username)"
+        }
         if ($made.PasswordSet) { $result.PasswordsSet++ }
         $users.Add([PSCustomObject]@{
                 Id         = [int]$made.Pk

@@ -77,8 +77,7 @@
             try {
                 New-Item -Path $OutputDirectory -ItemType Directory -Force | Out-Null
                 Write-Verbose "Created output directory: $OutputDirectory"
-            }
-            catch {
+            } catch {
                 throw "Failed to create output directory '$OutputDirectory': $($_.Exception.Message)"
             }
         }
@@ -185,8 +184,7 @@
 
                         Set-Acl -Path $filePath -AclObject $acl
                         Write-Verbose "Restrictive file permissions applied to: $filePath"
-                    }
-                    catch {
+                    } catch {
                         Write-Warning "Failed to set restrictive permissions on password file: $($_.Exception.Message)"
                     }
                 }
@@ -194,13 +192,11 @@
                 # Return the file path
                 return $filePath
 
-            }
-            catch {
+            } catch {
                 throw "Failed to write password documentation file '$filePath': $($_.Exception.Message)"
             }
 
-        }
-        catch {
+        } catch {
             Write-Error "Failed to export password documentation: $($_.Exception.Message)" -ErrorAction Stop
         }
     }

@@ -85,8 +85,11 @@
 
     $idByKey = @{}
     foreach ($result in $createResults) {
-        if ($result.Success -and $result.Body.id) { $idByKey[$result.Reference] = $result.Body.id }
-        else { Write-Warning "Could not create device '$($result.Reference)': $($result.Error)" }
+        if ($result.Success -and $result.Body.id) {
+            $idByKey[$result.Reference] = $result.Body.id
+        } else {
+            Write-Warning "Could not create device '$($result.Reference)': $($result.Error)"
+        }
     }
     Write-Verbose "Created $($idByKey.Count) of $($createRequests.Count) device(s)"
 
@@ -143,8 +146,7 @@
             $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
                 -Activity 'Placing devices in their administrative unit' -ShowProgress:$ShowProgress
             Write-Verbose "Placed $placed device(s) in '$($unit.displayName)'"
-        }
-        else {
+        } else {
             Write-Warning ("No $($marker.Prefix)Devices administrative unit exists, so the created devices are not " +
                 "contained. Run New-EntraAdministrativeUnit first.")
         }

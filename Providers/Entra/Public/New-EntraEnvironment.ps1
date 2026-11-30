@@ -142,8 +142,11 @@
         # being listed by them, so they cannot go with the rest of the users.
         [PSCustomObject]@{ Name = 'GuestUsers'; Action = { New-EntraGuestUser -PassThru:$true -ShowProgress:$ShowProgress } }
         [PSCustomObject]@{ Name = 'Licenses'; Action = {
-                if ($SkuPartNumber) { Set-EntraLicense -SkuPartNumber $SkuPartNumber -PassThru:$true -ShowProgress:$ShowProgress }
-                else { Set-EntraLicense -PassThru:$true -ShowProgress:$ShowProgress }
+                if ($SkuPartNumber) {
+                    Set-EntraLicense -SkuPartNumber $SkuPartNumber -PassThru:$true -ShowProgress:$ShowProgress
+                } else {
+                    Set-EntraLicense -PassThru:$true -ShowProgress:$ShowProgress
+                }
             }
         }
         [PSCustomObject]@{ Name = 'Devices'; Action = { New-EntraDevice -PassThru:$true -ShowProgress:$ShowProgress } }
@@ -193,8 +196,11 @@
         $stepIndex++
 
         $reason = $null
-        if ($Skip -contains $step.Name) { $reason = 'Skipped by -Skip' }
-        elseif ($unlicensed.Contains($step.Name)) { $reason = $unlicensed[$step.Name] }
+        if ($Skip -contains $step.Name) {
+            $reason = 'Skipped by -Skip'
+        } elseif ($unlicensed.Contains($step.Name)) {
+            $reason = $unlicensed[$step.Name]
+        }
         if ($reason) {
             Write-Verbose "Skipping step $($step.Name): $reason"
             $outcomes.Add([PSCustomObject]@{
@@ -224,8 +230,7 @@
                     Reason     = $null
                 })
             Write-Verbose "Step $($step.Name) produced $($items.Count) object(s)"
-        }
-        catch {
+        } catch {
             # Isolated on purpose. See the description: abandoning the run leaves a
             # half-seeded tenant, which is harder to clean up than a complete one.
             Write-Warning "Step '$($step.Name)' failed: $($_.Exception.Message)"

@@ -163,8 +163,7 @@ function Remove-AuthentikEnvironment {
                     $null = Invoke-AuthentikRequest -Method DELETE -Path $Item.Path -Connection $Parameter.Connection
                 })) {
             $name = $answer.Input.Name
-            if ($answer.Success) { $results.$key.Removed += $name }
-            else {
+            if ($answer.Success) { $results.$key.Removed += $name } else {
                 $results.$key.Errors += "${name}: $($answer.Error)"
                 Write-Error "Failed to delete '$name': $($answer.Error)"
             }
@@ -193,8 +192,7 @@ function Remove-AuthentikEnvironment {
         try {
             $invitations = @(Get-AuthentikSeededObject -Type Invitations -Connection $connection)
             & $sweep 'Invitations' 'invitations' 'invitation' $invitations { param($i) $i.name } { param($i) "/stages/invitation/invitations/$($i.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Invitations.Errors += $_.Exception.Message
             Write-Error "Could not enumerate invitations: $($_.Exception.Message)"
         }
@@ -204,8 +202,7 @@ function Remove-AuthentikEnvironment {
         try {
             $tokens = @(Get-AuthentikSeededObject -Type Tokens -Connection $connection)
             & $sweep 'Tokens' 'tokens' 'token' $tokens { param($t) $t.identifier } { param($t) "/core/tokens/$($t.identifier)/" }
-        }
-        catch {
+        } catch {
             $results.Tokens.Errors += $_.Exception.Message
             Write-Error "Could not enumerate tokens: $($_.Exception.Message)"
         }
@@ -235,8 +232,7 @@ function Remove-AuthentikEnvironment {
                     { param($b) 'binding {0} on {1}' -f $b.pk, $targetName } `
                     { param($b) "/policies/bindings/$($b.pk)/" }
             }
-        }
-        catch {
+        } catch {
             $results.Bindings.Errors += $_.Exception.Message
             Write-Error "Could not enumerate bindings: $($_.Exception.Message)"
         }
@@ -247,8 +243,7 @@ function Remove-AuthentikEnvironment {
         try {
             $policies = @(Get-AuthentikSeededObject -Type Policies -Connection $connection)
             & $sweep 'Policies' 'policies' 'policy' $policies { param($p) $p.name } { param($p) "/policies/all/$($p.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Policies.Errors += $_.Exception.Message
             Write-Error "Could not enumerate policies: $($_.Exception.Message)"
         }
@@ -259,8 +254,7 @@ function Remove-AuthentikEnvironment {
             $entitlements = @(Get-AuthentikSeededObject -Type Entitlements -Connection $connection)
             & $sweep 'Entitlements' 'application entitlements' 'application entitlement' $entitlements `
                 { param($e) '{0} on {1}' -f $e.name, $e.app_slug } { param($e) "/core/application_entitlements/$($e.pbm_uuid)/" }
-        }
-        catch {
+        } catch {
             $results.Entitlements.Errors += $_.Exception.Message
             Write-Error "Could not enumerate entitlements: $($_.Exception.Message)"
         }
@@ -286,8 +280,7 @@ function Remove-AuthentikEnvironment {
             }
 
             & $sweep 'Outposts' 'outposts' 'outpost' $outposts { param($o) $o.name } { param($o) "/outposts/instances/$($o.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Outposts.Errors += $_.Exception.Message
             Write-Error "Could not enumerate outposts: $($_.Exception.Message)"
         }
@@ -299,8 +292,7 @@ function Remove-AuthentikEnvironment {
             & $sweep 'Applications' 'applications' 'application' $applications { param($a) $a.name } { param($a) "/core/applications/$($a.slug)/" }
             $providers = @(Get-AuthentikSeededObject -Type Providers -Connection $connection)
             & $sweep 'Providers' 'providers' 'provider' $providers { param($p) $p.name } { param($p) "/providers/all/$($p.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Applications.Errors += $_.Exception.Message
             Write-Error "Could not enumerate applications: $($_.Exception.Message)"
         }
@@ -310,8 +302,7 @@ function Remove-AuthentikEnvironment {
         try {
             $mappings = @(Get-AuthentikSeededObject -Type ScopeMappings -Connection $connection)
             & $sweep 'ScopeMappings' 'scope mappings' 'scope mapping' $mappings { param($m) $m.name } { param($m) "/propertymappings/provider/scope/$($m.pk)/" }
-        }
-        catch {
+        } catch {
             $results.ScopeMappings.Errors += $_.Exception.Message
             Write-Error "Could not enumerate scope mappings: $($_.Exception.Message)"
         }
@@ -321,8 +312,7 @@ function Remove-AuthentikEnvironment {
         try {
             $keypairs = @(Get-AuthentikSeededObject -Type Certificates -Connection $connection)
             & $sweep 'Certificates' 'certificates' 'certificate keypair' $keypairs { param($k) $k.name } { param($k) "/crypto/certificatekeypairs/$($k.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Certificates.Errors += $_.Exception.Message
             Write-Error "Could not enumerate certificates: $($_.Exception.Message)"
         }
@@ -337,8 +327,7 @@ function Remove-AuthentikEnvironment {
             & $sweep 'Flows' 'flows' 'flow' $flows { param($f) $f.slug } { param($f) "/flows/instances/$($f.slug)/" }
             $stages = @(Get-AuthentikSeededObject -Type Stages -Connection $connection)
             & $sweep 'Stages' 'stages' 'stage' $stages { param($s) $s.name } { param($s) "/stages/all/$($s.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Flows.Errors += $_.Exception.Message
             Write-Error "Could not enumerate flows: $($_.Exception.Message)"
         }
@@ -349,8 +338,7 @@ function Remove-AuthentikEnvironment {
         try {
             $roles = @(Get-AuthentikSeededObject -Type Roles -Connection $connection)
             & $sweep 'Roles' 'roles' 'role' $roles { param($r) $r.name } { param($r) "/rbac/roles/$($r.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Roles.Errors += $_.Exception.Message
             Write-Error "Could not enumerate roles: $($_.Exception.Message)"
         }
@@ -362,8 +350,7 @@ function Remove-AuthentikEnvironment {
             $users = @(Get-AuthentikSeededObject -Type Users -Connection $connection)
             if ('Roles' -notin $Keep) { & $removeManagedRole $users }
             & $sweep 'Users' 'users' 'user' $users { param($u) $u.username } { param($u) "/core/users/$($u.pk)/" }
-        }
-        catch {
+        } catch {
             $results.Users.Errors += $_.Exception.Message
             Write-Error "Could not enumerate users: $($_.Exception.Message)"
         }
@@ -391,8 +378,7 @@ function Remove-AuthentikEnvironment {
             }
             $ordered = @($groups | Sort-Object -Property @{ Expression = { & $depthOf $_ }; Descending = $true }, name)
             & $sweep 'Groups' 'groups' 'group' $ordered { param($g) $g.name } { param($g) "/core/groups/$($g.pk)/" } $true
-        }
-        catch {
+        } catch {
             $results.Groups.Errors += $_.Exception.Message
             Write-Error "Could not enumerate groups: $($_.Exception.Message)"
         }
@@ -405,8 +391,7 @@ function Remove-AuthentikEnvironment {
             & $sweep 'NotificationRules' 'notification rules' 'notification rule' $rules { param($r) $r.name } { param($r) "/events/rules/$($r.pk)/" }
             $transports = @(Get-AuthentikSeededObject -Type NotificationTransports -Connection $connection)
             & $sweep 'NotificationRules' 'notification transports' 'notification transport' $transports { param($t) $t.name } { param($t) "/events/transports/$($t.pk)/" }
-        }
-        catch {
+        } catch {
             $results.NotificationRules.Errors += $_.Exception.Message
             Write-Error "Could not enumerate notification rules: $($_.Exception.Message)"
         }
@@ -434,16 +419,18 @@ function Remove-AuthentikEnvironment {
                         $record = $null
                         try { $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json } catch { $record = $null }
                         if ($record -and $record.PSObject.Properties['secretName'] -and $record.secretName) {
-                            try { Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false }
-                            catch { Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)" }
+                            try {
+                                Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false
+                            } catch {
+                                Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)"
+                            }
                         }
                         Remove-Item -LiteralPath $recordPath -Force
                         $results.ServiceAccount.Removed += $recordPath
                     }
                 }
             }
-        }
-        catch {
+        } catch {
             $results.ServiceAccount.Errors += $_.Exception.Message
             Write-Error "Could not remove the service account: $($_.Exception.Message)"
         }

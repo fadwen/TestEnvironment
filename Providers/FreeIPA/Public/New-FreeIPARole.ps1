@@ -66,13 +66,11 @@ function New-FreeIPARole {
 
             if ($existingPermissions.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'permission_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'permission_add' -Arguments $name -Options $options -Connection $connection
                 $result.PermissionsCreated++
             }
-        }
-        catch { & $record "Failed to create permission '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create permission '$name': $($_.Exception.Message)" }
     }
 
     # --- Privileges -----------------------------------------------------------------------------
@@ -83,16 +81,14 @@ function New-FreeIPARole {
             $options = @{ description = & $describe $row.Description }
             if ($existingPrivileges.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'privilege_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'privilege_add' -Arguments $name -Options $options -Connection $connection
                 $result.PrivilegesCreated++
             }
             $outcome = Add-FreeIPAMember -Method 'privilege_add_permission' -Name $name -Members @{ permission = @(& $resolve $row.Permissions 'Name') } -Connection $connection
             $result.MembershipsApplied += $outcome.Completed
             foreach ($problem in $outcome.Errors) { & $record $problem }
-        }
-        catch { & $record "Failed to create privilege '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create privilege '$name': $($_.Exception.Message)" }
     }
 
     # --- Roles ----------------------------------------------------------------------------------
@@ -105,8 +101,7 @@ function New-FreeIPARole {
             if ($existingRoles.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'role_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedRoles++
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'role_add' -Arguments $name -Options $options -Connection $connection
                 $result.CreatedRoles++
                 Write-Verbose "Created role $name"
@@ -125,8 +120,7 @@ function New-FreeIPARole {
             foreach ($problem in $outcome.Errors) { & $record $problem }
 
             $roles.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Privileges = @(& $split $row.Privileges) })
-        }
-        catch { & $record "Failed to create role '$name': $($_.Exception.Message)" }
+        } catch { & $record "Failed to create role '$name': $($_.Exception.Message)" }
     }
 
     $result.Roles = $roles.ToArray()

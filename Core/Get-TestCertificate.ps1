@@ -86,12 +86,10 @@
                 # anything that later gets hold of the object.
                 $resolved = if ($Password) {
                     [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($full, $Password)
-                }
-                else {
+                } else {
                     [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($full)
                 }
-            }
-            catch {
+            } catch {
                 throw (New-Object System.Exception("Could not load the certificate at ${full}: $($_.Exception.Message)", $_.Exception))
             }
         }
@@ -148,8 +146,7 @@
     $rsa = $null
     try {
         $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($resolved)
-    }
-    catch {
+    } catch {
         Write-Verbose "GetRSAPrivateKey threw: $($_.Exception.Message)"
     }
     if (-not $rsa) {

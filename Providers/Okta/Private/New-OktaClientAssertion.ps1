@@ -84,8 +84,7 @@
 
         try {
             $rsa = [System.Security.Cryptography.RSA]::Create()
-        }
-        catch {
+        } catch {
             Write-Verbose "RSA::Create() unavailable ($($_.Exception.Message)); using RSACryptoServiceProvider."
             $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
         }
@@ -116,8 +115,7 @@
             [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
 
         return "$signingInput.$(ConvertTo-TestBase64Url -Bytes $signature)"
-    }
-    finally {
+    } finally {
         if ($rsa -is [System.IDisposable]) { $rsa.Dispose() }
     }
 }

@@ -90,8 +90,7 @@ function New-FreeIPAGroup {
                     -Options @{ description = $description } -IgnoreError 'EmptyModlist'
                 $result.UpdatedGroups++
                 Write-Verbose "Updated group $name"
-            }
-            else {
+            } else {
                 $options = @{ description = $description }
                 switch ($row.Type) {
                     'nonposix' { $options['nonposix'] = $true }
@@ -111,8 +110,7 @@ function New-FreeIPAGroup {
                     Parents  = @($parentsOf[$row.Name])
                     Category = $row.Category
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create group '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -149,8 +147,7 @@ function New-FreeIPAGroup {
                 $result.Errors += $message
                 Write-Error $message
             }
-        }
-        catch {
+        } catch {
             $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

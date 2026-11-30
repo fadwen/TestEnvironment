@@ -68,8 +68,7 @@
                         -Query @{ '$select' = 'id' } -Connection $connection
                     $ready = $true
                     break
-                }
-                catch {
+                } catch {
                     Write-Verbose "Schema application not readable yet: $($_.Exception.Message)"
                 }
             }
@@ -84,13 +83,11 @@
                 Add-EntraUnitMember -UnitId $unit.id -ObjectId @($created.id) -Connection $connection `
                     -Activity 'Placing the schema application' | Out-Null
             }
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create the schema application '${schemaAppName}': $($_.Exception.Message)" -ErrorAction Stop
             return
         }
-    }
-    else {
+    } else {
         Write-Verbose "Reusing schema application '$schemaAppName' ($($schemaApp.id))"
     }
 
@@ -102,8 +99,7 @@
     try {
         $existingPrincipals = @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $connection `
                 -Paginate -ConsistencyLevel -Query @{ '$filter' = "appId eq '$($schemaApp.appId)'"; '$select' = 'id' })
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not check for the schema application's service principal: $($_.Exception.Message)"
     }
 
@@ -119,8 +115,7 @@
                 # Provisioning the attributes behind it is not instant once the principal
                 # appears, so the availability poll below does the actual waiting.
                 Start-Sleep -Seconds 15
-            }
-            catch {
+            } catch {
                 Write-Warning ("Could not create the schema application's service principal: " +
                     "$($_.Exception.Message). Extension attributes cannot be written to until one exists.")
             }
@@ -138,8 +133,7 @@
     try {
         $existing = @(Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
                 -Path "/applications/$($schemaApp.id)/extensionProperties")
-    }
-    catch {
+    } catch {
         Write-Verbose "Could not list existing extension properties: $($_.Exception.Message)"
     }
 
@@ -176,8 +170,7 @@
                 dataType      = $definition.DataType
                 targetObjects = @($definition.TargetObject)
             }
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create extension '$($definition.Name)': $($_.Exception.Message)"
             continue
         }
@@ -210,8 +203,7 @@
                             -Path "/applications/$($schemaApp.id)/extensionProperties")) {
                     $live[$property.name] = $property
                 }
-            }
-            catch {
+            } catch {
                 Write-Verbose "Could not list extension properties on attempt ${attempt}: $($_.Exception.Message)"
                 continue
             }
@@ -233,8 +225,7 @@
                         targetObjects = @($definition.TargetObject)
                     }
                     $missingExtension.Id = $property.id
-                }
-                catch {
+                } catch {
                     Write-Verbose "Recreating '$($definition.Name)' failed: $($_.Exception.Message)"
                 }
             }
@@ -249,8 +240,7 @@
                         -Path "/applications/$($schemaApp.id)/extensionProperties")) {
                 $confirmed[$property.name] = $true
             }
-        }
-        catch {
+        } catch {
             Write-Warning "Could not confirm which extension properties exist: $($_.Exception.Message)"
         }
 
@@ -283,8 +273,7 @@
                     -Path '/directoryObjects/getAvailableExtensionProperties' -Body @{ isSyncedFromOnPremises = $false }
                 $usable = @{}
                 foreach ($property in @($available.value)) { $usable[$property.name] = $true }
-            }
-            catch {
+            } catch {
                 Write-Verbose "Could not read available extension properties: $($_.Exception.Message)"
             }
 

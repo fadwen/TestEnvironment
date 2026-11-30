@@ -79,8 +79,7 @@ function New-PingOneUser {
             Write-Verbose "User $login already exists; reusing"
             $user = $existing[0]
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Id = $user.id })
-        }
-        else {
+        } else {
             if (-not $PSCmdlet.ShouldProcess($login, 'Create PingOne user')) { continue }
 
             $body = @{
@@ -105,8 +104,7 @@ function New-PingOneUser {
             try {
                 $user = Invoke-PingOneRequest -Method POST -Path 'users' -Body $body -Connection $connection
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Id = $user.id })
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not create user ${login}: $($_.Exception.Message)")
                 Write-Warning "Could not create user ${login}: $($_.Exception.Message)"
                 continue
@@ -117,8 +115,7 @@ function New-PingOneUser {
                 try {
                     $null = Invoke-PingOneRequest -Method PUT -Path "users/$($user.id)/mfaEnabled" `
                         -Body @{ mfaEnabled = $true } -Connection $connection
-                }
-                catch {
+                } catch {
                     $errors.Add("Could not enable MFA for ${login}: $($_.Exception.Message)")
                 }
             }
@@ -148,8 +145,7 @@ function New-PingOneUser {
                 $null = Invoke-PingOneRequest -Method POST -Path "users/$($user.id)/memberOfGroups" `
                     -Body @{ id = $group.id } -Connection $connection -IgnoreError 'UNIQUENESS_VIOLATION'
                 $membershipsApplied++
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not add $login to ${groupName}: $($_.Exception.Message)")
             }
         }

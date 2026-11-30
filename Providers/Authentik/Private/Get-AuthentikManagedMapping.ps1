@@ -73,8 +73,11 @@ function Get-AuthentikManagedMapping {
     }
 
     $found = foreach ($id in $Managed) {
-        if ($cache[$Kind].ContainsKey($id)) { $cache[$Kind][$id] }
-        else { Write-Verbose "This instance has no managed $Kind mapping '$id'; the provider is created without it." }
+        if ($cache[$Kind].ContainsKey($id)) {
+            $cache[$Kind][$id]
+        } else {
+            Write-Verbose "This instance has no managed $Kind mapping '$id'; the provider is created without it."
+        }
     }
     return @($found)
 }

@@ -50,8 +50,7 @@
                 $type = $existing[0]
                 $result.ExistingTypes++
                 Write-Verbose "Reusing user type $typeName"
-            }
-            else {
+            } else {
                 # Okta refuses to create a user type for a long while after one has been
                 # deleted, answering with a bare "request body was not well-formed" that names
                 # nothing. Measured against a live org across three teardown-then-reseed runs:
@@ -91,8 +90,7 @@
                 DisplayName = $displayName
                 SchemaPath  = $schemaPath
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create user type '$typeName': $($_.Exception.Message)"
 
             # The one failure here that is recoverable by waiting, and the one a caller will

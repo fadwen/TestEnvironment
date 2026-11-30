@@ -78,11 +78,17 @@ function Get-TestRuntime {
     # lacks PSEdition altogether.
     $edition = if ($PSVersionTable['PSEdition']) { [string]$PSVersionTable['PSEdition'] } else { 'Desktop' }
     $version = [version]$PSVersionTable['PSVersion']
-    $platform = if ($edition -eq 'Desktop') { 'Windows' }
-    elseif ($PSVersionTable['Platform'] -eq 'Win32NT') { 'Windows' }
-    elseif ([string]$PSVersionTable['OS'] -match 'Darwin') { 'macOS' }
-    elseif ($PSVersionTable['Platform'] -eq 'Unix') { 'Linux' }
-    else { 'Unknown' }
+    $platform = if ($edition -eq 'Desktop') {
+        'Windows'
+    } elseif ($PSVersionTable['Platform'] -eq 'Win32NT') {
+        'Windows'
+    } elseif ([string]$PSVersionTable['OS'] -match 'Darwin') {
+        'macOS'
+    } elseif ($PSVersionTable['Platform'] -eq 'Unix') {
+        'Linux'
+    } else {
+        'Unknown'
+    }
 
     $webRequest = @((Get-Command -Name Invoke-WebRequest -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)
     $fromJson = @((Get-Command -Name ConvertFrom-Json -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)
@@ -105,11 +111,9 @@ function Get-TestRuntime {
     $preferred = ($edition -eq 'Core' -and $version -ge [version]'7.6')
     $recommendation = if ($preferred) {
         'PowerShell 7.6 or later: the preferred PowerShell for every provider.'
-    }
-    elseif ($edition -eq 'Core') {
+    } elseif ($edition -eq 'Core') {
         'PowerShell 7.6 or later is preferred; this build has the same HTTP paths and is supported.'
-    }
-    else {
+    } else {
         'Windows PowerShell 5.1 is supported and is what a freshly built domain controller has; the Entra, Okta, Authentik, FreeIPA and PingOne providers are better served by PowerShell 7.6 or later.'
     }
 

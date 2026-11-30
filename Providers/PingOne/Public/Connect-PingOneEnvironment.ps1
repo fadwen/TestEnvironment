@@ -190,8 +190,7 @@ function Connect-PingOneEnvironment {
     try {
         $environment = Invoke-PingOneRequest -Method GET -Path "/environments/$EnvironmentId" `
             -Connection $candidate -ErrorAction Stop
-    }
-    catch {
+    } catch {
         throw ("Could not read environment $EnvironmentId from $($hosts.Api): $($_.Exception.Message) " +
             "If the environment exists, check -Region - it defaults to NorthAmerica and the region " +
             'is not derivable from the id.')

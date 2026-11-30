@@ -69,12 +69,10 @@
             $usable = $persistable.HasPrivateKey
             Write-Verbose "Installed $($Certificate.Thumbprint) (private key usable: $usable)"
             return $usable
-        }
-        finally {
+        } finally {
             $persistable.Dispose()
         }
-    }
-    finally {
+    } finally {
         [Array]::Clear($pfx, 0, $pfx.Length)
     }
 }

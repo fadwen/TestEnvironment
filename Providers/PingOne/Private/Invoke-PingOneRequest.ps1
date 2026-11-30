@@ -119,11 +119,9 @@
 
     $uri = if ($Path -match '^https?://') {
         $Path
-    }
-    elseif ($Path.StartsWith('/')) {
+    } elseif ($Path.StartsWith('/')) {
         'https://{0}/v1{1}' -f $Connection.ApiHost, $Path
-    }
-    else {
+    } else {
         'https://{0}/v1/environments/{1}/{2}' -f $Connection.ApiHost, $Connection.EnvironmentId, $Path
     }
 
@@ -152,8 +150,7 @@
         try {
             Write-Verbose "PingOne $Method $uri"
             $response = Invoke-TestWebRequest @arguments
-        }
-        catch {
+        } catch {
             $detail = Get-PingOneErrorDetail -ErrorRecord $_
 
             if ($detail.Code -and $IgnoreError -contains $detail.Code) {

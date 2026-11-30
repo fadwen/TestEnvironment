@@ -98,8 +98,7 @@ if (-not $SkipTeardown) {
 & $step 'Done'
 if ($failures.Count -eq 0) {
     Write-Information "$Provider cycle verified." -InformationAction Continue
-}
-else {
+} else {
     foreach ($failure in $failures) { Write-Warning $failure }
     Write-Warning "$Provider cycle NOT verified: $($failures.Count) finding(s)."
 }

@@ -143,8 +143,11 @@
 
         $newCount = 0
         foreach ($result in $createResults) {
-            if ($result.Success -and $result.Body.id) { $idByKey[$result.Reference] = $result.Body.id; $newCount++ }
-            else { Write-Warning "Could not create group '$($result.Reference)': $($result.Error)" }
+            if ($result.Success -and $result.Body.id) {
+                $idByKey[$result.Reference] = $result.Body.id; $newCount++
+            } else {
+                Write-Warning "Could not create group '$($result.Reference)': $($result.Error)"
+            }
         }
         Write-Verbose "Created $newCount of $($createRequests.Count) new group(s)"
     }
@@ -224,8 +227,7 @@
             $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
                 -Activity 'Placing groups in their administrative unit' -ShowProgress:$ShowProgress
             Write-Verbose "Placed $placed group(s) in '$($unit.displayName)'"
-        }
-        else {
+        } else {
             Write-Warning ("No $($marker.Prefix)Groups administrative unit exists, so the created groups are not " +
                 "contained. Run New-EntraAdministrativeUnit first.")
         }

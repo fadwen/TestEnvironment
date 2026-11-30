@@ -71,15 +71,17 @@
         $record = $peek
         $privateJwk = $peek.privateJwk
         $protection = 'None'
-    }
-    else {
+    } else {
         $read = Import-TestCredentialRecord -Path $Path -Required orgUrl, clientId, appId -SecretField 'privateJwkProtected' `
             -SecretLabel 'key' -MissingRecordMessage 'Run New-OktaServiceApp while connected with an SSWS token to create one.' `
             -VaultPassword $VaultPassword
         $record = $read.Record
         $protection = $read.Protection
-        try { $privateJwk = $read.Secret | ConvertFrom-Json }
-        catch { throw "The stored private key in '$Path' is not valid JSON: $($_.Exception.Message)" }
+        try {
+            $privateJwk = $read.Secret | ConvertFrom-Json
+        } catch {
+            throw "The stored private key in '$Path' is not valid JSON: $($_.Exception.Message)"
+        }
     }
 
     return [PSCustomObject]@{

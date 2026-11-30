@@ -154,11 +154,9 @@
         [byte[]]$bytes = $null
         if ($Body -is [byte[]]) {
             $bytes = $Body
-        }
-        elseif ($Body -is [string]) {
+        } elseif ($Body -is [string]) {
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
-        }
-        else {
+        } else {
             $bytes = [System.Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth $JsonDepth -Compress))
         }
         $arguments['Body'] = $bytes
@@ -176,11 +174,9 @@
         if ($null -eq $source) { return $table }
         if ($source -is [System.Collections.IDictionary]) {
             foreach ($key in @($source.Keys)) { $table[[string]$key] = (@($source[$key]) -join ', ') }
-        }
-        elseif ($source -is [System.Collections.Specialized.NameValueCollection]) {
+        } elseif ($source -is [System.Collections.Specialized.NameValueCollection]) {
             foreach ($key in @($source.AllKeys)) { if ($null -ne $key) { $table[[string]$key] = [string]$source[$key] } }
-        }
-        elseif ($source -is [System.Collections.IEnumerable]) {
+        } elseif ($source -is [System.Collections.IEnumerable]) {
             foreach ($pair in $source) {
                 if ($null -ne $pair -and $pair.PSObject.Properties['Key']) { $table[[string]$pair.Key] = (@($pair.Value) -join ', ') }
             }
@@ -203,8 +199,7 @@
     try {
         Write-Verbose "$Method $Uri"
         $response = Invoke-WebRequest @arguments
-    }
-    catch {
+    } catch {
         # Windows PowerShell's way: the cmdlet threw, and the status, headers and body are on the
         # exception's response. The stream can be read once, so this is the only place that reads
         # it. A record that already carries the body in ErrorDetails - which is what a test's
@@ -229,19 +224,22 @@
         $body = $null
         if ($thrown.ErrorDetails -and -not [string]::IsNullOrEmpty($thrown.ErrorDetails.Message)) {
             $body = $thrown.ErrorDetails.Message
-        }
-        elseif ($errorResponse.PSObject.Methods['GetResponseStream']) {
+        } elseif ($errorResponse.PSObject.Methods['GetResponseStream']) {
             try {
                 $stream = $errorResponse.GetResponseStream()
                 if ($stream) {
                     $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
                     try { $body = $reader.ReadToEnd() } finally { $reader.Dispose() }
                 }
-            }
-            catch { Write-Verbose "Could not read the failed response's body: $($_.Exception.Message)" }
+            } catch { Write-Verbose "Could not read the failed response's body: $($_.Exception.Message)" }
         }
-        $description = if ($errorResponse.PSObject.Properties['StatusDescription']) { [string]$errorResponse.StatusDescription }
-        elseif ($errorResponse.PSObject.Properties['ReasonPhrase']) { [string]$errorResponse.ReasonPhrase } else { '' }
+        $description = if ($errorResponse.PSObject.Properties['StatusDescription']) {
+            [string]$errorResponse.StatusDescription
+        } elseif ($errorResponse.PSObject.Properties['ReasonPhrase']) {
+            [string]$errorResponse.ReasonPhrase
+        } else {
+            ''
+        }
         # Assigned inside the if, not from it as an expression: a statement's output is
         # enumerated on the way out, and a WebHeaderCollection assigned that way arrives as an
         # array of its key names, with every value gone.
@@ -249,8 +247,7 @@
         if ($errorResponse.PSObject.Properties['Headers']) { $headerSource = $errorResponse.Headers }
         $failure = New-TestWebRequestError -Method $Method -Uri $Uri -StatusCode $status -StatusDescription $description `
             -Headers (& $toHeaderTable $headerSource) -Body $body -InnerException $thrown.Exception
-    }
-    finally {
+    } finally {
         $ProgressPreference = $previousProgress
     }
     if ($failure) { $PSCmdlet.ThrowTerminatingError($failure) }

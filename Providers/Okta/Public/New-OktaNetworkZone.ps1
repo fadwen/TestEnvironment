@@ -47,8 +47,7 @@
                 $zone = $existing[0]
                 $result.ExistingZones++
                 Write-Verbose "Reusing network zone $name"
-            }
-            else {
+            } else {
                 # A CIDR and a bare range are different gateway types, and Okta rejects the
                 # wrong one, so the shape is inferred from the value rather than configured.
                 $gateways = @(
@@ -76,8 +75,7 @@
                 Name  = $name
                 Usage = $row.Usage
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create network zone '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

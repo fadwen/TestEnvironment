@@ -84,8 +84,7 @@ function Get-ADTestDnsZoneObject {
                 Write-Verbose "Zone '$ZoneName' found under $searchBase"
                 return $found
             }
-        }
-        catch {
+        } catch {
             Write-Verbose "Partition $searchBase did not answer: $($_.Exception.Message)"
         }
     }

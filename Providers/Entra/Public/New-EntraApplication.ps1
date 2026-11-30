@@ -64,8 +64,7 @@
                 $existingPrincipal = @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $connection `
                         -Paginate -ConsistencyLevel -Query @{ '$filter' = "appId eq '$($existingApp.appId)'"; '$select' = 'id' }) |
                     Select-Object -First 1
-            }
-            catch {
+            } catch {
                 Write-Verbose "Could not look up the service principal for '$displayName': $($_.Exception.Message)"
             }
 
@@ -110,8 +109,7 @@
 
         try {
             $application = Invoke-EntraRequest -Method POST -Path '/applications' -Body $body
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create application '${displayName}': $($_.Exception.Message)"
             continue
         }
@@ -131,8 +129,7 @@
                 }
                 $servicePrincipalId = $servicePrincipal.id
                 Write-Verbose "Created service principal for '$displayName' ($servicePrincipalId)"
-            }
-            catch {
+            } catch {
                 Write-Warning ("Created application '$displayName' but its service principal failed: " +
                     "$($_.Exception.Message). Nothing can be assigned to it until one exists.")
             }
@@ -165,12 +162,10 @@
                         appRoleId   = $defaultAccessRoleId
                     } | Out-Null
                     Write-Verbose "Assigned '$key' to '$displayName'"
-                }
-                catch {
+                } catch {
                     if ($_.Exception.Message -match 'already exist|Permission being assigned already exists') {
                         Write-Verbose "'$key' is already assigned to '$displayName'"
-                    }
-                    else {
+                    } else {
                         Write-Warning "Could not assign '$key' to '$displayName': $($_.Exception.Message)"
                     }
                 }
@@ -203,8 +198,7 @@
             $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($created.Id) -Connection $connection `
                 -Activity 'Placing applications in their administrative unit' -ShowProgress:$ShowProgress
             Write-Verbose "Placed $placed application(s) in '$($unit.displayName)'"
-        }
-        else {
+        } else {
             Write-Warning ("No $($marker.Prefix)Applications administrative unit exists, so the created " +
                 "applications are not contained. Run New-EntraAdministrativeUnit first.")
         }

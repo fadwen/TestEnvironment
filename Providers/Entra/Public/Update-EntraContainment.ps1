@@ -106,8 +106,7 @@
                         -Query @{ '$select' = 'id' })) {
                 $contained[$member.id] = $true
             }
-        }
-        catch {
+        } catch {
             Write-Warning "Could not read the members of '$unitName': $($_.Exception.Message)"
             continue
         }

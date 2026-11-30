@@ -86,8 +86,7 @@ function New-FreeIPAHostgroup {
                     -Options @{ description = $description } -IgnoreError 'EmptyModlist'
                 $result.UpdatedHostgroups++
                 Write-Verbose "Updated host group $name"
-            }
-            else {
+            } else {
                 $null = Invoke-FreeIPARequest -Method 'hostgroup_add' -Arguments $name -Connection $connection `
                     -Options @{ description = $description }
                 $result.CreatedHostgroups++
@@ -100,8 +99,7 @@ function New-FreeIPAHostgroup {
                     Name    = $name
                     Parents = @($parentsOf[$row.Name])
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create host group '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -136,8 +134,7 @@ function New-FreeIPAHostgroup {
                 $result.Errors += $message
                 Write-Error $message
             }
-        }
-        catch {
+        } catch {
             $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

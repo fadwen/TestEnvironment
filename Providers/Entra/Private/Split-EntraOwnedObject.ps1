@@ -71,10 +71,12 @@ function Split-EntraOwnedObject {
     foreach ($item in $Object) {
         try {
             $owners = @(Invoke-EntraRequest -Method GET -Path "$path/$($item.id)/owners" -Connection $Connection -Paginate -Query @{ '$select' = 'id' })
-            if (@($owners | ForEach-Object { [string]$_.id }) -contains $IdentityObjectId) { $owned.Add($item) }
-            else { $unowned.Add($item) }
-        }
-        catch {
+            if (@($owners | ForEach-Object { [string]$_.id }) -contains $IdentityObjectId) {
+                $owned.Add($item)
+            } else {
+                $unowned.Add($item)
+            }
+        } catch {
             Write-Verbose "Could not read the owners of '$($item.displayName)'; attempting it anyway: $($_.Exception.Message)"
             $owned.Add($item)
         }

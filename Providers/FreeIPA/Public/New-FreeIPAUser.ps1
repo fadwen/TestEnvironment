@@ -146,19 +146,19 @@ function New-FreeIPAUser {
                 LeftPreserved = $false; Preserve = ($isPreserved -and -not $existingPreserved.ContainsKey($login))
             }
             if ($isStaged) {
-                if ($existingStaged.ContainsKey($login)) { $plan.Method = 'stageuser_mod'; $plan.IgnoreError = @('EmptyModlist'); $plan.Outcome = 'Updated' }
-                else { $plan.Method = 'stageuser_add'; $plan.Outcome = 'Created' }
-            }
-            elseif ($existingPreserved.ContainsKey($login)) {
+                if ($existingStaged.ContainsKey($login)) {
+                    $plan.Method = 'stageuser_mod'; $plan.IgnoreError = @('EmptyModlist'); $plan.Outcome = 'Updated'
+                } else {
+                    $plan.Method = 'stageuser_add'; $plan.Outcome = 'Created'
+                }
+            } elseif ($existingPreserved.ContainsKey($login)) {
                 # Already preserved. Every membership is gone and the entry is the audit trail;
                 # re-adding would mean un-preserving, which is not what a re-run means.
                 $plan.LeftPreserved = $true
                 $plan.Outcome = 'Updated'
-            }
-            elseif ($existingActive.ContainsKey($login)) {
+            } elseif ($existingActive.ContainsKey($login)) {
                 $plan.Method = 'user_mod'; $plan.IgnoreError = @('EmptyModlist'); $plan.Outcome = 'Updated'
-            }
-            else {
+            } else {
                 if ($row.NoPrivateGroup -eq 'TRUE') {
                     $groupKey = $row.PrimaryGroup
                     if (-not $gidByGroupKey.ContainsKey($groupKey)) {
@@ -169,16 +169,16 @@ function New-FreeIPAUser {
                     $options['noprivate'] = $true
                     $options['gidnumber'] = $gidByGroupKey[$groupKey]
                 }
-                if ($plainPassword -and $row.PasswordState -eq 'MustChange') { $options['userpassword'] = $plainPassword }
-                elseif ($plainPassword -and $row.PasswordState -eq 'Current') {
+                if ($plainPassword -and $row.PasswordState -eq 'MustChange') {
+                    $options['userpassword'] = $plainPassword
+                } elseif ($plainPassword -and $row.PasswordState -eq 'Current') {
                     $plan.Temporary = New-TestPassword -Length 24
                     $options['userpassword'] = $plan.Temporary
                 }
                 $plan.Method = 'user_add'; $plan.Outcome = 'Created'
             }
             $plans.Add($plan)
-        }
-        catch {
+        } catch {
             $message = "Failed to create user '$login': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -203,8 +203,11 @@ function New-FreeIPAUser {
     }
     $done = @($plans | Where-Object { -not $failed.ContainsKey($_.Login) })
     foreach ($plan in $done) {
-        if ($plan.Outcome -eq 'Created') { $result.CreatedUsers++; Write-Verbose "Created user $($plan.Login)" }
-        else { $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Login)" }
+        if ($plan.Outcome -eq 'Created') {
+            $result.CreatedUsers++; Write-Verbose "Created user $($plan.Login)"
+        } else {
+            $result.UpdatedUsers++; Write-Verbose "Updated user $($plan.Login)"
+        }
         if ($plan.IsStaged) { $result.StagedUsers++ }
         if ($plan.LeftPreserved) { $result.PreservedUsers++; Write-Verbose "Left $($plan.Login) preserved" }
     }
@@ -218,8 +221,7 @@ function New-FreeIPAUser {
                 Set-FreeIPAPassword -Connection $connection -Username $plan.Login -OldPassword $plan.Temporary -NewPassword $plainPassword -Confirm:$false
             }
             $result.PasswordsSet++
-        }
-        catch {
+        } catch {
             $message = "Failed to set the password of '$($plan.Login)': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -284,8 +286,7 @@ function New-FreeIPAUser {
                     $result.Errors += $message
                     Write-Error $message
                 }
-            }
-            catch {
+            } catch {
                 $message = "Failed to add members to group '$groupName': $($_.Exception.Message)"
                 $result.Errors += $message
                 Write-Error $message

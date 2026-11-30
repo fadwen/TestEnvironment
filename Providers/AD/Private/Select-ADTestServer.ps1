@@ -67,8 +67,7 @@ function Select-ADTestServer {
         try {
             $null = Get-ADDomain -Server $candidate @common
             return $true
-        }
-        catch {
+        } catch {
             Write-Verbose "Domain controller '$candidate' did not answer: $($_.Exception.Message)"
             return $false
         }
@@ -89,8 +88,7 @@ function Select-ADTestServer {
         foreach ($name in @($discovered.ReplicaDirectoryServers) + @($discovered.ReadOnlyReplicaDirectoryServers)) {
             if ($name -and -not $candidates.Contains([string]$name)) { $candidates.Add([string]$name) }
         }
-    }
-    catch {
+    } catch {
         Write-Verbose "Discovery did not answer, so the domain controllers are read from DNS: $($_.Exception.Message)"
     }
 
@@ -105,8 +103,7 @@ function Select-ADTestServer {
                     $name = [string]$record.NameTarget
                     if ($name -and -not $candidates.Contains($name)) { $candidates.Add($name) }
                 }
-            }
-            catch {
+            } catch {
                 Write-Verbose "Could not read the domain controller records from DNS: $($_.Exception.Message)"
             }
         }

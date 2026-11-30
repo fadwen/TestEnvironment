@@ -78,8 +78,7 @@
                 # one without it, however long the country list is.
                 includeUnknownCountriesAndRegions = [bool]::Parse($definition.IncludeUnknown)
             }
-        }
-        else {
+        } else {
             @{
                 '@odata.type' = '#microsoft.graph.ipNamedLocation'
                 displayName   = $displayName
@@ -95,8 +94,7 @@
 
         try {
             $location = Invoke-EntraRequest -Method POST -Path '/identity/conditionalAccess/namedLocations' -Body $body
-        }
-        catch {
+        } catch {
             Write-Error "Failed to create named location '${displayName}': $($_.Exception.Message)"
             continue
         }

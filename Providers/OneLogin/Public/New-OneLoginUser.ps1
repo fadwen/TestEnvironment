@@ -109,14 +109,20 @@ function New-OneLoginUser {
         $groupId = $null
         if ($row.Group) {
             $group = $groupByName[$groupNameByKey[$row.Group]]
-            if ($group) { $groupId = [string]$group.id }
-            else { $errors.Add("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; run New-OneLoginGroup first") }
+            if ($group) {
+                $groupId = [string]$group.id
+            } else {
+                $errors.Add("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; run New-OneLoginGroup first")
+            }
         }
 
         $managerId = $null
         if ($row.Manager) {
-            if ($idByKey.ContainsKey($row.Manager)) { $managerId = $idByKey[$row.Manager] }
-            else { $deferredManager.Add([PSCustomObject]@{ Key = $row.Key; Login = $login; Manager = $row.Manager }) }
+            if ($idByKey.ContainsKey($row.Manager)) {
+                $managerId = $idByKey[$row.Manager]
+            } else {
+                $deferredManager.Add([PSCustomObject]@{ Key = $row.Key; Login = $login; Manager = $row.Manager })
+            }
         }
 
         $existing = $seededByLogin[$login]
@@ -149,13 +155,11 @@ function New-OneLoginUser {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "users/$($existing.id)" -Body $change -Connection $connection
                     $updated++
-                }
-                catch {
+                } catch {
                     $errors.Add("Could not update user ${login}: $($_.Exception.Message)")
                 }
             }
-        }
-        else {
+        } else {
             if (-not $PSCmdlet.ShouldProcess($login, 'Create OneLogin user')) { continue }
 
             $body = [ordered]@{
@@ -172,8 +176,7 @@ function New-OneLoginUser {
                 $user = Invoke-OneLoginRequest -Method POST -Path 'users' -Body $body -Connection $connection
                 $idByKey[$row.Key] = [string]$user.id
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Id = [string]$user.id })
-            }
-            catch {
+            } catch {
                 # A 422 here is usually a username or email that already exists. It is not one this
                 # module seeded - those were found above - so it is left alone.
                 $errors.Add("Could not create user ${login}: $($_.Exception.Message)")
@@ -206,8 +209,7 @@ function New-OneLoginUser {
         try {
             $null = Invoke-OneLoginRequest -Method PUT -Path "/api/1/users/$($pending.Id)/lock_user" -Body @{ locked_until = $script:OneLoginLockMinutes } -Connection $connection
             $lockedCount++
-        }
-        catch { $errors.Add("Could not lock $($pending.Login): $($_.Exception.Message)") }
+        } catch { $errors.Add("Could not lock $($pending.Login): $($_.Exception.Message)") }
     }
 
     Write-TestProgress -Activity 'Creating OneLogin users' -Completed -ShowProgress:$ShowProgress
@@ -228,8 +230,7 @@ function New-OneLoginUser {
         try {
             $null = Invoke-OneLoginRequest -Method PUT -Path "users/$userId" -Body @{ manager_user_id = [long]$managerId } -Connection $connection
             $managersSet++
-        }
-        catch {
+        } catch {
             $errors.Add("Could not set the manager of $($pending.Login): $($_.Exception.Message)")
         }
     }
@@ -260,8 +261,7 @@ function New-OneLoginUser {
                 $membershipsApplied += $batch.Count
                 if (-not $grantedTo.ContainsKey([string]$role.id)) { $grantedTo[[string]$role.id] = New-Object System.Collections.Generic.List[string] }
                 foreach ($id in $batch) { $grantedTo[[string]$role.id].Add([string]$id) }
-            }
-            catch {
+            } catch {
                 $errors.Add("Could not add $($batch.Count) user(s) to role $($role.name): $($_.Exception.Message)")
             }
         }
@@ -299,8 +299,7 @@ function New-OneLoginUser {
                     Write-Verbose "Sending $($missingByRole[$roleId].Count) role grant(s) to role $roleId again; OneLogin has not applied them"
                     try {
                         $null = Invoke-OneLoginRequest -Method POST -Path "roles/$roleId/users" -Body ('[{0}]' -f ($missingByRole[$roleId] -join ',')) -Connection $connection
-                    }
-                    catch {
+                    } catch {
                         Write-Verbose "Sending the role grants to role $roleId again failed: $($_.Exception.Message)"
                     }
                 }

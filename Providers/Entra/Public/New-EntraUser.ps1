@@ -102,8 +102,11 @@
 
     $idByKey = @{}
     foreach ($result in $createResults) {
-        if ($result.Success -and $result.Body.id) { $idByKey[$result.Reference] = $result.Body.id }
-        else { Write-Warning "Could not create user '$($result.Reference)': $($result.Error)" }
+        if ($result.Success -and $result.Body.id) {
+            $idByKey[$result.Reference] = $result.Body.id
+        } else {
+            Write-Warning "Could not create user '$($result.Reference)': $($result.Error)"
+        }
     }
     Write-Verbose "Created $($idByKey.Count) of $($createRequests.Count) user(s)"
 
@@ -172,8 +175,7 @@
             $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
                 -Activity 'Placing users in their administrative unit' -ShowProgress:$ShowProgress
             Write-Verbose "Placed $placed user(s) in '$($unit.displayName)'"
-        }
-        else {
+        } else {
             Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the created users are not " +
                 "contained. Teardown will fall back to matching on the prefixed UPN. Run " +
                 "New-EntraAdministrativeUnit first.")

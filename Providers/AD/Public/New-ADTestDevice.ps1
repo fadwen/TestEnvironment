@@ -178,8 +178,7 @@
                             # Verify OU exists
                             try {
                                 Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
-                            }
-                            catch {
+                            } catch {
                                 $batchResults.Errors += "OU not found for $($device.DeviceName): $ouPath"
                                 $batchResults.Skipped++
                                 continue
@@ -271,26 +270,22 @@
                                             Set-ADComputer @setADComputerArgs1
                                             Write-Verbose ("Set managed by for $($device.DeviceName): " +
                                                 "$($device.AssignedUser)")
-                                        }
-                                        else {
+                                        } else {
                                             $batchResults.Errors += ("Assigned user not found for " +
                                                 "$($device.DeviceName): $($device.AssignedUser)")
                                         }
-                                    }
-                                    catch {
+                                    } catch {
                                         $batchResults.Errors += ("Managed by error for $($device.DeviceName): " +
                                             "$($_.Exception.Message)")
                                     }
                                 }
 
                                 $batchResults.Created++
-                            }
-                            else {
+                            } else {
                                 Write-Verbose "Would create device: $($device.DeviceName) in $ouPath"
                                 $batchResults.Created++
                             }
-                        }
-                        catch {
+                        } catch {
                             $batchResults.Errors += ("Device creation error for $($device.DeviceName): " +
                                 "$($_.Exception.Message)")
                         }
@@ -471,8 +466,7 @@
                                             }
                                             Set-ADComputer @setADComputerArgs3
                                         }
-                                    }
-                                    catch {
+                                    } catch {
                                         # ManagedBy is cosmetic on test data, so a failure
                                         # here must not fail the retry that created the
                                         # computer object. Recorded rather than swallowed
@@ -485,14 +479,12 @@
                                 $retriedDevices += $deviceName
                                 $script:DevicesCreated++
                                 Write-Verbose "Successfully retried device creation for: $deviceName"
-                            }
-                            else {
+                            } else {
                                 Write-Verbose "Would retry creating device: $deviceName in $ouPath"
                                 $retriedDevices += $deviceName
                                 $script:DevicesCreated++
                             }
-                        }
-                        catch {
+                        } catch {
                             Write-Verbose "Retry failed for device $deviceName : $($_.Exception.Message)"
                             # Keep original error but mark as retry failed
                             $permanentErrors += ("Retry failed for $deviceName : $($_.Exception.Message) " +

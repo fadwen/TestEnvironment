@@ -120,8 +120,7 @@ function Test-ADEnvironment {
                 foreach ($member in @(Get-ADGroupMember -Identity $group.DistinguishedName -ErrorAction Stop)) {
                     if ($member.DistinguishedName) { $foundPairs.Add(('{0} <- {1}' -f $GroupName, [string]$member.DistinguishedName)) }
                 }
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not read the members of '$GroupName': $($_.Exception.Message). They are counted as missing."
             }
         }

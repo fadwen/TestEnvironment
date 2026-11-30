@@ -48,8 +48,7 @@ function Unprotect-TestSecret {
     try {
         $secure = ConvertTo-SecureString -String $Value -ErrorAction Stop
         return ConvertFrom-TestSecureString -SecureString $secure
-    }
-    catch {
+    } catch {
         throw ('The stored secret could not be decrypted. DPAPI ties it to the user account and ' +
             'machine that created it, so this usually means the record was copied from elsewhere. ' +
             'Re-run New-TestServiceApp -Force on this machine to mint a new one. ' +

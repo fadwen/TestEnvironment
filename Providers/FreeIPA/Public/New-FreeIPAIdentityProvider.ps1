@@ -67,8 +67,7 @@ function New-FreeIPAIdentityProvider {
                         # The secret stays what it is: a re-run does not rotate what it never kept.
                         $null = Invoke-FreeIPARequest -Method 'radiusproxy_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                         $result.UpdatedProxies++
-                    }
-                    else {
+                    } else {
                         $options['ipatokenradiussecret'] = & $secret
                         $null = Invoke-FreeIPARequest -Method 'radiusproxy_add' -Arguments $name -Options $options -Connection $connection
                         $result.CreatedProxies++
@@ -85,8 +84,7 @@ function New-FreeIPAIdentityProvider {
                     if ($existingIdps.ContainsKey($name)) {
                         $null = Invoke-FreeIPARequest -Method 'idp_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                         $result.UpdatedIdps++
-                    }
-                    else {
+                    } else {
                         # The provider template is only for creation: it fills the endpoints in.
                         $options['ipaidpprovider'] = $row.Provider
                         if ($row.Org) { $options['ipaidporg'] = $row.Org }
@@ -100,8 +98,7 @@ function New-FreeIPAIdentityProvider {
                 default { throw "Unknown kind '$($row.Kind)' on row '$($row.Name)'." }
             }
             $providers.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Kind = $row.Kind })
-        }
-        catch {
+        } catch {
             $message = "Failed to create $kind '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

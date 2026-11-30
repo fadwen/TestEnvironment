@@ -51,16 +51,14 @@
         $configuration = Get-SecretStoreConfiguration -ErrorAction Stop
         $state.Configured = $true
         $state.Authentication = [string]$configuration.Authentication
-    }
-    catch {
+    } catch {
         if ($_.Exception.Message -match 'valid password is required') {
             # Locked, which can only be true of a store that has a password.
             $state.Configured = $true
             $state.Authentication = 'Password'
             $state.Locked = $true
             Write-Verbose 'SecretStore is configured with a password and is currently locked'
-        }
-        else {
+        } else {
             Write-Verbose "SecretStore has no configuration yet: $($_.Exception.Message)"
         }
     }

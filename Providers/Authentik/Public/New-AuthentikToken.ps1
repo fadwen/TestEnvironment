@@ -84,8 +84,7 @@ function New-AuthentikToken {
                 $null = Invoke-AuthentikRequest -Method PATCH -Path "/core/tokens/$tokenIdentifier/" -Body $body -Connection $connection
                 $result.UpdatedTokens++
                 Write-Verbose "Updated token $tokenIdentifier"
-            }
-            else {
+            } else {
                 $null = Invoke-AuthentikRequest -Method POST -Path '/core/tokens/' -Body $body -Connection $connection
                 $result.CreatedTokens++
                 Write-Verbose "Created token $tokenIdentifier"
@@ -99,8 +98,7 @@ function New-AuthentikToken {
                     Expires    = $(if ($expires) { $expires.UtcDateTime } else { $null })
                     Expired    = ($null -ne $expires -and $expires -lt [DateTimeOffset]::UtcNow)
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create token '$tokenIdentifier': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

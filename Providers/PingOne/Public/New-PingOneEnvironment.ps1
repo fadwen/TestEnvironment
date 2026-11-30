@@ -147,8 +147,7 @@ function New-PingOneEnvironment {
                     Result    = $result
                     Errors    = $stepErrors
                 })
-        }
-        catch {
+        } catch {
             # A step that throws is recorded rather than allowed to end the run, so the steps
             # after it that do not depend on it still happen and the summary says what stopped.
             Write-Warning "Step $($step.Name) failed: $($_.Exception.Message)"

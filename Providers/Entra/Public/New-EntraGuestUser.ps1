@@ -60,14 +60,12 @@ function New-EntraGuestUser {
                 $found = @(Invoke-EntraRequest -Method GET -Path '/users' -Connection $connection -Paginate -ConsistencyLevel `
                         -Query @{ '$filter' = "mail eq '$literal'"; '$select' = 'id,userPrincipalName' })
                 if ($found.Count -ge 1) { $existingId = $found[0].id }
-            }
-            else {
+            } else {
                 $found = Invoke-EntraRequest -Method GET -Connection $connection `
                     -Path "/users/$([uri]::EscapeDataString($target))" -Query @{ '$select' = 'id' }
                 $existingId = $found.id
             }
-        }
-        catch {
+        } catch {
             # A 404 on the direct address is the ordinary "not there yet" answer, not a fault.
             Write-Verbose "No existing identity for '$target': $($_.Exception.Message)"
         }
@@ -109,8 +107,7 @@ function New-EntraGuestUser {
                     sendInvitationMessage   = $false
                 }
                 $newId = $invitation.invitedUser.id
-            }
-            catch {
+            } catch {
                 $message = $_.Exception.Message
 
                 # Verified live against a tenant whose allowInvitesFrom is adminsAndGuestInviters.
@@ -136,8 +133,7 @@ function New-EntraGuestUser {
                 Write-Warning "Could not invite '$email': $message"
                 continue
             }
-        }
-        else {
+        } else {
             try {
                 $user = Invoke-EntraRequest -Method POST -Path '/users' -Connection $connection -Body @{
                     accountEnabled    = $true
@@ -154,8 +150,7 @@ function New-EntraGuestUser {
                     }
                 }
                 $newId = $user.id
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not create '$target': $($_.Exception.Message)"
                 continue
             }
@@ -183,8 +178,7 @@ function New-EntraGuestUser {
 
         try {
             Invoke-EntraRequest -Method PATCH -Path "/users/$newId" -Body $patch -RetryOnNotFound -Connection $connection | Out-Null
-        }
-        catch {
+        } catch {
             Write-Warning ("Created '$target' but could not write its attributes: $($_.Exception.Message). " +
                 'It remains identifiable by its prefixed UPN and its administrative unit.')
         }
@@ -255,8 +249,7 @@ function New-EntraGuestUser {
             $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
                 -Activity 'Placing external identities in their administrative unit' -ShowProgress:$ShowProgress
             Write-Verbose "Placed $placed external identity/identities in '$($unit.displayName)'"
-        }
-        else {
+        } else {
             Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the external identities are " +
                 'not contained. Run New-EntraAdministrativeUnit first.')
         }

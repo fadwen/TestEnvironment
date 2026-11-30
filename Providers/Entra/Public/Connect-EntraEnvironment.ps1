@@ -243,8 +243,7 @@
         $candidate.RefreshToken = $session.RefreshToken
         $candidate.TokenExpiresOn = $session.ExpiresOn
         $candidate.TokenRoles = @(Get-EntraTokenRole -AccessToken $session.AccessToken)
-    }
-    else {
+    } else {
         Write-Verbose "Authenticating as $resolvedClientId against tenant $TenantId"
         $null = Get-EntraAccessToken -Connection $candidate
     }
@@ -255,8 +254,7 @@
     try {
         $organization = (Invoke-EntraRequest -Method GET -Path '/organization' -Connection $candidate).value |
             Select-Object -First 1
-    }
-    catch {
+    } catch {
         throw (New-Object System.Exception(
             "Authenticated as $ClientId but could not read /organization. The app needs at least " +
             "Organization.Read.All or Directory.Read.All: $($_.Exception.Message)", $_.Exception))
@@ -288,8 +286,7 @@
         }
         $candidate.UpnSuffix = $initial.name
         Write-Verbose "Defaulted the seed UPN suffix to the routing domain $($initial.name)"
-    }
-    elseif ($candidate.VerifiedDomains -notcontains $candidate.UpnSuffix) {
+    } elseif ($candidate.VerifiedDomains -notcontains $candidate.UpnSuffix) {
         Write-Error ("$($candidate.UpnSuffix) is not a verified domain in tenant $($organization.displayName). " +
             "Graph rejects a user whose UPN suffix the tenant does not own. Verified: " +
             ($candidate.VerifiedDomains -join ', ')) -ErrorAction Stop
@@ -315,8 +312,7 @@
         # allowed to fail the connect: the connection is already established and correct.
         try {
             Write-EntraBootstrapNextStep -State (Get-EntraBootstrapState -Connection $candidate) -FullAccess:$FullAccess
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not work out the bootstrap state: $($_.Exception.Message)"
         }
     }

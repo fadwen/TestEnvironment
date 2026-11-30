@@ -40,8 +40,7 @@ function Get-EntraCapability {
                 if ([string]$plan.provisioningStatus -eq 'Success' -and $plan.servicePlanName) { $plans.Add([string]$plan.servicePlanName) }
             }
         }
-    }
-    catch {
+    } catch {
         $known = $false
         Write-Verbose "Could not read the tenant's subscribed SKUs, so its licences are unknown and every step will be attempted: $($_.Exception.Message)"
     }

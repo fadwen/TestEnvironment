@@ -88,8 +88,7 @@ function New-OneLoginApp {
                 $secretsUnavailable.Add($row.Key)
                 Write-Warning "The client secret of $name was not saved: OneLogin shows it only when the app is created, and this app already existed. Remove it and seed again, or regenerate its secret in the portal."
             }
-        }
-        else {
+        } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create OneLogin app')) { continue }
 
             # The tag inside Core's sentence, so an administrator who finds this app in a
@@ -110,8 +109,7 @@ function New-OneLoginApp {
                     login               = & $expand $row.LoginUrl
                     signature_algorithm = 'SHA-256'
                 }
-            }
-            else {
+            } else {
                 $configuration = @{
                     redirect_uri               = & $expand $row.RedirectUri
                     oidc_application_type      = $(if ($row.AppType -eq 'Native') { 1 } else { 0 })
@@ -136,17 +134,14 @@ function New-OneLoginApp {
                                 -ClientId ([string]$sso.client_id) -ClientSecret ([string]$sso.client_secret) `
                                 -UseSecretStore:$UseSecretStore -VaultPassword $VaultPassword -Confirm:$false
                             $secretsSaved++
-                        }
-                        catch { $errors.Add("App $name was created, but its client secret could not be saved: $($_.Exception.Message)") }
-                    }
-                    else {
+                        } catch { $errors.Add("App $name was created, but its client secret could not be saved: $($_.Exception.Message)") }
+                    } else {
                         $errors.Add("App $name was created, but OneLogin's answer carried no client secret to save.")
                     }
                     $sso = $null
                 }
                 $response = $null
-            }
-            catch {
+            } catch {
                 $hint = ''
                 if ($_.Exception.Message -match 'limit') { $hint = ' The account''s plan allows no more apps; a OneLogin trial allows five.' }
                 $errors.Add("Could not create app ${name}: $($_.Exception.Message)$hint")
@@ -187,8 +182,7 @@ function New-OneLoginApp {
         try {
             $null = Invoke-OneLoginRequest -Method PUT -Path "roles/$($grant.Role.id)/apps" -Body $json -Connection $connection
             $grantsApplied += $missing.Count
-        }
-        catch {
+        } catch {
             $errors.Add("Could not grant apps to role $($grant.Role.name): $($_.Exception.Message)")
         }
     }

@@ -50,8 +50,11 @@ function Get-PingOneSeedMarker {
     )
 
     if (-not $Prefix) {
-        if ($script:PingOneConnection) { $Prefix = $script:PingOneConnection.Prefix }
-        else { $Prefix = $script:TestEnvironmentDefaultPrefix }
+        if ($script:PingOneConnection) {
+            $Prefix = $script:PingOneConnection.Prefix
+        } else {
+            $Prefix = $script:TestEnvironmentDefaultPrefix
+        }
     }
 
     # Core validates the separator form. This provider stores the prefix exactly as the

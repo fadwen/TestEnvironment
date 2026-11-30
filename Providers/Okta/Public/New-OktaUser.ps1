@@ -138,8 +138,7 @@
             try {
                 $existing = Invoke-OktaRequest -Method GET `
                     -Path "/api/v1/users/$([uri]::EscapeDataString($login))"
-            }
-            catch {
+            } catch {
                 Write-Verbose "No existing user for $login; it will be created."
             }
 
@@ -150,8 +149,7 @@
                     -Body @{ profile = $userProfile }
                 $result.UpdatedUsers++
                 Write-Verbose "Updated $login"
-            }
-            else {
+            } else {
                 $activate = ($lifecycle -ne 'Staged')
                 $body = @{
                     profile     = $userProfile
@@ -186,8 +184,7 @@
                 Status      = $user.status
                 Groups      = @($row.Groups -split ';' | Where-Object { $_ })
             })
-        }
-        catch {
+        } catch {
             $message = "Failed to create $login`: $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

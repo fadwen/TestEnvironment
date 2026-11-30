@@ -237,8 +237,7 @@ function Get-OneLoginEnvironmentReport {
         $report.AppRules | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
         $report.Hooks | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
         $report.SelfRegistration | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-    }
-    else {
+    } else {
         Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
             -FilePrefix 'OneLoginLab' -Title 'OneLogin Test Environment Report' `
             -Note @("Account $($connection.Subdomain).onelogin.com")

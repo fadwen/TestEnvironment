@@ -169,8 +169,7 @@
             Invoke-EntraRequest @deleteArgs | Out-Null
             & $record $Type $Name $Id 'Removed' $null
             Write-Verbose "Deleted $Type '$Name'"
-        }
-        catch {
+        } catch {
             & $record $Type $Name $Id 'Failed' $_.Exception.Message
             Write-Warning "Could not delete $Type '${Name}': $($_.Exception.Message)"
         }
@@ -246,8 +245,7 @@
                 $name = $nameById[$result.Reference]
                 if ($result.Success) {
                     & $record $Type $name $result.Reference 'Removed' $null
-                }
-                else {
+                } else {
                     & $record $Type $name $result.Reference 'Failed' $result.Error
                     Write-Warning "Could not delete $Type '${name}' after a retry: $($result.Error)"
                 }
@@ -266,8 +264,7 @@
         param($Type, $Label)
         try {
             return @(Get-EntraSeededObject -Type $Type -Connection $connection -ErrorAction Stop)
-        }
-        catch {
+        } catch {
             & $record $Type "(every $Label)" $null 'Failed' "Could not enumerate: $($_.Exception.Message)"
             Write-Warning "Could not enumerate the $Label, so none were removed: $($_.Exception.Message)"
             return @()
@@ -284,8 +281,7 @@
     if (-not $SkipPermissionCheck) {
         try {
             $capability = Get-EntraTeardownCapability -Connection $connection
-        }
-        catch {
+        } catch {
             Write-Verbose "Could not judge the identity's rights, so every layer is attempted: $($_.Exception.Message)"
         }
     }
@@ -344,8 +340,7 @@
         $eligibilities = @()
         try {
             $eligibilities = @(Get-EntraSeededObject -Type RoleEligibilities -Connection $connection -ErrorAction Stop)
-        }
-        catch {
+        } catch {
             $eligibilityReadFailed = $true
             Write-Warning ("Could not enumerate the role eligibilities: $($_.Exception.Message). Keeping the " +
                 'custom role definitions, because deleting them would leave any eligibility that does exist ' +
@@ -366,8 +361,7 @@
                 } | Out-Null
                 & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Removed' $null
                 Write-Verbose "Withdrew eligibility '$($eligibility.displayName)'"
-            }
-            catch {
+            } catch {
                 & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Failed' $_.Exception.Message
                 Write-Warning ("Could not withdraw the eligibility '$($eligibility.displayName)': " +
                     "$($_.Exception.Message). The role definition below will refuse to delete while it stands.")
@@ -411,8 +405,7 @@
                         isTrusted     = $false
                     } | Out-Null
                     Write-Verbose "Unmarked '$($location.displayName)' as trusted so it can be deleted"
-                }
-                catch {
+                } catch {
                     Write-Warning ("Could not unmark '$($location.displayName)' as trusted: $($_.Exception.Message). " +
                         'The delete below will fail.')
                 }
@@ -447,8 +440,7 @@
                 } | Out-Null
                 & $record 'GroupLicense' $group.displayName $group.id 'Removed' "$($skuIds.Count) SKU(s)"
                 Write-Verbose "Removed $($skuIds.Count) licence(s) from '$($group.displayName)'"
-            }
-            catch {
+            } catch {
                 & $record 'GroupLicense' $group.displayName $group.id 'Failed' $_.Exception.Message
                 Write-Warning ("Could not remove licences from '$($group.displayName)': $($_.Exception.Message). " +
                     "Deleting the group will fail until they are gone.")
@@ -550,8 +542,7 @@
                         '$filter' = "startswith(displayName,'$($marker.Prefix)')"
                         '$select' = 'id,appId,displayName,tags'
                     }) | Where-Object { @($_.tags) -contains 'EntraEnvironmentServiceApp' }
-        }
-        catch {
+        } catch {
             Write-Warning "Could not look for the bootstrapped service app: $($_.Exception.Message)"
         }
 
@@ -564,8 +555,7 @@
                             -Paginate -ConsistencyLevel -Query @{ '$filter' = "appId eq '$($serviceApp.appId)'"; '$select' = 'id' })) {
                     & $deleteObject "/servicePrincipals/$($principal.id)" 'ServiceAppPrincipal' $serviceApp.displayName $principal.id
                 }
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not remove the service app's principal: $($_.Exception.Message)"
             }
 
@@ -592,8 +582,7 @@
             $binned = @()
             try {
                 $binned = @((Invoke-EntraRequest -Method GET -Path "/directory/deletedItems/microsoft.graph.$type" -Connection $connection -Paginate))
-            }
-            catch {
+            } catch {
                 Write-Warning "Could not read the $type recycle bin: $($_.Exception.Message)"
                 continue
             }

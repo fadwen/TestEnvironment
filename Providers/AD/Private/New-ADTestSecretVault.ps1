@@ -110,8 +110,7 @@
             Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
             Import-Module Microsoft.PowerShell.SecretStore -Force -ErrorAction Stop
             Write-Verbose "SecretStore modules imported successfully"
-        }
-        catch {
+        } catch {
             throw ("SecretStore modules not available. Run Test-ADTestSecretStorePrerequisite first. Error: " +
                 "$($_.Exception.Message)")
         }
@@ -144,13 +143,11 @@
                         "this user or another module. Adapting to it rather than reconfiguring, because the " +
                         "store is shared.")
                 }
-            }
-            catch {
+            } catch {
                 Write-Verbose "SecretStore configured but not accessible: $($_.Exception.Message)"
                 $needsConfiguration = $true
             }
-        }
-        catch {
+        } catch {
             # Get-SecretStoreConfiguration THROWS when the store is LOCKED, with "A valid
             # password is required to access the Microsoft.PowerShell.SecretStore vault". That
             # error is proof a password IS configured, not evidence that nothing is. Treating
@@ -161,8 +158,7 @@
                     "to it rather than reconfiguring, because the store is shared per user.")
                 $storeConfigured = $true
                 $storeAuthentication = 'Password'
-            }
-            else {
+            } else {
                 Write-Verbose "SecretStore not configured: $($_.Exception.Message)"
                 $needsConfiguration = $true
             }
@@ -184,8 +180,7 @@
                 Write-Verbose ("Configured SecretStore with no authentication - individual vaults can still be " +
                     "password protected")
                 $storeConfigured = $true
-            }
-            catch {
+            } catch {
                 $result.Warnings += ("Could not configure SecretStore automatically: $($_.Exception.Message). " +
                     "May prompt for password during vault creation.")
                 Write-Warning ("Could not configure SecretStore automatically: $($_.Exception.Message). May " +
@@ -212,8 +207,7 @@
             try {
                 Unlock-SecretStore -Password $unlockPassword -ErrorAction Stop
                 Write-Verbose "Unlocked the shared SecretStore."
-            }
-            catch {
+            } catch {
                 throw ("Could not unlock SecretStore: $($_.Exception.Message). The store is configured with a " +
                     "password that is not this module's default - most likely because OktaTestEnvironment or " +
                     "EntraTestEnvironment configured it first, since all three share one per-user store. Pass " +
@@ -236,14 +230,12 @@
                     $result.VaultConfigured = $true
                     $result.Warnings += "Vault '$VaultName' already exists. Use -Force to recreate."
                     return [PSCustomObject]$result
-                }
-                else {
+                } else {
                     Write-Verbose "Force specified - removing existing vault"
                     try {
                         Unregister-SecretVault -Name $VaultName -ErrorAction Stop
                         Write-Verbose "Successfully removed existing vault: $VaultName"
-                    }
-                    catch {
+                    } catch {
                         $errorMsg = "Failed to remove existing vault '$VaultName': $($_.Exception.Message)"
                         $result.Errors += $errorMsg
                         throw $errorMsg
@@ -258,21 +250,18 @@
                 # Use provided password
                 $vaultParams.Password = $VaultPassword
                 Write-Verbose "Using provided vault password"
-            }
-            elseif ($UseDefaultPassword) {
+            } elseif ($UseDefaultPassword) {
                 # Use default password for the vault. Held in one place rather than as a
                 # literal here - see Get-ADTestDefaultVaultPassword for what it is and why
                 # publishing it is acceptable for a test module.
                 $vaultParams.Password = Get-ADTestDefaultVaultPassword
                 Write-Verbose "Using the module's documented default vault password"
-            }
-            elseif ($AllowPlaintextVault) {
+            } elseif ($AllowPlaintextVault) {
                 # Create vault without password (less secure)
                 $vaultParams.Authentication = 'None'
                 $result.Warnings += "Vault created without password protection (less secure)"
                 Write-Warning "Creating vault without password protection - this is less secure"
-            }
-            else {
+            } else {
                 # Default to using our standard password if nothing specified
                 $vaultParams.Password = Get-ADTestDefaultVaultPassword
                 Write-Verbose "No password specified - using the documented default vault password"
@@ -286,16 +275,14 @@
                 if (Test-ADTestAdministrator) {
                     Write-Verbose "Creating global vault (AllUsers scope) - running as administrator"
                     $vaultParams.Scope = 'AllUsers'
-                }
-                else {
+                } else {
                     Write-Warning ("GlobalVault requested but not running as administrator - using CurrentUser " +
                         "scope instead")
                     $vaultParams.Scope = 'CurrentUser'
                     $result.Warnings += ("GlobalVault requested but not running as administrator - vault " +
                         "created for current user only")
                 }
-            }
-            else {
+            } else {
                 Write-Verbose "Creating user-specific vault (CurrentUser scope)"
                 $vaultParams.Scope = 'CurrentUser'
             }
@@ -311,8 +298,7 @@
                         ErrorAction     = 'Stop'
                     }
                     Register-SecretVault @registerSecretVaultArgs2
-                }
-                else {
+                } else {
                     $registerSecretVaultArgs3 = @{
                         Name        = $VaultName
                         ModuleName  = 'Microsoft.PowerShell.SecretStore'
@@ -324,8 +310,7 @@
                 $result.VaultCreated = $true
                 $result.VaultConfigured = $true
                 Write-Verbose "Successfully created SecretStore vault: $VaultName"
-            }
-            catch {
+            } catch {
                 $errorMsg = "Failed to create SecretStore vault '$VaultName': $($_.Exception.Message)"
                 $result.Errors += $errorMsg
                 throw $errorMsg
@@ -343,21 +328,18 @@
                         Set-SecretVaultDefault -Name $VaultName -ErrorAction Stop
                         $result.IsDefault = $true
                         Write-Verbose "Set '$VaultName' as default secret vault"
-                    }
-                    catch {
+                    } catch {
                         $result.Warnings += "Failed to set as default vault: $($_.Exception.Message)"
                         Write-Warning "Failed to set '$VaultName' as default vault: $($_.Exception.Message)"
                     }
                 }
-            }
-            else {
+            } else {
                 $errorMsg = "Vault creation succeeded but vault verification failed"
                 $result.Errors += $errorMsg
                 throw $errorMsg
             }
 
-        }
-        catch {
+        } catch {
             $errorMsg = "Failed to create AD test secret vault: $($_.Exception.Message)"
             $result.Errors += $errorMsg
             Write-Error $errorMsg -ErrorAction Stop

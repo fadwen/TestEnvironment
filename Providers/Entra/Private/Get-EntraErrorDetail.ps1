@@ -53,8 +53,7 @@
 
     try {
         $parsed = $raw | ConvertFrom-Json
-    }
-    catch {
+    } catch {
         # Not JSON - a proxy or a gateway error page. Collapse it so one bad response cannot
         # paste an entire HTML document into an exception message.
         $flat = ($raw -replace '\s+', ' ').Trim()

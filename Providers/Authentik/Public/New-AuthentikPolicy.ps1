@@ -102,8 +102,7 @@ function New-AuthentikPolicy {
                 $policy = Invoke-AuthentikRequest -Method PATCH -Path "/policies/$($typePath[$type])/$($existing.pk)/" -Body $body -Connection $connection
                 $result.UpdatedPolicies++
                 Write-Verbose "Updated $type policy $name"
-            }
-            else {
+            } else {
                 $policy = Invoke-AuthentikRequest -Method POST -Path "/policies/$($typePath[$type])/" -Body $body -Connection $connection
                 $result.CreatedPolicies++
                 Write-Verbose "Created $type policy $name"
@@ -117,8 +116,7 @@ function New-AuthentikPolicy {
                     $message = "Policy '$name' targets application '$targetSlug', which does not exist. Created unbound."
                     $result.Errors += $message
                     Write-Warning $message
-                }
-                else {
+                } else {
                     $target = $targetBySlug[$targetSlug]
                     $existingBindings = @(Invoke-AuthentikRequest -Method GET -Path '/policies/bindings/' `
                             -Query @{ policy = [string]$policy.pk; target = $target } -Connection $connection -Paginate)
@@ -147,8 +145,7 @@ function New-AuthentikPolicy {
                     Order   = $(if ($row.Order -match '^\d+$') { [int]$row.Order } else { $null })
                     Enabled = ($row.Enabled -eq 'TRUE')
                 })
-        }
-        catch {
+        } catch {
             $message = "Failed to create policy '$name': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message

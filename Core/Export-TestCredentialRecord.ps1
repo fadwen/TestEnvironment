@@ -120,8 +120,7 @@ function Export-TestCredentialRecord {
         $payload['protection'] = 'SecretStore'
         $payload['vaultName'] = $VaultName
         $payload['secretName'] = $SecretName
-    }
-    else {
+    } else {
         $protected = Protect-TestSecret -PlainText $Secret
         $payload['protection'] = $protected.Method
         $payload[$SecretField] = $protected.Value

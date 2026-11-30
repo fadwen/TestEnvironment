@@ -79,8 +79,7 @@
                         try {
                             $expirationDate = [DateTime]::Parse($secret.Metadata.ExpirationDate)
                             $secretInfo.IsExpired = $expirationDate -lt (Get-Date)
-                        }
-                        catch {
+                        } catch {
                             Write-Verbose "Could not parse expiration date for secret: $($secret.Name)"
                         }
                     }
@@ -96,8 +95,7 @@
 
                 Write-Verbose "Found $($secretList.Count) secrets in vault"
                 return $secretList
-            }
-            elseif ($PSCmdlet.ParameterSetName -eq 'ByServiceAccount') {
+            } elseif ($PSCmdlet.ParameterSetName -eq 'ByServiceAccount') {
                 # Find secrets for the specified service account
                 Write-Verbose "Searching for secrets for service account: $ServiceAccountName"
                 $secrets = Get-SecretInfo -Vault $VaultName | Where-Object {
@@ -115,8 +113,7 @@
                             try {
                                 $expirationDate = [DateTime]::Parse($_.Metadata.ExpirationDate)
                                 return $expirationDate -ge (Get-Date)
-                            }
-                            catch {
+                            } catch {
                                 # If we can't parse the date, include it
                                 return $true
                             }
@@ -139,12 +136,10 @@
                 if ($AsPlainText) {
                     Write-Warning "Returning password as plain text - ensure secure handling"
                     return [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($password))
-                }
-                else {
+                } else {
                     return $password
                 }
-            }
-            else {
+            } else {
                 # Get secret by exact name
                 Write-Verbose "Retrieving secret by name: $SecretName"
 
@@ -161,8 +156,7 @@
                         if ($expirationDate -lt (Get-Date)) {
                             throw "Secret '$SecretName' has expired on $($expirationDate.ToString('yyyy-MM-dd HH:mm:ss')). Use -IncludeExpired to retrieve expired secrets."
                         }
-                    }
-                    catch [System.FormatException] {
+                    } catch [System.FormatException] {
                         Write-Verbose "Could not parse expiration date for secret: $SecretName"
                     }
                 }
@@ -172,13 +166,11 @@
                 if ($AsPlainText) {
                     Write-Warning "Returning password as plain text - ensure secure handling"
                     return [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($password))
-                }
-                else {
+                } else {
                     return $password
                 }
             }
-        }
-        catch {
+        } catch {
             Write-Error "Failed to retrieve password from vault: $($_.Exception.Message)" -ErrorAction Stop
         }
     }

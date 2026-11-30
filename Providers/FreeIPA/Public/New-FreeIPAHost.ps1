@@ -101,8 +101,7 @@ function New-FreeIPAHost {
             if ($existing.ContainsKey($fqdn)) {
                 $plan.Method = 'host_mod'
                 $plan.IgnoreError = @('EmptyModlist')
-            }
-            else {
+            } else {
                 # Force, so the realm's DNS is not consulted for a name it does not know. With
                 # an address, FreeIPA writes the A record into the seed's zone and the PTR
                 # into the seed's reverse zone; the realm's own zone is never touched.
@@ -110,8 +109,7 @@ function New-FreeIPAHost {
                 if ($row.IPAddress -and (& $zoneIsReady)) { $options['ip_address'] = $row.IPAddress }
             }
             $plans.Add($plan)
-        }
-        catch {
+        } catch {
             $message = "Failed to create host '$fqdn': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
@@ -134,8 +132,11 @@ function New-FreeIPAHost {
     foreach ($plan in @($plans | Where-Object { -not $failed.ContainsKey($_.Fqdn) })) {
         $row = $plan.Row
         $fqdn = $plan.Fqdn
-        if ($plan.Method -eq 'host_mod') { $result.UpdatedHosts++; Write-Verbose "Updated host $fqdn" }
-        else { $result.CreatedHosts++; Write-Verbose "Created host $fqdn" }
+        if ($plan.Method -eq 'host_mod') {
+            $result.UpdatedHosts++; Write-Verbose "Updated host $fqdn"
+        } else {
+            $result.CreatedHosts++; Write-Verbose "Created host $fqdn"
+        }
         $created[$row.Name] = $fqdn
         if (-not $SkipHostgroups) {
             foreach ($groupKey in (& $split $row.Hostgroups)) {
@@ -169,8 +170,7 @@ function New-FreeIPAHost {
                     $result.Errors += $message
                     Write-Error $message
                 }
-            }
-            catch {
+            } catch {
                 $message = "Failed to add members to host group '$groupName': $($_.Exception.Message)"
                 $result.Errors += $message
                 Write-Error $message
@@ -195,8 +195,7 @@ function New-FreeIPAHost {
                 $result.Errors += $message
                 Write-Error $message
             }
-        }
-        catch {
+        } catch {
             $message = "Failed to set the manager of '$fqdn': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
