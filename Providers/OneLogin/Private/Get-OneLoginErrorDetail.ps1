@@ -74,13 +74,22 @@ function Get-OneLoginErrorDetail {
                     $message = [string]$parsed.status.message
                     if (-not $status -and $parsed.status.code) { $status = [int]$parsed.status.code }
                 } else {
-                    if ($parsed.PSObject.Properties['name']) { $code = [string]$parsed.name }
-                    elseif ($parsed.PSObject.Properties['error']) { $code = [string]$parsed.error }
-                    if ($parsed.PSObject.Properties['message']) { $message = [string]$parsed.message }
-                    elseif ($parsed.PSObject.Properties['description']) { $message = [string]$parsed.description }
+                    if ($parsed.PSObject.Properties['name']) {
+                        $code = [string]$parsed.name
+                    } elseif ($parsed.PSObject.Properties['error']) {
+                        $code = [string]$parsed.error
+                    }
+                    if ($parsed.PSObject.Properties['message']) {
+                        $message = [string]$parsed.message
+                    } elseif ($parsed.PSObject.Properties['description']) {
+                        $message = [string]$parsed.description
+                    }
                     if (-not $status) {
-                        if ($parsed.PSObject.Properties['statusCode']) { $status = [int]$parsed.statusCode }
-                        elseif ($parsed.PSObject.Properties['status'] -and $parsed.status -is [ValueType]) { $status = [int]$parsed.status }
+                        if ($parsed.PSObject.Properties['statusCode']) {
+                            $status = [int]$parsed.statusCode
+                        } elseif ($parsed.PSObject.Properties['status'] -and $parsed.status -is [ValueType]) {
+                            $status = [int]$parsed.status
+                        }
                     }
                 }
             } catch {

@@ -138,8 +138,11 @@ function New-PingOneApplication {
             $scopeObjects = @(Invoke-PingOneRequest -Method GET -Path "resources/$($resource.id)/scopes" -Paginate -Connection $connection)
             $wanted = foreach ($scopeName in $scopesByResource[$resourceKey]) {
                 $match = @($scopeObjects | Where-Object { $_.name -eq $scopeName })
-                if ($match) { @{ id = $match[0].id } }
-                else { $errors.Add("Scope '$scopeName' on $resourceName does not exist for application $name") }
+                if ($match) {
+                    @{ id = $match[0].id }
+                } else {
+                    $errors.Add("Scope '$scopeName' on $resourceName does not exist for application $name")
+                }
             }
             if (@($wanted).Count -eq 0) { continue }
 

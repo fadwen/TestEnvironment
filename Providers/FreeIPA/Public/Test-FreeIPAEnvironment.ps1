@@ -54,9 +54,13 @@ function Test-FreeIPAEnvironment {
     # FreeIPA returns every attribute as a list, even a single-valued one.
     $first = {
         param($value)
-        if ($value -is [array]) { if ($value.Count -gt 0) { [string]$value[0] } else { '' } }
-        elseif ($null -eq $value) { '' }
-        else { [string]$value }
+        if ($value -is [array]) {
+            if ($value.Count -gt 0) { [string]$value[0] } else { '' }
+        } elseif ($null -eq $value) {
+            ''
+        } else {
+            [string]$value
+        }
     }
     $nameOf = { param($key) Resolve-FreeIPASeedName -Key $key -Marker $marker -Connection $connection }
     $hostOf = { param($key) Resolve-FreeIPASeedName -Key $key -Kind Host -Marker $marker -Connection $connection }

@@ -98,9 +98,13 @@
         # have consented for it already.
         $openId = @('openid', 'profile', 'offline_access', 'email')
         $requested = foreach ($item in $Scope) {
-            if ($openId -contains $item) { $item }
-            elseif ($item -eq '.default' -or $item -like 'https://*') { if ($item -eq '.default') { "$GraphBaseUri/.default" } else { $item } }
-            else { "$GraphBaseUri/$item" }
+            if ($openId -contains $item) {
+                $item
+            } elseif ($item -eq '.default' -or $item -like 'https://*') {
+                if ($item -eq '.default') { "$GraphBaseUri/.default" } else { $item }
+            } else {
+                "$GraphBaseUri/$item"
+            }
         }
         if ($requested -notcontains 'offline_access') { $requested = @($requested) + 'offline_access' }
         $scope = ($requested -join ' ')

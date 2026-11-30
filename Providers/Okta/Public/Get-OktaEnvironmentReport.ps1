@@ -102,8 +102,11 @@
         }
 
         $schema = $null
-        try { $schema = Invoke-OktaRequest -Method GET -Path $schemaPath }
-        catch { Write-Verbose "Could not read schema for '$($type.name)': $($_.Exception.Message)" }
+        try {
+            $schema = Invoke-OktaRequest -Method GET -Path $schemaPath
+        } catch {
+            Write-Verbose "Could not read schema for '$($type.name)': $($_.Exception.Message)"
+        }
 
         if ($schema -and $schema.definitions.custom.properties) {
             $schema.definitions.custom.properties.PSObject.Properties |

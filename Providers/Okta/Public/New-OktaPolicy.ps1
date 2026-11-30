@@ -65,8 +65,7 @@
 
         $groupIds = @(
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                if ($groupIdByKey.ContainsKey($key)) { $groupIdByKey[$key] }
-                else {
+                if ($groupIdByKey.ContainsKey($key)) { $groupIdByKey[$key] } else {
                     $message = "Policy '$name' scopes to group '$key', which does not exist. Skipped."
                     $result.Errors += $message
                     Write-Warning $message

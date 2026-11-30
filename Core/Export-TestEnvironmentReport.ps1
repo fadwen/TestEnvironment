@@ -78,10 +78,15 @@ function Export-TestEnvironmentReport {
         $flat = [ordered]@{}
         foreach ($property in $row.PSObject.Properties) {
             $value = $property.Value
-            if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) { $flat[$property.Name] = $value }
-            elseif ($value -is [System.Collections.IDictionary] -or $value -is [PSCustomObject]) { $flat[$property.Name] = ($value | ConvertTo-Json -Compress -Depth 5) }
-            elseif ($value -is [System.Collections.IEnumerable]) { $flat[$property.Name] = (@($value | ForEach-Object { [string]$_ }) -join '; ') }
-            else { $flat[$property.Name] = [string]$value }
+            if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) {
+                $flat[$property.Name] = $value
+            } elseif ($value -is [System.Collections.IDictionary] -or $value -is [PSCustomObject]) {
+                $flat[$property.Name] = ($value | ConvertTo-Json -Compress -Depth 5)
+            } elseif ($value -is [System.Collections.IEnumerable]) {
+                $flat[$property.Name] = (@($value | ForEach-Object { [string]$_ }) -join '; ')
+            } else {
+                $flat[$property.Name] = [string]$value
+            }
         }
         [PSCustomObject]$flat
     }
@@ -101,8 +106,11 @@ function Export-TestEnvironmentReport {
             foreach ($section in $sections) {
                 $file = Join-Path -Path $OutputPath -ChildPath ('{0}{1}.csv' -f $FilePrefix, $section)
                 $rows = @($Report.$section | ForEach-Object { & $flatten $_ })
-                if ($rows.Count -gt 0) { $rows | Export-Csv -LiteralPath $file -NoTypeInformation -Encoding UTF8 }
-                else { & $writeUtf8 $file '' }
+                if ($rows.Count -gt 0) {
+                    $rows | Export-Csv -LiteralPath $file -NoTypeInformation -Encoding UTF8
+                } else {
+                    & $writeUtf8 $file ''
+                }
             }
         }
         'HTML' {
