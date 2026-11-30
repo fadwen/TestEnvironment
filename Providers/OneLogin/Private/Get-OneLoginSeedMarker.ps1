@@ -48,8 +48,11 @@ function Get-OneLoginSeedMarker {
     )
 
     if (-not $Prefix) {
-        if ($script:OneLoginConnection) { $Prefix = $script:OneLoginConnection.Prefix }
-        else { $Prefix = $script:TestEnvironmentDefaultPrefix }
+        if ($script:OneLoginConnection) {
+            $Prefix = $script:OneLoginConnection.Prefix
+        } else {
+            $Prefix = $script:TestEnvironmentDefaultPrefix
+        }
     }
 
     # Core validates the separator form. The connection stores the prefix exactly as it was

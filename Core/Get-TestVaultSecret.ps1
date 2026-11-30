@@ -123,8 +123,11 @@
         # Windows returns hex-encoded plaintext instead of anything encrypted and would quietly
         # produce the wrong string here.
         $pointer = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
-        try { return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
-        finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
+        try {
+            return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+        } finally {
+            [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+        }
     }
 
     return [string]$secret

@@ -85,8 +85,9 @@ function Set-FreeIPAPassword {
     }
 
     $detail = ''
-    if ($response.Headers.ContainsKey('X-IPA-Pwchange-Policy-Error')) { $detail = ': ' + [string]$response.Headers['X-IPA-Pwchange-Policy-Error'] }
-    elseif (-not [string]::IsNullOrWhiteSpace($response.Body)) {
+    if ($response.Headers.ContainsKey('X-IPA-Pwchange-Policy-Error')) {
+        $detail = ': ' + [string]$response.Headers['X-IPA-Pwchange-Policy-Error']
+    } elseif (-not [string]::IsNullOrWhiteSpace($response.Body)) {
         $firstLine = @(($response.Body -split "`r?`n") | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1)
         $detail = ': ' + ($firstLine -join '')
     }

@@ -109,14 +109,20 @@ function New-OneLoginUser {
         $groupId = $null
         if ($row.Group) {
             $group = $groupByName[$groupNameByKey[$row.Group]]
-            if ($group) { $groupId = [string]$group.id }
-            else { $errors.Add("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; run New-OneLoginGroup first") }
+            if ($group) {
+                $groupId = [string]$group.id
+            } else {
+                $errors.Add("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; run New-OneLoginGroup first")
+            }
         }
 
         $managerId = $null
         if ($row.Manager) {
-            if ($idByKey.ContainsKey($row.Manager)) { $managerId = $idByKey[$row.Manager] }
-            else { $deferredManager.Add([PSCustomObject]@{ Key = $row.Key; Login = $login; Manager = $row.Manager }) }
+            if ($idByKey.ContainsKey($row.Manager)) {
+                $managerId = $idByKey[$row.Manager]
+            } else {
+                $deferredManager.Add([PSCustomObject]@{ Key = $row.Key; Login = $login; Manager = $row.Manager })
+            }
         }
 
         $existing = $seededByLogin[$login]

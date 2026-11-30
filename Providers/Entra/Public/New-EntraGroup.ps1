@@ -143,8 +143,11 @@
 
         $newCount = 0
         foreach ($result in $createResults) {
-            if ($result.Success -and $result.Body.id) { $idByKey[$result.Reference] = $result.Body.id; $newCount++ }
-            else { Write-Warning "Could not create group '$($result.Reference)': $($result.Error)" }
+            if ($result.Success -and $result.Body.id) {
+                $idByKey[$result.Reference] = $result.Body.id; $newCount++
+            } else {
+                Write-Warning "Could not create group '$($result.Reference)': $($result.Error)"
+            }
         }
         Write-Verbose "Created $newCount of $($createRequests.Count) new group(s)"
     }

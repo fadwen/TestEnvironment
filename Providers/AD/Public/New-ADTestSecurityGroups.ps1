@@ -109,7 +109,9 @@
                             'created first.')
                         $script:GroupsSkipped++
                         continue
-                    }                    # Map group scope
+                    }
+
+                    # Map group scope
                     $groupScope = switch ($group.GroupScope) {
                         'DomainLocal' { 'DomainLocal' }
                         'Global' { 'Global' }

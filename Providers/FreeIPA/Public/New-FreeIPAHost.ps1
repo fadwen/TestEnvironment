@@ -132,8 +132,11 @@ function New-FreeIPAHost {
     foreach ($plan in @($plans | Where-Object { -not $failed.ContainsKey($_.Fqdn) })) {
         $row = $plan.Row
         $fqdn = $plan.Fqdn
-        if ($plan.Method -eq 'host_mod') { $result.UpdatedHosts++; Write-Verbose "Updated host $fqdn" }
-        else { $result.CreatedHosts++; Write-Verbose "Created host $fqdn" }
+        if ($plan.Method -eq 'host_mod') {
+            $result.UpdatedHosts++; Write-Verbose "Updated host $fqdn"
+        } else {
+            $result.CreatedHosts++; Write-Verbose "Created host $fqdn"
+        }
         $created[$row.Name] = $fqdn
         if (-not $SkipHostgroups) {
             foreach ($groupKey in (& $split $row.Hostgroups)) {

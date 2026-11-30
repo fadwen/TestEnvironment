@@ -106,11 +106,17 @@ function Get-EntraBootstrapState {
         "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $($record.clientId) -CertificateThumbprint $($record.certificateThumbprint)"
     } else { $null }
 
-    $scenario = if (-not $tenantChecked) { 'Unknown' }
-    elseif ($recordMatches) { 'ReadyToConnect' }
-    elseif ($applications.Count -gt 0) { 'AppWithoutCredential' }
-    elseif ($record) { 'StaleRecord' }
-    else { 'NothingYet' }
+    $scenario = if (-not $tenantChecked) {
+        'Unknown'
+    } elseif ($recordMatches) {
+        'ReadyToConnect'
+    } elseif ($applications.Count -gt 0) {
+        'AppWithoutCredential'
+    } elseif ($record) {
+        'StaleRecord'
+    } else {
+        'NothingYet'
+    }
 
     $commands = switch ($scenario) {
         'ReadyToConnect' {
@@ -129,8 +135,11 @@ function Get-EntraBootstrapState {
             @('New-TestServiceApp', 'New-TestServiceApp -UseSecretStore')
         }
         'Unknown' {
-            if ($connectCommand) { @($connectCommand, 'New-TestServiceApp -Force') }
-            else { @('New-TestServiceApp', 'New-TestServiceApp -Force') }
+            if ($connectCommand) {
+                @($connectCommand, 'New-TestServiceApp -Force')
+            } else {
+                @('New-TestServiceApp', 'New-TestServiceApp -Force')
+            }
         }
     }
 

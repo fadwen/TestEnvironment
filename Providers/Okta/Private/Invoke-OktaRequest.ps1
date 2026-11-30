@@ -177,7 +177,9 @@
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds
             }
-        }            $content = $response.Content
+        }
+
+        $content = $response.Content
 
         $page = $null
         if (-not [string]::IsNullOrWhiteSpace($content)) {

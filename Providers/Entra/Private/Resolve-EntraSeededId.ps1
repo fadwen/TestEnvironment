@@ -104,8 +104,11 @@
                 Write-Warning ("Found $($found.Count) groups called '$displayName'. Using the first; the " +
                     "duplicates were not created by this module or were created by an interrupted run.")
             }
-            if ($found.Count -ge 1) { $id = $found[0].id }
-            else { Write-Verbose "No seeded group named '$displayName'" }
+            if ($found.Count -ge 1) {
+                $id = $found[0].id
+            } else {
+                Write-Verbose "No seeded group named '$displayName'"
+            }
         }
     }
 

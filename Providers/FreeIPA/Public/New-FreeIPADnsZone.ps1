@@ -119,8 +119,7 @@ function New-FreeIPADnsZone {
                     Write-Error $message
                     continue
                 }
-                if ($answer.Command.Updates) { $result.RecordsUpdated++ }
-                else {
+                if ($answer.Command.Updates) { $result.RecordsUpdated++ } else {
                     $result.RecordsCreated++
                     Write-Verbose "Created DNS record $($record.Row.Name) $($record.Row.Type) in $($record.Zone)"
                 }

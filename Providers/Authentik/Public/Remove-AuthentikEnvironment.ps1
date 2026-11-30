@@ -163,8 +163,7 @@ function Remove-AuthentikEnvironment {
                     $null = Invoke-AuthentikRequest -Method DELETE -Path $Item.Path -Connection $Parameter.Connection
                 })) {
             $name = $answer.Input.Name
-            if ($answer.Success) { $results.$key.Removed += $name }
-            else {
+            if ($answer.Success) { $results.$key.Removed += $name } else {
                 $results.$key.Errors += "${name}: $($answer.Error)"
                 Write-Error "Failed to delete '$name': $($answer.Error)"
             }
@@ -420,8 +419,11 @@ function Remove-AuthentikEnvironment {
                         $record = $null
                         try { $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json } catch { $record = $null }
                         if ($record -and $record.PSObject.Properties['secretName'] -and $record.secretName) {
-                            try { Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false }
-                            catch { Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)" }
+                            try {
+                                Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false
+                            } catch {
+                                Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)"
+                            }
                         }
                         Remove-Item -LiteralPath $recordPath -Force
                         $results.ServiceAccount.Removed += $recordPath

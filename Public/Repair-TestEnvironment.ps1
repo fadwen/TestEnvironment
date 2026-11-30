@@ -59,8 +59,11 @@ function Repair-TestEnvironment {
         $unowned = New-Object System.Collections.Generic.List[string]
         foreach ($check in $failed) {
             $name = [string]$check.Name
-            if ($map.Step.ContainsKey($name)) { if (-not $steps.Contains($map.Step[$name])) { $steps.Add($map.Step[$name]) } }
-            else { $unowned.Add($name) }
+            if ($map.Step.ContainsKey($name)) {
+                if (-not $steps.Contains($map.Step[$name])) { $steps.Add($map.Step[$name]) }
+            } else {
+                $unowned.Add($name)
+            }
             if (@($check.Unexpected).Count -gt 0) {
                 Write-TestMessage -Message ("{0}: {1} object(s) the data does not describe are left alone; teardown removes them ({2})" -f $name, @($check.Unexpected).Count, (Format-TestEnvironmentSample -Item $check.Unexpected -Limit 3)) -Type Warning
             }
@@ -93,8 +96,7 @@ function Repair-TestEnvironment {
         $result.Repaired = [bool]$after.Passed
 
         $stillFailed = @($after.Checks | Where-Object { $_.Passed -eq $false })
-        if ($after.Passed) { Write-TestMessage -Message 'Repaired: every check passes.' -Type Success }
-        else {
+        if ($after.Passed) { Write-TestMessage -Message 'Repaired: every check passes.' -Type Success } else {
             Write-TestMessage -Message ("Not repaired: {0} check(s) still fail ({1})." -f $stillFailed.Count, (@($stillFailed | ForEach-Object { $_.Name }) -join ', ')) -Type Warning
         }
         return [PSCustomObject]$result

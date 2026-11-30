@@ -49,8 +49,11 @@ function Get-FreeIPAMemberFailure {
                 # Built into a variable first: inside a method call's argument list the commas
                 # of the format operator would be read as argument separators.
                 $line = $null
-                if ($items.Count -ge 2) { $line = '{0} {1}: {2}' -f $kind.Name, $items[0], $items[1] }
-                elseif ($items.Count -eq 1) { $line = '{0} {1}' -f $kind.Name, $items[0] }
+                if ($items.Count -ge 2) {
+                    $line = '{0} {1}: {2}' -f $kind.Name, $items[0], $items[1]
+                } elseif ($items.Count -eq 1) {
+                    $line = '{0} {1}' -f $kind.Name, $items[0]
+                }
                 if ($line) { $lines.Add($line) }
             }
         }
