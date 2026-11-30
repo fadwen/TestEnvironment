@@ -159,7 +159,7 @@ function Invoke-AuthentikRequest {
                 # the server answered, and asking again gets the same answer.
                 $redirectRefused = $_.FullyQualifiedErrorId -like 'TestWebRequestRedirectRefused*'
                 $retryable = ($statusCode -eq 429 -or $statusCode -ge 500) -or
-                    ($statusCode -eq 0 -and -not $redirectRefused -and $Method -in 'GET', 'DELETE')
+                ($statusCode -eq 0 -and -not $redirectRefused -and $Method -in 'GET', 'DELETE')
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # Built into a variable first. A concatenation written inline inside
                     # New-Object's argument list binds as one array argument, and the
@@ -167,7 +167,7 @@ function Invoke-AuthentikRequest {
                     # InnerException.
                     $statusText = if ($statusCode) { " with HTTP $statusCode" } else { '' }
                     $message = "Authentik $Method $Path failed${statusText}: " +
-                        (Get-AuthentikErrorDetail -ErrorRecord $_)
+                    (Get-AuthentikErrorDetail -ErrorRecord $_)
 
                     throw (New-Object System.Exception($message, $_.Exception))
                 }

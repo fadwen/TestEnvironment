@@ -539,9 +539,9 @@
         try {
             $serviceApps = @(Invoke-EntraRequest -Method GET -Path '/applications' -Connection $connection `
                     -Paginate -ConsistencyLevel -Query @{
-                        '$filter' = "startswith(displayName,'$($marker.Prefix)')"
-                        '$select' = 'id,appId,displayName,tags'
-                    }) | Where-Object { @($_.tags) -contains 'EntraEnvironmentServiceApp' }
+                    '$filter' = "startswith(displayName,'$($marker.Prefix)')"
+                    '$select' = 'id,appId,displayName,tags'
+                }) | Where-Object { @($_.tags) -contains 'EntraEnvironmentServiceApp' }
         } catch {
             Write-Warning "Could not look for the bootstrapped service app: $($_.Exception.Message)"
         }
@@ -602,9 +602,9 @@
                 # the same reason: #EXT# is minted by Entra, so a genuine partner guest would
                 # need an email address that literally begins with the seed prefix.
                 $isOurs =
-                    ($item.displayName -and $item.displayName.StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)) -or
-                    ($item.userPrincipalName -and $item.userPrincipalName -like "*$($marker.Prefix)*@$($marker.UpnSuffix)") -or
-                    ($item.userPrincipalName -and $item.userPrincipalName -like "*$($marker.Prefix)*#EXT#@*")
+                ($item.displayName -and $item.displayName.StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)) -or
+                ($item.userPrincipalName -and $item.userPrincipalName -like "*$($marker.Prefix)*@$($marker.UpnSuffix)") -or
+                ($item.userPrincipalName -and $item.userPrincipalName -like "*$($marker.Prefix)*#EXT#@*")
 
                 if (-not $isOurs) {
                     Write-Verbose "Leaving $type '$($item.displayName)' in the recycle bin; it is not ours."

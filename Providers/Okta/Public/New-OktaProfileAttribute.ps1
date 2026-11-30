@@ -47,11 +47,11 @@
     # Attributes naming a type go to that type alone. That is what makes them invisible to a
     # default-schema export, which is the point of having them.
     $shared = @($definitions | Where-Object {
-        -not $_.PSObject.Properties['UserType'] -or -not $_.UserType
-    })
+            -not $_.PSObject.Properties['UserType'] -or -not $_.UserType
+        })
     $namedTypes = @($definitions | Where-Object {
-        $_.PSObject.Properties['UserType'] -and $_.UserType
-    } | ForEach-Object { $_.UserType } | Sort-Object -Unique)
+            $_.PSObject.Properties['UserType'] -and $_.UserType
+        } | ForEach-Object { $_.UserType } | Sort-Object -Unique)
 
     # Every type defined by the module gets the shared set even if it has no attributes of its
     # own, so the list comes from the user type data rather than from what happens to be tagged.
@@ -67,8 +67,8 @@
         $forThisType = @($shared)
         if ($typeKey) {
             $forThisType += @($definitions | Where-Object {
-                $_.PSObject.Properties['UserType'] -and $_.UserType -eq $typeKey
-            })
+                    $_.PSObject.Properties['UserType'] -and $_.UserType -eq $typeKey
+                })
         }
         if ($forThisType.Count -gt 0) { $byUserType[$typeKey] = $forThisType }
     }
@@ -105,9 +105,9 @@
                 scope = if ($definition.Scope) { $definition.Scope } else { 'NONE' }
                 master = @{ type = if ($definition.Master) { $definition.Master } else { 'PROFILE_MASTER' } }
                 permissions = @(@{
-                    principal = 'SELF'
-                    action = if ($definition.SelfPermission) { $definition.SelfPermission } else { 'READ_ONLY' }
-                })
+                        principal = 'SELF'
+                        action = if ($definition.SelfPermission) { $definition.SelfPermission } else { 'READ_ONLY' }
+                    })
             }
 
             # Only send the constraints that were actually specified. Sending minLength on a

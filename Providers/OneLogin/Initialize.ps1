@@ -76,7 +76,7 @@ $script:OneLoginLockMinutes = 525600
 # The fields a user listing has to ask for. OneLogin's list leaves out custom_attributes, role_ids and
 # the manager unless they are named, and without custom_attributes no seeded user can be proved ours.
 $script:OneLoginUserFields = 'id,username,email,firstname,lastname,title,department,company,status,state,group_id,manager_user_id,role_ids,custom_attributes,' +
-    'samaccountname,userprincipalname,distinguished_name,member_of,external_id,phone,comment,preferred_locale_code,locked_until'
+'samaccountname,userprincipalname,distinguished_name,member_of,external_id,phone,comment,preferred_locale_code,locked_until'
 
 # The marker a seeded Smart Hook carries in its own code. A hook has no name and no description, so the
 # comment on its first line is the only place a tag can go; teardown decodes the function and looks for

@@ -51,9 +51,9 @@
     }
 
     $matched = @($tokens | Where-Object {
-        $_.id -ceq $NameOrId -or
-        ($_.name -and $_.name.Equals($NameOrId, [StringComparison]::OrdinalIgnoreCase))
-    })
+            $_.id -ceq $NameOrId -or
+            ($_.name -and $_.name.Equals($NameOrId, [StringComparison]::OrdinalIgnoreCase))
+        })
 
     if ($matched.Count -eq 0) {
         $available = ($tokens | ForEach-Object { "'$($_.name)' ($($_.id))" }) -join ', '

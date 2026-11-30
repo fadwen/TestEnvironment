@@ -101,7 +101,7 @@
                     Write-Verbose 'Removing global vault (AllUsers scope) as administrator'
                 } else {
                     $notAdmin = 'GlobalVault requested but not running as administrator - ' +
-                                'an AllUsers scope vault cannot be unregistered'
+                    'an AllUsers scope vault cannot be unregistered'
                     Write-Warning $notAdmin
                     $result.Warnings += $notAdmin
                 }
@@ -151,7 +151,7 @@
 
                         try {
                             $ownedSecrets = @(Get-SecretInfo -Vault $VaultName -ErrorAction Stop |
-                                Where-Object { $_.Metadata -and $_.Metadata['Source'] -eq 'ADTestEnvironment' })
+                                    Where-Object { $_.Metadata -and $_.Metadata['Source'] -eq 'ADTestEnvironment' })
                             Write-Verbose "Vault reports $($ownedSecrets.Count) secret(s) created by this module"
                         } catch {
                             Write-Verbose ("Cannot enumerate vault contents (the store may be locked): " +
@@ -167,7 +167,7 @@
                         }
 
                         if ($Force -or $PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", ("Remove vault " +
-                            "and $secretCountMsg"))) {
+                                    "and $secretCountMsg"))) {
                             # SecretsRemoved counts what was actually deleted, not what was
                             # found. The two differing is the whole reason this was wrong.
                             foreach ($secret in $ownedSecrets) {
@@ -211,7 +211,7 @@
 
                         if ($storeConfig) {
                             if ($Force -or $PSCmdlet.ShouldProcess("SecretStore Configuration", ("Reset to no " +
-                                "authentication"))) {
+                                        "authentication"))) {
                                 # Reset SecretStore using proper parameters
                                 try {
                                     # Try to reset with the known default password and set to no authentication

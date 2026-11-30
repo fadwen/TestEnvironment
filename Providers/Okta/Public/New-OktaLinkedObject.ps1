@@ -43,19 +43,19 @@
             if ($alreadyThere.Count -eq 0) {
                 $null = Invoke-OktaRequest -Method POST `
                     -Path '/api/v1/meta/schemas/user/linkedObjects' -Body @{
-                        primary = @{
-                            name = $row.PrimaryName
-                            title = $row.PrimaryTitle
-                            description = $row.PrimaryDescription
-                            type = 'USER'
-                        }
-                        associated = @{
-                            name = $row.AssociatedName
-                            title = $row.AssociatedTitle
-                            description = $row.AssociatedDescription
-                            type = 'USER'
-                        }
+                    primary = @{
+                        name = $row.PrimaryName
+                        title = $row.PrimaryTitle
+                        description = $row.PrimaryDescription
+                        type = 'USER'
                     }
+                    associated = @{
+                        name = $row.AssociatedName
+                        title = $row.AssociatedTitle
+                        description = $row.AssociatedDescription
+                        type = 'USER'
+                    }
+                }
                 Write-Verbose "Created linked object definition $($row.PrimaryName)"
             } else {
                 Write-Verbose "Reusing linked object definition $($row.PrimaryName)"
@@ -96,10 +96,10 @@
             }
 
             $definitions.Add([PSCustomObject]@{
-                Primary = $row.PrimaryName
-                Associated = $row.AssociatedName
-                Links = $linked
-            })
+                    Primary = $row.PrimaryName
+                    Associated = $row.AssociatedName
+                    Links = $linked
+                })
         } catch {
             $message = "Failed to create linked object '$($row.PrimaryName)': $($_.Exception.Message)"
             $result.Errors += $message

@@ -226,139 +226,139 @@
 
             # Step 1: Remove Test Users
             if ('Users' -notin $Keep) {
-            Write-TestMessage -Message "Removing test users..." -Type Info
-            try {
-                # Remove all users from TestData OU structure (excluding built-in accounts)
-                $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $testUsers = @(Get-ADUser -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
-                    Select-ADTestOwnedObject -Kind user)
+                Write-TestMessage -Message "Removing test users..." -Type Info
+                try {
+                    # Remove all users from TestData OU structure (excluding built-in accounts)
+                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                    $testUsers = @(Get-ADUser -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
+                            Select-ADTestOwnedObject -Kind user)
 
-                foreach ($user in $testUsers) {
-                    if ($PSCmdlet.ShouldProcess($user.Name, "Remove AD User")) {
-                        try {
-                            Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false
-                            Write-Verbose "Removed user: $($user.Name)"
-                            $script:UsersRemoved++
-                        } catch {
-                            Write-Warning "Failed to remove user $($user.Name): $($_.Exception.Message)"
-                            $script:Errors += "User removal error: $($user.Name)"
+                    foreach ($user in $testUsers) {
+                        if ($PSCmdlet.ShouldProcess($user.Name, "Remove AD User")) {
+                            try {
+                                Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false
+                                Write-Verbose "Removed user: $($user.Name)"
+                                $script:UsersRemoved++
+                            } catch {
+                                Write-Warning "Failed to remove user $($user.Name): $($_.Exception.Message)"
+                                $script:Errors += "User removal error: $($user.Name)"
+                            }
                         }
                     }
+                } catch {
+                    if ($_.Exception.Message -like "*Directory object not found*") {
+                        Write-Verbose "No test users found (TestData OU may not exist)"
+                    } else {
+                        Write-Warning "Error searching for test users: $($_.Exception.Message)"
+                    }
+                    $script:Errors += "User search error: $($_.Exception.Message)"
                 }
-            } catch {
-                if ($_.Exception.Message -like "*Directory object not found*") {
-                    Write-Verbose "No test users found (TestData OU may not exist)"
-                } else {
-                    Write-Warning "Error searching for test users: $($_.Exception.Message)"
-                }
-                $script:Errors += "User search error: $($_.Exception.Message)"
-            }
             }
 
             # Step 2: Remove Test Devices
             if ('Devices' -notin $Keep) {
-            Write-TestMessage -Message "Removing test devices..." -Type Info
-            try {
-                # Remove all devices from TestData OU structure
-                $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $testDevices = @(Get-ADComputer -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
-                    Select-ADTestOwnedObject -Kind computer)
+                Write-TestMessage -Message "Removing test devices..." -Type Info
+                try {
+                    # Remove all devices from TestData OU structure
+                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                    $testDevices = @(Get-ADComputer -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
+                            Select-ADTestOwnedObject -Kind computer)
 
-                foreach ($device in $testDevices) {
-                    if ($PSCmdlet.ShouldProcess($device.Name, "Remove AD Computer")) {
-                        try {
-                            Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false
-                            Write-Verbose "Removed device: $($device.Name)"
-                            $script:DevicesRemoved++
-                        } catch {
-                            Write-Warning "Failed to remove device $($device.Name): $($_.Exception.Message)"
-                            $script:Errors += "Device removal error: $($device.Name)"
+                    foreach ($device in $testDevices) {
+                        if ($PSCmdlet.ShouldProcess($device.Name, "Remove AD Computer")) {
+                            try {
+                                Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false
+                                Write-Verbose "Removed device: $($device.Name)"
+                                $script:DevicesRemoved++
+                            } catch {
+                                Write-Warning "Failed to remove device $($device.Name): $($_.Exception.Message)"
+                                $script:Errors += "Device removal error: $($device.Name)"
+                            }
                         }
                     }
+                } catch {
+                    if ($_.Exception.Message -like "*Directory object not found*") {
+                        Write-Verbose "No test devices found (TestData OU may not exist)"
+                    } else {
+                        Write-Warning "Error searching for test devices: $($_.Exception.Message)"
+                    }
+                    $script:Errors += "Device search error: $($_.Exception.Message)"
                 }
-            } catch {
-                if ($_.Exception.Message -like "*Directory object not found*") {
-                    Write-Verbose "No test devices found (TestData OU may not exist)"
-                } else {
-                    Write-Warning "Error searching for test devices: $($_.Exception.Message)"
-                }
-                $script:Errors += "Device search error: $($_.Exception.Message)"
-            }
             }
 
             # Step 3: Remove Test Service Accounts
             if ('ServiceAccounts' -notin $Keep) {
-            Write-TestMessage -Message "Removing test service accounts..." -Type Info
-            try {
-                # Remove all service accounts from ServiceAccounts OU
-                $svcQuery = @{
-                    Filter = '*'
-                    SearchBase = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                    ErrorAction = 'SilentlyContinue'
-                    Properties = 'adminDescription'
-                }
-                $testServiceAccounts = @(Get-ADUser @svcQuery | Select-ADTestOwnedObject -Kind 'service account')
+                Write-TestMessage -Message "Removing test service accounts..." -Type Info
+                try {
+                    # Remove all service accounts from ServiceAccounts OU
+                    $svcQuery = @{
+                        Filter = '*'
+                        SearchBase = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                        ErrorAction = 'SilentlyContinue'
+                        Properties = 'adminDescription'
+                    }
+                    $testServiceAccounts = @(Get-ADUser @svcQuery | Select-ADTestOwnedObject -Kind 'service account')
 
-                foreach ($serviceAccount in $testServiceAccounts) {
-                    if ($PSCmdlet.ShouldProcess($serviceAccount.Name, "Remove AD Service Account")) {
-                        try {
-                            Remove-ADUser -Identity $serviceAccount.DistinguishedName -Confirm:$false
-                            Write-Verbose "Removed service account: $($serviceAccount.Name)"
-                            $script:UsersRemoved++
-                        } catch {
-                            Write-Warning ("Failed to remove service account $($serviceAccount.Name): " +
-                                "$($_.Exception.Message)")
-                            $script:Errors += "Service account removal error: $($serviceAccount.Name)"
+                    foreach ($serviceAccount in $testServiceAccounts) {
+                        if ($PSCmdlet.ShouldProcess($serviceAccount.Name, "Remove AD Service Account")) {
+                            try {
+                                Remove-ADUser -Identity $serviceAccount.DistinguishedName -Confirm:$false
+                                Write-Verbose "Removed service account: $($serviceAccount.Name)"
+                                $script:UsersRemoved++
+                            } catch {
+                                Write-Warning ("Failed to remove service account $($serviceAccount.Name): " +
+                                    "$($_.Exception.Message)")
+                                $script:Errors += "Service account removal error: $($serviceAccount.Name)"
+                            }
                         }
                     }
+                } catch {
+                    if ($_.Exception.Message -like "*Directory object not found*") {
+                        Write-Verbose "No test service accounts found (ServiceAccounts OU may not exist)"
+                    } else {
+                        Write-Warning "Error searching for test service accounts: $($_.Exception.Message)"
+                    }
+                    $script:Errors += "Service account search error: $($_.Exception.Message)"
                 }
-            } catch {
-                if ($_.Exception.Message -like "*Directory object not found*") {
-                    Write-Verbose "No test service accounts found (ServiceAccounts OU may not exist)"
-                } else {
-                    Write-Warning "Error searching for test service accounts: $($_.Exception.Message)"
-                }
-                $script:Errors += "Service account search error: $($_.Exception.Message)"
-            }
             }
 
             # Step 4: Remove Test Security Groups
             if ('Groups' -notin $Keep) {
-            Write-TestMessage -Message "Removing test security groups..." -Type Info
-            try {
-                # Searched across the whole of OU=TestData, not just OU=Groups.
-                #
-                # The users sweep above already works this way; groups did not, so any group
-                # living outside OU=Groups survived a teardown that was not given -RemoveOUs.
-                # The edge case groups are the concrete case - they sit under OU=EdgeCases -
-                # but it applies to anything placed elsewhere in the tree later.
-                $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $testGroups = @(Get-ADGroup -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
-                    Select-ADTestOwnedObject -Kind group)
+                Write-TestMessage -Message "Removing test security groups..." -Type Info
+                try {
+                    # Searched across the whole of OU=TestData, not just OU=Groups.
+                    #
+                    # The users sweep above already works this way; groups did not, so any group
+                    # living outside OU=Groups survived a teardown that was not given -RemoveOUs.
+                    # The edge case groups are the concrete case - they sit under OU=EdgeCases -
+                    # but it applies to anything placed elsewhere in the tree later.
+                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                    $testGroups = @(Get-ADGroup -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
+                            Select-ADTestOwnedObject -Kind group)
 
-                foreach ($group in $testGroups) {
-                    if ($PSCmdlet.ShouldProcess($group.Name, "Remove AD Group")) {
-                        try {
-                            Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false
-                            Write-Verbose "Removed group: $($group.Name)"
-                            $script:GroupsRemoved++
-                        } catch {
-                            Write-Warning "Failed to remove group $($group.Name): $($_.Exception.Message)"
-                            $script:Errors += "Group removal error: $($group.Name)"
+                    foreach ($group in $testGroups) {
+                        if ($PSCmdlet.ShouldProcess($group.Name, "Remove AD Group")) {
+                            try {
+                                Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false
+                                Write-Verbose "Removed group: $($group.Name)"
+                                $script:GroupsRemoved++
+                            } catch {
+                                Write-Warning "Failed to remove group $($group.Name): $($_.Exception.Message)"
+                                $script:Errors += "Group removal error: $($group.Name)"
+                            }
                         }
                     }
+                } catch {
+                    if ($_.Exception.Message -like "*Directory object not found*") {
+                        Write-Verbose "No test groups found (Groups OU may not exist)"
+                    } else {
+                        Write-Warning "Error searching for test groups: $($_.Exception.Message)"
+                    }
+                    $script:Errors += "Group search error: $($_.Exception.Message)"
                 }
-            } catch {
-                if ($_.Exception.Message -like "*Directory object not found*") {
-                    Write-Verbose "No test groups found (Groups OU may not exist)"
-                } else {
-                    Write-Warning "Error searching for test groups: $($_.Exception.Message)"
-                }
-                $script:Errors += "Group search error: $($_.Exception.Message)"
-            }
 
-            # Step 4b: Remove edge case password settings objects
-            #
+                # Step 4b: Remove edge case password settings objects
+                #
             }
 
             # A password settings object lives in CN=Password Settings Container,CN=System,
@@ -372,38 +372,38 @@
             # ZZ-TEST-seed in adminDescription, so that is what is asked for; one that does
             # not is reported and left standing, the same as any other untagged object.
             if ('PasswordPolicies' -notin $Keep) {
-            Write-TestMessage -Message "Removing password settings objects..." -Type Info
-            try {
-                $seedTag = (Get-ADTestSeedMarker).Tag
-                $testPolicies = @(Get-ADFineGrainedPasswordPolicy -Filter '*' `
-                        -Properties adminDescription -ErrorAction SilentlyContinue |
-                    Where-Object { $_.adminDescription -eq $seedTag })
+                Write-TestMessage -Message "Removing password settings objects..." -Type Info
+                try {
+                    $seedTag = (Get-ADTestSeedMarker).Tag
+                    $testPolicies = @(Get-ADFineGrainedPasswordPolicy -Filter '*' `
+                            -Properties adminDescription -ErrorAction SilentlyContinue |
+                            Where-Object { $_.adminDescription -eq $seedTag })
 
-                $untagged = @(Get-ADFineGrainedPasswordPolicy -Filter '*' `
-                        -Properties adminDescription -ErrorAction SilentlyContinue |
-                    Where-Object { $_.Name -like 'EdgeCase*' -and $_.adminDescription -ne $seedTag })
-                foreach ($stray in $untagged) {
-                    Write-Warning ("The password settings object '$($stray.Name)' looks like one of " +
-                        "this module's but does not carry $seedTag in adminDescription, so it cannot " +
-                        'be proved to be ours. Leaving it alone.')
-                }
+                    $untagged = @(Get-ADFineGrainedPasswordPolicy -Filter '*' `
+                            -Properties adminDescription -ErrorAction SilentlyContinue |
+                            Where-Object { $_.Name -like 'EdgeCase*' -and $_.adminDescription -ne $seedTag })
+                    foreach ($stray in $untagged) {
+                        Write-Warning ("The password settings object '$($stray.Name)' looks like one of " +
+                            "this module's but does not carry $seedTag in adminDescription, so it cannot " +
+                            'be proved to be ours. Leaving it alone.')
+                    }
 
-                foreach ($policy in $testPolicies) {
-                    if ($PSCmdlet.ShouldProcess($policy.Name, "Remove AD Fine-Grained Password Policy")) {
-                        try {
-                            Remove-ADFineGrainedPasswordPolicy -Identity $policy.DistinguishedName -Confirm:$false
-                            Write-Verbose "Removed password settings object: $($policy.Name)"
-                            $script:PoliciesRemoved++
-                        } catch {
-                            Write-Warning ("Failed to remove password policy $($policy.Name): " +
-                                "$($_.Exception.Message)")
-                            $script:Errors += "Password policy removal error: $($policy.Name)"
+                    foreach ($policy in $testPolicies) {
+                        if ($PSCmdlet.ShouldProcess($policy.Name, "Remove AD Fine-Grained Password Policy")) {
+                            try {
+                                Remove-ADFineGrainedPasswordPolicy -Identity $policy.DistinguishedName -Confirm:$false
+                                Write-Verbose "Removed password settings object: $($policy.Name)"
+                                $script:PoliciesRemoved++
+                            } catch {
+                                Write-Warning ("Failed to remove password policy $($policy.Name): " +
+                                    "$($_.Exception.Message)")
+                                $script:Errors += "Password policy removal error: $($policy.Name)"
+                            }
                         }
                     }
+                } catch {
+                    Write-Verbose "No password settings objects found: $($_.Exception.Message)"
                 }
-            } catch {
-                Write-Verbose "No password settings objects found: $($_.Exception.Message)"
-            }
             }
 
             # The companion deny-logon policy lives in CN=Policies,CN=System, so like the
@@ -415,42 +415,42 @@
             # not recoverable, and a real policy that happened to share the name must not
             # be removed by a test teardown.
             if ('GroupPolicies' -notin $Keep) {
-            Write-TestMessage -Message "Removing test Group Policy objects..." -Type Info
-            try {
-                Import-Module GroupPolicy -ErrorAction Stop -Verbose:$false
+                Write-TestMessage -Message "Removing test Group Policy objects..." -Type Info
+                try {
+                    Import-Module GroupPolicy -ErrorAction Stop -Verbose:$false
 
-                $policy = Get-ADTestPolicySetting -DomainDN $domain.DomainDN
-                $testGpo = Get-GPO -Name $policy.Name -ErrorAction SilentlyContinue
+                    $policy = Get-ADTestPolicySetting -DomainDN $domain.DomainDN
+                    $testGpo = Get-GPO -Name $policy.Name -ErrorAction SilentlyContinue
 
-                if (-not $testGpo) {
-                    Write-Verbose "No test Group Policy found (already clean)"
-                } elseif ([string]$testGpo.Description -notlike "*$($policy.Marker)*") {
-                    $skipMsg = "A GPO named '$($policy.Name)' exists but does not carry " +
-                               'this module marker, so it was left alone'
-                    Write-Warning $skipMsg
-                    $script:Errors += $skipMsg
-                } elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Remove Group Policy object')) {
-                    # Unlink first where the target still exists. Remove-GPO drops the links
-                    # too, but doing it explicitly keeps the intent readable and survives a
-                    # partially removed OU tree.
-                    $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction SilentlyContinue
-                    if ($inheritance -and @($inheritance.GpoLinks |
-                            Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0) {
-                        Remove-GPLink -Guid $testGpo.Id -Target $policy.LinkTarget -ErrorAction SilentlyContinue |
-                            Out-Null
-                        Write-Verbose "Unlinked from $($policy.LinkTarget)"
+                    if (-not $testGpo) {
+                        Write-Verbose "No test Group Policy found (already clean)"
+                    } elseif ([string]$testGpo.Description -notlike "*$($policy.Marker)*") {
+                        $skipMsg = "A GPO named '$($policy.Name)' exists but does not carry " +
+                        'this module marker, so it was left alone'
+                        Write-Warning $skipMsg
+                        $script:Errors += $skipMsg
+                    } elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Remove Group Policy object')) {
+                        # Unlink first where the target still exists. Remove-GPO drops the links
+                        # too, but doing it explicitly keeps the intent readable and survives a
+                        # partially removed OU tree.
+                        $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction SilentlyContinue
+                        if ($inheritance -and @($inheritance.GpoLinks |
+                                    Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0) {
+                            Remove-GPLink -Guid $testGpo.Id -Target $policy.LinkTarget -ErrorAction SilentlyContinue |
+                                Out-Null
+                            Write-Verbose "Unlinked from $($policy.LinkTarget)"
+                        }
+
+                        Remove-GPO -Guid $testGpo.Id -ErrorAction Stop
+                        $script:GroupPoliciesRemoved++
+                        Write-Verbose "Removed Group Policy: $($policy.Name)"
                     }
-
-                    Remove-GPO -Guid $testGpo.Id -ErrorAction Stop
-                    $script:GroupPoliciesRemoved++
-                    Write-Verbose "Removed Group Policy: $($policy.Name)"
+                } catch [System.IO.FileNotFoundException] {
+                    Write-Verbose "GroupPolicy module not available - skipping policy removal"
+                } catch {
+                    Write-Warning "Failed to remove test Group Policy: $($_.Exception.Message)"
+                    $script:Errors += "Group Policy removal error: $($_.Exception.Message)"
                 }
-            } catch [System.IO.FileNotFoundException] {
-                Write-Verbose "GroupPolicy module not available - skipping policy removal"
-            } catch {
-                Write-Warning "Failed to remove test Group Policy: $($_.Exception.Message)"
-                $script:Errors += "Group Policy removal error: $($_.Exception.Message)"
-            }
 
             }
 
@@ -559,7 +559,7 @@
                                 ErrorAction = 'SilentlyContinue'
                             }
                             $edgeOUs = @(Get-ADOrganizationalUnit @edgeQuery |
-                                Sort-Object { ($_.DistinguishedName -split ',').Count } -Descending)
+                                    Sort-Object { ($_.DistinguishedName -split ',').Count } -Descending)
 
                             # Prepended in one go. Prepending inside a foreach reverses the
                             # sort - each item lands in front of the previous one - which put
@@ -733,9 +733,9 @@
                 # objects, DNS zones and Group Policy object were once left out, so a full
                 # teardown printed a total six lower than its own lines added up to.
                 TotalRemoved = $script:UsersRemoved + $script:DevicesRemoved +
-                               $script:GroupsRemoved + $script:OUsRemoved +
-                               $script:PoliciesRemoved + $script:DnsZonesRemoved +
-                               $script:GroupPoliciesRemoved + $script:VaultsRemoved
+                $script:GroupsRemoved + $script:OUsRemoved +
+                $script:PoliciesRemoved + $script:DnsZonesRemoved +
+                $script:GroupPoliciesRemoved + $script:VaultsRemoved
             }
 
             # Display summary

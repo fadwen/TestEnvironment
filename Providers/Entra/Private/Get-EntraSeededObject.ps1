@@ -180,7 +180,7 @@
 
             foreach ($candidate in $candidates) {
                 $prefixed = $candidate.userPrincipalName -and
-                    $candidate.userPrincipalName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+                $candidate.userPrincipalName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
 
                 # A B2B guest never lands on the seed domain. Entra mints its UPN from the
                 # invited address and always puts it on the tenant's initial onmicrosoft.com
@@ -195,7 +195,7 @@
                 )
 
                 $tagMatch = $candidate.onPremisesExtensionAttributes -and
-                    $candidate.onPremisesExtensionAttributes.extensionAttribute15 -eq $marker.Tag
+                $candidate.onPremisesExtensionAttributes.extensionAttribute15 -eq $marker.Tag
 
                 if (-not ($upnMatch -or $tagMatch)) {
                     if (-not $claimed.ContainsKey($candidate.id)) {

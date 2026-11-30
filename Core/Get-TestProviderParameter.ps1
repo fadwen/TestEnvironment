@@ -67,7 +67,7 @@
 
     # PowerShell supplies these itself; re-declaring one throws rather than being ignored.
     $common = [System.Management.Automation.PSCmdlet]::CommonParameters +
-        [System.Management.Automation.PSCmdlet]::OptionalCommonParameters
+    [System.Management.Automation.PSCmdlet]::OptionalCommonParameters
 
     foreach ($entry in $command.Parameters.GetEnumerator()) {
         if ($common -contains $entry.Key) { continue }

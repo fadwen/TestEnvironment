@@ -50,7 +50,7 @@
     foreach ($group in $existingGroups) { $groupIdByName[$group.profile.name] = $group.id }
 
     $existingRules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' `
-        -Query @{ limit = 200 } -Paginate)
+            -Query @{ limit = 200 } -Paginate)
 
     $rules = [System.Collections.Generic.List[object]]::new()
 
@@ -118,12 +118,12 @@
             }
 
             $rules.Add([PSCustomObject]@{
-                Id = $rule.id
-                Name = $ruleFullName
-                TargetGroup = $targetOktaName
-                Expression = $row.Expression
-                Active = $activate
-            })
+                    Id = $rule.id
+                    Name = $ruleFullName
+                    TargetGroup = $targetOktaName
+                    Expression = $row.Expression
+                    Active = $activate
+                })
         } catch {
             $message = "Failed to create rule '$ruleFullName': $($_.Exception.Message)"
             $result.Errors += $message

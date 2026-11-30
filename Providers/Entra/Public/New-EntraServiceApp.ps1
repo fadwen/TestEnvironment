@@ -152,9 +152,9 @@
     try {
         $existing = @(Invoke-EntraRequest -Method GET -Path '/applications' -Connection $connection `
                 -Paginate -ConsistencyLevel -Query @{
-                    '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
-                    '$select' = 'id,appId,displayName'
-                }) | Select-Object -First 1
+                '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
+                '$select' = 'id,appId,displayName'
+            }) | Select-Object -First 1
     } catch {
         Write-Verbose "Could not check for an existing service app: $($_.Exception.Message)"
     }
@@ -343,8 +343,8 @@
         } catch {
             $certificate.Dispose()
             throw (New-Object System.Exception(
-                "The application was created but its private key could not be stored in the vault: $($_.Exception.Message)",
-                $_.Exception))
+                    "The application was created but its private key could not be stored in the vault: $($_.Exception.Message)",
+                    $_.Exception))
         } finally {
             [Array]::Clear($pfx, 0, $pfx.Length)
         }

@@ -280,7 +280,7 @@ function Get-OneLoginSeededObject {
                 } elseif ($users.Count + $apps.Count -eq 0) {
                     if (-not $AllowEmpty) {
                         $reason = 'It holds no users and no apps, so nothing about it says who made it. If it was seeded moments ago, ' +
-                            'OneLogin may not be showing its members yet; run the teardown again in a minute'
+                        'OneLogin may not be showing its members yet; run the teardown again in a minute'
                     }
                 } elseif (@($users | Where-Object { -not $ownedUsers.Contains($_) }).Count -gt 0) {
                     $reason = 'It holds {0} user(s) that are not seeded' -f @($users | Where-Object { -not $ownedUsers.Contains($_) }).Count

@@ -82,18 +82,18 @@
 
     $rulePrefix = '{0}-Rule-' -f $connection.Prefix
     $rules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' -Query @{ limit = 200 } -Paginate |
-        Where-Object { $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase) })
+            Where-Object { $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase) })
 
     $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix `
-        -EmailDomain $connection.EmailDomain -IncludeServiceApp)
+            -EmailDomain $connection.EmailDomain -IncludeServiceApp)
 
     # Every user type, not just the default. Reading only the default schema is the exact
     # mistake the second user type exists to expose, so the report must not make it.
     $userTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
     $ownedTypes = @($userTypes | Where-Object {
-        $_.name -and $_.name.StartsWith((Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey ''),
-            [StringComparison]::OrdinalIgnoreCase)
-    })
+            $_.name -and $_.name.StartsWith((Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey ''),
+                [StringComparison]::OrdinalIgnoreCase)
+        })
 
     $customAttributes = foreach ($type in $userTypes) {
         $schemaPath = '/api/v1/meta/schemas/user/default'
@@ -123,26 +123,26 @@
     }
 
     $zones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' -Query @{ limit = 200 } -Paginate |
-        Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-            [StringComparison]::OrdinalIgnoreCase) })
+            Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
+                    [StringComparison]::OrdinalIgnoreCase) })
 
     # There is no "all policies" listing; the endpoint requires a type.
     $policies = @(foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
-        Invoke-OktaRequest -Method GET -Path '/api/v1/policies' `
-            -Query @{ type = $policyType; limit = 200 } -Paginate |
-            Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-                [StringComparison]::OrdinalIgnoreCase) }
-    })
+            Invoke-OktaRequest -Method GET -Path '/api/v1/policies' `
+                -Query @{ type = $policyType; limit = 200 } -Paginate |
+                Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
+                        [StringComparison]::OrdinalIgnoreCase) }
+        })
 
     $origins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' `
-        -Query @{ limit = 200 } -Paginate |
-        Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-            [StringComparison]::OrdinalIgnoreCase) })
+            -Query @{ limit = 200 } -Paginate |
+            Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
+                    [StringComparison]::OrdinalIgnoreCase) })
 
     $hooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' `
-        -Query @{ limit = 200 } -Paginate |
-        Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-            [StringComparison]::OrdinalIgnoreCase) })
+            -Query @{ limit = 200 } -Paginate |
+            Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
+                    [StringComparison]::OrdinalIgnoreCase) })
 
     $linkedObjects = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
 
@@ -166,7 +166,7 @@
         $members = @()
         try {
             $members = @(Invoke-OktaRequest -Method GET -Path "/api/v1/groups/$($group.id)/users" `
-                -Query @{ limit = 200 } -Paginate)
+                    -Query @{ limit = 200 } -Paginate)
         } catch {
             Write-Warning ("Could not read members of '$($group.profile.name)': " +
                 "$($_.Exception.Message). Its count is reported as zero.")
@@ -190,9 +190,9 @@
         $assignedUsers = @()
         try {
             $assignedGroups = @(Invoke-OktaRequest -Method GET `
-                -Path "/api/v1/apps/$($app.id)/groups" -Query @{ limit = 200 } -Paginate)
+                    -Path "/api/v1/apps/$($app.id)/groups" -Query @{ limit = 200 } -Paginate)
             $assignedUsers = @(Invoke-OktaRequest -Method GET `
-                -Path "/api/v1/apps/$($app.id)/users" -Query @{ limit = 200 } -Paginate)
+                    -Path "/api/v1/apps/$($app.id)/users" -Query @{ limit = 200 } -Paginate)
         } catch {
             Write-Verbose "Could not read assignments for '$($app.label)': $($_.Exception.Message)"
         }
@@ -205,7 +205,7 @@
             GroupCount = $assignedGroups.Count
             UserCount = $assignedUsers.Count
             DirectUsers = @($assignedUsers | Where-Object { $_.scope -eq 'USER' } |
-                ForEach-Object { $_.credentials.userName })
+                    ForEach-Object { $_.credentials.userName })
         }
     }
 
@@ -225,42 +225,42 @@
         CustomAttributes = @($customAttributes)
         Apps = @($appReport)
         UserTypes = @($ownedTypes | ForEach-Object {
-            [PSCustomObject]@{ Name = $_.name; DisplayName = $_.displayName; Id = $_.id }
-        })
+                [PSCustomObject]@{ Name = $_.name; DisplayName = $_.displayName; Id = $_.id }
+            })
         NetworkZones = @($zones | ForEach-Object {
-            [PSCustomObject]@{
-                Name = $_.name
-                Usage = $_.usage
-                Status = $_.status
-                Gateways = @($_.gateways | ForEach-Object { $_.value })
-            }
-        })
+                [PSCustomObject]@{
+                    Name = $_.name
+                    Usage = $_.usage
+                    Status = $_.status
+                    Gateways = @($_.gateways | ForEach-Object { $_.value })
+                }
+            })
         Policies = @($policies | ForEach-Object {
-            [PSCustomObject]@{
-                Name = $_.name
-                Type = $_.type
-                Status = $_.status
-                Priority = $_.priority
-            }
-        })
+                [PSCustomObject]@{
+                    Name = $_.name
+                    Type = $_.type
+                    Status = $_.status
+                    Priority = $_.priority
+                }
+            })
         TrustedOrigins = @($origins | ForEach-Object {
-            [PSCustomObject]@{
-                Name = $_.name
-                Origin = $_.origin
-                Scopes = @($_.scopes | ForEach-Object { $_.type })
-            }
-        })
+                [PSCustomObject]@{
+                    Name = $_.name
+                    Origin = $_.origin
+                    Scopes = @($_.scopes | ForEach-Object { $_.type })
+                }
+            })
         EventHooks = @($hooks | ForEach-Object {
-            [PSCustomObject]@{
-                Name = $_.name
-                Status = $_.status
-                Uri = $_.channel.config.uri
-                Events = @($_.events.items)
-            }
-        })
+                [PSCustomObject]@{
+                    Name = $_.name
+                    Status = $_.status
+                    Uri = $_.channel.config.uri
+                    Events = @($_.events.items)
+                }
+            })
         LinkedObjects = @($linkedObjects | ForEach-Object {
-            [PSCustomObject]@{ Primary = $_.primary.name; Associated = $_.associated.name }
-        })
+                [PSCustomObject]@{ Primary = $_.primary.name; Associated = $_.associated.name }
+            })
     }
 
     $report = New-TestEnvironmentReport -Provider 'Okta' -Target $connection.OrgUrl -TypeName 'OktaEnvironmentReport' -Section $sections `
@@ -307,7 +307,7 @@
 
             Write-Host "Network zones ($(@($report.NetworkZones).Count)):" -ForegroundColor Cyan
             $report.NetworkZones | Select-Object Name, Usage, Status,
-                @{ Name = 'Gateways'; Expression = { $_.Gateways -join ', ' } } |
+            @{ Name = 'Gateways'; Expression = { $_.Gateways -join ', ' } } |
                 Format-Table -AutoSize | Out-String | Write-Host
 
             Write-Host "Policies ($(@($report.Policies).Count)):" -ForegroundColor Cyan
@@ -316,12 +316,12 @@
 
             Write-Host "Trusted origins ($(@($report.TrustedOrigins).Count)):" -ForegroundColor Cyan
             $report.TrustedOrigins | Select-Object Name, Origin,
-                @{ Name = 'Scopes'; Expression = { $_.Scopes -join ', ' } } |
+            @{ Name = 'Scopes'; Expression = { $_.Scopes -join ', ' } } |
                 Format-Table -AutoSize | Out-String | Write-Host
 
             Write-Host "Event hooks ($(@($report.EventHooks).Count)):" -ForegroundColor Cyan
             $report.EventHooks | Select-Object Name, Status, Uri,
-                @{ Name = 'Events'; Expression = { @($_.Events).Count } } |
+            @{ Name = 'Events'; Expression = { @($_.Events).Count } } |
                 Format-Table -AutoSize | Out-String | Write-Host
 
             Write-Host "Linked objects ($(@($report.LinkedObjects).Count)):" -ForegroundColor Cyan

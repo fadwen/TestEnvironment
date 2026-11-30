@@ -184,7 +184,7 @@ function Remove-AuthentikEnvironment {
                 -Query @{ search = 'ak-managed-role--user-' } -Connection $connection -Paginate |
                 Where-Object { $wanted.ContainsKey([string]$_.name) })
         & $sweep 'Roles' 'the hidden per-user roles Authentik made' 'managed user role' $roles `
-            { param($r) '{0} ({1})' -f $r.name, $wanted[[string]$r.name] } { param($r) "/rbac/roles/$($r.pk)/" }
+        { param($r) '{0} ({1})' -f $r.name, $wanted[[string]$r.name] } { param($r) "/rbac/roles/$($r.pk)/" }
     }
 
     # --- 1. Invitations and tokens, which depend on nothing ---------------------------------
@@ -229,8 +229,8 @@ function Remove-AuthentikEnvironment {
                         -Query @{ target = $bindingTarget.Uuid } -Connection $connection -Paginate)
                 $targetName = $bindingTarget.Name
                 & $sweep 'Bindings' "bindings on $targetName" 'policy binding' $bindings `
-                    { param($b) 'binding {0} on {1}' -f $b.pk, $targetName } `
-                    { param($b) "/policies/bindings/$($b.pk)/" }
+                { param($b) 'binding {0} on {1}' -f $b.pk, $targetName } `
+                { param($b) "/policies/bindings/$($b.pk)/" }
             }
         } catch {
             $results.Bindings.Errors += $_.Exception.Message
@@ -253,7 +253,7 @@ function Remove-AuthentikEnvironment {
         try {
             $entitlements = @(Get-AuthentikSeededObject -Type Entitlements -Connection $connection)
             & $sweep 'Entitlements' 'application entitlements' 'application entitlement' $entitlements `
-                { param($e) '{0} on {1}' -f $e.name, $e.app_slug } { param($e) "/core/application_entitlements/$($e.pbm_uuid)/" }
+            { param($e) '{0} on {1}' -f $e.name, $e.app_slug } { param($e) "/core/application_entitlements/$($e.pbm_uuid)/" }
         } catch {
             $results.Entitlements.Errors += $_.Exception.Message
             Write-Error "Could not enumerate entitlements: $($_.Exception.Message)"

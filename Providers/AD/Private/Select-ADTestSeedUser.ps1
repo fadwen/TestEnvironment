@@ -61,7 +61,7 @@ function Select-ADTestSeedUser {
     # PowerShell and -Stable does not exist there: this way two runs create the same rows in
     # the same order on both editions.
     $ordered = @($rows | Where-Object { [string]::IsNullOrWhiteSpace($_.Manager) }) +
-        @($rows | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Manager) })
+    @($rows | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Manager) })
 
     $createdNames = @{}
     foreach ($row in $ordered) { $createdNames[$row.Name] = $true }

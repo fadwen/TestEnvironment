@@ -309,7 +309,7 @@ function New-OneLoginUser {
         if ($pendingGrants -gt 0) {
             # Formatted as one string first: -f binds tighter than +.
             $template = 'OneLogin has not yet shown {0} of the role grants it accepted. They usually appear within seconds; until they do, ' +
-                'verification reports them missing and teardown cannot prove the roles they are in.'
+            'verification reports them missing and teardown cannot prove the roles they are in.'
             Write-Warning ($template -f $pendingGrants)
         }
     }
@@ -331,7 +331,7 @@ function New-OneLoginUser {
             # Built before it is added: inside a method call's parentheses the commas after -f
             # would be read as more arguments to Add, and the format would be one value short.
             $template = '{0} person(s) the data approves were made Unlicensed by OneLogin, which means the account has no user licence left ' +
-                'for them. They exist, but hold no roles: {1}'
+            'for them. They exist, but hold no roles: {1}'
             $message = $template -f $unlicensed.Count, $shown
             $errors.Add($message)
         }

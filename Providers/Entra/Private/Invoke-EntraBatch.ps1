@@ -198,9 +198,9 @@
                 # such as a just-created directory extension reporting itself "not available",
                 # so the caller can name that text as retryable too.
                 $retryThis = $status -eq 429 -or $status -ge 500 -or
-                    ($RetryOnNotFound -and $status -eq 404) -or
-                    ($RetryOnErrorMatch -and $errorText -and $status -ge 400 -and $status -lt 500 -and
-                        $errorText -match $RetryOnErrorMatch)
+                ($RetryOnNotFound -and $status -eq 404) -or
+                ($RetryOnErrorMatch -and $errorText -and $status -ge 400 -and $status -lt 500 -and
+                $errorText -match $RetryOnErrorMatch)
 
                 if ($retryThis) {
                     $retryable.Add($original)

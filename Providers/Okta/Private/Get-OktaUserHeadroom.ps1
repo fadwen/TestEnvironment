@@ -54,12 +54,12 @@
     # the seed email domain as a true suffix.
     $suffix = '@' + $connection.EmailDomain.TrimStart('@')
     $seeded = @($existing | Where-Object {
-        $userProfile = $_.profile
-        ($userProfile.PSObject.Properties['labSeedTag'] -and
+            $userProfile = $_.profile
+            ($userProfile.PSObject.Properties['labSeedTag'] -and
             $userProfile.labSeedTag -eq (Get-OktaSeedTag -Prefix $connection.Prefix)) -or
-        ($userProfile.login -and
+            ($userProfile.login -and
             $userProfile.login.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase))
-    })
+        })
 
     $inUse = $existing.Count
     $available = [Math]::Max(0, $ActiveUserLimit - $inUse)

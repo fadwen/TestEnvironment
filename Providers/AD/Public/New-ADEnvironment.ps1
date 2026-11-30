@@ -461,7 +461,7 @@
 
             Write-TestMessage -Message "Environment Creation Summary" -Type Header
             $completed = "Operations Completed: $($results.Summary.SuccessfulOperations)/" +
-                "$($results.Summary.TotalOperations)"
+            "$($results.Summary.TotalOperations)"
             Write-Host $completed -ForegroundColor Green
             Write-Host "Duration: $($results.Duration.ToString('hh\:mm\:ss'))" -ForegroundColor Green
 

@@ -67,10 +67,10 @@
                 # which command to re-run once Okta has settled.
                 $type = Invoke-OktaPendingCleanupRequest -Method POST -MaxWaitSeconds 120 `
                     -Path '/api/v1/meta/types/user' -Body @{
-                        name = $typeName
-                        displayName = $displayName
-                        description = $row.Description
-                    }
+                    name = $typeName
+                    displayName = $displayName
+                    description = $row.Description
+                }
                 $result.CreatedTypes++
                 Write-Verbose "Created user type $typeName"
             }
@@ -84,12 +84,12 @@
             }
 
             $types.Add([PSCustomObject]@{
-                Id = $type.id
-                Key = $row.Name
-                Name = $typeName
-                DisplayName = $displayName
-                SchemaPath = $schemaPath
-            })
+                    Id = $type.id
+                    Key = $row.Name
+                    Name = $typeName
+                    DisplayName = $displayName
+                    SchemaPath = $schemaPath
+                })
         } catch {
             $message = "Failed to create user type '$typeName': $($_.Exception.Message)"
 

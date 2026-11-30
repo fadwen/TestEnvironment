@@ -55,7 +55,7 @@
     # them explicitly as a second pass rather than relying on the default population.
     $active = @(Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Query @{ limit = 200 } -Paginate)
     $deprovisioned = @(Invoke-OktaRequest -Method GET -Path '/api/v1/users' `
-        -Query @{ limit = 200; filter = 'status eq "DEPROVISIONED"' } -Paginate)
+            -Query @{ limit = 200; filter = 'status eq "DEPROVISIONED"' } -Paginate)
 
     $all = @($active) + @($deprovisioned)
 
@@ -64,9 +64,9 @@
     $seeded = $all | Where-Object {
         $taggedProfile = $_.profile
         $byTag = $taggedProfile.PSObject.Properties['labSeedTag'] -and
-            $taggedProfile.labSeedTag -eq (Get-OktaSeedTag -Prefix $Prefix)
+        $taggedProfile.labSeedTag -eq (Get-OktaSeedTag -Prefix $Prefix)
         $byDomain = $taggedProfile.login -and
-            $taggedProfile.login.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)
+        $taggedProfile.login.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase)
 
         $byTag -or $byDomain
     }

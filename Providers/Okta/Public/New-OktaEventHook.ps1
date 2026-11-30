@@ -33,7 +33,7 @@
     }
 
     $existingHooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' `
-        -Query @{ limit = 200 } -Paginate)
+            -Query @{ limit = 200 } -Paginate)
     $hooks = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {
@@ -65,13 +65,13 @@
             }
 
             $hooks.Add([PSCustomObject]@{
-                Id = $hook.id
-                Key = $row.Name
-                Name = $name
-                Uri = $row.Uri
-                Status = $hook.status
-                Events = @($row.Events -split ';' | Where-Object { $_ })
-            })
+                    Id = $hook.id
+                    Key = $row.Name
+                    Name = $name
+                    Uri = $row.Uri
+                    Status = $hook.status
+                    Events = @($row.Events -split ';' | Where-Object { $_ })
+                })
         } catch {
             $message = "Failed to create event hook '$name': $($_.Exception.Message)"
             $result.Errors += $message

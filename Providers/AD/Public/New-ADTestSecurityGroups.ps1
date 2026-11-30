@@ -181,7 +181,7 @@
                         $script:GroupsCreated++
                     } else {
                         $wouldCreate = 'Would create security group: ' +
-                            "$($group.GroupName) in $ouPath"
+                        "$($group.GroupName) in $ouPath"
                         Write-Host $wouldCreate -ForegroundColor Green
                     }
                 } catch {
@@ -205,7 +205,7 @@
 
                 if ($nestingRow.Count -gt 0) {
                     $nestingMessage = "Nesting $($nestingRow.Count) group(s) into their " +
-                        'parent groups...'
+                    'parent groups...'
                     Write-TestMessage -Message $nestingMessage -Type Info
 
                     # Both sides of a nesting pair are looked up by their directory name, which
@@ -234,7 +234,7 @@
 
                             if (-not $parent) {
                                 $script:Errors += "Nesting skipped: parent '$parentName' " +
-                                    "not found for '$($row.GroupName)'"
+                                "not found for '$($row.GroupName)'"
                                 continue
                             }
 
@@ -245,7 +245,7 @@
                             } catch {
                                 if ($_.Exception.Message -notlike '*already a member*') {
                                     $script:Errors += "Nesting error: '$($row.GroupName)' " +
-                                        "into '$parentName': $($_.Exception.Message)"
+                                    "into '$parentName': $($_.Exception.Message)"
                                 }
                             }
                         }

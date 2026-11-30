@@ -68,9 +68,9 @@
     if (-not $Connection) { $Connection = Get-EntraConnection }
 
     $needsToken = $Force -or
-        [string]::IsNullOrWhiteSpace($Connection.AccessToken) -or
-        ($null -eq $Connection.TokenExpiresOn) -or
-        ([DateTimeOffset]::UtcNow.AddMinutes(2) -ge $Connection.TokenExpiresOn)
+    [string]::IsNullOrWhiteSpace($Connection.AccessToken) -or
+    ($null -eq $Connection.TokenExpiresOn) -or
+    ([DateTimeOffset]::UtcNow.AddMinutes(2) -ge $Connection.TokenExpiresOn)
 
     if ($needsToken) {
         $tokenUri = "https://login.microsoftonline.com/$($Connection.TenantId)/oauth2/v2.0/token"
@@ -105,8 +105,8 @@
             }
         }
         $body = ($form.GetEnumerator() | ForEach-Object {
-            '{0}={1}' -f [uri]::EscapeDataString($_.Key), [uri]::EscapeDataString([string]$_.Value)
-        }) -join '&'
+                '{0}={1}' -f [uri]::EscapeDataString($_.Key), [uri]::EscapeDataString([string]$_.Value)
+            }) -join '&'
 
         try {
             Write-Verbose "Requesting an access token from $tokenUri"

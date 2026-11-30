@@ -33,7 +33,7 @@
     }
 
     $existingOrigins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' `
-        -Query @{ limit = 200 } -Paginate)
+            -Query @{ limit = 200 } -Paginate)
     $origins = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {
@@ -65,12 +65,12 @@
             }
 
             $origins.Add([PSCustomObject]@{
-                Id = $origin.id
-                Key = $row.Name
-                Name = $name
-                Origin = $row.Origin
-                Scopes = @($row.Scopes -split ';' | Where-Object { $_ })
-            })
+                    Id = $origin.id
+                    Key = $row.Name
+                    Name = $name
+                    Origin = $row.Origin
+                    Scopes = @($row.Scopes -split ';' | Where-Object { $_ })
+                })
         } catch {
             $message = "Failed to create trusted origin '$name': $($_.Exception.Message)"
             $result.Errors += $message
