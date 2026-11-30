@@ -8,7 +8,7 @@
         changed without editing code, and so the contract tests can assert on it directly.
 
         The encoding is stated explicitly rather than left to the default, and that is not
-        cosmetic. Several rows carry accented names deliberately - Zoë, Niño, Álvarez - and
+        cosmetic. Several rows carry accented names deliberately - a diaeresis, a tilde, an acute accent - and
         Windows PowerShell's Import-Csv defaults to the ANSI code page, which turns them into
         different characters without raising anything. The resulting directory looks almost
         right, which is worse than looking wrong.

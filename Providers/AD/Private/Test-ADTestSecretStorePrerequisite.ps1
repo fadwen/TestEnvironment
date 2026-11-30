@@ -38,7 +38,7 @@
         Author: Jeffrey Stuhr
         Version: 1.0.0
         Last Updated: 2025-08-05
-        
+
         Required Modules:
         - Microsoft.PowerShell.SecretManagement
         - Microsoft.PowerShell.SecretStore
@@ -49,15 +49,15 @@
     param(
         [Parameter()]
         [bool]$InstallIfMissing = $true,
-        
+
         [Parameter()]
         [ValidateSet('CurrentUser', 'AllUsers')]
         [string]$Scope = 'CurrentUser',
-        
+
         [Parameter()]
         [ValidateRange(1, 10)]
         [int]$MaxRetries = 2,
-        
+
         [Parameter()]
         [ValidateRange(1, 30)]
         [int]$RetryDelaySeconds = 2
@@ -66,12 +66,12 @@
     begin {
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting Test-ADTestSecretStorePrerequisite - CorrelationId: $correlationId"
-        
+
         $requiredModules = @(
             'Microsoft.PowerShell.SecretManagement',
             'Microsoft.PowerShell.SecretStore'
         )
-        
+
         $results = @{
             CorrelationId = $correlationId
             RequiredModules = @()
@@ -85,7 +85,7 @@
     process {
         try {
             Write-Verbose "Checking required modules: $($requiredModules -join ', ')"
-            
+
             foreach ($moduleName in $requiredModules) {
                 $moduleResult = @{
                     Name = $moduleName
@@ -95,11 +95,11 @@
                     Version = $null
                     Error = $null
                 }
-                
+
                 try {
                     # Check if module is available
                     $availableModule = Get-Module -ListAvailable -Name $moduleName | Sort-Object Version -Descending | Select-Object -First 1
-                    
+
                     if ($availableModule) {
                         $moduleResult.Available = $true
                         $moduleResult.Version = $availableModule.Version.ToString()
@@ -108,7 +108,7 @@
                     else {
                         Write-Verbose "Module $moduleName is not available"
                         $results.AllModulesAvailable = $false
-                        
+
                         if ($InstallIfMissing) {
                             Write-Verbose "Installing module: $moduleName"
                             try {
@@ -117,48 +117,48 @@
                                 $results.ModulesInstalled += $moduleName
                                 $moduleResult.Installed = $true
                                 $moduleResult.Available = $true
-                                
+
                                 # Get version after installation
                                 $installedModule = Get-Module -ListAvailable -Name $moduleName | Sort-Object Version -Descending | Select-Object -First 1
                                 if ($installedModule) {
                                     $moduleResult.Version = $installedModule.Version.ToString()
                                 }
-                                
+
                                 Write-Verbose "Successfully installed module: $moduleName (Version: $($moduleResult.Version))"
                             }
                             catch {
                                 # Check if it's a "module in use" error
                                 if ($_.Exception.Message -like "*currently in use*" -or $_.Exception.Message -like "*version*is currently in use*") {
                                     Write-Verbose "Module $moduleName is in use, attempting retry with force unload and wait"
-                                    
+
                                     $retryAttempt = 0
                                     $retrySuccess = $false
-                                    
+
                                     while ($retryAttempt -lt $MaxRetries -and -not $retrySuccess) {
                                         $retryAttempt++
                                         Write-Verbose "Retry attempt $retryAttempt of $MaxRetries for module: $moduleName"
-                                        
+
                                         try {
                                             # Try to remove the module from memory
                                             Remove-Module -Name $moduleName -Force -ErrorAction SilentlyContinue
-                                            
+
                                             # Wait for module to be released
                                             Write-Verbose "Waiting $RetryDelaySeconds seconds for module to be released..."
                                             Start-Sleep -Seconds $RetryDelaySeconds
-                                            
+
                                             # Retry installation
                                             Install-TestRequiredModule -Name $moduleName -Scope $Scope -SkipPublisherCheck -Confirm:$false -ErrorAction Stop
                                             $results.ModulesInstalled += $moduleName
                                             $moduleResult.Installed = $true
                                             $moduleResult.Available = $true
                                             $retrySuccess = $true
-                                            
+
                                             # Get version after installation
                                             $installedModule = Get-Module -ListAvailable -Name $moduleName | Sort-Object Version -Descending | Select-Object -First 1
                                             if ($installedModule) {
                                                 $moduleResult.Version = $installedModule.Version.ToString()
                                             }
-                                            
+
                                             Write-Verbose "Successfully installed module on retry $retryAttempt : $moduleName (Version: $($moduleResult.Version))"
                                         }
                                         catch {
@@ -194,7 +194,7 @@
                             }
                         }
                     }
-                    
+
                     # Try to import the module if it's available
                     if ($moduleResult.Available) {
                         try {
@@ -207,14 +207,14 @@
                             # Check if it's a conflict issue and try alternative approach
                             if ($_.Exception.Message -like "*could not be loaded*" -or $_.Exception.Message -like "*in use*") {
                                 Write-Verbose "Module import conflict detected for $moduleName, attempting alternative import"
-                                
+
                                 $importRetryAttempt = 0
                                 $importSuccess = $false
-                                
+
                                 while ($importRetryAttempt -lt $MaxRetries -and -not $importSuccess) {
                                     $importRetryAttempt++
                                     Write-Verbose "Import retry attempt $importRetryAttempt of $MaxRetries for module: $moduleName"
-                                    
+
                                     try {
                                         # Try removing and re-importing
                                         Remove-Module -Name $moduleName -Force -ErrorAction SilentlyContinue
@@ -261,16 +261,16 @@
                     $results.Errors += $errorMsg
                     Write-Error $errorMsg
                 }
-                
+
                 $results.RequiredModules += [PSCustomObject]$moduleResult
             }
-            
+
             # Final validation
             $availableCount = ($results.RequiredModules | Where-Object { $_.Available }).Count
             $importedCount = ($results.RequiredModules | Where-Object { $_.Imported }).Count
-            
+
             Write-Verbose "Prerequisites check complete - Available: $availableCount/$($requiredModules.Count), Imported: $importedCount/$($requiredModules.Count)"
-            
+
             if ($availableCount -eq $requiredModules.Count -and $importedCount -eq $requiredModules.Count) {
                 Write-Verbose "All SecretStore prerequisites are satisfied"
             }
@@ -278,7 +278,7 @@
                 Write-Warning "Some SecretStore prerequisites are not satisfied"
                 $results.AllModulesAvailable = $false
             }
-            
+
         }
         catch {
             $errorMsg = "Failed to check SecretStore prerequisites: $($_.Exception.Message)"

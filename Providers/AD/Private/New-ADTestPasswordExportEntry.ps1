@@ -52,20 +52,20 @@
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
         [string]$ServiceAccountName,
-        
+
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
         [string]$Password,
-        
+
         [Parameter()]
         [DateTime]$CreatedDate = (Get-Date),
-        
+
         [Parameter()]
         [string]$Description,
-        
+
         [Parameter()]
         [string]$Department,
-        
+
         [Parameter()]
         [DateTime]$ExpirationDate
     )
@@ -75,7 +75,7 @@
         Password = $Password
         CreatedDate = $CreatedDate
     }
-    
+
     # Add optional properties if provided
     if ($Description) {
         $entry | Add-Member -NotePropertyName 'Description' -NotePropertyValue $Description
@@ -86,6 +86,6 @@
     if ($ExpirationDate) {
         $entry | Add-Member -NotePropertyName 'ExpirationDate' -NotePropertyValue $ExpirationDate
     }
-    
+
     return $entry
 }

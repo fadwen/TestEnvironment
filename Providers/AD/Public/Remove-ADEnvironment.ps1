@@ -69,9 +69,9 @@
         Author: Jeffrey Stuhr
         Version: 2.0.0
         Last Updated: 2025-08-05
-        
+
         WARNING: This function is destructive. Always test with -WhatIf first.
-        
+
         SECRETSTORE CLEANUP:
         - Automatically removes SecretStore vaults created during environment setup
         - All stored passwords/secrets will be permanently deleted
@@ -89,17 +89,17 @@
         [string[]]$Keep = @(),
 
         [switch]$RemoveOUs,
-        
+
         [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$VaultName = "ADTestEnvironment",
-        
+
         [switch]$Force,
         [switch]$PassThru,
-        
+
         [Parameter()]
         [switch]$ResetSecretStore,
-        
+
         [Parameter()]
         [switch]$GlobalVault
     )
@@ -111,10 +111,10 @@
         # Module scope outlives the call, so a run that was cancelled would otherwise leave
         # this set and silently cancel the next one.
         $script:RemoveCancelled = $false
-        
+
         # Get domain information
         $domain = Get-ADTestDomain
-        
+
         # Safety check - confirm this is a test environment.
         #
         # Skipped under -WhatIf: a preview changes nothing, so demanding that someone type
@@ -232,7 +232,7 @@
                 $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                 $testUsers = @(Get-ADUser -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
                     Select-ADTestOwnedObject -Kind user)
-                
+
                 foreach ($user in $testUsers) {
                     if ($PSCmdlet.ShouldProcess($user.Name, "Remove AD User")) {
                         try {
@@ -256,7 +256,7 @@
                 $script:Errors += "User search error: $($_.Exception.Message)"
             }
             }
-            
+
             # Step 2: Remove Test Devices
             if ('Devices' -notin $Keep) {
             Write-TestMessage -Message "Removing test devices..." -Type Info
@@ -265,7 +265,7 @@
                 $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                 $testDevices = @(Get-ADComputer -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
                     Select-ADTestOwnedObject -Kind computer)
-                
+
                 foreach ($device in $testDevices) {
                     if ($PSCmdlet.ShouldProcess($device.Name, "Remove AD Computer")) {
                         try {
@@ -289,7 +289,7 @@
                 $script:Errors += "Device search error: $($_.Exception.Message)"
             }
             }
-            
+
             # Step 3: Remove Test Service Accounts
             if ('ServiceAccounts' -notin $Keep) {
             Write-TestMessage -Message "Removing test service accounts..." -Type Info
@@ -302,7 +302,7 @@
                     Properties  = 'adminDescription'
                 }
                 $testServiceAccounts = @(Get-ADUser @svcQuery | Select-ADTestOwnedObject -Kind 'service account')
-                
+
                 foreach ($serviceAccount in $testServiceAccounts) {
                     if ($PSCmdlet.ShouldProcess($serviceAccount.Name, "Remove AD Service Account")) {
                         try {
@@ -327,7 +327,7 @@
                 $script:Errors += "Service account search error: $($_.Exception.Message)"
             }
             }
-            
+
             # Step 4: Remove Test Security Groups
             if ('Groups' -notin $Keep) {
             Write-TestMessage -Message "Removing test security groups..." -Type Info
@@ -341,7 +341,7 @@
                 $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                 $testGroups = @(Get-ADGroup -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
                     Select-ADTestOwnedObject -Kind group)
-                
+
                 foreach ($group in $testGroups) {
                     if ($PSCmdlet.ShouldProcess($group.Name, "Remove AD Group")) {
                         try {
@@ -364,7 +364,7 @@
                 }
                 $script:Errors += "Group search error: $($_.Exception.Message)"
             }
-            
+
             # Step 4b: Remove edge case password settings objects
             #
             }
@@ -536,13 +536,13 @@
             # Step 5: Remove OUs (if requested)
             if ($RemoveOUs) {
                 Write-TestMessage -Message "Removing test OU structure..." -Type Info
-                
+
                 if ($RemoveOUs) {
                     try {
                         # Remove OUs in reverse hierarchical order
                         $ouRemovalOrder = @(
                             "OU=Administrative,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)", 
+                            "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
                             "OU=Device,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
                             "OU=Location,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
                             "OU=Role,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
@@ -555,7 +555,7 @@
                             "OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
                             "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
                         )
-                        
+
                         # Add edge case OUs (dynamically discovered, deepest first).
                         #
                         # These hold the states New-ADTestEdgeCase creates. Two of them - a
@@ -607,13 +607,13 @@
                         catch {
                             Write-Verbose "No user department OUs found or error accessing them"
                         }
-                        
+
                         # Add the main structure OUs
                         $ouRemovalOrder += @(
                             "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)",
                             "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                         )
-                        
+
                         foreach ($ouPath in $ouRemovalOrder) {
                             if ($PSCmdlet.ShouldProcess($ouPath, "Remove AD Organizational Unit")) {
                                 try {
@@ -693,11 +693,11 @@
                     }
                 }
             }
-            
+
             # Remove SecretStore vault if it exists
             try {
                 Write-TestMessage -Message "Checking for SecretStore vault removal..." -Type Info
-                
+
                 # Same fix as the AD guards above. This one mattered doubly: with -Force the
                 # short-circuit meant Remove-ADTestSecretVault was invoked for real under
                 # -WhatIf, destroying stored secrets during what was meant to be a preview.
@@ -709,13 +709,13 @@
                         GlobalVault      = $GlobalVault
                     }
                     $vaultResult = Remove-ADTestSecretVault @removeADTestSecretVaultArgs2
-                    
+
                     if ($vaultResult.VaultRemoved) {
                         $script:VaultsRemoved++
                         $script:SecretsRemoved += $vaultResult.SecretsRemoved
                         Write-Host "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
                         Write-Host "  Removed $($vaultResult.SecretsRemoved) stored secrets" -ForegroundColor Green
-                        
+
                         if ($vaultResult.SecretStoreReset) {
                             Write-Host "  Reset SecretStore configuration to defaults" -ForegroundColor Green
                         }
@@ -723,9 +723,9 @@
                     elseif ($vaultResult.VaultExists -eq $false) {
                         Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
                     }
-                    
+
                     if ($vaultResult.Errors.Count -gt 0) {
-                        $vaultResult.Errors | ForEach-Object { 
+                        $vaultResult.Errors | ForEach-Object {
                             Write-Warning "Vault removal error: $_"
                             $script:Errors += "Vault removal: $_"
                         }
@@ -736,7 +736,7 @@
                 Write-Warning "Error during vault removal: $($_.Exception.Message)"
                 $script:Errors += "Vault removal process error: $($_.Exception.Message)"
             }
-            
+
             # Create summary
             $results = @{
                 CorrelationId = $correlationId
@@ -762,7 +762,7 @@
                                $script:PoliciesRemoved + $script:DnsZonesRemoved +
                                $script:GroupPoliciesRemoved + $script:VaultsRemoved
             }
-            
+
             # Display summary
             Write-TestMessage -Message "Test Environment Removal Summary" -Type Success
             Write-Host "  Users Removed: $($results.UsersRemoved)" -ForegroundColor Green
@@ -789,7 +789,7 @@
                 Write-Host "  Secrets Removed: $($results.SecretsRemoved)" -ForegroundColor Green
             }
             Write-Host "  Total Objects Removed: $($results.TotalRemoved)" -ForegroundColor Cyan
-            
+
             if ($results.Errors.Count -gt 0) {
                 Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red
                 $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
@@ -797,14 +797,14 @@
             else {
                 Write-Host "  No errors encountered!" -ForegroundColor Green
             }
-            
+
             # Return detailed results for programmatic access only
             if ($PassThru) {
                 return [PSCustomObject]$results
             }
             # Store results in verbose output for troubleshooting
             Write-Verbose "Detailed results: $($results | ConvertTo-Json -Depth 3)"
-            
+
         } catch {
             Write-Error "Failed to remove test environment: $($_.Exception.Message)" -ErrorAction Stop
         }

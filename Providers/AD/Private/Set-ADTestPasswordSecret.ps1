@@ -43,7 +43,7 @@
         Author: Jeffrey Stuhr
         Version: 1.0.0
         Last Updated: 2025-08-05
-        
+
         Secret Naming Convention:
         - Format: {ServiceAccountName}-{Timestamp}
         - Timestamp: yyyyMMdd-HHmmss
@@ -58,24 +58,24 @@
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
         [array]$PasswordData,
-        
+
         [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$VaultName = "ADTestEnvironment",
-        
+
         [Parameter()]
         [System.Guid]$CorrelationId = [System.Guid]::NewGuid(),
-        
+
         [Parameter()]
         [switch]$OverwriteExisting,
-        
+
         [Parameter()]
         [string]$SecretNamePrefix
     )
 
     begin {
         Write-Verbose "Starting Set-ADTestPasswordSecret - CorrelationId: $CorrelationId"
-        
+
         $result = @{
             CorrelationId = $CorrelationId
             VaultName = $VaultName
@@ -87,7 +87,7 @@
             Errors = @()
             Warnings = @()
         }
-        
+
         # Ensure SecretManagement module is available
         try {
             Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
@@ -96,20 +96,20 @@
         catch {
             throw "SecretManagement module not available. Run Test-ADTestSecretStorePrerequisite first. Error: $($_.Exception.Message)"
         }
-        
+
         # Verify vault exists
         $vault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
         if (-not $vault) {
             throw "SecretStore vault '$VaultName' not found. Create it first using New-ADTestSecretVault."
         }
-        
+
         Write-Verbose "Using vault: $VaultName"
     }
 
     process {
         try {
             Write-Verbose "Processing $($PasswordData.Count) password entries"
-            
+
             foreach ($entry in $PasswordData) {
                 $secretResult = @{
                     ServiceAccount = $null
@@ -119,7 +119,7 @@
                     Skipped = $false
                     SkipReason = $null
                 }
-                
+
                 try {
                     # Validate required properties
                     if (-not $entry.ServiceAccountName) {
@@ -130,7 +130,7 @@
                         Write-Warning "Skipping entry with missing ServiceAccountName"
                         continue
                     }
-                    
+
                     if (-not $entry.Password) {
                         $secretResult.ServiceAccount = $entry.ServiceAccountName
                         $secretResult.SkipReason = "Missing Password"
@@ -140,9 +140,9 @@
                         Write-Warning "Skipping entry with missing Password for account: $($entry.ServiceAccountName)"
                         continue
                     }
-                    
+
                     $secretResult.ServiceAccount = $entry.ServiceAccountName
-                    
+
                     # Create secret name.
                     #
                     # Always namespaced, because SecretStore vault registrations are aliases
@@ -159,7 +159,7 @@
                         $secretName = "ADTestEnvironment-$($entry.ServiceAccountName)-$($result.Timestamp)"
                     }
                     $secretResult.SecretName = $secretName
-                    
+
                     # Check if secret already exists
                     $existingSecret = Get-SecretInfo -Name $secretName -Vault $VaultName -ErrorAction SilentlyContinue
                     if ($existingSecret -and -not $OverwriteExisting) {
@@ -170,35 +170,35 @@
                         Write-Warning "Secret '$secretName' already exists - skipping"
                         continue
                     }
-                    
+
                     # Create metadata object
                     $metadata = @{
                         ServiceAccount = $entry.ServiceAccountName
-                        CreatedDate = if ($entry.CreatedDate) { 
-                            $entry.CreatedDate.ToString('yyyy-MM-dd HH:mm:ss') 
-                        } else { 
-                            (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') 
+                        CreatedDate = if ($entry.CreatedDate) {
+                            $entry.CreatedDate.ToString('yyyy-MM-dd HH:mm:ss')
+                        } else {
+                            (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
                         }
                         StoredDate = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
                         CorrelationId = $CorrelationId.ToString()
                         Source = "ADTestEnvironment"
                     }
-                    
+
                     # Add optional metadata
                     if ($entry.Description) { $metadata.Description = $entry.Description }
                     if ($entry.Department) { $metadata.Department = $entry.Department }
-                    if ($entry.ExpirationDate) { 
-                        $metadata.ExpirationDate = $entry.ExpirationDate.ToString('yyyy-MM-dd HH:mm:ss') 
+                    if ($entry.ExpirationDate) {
+                        $metadata.ExpirationDate = $entry.ExpirationDate.ToString('yyyy-MM-dd HH:mm:ss')
                     }
-                    
+
                     # Convert password to SecureString without binding the plain value to a
                     # cmdlet parameter, where a transcript would capture it.
                     $securePassword = ConvertTo-TestSecureString -PlainText $entry.Password
-                    
+
                     # Store the secret
                     Write-Verbose "Storing secret: $secretName"
                     Set-Secret -Name $secretName -Secret $securePassword -Vault $VaultName -Metadata $metadata -ErrorAction Stop
-                    
+
                     $secretResult.Success = $true
                     $result.StoredSecrets += [PSCustomObject]@{
                         SecretName = $secretName
@@ -206,9 +206,9 @@
                         StoredDate = Get-Date
                         Metadata = $metadata
                     }
-                    
+
                     Write-Verbose "Successfully stored secret for: $($entry.ServiceAccountName)"
-                    
+
                 }
                 catch {
                     $errorMsg = "Failed to store secret for '$($entry.ServiceAccountName)': $($_.Exception.Message)"
@@ -219,18 +219,18 @@
                     continue
                 }
             }
-            
+
             # Summary
             $storedCount = $result.StoredSecrets.Count
             $skippedCount = $result.SkippedSecrets.Count
             $failedCount = $result.FailedSecrets.Count
-            
+
             Write-Verbose "Password storage complete - Stored: $storedCount, Skipped: $skippedCount, Failed: $failedCount"
-            
+
             if ($storedCount -eq 0 -and $failedCount -gt 0) {
                 throw "No passwords were successfully stored. See errors for details."
             }
-            
+
         }
         catch {
             $errorMsg = "Failed to store AD test passwords: $($_.Exception.Message)"
