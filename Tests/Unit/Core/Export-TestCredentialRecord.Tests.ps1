@@ -45,8 +45,16 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
 
     It 'writes the public fields in order, never the secret as plaintext where the platform can protect it, and reads it back unchanged' {
         InModuleScope TestEnvironment {
-            $written = Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret 'tok-Zoë-秘密' `
-                -SecretField tokenProtected -SecretName 'Lab-x' -Confirm:$false -WarningAction SilentlyContinue
+            $recordArgs = @{
+                Path = $script:Record
+                Record = $script:Fields
+                Secret = 'tok-Zoë-秘密'
+                SecretField = 'tokenProtected'
+                SecretName = 'Lab-x'
+                Confirm = $false
+                WarningAction = 'SilentlyContinue'
+            }
+            $written = Export-TestCredentialRecord @recordArgs
 
             $bytes = [System.IO.File]::ReadAllBytes($script:Record)
             ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) | Should-BeFalse
@@ -67,8 +75,17 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
 
     It 'stores only a vault pointer under -UseSecretStore and reads the secret from the vault' {
         InModuleScope TestEnvironment {
-            $written = Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret 'tok' -SecretField tokenProtected `
-                -SecretName 'Lab-x' -UseSecretStore -VaultName 'LabVault' -Confirm:$false
+            $recordArgs = @{
+                Path = $script:Record
+                Record = $script:Fields
+                Secret = 'tok'
+                SecretField = 'tokenProtected'
+                SecretName = 'Lab-x'
+                UseSecretStore = $true
+                VaultName = 'LabVault'
+                Confirm = $false
+            }
+            $written = Export-TestCredentialRecord @recordArgs
 
             $stored = [System.IO.File]::ReadAllText($script:Record) | ConvertFrom-Json
             $stored.protection | Should-Be 'SecretStore'

@@ -24,9 +24,18 @@ Describe 'New-TestEnvironmentReport' -Tag 'Unit', 'Private' {
 
     It 'builds Provider, Target, GeneratedOn, the extra facts, Counts, Sections and one property per section, in order' {
         InModuleScope TestEnvironment {
-            $report = New-TestEnvironmentReport -Provider 'Okta' -Target 'https://dev-1.okta.com' -TypeName 'OktaEnvironmentReport' `
-                -Property ([ordered]@{ Prefix = 'OKTALAB'; Licence = [PSCustomObject]@{ Limit = 10 } }) `
-                -Section ([ordered]@{ Users = @([PSCustomObject]@{ Login = 'a' }, [PSCustomObject]@{ Login = 'b' }); Groups = @(); Apps = @($null, [PSCustomObject]@{ Label = 'x' }) })
+            $reportArgs = @{
+                Provider = 'Okta'
+                Target = 'https://dev-1.okta.com'
+                TypeName = 'OktaEnvironmentReport'
+                Property = ([ordered]@{ Prefix = 'OKTALAB'; Licence = [PSCustomObject]@{ Limit = 10 } })
+                Section = ([ordered]@{
+                        Users = @([PSCustomObject]@{ Login = 'a' }, [PSCustomObject]@{ Login = 'b' })
+                        Groups = @()
+                        Apps = @($null, [PSCustomObject]@{ Label = 'x' })
+                    })
+            }
+            $report = New-TestEnvironmentReport @reportArgs
 
             @($report.PSObject.Properties.Name) | Should-BeCollection @('Provider', 'Target', 'GeneratedOn', 'Prefix', 'Licence', 'Users', 'Groups', 'Apps', 'Counts', 'Sections')
             $report.Provider | Should-Be 'Okta'
@@ -52,13 +61,17 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
             $script:Accented = $accented
-            $script:Report = New-TestEnvironmentReport -Provider 'Authentik' -Target 'https://auth.example.com' `
-                -Property ([ordered]@{ Prefix = 'ZZ-TEST-' }) `
-                -Section ([ordered]@{
+            $reportArgs = @{
+                Provider = 'Authentik'
+                Target = 'https://auth.example.com'
+                Property = ([ordered]@{ Prefix = 'ZZ-TEST-' })
+                Section = ([ordered]@{
                     Users  = @([PSCustomObject]@{ Username = 'zmueller'; Name = $accented; Groups = @('a', 'b'); Attributes = [PSCustomObject]@{ Clearance = 'Secret' } })
                     Groups = @()
                     Apps   = @([PSCustomObject]@{ Name = 'Tom & Jerry <Wiki>' })
                 })
+            }
+            $script:Report = New-TestEnvironmentReport @reportArgs
         }
     }
 

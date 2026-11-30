@@ -134,8 +134,7 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public' {
                 return $null
             }
 
-            $r = New-OktaPolicy -PolicyName Admin-Session -PassThru -Confirm:$false `
-                -WarningAction SilentlyContinue
+            $r = New-OktaPolicy -PolicyName Admin-Session -PassThru -Confirm:$false -WarningAction SilentlyContinue
 
             $r.RulesCreated | Should-Be 1
             (@($r.Errors) -join ' ') | Should-MatchString 'does not exist'

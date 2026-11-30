@@ -62,8 +62,13 @@ Describe 'Connect-OktaEnvironment' -Tag 'Unit', 'Public' {
         # call then 404s without naming the cause.
         InModuleScope TestEnvironment {
             $token = ConvertTo-SecureString 'good' -AsPlainText -Force
-            $c = Connect-OktaEnvironment -OrgUrl 'https://trial-1-admin.okta.com' `
-                -ApiToken $token -PassThru -WarningAction SilentlyContinue
+            $environmentArgs = @{
+                OrgUrl = 'https://trial-1-admin.okta.com'
+                ApiToken = $token
+                PassThru = $true
+                WarningAction = 'SilentlyContinue'
+            }
+            $c = Connect-OktaEnvironment @environmentArgs
 
             $c.OrgUrl | Should-Be 'https://trial-1.okta.com'
         }
@@ -72,8 +77,7 @@ Describe 'Connect-OktaEnvironment' -Tag 'Unit', 'Public' {
     It 'records the prefix upper-cased and the seed marker derived from it' {
         InModuleScope TestEnvironment {
             $token = ConvertTo-SecureString 'good' -AsPlainText -Force
-            $null = Connect-OktaEnvironment -OrgUrl 'https://trial-1.okta.com' `
-                -ApiToken $token -Prefix 'contoso'
+            $null = Connect-OktaEnvironment -OrgUrl 'https://trial-1.okta.com' -ApiToken $token -Prefix 'contoso'
 
             $conn = Get-OktaConnection
             $conn.Prefix | Should-Be 'CONTOSO'

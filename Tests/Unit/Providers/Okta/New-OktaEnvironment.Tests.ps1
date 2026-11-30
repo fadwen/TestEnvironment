@@ -279,8 +279,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
 
     It 'forwards the service app label, -Force and the token to revoke' {
         InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -ServiceAppLabel 'My App' -Force `
-                -RevokeApiToken bootstrap -Confirm:$false
+            $null = New-OktaEnvironment -ServiceAppLabel 'My App' -Force -RevokeApiToken bootstrap -Confirm:$false
 
             Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
                 $Label -eq 'My App' -and $Force -and $RevokeApiToken -eq 'bootstrap'
@@ -290,8 +289,12 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
 
     It 'forwards the service app scope and credential path' {
         InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -ServiceAppScope okta.users.read `
-                -CredentialPath 'TestDrive:/cred.json' -Confirm:$false
+            $environmentArgs = @{
+                ServiceAppScope = 'okta.users.read'
+                CredentialPath = 'TestDrive:/cred.json'
+                Confirm = $false
+            }
+            $null = New-OktaEnvironment @environmentArgs
 
             Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
                 $Scope -contains 'okta.users.read' -and $CredentialPath -eq 'TestDrive:/cred.json'
@@ -309,8 +312,13 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
             $vaultPassword.MakeReadOnly()
 
-            $null = New-OktaEnvironment -UseSecretStore -VaultName MyVault `
-                -VaultPassword $vaultPassword -Confirm:$false
+            $environmentArgs = @{
+                UseSecretStore = $true
+                VaultName = 'MyVault'
+                VaultPassword = $vaultPassword
+                Confirm = $false
+            }
+            $null = New-OktaEnvironment @environmentArgs
 
             Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
                 $UseSecretStore -and $VaultName -eq 'MyVault' -and $null -ne $VaultPassword
@@ -339,8 +347,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
             $password.MakeReadOnly()
 
-            $null = New-OktaEnvironment -AccountPassword $password -SkipLifecycleStates `
-                -Confirm:$false
+            $null = New-OktaEnvironment -AccountPassword $password -SkipLifecycleStates -Confirm:$false
 
             Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter {
                 $null -ne $AccountPassword -and $SkipLifecycleStates
@@ -354,8 +361,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
         # exercises them - and a report block that throws would fail the step it describes,
         # turning a reporting bug into a seeding failure.
         InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -ShowProgress -Confirm:$false -Verbose 4>&1 `
-                -OutVariable stream
+            $null = New-OktaEnvironment -ShowProgress -Confirm:$false -Verbose 4>&1 -OutVariable stream
 
             $verbose = @($stream | Where-Object {
                 $_ -is [System.Management.Automation.VerboseRecord] })

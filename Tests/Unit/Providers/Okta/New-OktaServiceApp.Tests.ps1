@@ -115,8 +115,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
 
         It 'grants every requested scope and assigns every requested role' {
             InModuleScope TestEnvironment {
-                $r = New-OktaServiceApp -Scope okta.users.read, okta.groups.read `
-                    -AdminRole READ_ONLY_ADMIN -PassThru -Confirm:$false
+                $appArgs = @{
+                    Scope = 'okta.users.read', 'okta.groups.read'
+                    AdminRole = 'READ_ONLY_ADMIN'
+                    PassThru = $true
+                    Confirm = $false
+                }
+                $r = New-OktaServiceApp @appArgs
 
                 @($r.Scopes) | Should-BeCollection @('okta.users.read', 'okta.groups.read')
                 @($r.AdminRoles) | Should-BeCollection @('READ_ONLY_ADMIN')
@@ -132,8 +137,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                     @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'; AuthType = 'ServiceApp' }
                 }
 
-                $null = New-OktaServiceApp -PassThru -Confirm:$false -WarningVariable warned `
-                    -WarningAction SilentlyContinue
+                $appArgs = @{
+                    PassThru = $true
+                    Confirm = $false
+                    WarningVariable = 'warned'
+                    WarningAction = 'SilentlyContinue'
+                }
+                $null = New-OktaServiceApp @appArgs
 
                 @($warned) | Should-BeCollection -Count 1
                 "$warned" | Should-MatchString 'okta\.clients\.manage'
@@ -213,8 +223,7 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                     @{ Protection = 'SecretStore'; VaultName = 'MyVault'; FileProtected = $true }
                 }
 
-                $r = New-OktaServiceApp -UseSecretStore -VaultName MyVault `
-                    -PassThru -Confirm:$false
+                $r = New-OktaServiceApp -UseSecretStore -VaultName MyVault -PassThru -Confirm:$false
 
                 $r.Protection | Should-Be 'SecretStore'
                 Should-Invoke Export-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
@@ -231,8 +240,7 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                     @{ Protection = 'None'; VaultName = $null; FileProtected = $true }
                 }
 
-                $r = New-OktaServiceApp -PassThru -Confirm:$false `
-                    -WarningAction SilentlyContinue
+                $r = New-OktaServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
 
                 @($r.Warnings | Where-Object { $_ -match 'UNENCRYPTED' }) |
                     Should-BeCollection -Count 1
@@ -245,8 +253,7 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                     @{ Protection = 'DPAPI'; VaultName = $null; FileProtected = $false }
                 }
 
-                $r = New-OktaServiceApp -PassThru -Confirm:$false `
-                    -WarningAction SilentlyContinue
+                $r = New-OktaServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
 
                 @($r.Warnings | Where-Object { $_ -match 'could not be' }) |
                     Should-BeCollection -Count 1
@@ -274,8 +281,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Get-OktaAccessToken { throw 'HTTP 403 grant not yet propagated' }
 
-                $r = New-OktaServiceApp -RevokeApiToken bootstrap -PassThru -Confirm:$false `
-                    -WarningAction SilentlyContinue
+                $appArgs = @{
+                    RevokeApiToken = 'bootstrap'
+                    PassThru = $true
+                    Confirm = $false
+                    WarningAction = 'SilentlyContinue'
+                }
+                $r = New-OktaServiceApp @appArgs
 
                 Should-NotInvoke Revoke-OktaApiToken
                 Should-NotInvoke Resolve-OktaApiToken
@@ -290,8 +302,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Resolve-OktaApiToken { throw "More than one token matches 'bootstrap'" }
 
-                $r = New-OktaServiceApp -RevokeApiToken bootstrap -PassThru -Confirm:$false `
-                    -WarningAction SilentlyContinue
+                $appArgs = @{
+                    RevokeApiToken = 'bootstrap'
+                    PassThru = $true
+                    Confirm = $false
+                    WarningAction = 'SilentlyContinue'
+                }
+                $r = New-OktaServiceApp @appArgs
 
                 Should-NotInvoke Revoke-OktaApiToken
                 $r.ApiTokenRevoked | Should-BeNull
@@ -330,8 +347,13 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                     return $null
                 }
 
-                $r = New-OktaServiceApp -Scope okta.users.read, okta.groups.read `
-                    -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $appArgs = @{
+                    Scope = 'okta.users.read', 'okta.groups.read'
+                    PassThru = $true
+                    Confirm = $false
+                    WarningAction = 'SilentlyContinue'
+                }
+                $r = New-OktaServiceApp @appArgs
 
                 @($r.Scopes) | Should-BeCollection @('okta.users.read')
                 @($r.Warnings | Where-Object { $_ -match 'okta\.groups\.read' }) |

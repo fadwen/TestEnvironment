@@ -179,8 +179,13 @@ Describe 'New-OktaServiceApp revoke interlock' -Tag 'Unit', 'Public', 'Destructi
         InModuleScope TestEnvironment {
             Mock Get-OktaAccessToken { throw 'invalid_client' }
 
-            $r = New-OktaServiceApp -RevokeApiToken 'bootstrap' -PassThru -Confirm:$false `
-                -WarningAction SilentlyContinue
+            $appArgs = @{
+                RevokeApiToken = 'bootstrap'
+                PassThru = $true
+                Confirm = $false
+                WarningAction = 'SilentlyContinue'
+            }
+            $r = New-OktaServiceApp @appArgs
 
             $r.ApiTokenRevoked | Should-BeNull
             Should-NotInvoke Revoke-OktaApiToken
@@ -191,8 +196,13 @@ Describe 'New-OktaServiceApp revoke interlock' -Tag 'Unit', 'Public', 'Destructi
         InModuleScope TestEnvironment {
             Mock Get-OktaAccessToken { throw 'invalid_client' }
 
-            $r = New-OktaServiceApp -RevokeApiToken 'bootstrap' -PassThru -Confirm:$false `
-                -WarningAction SilentlyContinue
+            $appArgs = @{
+                RevokeApiToken = 'bootstrap'
+                PassThru = $true
+                Confirm = $false
+                WarningAction = 'SilentlyContinue'
+            }
+            $r = New-OktaServiceApp @appArgs
 
             (@($r.Warnings) -join ' ') | Should-MatchString 'Not revoking'
         }
@@ -216,8 +226,13 @@ Describe 'New-OktaServiceApp revoke interlock' -Tag 'Unit', 'Public', 'Destructi
             Mock Get-OktaAccessToken { [PSCustomObject]@{ Scopes = @('okta.users.manage') } }
             Mock Resolve-OktaApiToken { throw "matches 2 API tokens" }
 
-            $r = New-OktaServiceApp -RevokeApiToken 'duplicate' -PassThru -Confirm:$false `
-                -WarningAction SilentlyContinue
+            $appArgs = @{
+                RevokeApiToken = 'duplicate'
+                PassThru = $true
+                Confirm = $false
+                WarningAction = 'SilentlyContinue'
+            }
+            $r = New-OktaServiceApp @appArgs
 
             $r.ClientId | Should-Be '0oaNEW'
             $r.ApiTokenRevoked | Should-BeNull

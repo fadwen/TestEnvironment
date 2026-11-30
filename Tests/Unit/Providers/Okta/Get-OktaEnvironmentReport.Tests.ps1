@@ -328,8 +328,7 @@ Describe 'Get-OktaServiceApp' -Tag 'Unit', 'Public' {
             }
 
             $warnings = @()
-            $c = Get-OktaServiceApp -CredentialPath 'x' -WarningVariable warnings `
-                -WarningAction SilentlyContinue
+            $c = Get-OktaServiceApp -CredentialPath 'x' -WarningVariable warnings -WarningAction SilentlyContinue
 
             $c.Encrypted | Should-BeFalse
             (@($warnings) -join ' ') | Should-MatchString 'UNENCRYPTED'

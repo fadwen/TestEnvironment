@@ -97,8 +97,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
             # Okta rejects the schema if they disagree, and they are easy to let drift apart
             # if oneOf is ever maintained separately.
             InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -Attribute labClearanceLevel `
-                    -PassThru -Confirm:$false
+                $null = New-OktaProfileAttribute -Attribute labClearanceLevel -PassThru -Confirm:$false
 
                 Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                     $p = $Body.definitions.custom.properties['labClearanceLevel']
@@ -111,8 +110,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
 
         It 'gives an array attribute an item type and disables union' {
             InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -Attribute labEntitlements `
-                    -PassThru -Confirm:$false
+                $null = New-OktaProfileAttribute -Attribute labEntitlements -PassThru -Confirm:$false
 
                 Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                     $p = $Body.definitions.custom.properties['labEntitlements']
@@ -125,8 +123,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
             # A minLength on a boolean is a 400, not a no-op, so "omitted" and "sent empty"
             # are very different outcomes.
             InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -Attribute labBadgeId, labIsContractor `
-                    -PassThru -Confirm:$false
+                $null = New-OktaProfileAttribute -Attribute labBadgeId, labIsContractor -PassThru -Confirm:$false
 
                 Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
                     $badge = $Body.definitions.custom.properties['labBadgeId']

@@ -115,8 +115,11 @@ Describe 'Get-ADTestNameToken' -Tag 'Unit', 'Private' {
                 $prefix = (Get-ADTestSeedMarker).Prefix
 
                 $bare = foreach ($account in $accounts) {
-                    $tokens = Get-ADTestNameToken -DisplayName ($prefix + $account.Name) `
-                        -SamAccountName $account.SamAccountName
+                    $tokenArgs = @{
+                        DisplayName = ($prefix + $account.Name)
+                        SamAccountName = $account.SamAccountName
+                    }
+                    $tokens = Get-ADTestNameToken @tokenArgs
                     if (@($tokens).Count -eq 0) { $account.SamAccountName }
                 }
 
