@@ -83,6 +83,7 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             }
             $script:UserRows = $userRows
             $script:RuleRows = $ruleRows
+            $script:GroupRows = $groupRows
             $script:ExpectedPairs = (2 * $ruleRows.Count) + @($groupRows | ForEach-Object { @($_.MemberOfGroup -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }).Count
 
             Mock Get-ADUser {
@@ -112,9 +113,10 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
             Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
             Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            # How often the rules are resolved follows the data; that none is resolved outside the
-            # seed root is what this test is about.
-            Should-Invoke Resolve-ADTestGroupMember -Times 0 -Exactly -ParameterFilter { $SeedRoot -ne 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+            # Once for every row of the groups file, rule or not, and every one under the seed
+            # root: the second line is the total, so none went anywhere else.
+            Should-Invoke Resolve-ADTestGroupMember -Times $script:GroupRows.Count -Exactly -ParameterFilter { $SeedRoot -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+            Should-Invoke Resolve-ADTestGroupMember -Times $script:GroupRows.Count -Exactly
         }
     }
 
