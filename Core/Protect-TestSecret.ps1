@@ -47,9 +47,7 @@ function Protect-TestSecret {
     )
 
     try {
-        $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or
-            ($PSVersionTable.PSObject.Properties['Platform'] -and $PSVersionTable.Platform -eq 'Win32NT') -or
-            ($env:OS -eq 'Windows_NT')
+        $onWindows = (Get-TestRuntime).Platform -eq 'Windows'
         if (-not $onWindows) {
             throw 'DPAPI is only available on Windows.'
         }

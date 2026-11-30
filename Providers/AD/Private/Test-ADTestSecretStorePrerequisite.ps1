@@ -113,7 +113,7 @@
                             Write-Verbose "Installing module: $moduleName"
                             try {
                                 # First attempt - normal installation
-                                Install-Module -Name $moduleName -Force -Scope $Scope -AllowClobber -ErrorAction Stop
+                                Install-TestRequiredModule -Name $moduleName -Scope $Scope -Confirm:$false -ErrorAction Stop
                                 $results.ModulesInstalled += $moduleName
                                 $moduleResult.Installed = $true
                                 $moduleResult.Available = $true
@@ -147,7 +147,7 @@
                                             Start-Sleep -Seconds $RetryDelaySeconds
                                             
                                             # Retry installation
-                                            Install-Module -Name $moduleName -Force -Scope $Scope -AllowClobber -SkipPublisherCheck -ErrorAction Stop
+                                            Install-TestRequiredModule -Name $moduleName -Scope $Scope -SkipPublisherCheck -Confirm:$false -ErrorAction Stop
                                             $results.ModulesInstalled += $moduleName
                                             $moduleResult.Installed = $true
                                             $moduleResult.Available = $true

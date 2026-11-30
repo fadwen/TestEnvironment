@@ -57,7 +57,7 @@ means the second silently wins. The contract test checks for that too.
 ### The edition is read once, in `Core/Get-TestRuntime.ps1`, and nothing else tests `$PSVersionTable` for it
 
 The module runs on Windows PowerShell 5.1, because a freshly built domain controller has nothing
-else, and on PowerShell 7.4, which the REST providers are better served by. `Get-TestRuntime`
+else, and on PowerShell 7.6, which the REST providers are better served by. `Get-TestRuntime`
 detects what the running PowerShell can do - on the cmdlet, never from a version number: a
 parameter that exists on `Invoke-WebRequest` is one that works - caches the answer in
 `$script:TestEnvironmentRuntime` at import, and `Get-TestEnvironmentRuntime` shows it. Everything
@@ -560,7 +560,7 @@ used only behind a capability `Get-TestRuntime` detected, the way `Invoke-TestWe
 module under 5.1 to catch it, and then runs the whole suite there, because 5.1 also differs at run
 time in ways a suite run on 7 cannot see: string bodies sent as Latin-1, responses decoded by their
 declared charset, a name above the basic plane measured one longer, a parameter the 7 suite passed
-that 5.1 does not have. The build script under `Build/` is 7.4-only, which is fine: it never ships.
+that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fine: it never ships.
 
 ## Checks
 

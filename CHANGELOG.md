@@ -12,6 +12,16 @@ All notable changes to this module are recorded here. Format follows
   the Gallery's total, which is broken (PowerShell/PowerShellGallery#347 and #350: it reads 0 for
   this module). `.github/workflows/gallery-downloads.yml` calls the reusable workflow in
   fadwen/IntuneScriptLab daily and publishes the figure to a `badges` branch when it changes.
+- **PowerShell 7.6 is the PowerShell 7 the module recommends**, in place of 7.4, which left
+  support with 7.5 on 10 November 2026. `Get-TestEnvironmentRuntime` reports `Preferred` from 7.6
+  and its recommendation names 7.6; an older PowerShell 7 still works and is told so. The build
+  scripts under `Build/` require 7.6. Windows PowerShell 5.1 is supported as before. (#74)
+- **The edition and the platform are read in one place again.** Seven functions tested
+  `$PSVersionTable` or `$IsWindows` for themselves, one by the major version alone; they now read
+  `Get-TestRuntime`, and a contract test fails on such a read anywhere else. (#74)
+- **A missing SecretManagement module is installed with `Install-PSResource` where the host has
+  it**, and with `Install-Module` where it does not, through one function,
+  `Install-TestRequiredModule`. (#74)
 
 ### Fixed
 

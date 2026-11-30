@@ -84,7 +84,14 @@
         }
 
         Write-Verbose "Installing $required from the PowerShell Gallery"
-        Install-Module -Name $required -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop
+        # Rethrown so that a failed installation ends this function here, as it did when the
+        # installer was called directly, and not at the import below with a different error.
+        try {
+            Install-TestRequiredModule -Name $required -Scope CurrentUser -Confirm:$false -ErrorAction Stop
+        }
+        catch {
+            throw
+        }
     }
 
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false

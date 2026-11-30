@@ -5,7 +5,7 @@ function Get-TestRuntime {
 
     .DESCRIPTION
         The module targets Windows PowerShell 5.1, because a freshly built domain controller has
-        nothing else, and PowerShell 7.4, which the REST providers are better served by. The two
+        nothing else, and PowerShell 7.6, which the REST providers are better served by. The two
         differ in what Invoke-WebRequest can do and in what it gets wrong, and every place that
         cares used to test $PSVersionTable for itself. This is now the one place the edition is
         read, and what it returns is what the rest of the module acts on.
@@ -40,7 +40,7 @@ function Get-TestRuntime {
           a pool of runspaces with the module loaded, which is the mechanism ForEach-Object
           -Parallel is built on and is available on Windows PowerShell 5.1.
         - Preferred and Recommendation: whether this is the PowerShell the module is best run
-          on, and one sentence saying so. PowerShell 7.4 or later is preferred for every
+          on, and one sentence saying so. PowerShell 7.6 or later is preferred for every
           provider; Windows PowerShell 5.1 is supported because a freshly built domain
           controller has nothing else, and the Active Directory provider is at home there.
           Said here, in the object, so a run on the slower edition can see it without reading
@@ -102,15 +102,15 @@ function Get-TestRuntime {
         Progress  = 'Suppressed'
     }
 
-    $preferred = ($edition -eq 'Core' -and $version -ge [version]'7.4')
+    $preferred = ($edition -eq 'Core' -and $version -ge [version]'7.6')
     $recommendation = if ($preferred) {
-        'PowerShell 7.4 or later: the preferred PowerShell for every provider.'
+        'PowerShell 7.6 or later: the preferred PowerShell for every provider.'
     }
     elseif ($edition -eq 'Core') {
-        'PowerShell 7.4 or later is preferred; this build has the same HTTP paths and is supported.'
+        'PowerShell 7.6 or later is preferred; this build has the same HTTP paths and is supported.'
     }
     else {
-        'Windows PowerShell 5.1 is supported and is what a freshly built domain controller has; the Entra, Okta, Authentik, FreeIPA and PingOne providers are better served by PowerShell 7.4 or later.'
+        'Windows PowerShell 5.1 is supported and is what a freshly built domain controller has; the Entra, Okta, Authentik, FreeIPA and PingOne providers are better served by PowerShell 7.6 or later.'
     }
 
     $script:TestEnvironmentRuntime = [PSCustomObject]@{
