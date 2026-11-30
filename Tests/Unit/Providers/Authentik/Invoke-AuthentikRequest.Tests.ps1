@@ -235,6 +235,23 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'does not retry a refused redirect, which has no status and is not a transport failure' {
+            InModuleScope TestEnvironment {
+                # What Invoke-WebRequest raises for a 3xx under -MaximumRedirection 0.
+                Mock Invoke-WebRequest {
+                    $exception = [System.InvalidOperationException]::new('Operation is not valid due to the current state of the object.')
+                    throw [System.Management.Automation.ErrorRecord]::new(
+                        $exception, 'MaximumRedirectExceeded', [System.Management.Automation.ErrorCategory]::InvalidOperation, $null)
+                }
+
+                { Invoke-AuthentikRequest -Method GET -Path '/core/users' -Connection $script:Connection } |
+                    Should-Throw -ExceptionMessage '*answered with a redirect*'
+
+                Should-Invoke Invoke-WebRequest -Times 1 -Exactly
+                Should-Invoke Start-Sleep -Times 0 -Exactly
+            }
+        }
+
         It 'never retries a POST that failed without a status, because the object may exist' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { throw (New-Object System.IO.IOException('Unable to read data from the transport connection.')) }

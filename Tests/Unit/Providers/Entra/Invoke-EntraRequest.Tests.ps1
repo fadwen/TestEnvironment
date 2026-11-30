@@ -246,7 +246,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
 
                 { Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection } |
-                    Should-Throw -ExceptionMessage '*next-page link to another origin*'
+                    Should-Throw -ExceptionMessage '*next-page link that is not an absolute address on the origin that was asked*'
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
                 Should-Invoke Invoke-WebRequest -Times 0 -Exactly -ParameterFilter { $Uri -like '*elsewhere.example*' }

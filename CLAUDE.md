@@ -255,6 +255,13 @@ bytes, and a test that an accented response is read correctly from the raw strea
 lives in `Send-FreeIPAHttpRequest`, the one function that suite mocks away; keep that in mind before
 changing it.
 
+These lessons were in the code from 1.0.0 and not written down, and the PingOne provider was written
+without them. It shipped a string body, and the fault was found only because the seed data carries
+writing systems beyond Latin. **Verify a round trip on Windows PowerShell 5.1, and compare by codepoint
+or with an ordinal `[string]::Equals`** - never by `.Length`, which three question marks standing in for
+a three-unit name pass, and never with `-eq`, which is linguistic and calls a decomposed and a
+precomposed name equal.
+
 ### A credential goes only to the origin that was asked
 
 `Invoke-TestWebRequest` passes `-MaximumRedirection 0` and turns a 3xx into the error
@@ -270,13 +277,6 @@ names. Each calls `Test-TestSameOrigin` first and ends with an error when the li
 scheme, host or port, before the token is sent there. Authentik pages by number and OneLogin by
 cursor, so they build their own address. A new provider that follows a link from a response
 needs the same check.
-
-These lessons were in the code from 1.0.0 and not written down, and the PingOne provider was written
-without them. It shipped a string body, and the fault was found only because the seed data carries
-writing systems beyond Latin. **Verify a round trip on Windows PowerShell 5.1, and compare by codepoint
-or with an ordinal `[string]::Equals`** - never by `.Length`, which three question marks standing in for
-a three-unit name pass, and never with `-eq`, which is linguistic and calls a decomposed and a
-precomposed name equal.
 
 ### The PingOne token comes from the worker's home environment
 
