@@ -27,8 +27,10 @@ function Get-TestRuntime {
           core-tier PingOne seed measured 25 seconds with it and 25 without, twice each, so it
           is not requested and not listed. A capability that changes nothing is noise.
         - Http.Tls: 'Default' on PowerShell 7, whose HttpClient negotiates TLS 1.2 and 1.3 on
-          its own; 'Tls12Added' on Windows PowerShell, which can still default to TLS 1.0 and
-          has TLS 1.2 added to the enabled set, never removing any.
+          its own; 'Tls12Added' on Windows PowerShell, where a session that names only
+          protocols older than TLS 1.2 has TLS 1.2 added to the set, never removing any. A
+          session set to SystemDefault, or one that already names TLS 1.2 or newer, is left
+          alone: Resolve-TestSecurityProtocol decides.
         - Http.Encoding and Http.Progress are the same on both editions and are listed so the
           object says everything the HTTP layer does: the body always goes out as UTF-8 bytes
           and the response is always decoded from its raw bytes, because Windows PowerShell

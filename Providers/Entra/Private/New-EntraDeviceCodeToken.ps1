@@ -85,14 +85,6 @@
         [string[]]$Scope = @('.default')
     )
 
-    if ($PSVersionTable.PSEdition -eq 'Desktop') {
-        $tls12 = [System.Net.SecurityProtocolType]::Tls12
-        if (([System.Net.ServicePointManager]::SecurityProtocol -band $tls12) -ne $tls12) {
-            [System.Net.ServicePointManager]::SecurityProtocol =
-                [System.Net.ServicePointManager]::SecurityProtocol -bor $tls12
-        }
-    }
-
     $previousProgress = $ProgressPreference
     $ProgressPreference = 'SilentlyContinue'
 

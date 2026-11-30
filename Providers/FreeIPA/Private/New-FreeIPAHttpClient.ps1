@@ -55,13 +55,14 @@ function New-FreeIPAHttpClient {
         [string]$CaCertificate
     )
 
-    # Windows PowerShell defaults to TLS 1.0. Only ever add to the enabled set: clearing it
-    # would change behaviour for everything else in the session.
+    # An older Windows PowerShell names Ssl3 and Tls and nothing newer. TLS 1.2 is added to such
+    # a set and nothing is removed, and SystemDefault is left for the operating system: either
+    # change would alter behaviour for everything else in the session.
     if ($PSVersionTable.PSEdition -eq 'Desktop') {
-        $tls12 = [System.Net.SecurityProtocolType]::Tls12
-        if (([System.Net.ServicePointManager]::SecurityProtocol -band $tls12) -ne $tls12) {
-            [System.Net.ServicePointManager]::SecurityProtocol =
-                [System.Net.ServicePointManager]::SecurityProtocol -bor $tls12
+        $enabledProtocol = [System.Net.ServicePointManager]::SecurityProtocol
+        $neededProtocol = Resolve-TestSecurityProtocol -Current $enabledProtocol
+        if ($neededProtocol -ne $enabledProtocol) {
+            [System.Net.ServicePointManager]::SecurityProtocol = $neededProtocol
         }
         Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
     }
