@@ -162,7 +162,9 @@
             $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
             $message = 'PingOne {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
             throw (New-Object System.Exception($message, $_.Exception))
-        }            $content = $response.Content
+        }
+
+        $content = $response.Content
 
         $page = $null
         if (-not [string]::IsNullOrWhiteSpace($content)) { $page = $content | ConvertFrom-Json }
