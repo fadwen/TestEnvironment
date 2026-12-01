@@ -374,12 +374,20 @@
                 Write-TestMessage -Message "Removing password settings objects..." -Type Info
                 try {
                     $seedTag = (Get-ADTestSeedMarker).Tag
-                    $testPolicies = @(Get-ADFineGrainedPasswordPolicy -Filter '*' `
-                            -Properties adminDescription -ErrorAction SilentlyContinue |
+                    $policyArgs = @{
+                        Filter = '*'
+                        Properties = 'adminDescription'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $testPolicies = @(Get-ADFineGrainedPasswordPolicy @policyArgs |
                             Where-Object { $_.adminDescription -eq $seedTag })
 
-                    $untagged = @(Get-ADFineGrainedPasswordPolicy -Filter '*' `
-                            -Properties adminDescription -ErrorAction SilentlyContinue |
+                    $policyArgs = @{
+                        Filter = '*'
+                        Properties = 'adminDescription'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $untagged = @(Get-ADFineGrainedPasswordPolicy @policyArgs |
                             Where-Object { $_.Name -like 'EdgeCase*' -and $_.adminDescription -ne $seedTag })
                     foreach ($stray in $untagged) {
                         Write-Warning ("The password settings object '$($stray.Name)' looks like one of " +
@@ -492,11 +500,22 @@
                                 if ($zoneName.EndsWith(".$($domain.DNSName)", [StringComparison]::OrdinalIgnoreCase)) {
                                     $label = $zoneName.Substring(0, $zoneName.Length - $domain.DNSName.Length - 1)
                                     try {
-                                        $delegation = Get-DnsServerResourceRecord -ZoneName $domain.DNSName -Name $label `
-                                            -RRType NS @dnsTarget -ErrorAction SilentlyContinue
+                                        $findArgs = @{
+                                            ZoneName = $domain.DNSName
+                                            Name = $label
+                                            RRType = 'NS'
+                                            ErrorAction = 'SilentlyContinue'
+                                        }
+                                        $delegation = Get-DnsServerResourceRecord @findArgs @dnsTarget
                                         if ($delegation) {
-                                            Remove-DnsServerResourceRecord -ZoneName $domain.DNSName -Name $label `
-                                                -RRType NS -Force @dnsTarget -ErrorAction Stop
+                                            $removeArgs = @{
+                                                ZoneName = $domain.DNSName
+                                                Name = $label
+                                                RRType = 'NS'
+                                                Force = $true
+                                                ErrorAction = 'Stop'
+                                            }
+                                            Remove-DnsServerResourceRecord @removeArgs @dnsTarget
                                             Write-Verbose "Removed the delegation for $label from $($domain.DNSName)"
                                         }
                                     } catch {

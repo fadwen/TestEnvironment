@@ -68,11 +68,14 @@ function New-ADTestPasswordPolicy {
             } else {
                 # Protection off on purpose: a protected object cannot be deleted without
                 # clearing the flag first, and this module has to be able to remove what it made.
-                $null = New-ADFineGrainedPasswordPolicy -Name $name @settings `
-                    -Description $row.Purpose `
-                    -ProtectedFromAccidentalDeletion $false `
-                    -OtherAttributes @{ adminDescription = $seed.Tag } `
-                    -ErrorAction Stop
+                $policyArgs = @{
+                    Name = $name
+                    Description = $row.Purpose
+                    ProtectedFromAccidentalDeletion = $false
+                    OtherAttributes = @{ adminDescription = $seed.Tag }
+                    ErrorAction = 'Stop'
+                }
+                $null = New-ADFineGrainedPasswordPolicy @policyArgs @settings
                 $result.CreatedPolicies++
                 Write-Verbose "Created password policy $name"
             }

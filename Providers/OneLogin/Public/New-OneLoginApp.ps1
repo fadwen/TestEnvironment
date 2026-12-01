@@ -130,9 +130,18 @@ function New-OneLoginApp {
                     $sso = $response.sso
                     if ($sso -and $sso.client_id -and $sso.client_secret) {
                         try {
-                            $null = Export-OneLoginAppSecret -Subdomain $connection.Subdomain -AppId ([string]$appId) -AppKey $row.Key -AppName $name `
-                                -ClientId ([string]$sso.client_id) -ClientSecret ([string]$sso.client_secret) `
-                                -UseSecretStore:$UseSecretStore -VaultPassword $VaultPassword -Confirm:$false
+                            $secretArgs = @{
+                                Subdomain = $connection.Subdomain
+                                AppId = ([string]$appId)
+                                AppKey = $row.Key
+                                AppName = $name
+                                ClientId = ([string]$sso.client_id)
+                                ClientSecret = ([string]$sso.client_secret)
+                                UseSecretStore = $UseSecretStore
+                                VaultPassword = $VaultPassword
+                                Confirm = $false
+                            }
+                            $null = Export-OneLoginAppSecret @secretArgs
                             $secretsSaved++
                         } catch { $errors.Add("App $name was created, but its client secret could not be saved: $($_.Exception.Message)") }
                     } else {

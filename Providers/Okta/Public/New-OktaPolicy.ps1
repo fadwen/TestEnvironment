@@ -86,8 +86,13 @@
         if (-not $PSCmdlet.ShouldProcess($name, "Create Okta policy ($($row.Type))")) { continue }
 
         try {
-            $existingPolicies = @(Invoke-OktaRequest -Method GET -Path '/api/v1/policies' `
-                    -Query @{ type = $row.Type; limit = 200 } -Paginate |
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/api/v1/policies'
+                Query = @{ type = $row.Type; limit = 200 }
+                Paginate = $true
+            }
+            $existingPolicies = @(Invoke-OktaRequest @requestArgs |
                     Where-Object { $_.name -eq $name })
 
             if ($existingPolicies.Count -gt 0) {

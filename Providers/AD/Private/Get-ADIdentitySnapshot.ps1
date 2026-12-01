@@ -21,13 +21,25 @@ function Get-ADIdentitySnapshot {
     $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
     $identities = @()
     # A search base that does not exist is an error to the AD cmdlets rather than an empty result.
-    $rootExists = @(Get-ADOrganizationalUnit -Filter "Name -eq '$($script:ADTestRootName)'" -SearchBase $domain.DomainDN `
-            -SearchScope OneLevel -ErrorAction Stop).Count -gt 0
+    $unitArgs = @{
+        Filter = "Name -eq '$($script:ADTestRootName)'"
+        SearchBase = $domain.DomainDN
+        SearchScope = 'OneLevel'
+        ErrorAction = 'Stop'
+    }
+    $rootExists = @(Get-ADOrganizationalUnit @unitArgs).Count -gt 0
     if ($rootExists) {
         $identities = foreach ($user in @(Get-ADUser -Filter '*' -SearchBase "OU=Users,$seedRoot" -Properties adminDescription, DisplayName, GivenName, Surname -ErrorAction Stop |
                     Select-ADTestOwnedObject -Kind user)) {
-            New-TestIdentity -Provider 'AD' -Login ([string]$user.SamAccountName) -DisplayName ([string]$user.DisplayName) `
-                -GivenName ([string]$user.GivenName) -Surname ([string]$user.Surname) -Enabled $user.Enabled
+            $identityArgs = @{
+                Provider = 'AD'
+                Login = ([string]$user.SamAccountName)
+                DisplayName = ([string]$user.DisplayName)
+                GivenName = ([string]$user.GivenName)
+                Surname = ([string]$user.Surname)
+                Enabled = $user.Enabled
+            }
+            New-TestIdentity @identityArgs
         }
     }
     [PSCustomObject]@{ Provider = 'AD'; Target = $domain.DNSName; Identities = @($identities) }

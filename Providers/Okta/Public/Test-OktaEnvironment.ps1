@@ -55,9 +55,9 @@ function Test-OktaEnvironment {
     # --- Users -----------------------------------------------------------------------------
     $userRows = & $read 'OktaUsers.csv'
     $users = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Users' `
-                -Expected @($userRows | ForEach-Object { & $loginOf $_.LoginPrefix }) `
-                -Found @($users | ForEach-Object { [string]$_.profile.login }) -IgnoreCase))
+    $expected = @($userRows | ForEach-Object { & $loginOf $_.LoginPrefix })
+    $found = @($users | ForEach-Object { [string]$_.profile.login })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
 
     $userByLogin = @{}
     foreach ($user in $users) {
@@ -78,15 +78,15 @@ function Test-OktaEnvironment {
     # --- Groups and applications -----------------------------------------------------------
     $groupRows = & $read 'OktaGroups.csv'
     $groups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' `
-                -Expected @($groupRows | ForEach-Object { & $named $_.DisplayName }) `
-                -Found @($groups | ForEach-Object { [string]$_.profile.name })))
+    $expected = @($groupRows | ForEach-Object { & $named $_.DisplayName })
+    $found = @($groups | ForEach-Object { [string]$_.profile.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
 
     $appRows = & $read 'OktaApps.csv'
     $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' `
-                -Expected @($appRows | ForEach-Object { & $named $_.Label }) `
-                -Found @($apps | ForEach-Object { [string]$_.label })))
+    $expected = @($appRows | ForEach-Object { & $named $_.Label })
+    $found = @($apps | ForEach-Object { [string]$_.label })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' -Expected $expected -Found $found))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {

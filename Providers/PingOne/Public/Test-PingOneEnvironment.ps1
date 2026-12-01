@@ -53,16 +53,16 @@ function Test-PingOneEnvironment {
     # --- Populations -----------------------------------------------------------------------
     $populationRows = & $read 'PingOnePopulations.csv'
     $populations = @(Get-PingOneSeededObject -Type Populations -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Populations' `
-                -Expected @($populationRows | ForEach-Object { & $displayOf $_.Name }) `
-                -Found @($populations | ForEach-Object { [string]$_.name })))
+    $expected = @($populationRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($populations | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Populations' -Expected $expected -Found $found))
 
     # --- Users -----------------------------------------------------------------------------
     $userRows = & $read 'PingOneUsers.csv'
     $users = @(Get-PingOneSeededObject -Type Users -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Users' `
-                -Expected @($userRows | ForEach-Object { & $usernameOf $_.Key }) `
-                -Found @($users | ForEach-Object { [string]$_.username }) -IgnoreCase))
+    $expected = @($userRows | ForEach-Object { & $usernameOf $_.Key })
+    $found = @($users | ForEach-Object { [string]$_.username })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
 
     $userByName = @{}
     foreach ($user in $users) { if ($user.username) { $userByName[([string]$user.username).ToLowerInvariant()] = $user } }
@@ -85,21 +85,21 @@ function Test-PingOneEnvironment {
     # --- Groups, applications, resources, attributes ---------------------------------------
     $groupRows = & $read 'PingOneGroups.csv'
     $groups = @(Get-PingOneSeededObject -Type Groups -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' `
-                -Expected @($groupRows | ForEach-Object { & $displayOf $_.Name }) `
-                -Found @($groups | ForEach-Object { [string]$_.name })))
+    $expected = @($groupRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($groups | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
 
     $applicationRows = & $read 'PingOneApplications.csv'
     $applications = @(Get-PingOneSeededObject -Type Applications -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' `
-                -Expected @($applicationRows | ForEach-Object { & $displayOf $_.Name }) `
-                -Found @($applications | ForEach-Object { [string]$_.name })))
+    $expected = @($applicationRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($applications | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' -Expected $expected -Found $found))
 
     $resourceRows = & $read 'PingOneResources.csv'
     $resources = @(Get-PingOneSeededObject -Type Resources -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Resources' `
-                -Expected @($resourceRows | ForEach-Object { & $displayOf $_.Name }) `
-                -Found @($resources | ForEach-Object { [string]$_.name })))
+    $expected = @($resourceRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($resources | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Resources' -Expected $expected -Found $found))
 
     $attributeRows = & $read 'PingOneProfileAttributes.csv'
     $attributes = @(Get-PingOneSeededObject -Type Attributes -Connection $connection)

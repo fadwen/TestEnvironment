@@ -311,8 +311,14 @@ function Get-OneLoginSeededObject {
                 if ($null -eq $detail) { continue }
                 # Every member, asked of the users endpoint rather than read from the group, which
                 # is the one listing that is guaranteed to include people this module did not make.
-                $members = @(Invoke-OneLoginRequest -Method GET -Path 'users' -Query @{ group_id = [string]$group.id; fields = 'id' } `
-                        -Paginate -Connection $Connection | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = 'users'
+                    Query = @{ group_id = [string]$group.id; fields = 'id' }
+                    Paginate = $true
+                    Connection = $Connection
+                }
+                $members = @(Invoke-OneLoginRequest @requestArgs | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
                 $admins = @($detail.admins | Where-Object { $null -ne $_ })
                 $policy = if ($detail.policy_id) { $policyById[[string]$detail.policy_id] } else { $null }
 

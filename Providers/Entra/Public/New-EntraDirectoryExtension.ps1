@@ -64,8 +64,13 @@
             foreach ($delay in 5, 5, 10, 15, 20) {
                 Start-Sleep -Seconds $delay
                 try {
-                    $null = Invoke-EntraRequest -Method GET -Path "/applications/$($created.id)" `
-                        -Query @{ '$select' = 'id' } -Connection $connection
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = "/applications/$($created.id)"
+                        Query = @{ '$select' = 'id' }
+                        Connection = $connection
+                    }
+                    $null = Invoke-EntraRequest @requestArgs
                     $ready = $true
                     break
                 } catch {
@@ -80,8 +85,13 @@
             $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
                 Where-Object { $_.displayName -eq ('{0}Applications' -f $marker.Prefix) } | Select-Object -First 1
             if ($unit) {
-                Add-EntraUnitMember -UnitId $unit.id -ObjectId @($created.id) -Connection $connection `
-                    -Activity 'Placing the schema application' | Out-Null
+                $memberArgs = @{
+                    UnitId = $unit.id
+                    ObjectId = @($created.id)
+                    Connection = $connection
+                    Activity = 'Placing the schema application'
+                }
+                Add-EntraUnitMember @memberArgs | Out-Null
             }
         } catch {
             Write-Error "Failed to create the schema application '${schemaAppName}': $($_.Exception.Message)" -ErrorAction Stop
@@ -97,8 +107,15 @@
     # afterwards fixes it in place rather than requiring a rebuild.
     $existingPrincipals = @()
     try {
-        $existingPrincipals = @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $connection `
-                -Paginate -ConsistencyLevel -Query @{ '$filter' = "appId eq '$($schemaApp.appId)'"; '$select' = 'id' })
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/servicePrincipals'
+            Connection = $connection
+            Paginate = $true
+            ConsistencyLevel = $true
+            Query = @{ '$filter' = "appId eq '$($schemaApp.appId)'"; '$select' = 'id' }
+        }
+        $existingPrincipals = @(Invoke-EntraRequest @requestArgs)
     } catch {
         Write-Verbose "Could not check for the schema application's service principal: $($_.Exception.Message)"
     }
@@ -106,11 +123,18 @@
     if ($existingPrincipals.Count -eq 0) {
         if ($PSCmdlet.ShouldProcess($schemaAppName, 'Create the service principal its extensions require')) {
             try {
-                $principal = Invoke-EntraRequest -Method POST -Path '/servicePrincipals' -Connection $connection `
-                    -RetryOnNotFound -RetryOnErrorMatch 'does not reference a valid application object' -Body @{
-                    appId = $schemaApp.appId
-                    tags = @($marker.Tag)
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/servicePrincipals'
+                    Connection = $connection
+                    RetryOnNotFound = $true
+                    RetryOnErrorMatch = 'does not reference a valid application object'
+                    Body = @{
+                        appId = $schemaApp.appId
+                        tags = @($marker.Tag)
+                    }
                 }
+                $principal = Invoke-EntraRequest @requestArgs
                 Write-Verbose "Created the schema application's service principal ($($principal.id))"
                 # Provisioning the attributes behind it is not instant once the principal
                 # appears, so the availability poll below does the actual waiting.
@@ -131,8 +155,13 @@
     $created = [System.Collections.Generic.List[object]]::new()
     $existing = @()
     try {
-        $existing = @(Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
-                -Path "/applications/$($schemaApp.id)/extensionProperties")
+        $requestArgs = @{
+            Method = 'GET'
+            Connection = $connection
+            Paginate = $true
+            Path = "/applications/$($schemaApp.id)/extensionProperties"
+        }
+        $existing = @(Invoke-EntraRequest @requestArgs)
     } catch {
         Write-Verbose "Could not list existing extension properties: $($_.Exception.Message)"
     }
@@ -142,8 +171,13 @@
         $index++
         $propertyName = 'extension_{0}_{1}' -f $appIdCompact, $definition.Name
 
-        Write-TestProgress -Activity 'Seeding directory extensions' -Status $definition.Name `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding directory extensions'
+            Status = $definition.Name
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         $already = $existing | Where-Object { $_.name -eq $propertyName } | Select-Object -First 1
         if ($already) {
@@ -164,12 +198,18 @@
         if (-not $PSCmdlet.ShouldProcess($definition.Name, "Create $($definition.DataType) extension on $($definition.TargetObject)")) { continue }
 
         try {
-            $property = Invoke-EntraRequest -Method POST -Connection $connection -RetryOnNotFound `
-                -Path "/applications/$($schemaApp.id)/extensionProperties" -Body @{
-                name = $definition.Name
-                dataType = $definition.DataType
-                targetObjects = @($definition.TargetObject)
+            $requestArgs = @{
+                Method = 'POST'
+                Connection = $connection
+                RetryOnNotFound = $true
+                Path = "/applications/$($schemaApp.id)/extensionProperties"
+                Body = @{
+                    name = $definition.Name
+                    dataType = $definition.DataType
+                    targetObjects = @($definition.TargetObject)
+                }
             }
+            $property = Invoke-EntraRequest @requestArgs
         } catch {
             Write-Error "Failed to create extension '$($definition.Name)': $($_.Exception.Message)"
             continue
@@ -199,8 +239,13 @@
 
             $live = @{}
             try {
-                foreach ($property in (Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
-                            -Path "/applications/$($schemaApp.id)/extensionProperties")) {
+                $requestArgs = @{
+                    Method = 'GET'
+                    Connection = $connection
+                    Paginate = $true
+                    Path = "/applications/$($schemaApp.id)/extensionProperties"
+                }
+                foreach ($property in (Invoke-EntraRequest @requestArgs)) {
                     $live[$property.name] = $property
                 }
             } catch {
@@ -218,12 +263,18 @@
             foreach ($missingExtension in $absent) {
                 $definition = $definitions | Where-Object { $_.Key -eq $missingExtension.Key } | Select-Object -First 1
                 try {
-                    $property = Invoke-EntraRequest -Method POST -Connection $connection -RetryOnNotFound `
-                        -Path "/applications/$($schemaApp.id)/extensionProperties" -Body @{
-                        name = $definition.Name
-                        dataType = $definition.DataType
-                        targetObjects = @($definition.TargetObject)
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Connection = $connection
+                        RetryOnNotFound = $true
+                        Path = "/applications/$($schemaApp.id)/extensionProperties"
+                        Body = @{
+                            name = $definition.Name
+                            dataType = $definition.DataType
+                            targetObjects = @($definition.TargetObject)
+                        }
                     }
+                    $property = Invoke-EntraRequest @requestArgs
                     $missingExtension.Id = $property.id
                 } catch {
                     Write-Verbose "Recreating '$($definition.Name)' failed: $($_.Exception.Message)"
@@ -236,8 +287,13 @@
         # of it.
         $confirmed = @{}
         try {
-            foreach ($property in (Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
-                        -Path "/applications/$($schemaApp.id)/extensionProperties")) {
+            $requestArgs = @{
+                Method = 'GET'
+                Connection = $connection
+                Paginate = $true
+                Path = "/applications/$($schemaApp.id)/extensionProperties"
+            }
+            foreach ($property in (Invoke-EntraRequest @requestArgs)) {
                 $confirmed[$property.name] = $true
             }
         } catch {
@@ -269,8 +325,13 @@
         $usable = @{}
         foreach ($delay in 10, 15, 20, 30, 30, 45) {
             try {
-                $available = Invoke-EntraRequest -Method POST -Connection $connection `
-                    -Path '/directoryObjects/getAvailableExtensionProperties' -Body @{ isSyncedFromOnPremises = $false }
+                $requestArgs = @{
+                    Method = 'POST'
+                    Connection = $connection
+                    Path = '/directoryObjects/getAvailableExtensionProperties'
+                    Body = @{ isSyncedFromOnPremises = $false }
+                }
+                $available = Invoke-EntraRequest @requestArgs
                 $usable = @{}
                 foreach ($property in @($available.value)) { $usable[$property.name] = $true }
             } catch {
@@ -373,9 +434,15 @@
             # rejected with "The following extension properties are not available" for a few
             # seconds after the definition is created, which reads like the attribute does not
             # exist rather than like a replication delay.
-            $results = @(Invoke-EntraBatch -Request $requests.ToArray() -Connection $connection -RetryOnNotFound `
-                    -RetryOnErrorMatch 'extension properties are not available' `
-                    -Activity 'Writing extension values' -ShowProgress:$ShowProgress)
+            $batchArgs = @{
+                Request = $requests.ToArray()
+                Connection = $connection
+                RetryOnNotFound = $true
+                RetryOnErrorMatch = 'extension properties are not available'
+                Activity = 'Writing extension values'
+                ShowProgress = $ShowProgress
+            }
+            $results = @(Invoke-EntraBatch @batchArgs)
 
             $failed = @($results | Where-Object { -not $_.Success })
             if ($failed.Count -gt 0) {

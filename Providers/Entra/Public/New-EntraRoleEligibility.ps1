@@ -45,9 +45,14 @@ function New-EntraRoleEligibility {
     # Existing eligibilities, read once so a re-run is quiet rather than a wall of conflicts.
     $existing = @()
     try {
-        $existing = @(Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
-                -Path '/roleManagement/directory/roleEligibilitySchedules' `
-                -Query @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId' })
+        $requestArgs = @{
+            Method = 'GET'
+            Connection = $connection
+            Paginate = $true
+            Path = '/roleManagement/directory/roleEligibilitySchedules'
+            Query = @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId' }
+        }
+        $existing = @(Invoke-EntraRequest @requestArgs)
     } catch {
         Write-Verbose "Could not read the existing eligibility schedules: $($_.Exception.Message)"
     }
@@ -58,8 +63,13 @@ function New-EntraRoleEligibility {
 
     foreach ($definition in $definitions) {
         $index++
-        Write-TestProgress -Activity 'Seeding role eligibilities' -Status $definition.Key `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding role eligibilities'
+            Status = $definition.Key
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         # --- The role, which must be one this module created -----------------------------
         $roleRow = $roleSeed | Where-Object { $_.Key -eq $definition.RoleKey } | Select-Object -First 1
@@ -78,8 +88,13 @@ function New-EntraRoleEligibility {
 
         # --- The principal ---------------------------------------------------------------
         $principalKind = if ($definition.PrincipalKind -eq 'Group') { 'Group' } else { 'User' }
-        $principalId = Resolve-EntraSeededId -Key $definition.PrincipalKey -Kind $principalKind `
-            -Cache $principalCache -Connection $connection
+        $idArgs = @{
+            Key = $definition.PrincipalKey
+            Kind = $principalKind
+            Cache = $principalCache
+            Connection = $connection
+        }
+        $principalId = Resolve-EntraSeededId @idArgs
 
         if (-not $principalId) {
             Write-Warning ("Eligibility '$($definition.Key)' names $($principalKind.ToLower()) " +
@@ -134,29 +149,34 @@ function New-EntraRoleEligibility {
         try {
             # adminAssign on roleEligibilityScheduleRequests. The active counterpart lives at
             # roleAssignmentScheduleRequests, and this module never posts to it.
-            $request = Invoke-EntraRequest -Method POST -Connection $connection `
-                -Path '/roleManagement/directory/roleEligibilityScheduleRequests' -Body @{
-                action = 'adminAssign'
-                principalId = $principalId
-                roleDefinitionId = $role.id
-                directoryScopeId = $scope
+            $requestArgs = @{
+                Method = 'POST'
+                Connection = $connection
+                Path = '/roleManagement/directory/roleEligibilityScheduleRequests'
+                Body = @{
+                    action = 'adminAssign'
+                    principalId = $principalId
+                    roleDefinitionId = $role.id
+                    directoryScopeId = $scope
 
-                # For the human reading PIM's audit view, and for nothing else. The justification
-                # lives on the *request*, not on the schedule it produces - a
-                # unifiedRoleEligibilitySchedule exposes no such property - so teardown cannot
-                # read it back and does not try. Ownership rests entirely on the role definition
-                # the schedule points at, which is the one marker that survives.
-                justification = $marker.Description
-                scheduleInfo = @{
-                    startDateTime = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-                    expiration = @{
-                        # afterDuration rather than noExpiration, on purpose. A lab that is
-                        # never torn down stops offering the activation after this elapses.
-                        type = 'afterDuration'
-                        duration = 'P{0}D' -f $days
+                    # For the human reading PIM's audit view, and for nothing else. The justification
+                    # lives on the *request*, not on the schedule it produces - a
+                    # unifiedRoleEligibilitySchedule exposes no such property - so teardown cannot
+                    # read it back and does not try. Ownership rests entirely on the role definition
+                    # the schedule points at, which is the one marker that survives.
+                    justification = $marker.Description
+                    scheduleInfo = @{
+                        startDateTime = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+                        expiration = @{
+                            # afterDuration rather than noExpiration, on purpose. A lab that is
+                            # never torn down stops offering the activation after this elapses.
+                            type = 'afterDuration'
+                            duration = 'P{0}D' -f $days
+                        }
                     }
                 }
             }
+            $request = Invoke-EntraRequest @requestArgs
         } catch {
             $message = $_.Exception.Message
 

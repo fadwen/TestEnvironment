@@ -108,8 +108,12 @@
             try {
                 # Get ALL properties from AD
                 $searchBase = "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $testUsers = Get-ADUser -Filter '*' -SearchBase $searchBase `
-                    -Properties DisplayName, Department, Title, Office, Manager, Description
+                $userArgs = @{
+                    Filter = '*'
+                    SearchBase = $searchBase
+                    Properties = 'DisplayName', 'Department', 'Title', 'Office', 'Manager', 'Description'
+                }
+                $testUsers = Get-ADUser @userArgs
 
                 $reportData.TestUsers = $testUsers
             } catch {
@@ -122,8 +126,12 @@
             try {
                 # Get ALL properties from AD
                 $searchBase = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $testServiceAccounts = Get-ADUser -Filter '*' -SearchBase $searchBase `
-                    -Properties Description, ServicePrincipalNames, TrustedForDelegation
+                $userArgs = @{
+                    Filter = '*'
+                    SearchBase = $searchBase
+                    Properties = 'Description', 'ServicePrincipalNames', 'TrustedForDelegation'
+                }
+                $testServiceAccounts = Get-ADUser @userArgs
 
                 $reportData.TestServiceAccounts = $testServiceAccounts
             } catch {
@@ -136,8 +144,12 @@
             try {
                 # Get ALL properties from AD
                 $searchBase = "OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $testDevices = Get-ADComputer -Filter '*' -SearchBase $searchBase `
-                    -Properties OperatingSystem, OperatingSystemVersion, Description
+                $computerArgs = @{
+                    Filter = '*'
+                    SearchBase = $searchBase
+                    Properties = 'OperatingSystem', 'OperatingSystemVersion', 'Description'
+                }
+                $testDevices = Get-ADComputer @computerArgs
 
                 $reportData.TestDevices = $testDevices
             } catch {
@@ -257,8 +269,14 @@
                     })
                 GroupMembers = @($reportData.GroupMembers)
             }
-            $report = New-TestEnvironmentReport -Provider 'AD' -Target $domain.DNSName -TypeName 'ADEnvironmentReport' -Section $sections `
-                -Property ([ordered]@{ Domain = $domain.DNSName; CorrelationId = $correlationId })
+            $reportArgs = @{
+                Provider = 'AD'
+                Target = $domain.DNSName
+                TypeName = 'ADEnvironmentReport'
+                Section = $sections
+                Property = ([ordered]@{ Domain = $domain.DNSName; CorrelationId = $correlationId })
+            }
+            $report = New-TestEnvironmentReport @reportArgs
 
             if ($OutputFormat -eq 'Console') {
                 if ($report.Counts.OrganizationalUnits -gt 0) {
@@ -292,8 +310,15 @@
                 }
                 Write-Host ""
             } else {
-                Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
-                    -FilePrefix 'ADLab' -Title 'Active Directory Test Environment Report' -Note @("Domain $($domain.DNSName)")
+                $reportArgs = @{
+                    Report = $report
+                    OutputFormat = $OutputFormat
+                    OutputPath = $OutputPath
+                    FilePrefix = 'ADLab'
+                    Title = 'Active Directory Test Environment Report'
+                    Note = @("Domain $($domain.DNSName)")
+                }
+                Export-TestEnvironmentReport @reportArgs
             }
 
             if ($PassThru) { return $report }

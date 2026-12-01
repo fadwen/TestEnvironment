@@ -103,12 +103,20 @@
     $grantedNow = @()
     if ($script:EntraConnection) {
         try {
-            $null = Invoke-EntraRequest -Method GET -Path "/applications/$($record.applicationObjectId)" `
-                -Query @{ '$select' = 'id' }
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/applications/$($record.applicationObjectId)"
+                Query = @{ '$select' = 'id' }
+            }
+            $null = Invoke-EntraRequest @requestArgs
             $applicationExists = $true
 
-            $assignments = @(Invoke-EntraRequest -Method GET -Paginate `
-                    -Path "/servicePrincipals/$($record.servicePrincipalId)/appRoleAssignments")
+            $requestArgs = @{
+                Method = 'GET'
+                Paginate = $true
+                Path = "/servicePrincipals/$($record.servicePrincipalId)/appRoleAssignments"
+            }
+            $assignments = @(Invoke-EntraRequest @requestArgs)
             $catalogue = @{}
             foreach ($permission in (Get-EntraSeedData -Name 'EntraServiceAppPermissions')) {
                 $catalogue[$permission.AppRoleId] = $permission.Permission

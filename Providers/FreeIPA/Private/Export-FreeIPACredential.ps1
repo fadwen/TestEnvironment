@@ -103,7 +103,16 @@ function Export-FreeIPACredential {
     }
     if (-not [string]::IsNullOrWhiteSpace($CaCertificate)) { $record['caCertificate'] = $CaCertificate }
 
-    Export-TestCredentialRecord -Path $Path -Record $record -Secret $Password -SecretField 'passwordProtected' `
-        -SecretName ('FreeIPAEnvironment-{0}-{1}' -f ([uri]$BaseUrl).Host, $Username) `
-        -UseSecretStore:$UseSecretStore -VaultName $VaultName -VaultPassword $VaultPassword -Confirm:$false
+    $recordArgs = @{
+        Path = $Path
+        Record = $record
+        Secret = $Password
+        SecretField = 'passwordProtected'
+        SecretName = ('FreeIPAEnvironment-{0}-{1}' -f ([uri]$BaseUrl).Host, $Username)
+        UseSecretStore = $UseSecretStore
+        VaultName = $VaultName
+        VaultPassword = $VaultPassword
+        Confirm = $false
+    }
+    Export-TestCredentialRecord @recordArgs
 }

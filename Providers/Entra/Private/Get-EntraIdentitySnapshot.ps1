@@ -23,8 +23,16 @@ function Get-EntraIdentitySnapshot {
         $login = [string]$user.userPrincipalName
         $local = ($login -split '@', 2)[0]
         if ($local.StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)) { $local = $local.Substring($marker.Prefix.Length) }
-        New-TestIdentity -Provider 'Entra' -Login $login -Key $local -DisplayName ([string]$user.displayName) `
-            -GivenName ([string]$user.givenName) -Surname ([string]$user.surname) -Enabled $user.accountEnabled
+        $identityArgs = @{
+            Provider = 'Entra'
+            Login = $login
+            Key = $local
+            DisplayName = ([string]$user.displayName)
+            GivenName = ([string]$user.givenName)
+            Surname = ([string]$user.surname)
+            Enabled = $user.accountEnabled
+        }
+        New-TestIdentity @identityArgs
     }
     [PSCustomObject]@{ Provider = 'Entra'; Target = $connection.TenantId; Identities = @($identities) }
 }

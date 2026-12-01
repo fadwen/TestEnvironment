@@ -245,8 +245,16 @@
         # array of its key names, with every value gone.
         $headerSource = $null
         if ($errorResponse.PSObject.Properties['Headers']) { $headerSource = $errorResponse.Headers }
-        $failure = New-TestWebRequestError -Method $Method -Uri $Uri -StatusCode $status -StatusDescription $description `
-            -Headers (& $toHeaderTable $headerSource) -Body $body -InnerException $thrown.Exception
+        $errorArgs = @{
+            Method = $Method
+            Uri = $Uri
+            StatusCode = $status
+            StatusDescription = $description
+            Headers = (& $toHeaderTable $headerSource)
+            Body = $body
+            InnerException = $thrown.Exception
+        }
+        $failure = New-TestWebRequestError @errorArgs
     } finally {
         $ProgressPreference = $previousProgress
     }
@@ -265,8 +273,15 @@
     # body already decoded from its raw bytes, and becomes the same record the catch above builds.
     if ($statusCode -ge 400) {
         $description = if ($response.PSObject.Properties['StatusDescription']) { [string]$response.StatusDescription } else { '' }
-        $failure = New-TestWebRequestError -Method $Method -Uri $Uri -StatusCode $statusCode -StatusDescription $description `
-            -Headers $headerTable -Body $content
+        $errorArgs = @{
+            Method = $Method
+            Uri = $Uri
+            StatusCode = $statusCode
+            StatusDescription = $description
+            Headers = $headerTable
+            Body = $content
+        }
+        $failure = New-TestWebRequestError @errorArgs
         $PSCmdlet.ThrowTerminatingError($failure)
     }
 

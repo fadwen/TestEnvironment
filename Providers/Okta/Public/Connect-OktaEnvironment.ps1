@@ -188,8 +188,11 @@
 
     $script:OktaConnection = $candidate
 
-    Write-TestMessage -Message "Connected to $normalisedOrg as $authType (prefix $($candidate.Prefix))" `
-        -Type Success
+    $messageArgs = @{
+        Message = "Connected to $normalisedOrg as $authType (prefix $($candidate.Prefix))"
+        Type = 'Success'
+    }
+    Write-TestMessage @messageArgs
 
     if ($PassThru) {
         # The Authorization header is deliberately absent from what is returned. It is a live

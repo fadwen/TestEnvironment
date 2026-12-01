@@ -41,8 +41,13 @@
         $index++
         $displayName = '{0}{1}' -f $marker.Prefix, $definition.Suffix
 
-        Write-TestProgress -Activity 'Seeding administrative units' -Status $displayName `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding administrative units'
+            Status = $displayName
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         # Re-running over an existing environment must not create a second container with the
         # same name, because teardown would then find members split across both.

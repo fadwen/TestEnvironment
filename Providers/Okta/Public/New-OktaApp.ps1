@@ -68,8 +68,13 @@
         if (-not $PSCmdlet.ShouldProcess($label, "Create Okta app ($($row.SignOnMode))")) { continue }
 
         try {
-            $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' `
-                    -Query @{ q = $label; limit = 50 } -Paginate |
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/api/v1/apps'
+                Query = @{ q = $label; limit = 50 }
+                Paginate = $true
+            }
+            $existing = @(Invoke-OktaRequest @requestArgs |
                     Where-Object { $_.label -eq $label })
 
             if ($existing.Count -gt 0) {
@@ -147,8 +152,11 @@
 
                     # PUT is idempotent: reassigning an already-assigned group is a no-op rather
                     # than an error, so a re-run needs no membership check.
-                    $null = Invoke-OktaRequest -Method PUT `
-                        -Path "/api/v1/apps/$($app.id)/groups/$($groupIdByKey[$groupKey])"
+                    $requestArgs = @{
+                        Method = 'PUT'
+                        Path = "/api/v1/apps/$($app.id)/groups/$($groupIdByKey[$groupKey])"
+                    }
+                    $null = Invoke-OktaRequest @requestArgs
                     $assignedGroups += $groupKey
                     $result.GroupsAssigned++
                 }
@@ -157,8 +165,12 @@
                 # this, a re-run reports a conflict for every user already assigned.
                 $alreadyAssigned = @()
                 if ($result.ExistingApps -gt 0 -or $existing.Count -gt 0) {
-                    $alreadyAssigned = @(Invoke-OktaRequest -Method GET `
-                            -Path "/api/v1/apps/$($app.id)/users" -Paginate |
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = "/api/v1/apps/$($app.id)/users"
+                        Paginate = $true
+                    }
+                    $alreadyAssigned = @(Invoke-OktaRequest @requestArgs |
                             ForEach-Object { $_.id })
                 }
 
@@ -178,8 +190,12 @@
                         continue
                     }
 
-                    $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$($app.id)/users" `
-                        -Body @{ id = $userId; scope = 'USER' }
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = "/api/v1/apps/$($app.id)/users"
+                        Body = @{ id = $userId; scope = 'USER' }
+                    }
+                    $null = Invoke-OktaRequest @requestArgs
                     $assignedUsers += $login
                     $result.UsersAssigned++
                 }

@@ -24,8 +24,15 @@ function Get-OneLoginAppCredential {
     foreach ($record in @(Get-OneLoginAppSecretRecord -Subdomain $account)) {
         if ($Key -and $Key -notcontains $record.AppKey) { continue }
 
-        $stored = Import-TestCredentialRecord -Path $record.Path -Required 'appId', 'clientId' -SecretField 'clientSecretProtected' `
-            -SecretLabel 'client secret' -MissingRecordMessage 'Seed the app with New-OneLoginApp -SaveAppSecret.' -VaultPassword $VaultPassword
+        $recordArgs = @{
+            Path = $record.Path
+            Required = 'appId', 'clientId'
+            SecretField = 'clientSecretProtected'
+            SecretLabel = 'client secret'
+            MissingRecordMessage = 'Seed the app with New-OneLoginApp -SaveAppSecret.'
+            VaultPassword = $VaultPassword
+        }
+        $stored = Import-TestCredentialRecord @recordArgs
         $secure = ConvertTo-TestSecureString -PlainText $stored.Secret
         $stored = $null
 

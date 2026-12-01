@@ -116,7 +116,16 @@ function Export-OneLoginAppSecret {
         createdUtc = [DateTime]::UtcNow.ToString('o')
     }
 
-    Export-TestCredentialRecord -Path $path -Record $record -Secret $ClientSecret -SecretField 'clientSecretProtected' `
-        -SecretName ('OneLoginEnvironment-{0}-app-{1}' -f $Subdomain.ToLowerInvariant(), $AppId) `
-        -UseSecretStore:$UseSecretStore -VaultName $VaultName -VaultPassword $VaultPassword -Confirm:$false
+    $recordArgs = @{
+        Path = $path
+        Record = $record
+        Secret = $ClientSecret
+        SecretField = 'clientSecretProtected'
+        SecretName = ('OneLoginEnvironment-{0}-app-{1}' -f $Subdomain.ToLowerInvariant(), $AppId)
+        UseSecretStore = $UseSecretStore
+        VaultName = $VaultName
+        VaultPassword = $VaultPassword
+        Confirm = $false
+    }
+    Export-TestCredentialRecord @recordArgs
 }

@@ -91,10 +91,14 @@ function Get-PingOneAccessToken {
         # Encoding, TLS and the progress bar are Invoke-TestWebRequest's job, the same as for every
         # other call this module makes.
         try {
-            $response = Invoke-TestWebRequest -Method POST -Uri $uri `
-                -Headers @{ Authorization = "Basic $basic" } `
-                -Body 'grant_type=client_credentials' `
-                -ContentType 'application/x-www-form-urlencoded'
+            $requestArgs = @{
+                Method = 'POST'
+                Uri = $uri
+                Headers = @{ Authorization = "Basic $basic" }
+                Body = 'grant_type=client_credentials'
+                ContentType = 'application/x-www-form-urlencoded'
+            }
+            $response = Invoke-TestWebRequest @requestArgs
             $payload = $response.Content | ConvertFrom-Json
         } catch {
             $detail = Get-PingOneErrorDetail -ErrorRecord $_

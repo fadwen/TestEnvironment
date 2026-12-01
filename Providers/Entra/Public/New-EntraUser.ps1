@@ -97,8 +97,13 @@
         return
     }
 
-    $createResults = @(Invoke-EntraBatch -Request $createRequests -Connection $connection `
-            -Activity 'Seeding users' -ShowProgress:$ShowProgress)
+    $batchArgs = @{
+        Request = $createRequests
+        Connection = $connection
+        Activity = 'Seeding users'
+        ShowProgress = $ShowProgress
+    }
+    $createResults = @(Invoke-EntraBatch @batchArgs)
 
     $idByKey = @{}
     foreach ($result in $createResults) {
@@ -125,8 +130,13 @@
             }
         }
 
-        $tagResults = @(Invoke-EntraBatch -Request @($tagRequests) -Connection $connection `
-                -Activity 'Tagging users' -ShowProgress:$ShowProgress)
+        $batchArgs = @{
+            Request = @($tagRequests)
+            Connection = $connection
+            Activity = 'Tagging users'
+            ShowProgress = $ShowProgress
+        }
+        $tagResults = @(Invoke-EntraBatch @batchArgs)
         $untagged = @($tagResults | Where-Object { -not $_.Success })
         if ($untagged.Count -gt 0) {
             Write-Warning ("$($untagged.Count) user(s) were created but could not be tagged. They remain " +
@@ -156,8 +166,13 @@
         }
 
         if ($managerRequests.Count -gt 0) {
-            $managerResults = @(Invoke-EntraBatch -Request $managerRequests.ToArray() -Connection $connection `
-                    -Activity 'Setting managers' -ShowProgress:$ShowProgress)
+            $batchArgs = @{
+                Request = $managerRequests.ToArray()
+                Connection = $connection
+                Activity = 'Setting managers'
+                ShowProgress = $ShowProgress
+            }
+            $managerResults = @(Invoke-EntraBatch @batchArgs)
             $failed = @($managerResults | Where-Object { -not $_.Success })
             if ($failed.Count -gt 0) {
                 Write-Warning "$($failed.Count) manager relationship(s) could not be set. First error: $($failed[0].Error)"
@@ -172,8 +187,14 @@
             Where-Object { $_.displayName -eq ('{0}Users' -f $marker.Prefix) } | Select-Object -First 1
 
         if ($unit) {
-            $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
-                -Activity 'Placing users in their administrative unit' -ShowProgress:$ShowProgress
+            $memberArgs = @{
+                UnitId = $unit.id
+                ObjectId = @($idByKey.Values)
+                Connection = $connection
+                Activity = 'Placing users in their administrative unit'
+                ShowProgress = $ShowProgress
+            }
+            $placed = Add-EntraUnitMember @memberArgs
             Write-Verbose "Placed $placed user(s) in '$($unit.displayName)'"
         } else {
             Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the created users are not " +

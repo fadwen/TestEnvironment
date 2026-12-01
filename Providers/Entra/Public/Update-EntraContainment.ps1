@@ -85,8 +85,13 @@
 
     foreach ($type in $ObjectType) {
         $index++
-        Write-TestProgress -Activity 'Reconciling containment' -Status $type `
-            -PercentComplete ([int](100 * $index / $ObjectType.Count)) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Reconciling containment'
+            Status = $type
+            PercentComplete = ([int](100 * $index / $ObjectType.Count))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         $unitName = '{0}{1}' -f $marker.Prefix, $type
         $unit = $units | Where-Object { $_.displayName -eq $unitName } | Select-Object -First 1
@@ -101,9 +106,14 @@
 
         $contained = @{}
         try {
-            foreach ($member in (Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
-                        -Path "/directory/administrativeUnits/$($unit.id)/members/microsoft.graph.$($graphType[$type])" `
-                        -Query @{ '$select' = 'id' })) {
+            $requestArgs = @{
+                Method = 'GET'
+                Connection = $connection
+                Paginate = $true
+                Path = "/directory/administrativeUnits/$($unit.id)/members/microsoft.graph.$($graphType[$type])"
+                Query = @{ '$select' = 'id' }
+            }
+            foreach ($member in (Invoke-EntraRequest @requestArgs)) {
                 $contained[$member.id] = $true
             }
         } catch {
@@ -116,8 +126,14 @@
         $added = 0
         if ($missing.Count -gt 0) {
             if ($PSCmdlet.ShouldProcess($unitName, "Place $($missing.Count) $type")) {
-                $added = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($missing.id) -Connection $connection `
-                    -Activity "Placing $type in $unitName" -ShowProgress:$ShowProgress
+                $memberArgs = @{
+                    UnitId = $unit.id
+                    ObjectId = @($missing.id)
+                    Connection = $connection
+                    Activity = "Placing $type in $unitName"
+                    ShowProgress = $ShowProgress
+                }
+                $added = Add-EntraUnitMember @memberArgs
             }
         }
 

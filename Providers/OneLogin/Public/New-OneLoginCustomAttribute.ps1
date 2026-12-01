@@ -41,8 +41,13 @@ function New-OneLoginCustomAttribute {
         if (-not $PSCmdlet.ShouldProcess($row.Shortname, 'Create OneLogin custom user field')) { continue }
 
         try {
-            $result = Invoke-OneLoginRequest -Method POST -Path 'users/custom_attributes' `
-                -Body @{ user_field = @{ name = $row.Name; shortname = $row.Shortname } } -Connection $connection
+            $requestArgs = @{
+                Method = 'POST'
+                Path = 'users/custom_attributes'
+                Body = @{ user_field = @{ name = $row.Name; shortname = $row.Shortname } }
+                Connection = $connection
+            }
+            $result = Invoke-OneLoginRequest @requestArgs
             $created.Add([PSCustomObject]@{ Shortname = $row.Shortname; Id = $result.id })
             Write-Verbose "Created custom field $($row.Shortname)"
         } catch {

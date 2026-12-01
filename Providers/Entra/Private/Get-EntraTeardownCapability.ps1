@@ -89,16 +89,28 @@ function Get-EntraTeardownCapability {
             $me = Invoke-EntraRequest -Method GET -Path '/me' -Query @{ '$select' = 'id' } -Connection $Connection
             $identityObjectId = [string]$me.id
         } elseif ($Connection.ClientId) {
-            $principal = @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $Connection -Paginate -ConsistencyLevel `
-                    -Query @{ '$filter' = "appId eq '$($Connection.ClientId)'"; '$select' = 'id' }) | Select-Object -First 1
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/servicePrincipals'
+                Connection = $Connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{ '$filter' = "appId eq '$($Connection.ClientId)'"; '$select' = 'id' }
+            }
+            $principal = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
             if ($principal) { $identityObjectId = [string]$principal.id }
         }
 
         if ($identityObjectId) {
             $container = if ($identityKind -eq 'User') { '/users' } else { '/servicePrincipals' }
-            $memberships = @(Invoke-EntraRequest -Method GET -Connection $Connection -Paginate `
-                    -Path "$container/$identityObjectId/transitiveMemberOf/microsoft.graph.directoryRole" `
-                    -Query @{ '$select' = 'roleTemplateId,displayName' })
+            $requestArgs = @{
+                Method = 'GET'
+                Connection = $Connection
+                Paginate = $true
+                Path = "$container/$identityObjectId/transitiveMemberOf/microsoft.graph.directoryRole"
+                Query = @{ '$select' = 'roleTemplateId,displayName' }
+            }
+            $memberships = @(Invoke-EntraRequest @requestArgs)
             $directoryRoles = @($memberships | ForEach-Object { [string]$_.roleTemplateId } | Where-Object { $_ })
             $rolesKnown = $true
         }

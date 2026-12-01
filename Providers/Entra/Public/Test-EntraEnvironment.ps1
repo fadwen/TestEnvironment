@@ -59,9 +59,9 @@ function Test-EntraEnvironment {
     $members = @($allUsers | Where-Object { $_.userType -ne 'Guest' })
     $guests = @($allUsers | Where-Object { $_.userType -eq 'Guest' })
 
-    $checks.Add((New-TestEnvironmentCheck -Name 'Users' `
-                -Expected @($userRows | ForEach-Object { & $upnOf $_.Key }) `
-                -Found @($members | ForEach-Object { [string]$_.userPrincipalName }) -IgnoreCase))
+    $expected = @($userRows | ForEach-Object { & $upnOf $_.Key })
+    $found = @($members | ForEach-Object { [string]$_.userPrincipalName })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
 
     $userByUpn = @{}
     foreach ($user in $members) {
@@ -82,15 +82,15 @@ function Test-EntraEnvironment {
     # --- Groups, devices, applications -----------------------------------------------------
     $groupRows = @(Get-EntraSeedData -Name EntraGroups)
     $groups = @(Get-EntraSeededObject -Type Groups -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' `
-                -Expected @($groupRows | ForEach-Object { & $prefixed $_.DisplayName }) `
-                -Found @($groups | ForEach-Object { [string]$_.displayName })))
+    $expected = @($groupRows | ForEach-Object { & $prefixed $_.DisplayName })
+    $found = @($groups | ForEach-Object { [string]$_.displayName })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
 
     $deviceRows = @(Get-EntraSeedData -Name EntraDevices)
     $devices = @(Get-EntraSeededObject -Type Devices -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Devices' `
-                -Expected @($deviceRows | ForEach-Object { & $prefixed $_.DisplayName }) `
-                -Found @($devices | ForEach-Object { [string]$_.displayName })))
+    $expected = @($deviceRows | ForEach-Object { & $prefixed $_.DisplayName })
+    $found = @($devices | ForEach-Object { [string]$_.displayName })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Devices' -Expected $expected -Found $found))
 
     $applicationRows = @(Get-EntraSeedData -Name EntraApplications)
     $expectedApplications = @($applicationRows | ForEach-Object { & $prefixed $_.DisplayName })
@@ -98,9 +98,8 @@ function Test-EntraEnvironment {
     # step creates and no row names.
     if (@(Get-EntraSeedData -Name EntraDirectoryExtensions).Count -gt 0) { $expectedApplications += (& $prefixed 'Schema') }
     $applications = @(Get-EntraSeededObject -Type Applications -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' `
-                -Expected $expectedApplications `
-                -Found @($applications | ForEach-Object { [string]$_.displayName })))
+    $found = @($applications | ForEach-Object { [string]$_.displayName })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' -Expected $expectedApplications -Found $found))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {

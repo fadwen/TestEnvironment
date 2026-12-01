@@ -196,8 +196,14 @@
 
         if ($approved.Count -eq 0) { return }
 
-        $results = @(Invoke-EntraBatch -Request $approved.ToArray() -Connection $connection -RetryOnNotFound `
-                -Activity "Deleting $Type" -ShowProgress:$ShowProgress)
+        $batchArgs = @{
+            Request = $approved.ToArray()
+            Connection = $connection
+            RetryOnNotFound = $true
+            Activity = "Deleting $Type"
+            ShowProgress = $ShowProgress
+        }
+        $results = @(Invoke-EntraBatch @batchArgs)
 
         $nameById = @{}
         $requestById = @{}
@@ -238,8 +244,14 @@
                 'pausing for the directory to catch up, then retrying once')
             if (-not $WhatIfPreference) { Start-Sleep -Seconds 30 }
 
-            $retried = @(Invoke-EntraBatch -Request $retryable.ToArray() -Connection $connection -RetryOnNotFound `
-                    -Activity "Deleting $Type (retry)" -ShowProgress:$ShowProgress)
+            $batchArgs = @{
+                Request = $retryable.ToArray()
+                Connection = $connection
+                RetryOnNotFound = $true
+                Activity = "Deleting $Type (retry)"
+                ShowProgress = $ShowProgress
+            }
+            $retried = @(Invoke-EntraBatch @batchArgs)
 
             foreach ($result in $retried) {
                 $name = $nameById[$result.Reference]
@@ -315,8 +327,9 @@
         Write-TestProgress -Activity 'Removing environment' -Status 'Authentication strengths' -PercentComplete 10 -ShowProgress:$ShowProgress
         foreach ($strength in (& $enumerate 'AuthenticationStrengths' 'authentication strengths')) {
             if (-not $PSCmdlet.ShouldProcess($strength.displayName, 'Delete authentication strength')) { continue }
-            & $deleteObject "/identity/conditionalAccess/authenticationStrength/policies/$($strength.id)" `
-                'AuthenticationStrength' $strength.displayName $strength.id 'referenced by|in use'
+            $objectPath = "/identity/conditionalAccess/authenticationStrength/policies/$($strength.id)"
+            $busyText = 'referenced by|in use'
+            & $deleteObject $objectPath 'AuthenticationStrength' $strength.displayName $strength.id $busyText
         }
     }
 
@@ -351,14 +364,20 @@
             if (-not $PSCmdlet.ShouldProcess($eligibility.displayName, 'Remove eligible role schedule')) { continue }
 
             try {
-                Invoke-EntraRequest -Method POST -Connection $connection -RetryOnNotFound `
-                    -Path '/roleManagement/directory/roleEligibilityScheduleRequests' -Body @{
-                    action = 'adminRemove'
-                    principalId = $eligibility.principalId
-                    roleDefinitionId = $eligibility.roleDefinitionId
-                    directoryScopeId = $eligibility.directoryScopeId
-                    justification = $marker.Description
-                } | Out-Null
+                $requestArgs = @{
+                    Method = 'POST'
+                    Connection = $connection
+                    RetryOnNotFound = $true
+                    Path = '/roleManagement/directory/roleEligibilityScheduleRequests'
+                    Body = @{
+                        action = 'adminRemove'
+                        principalId = $eligibility.principalId
+                        roleDefinitionId = $eligibility.roleDefinitionId
+                        directoryScopeId = $eligibility.directoryScopeId
+                        justification = $marker.Description
+                    }
+                }
+                Invoke-EntraRequest @requestArgs | Out-Null
                 & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Removed' $null
                 Write-Verbose "Withdrew eligibility '$($eligibility.displayName)'"
             } catch {
@@ -381,8 +400,9 @@
             # withdrawing an eligibility is asynchronous, so the step above can report success
             # and the definition still be refused for a few seconds afterwards. Ordering the
             # steps correctly is necessary but not sufficient.
-            & $deleteObject "/roleManagement/directory/roleDefinitions/$($role.id)" 'DirectoryRole' `
-                $role.displayName $role.id 'in use|referenced|active assignment|eligible'
+            $objectPath = "/roleManagement/directory/roleDefinitions/$($role.id)"
+            $busyText = 'in use|referenced|active assignment|eligible'
+            & $deleteObject $objectPath 'DirectoryRole' $role.displayName $role.id $busyText
         }
     }
 
@@ -399,11 +419,17 @@
             # like that one it is only discoverable by trying.
             if ($location.isTrusted) {
                 try {
-                    Invoke-EntraRequest -Method PATCH -Path "/identity/conditionalAccess/namedLocations/$($location.id)" `
-                        -RetryOnNotFound -Connection $connection -Body @{
-                        '@odata.type' = '#microsoft.graph.ipNamedLocation'
-                        isTrusted = $false
-                    } | Out-Null
+                    $requestArgs = @{
+                        Method = 'PATCH'
+                        Path = "/identity/conditionalAccess/namedLocations/$($location.id)"
+                        RetryOnNotFound = $true
+                        Connection = $connection
+                        Body = @{
+                            '@odata.type' = '#microsoft.graph.ipNamedLocation'
+                            isTrusted = $false
+                        }
+                    }
+                    Invoke-EntraRequest @requestArgs | Out-Null
                     Write-Verbose "Unmarked '$($location.displayName)' as trusted so it can be deleted"
                 } catch {
                     Write-Warning ("Could not unmark '$($location.displayName)' as trusted: $($_.Exception.Message). " +
@@ -418,8 +444,9 @@
             #   1177 - still marked trusted, which was cleared by the PATCH immediately above
             # Verified live: the PATCH succeeds, isTrusted reads back False, and the DELETE
             # issued straight afterwards is still refused for a few seconds.
-            & $deleteObject "/identity/conditionalAccess/namedLocations/$($location.id)" 'NamedLocation' `
-                $location.displayName $location.id 'referenced by one or more Conditional Access policies|marked as a Trusted location'
+            $objectPath = "/identity/conditionalAccess/namedLocations/$($location.id)"
+            $busyText = 'referenced by one or more Conditional Access policies|marked as a Trusted location'
+            & $deleteObject $objectPath 'NamedLocation' $location.displayName $location.id $busyText
         }
     }
 
@@ -537,11 +564,18 @@
 
         $serviceApps = @()
         try {
-            $serviceApps = @(Invoke-EntraRequest -Method GET -Path '/applications' -Connection $connection `
-                    -Paginate -ConsistencyLevel -Query @{
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/applications'
+                Connection = $connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{
                     '$filter' = "startswith(displayName,'$($marker.Prefix)')"
                     '$select' = 'id,appId,displayName,tags'
-                }) | Where-Object { @($_.tags) -contains 'EntraEnvironmentServiceApp' }
+                }
+            }
+            $serviceApps = @(Invoke-EntraRequest @requestArgs) | Where-Object { @($_.tags) -contains 'EntraEnvironmentServiceApp' }
         } catch {
             Write-Warning "Could not look for the bootstrapped service app: $($_.Exception.Message)"
         }
@@ -551,8 +585,15 @@
                     'Delete the service app THIS MODULE AUTHENTICATES WITH')) { continue }
 
             try {
-                foreach ($principal in @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $connection `
-                            -Paginate -ConsistencyLevel -Query @{ '$filter' = "appId eq '$($serviceApp.appId)'"; '$select' = 'id' })) {
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/servicePrincipals'
+                    Connection = $connection
+                    Paginate = $true
+                    ConsistencyLevel = $true
+                    Query = @{ '$filter' = "appId eq '$($serviceApp.appId)'"; '$select' = 'id' }
+                }
+                foreach ($principal in @(Invoke-EntraRequest @requestArgs)) {
                     & $deleteObject "/servicePrincipals/$($principal.id)" 'ServiceAppPrincipal' $serviceApp.displayName $principal.id
                 }
             } catch {

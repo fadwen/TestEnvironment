@@ -58,13 +58,25 @@ function Get-AuthentikFlow {
     }
 
     $flow = $null
-    $bySlug = @(Invoke-AuthentikRequest -Method GET -Path '/flows/instances/' `
-            -Query @{ slug = $preferredSlug } -Connection $Connection -Paginate)
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/flows/instances/'
+        Query = @{ slug = $preferredSlug }
+        Connection = $Connection
+        Paginate = $true
+    }
+    $bySlug = @(Invoke-AuthentikRequest @requestArgs)
     if ($bySlug.Count -gt 0) { $flow = $bySlug[0] }
 
     if (-not $flow) {
-        $byDesignation = @(Invoke-AuthentikRequest -Method GET -Path '/flows/instances/' `
-                -Query @{ designation = $Designation } -Connection $Connection -Paginate)
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/flows/instances/'
+            Query = @{ designation = $Designation }
+            Connection = $Connection
+            Paginate = $true
+        }
+        $byDesignation = @(Invoke-AuthentikRequest @requestArgs)
         if ($byDesignation.Count -gt 0) { $flow = $byDesignation[0] }
     }
 

@@ -141,8 +141,14 @@ function Get-AuthentikEnvironmentReport {
     foreach ($rule in $rules) { $bindingTargets += @{ Uuid = [string]$rule.pk; Label = $rule.name } }
     foreach ($bindingTarget in $bindingTargets) {
         try {
-            $bindings = @(Invoke-AuthentikRequest -Method GET -Path '/policies/bindings/' `
-                    -Query @{ target = $bindingTarget.Uuid } -Connection $connection -Paginate)
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/policies/bindings/'
+                Query = @{ target = $bindingTarget.Uuid }
+                Connection = $connection
+                Paginate = $true
+            }
+            $bindings = @(Invoke-AuthentikRequest @requestArgs)
             foreach ($binding in $bindings) {
                 if ($binding.policy) {
                     $key = [string]$binding.policy
@@ -291,9 +297,14 @@ function Get-AuthentikEnvironmentReport {
     # In the one order the console, the CSV folder and the HTML page all follow.
     $ordered = [ordered]@{}
     foreach ($name in $script:AuthentikReportSections) { $ordered[$name] = $sections[$name] }
-    $report = New-TestEnvironmentReport -Provider 'Authentik' -Target $connection.BaseUrl -TypeName 'AuthentikEnvironmentReport' `
-        -Property ([ordered]@{ GeneratedUtc = [DateTime]::UtcNow.ToString('o'); BaseUrl = $connection.BaseUrl; Prefix = $connection.Prefix; AuthType = $connection.AuthType }) `
-        -Section $ordered
+    $reportArgs = @{
+        Provider = 'Authentik'
+        Target = $connection.BaseUrl
+        TypeName = 'AuthentikEnvironmentReport'
+        Property = ([ordered]@{ GeneratedUtc = [DateTime]::UtcNow.ToString('o'); BaseUrl = $connection.BaseUrl; Prefix = $connection.Prefix; AuthType = $connection.AuthType })
+        Section = $ordered
+    }
+    $report = New-TestEnvironmentReport @reportArgs
 
     switch ($OutputFormat) {
         'Console' {
@@ -306,8 +317,14 @@ function Get-AuthentikEnvironmentReport {
             }
         }
         default {
-            Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
-                -FilePrefix 'AuthentikLab' -Title 'Authentik Test Environment Report'
+            $reportArgs = @{
+                Report = $report
+                OutputFormat = $OutputFormat
+                OutputPath = $OutputPath
+                FilePrefix = 'AuthentikLab'
+                Title = 'Authentik Test Environment Report'
+            }
+            Export-TestEnvironmentReport @reportArgs
         }
     }
 

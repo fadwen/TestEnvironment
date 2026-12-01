@@ -60,21 +60,24 @@ BeforeAll {
         }
 
         foreach ($body in $scopes) {
-            # Splat tables defined in the job, and whether each carries a search base or a filter.
-            $splat = @{}
-            foreach ($assignment in $body.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                        $node.Left -is [System.Management.Automation.Language.VariableExpressionAst]
-                    }, $true)) {
-                $table = $assignment.Right.Find({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $true)
-                if (-not $table) { continue }
-                $keys = @($table.KeyValuePairs | ForEach-Object { $_.Item1.Extent.Text.Trim("'", '"') })
-                $splat[$assignment.Left.VariablePath.UserPath] = @{
-                    SearchBase = $keys -contains 'SearchBase'
-                    Filter     = $keys -contains 'Filter'
-                }
-            }
+            # Splat tables defined in the scope, in the order they are assigned. A step reuses one
+            # name for several tables, so a call is judged by the table assigned last before it.
+            $tables = @(foreach ($assignment in $body.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                            $node.Left -is [System.Management.Automation.Language.VariableExpressionAst]
+                        }, $true)) {
+                    $table = $assignment.Right.Find({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $true)
+                    if (-not $table) { continue }
+                    $keys = @($table.KeyValuePairs | ForEach-Object { $_.Item1.Extent.Text.Trim("'", '"') })
+                    [PSCustomObject]@{
+                        Name = $assignment.Left.VariablePath.UserPath
+                        End = $assignment.Extent.EndOffset
+                        SearchBase = $keys -contains 'SearchBase'
+                        Filter = $keys -contains 'Filter' -or $keys -contains 'LDAPFilter'
+                        Text = $table.Extent.Text
+                    }
+                })
 
             foreach ($call in $body.FindAll({
                         param($node)
@@ -84,19 +87,26 @@ BeforeAll {
                 $parameters = @($call.CommandElements |
                         Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } |
                         ForEach-Object { $_.ParameterName })
-                $splats = @($call.CommandElements |
-                        Where-Object { $_ -is [System.Management.Automation.Language.VariableExpressionAst] -and $_.Splatted } |
-                        ForEach-Object { $splat[$_.VariablePath.UserPath] } | Where-Object { $_ })
+                $splats = @(foreach ($element in $call.CommandElements) {
+                        if ($element -isnot [System.Management.Automation.Language.VariableExpressionAst]) { continue }
+                        if (-not $element.Splatted) { continue }
+                        $tables |
+                            Where-Object { $_.Name -eq $element.VariablePath.UserPath -and $_.End -le $call.Extent.StartOffset } |
+                            Sort-Object -Property End | Select-Object -Last 1
+                    })
+
+                # The call as a reader has to take it in: its own text and the tables it splats.
+                $text = (@($call.Extent.Text) + @($splats | ForEach-Object { $_.Text })) -join ' '
 
                 # A sAMAccountName is unique across the whole domain, so the check that an account
                 # already exists before creating it has to search the domain, not the seed OU.
-                $uniquenessCheck = $call.Extent.Text -match '-Filter\s*\(?\s*"SamAccountName -eq '
+                $uniquenessCheck = $text -match '-?Filter\s*=?\s*\(?\s*"SamAccountName -eq '
 
                 [PSCustomObject]@{
-                    Text     = $call.Extent.Text
+                    Text = $text
                     Searches = (-not $uniquenessCheck) -and ($parameters -contains 'Filter' -or $parameters -contains 'LDAPFilter' -or
                         @($splats | Where-Object { $_.Filter }).Count -gt 0)
-                    Scoped   = ($parameters -contains 'SearchBase' -or @($splats | Where-Object { $_.SearchBase }).Count -gt 0)
+                    Scoped = ($parameters -contains 'SearchBase' -or @($splats | Where-Object { $_.SearchBase }).Count -gt 0)
                 }
             }
         }

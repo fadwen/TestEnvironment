@@ -60,18 +60,31 @@
         if (-not $PSCmdlet.ShouldProcess($oktaName, 'Create Okta group')) { continue }
 
         try {
-            $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups' `
-                    -Query @{ q = $oktaName; limit = 50 } -Paginate |
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/api/v1/groups'
+                Query = @{ q = $oktaName; limit = 50 }
+                Paginate = $true
+            }
+            $existing = @(Invoke-OktaRequest @requestArgs |
                     Where-Object { $_.profile.name -eq $oktaName })
 
             if ($existing.Count -gt 0) {
-                $group = Invoke-OktaRequest -Method PUT -Path "/api/v1/groups/$($existing[0].id)" `
-                    -Body @{ profile = @{ name = $oktaName; description = $description } }
+                $requestArgs = @{
+                    Method = 'PUT'
+                    Path = "/api/v1/groups/$($existing[0].id)"
+                    Body = @{ profile = @{ name = $oktaName; description = $description } }
+                }
+                $group = Invoke-OktaRequest @requestArgs
                 $result.UpdatedGroups++
                 Write-Verbose "Updated group $oktaName"
             } else {
-                $group = Invoke-OktaRequest -Method POST -Path '/api/v1/groups' `
-                    -Body @{ profile = @{ name = $oktaName; description = $description } }
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/api/v1/groups'
+                    Body = @{ profile = @{ name = $oktaName; description = $description } }
+                }
+                $group = Invoke-OktaRequest @requestArgs
                 $result.CreatedGroups++
                 Write-Verbose "Created group $oktaName"
             }
@@ -91,8 +104,11 @@
 
                     # PUT is idempotent here: adding a user who is already a member returns
                     # 204 rather than an error, so a re-run does not need a membership check.
-                    $null = Invoke-OktaRequest -Method PUT `
-                        -Path "/api/v1/groups/$($group.id)/users/$($userIdByLogin[$login])"
+                    $requestArgs = @{
+                        Method = 'PUT'
+                        Path = "/api/v1/groups/$($group.id)/users/$($userIdByLogin[$login])"
+                    }
+                    $null = Invoke-OktaRequest @requestArgs
                     $assigned += $login
                     $result.MembersAdded++
                 }

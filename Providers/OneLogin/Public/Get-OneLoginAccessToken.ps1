@@ -82,8 +82,13 @@ function Get-OneLoginAccessToken {
 
         $requestedAt = [DateTime]::UtcNow
         try {
-            $response = Invoke-TestWebRequest -Method POST -Uri $uri -Headers @{ Authorization = "Basic $basic" } `
-                -Body @{ grant_type = 'client_credentials' }
+            $requestArgs = @{
+                Method = 'POST'
+                Uri = $uri
+                Headers = @{ Authorization = "Basic $basic" }
+                Body = @{ grant_type = 'client_credentials' }
+            }
+            $response = Invoke-TestWebRequest @requestArgs
             $payload = $response.Content | ConvertFrom-Json
         } catch {
             $detail = Get-OneLoginErrorDetail -ErrorRecord $_

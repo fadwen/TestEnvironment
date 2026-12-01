@@ -215,8 +215,13 @@
             continue
         }
 
-        Write-TestProgress -Activity 'Seeding Entra test environment' -Status $step.Name `
-            -PercentComplete ([int](100 * ($stepIndex - 1) / $steps.Count)) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding Entra test environment'
+            Status = $step.Name
+            PercentComplete = ([int](100 * ($stepIndex - 1) / $steps.Count))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         try {
             $items = @(& $step.Action)

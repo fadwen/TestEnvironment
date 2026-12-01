@@ -100,8 +100,13 @@
     $index = 0
     foreach ($target in $directTargets) {
         $index++
-        Write-TestProgress -Activity 'Assigning licences' -Status $target.Key `
-            -PercentComplete (33 + [int](67 * $index / $directTargets.Count)) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Assigning licences'
+            Status = $target.Key
+            PercentComplete = (33 + [int](67 * $index / $directTargets.Count))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         $userId = Resolve-EntraSeededId -Key $target.Key -Kind User -Cache $cache -Connection $connection
         if (-not $userId) {

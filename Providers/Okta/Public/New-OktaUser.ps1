@@ -144,8 +144,12 @@
             if ($existing) {
                 # A partial profile update. Okta merges rather than replaces here, which is
                 # what makes a re-run after a half-finished seed safe.
-                $user = Invoke-OktaRequest -Method POST -Path "/api/v1/users/$($existing.id)" `
-                    -Body @{ profile = $userProfile }
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/api/v1/users/$($existing.id)"
+                    Body = @{ profile = $userProfile }
+                }
+                $user = Invoke-OktaRequest @requestArgs
                 $result.UpdatedUsers++
                 Write-Verbose "Updated $login"
             } else {
@@ -164,8 +168,13 @@
                     $body.type = @{ id = $userTypeIdByKey[$typeName] }
                 }
 
-                $user = Invoke-OktaRequest -Method POST -Path '/api/v1/users' `
-                    -Query @{ activate = $activate.ToString().ToLowerInvariant() } -Body $body
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/api/v1/users'
+                    Query = @{ activate = $activate.ToString().ToLowerInvariant() }
+                    Body = $body
+                }
+                $user = Invoke-OktaRequest @requestArgs
                 $result.CreatedUsers++
                 Write-Verbose "Created $login ($lifecycle)"
             }

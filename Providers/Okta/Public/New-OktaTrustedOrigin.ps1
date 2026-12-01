@@ -32,8 +32,13 @@
         Errors = @()
     }
 
-    $existingOrigins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' `
-            -Query @{ limit = 200 } -Paginate)
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/api/v1/trustedOrigins'
+        Query = @{ limit = 200 }
+        Paginate = $true
+    }
+    $existingOrigins = @(Invoke-OktaRequest @requestArgs)
     $origins = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {

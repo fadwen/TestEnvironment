@@ -39,8 +39,13 @@
         $index++
         $displayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
 
-        Write-TestProgress -Activity 'Seeding authentication strengths' -Status $displayName `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding authentication strengths'
+            Status = $displayName
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         $already = $existing | Where-Object { $_.displayName -eq $displayName } | Select-Object -First 1
         if ($already) {
@@ -79,12 +84,17 @@
         if (-not $PSCmdlet.ShouldProcess($displayName, 'Create authentication strength')) { continue }
 
         try {
-            $strength = Invoke-EntraRequest -Method POST -Connection $connection `
-                -Path '/identity/conditionalAccess/authenticationStrength/policies' -Body @{
-                displayName = $displayName
-                description = $marker.Description
-                allowedCombinations = $combinations
+            $requestArgs = @{
+                Method = 'POST'
+                Connection = $connection
+                Path = '/identity/conditionalAccess/authenticationStrength/policies'
+                Body = @{
+                    displayName = $displayName
+                    description = $marker.Description
+                    allowedCombinations = $combinations
+                }
             }
+            $strength = Invoke-EntraRequest @requestArgs
         } catch {
             Write-Error "Failed to create authentication strength '${displayName}': $($_.Exception.Message)"
             continue

@@ -177,8 +177,14 @@ function New-AuthentikFlow {
             # order comes from the CSV position, not from what was created, so a stage that
             # failed on one run and exists on the next lands where the CSV puts it, and an
             # existing binding that has drifted is moved rather than duplicated.
-            $existingBindings = @(Invoke-AuthentikRequest -Method GET -Path '/flows/bindings/' `
-                    -Query @{ target = [string]$flow.pk } -Connection $connection -Paginate)
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/flows/bindings/'
+                Query = @{ target = [string]$flow.pk }
+                Connection = $connection
+                Paginate = $true
+            }
+            $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
             $boundStages = @()
             $stageKeys = @($row.Stages -split ';' | Where-Object { $_ })
             for ($index = 0; $index -lt $stageKeys.Count; $index++) {
@@ -200,8 +206,13 @@ function New-AuthentikFlow {
                     }
                     $result.BindingsCreated++
                 } elseif ([int]$existingBinding[0].order -ne $order) {
-                    $null = Invoke-AuthentikRequest -Method PATCH -Path "/flows/bindings/$($existingBinding[0].pk)/" `
-                        -Body @{ order = $order } -Connection $connection
+                    $requestArgs = @{
+                        Method = 'PATCH'
+                        Path = "/flows/bindings/$($existingBinding[0].pk)/"
+                        Body = @{ order = $order }
+                        Connection = $connection
+                    }
+                    $null = Invoke-AuthentikRequest @requestArgs
                 }
                 $boundStages += $stageKey
             }
@@ -230,8 +241,13 @@ function New-AuthentikFlow {
                             if ($current.PSObject.Properties[$resend]) { $patch[$resend] = $current.$resend }
                         }
                     }
-                    $null = Invoke-AuthentikRequest -Method PATCH -Path "/providers/$providerType/$($application.provider)/" `
-                        -Body $patch -Connection $connection
+                    $requestArgs = @{
+                        Method = 'PATCH'
+                        Path = "/providers/$providerType/$($application.provider)/"
+                        Body = $patch
+                        Connection = $connection
+                    }
+                    $null = Invoke-AuthentikRequest @requestArgs
                     $result.ProvidersUpdated++
                     $attached += $applicationSlug
                 }

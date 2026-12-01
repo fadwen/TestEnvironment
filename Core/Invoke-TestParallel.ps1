@@ -118,8 +118,13 @@ if (-not $module) { throw "The $ModuleName module did not load in the worker run
 
             $done++
             if ($Activity) {
-                Write-TestProgress -Activity $Activity -Status "$done of $($items.Count)" `
-                    -PercentComplete ([int](100 * $done / $items.Count)) -ShowProgress:$ShowProgress
+                $progressArgs = @{
+                    Activity = $Activity
+                    Status = "$done of $($items.Count)"
+                    PercentComplete = ([int](100 * $done / $items.Count))
+                    ShowProgress = $ShowProgress
+                }
+                Write-TestProgress @progressArgs
             }
 
             [PSCustomObject]@{

@@ -221,8 +221,13 @@
         Warnings = @()
     }
 
-    $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' `
-            -Query @{ q = $Label; limit = 50 } -Paginate | Where-Object { $_.label -eq $Label })
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/api/v1/apps'
+        Query = @{ q = $Label; limit = 50 }
+        Paginate = $true
+    }
+    $existing = @(Invoke-OktaRequest @requestArgs | Where-Object { $_.label -eq $Label })
 
     if ($existing.Count -gt 0) {
         if (-not $Force) {
@@ -307,8 +312,12 @@
 
     foreach ($role in $AdminRole) {
         try {
-            $null = Invoke-OktaRequest -Method POST `
-                -Path "/oauth2/v1/clients/$($client.client_id)/roles" -Body @{ type = $role }
+            $requestArgs = @{
+                Method = 'POST'
+                Path = "/oauth2/v1/clients/$($client.client_id)/roles"
+                Body = @{ type = $role }
+            }
+            $null = Invoke-OktaRequest @requestArgs
             $result.AdminRoles += $role
             Write-Verbose "Assigned the $role role"
         } catch {

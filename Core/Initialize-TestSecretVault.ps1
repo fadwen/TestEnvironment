@@ -114,8 +114,14 @@
 
         # Interaction None is the part that matters. Left at the default, the store prompts on
         # first access, and a prompt in an unattended run is indistinguishable from a hang.
-        Set-SecretStoreConfiguration -Authentication Password -Password $VaultPassword `
-            -Interaction None -Confirm:$false -ErrorAction Stop
+        $configurationArgs = @{
+            Authentication = 'Password'
+            Password = $VaultPassword
+            Interaction = 'None'
+            Confirm = $false
+            ErrorAction = 'Stop'
+        }
+        Set-SecretStoreConfiguration @configurationArgs
         Write-Verbose 'Configured SecretStore for unattended password authentication'
         $state.Authentication = 'Password'
     } else {

@@ -87,8 +87,14 @@ function New-AuthentikBinding {
             $subject = $subjects[$row.Subject]
 
             if (-not $existingByTarget.ContainsKey($targetUuid)) {
-                $existingByTarget[$targetUuid] = @(Invoke-AuthentikRequest -Method GET -Path '/policies/bindings/' `
-                        -Query @{ target = $targetUuid } -Connection $connection -Paginate)
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/policies/bindings/'
+                    Query = @{ target = $targetUuid }
+                    Connection = $connection
+                    Paginate = $true
+                }
+                $existingByTarget[$targetUuid] = @(Invoke-AuthentikRequest @requestArgs)
             }
             $duplicate = @($existingByTarget[$targetUuid] | Where-Object {
                     ($subject.ContainsKey('group') -and [string]$_.group -eq $subject.group) -or

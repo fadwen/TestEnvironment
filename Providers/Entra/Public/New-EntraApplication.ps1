@@ -53,16 +53,28 @@
         $index++
         $displayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
 
-        Write-TestProgress -Activity 'Seeding applications' -Status $displayName `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding applications'
+            Status = $displayName
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Application '$displayName' already exists; reusing it"
             $existingApp = $existingByName[$displayName]
             $existingPrincipal = $null
             try {
-                $existingPrincipal = @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $connection `
-                        -Paginate -ConsistencyLevel -Query @{ '$filter' = "appId eq '$($existingApp.appId)'"; '$select' = 'id' }) |
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/servicePrincipals'
+                    Connection = $connection
+                    Paginate = $true
+                    ConsistencyLevel = $true
+                    Query = @{ '$filter' = "appId eq '$($existingApp.appId)'"; '$select' = 'id' }
+                }
+                $existingPrincipal = @(Invoke-EntraRequest @requestArgs) |
                     Select-Object -First 1
             } catch {
                 Write-Verbose "Could not look up the service principal for '$displayName': $($_.Exception.Message)"
@@ -122,11 +134,17 @@
                 # appId "does not reference a valid application object" about an application
                 # it created moments earlier. Status code alone cannot distinguish that from
                 # a genuinely bad request, so the retry matches the message.
-                $servicePrincipal = Invoke-EntraRequest -Method POST -Path '/servicePrincipals' `
-                    -RetryOnNotFound -RetryOnErrorMatch 'does not reference a valid application object' -Body @{
-                    appId = $application.appId
-                    tags = $tags
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/servicePrincipals'
+                    RetryOnNotFound = $true
+                    RetryOnErrorMatch = 'does not reference a valid application object'
+                    Body = @{
+                        appId = $application.appId
+                        tags = $tags
+                    }
                 }
+                $servicePrincipal = Invoke-EntraRequest @requestArgs
                 $servicePrincipalId = $servicePrincipal.id
                 Write-Verbose "Created service principal for '$displayName' ($servicePrincipalId)"
             } catch {
@@ -195,8 +213,14 @@
             Where-Object { $_.displayName -eq ('{0}Applications' -f $marker.Prefix) } | Select-Object -First 1
 
         if ($unit) {
-            $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($created.Id) -Connection $connection `
-                -Activity 'Placing applications in their administrative unit' -ShowProgress:$ShowProgress
+            $memberArgs = @{
+                UnitId = $unit.id
+                ObjectId = @($created.Id)
+                Connection = $connection
+                Activity = 'Placing applications in their administrative unit'
+                ShowProgress = $ShowProgress
+            }
+            $placed = Add-EntraUnitMember @memberArgs
             Write-Verbose "Placed $placed application(s) in '$($unit.displayName)'"
         } else {
             Write-Warning ("No $($marker.Prefix)Applications administrative unit exists, so the created " +

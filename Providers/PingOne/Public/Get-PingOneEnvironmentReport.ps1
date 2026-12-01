@@ -135,22 +135,28 @@ function Get-PingOneEnvironmentReport {
         [PSCustomObject]@{ Name = $attribute.name; Type = $attribute.type; Required = [bool]$attribute.required; Unique = [bool]$attribute.unique }
     }
 
-    $report = New-TestEnvironmentReport -Provider 'PingOne' -Target $connection.EnvironmentId -TypeName 'PingOneEnvironmentReport' `
-        -Property ([ordered]@{
-            EnvironmentId = $connection.EnvironmentId
-            EnvironmentName = $connection.EnvironmentName
-            Prefix = $connection.Prefix
-            UsersByPopulation = [PSCustomObject]$usersByPopulation
-            UsersDisabled = @($users | Where-Object { -not $_.enabled }).Count
-            UsersWithMfa = @($users | Where-Object { $_.mfaEnabled }).Count
-        }) -Section ([ordered]@{
-            Attributes = @($attributeRows)
-            Populations = @($populationRows)
-            Users = @($userRows)
-            Groups = @($groupRows)
-            Resources = @($resourceRows)
-            Applications = @($applicationRows)
-        })
+    $reportArgs = @{
+        Provider = 'PingOne'
+        Target = $connection.EnvironmentId
+        TypeName = 'PingOneEnvironmentReport'
+        Property = ([ordered]@{
+                EnvironmentId = $connection.EnvironmentId
+                EnvironmentName = $connection.EnvironmentName
+                Prefix = $connection.Prefix
+                UsersByPopulation = [PSCustomObject]$usersByPopulation
+                UsersDisabled = @($users | Where-Object { -not $_.enabled }).Count
+                UsersWithMfa = @($users | Where-Object { $_.mfaEnabled }).Count
+            })
+        Section = ([ordered]@{
+                Attributes = @($attributeRows)
+                Populations = @($populationRows)
+                Users = @($userRows)
+                Groups = @($groupRows)
+                Resources = @($resourceRows)
+                Applications = @($applicationRows)
+            })
+    }
+    $report = New-TestEnvironmentReport @reportArgs
 
     if ($OutputFormat -eq 'Console') {
         Write-TestMessage -Message ("PingOne Test Environment Report ({0})" -f $connection.EnvironmentName) -Type Header
@@ -170,9 +176,15 @@ function Get-PingOneEnvironmentReport {
         Write-Host 'Applications'
         $report.Applications | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
     } else {
-        Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
-            -FilePrefix 'PingOneLab' -Title 'PingOne Test Environment Report' `
-            -Note @("Environment $($connection.EnvironmentName) ($($connection.EnvironmentId))")
+        $reportArgs = @{
+            Report = $report
+            OutputFormat = $OutputFormat
+            OutputPath = $OutputPath
+            FilePrefix = 'PingOneLab'
+            Title = 'PingOne Test Environment Report'
+            Note = @("Environment $($connection.EnvironmentName) ($($connection.EnvironmentId))")
+        }
+        Export-TestEnvironmentReport @reportArgs
     }
 
     if ($PassThru) { return $report }

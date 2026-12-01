@@ -112,8 +112,12 @@
             'Pass -Scope with the scopes the app was granted.')
     }
 
-    $assertion = New-OktaClientAssertion -PrivateJwk $credential.privateJwk `
-        -ClientId $credential.clientId -Audience $audience
+    $assertionArgs = @{
+        PrivateJwk = $credential.privateJwk
+        ClientId = $credential.clientId
+        Audience = $audience
+    }
+    $assertion = New-OktaClientAssertion @assertionArgs
 
     $assertionType = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
     $form = @(
@@ -128,8 +132,14 @@
     # which is what would otherwise recurse when it renews an expiring token.
     $tokenConnection = @{ OrgUrl = $tokenOrg; AuthorizationHeader = $null }
 
-    $response = Invoke-OktaRequest -Method POST -Path '/oauth2/v1/token' -Body $form `
-        -ContentType 'application/x-www-form-urlencoded' -Connection $tokenConnection
+    $requestArgs = @{
+        Method = 'POST'
+        Path = '/oauth2/v1/token'
+        Body = $form
+        ContentType = 'application/x-www-form-urlencoded'
+        Connection = $tokenConnection
+    }
+    $response = Invoke-OktaRequest @requestArgs
 
     if (-not $response.access_token) {
         throw 'The token endpoint returned no access_token.'

@@ -44,9 +44,15 @@ function Import-OneLoginCredential {
         [System.Security.SecureString]$VaultPassword
     )
 
-    $read = Import-TestCredentialRecord -Path $Path -Required subdomain, clientId -SecretField 'clientSecretProtected' `
-        -SecretLabel 'client secret' -MissingRecordMessage 'Connect once with -ClientId, -ClientSecret and -SaveSecret first.' `
-        -VaultPassword $VaultPassword
+    $recordArgs = @{
+        Path = $Path
+        Required = 'subdomain', 'clientId'
+        SecretField = 'clientSecretProtected'
+        SecretLabel = 'client secret'
+        MissingRecordMessage = 'Connect once with -ClientId, -ClientSecret and -SaveSecret first.'
+        VaultPassword = $VaultPassword
+    }
+    $read = Import-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
         Subdomain = [string]$read.Record.subdomain

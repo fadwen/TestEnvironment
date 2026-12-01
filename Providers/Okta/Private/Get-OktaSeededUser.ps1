@@ -54,8 +54,13 @@
     # Deactivated users still need deleting, and the default listing hides them, so ask for
     # them explicitly as a second pass rather than relying on the default population.
     $active = @(Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Query @{ limit = 200 } -Paginate)
-    $deprovisioned = @(Invoke-OktaRequest -Method GET -Path '/api/v1/users' `
-            -Query @{ limit = 200; filter = 'status eq "DEPROVISIONED"' } -Paginate)
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/api/v1/users'
+        Query = @{ limit = 200; filter = 'status eq "DEPROVISIONED"' }
+        Paginate = $true
+    }
+    $deprovisioned = @(Invoke-OktaRequest @requestArgs)
 
     $all = @($active) + @($deprovisioned)
 

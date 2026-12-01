@@ -49,8 +49,13 @@
     $groupIdByName = @{}
     foreach ($group in $existingGroups) { $groupIdByName[$group.profile.name] = $group.id }
 
-    $existingRules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' `
-            -Query @{ limit = 200 } -Paginate)
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/api/v1/groups/rules'
+        Query = @{ limit = 200 }
+        Paginate = $true
+    }
+    $existingRules = @(Invoke-OktaRequest @requestArgs)
 
     $rules = [System.Collections.Generic.List[object]]::new()
 
@@ -98,8 +103,11 @@
                 # and doing it unconditionally is simpler than reading the current status and
                 # costs one call that would usually be made anyway.
                 try {
-                    $null = Invoke-OktaRequest -Method POST `
-                        -Path "/api/v1/groups/rules/$ruleId/lifecycle/deactivate"
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = "/api/v1/groups/rules/$ruleId/lifecycle/deactivate"
+                    }
+                    $null = Invoke-OktaRequest @requestArgs
                 } catch {
                     Write-Verbose "Rule $ruleFullName was already inactive."
                 }

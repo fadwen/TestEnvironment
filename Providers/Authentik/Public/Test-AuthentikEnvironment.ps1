@@ -53,9 +53,9 @@ function Test-AuthentikEnvironment {
     # --- Users -----------------------------------------------------------------------------
     $userRows = & $read 'AuthentikUsers.csv'
     $users = @(Get-AuthentikSeededObject -Type Users -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Users' `
-                -Expected @($userRows | ForEach-Object { $_.Username }) `
-                -Found @($users | ForEach-Object { [string]$_.username })))
+    $expected = @($userRows | ForEach-Object { $_.Username })
+    $found = @($users | ForEach-Object { [string]$_.username })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found))
 
     $userByName = @{}
     foreach ($user in $users) { if ($user.username) { $userByName[[string]$user.username] = $user } }
@@ -73,15 +73,15 @@ function Test-AuthentikEnvironment {
     # --- Groups and applications -----------------------------------------------------------
     $groupRows = & $read 'AuthentikGroups.csv'
     $groups = @(Get-AuthentikSeededObject -Type Groups -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' `
-                -Expected @($groupRows | ForEach-Object { & $prefixed $_.DisplayName }) `
-                -Found @($groups | ForEach-Object { [string]$_.name })))
+    $expected = @($groupRows | ForEach-Object { & $prefixed $_.DisplayName })
+    $found = @($groups | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
 
     $applicationRows = & $read 'AuthentikApplications.csv'
     $applications = @(Get-AuthentikSeededObject -Type Applications -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' `
-                -Expected @($applicationRows | ForEach-Object { & $prefixed $_.Name }) `
-                -Found @($applications | ForEach-Object { [string]$_.name })))
+    $expected = @($applicationRows | ForEach-Object { & $prefixed $_.Name })
+    $found = @($applications | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Applications' -Expected $expected -Found $found))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {

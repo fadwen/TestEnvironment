@@ -39,8 +39,13 @@ function Connect-FreeIPASession {
         [hashtable]$Connection
     )
 
-    $response = Send-FreeIPAHttpRequest -Connection $Connection -Path '/ipa/session/login_password' `
-        -Form @{ user = $Connection.Username; password = $Connection.Password } -Accept 'text/plain'
+    $requestArgs = @{
+        Connection = $Connection
+        Path = '/ipa/session/login_password'
+        Form = @{ user = $Connection.Username; password = $Connection.Password }
+        Accept = 'text/plain'
+    }
+    $response = Send-FreeIPAHttpRequest @requestArgs
 
     if ($response.StatusCode -eq 200) {
         return [PSCustomObject]@{ Success = $true; Reason = $null }

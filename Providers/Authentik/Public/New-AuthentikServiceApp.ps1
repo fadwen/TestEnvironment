@@ -97,8 +97,14 @@ function New-AuthentikServiceApp {
     $warnings = @()
 
     # --- An existing account ----------------------------------------------------------------
-    $existing = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' `
-            -Query @{ username = $username } -Connection $connection -Paginate)
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/core/users/'
+        Query = @{ username = $username }
+        Connection = $connection
+        Paginate = $true
+    }
+    $existing = @(Invoke-AuthentikRequest @requestArgs)
 
     if ($existing.Count -gt 0 -and -not $Force) {
         throw "'$username' already exists (pk $($existing[0].pk)). Use -Force to replace it and mint a new token, or Get-TestServiceApp to see what is stored."
@@ -137,8 +143,14 @@ function New-AuthentikServiceApp {
     # token is minted in its place, whose key the API hands back exactly once through
     # view_key.
     try {
-        $leftover = @(Invoke-AuthentikRequest -Method GET -Path '/core/tokens/' `
-                -Query @{ user__username = $username; intent = 'app_password' } -Connection $connection -Paginate)
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/core/tokens/'
+            Query = @{ user__username = $username; intent = 'app_password' }
+            Connection = $connection
+            Paginate = $true
+        }
+        $leftover = @(Invoke-AuthentikRequest @requestArgs)
         foreach ($item in $leftover) {
             $null = Invoke-AuthentikRequest -Method DELETE -Path "/core/tokens/$($item.identifier)/" -Connection $connection
         }
@@ -174,12 +186,23 @@ function New-AuthentikServiceApp {
     # --- Rights ------------------------------------------------------------------------------
     $superuserGroup = $null
     try {
-        $superusers = @(Invoke-AuthentikRequest -Method GET -Path '/core/groups/' `
-                -Query @{ is_superuser = 'true' } -Connection $connection -Paginate)
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/core/groups/'
+            Query = @{ is_superuser = 'true' }
+            Connection = $connection
+            Paginate = $true
+        }
+        $superusers = @(Invoke-AuthentikRequest @requestArgs)
         if ($superusers.Count -eq 0) { throw 'no superuser group exists in this instance' }
         $superuserGroup = $superusers[0]
-        $null = Invoke-AuthentikRequest -Method POST -Path "/core/groups/$($superuserGroup.pk)/add_user/" `
-            -Body @{ pk = $userPk } -Connection $connection
+        $requestArgs = @{
+            Method = 'POST'
+            Path = "/core/groups/$($superuserGroup.pk)/add_user/"
+            Body = @{ pk = $userPk }
+            Connection = $connection
+        }
+        $null = Invoke-AuthentikRequest @requestArgs
     } catch {
         $warnings += "Could not add the account to a superuser group: $($_.Exception.Message). It exists but cannot seed anything until it has rights."
         Write-Warning $warnings[-1]

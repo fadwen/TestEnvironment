@@ -180,8 +180,14 @@ function Remove-AuthentikEnvironment {
         if ($userList.Count -eq 0) { return }
         $wanted = @{}
         foreach ($u in $userList) { $wanted['ak-managed-role--user-{0}' -f $u.pk] = $u.username }
-        $roles = @(Invoke-AuthentikRequest -Method GET -Path '/rbac/roles/' `
-                -Query @{ search = 'ak-managed-role--user-' } -Connection $connection -Paginate |
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/rbac/roles/'
+            Query = @{ search = 'ak-managed-role--user-' }
+            Connection = $connection
+            Paginate = $true
+        }
+        $roles = @(Invoke-AuthentikRequest @requestArgs |
                 Where-Object { $wanted.ContainsKey([string]$_.name) })
         $nameOf = { param($r) '{0} ({1})' -f $r.name, $wanted[[string]$r.name] }
         $pathOf = { param($r) "/rbac/roles/$($r.pk)/" }
@@ -226,8 +232,14 @@ function Remove-AuthentikEnvironment {
                 $bindingTargets += @{ Uuid = [string]$rule.pk; Name = $rule.name }
             }
             foreach ($bindingTarget in $bindingTargets) {
-                $bindings = @(Invoke-AuthentikRequest -Method GET -Path '/policies/bindings/' `
-                        -Query @{ target = $bindingTarget.Uuid } -Connection $connection -Paginate)
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/policies/bindings/'
+                    Query = @{ target = $bindingTarget.Uuid }
+                    Connection = $connection
+                    Paginate = $true
+                }
+                $bindings = @(Invoke-AuthentikRequest @requestArgs)
                 $targetName = $bindingTarget.Name
                 $nameOf = { param($b) 'binding {0} on {1}' -f $b.pk, $targetName }
                 $pathOf = { param($b) "/policies/bindings/$($b.pk)/" }
@@ -276,8 +288,14 @@ function Remove-AuthentikEnvironment {
             if ('Roles' -notin $Keep) {
                 $outpostUsers = foreach ($outpost in $outposts) {
                     $username = 'ak-outpost-{0}' -f (([string]$outpost.pk) -replace '-', '')
-                    @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' `
-                            -Query @{ username = $username } -Connection $connection -Paginate) | Where-Object { $_.username -eq $username }
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = '/core/users/'
+                        Query = @{ username = $username }
+                        Connection = $connection
+                        Paginate = $true
+                    }
+                    @(Invoke-AuthentikRequest @requestArgs) | Where-Object { $_.username -eq $username }
                 }
                 & $removeManagedRole @($outpostUsers)
             }

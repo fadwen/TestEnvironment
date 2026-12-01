@@ -77,15 +77,15 @@ function Test-FreeIPAEnvironment {
     $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Connection $connection)
     $preserved = @(Get-FreeIPASeededObject -Type PreservedUsers -Connection $connection)
 
-    $checks.Add((New-TestEnvironmentCheck -Name 'Users' `
-                -Expected @($activeRows | ForEach-Object { $_.Username }) `
-                -Found @($users | ForEach-Object { & $first $_.uid }) -IgnoreCase))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Staged users' `
-                -Expected @($stagedRows | ForEach-Object { $_.Username }) `
-                -Found @($staged | ForEach-Object { & $first $_.uid }) -IgnoreCase))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Preserved users' `
-                -Expected @($preservedRows | ForEach-Object { $_.Username }) `
-                -Found @($preserved | ForEach-Object { & $first $_.uid }) -IgnoreCase))
+    $expected = @($activeRows | ForEach-Object { $_.Username })
+    $found = @($users | ForEach-Object { & $first $_.uid })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
+    $expected = @($stagedRows | ForEach-Object { $_.Username })
+    $found = @($staged | ForEach-Object { & $first $_.uid })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Staged users' -Expected $expected -Found $found -IgnoreCase))
+    $expected = @($preservedRows | ForEach-Object { $_.Username })
+    $found = @($preserved | ForEach-Object { & $first $_.uid })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Preserved users' -Expected $expected -Found $found -IgnoreCase))
 
     $userByUid = @{}
     foreach ($user in $users) {
@@ -107,15 +107,15 @@ function Test-FreeIPAEnvironment {
     # --- Groups and hosts ------------------------------------------------------------------
     $groupRows = & $read 'FreeIPAGroups.csv'
     $groups = @(Get-FreeIPASeededObject -Type Groups -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' `
-                -Expected @($groupRows | ForEach-Object { & $nameOf $_.Name }) `
-                -Found @($groups | ForEach-Object { & $first $_.cn }) -IgnoreCase))
+    $expected = @($groupRows | ForEach-Object { & $nameOf $_.Name })
+    $found = @($groups | ForEach-Object { & $first $_.cn })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found -IgnoreCase))
 
     $hostRows = & $read 'FreeIPAHosts.csv'
     $hosts = @(Get-FreeIPASeededObject -Type Hosts -Detail -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Hosts' `
-                -Expected @($hostRows | ForEach-Object { & $hostOf $_.Name }) `
-                -Found @($hosts | ForEach-Object { & $first $_.fqdn }) -IgnoreCase))
+    $expected = @($hostRows | ForEach-Object { & $hostOf $_.Name })
+    $found = @($hosts | ForEach-Object { & $first $_.fqdn })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Hosts' -Expected $expected -Found $found -IgnoreCase))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {

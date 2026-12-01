@@ -239,8 +239,12 @@
                             }
 
                             try {
-                                Add-ADGroupMember -Identity $parent.DistinguishedName `
-                                    -Members $child.DistinguishedName -ErrorAction Stop
+                                $memberArgs = @{
+                                    Identity = $parent.DistinguishedName
+                                    Members = $child.DistinguishedName
+                                    ErrorAction = 'Stop'
+                                }
+                                Add-ADGroupMember @memberArgs
                                 $script:GroupsNested++
                             } catch {
                                 if ($_.Exception.Message -notlike '*already a member*') {
@@ -271,12 +275,20 @@
 
                     foreach ($group in $groupsForMembership) {
                         $index++
-                        Write-Progress -Activity 'Creating Security Groups' -Status "Membership: $($group.GroupName)" `
-                            -PercentComplete (85 + (($index / $groupsForMembership.Count) * 15))
+                        $progressArgs = @{
+                            Activity = 'Creating Security Groups'
+                            Status = "Membership: $($group.GroupName)"
+                            PercentComplete = (85 + (($index / $groupsForMembership.Count) * 15))
+                        }
+                        Write-Progress @progressArgs
 
                         try {
-                            $adGroup = Get-ADGroup -Filter "Name -eq '$($seedPrefix)$($group.GroupName.Replace("'", "''"))'" `
-                                -SearchBase $seedRoot -ErrorAction SilentlyContinue
+                            $groupArgs = @{
+                                Filter = "Name -eq '$($seedPrefix)$($group.GroupName.Replace("'", "''"))'"
+                                SearchBase = $seedRoot
+                                ErrorAction = 'SilentlyContinue'
+                            }
+                            $adGroup = Get-ADGroup @groupArgs
                             if (-not $adGroup) {
                                 $script:Errors += "Group not found: $($group.GroupName)"
                                 continue

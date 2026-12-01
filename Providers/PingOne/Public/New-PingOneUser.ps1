@@ -34,8 +34,12 @@ function New-PingOneUser {
     # because 'empty-hold' is 'Offboarding Hold' and no casing rule turns one into the other.
     $populationNameByKey = @{}
     foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOnePopulations.csv') -Encoding UTF8)) {
-        $populationNameByKey[$populationRow.Key] = Resolve-PingOneSeedName -Key $populationRow.Name `
-            -Kind DisplayName -Connection $connection
+        $nameArgs = @{
+            Key = $populationRow.Name
+            Kind = 'DisplayName'
+            Connection = $connection
+        }
+        $populationNameByKey[$populationRow.Key] = Resolve-PingOneSeedName @nameArgs
     }
 
     # Populations and groups, looked up once by the name the seed gave them.
@@ -62,8 +66,13 @@ function New-PingOneUser {
     foreach ($row in $rows) {
         $index++
         $login = Resolve-PingOneSeedName -Key $row.Key -Kind Username -Connection $connection
-        Write-TestProgress -Activity 'Creating PingOne users' -Status $login `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $rows.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Creating PingOne users'
+            Status = $login
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $rows.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         $populationName = $populationNameByKey[$row.Population]
         if (-not $populationName -or -not $populationId.ContainsKey($populationName)) {
@@ -71,8 +80,14 @@ function New-PingOneUser {
             continue
         }
 
-        $existing = @(Invoke-PingOneRequest -Method GET -Path 'users' -Connection $connection -Paginate `
-                -Query @{ filter = ('username eq "{0}"' -f $login) })
+        $requestArgs = @{
+            Method = 'GET'
+            Path = 'users'
+            Connection = $connection
+            Paginate = $true
+            Query = @{ filter = ('username eq "{0}"' -f $login) }
+        }
+        $existing = @(Invoke-PingOneRequest @requestArgs)
 
         $user = $null
         if ($existing) {
@@ -113,8 +128,13 @@ function New-PingOneUser {
             # MFA is off on a created user and has its own endpoint rather than a field.
             if ([bool]::Parse($row.MfaEnabled)) {
                 try {
-                    $null = Invoke-PingOneRequest -Method PUT -Path "users/$($user.id)/mfaEnabled" `
-                        -Body @{ mfaEnabled = $true } -Connection $connection
+                    $requestArgs = @{
+                        Method = 'PUT'
+                        Path = "users/$($user.id)/mfaEnabled"
+                        Body = @{ mfaEnabled = $true }
+                        Connection = $connection
+                    }
+                    $null = Invoke-PingOneRequest @requestArgs
                 } catch {
                     $errors.Add("Could not enable MFA for ${login}: $($_.Exception.Message)")
                 }
@@ -142,8 +162,14 @@ function New-PingOneUser {
             if (-not $PSCmdlet.ShouldProcess("$login -> $groupName", 'Add PingOne group membership')) { continue }
 
             try {
-                $null = Invoke-PingOneRequest -Method POST -Path "users/$($user.id)/memberOfGroups" `
-                    -Body @{ id = $group.id } -Connection $connection -IgnoreError 'UNIQUENESS_VIOLATION'
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "users/$($user.id)/memberOfGroups"
+                    Body = @{ id = $group.id }
+                    Connection = $connection
+                    IgnoreError = 'UNIQUENESS_VIOLATION'
+                }
+                $null = Invoke-PingOneRequest @requestArgs
                 $membershipsApplied++
             } catch {
                 $errors.Add("Could not add $login to ${groupName}: $($_.Exception.Message)")
