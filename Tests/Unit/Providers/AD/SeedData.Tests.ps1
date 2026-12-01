@@ -168,7 +168,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
         $astral = @($users | Where-Object {
                 @($_.Name.ToCharArray() | Where-Object { [char]::IsHighSurrogate($_) }).Count -gt 0
-        })
+            })
         $astral.Count | Should-BeGreaterThan 0
 
         foreach ($row in $astral) {

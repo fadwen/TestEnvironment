@@ -103,17 +103,17 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]' 
+                    EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]'
                 }
             }
             Mock Get-OktaSeededUser {
                 $rows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaUsers.csv') -Encoding UTF8
                 @($rows | ForEach-Object {
-                    [PSCustomObject]@{
-                        id = "00u$($_.LoginPrefix)"
-                        profile = [PSCustomObject]@{ login = "$($_.LoginPrefix)@oktalab.example.com" }
-                    }
-                })
+                        [PSCustomObject]@{
+                            id = "00u$($_.LoginPrefix)"
+                            profile = [PSCustomObject]@{ login = "$($_.LoginPrefix)@oktalab.example.com" }
+                        }
+                    })
             }
             Mock Invoke-OktaRequest {
                 if ($Method -eq 'GET') { return @() }
@@ -173,17 +173,17 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]' 
+                    EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]'
                 }
             }
             Mock Get-OktaSeededGroup {
                 $rows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaGroups.csv') -Encoding UTF8
                 @($rows | ForEach-Object {
-                    [PSCustomObject]@{
-                        id = "00g$($_.Name)"
-                        profile = [PSCustomObject]@{ name = "OKTALAB-$($_.DisplayName)" }
-                    }
-                })
+                        [PSCustomObject]@{
+                            id = "00g$($_.Name)"
+                            profile = [PSCustomObject]@{ name = "OKTALAB-$($_.DisplayName)" }
+                        }
+                    })
             }
             Mock Invoke-OktaRequest {
                 if ($Method -eq 'GET') { return @() }

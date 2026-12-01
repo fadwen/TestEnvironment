@@ -37,15 +37,15 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public' {
             Mock Get-OktaSeededGroup {
                 $groupRows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaGroups.csv') -Encoding UTF8
                 @($groupRows | ForEach-Object {
-                    [PSCustomObject]@{
-                        id = "00g$($_.Name)"
-                        type = 'OKTA_GROUP'
-                        profile = [PSCustomObject]@{
-                            name = "OKTALAB-$($_.DisplayName)"
-                            description = 'x [seed:OKTALAB]'
+                        [PSCustomObject]@{
+                            id = "00g$($_.Name)"
+                            type = 'OKTA_GROUP'
+                            profile = [PSCustomObject]@{
+                                name = "OKTALAB-$($_.DisplayName)"
+                                description = 'x [seed:OKTALAB]'
+                            }
                         }
-                    }
-                })
+                    })
             }
 
             Mock Invoke-OktaRequest {

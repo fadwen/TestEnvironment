@@ -28,7 +28,7 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com' 
+                    EmailDomain = 'oktalab.example.com'
                 }
             }
             Mock Invoke-OktaRequest {
@@ -88,8 +88,8 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
                         [PSCustomObject]@{
                             id = 't1'; name = 'oktalabContractor'; default = $false
                             _links = @{ schema = @{
-                                href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1' 
-                            } 
+                                    href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1'
+                                }
                             }
                         }
                     )
@@ -117,7 +117,7 @@ Describe 'New-OktaProfileAttribute across user types' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com' 
+                    EmailDomain = 'oktalab.example.com'
                 }
             }
             Mock Get-OktaSchemaPath {

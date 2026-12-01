@@ -364,7 +364,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             $null = New-OktaEnvironment -ShowProgress -Confirm:$false -Verbose 4>&1 -OutVariable stream
 
             $verbose = @($stream | Where-Object {
-                $_ -is [System.Management.Automation.VerboseRecord] })
+                    $_ -is [System.Management.Automation.VerboseRecord] })
             $text = @($verbose.Message) -join "`n"
 
             $text | Should-MatchString '17 created, 30 memberships'
@@ -378,7 +378,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             $null = New-OktaEnvironment -Confirm:$false -Verbose 4>&1 -OutVariable stream
 
             $verbose = @($stream | Where-Object {
-                $_ -is [System.Management.Automation.VerboseRecord] })
+                    $_ -is [System.Management.Automation.VerboseRecord] })
 
             (@($verbose.Message) -join "`n") | Should-NotMatchString '17 created, 30 memberships'
         }

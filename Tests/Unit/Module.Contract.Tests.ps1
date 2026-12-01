@@ -328,7 +328,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                         }, $true)) {
 
                     foreach ($block in ($job.CommandElements |
-                            Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })) {
+                                Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })) {
 
                         $scoped = @($block.FindAll({
                                     param($node)
@@ -474,8 +474,8 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
             # Two-argument Join-Path throughout: the three-argument form is PowerShell 6+ and
             # this suite also runs under Windows PowerShell 5.1.
             Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Core'),
-                                (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Private'),
-                                (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Public') -Filter *.ps1 |
+            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Private'),
+            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Public') -Filter *.ps1 |
                 Where-Object { $_.FullName -notin $script:ExportedFile } |
                 Select-Object -ExpandProperty FullName
         )

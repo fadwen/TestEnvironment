@@ -75,12 +75,12 @@ Describe 'New-EntraClientAssertion' -Tag 'Unit' {
         # obvious wrong thing to do and yields a valid-looking token Entra cannot match to a
         # registered key.
         $expected = [Convert]::ToBase64String($script:Certificate.GetCertHash()).
-            TrimEnd('=').Replace('+', '-').Replace('/', '_')
+        TrimEnd('=').Replace('+', '-').Replace('/', '_')
         $script:Header.x5t | Should-Be $expected
 
         $hexEncoded = [Convert]::ToBase64String(
             [System.Text.Encoding]::UTF8.GetBytes($script:Certificate.Thumbprint)).
-            TrimEnd('=').Replace('+', '-').Replace('/', '_')
+        TrimEnd('=').Replace('+', '-').Replace('/', '_')
         $script:Header.x5t | Should-NotBe $hexEncoded
     }
 

@@ -54,10 +54,11 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
             Mock Get-ADUser { [PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" } }
             Mock Resolve-ADTestGroupMember {
                 switch ($Rule.GroupName) {
-                    'Sales' { @(
+                    'Sales' {
+                        @(
                             [PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" }
                             [PSCustomObject]@{ SamAccountName = 'bmoore'; DistinguishedName = "CN=bmoore,OU=Users,$($script:Root)" }
-                        ) 
+                        )
                     }
                     'Sales Management' { @([PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" }) }
                 }

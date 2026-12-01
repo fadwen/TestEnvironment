@@ -169,7 +169,7 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
                 [PSCustomObject]@{ value = @([PSCustomObject]@{
                             id = '00000000-0000-0000-0000-000000000001'; displayName = 'Contoso'
                             verifiedDomains = @([PSCustomObject]@{ name = 'contoso.onmicrosoft.com'; isInitial = $true })
-                        }) 
+                        })
                 }
             }
 

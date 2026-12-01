@@ -140,16 +140,16 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com' 
+                    EmailDomain = 'oktalab.example.com'
                 }
             }
             Mock Get-OktaSeededUser {
                 @('awhitfield', 'jnino', 'zmueller', 'talvarez', 'praghunathan' | ForEach-Object {
-                    [PSCustomObject]@{
-                        id = "00u$_"
-                        profile = [PSCustomObject]@{ login = "$_@oktalab.example.com" }
-                    }
-                })
+                        [PSCustomObject]@{
+                            id = "00u$_"
+                            profile = [PSCustomObject]@{ login = "$_@oktalab.example.com" }
+                        }
+                    })
             }
             Mock Invoke-OktaRequest {
                 if ($Method -eq 'GET') { return @() }
@@ -183,9 +183,9 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaSeededUser {
                 @([PSCustomObject]@{
-                    id = '00ujnino'
-                    profile = [PSCustomObject]@{ login = 'jnino@oktalab.example.com' }
-                })
+                        id = '00ujnino'
+                        profile = [PSCustomObject]@{ login = 'jnino@oktalab.example.com' }
+                    })
             }
 
             $r = New-OktaLinkedObject -PassThru -Confirm:$false -WarningAction SilentlyContinue

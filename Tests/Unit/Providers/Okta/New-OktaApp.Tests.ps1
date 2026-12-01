@@ -39,28 +39,28 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             Mock Get-OktaSeededGroup {
                 $groupRows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaGroups.csv') -Encoding UTF8
                 @($groupRows | ForEach-Object {
-                    [PSCustomObject]@{
-                        id = "00g$($_.Name)"
-                        type = 'OKTA_GROUP'
-                        profile = [PSCustomObject]@{
-                            name = "OKTALAB-$($_.DisplayName)"
-                            description = "x [seed:OKTALAB]"
+                        [PSCustomObject]@{
+                            id = "00g$($_.Name)"
+                            type = 'OKTA_GROUP'
+                            profile = [PSCustomObject]@{
+                                name = "OKTALAB-$($_.DisplayName)"
+                                description = "x [seed:OKTALAB]"
+                            }
                         }
-                    }
-                })
+                    })
             }
 
             Mock Get-OktaSeededUser {
                 $userRows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaUsers.csv') -Encoding UTF8
                 @($userRows | ForEach-Object {
-                    [PSCustomObject]@{
-                        id = "00u$($_.LoginPrefix)"
-                        profile = [PSCustomObject]@{
-                            login = "$($_.LoginPrefix)@oktalab.example.com"
-                            labSeedTag = 'OKTALAB-seed'
+                        [PSCustomObject]@{
+                            id = "00u$($_.LoginPrefix)"
+                            profile = [PSCustomObject]@{
+                                login = "$($_.LoginPrefix)@oktalab.example.com"
+                                labSeedTag = 'OKTALAB-seed'
+                            }
                         }
-                    }
-                })
+                    })
             }
 
             Mock Invoke-OktaRequest {
@@ -182,7 +182,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                 $Method -eq 'POST' -and $Path -eq '/api/v1/apps' -and
                 $Body.settings.oauthClient.redirect_uris -contains
-                    'https://analytics.oktalab.example.com/authorization-code/callback'
+                'https://analytics.oktalab.example.com/authorization-code/callback'
             }
         }
     }
@@ -198,42 +198,42 @@ Describe 'Get-OktaSeededApp' -Tag 'Unit', 'Private', 'Destructive' {
                     [PSCustomObject]@{ id = 'a1'; label = 'OKTALAB-Analytics Console'
                         profile = [PSCustomObject]@{ labSeedTag = 'OKTALAB-seed' }
                         settings = [PSCustomObject]@{ oauthClient = [PSCustomObject]@{
-                            redirect_uris = @('https://analytics.oktalab.example.com/cb') 
-                        } 
-                        } 
+                                redirect_uris = @('https://analytics.oktalab.example.com/cb')
+                            }
+                        }
                     }
                     # The service app: space delimiter, no markers at all.
                     [PSCustomObject]@{ id = 'a2'; label = 'OKTALAB Test Environment Automation'
-                        profile = $null; settings = $null 
+                        profile = $null; settings = $null
                     }
                     # A real app that happens to share the prefix. No marker of any kind.
                     [PSCustomObject]@{ id = 'a3'; label = 'OKTALAB-Real Production App'
                         profile = $null
                         settings = [PSCustomObject]@{ app = [PSCustomObject]@{
-                            url = 'https://real.contoso.com/' 
-                        } 
-                        } 
+                                url = 'https://real.contoso.com/'
+                            }
+                        }
                     }
                     # Somebody else's app entirely.
                     [PSCustomObject]@{ id = 'a4'; label = 'Google Workspace'
-                        profile = $null; settings = $null 
+                        profile = $null; settings = $null
                     }
                     # A bookmark app of ours. Okta DISCARDS the profile on these, so the URL is
                     # the only marker it carries - this is the case that broke teardown.
                     [PSCustomObject]@{ id = 'a5'; label = 'OKTALAB-Intranet Portal'
                         profile = $null
                         settings = [PSCustomObject]@{ app = [PSCustomObject]@{
-                            url = 'https://intranet.oktalab.example.com/' 
-                        } 
-                        } 
+                                url = 'https://intranet.oktalab.example.com/'
+                            }
+                        }
                     }
                     # The substring trap, the same one the user lookup guards against.
                     [PSCustomObject]@{ id = 'a6'; label = 'OKTALAB-Impostor'
                         profile = $null
                         settings = [PSCustomObject]@{ app = [PSCustomObject]@{
-                            url = 'https://notoktalab.example.com.evil.test/' 
-                        } 
-                        } 
+                                url = 'https://notoktalab.example.com.evil.test/'
+                            }
+                        }
                     }
                 )
             }

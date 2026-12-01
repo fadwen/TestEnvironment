@@ -44,8 +44,8 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             Mock Invoke-OktaRequest {
                 @(1..4 | ForEach-Object {
-                    [PSCustomObject]@{ id = "u$_"; profile = [PSCustomObject]@{ login = "real$_@contoso.com" } }
-                })
+                        [PSCustomObject]@{ id = "u$_"; profile = [PSCustomObject]@{ login = "real$_@contoso.com" } }
+                    })
             }
 
             $headroom = Get-OktaUserHeadroom -ActiveUserLimit 10
@@ -61,14 +61,14 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
             Mock Invoke-OktaRequest {
                 @(
                     @(1..8 | ForEach-Object {
-                        [PSCustomObject]@{
-                            id = "s$_"
-                            profile = [PSCustomObject]@{
-                                login = "seed$_@oktalab.example.com"
-                                labSeedTag = 'OKTALAB-seed'
+                            [PSCustomObject]@{
+                                id = "s$_"
+                                profile = [PSCustomObject]@{
+                                    login = "seed$_@oktalab.example.com"
+                                    labSeedTag = 'OKTALAB-seed'
+                                }
                             }
-                        }
-                    })
+                        })
                     [PSCustomObject]@{ id = 'a1'; profile = [PSCustomObject]@{ login = 'admin@contoso.com' } }
                     [PSCustomObject]@{ id = 'a2'; profile = [PSCustomObject]@{ login = 'other@contoso.com' } }
                 )
@@ -146,8 +146,8 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             Mock Invoke-OktaRequest {
                 @(1..15 | ForEach-Object {
-                    [PSCustomObject]@{ id = "u$_"; profile = [PSCustomObject]@{ login = "real$_@contoso.com" } }
-                })
+                        [PSCustomObject]@{ id = "u$_"; profile = [PSCustomObject]@{ login = "real$_@contoso.com" } }
+                    })
             }
 
             (Get-OktaUserHeadroom -ActiveUserLimit 10).Available | Should-Be 0

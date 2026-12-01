@@ -409,7 +409,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             # length check and every truncation in the module has something that can split it.
             $astral = @($script:Users | Where-Object {
                     @($_.DisplayName.ToCharArray() | Where-Object { [char]::IsHighSurrogate($_) }).Count -gt 0
-            })
+                })
             $astral.Count | Should-BeGreaterThan 0
 
             foreach ($row in $astral) {

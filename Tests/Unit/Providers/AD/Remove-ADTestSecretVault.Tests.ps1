@@ -104,9 +104,9 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-SecretInfo {
                     @([PSCustomObject]@{
-                        Name = 'Foreign'; VaultName = 'V'
-                        Metadata = @{ Source = 'AnotherTool' }
-                    })
+                            Name = 'Foreign'; VaultName = 'V'
+                            Metadata = @{ Source = 'AnotherTool' }
+                        })
                 }
 
                 $result = Remove-ADTestSecretVault -VaultName 'V' -Force

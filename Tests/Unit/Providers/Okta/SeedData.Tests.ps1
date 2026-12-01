@@ -65,7 +65,7 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
     It 'gives every manager reference a user that exists' {
         $logins = @($script:Users.LoginPrefix)
         $dangling = @($script:Users |
-            Where-Object { $_.ManagerLoginPrefix -and $logins -notcontains $_.ManagerLoginPrefix })
+                Where-Object { $_.ManagerLoginPrefix -and $logins -notcontains $_.ManagerLoginPrefix })
 
         @($dangling).Count | Should-Be 0
     }
