@@ -394,8 +394,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     @([PSCustomObject]@{
                             Name = 'ZZ-TEST-contractors'
                             adminDescription = 'ZZ-TEST-seed'
-                            DistinguishedName = 'CN=ZZ-TEST-contractors,' +
-                            'CN=Password Settings Container,CN=System,DC=contoso,DC=com'
+                            DistinguishedName = ('CN=ZZ-TEST-contractors,' +
+                                'CN=Password Settings Container,CN=System,DC=contoso,DC=com')
                         })
                 }
                 Mock Remove-ADFineGrainedPasswordPolicy { }
@@ -425,8 +425,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     @([PSCustomObject]@{
                             Name = 'EdgeCase Quarterly Review'
                             adminDescription = $null
-                            DistinguishedName = 'CN=EdgeCase Quarterly Review,' +
-                            'CN=Password Settings Container,CN=System,DC=contoso,DC=com'
+                            DistinguishedName = ('CN=EdgeCase Quarterly Review,' +
+                                'CN=Password Settings Container,CN=System,DC=contoso,DC=com')
                         })
                 }
                 Mock Remove-ADFineGrainedPasswordPolicy { }

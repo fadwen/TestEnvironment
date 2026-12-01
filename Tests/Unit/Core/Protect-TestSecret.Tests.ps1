@@ -97,7 +97,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
 
     It 'claims DPAPI only on Windows' {
         InModuleScope TestEnvironment {
-            $isWin32 = $PSVersionTable.PSObject.Properties['Platform'] -and $PSVersionTable.Platform -eq 'Win32NT'
+            $isWin32 = $PSVersionTable['Platform'] -eq 'Win32NT'
             $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $isWin32 -or ($env:OS -eq 'Windows_NT')
 
             $method = (Protect-TestSecret -PlainText 'x' -WarningAction SilentlyContinue).Method
