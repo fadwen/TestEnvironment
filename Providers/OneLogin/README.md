@@ -70,7 +70,7 @@ Verified end to end against a OneLogin trial, from both PowerShell editions.
 
 ```powershell
 $secret = Read-Host 'Client secret' -AsSecureString
-Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -ClientId <client id> -ClientSecret $secret -SaveSecret
+Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -ClientId $clientId -ClientSecret $secret -SaveSecret
 
 New-TestEnvironment -WhatIf          # list what it would create, creating nothing
 New-TestEnvironment -ShowProgress    # create it

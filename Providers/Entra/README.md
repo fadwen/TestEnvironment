@@ -6,12 +6,12 @@ names, and tears them down again proving ownership first.
 
 ```powershell
 # First run against a tenant: sign in once, and the module creates the app it uses from then on
-Connect-TestEnvironment -Provider Entra -TenantId <tenant-guid> -Interactive
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp
 
 # Every run afterwards is app-only, with no human involved
-Connect-TestEnvironment -Provider Entra -TenantId <tenant-guid> -ClientId <app-guid> `
-    -CertificateThumbprint <thumbprint>
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $clientId `
+    -CertificateThumbprint $thumbprint
 
 New-TestEnvironment -WhatIf          # see what it would do
 New-TestEnvironment -ShowProgress    # do it
@@ -84,7 +84,7 @@ leave an application registration behind can seed and tear down as themselves; s
 
 ```powershell
 # Once, as a Global Administrator
-Connect-TestEnvironment -Provider Entra -TenantId <tenant> -Interactive
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp
 
 #   Sign in to authorise the bootstrap:
@@ -136,7 +136,7 @@ others look fine.
 ### Running interactively, without a service app
 
 ```powershell
-Connect-TestEnvironment -Provider Entra -TenantId <tenant> -Interactive -FullAccess
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive -FullAccess
 New-TestEnvironment
 Get-TestEnvironmentReport
 Remove-TestEnvironment -WhatIf
@@ -170,11 +170,11 @@ The certificate store is the right default on Windows. Off it, `X509Store` is a 
 whose behaviour varies by distribution, so **`-UseSecretStore` is the portable path**.
 
 ```powershell
-Connect-TestEnvironment -Provider Entra -TenantId <tenant> -Interactive
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp -UseSecretStore
 
 # Afterwards, the tenant id is the only thing you type
-Connect-TestEnvironment -Provider Entra -TenantId <tenant> -UseSecretStore
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -UseSecretStore
 ```
 
 The client id and thumbprint come from the record; the key comes from the vault. The PFX is
@@ -311,7 +311,9 @@ Nothing looks broken until teardown falls back to names.
 
 ```powershell
 Update-TestContainment -PassThru
+```
 
+```text
 ObjectType   AdministrativeUnit    Seeded AlreadyContained Missing Placed
 ----------   ------------------    ------ ---------------- ------- ------
 Users        ENTRALAB-Users           333              333       0      0

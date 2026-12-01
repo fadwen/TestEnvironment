@@ -65,7 +65,7 @@ Use case: The normal path on a domain-joined machine
 ### Example 2: Connects app-only to Entra with a certificate
 
 ```powershell
-Connect-TestEnvironment -Provider Entra -TenantId <id> -ClientId <c> -CertificateThumbprint <t>
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $clientId -CertificateThumbprint $thumbprint
 ```
 
 Output: Nothing, unless -PassThru is supplied
@@ -75,7 +75,7 @@ Use case: The normal path once an Entra service app has been bootstrapped
 ### Example 3: Reconnects with whatever the provider stored
 
 ```powershell
-Connect-TestEnvironment -Provider PingOne -EnvironmentId <id> -ClientId <c> -UseStoredCredential
+Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId -ClientId $clientId -UseStoredCredential
 Connect-TestEnvironment -Provider FreeIPA -BaseUrl https://ipa.example.com -UseStoredCredential
 ```
 
@@ -86,7 +86,7 @@ Use case: The same switch for every provider, once each has bootstrapped and sto
 ### Example 4: Signs a human in once so the module can create the app it uses afterwards
 
 ```powershell
-Connect-TestEnvironment -Provider Entra -TenantId <id> -Interactive
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp
 ```
 
