@@ -470,12 +470,15 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                 (Get-Command -Name $name -Module TestEnvironment).ScriptBlock.File
             }
         )
+        # Two-argument Join-Path throughout: the three-argument form is PowerShell 6+ and
+        # this suite also runs under Windows PowerShell 5.1.
+        $otherFolder = @(
+            (Join-Path $script:ModuleRoot 'Core')
+            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Private')
+            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Public')
+        )
         $script:OtherFile = @(
-            # Two-argument Join-Path throughout: the three-argument form is PowerShell 6+ and
-            # this suite also runs under Windows PowerShell 5.1.
-            Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Core'),
-            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Private'),
-            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Public') -Filter *.ps1 |
+            Get-ChildItem -Path $otherFolder -Filter *.ps1 |
                 Where-Object { $_.FullName -notin $script:ExportedFile } |
                 Select-Object -ExpandProperty FullName
         )

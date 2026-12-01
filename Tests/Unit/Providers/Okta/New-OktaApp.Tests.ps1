@@ -180,9 +180,9 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             $null = New-OktaApp -AppName Analytics -PassThru -Confirm:$false
 
             Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/api/v1/apps' -and
-                $Body.settings.oauthClient.redirect_uris -contains
-                'https://analytics.oktalab.example.com/authorization-code/callback'
+                $isAppCreate = $Method -eq 'POST' -and $Path -eq '/api/v1/apps'
+                $redirect = 'https://analytics.oktalab.example.com/authorization-code/callback'
+                $isAppCreate -and $Body.settings.oauthClient.redirect_uris -contains $redirect
             }
         }
     }

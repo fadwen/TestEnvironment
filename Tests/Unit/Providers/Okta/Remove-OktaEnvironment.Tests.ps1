@@ -393,10 +393,12 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     'LinkedObjects', 'UserTypes')
                 $null = Remove-OktaEnvironment -Force -Keep $keep
 
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'DELETE' -and
-                    ($Path -like '/api/v1/eventHooks/*' -or $Path -like '/api/v1/trustedOrigins/*' -or
-                    $Path -like '/api/v1/policies/*' -or $Path -like '/api/v1/zones/*' -or
-                    $Path -like '/api/v1/meta/types/user/*' -or $Path -like '*linkedObjects/*') }
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $isHookOrOrigin = $Path -like '/api/v1/eventHooks/*' -or $Path -like '/api/v1/trustedOrigins/*'
+                    $isPolicyOrZone = $Path -like '/api/v1/policies/*' -or $Path -like '/api/v1/zones/*'
+                    $isSchema = $Path -like '/api/v1/meta/types/user/*' -or $Path -like '*linkedObjects/*'
+                    $Method -eq 'DELETE' -and ($isHookOrOrigin -or $isPolicyOrZone -or $isSchema)
+                }
             }
         }
     }
