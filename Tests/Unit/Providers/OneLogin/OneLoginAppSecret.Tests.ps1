@@ -141,6 +141,41 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
         }
     }
 
+    Context 'Removing records from the pipeline' {
+
+        It 'removes every record Get-OneLoginAppSecretRecord pipes to it, as it removes one passed by parameter' {
+            # The help's own example pipes the reader into it; teardown passes one record at a time.
+            InModuleScope TestEnvironment {
+                foreach ($appId in 11, 12, 13) {
+                    $secretArgs = @{
+                        Subdomain = 'contoso'
+                        AppId = $appId
+                        AppKey = 'expenses'
+                        AppName = 'ZZ-TEST-Expenses Web'
+                        ClientId = 'c'
+                        ClientSecret = 's'
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @secretArgs
+                }
+                $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
+                $records | Should-BeCollection -Count 3
+                $single = @($records | Where-Object { [string]$_.AppId -eq '13' })[0]
+                $rest = @($records | Where-Object { [string]$_.AppId -ne '13' })
+
+                $piped = @($rest | Remove-OneLoginAppSecret -Confirm:$false)
+                $piped | Should-BeCollection -Count 2
+                @($piped | Where-Object { $_ -eq $true }) | Should-BeCollection -Count 2
+                @($rest | Where-Object { Test-Path -LiteralPath $_.Path }) | Should-BeCollection -Count 0
+
+                Test-Path -LiteralPath $single.Path | Should-BeTrue
+                Remove-OneLoginAppSecret -Record $single -Confirm:$false | Should-BeTrue
+                Test-Path -LiteralPath $single.Path | Should-BeFalse
+            }
+        }
+    }
+
     Context 'New-OneLoginApp -SaveAppSecret' {
 
         BeforeEach {
