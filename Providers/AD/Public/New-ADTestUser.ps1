@@ -295,9 +295,10 @@
                     }
 
                     return $batchResults
-                } -ArgumentList $batch, $domain, $IncludePhotos, $imageFolder,
-                $WhatIfPreference, $VerbosePreference, $AccountPassword,
-                $script:ADTestRootName, $seedMarker.Tag
+                } -ArgumentList (
+                    $batch, $domain, $IncludePhotos, $imageFolder,
+                    $WhatIfPreference, $VerbosePreference, $AccountPassword,
+                    $script:ADTestRootName, $seedMarker.Tag)
 
                 $script:ProcessingJobs.Add($job)
             }
@@ -450,8 +451,9 @@
                             }
 
                             return $batchResults
-                        } -ArgumentList $batch, $VerbosePreference,
-                        "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                        } -ArgumentList (
+                            $batch, $VerbosePreference,
+                            "OU=$($script:ADTestRootName),$($domain.DomainDN)")
 
                         $script:ManagerJobs.Add($job)
                     }

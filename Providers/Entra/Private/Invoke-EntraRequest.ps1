@@ -200,10 +200,10 @@
                 # second time.
                 $detail = Get-EntraErrorDetail -ErrorRecord $_
 
+                $isClientError = $statusCode -ge 400 -and $statusCode -lt 500
+                $matchesRetryText = $RetryOnErrorMatch -and $isClientError -and $detail -match $RetryOnErrorMatch
                 $retryable = ($statusCode -eq 429 -or $statusCode -ge 500 -or
-                    ($RetryOnNotFound -and $statusCode -eq 404) -or
-                    ($RetryOnErrorMatch -and $statusCode -ge 400 -and $statusCode -lt 500 -and
-                    $detail -match $RetryOnErrorMatch))
+                    ($RetryOnNotFound -and $statusCode -eq 404) -or $matchesRetryText)
 
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # The message is built into its own variable rather than inline. A

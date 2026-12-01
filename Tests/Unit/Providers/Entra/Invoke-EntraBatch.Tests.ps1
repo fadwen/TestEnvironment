@@ -243,6 +243,112 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
             }
         }
 
+        It 'retries a 400 whose message matches the text the caller named' {
+            InModuleScope TestEnvironment {
+                # A just-created directory extension answers 400 until it has replicated, and
+                # the message is the only thing that tells it from a real bad request.
+                $script:Pass = 0
+                Mock Invoke-EntraRequest {
+                    $script:Pass++
+                    if ($script:Pass -eq 1) {
+                        $graphError = [PSCustomObject]@{
+                            code = 'Request_BadRequest'
+                            message = 'The following extension properties are not available: ext_a.'
+                        }
+                        $errorBody = [PSCustomObject]@{ error = $graphError }
+                        $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
+                        return [PSCustomObject]@{ responses = @($failed) }
+                    }
+                    $done = [PSCustomObject]@{ id = '0'; status = 204; body = $null }
+                    return [PSCustomObject]@{ responses = @($done) }
+                }
+
+                $batchArgs = @{
+                    Connection = $script:TestConnection
+                    RetryOnErrorMatch = 'extension properties are not available'
+                    Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
+                }
+                $result = @(Invoke-EntraBatch @batchArgs)
+
+                $script:Pass | Should-Be 2
+                $result.Count | Should-Be 1
+                $result[0].Success | Should-BeTrue
+            }
+        }
+
+        It 'does not retry that 400 when no text was named' {
+            InModuleScope TestEnvironment {
+                $script:Pass = 0
+                Mock Invoke-EntraRequest {
+                    $script:Pass++
+                    $graphError = [PSCustomObject]@{
+                        code = 'Request_BadRequest'
+                        message = 'The following extension properties are not available: ext_a.'
+                    }
+                    $errorBody = [PSCustomObject]@{ error = $graphError }
+                    $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
+                    [PSCustomObject]@{ responses = @($failed) }
+                }
+
+                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                        [PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' }))
+
+                $script:Pass | Should-Be 1
+                $result.Count | Should-Be 1
+                $result[0].Success | Should-BeFalse
+                $result[0].Error | Should-MatchString 'extension properties are not available'
+            }
+        }
+
+        It 'does not retry a 400 whose message is not the text the caller named' {
+            InModuleScope TestEnvironment {
+                $script:Pass = 0
+                Mock Invoke-EntraRequest {
+                    $script:Pass++
+                    $graphError = [PSCustomObject]@{
+                        code = 'Request_BadRequest'
+                        message = 'Invalid value specified.'
+                    }
+                    $errorBody = [PSCustomObject]@{ error = $graphError }
+                    $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
+                    [PSCustomObject]@{ responses = @($failed) }
+                }
+
+                $batchArgs = @{
+                    Connection = $script:TestConnection
+                    RetryOnErrorMatch = 'extension properties are not available'
+                    Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
+                }
+                $result = @(Invoke-EntraBatch @batchArgs)
+
+                $script:Pass | Should-Be 1
+                $result.Count | Should-Be 1
+                $result[0].Success | Should-BeFalse
+            }
+        }
+
+        It 'does not retry a success whose body happens to carry the named text' {
+            InModuleScope TestEnvironment {
+                # The text is looked for in an error only: a 2xx has no error text to match.
+                $script:Pass = 0
+                Mock Invoke-EntraRequest {
+                    $script:Pass++
+                    $okBody = [PSCustomObject]@{ description = 'extension properties are not available' }
+                    [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 200; body = $okBody }) }
+                }
+
+                $batchArgs = @{
+                    Connection = $script:TestConnection
+                    RetryOnErrorMatch = 'extension properties are not available'
+                    Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'GET'; Url = '/users/1' })
+                }
+                $result = @(Invoke-EntraBatch @batchArgs)
+
+                $script:Pass | Should-Be 1
+                $result[0].Success | Should-BeTrue
+            }
+        }
+
         It 'retries every request when the batch call itself fails' {
             InModuleScope TestEnvironment {
                 # Nothing inside it ran, so each request is retryable rather than failed.

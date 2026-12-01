@@ -618,8 +618,8 @@
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'GovernanceAttribute'
-                            Detail = 'extensionName / info / wWWHomePage populated on 2 of 3 ' +
-                            'groups under OU=Governance'
+                            Detail = ('extensionName / info / wWWHomePage populated on 2 of 3 ' +
+                                'groups under OU=Governance')
                         })
                 } catch {
                     $script:EdgeErrors.Add("GovernanceAttribute: $($_.Exception.Message)")

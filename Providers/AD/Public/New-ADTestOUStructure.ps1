@@ -130,10 +130,10 @@
             $departments = @()
 
             if (Test-Path $csvPath) {
-                $departments = (Import-csv $csvPath |
-                        Select-Object -ExpandProperty Department |
-                        Sort-Object -Unique) |
-                        Where-Object { ![string]::IsNullOrWhiteSpace($_) }
+                $departments = Import-csv $csvPath |
+                    Select-Object -ExpandProperty Department |
+                    Sort-Object -Unique |
+                    Where-Object { ![string]::IsNullOrWhiteSpace($_) }
                 Write-TestMessage -Message "Creating department sub-OUs..." -Type Info
 
                 foreach ($dept in $departments) {

@@ -83,6 +83,47 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
         }
     }
 
+    It 'counts a user by the seed tag alone, whatever its login' {
+        # A seeded user whose login was changed afterwards is still this module's.
+        InModuleScope TestEnvironment {
+            Mock Invoke-OktaRequest {
+                @(
+                    [PSCustomObject]@{
+                        id = 's1'
+                        profile = [PSCustomObject]@{ login = 'renamed@contoso.com'; labSeedTag = 'OKTALAB-seed' }
+                    }
+                    [PSCustomObject]@{ id = 'a1'; profile = [PSCustomObject]@{ login = 'admin@contoso.com' } }
+                )
+            }
+
+            $headroom = Get-OktaUserHeadroom -ActiveUserLimit 10
+
+            $headroom.InUse | Should-Be 2
+            $headroom.SeededInUse | Should-Be 1
+            $headroom.AvailableForSeed | Should-Be 9
+        }
+    }
+
+    It 'counts a user by the seed email domain alone, in any letter case, when it has no tag' {
+        InModuleScope TestEnvironment {
+            Mock Invoke-OktaRequest {
+                @(
+                    [PSCustomObject]@{
+                        id = 's1'
+                        profile = [PSCustomObject]@{ login = 'Seed1@OktaLab.Example.com' }
+                    }
+                    [PSCustomObject]@{ id = 'a1'; profile = [PSCustomObject]@{ login = 'admin@contoso.com' } }
+                )
+            }
+
+            $headroom = Get-OktaUserHeadroom -ActiveUserLimit 10
+
+            $headroom.InUse | Should-Be 2
+            $headroom.SeededInUse | Should-Be 1
+            $headroom.AvailableForSeed | Should-Be 9
+        }
+    }
+
     It 'does not credit somebody else`s users as reusable' {
         InModuleScope TestEnvironment {
             Mock Invoke-OktaRequest {
