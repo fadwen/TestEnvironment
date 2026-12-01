@@ -26,14 +26,17 @@ BeforeDiscovery {
     $script:JobFile = @(
         @{ Name = 'New-ADTestUser' }
     )
+    # LookupCount is the number of lookups of a user or group by display name the file holds. It is
+    # exact on purpose: a lookup the reader below stops recognising would otherwise leave the
+    # test passing with nothing to judge, and a new lookup has to be counted here to be added.
     $script:SeedFile = @(
-        @{ Name = 'New-ADTestSecurityGroups' }
-        @{ Name = 'Resolve-ADTestGroupMember' }
-        @{ Name = 'New-ADTestUser' }
-        @{ Name = 'New-ADTestDevice' }
-        @{ Name = 'New-ADTestServiceAccount' }
-        @{ Name = 'New-ADTestPasswordPolicy' }
-        @{ Name = 'New-ADTestEdgeCase' }
+        @{ Name = 'New-ADTestSecurityGroups'; LookupCount = 5 }
+        @{ Name = 'Resolve-ADTestGroupMember'; LookupCount = 1 }
+        @{ Name = 'New-ADTestUser'; LookupCount = 1 }
+        @{ Name = 'New-ADTestDevice'; LookupCount = 2 }
+        @{ Name = 'New-ADTestServiceAccount'; LookupCount = 1 }
+        @{ Name = 'New-ADTestPasswordPolicy'; LookupCount = 1 }
+        @{ Name = 'New-ADTestEdgeCase'; LookupCount = 1 }
     )
 }
 
@@ -87,12 +90,16 @@ BeforeAll {
                 $parameters = @($call.CommandElements |
                         Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } |
                         ForEach-Object { $_.ParameterName })
+                # A splat with no table assigned before the call cannot be read, and a call that
+                # cannot be read is reported rather than judged on the rest of its text.
+                $unread = [System.Collections.Generic.List[string]]::new()
                 $splats = @(foreach ($element in $call.CommandElements) {
                         if ($element -isnot [System.Management.Automation.Language.VariableExpressionAst]) { continue }
                         if (-not $element.Splatted) { continue }
-                        $tables |
+                        $table = $tables |
                             Where-Object { $_.Name -eq $element.VariablePath.UserPath -and $_.End -le $call.Extent.StartOffset } |
                             Sort-Object -Property End | Select-Object -Last 1
+                        if ($table) { $table } else { $unread.Add('@' + $element.VariablePath.UserPath) }
                     })
 
                 # The call as a reader has to take it in: its own text and the tables it splats.
@@ -104,6 +111,7 @@ BeforeAll {
 
                 [PSCustomObject]@{
                     Text = $text
+                    Unread = ($unread -join ', ')
                     Searches = (-not $uniquenessCheck) -and ($parameters -contains 'Filter' -or $parameters -contains 'LDAPFilter' -or
                         @($splats | Where-Object { $_.Filter }).Count -gt 0)
                     Scoped = ($parameters -contains 'SearchBase' -or @($splats | Where-Object { $_.SearchBase }).Count -gt 0)
@@ -122,11 +130,18 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
         @($searches | Where-Object { -not $_.Scoped } | ForEach-Object Text) | Should-BeCollection -Count 0
     }
 
+    It '<Name> splats no table into a directory read that this file cannot find' -ForEach $script:SeedFile {
+        $unread = @(& $script:GetJobSearch $Name -WholeFile | Where-Object Unread)
+
+        @($unread | ForEach-Object { '{0} in: {1}' -f $_.Unread, $_.Text }) | Should-BeCollection -Count 0
+    }
+
     It '<Name> scopes every lookup of a user or group by display name to the seed OU' -ForEach $script:SeedFile {
         $lookups = @(& $script:GetJobSearch $Name -WholeFile | Where-Object {
                 $_.Searches -and $_.Text -match 'Get-AD(User|Group) ' -and $_.Text -match 'Name -eq|\$\w*Filter'
             })
 
+        $lookups.Count | Should-Be $LookupCount
         @($lookups | Where-Object { -not $_.Scoped } | ForEach-Object Text) | Should-BeCollection -Count 0
     }
 

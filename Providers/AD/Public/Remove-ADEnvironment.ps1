@@ -382,11 +382,6 @@
                     $testPolicies = @(Get-ADFineGrainedPasswordPolicy @policyArgs |
                             Where-Object { $_.adminDescription -eq $seedTag })
 
-                    $policyArgs = @{
-                        Filter = '*'
-                        Properties = 'adminDescription'
-                        ErrorAction = 'SilentlyContinue'
-                    }
                     $untagged = @(Get-ADFineGrainedPasswordPolicy @policyArgs |
                             Where-Object { $_.Name -like 'EdgeCase*' -and $_.adminDescription -ne $seedTag })
                     foreach ($stray in $untagged) {
