@@ -42,9 +42,15 @@ function Import-AuthentikCredential {
         [System.Security.SecureString]$VaultPassword
     )
 
-    $read = Import-TestCredentialRecord -Path $Path -Required baseUrl, username, userPk -SecretField 'tokenProtected' `
-        -SecretLabel 'token' -MissingRecordMessage 'Run New-TestServiceApp after connecting with an API token.' `
-        -VaultPassword $VaultPassword
+    $recordArgs = @{
+        Path = $Path
+        Required = 'baseUrl', 'username', 'userPk'
+        SecretField = 'tokenProtected'
+        SecretLabel = 'token'
+        MissingRecordMessage = 'Run New-TestServiceApp after connecting with an API token.'
+        VaultPassword = $VaultPassword
+    }
+    $read = Import-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
         BaseUrl = [string]$read.Record.baseUrl

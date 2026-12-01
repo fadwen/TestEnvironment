@@ -42,8 +42,13 @@ function New-EntraGuestUser {
 
     foreach ($definition in $definitions) {
         $index++
-        Write-TestProgress -Activity 'Seeding external identities' -Status $definition.DisplayName `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding external identities'
+            Status = $definition.DisplayName
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         $email = $definition.InvitedEmail -replace '\{Prefix\}', $marker.Prefix
         $isInvited = $definition.CreationMethod -eq 'Invitation'
@@ -57,12 +62,24 @@ function New-EntraGuestUser {
         try {
             if ($isInvited) {
                 $literal = $email.Replace("'", "''")
-                $found = @(Invoke-EntraRequest -Method GET -Path '/users' -Connection $connection -Paginate -ConsistencyLevel `
-                        -Query @{ '$filter' = "mail eq '$literal'"; '$select' = 'id,userPrincipalName' })
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/users'
+                    Connection = $connection
+                    Paginate = $true
+                    ConsistencyLevel = $true
+                    Query = @{ '$filter' = "mail eq '$literal'"; '$select' = 'id,userPrincipalName' }
+                }
+                $found = @(Invoke-EntraRequest @requestArgs)
                 if ($found.Count -ge 1) { $existingId = $found[0].id }
             } else {
-                $found = Invoke-EntraRequest -Method GET -Connection $connection `
-                    -Path "/users/$([uri]::EscapeDataString($target))" -Query @{ '$select' = 'id' }
+                $requestArgs = @{
+                    Method = 'GET'
+                    Connection = $connection
+                    Path = "/users/$([uri]::EscapeDataString($target))"
+                    Query = @{ '$select' = 'id' }
+                }
+                $found = Invoke-EntraRequest @requestArgs
                 $existingId = $found.id
             }
         } catch {
@@ -222,8 +239,13 @@ function New-EntraGuestUser {
         }
 
         if ($memberRequests.Count -gt 0) {
-            $memberResults = @(Invoke-EntraBatch -Request $memberRequests.ToArray() -Connection $connection `
-                    -Activity 'Adding external identities to groups' -ShowProgress:$ShowProgress)
+            $batchArgs = @{
+                Request = $memberRequests.ToArray()
+                Connection = $connection
+                Activity = 'Adding external identities to groups'
+                ShowProgress = $ShowProgress
+            }
+            $memberResults = @(Invoke-EntraBatch @batchArgs)
 
             # The same three wordings Add-EntraUnitMember and New-EntraGroup match on. Graph
             # phrases a duplicate differently depending on the collection, and all three mean
@@ -246,8 +268,14 @@ function New-EntraGuestUser {
             Where-Object { $_.displayName -eq ('{0}Users' -f $marker.Prefix) } | Select-Object -First 1
 
         if ($unit) {
-            $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
-                -Activity 'Placing external identities in their administrative unit' -ShowProgress:$ShowProgress
+            $memberArgs = @{
+                UnitId = $unit.id
+                ObjectId = @($idByKey.Values)
+                Connection = $connection
+                Activity = 'Placing external identities in their administrative unit'
+                ShowProgress = $ShowProgress
+            }
+            $placed = Add-EntraUnitMember @memberArgs
             Write-Verbose "Placed $placed external identity/identities in '$($unit.displayName)'"
         } else {
             Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the external identities are " +

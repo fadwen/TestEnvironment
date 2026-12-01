@@ -73,8 +73,13 @@ function New-FreeIPAHostgroup {
     foreach ($row in $rows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         $index++
-        Write-TestProgress -Activity 'Seeding host groups' -Status "$index of $($rows.Count): $name" `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $rows.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding host groups'
+            Status = "$index of $($rows.Count): $name"
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $rows.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA host group')) { continue }
 
@@ -82,13 +87,24 @@ function New-FreeIPAHostgroup {
             $description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
 
             if ($existing.ContainsKey($name)) {
-                $null = Invoke-FreeIPARequest -Method 'hostgroup_mod' -Arguments $name -Connection $connection `
-                    -Options @{ description = $description } -IgnoreError 'EmptyModlist'
+                $requestArgs = @{
+                    Method = 'hostgroup_mod'
+                    Arguments = $name
+                    Connection = $connection
+                    Options = @{ description = $description }
+                    IgnoreError = 'EmptyModlist'
+                }
+                $null = Invoke-FreeIPARequest @requestArgs
                 $result.UpdatedHostgroups++
                 Write-Verbose "Updated host group $name"
             } else {
-                $null = Invoke-FreeIPARequest -Method 'hostgroup_add' -Arguments $name -Connection $connection `
-                    -Options @{ description = $description }
+                $requestArgs = @{
+                    Method = 'hostgroup_add'
+                    Arguments = $name
+                    Connection = $connection
+                    Options = @{ description = $description }
+                }
+                $null = Invoke-FreeIPARequest @requestArgs
                 $result.CreatedHostgroups++
                 Write-Verbose "Created host group $name"
             }
@@ -125,8 +141,13 @@ function New-FreeIPAHostgroup {
     foreach ($parentName in ($childrenOf.Keys | Sort-Object)) {
         if (-not $PSCmdlet.ShouldProcess($parentName, "Nest $($childrenOf[$parentName].Count) member host group(s)")) { continue }
         try {
-            $outcome = Invoke-FreeIPARequest -Method 'hostgroup_add_member' -Arguments $parentName -Connection $connection `
-                -Options @{ hostgroup = [object[]]@($childrenOf[$parentName]) }
+            $requestArgs = @{
+                Method = 'hostgroup_add_member'
+                Arguments = $parentName
+                Connection = $connection
+                Options = @{ hostgroup = [object[]]@($childrenOf[$parentName]) }
+            }
+            $outcome = Invoke-FreeIPARequest @requestArgs
             $result.NestingsApplied += [int]$outcome.completed
             foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                 if ($failure -like '*already a member*') { continue }

@@ -45,8 +45,13 @@
         $index++
         $displayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
 
-        Write-TestProgress -Activity 'Seeding named locations' -Status $displayName `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding named locations'
+            Status = $displayName
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Named location '$displayName' already exists; reusing it"

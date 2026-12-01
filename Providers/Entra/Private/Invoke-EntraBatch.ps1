@@ -162,8 +162,14 @@
 
             $response = $null
             try {
-                $response = Invoke-EntraRequest -Method POST -Path '/$batch' -ApiVersion $ApiVersion `
-                    -Connection $Connection -Body @{ requests = $requests }
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/$batch'
+                    ApiVersion = $ApiVersion
+                    Connection = $Connection
+                    Body = @{ requests = $requests }
+                }
+                $response = Invoke-EntraRequest @requestArgs
             } catch {
                 # The batch call itself failed, so nothing inside it ran. Every request in the
                 # chunk is retryable rather than failed.
@@ -223,8 +229,13 @@
             }
 
             if ($ShowProgress -and $total -gt 0) {
-                Write-TestProgress -Activity $Activity -Status "$completed of $total" `
-                    -PercentComplete ([int](100 * [Math]::Min($completed, $total) / $total)) -ShowProgress
+                $progressArgs = @{
+                    Activity = $Activity
+                    Status = "$completed of $total"
+                    PercentComplete = ([int](100 * [Math]::Min($completed, $total) / $total))
+                    ShowProgress = $true
+                }
+                Write-TestProgress @progressArgs
             }
         }
 

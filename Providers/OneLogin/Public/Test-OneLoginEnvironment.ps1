@@ -83,30 +83,38 @@ function Test-OneLoginEnvironment {
 
     # --- Objects -----------------------------------------------------------------------------
     $checks.Add((New-TestEnvironmentCheck -Name 'Attributes' -FoundCount $attributes.Count -ExpectedCount $attributeRows.Count))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Roles' `
-                -Expected @($roleRows | ForEach-Object { & $displayOf $_.Name }) -Found @($roles | ForEach-Object { [string]$_.name })))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' `
-                -Expected @($groupRows | ForEach-Object { & $displayOf $_.Name }) -Found @($groups | ForEach-Object { [string]$_.name })))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Apps' `
-                -Expected @($appRows | ForEach-Object { & $displayOf $_.Name }) -Found @($apps | ForEach-Object { [string]$_.name })))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Mappings' `
-                -Expected @($mappingRows | ForEach-Object { & $displayOf $_.Name }) -Found @($mappings | ForEach-Object { [string]$_.name })))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Users' `
-                -Expected @($userRows | ForEach-Object { & $usernameOf $_.Key }) -Found @($users | ForEach-Object { [string]$_.username }) -IgnoreCase))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Policies' `
-                -Expected @($policyRows | ForEach-Object { & $displayOf $_.Name }) -Found @($policies | ForEach-Object { [string]$_.name })))
-    $checks.Add((New-TestEnvironmentCheck -Name 'API authorizations' `
-                -Expected @($apiRows | ForEach-Object { & $displayOf $_.Name }) -Found @($apiServers | ForEach-Object { [string]$_.name })))
+    $expected = @($roleRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($roles | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Roles' -Expected $expected -Found $found))
+    $expected = @($groupRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($groups | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
+    $expected = @($appRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($apps | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Apps' -Expected $expected -Found $found))
+    $expected = @($mappingRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($mappings | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Mappings' -Expected $expected -Found $found))
+    $expected = @($userRows | ForEach-Object { & $usernameOf $_.Key })
+    $found = @($users | ForEach-Object { [string]$_.username })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
+    $expected = @($policyRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($policies | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Policies' -Expected $expected -Found $found))
+    $expected = @($apiRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($apiServers | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'API authorizations' -Expected $expected -Found $found))
     $appNameByKey = @{}
     foreach ($row in $appRows) { $appNameByKey[$row.Key] = & $displayOf $row.Name }
     $appNameById = @{}
     foreach ($app in $apps) { $appNameById[[string]$app.id] = [string]$app.name }
-    $checks.Add((New-TestEnvironmentCheck -Name 'App rules' `
-                -Expected @($ruleRows | ForEach-Object { '{0} : {1}' -f $appNameByKey[$_.App], (& $displayOf $_.Name) }) `
-                -Found @($appRules | ForEach-Object { '{0} : {1}' -f $appNameById[[string]$_.AppId], $_.name })))
+    $expected = @($ruleRows | ForEach-Object { '{0} : {1}' -f $appNameByKey[$_.App], (& $displayOf $_.Name) })
+    $found = @($appRules | ForEach-Object { '{0} : {1}' -f $appNameById[[string]$_.AppId], $_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'App rules' -Expected $expected -Found $found))
     $checks.Add((New-TestEnvironmentCheck -Name 'Smart hooks' -FoundCount $hooks.Count -ExpectedCount $hookRows.Count))
-    $checks.Add((New-TestEnvironmentCheck -Name 'Self-registration' `
-                -Expected @($registrationRows | ForEach-Object { & $displayOf $_.Name }) -Found @($registrations | ForEach-Object { [string]$_.name })))
+    $expected = @($registrationRows | ForEach-Object { & $displayOf $_.Name })
+    $found = @($registrations | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Self-registration' -Expected $expected -Found $found))
 
     # --- Policies ----------------------------------------------------------------------------
     # Which group each policy governs, and the settings the data gives it.

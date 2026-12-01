@@ -236,8 +236,13 @@
             $Scope = if ($FullAccess) { Get-EntraDelegatedScope } else { @('.default') }
         }
 
-        $session = New-EntraDeviceCodeToken -TenantId $TenantId -ClientId $BootstrapClientId `
-            -GraphBaseUri $candidate.GraphBaseUri -Scope $Scope
+        $tokenArgs = @{
+            TenantId = $TenantId
+            ClientId = $BootstrapClientId
+            GraphBaseUri = $candidate.GraphBaseUri
+            Scope = $Scope
+        }
+        $session = New-EntraDeviceCodeToken @tokenArgs
 
         $candidate.AccessToken = $session.AccessToken
         $candidate.RefreshToken = $session.RefreshToken

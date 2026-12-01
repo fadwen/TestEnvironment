@@ -149,8 +149,13 @@ function New-PingOneApplication {
             if (-not $PSCmdlet.ShouldProcess("$name -> $resourceName", 'Grant PingOne resource scopes')) { continue }
 
             try {
-                $null = Invoke-PingOneRequest -Method POST -Path "applications/$($application.id)/grants" `
-                    -Body @{ resource = @{ id = $resource.id }; scopes = @($wanted) } -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "applications/$($application.id)/grants"
+                    Body = @{ resource = @{ id = $resource.id }; scopes = @($wanted) }
+                    Connection = $connection
+                }
+                $null = Invoke-PingOneRequest @requestArgs
                 $grantsApplied++
             } catch {
                 $errors.Add("Could not grant $resourceName to ${name}: $($_.Exception.Message)")

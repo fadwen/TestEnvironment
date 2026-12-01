@@ -74,8 +74,13 @@ function New-AuthentikRole {
             # Global permissions, by codename. Assigning one already held is not an error.
             $permissions = @($row.Permissions -split ';' | Where-Object { $_ })
             if ($permissions.Count -gt 0) {
-                $null = Invoke-AuthentikRequest -Method POST -Path "/rbac/permissions/assigned_by_roles/$($role.pk)/assign/" `
-                    -Body @{ permissions = $permissions } -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/rbac/permissions/assigned_by_roles/$($role.pk)/assign/"
+                    Body = @{ permissions = $permissions }
+                    Connection = $connection
+                }
+                $null = Invoke-AuthentikRequest @requestArgs
                 $result.PermissionsAssigned += $permissions.Count
             }
 
@@ -91,8 +96,13 @@ function New-AuthentikRole {
                     $group = $groupByKey[$key]
                     $current = @($group.roles | ForEach-Object { [string]$_ })
                     if ($current -notcontains [string]$role.pk) {
-                        $null = Invoke-AuthentikRequest -Method PATCH -Path "/core/groups/$($group.pk)/" `
-                            -Body @{ roles = @($current + [string]$role.pk) } -Connection $connection
+                        $requestArgs = @{
+                            Method = 'PATCH'
+                            Path = "/core/groups/$($group.pk)/"
+                            Body = @{ roles = @($current + [string]$role.pk) }
+                            Connection = $connection
+                        }
+                        $null = Invoke-AuthentikRequest @requestArgs
                         $group.roles = @($current + [string]$role.pk)
                     }
                     $assigned += $key

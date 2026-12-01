@@ -176,8 +176,16 @@ function Connect-OneLoginEnvironment {
     if ($SaveSecret) {
         $plain = ConvertFrom-TestSecureString -SecureString $secret
         try {
-            $null = Export-OneLoginCredential -Path (Get-OneLoginCredentialPath -Subdomain $name) -Subdomain $name `
-                -ClientId $clientIdentifier -ClientSecret $plain -UseSecretStore:$UseSecretStore -VaultPassword $VaultPassword -Confirm:$false
+            $credentialArgs = @{
+                Path = (Get-OneLoginCredentialPath -Subdomain $name)
+                Subdomain = $name
+                ClientId = $clientIdentifier
+                ClientSecret = $plain
+                UseSecretStore = $UseSecretStore
+                VaultPassword = $VaultPassword
+                Confirm = $false
+            }
+            $null = Export-OneLoginCredential @credentialArgs
         } finally {
             $plain = $null
         }

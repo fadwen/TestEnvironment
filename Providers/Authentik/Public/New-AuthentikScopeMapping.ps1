@@ -103,8 +103,13 @@ function New-AuthentikScopeMapping {
 
                     $current = @($provider.property_mappings | ForEach-Object { [string]$_ })
                     if ($current -notcontains [string]$mapping.pk) {
-                        $null = Invoke-AuthentikRequest -Method PATCH -Path "/providers/oauth2/$providerPk/" `
-                            -Body @{ property_mappings = @($current + [string]$mapping.pk) } -Connection $connection
+                        $requestArgs = @{
+                            Method = 'PATCH'
+                            Path = "/providers/oauth2/$providerPk/"
+                            Body = @{ property_mappings = @($current + [string]$mapping.pk) }
+                            Connection = $connection
+                        }
+                        $null = Invoke-AuthentikRequest @requestArgs
                         $result.ProvidersUpdated++
                     }
                     $attached += $slug

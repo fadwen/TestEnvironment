@@ -150,11 +150,18 @@
     # --- An existing bootstrap ---------------------------------------------------------
     $existing = $null
     try {
-        $existing = @(Invoke-EntraRequest -Method GET -Path '/applications' -Connection $connection `
-                -Paginate -ConsistencyLevel -Query @{
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/applications'
+            Connection = $connection
+            Paginate = $true
+            ConsistencyLevel = $true
+            Query = @{
                 '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
                 '$select' = 'id,appId,displayName'
-            }) | Select-Object -First 1
+            }
+        }
+        $existing = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
     } catch {
         Write-Verbose "Could not check for an existing service app: $($_.Exception.Message)"
     }
@@ -168,8 +175,15 @@
     if ($existing -and $Force) {
         if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {
             try {
-                foreach ($principal in @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $connection `
-                            -Paginate -ConsistencyLevel -Query @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' })) {
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/servicePrincipals'
+                    Connection = $connection
+                    Paginate = $true
+                    ConsistencyLevel = $true
+                    Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
+                }
+                foreach ($principal in @(Invoke-EntraRequest @requestArgs)) {
                     Invoke-EntraRequest -Method DELETE -Path "/servicePrincipals/$($principal.id)" -Connection $connection -RetryOnNotFound | Out-Null
                 }
                 Invoke-EntraRequest -Method DELETE -Path "/applications/$($existing.id)" -Connection $connection -RetryOnNotFound | Out-Null
@@ -238,11 +252,18 @@
     # --- 3. The service principal ------------------------------------------------------
     $principal = $null
     try {
-        $principal = Invoke-EntraRequest -Method POST -Path '/servicePrincipals' -Connection $connection `
-            -RetryOnNotFound -RetryOnErrorMatch 'does not reference a valid application object' -Body @{
-            appId = $application.appId
-            tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
+        $requestArgs = @{
+            Method = 'POST'
+            Path = '/servicePrincipals'
+            Connection = $connection
+            RetryOnNotFound = $true
+            RetryOnErrorMatch = 'does not reference a valid application object'
+            Body = @{
+                appId = $application.appId
+                tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
+            }
         }
+        $principal = Invoke-EntraRequest @requestArgs
         Write-Verbose "Created the service principal ($($principal.id))"
     } catch {
         $certificate.Dispose()
@@ -253,8 +274,12 @@
     $graphAppId = '00000003-0000-0000-c000-000000000000'
     $graphPrincipal = $null
     try {
-        $graphPrincipal = (Invoke-EntraRequest -Method GET -Connection $connection `
-                -Path "/servicePrincipals?`$filter=appId eq '$graphAppId'").value | Select-Object -First 1
+        $requestArgs = @{
+            Method = 'GET'
+            Connection = $connection
+            Path = "/servicePrincipals?`$filter=appId eq '$graphAppId'"
+        }
+        $graphPrincipal = (Invoke-EntraRequest @requestArgs).value | Select-Object -First 1
     } catch {
         Write-Warning "Could not resolve the Microsoft Graph service principal: $($_.Exception.Message)"
     }
@@ -265,13 +290,19 @@
     if ($graphPrincipal) {
         foreach ($permission in $wanted) {
             try {
-                Invoke-EntraRequest -Method POST -Connection $connection -RetryOnNotFound `
-                    -RetryOnErrorMatch 'does not reference a valid' `
-                    -Path "/servicePrincipals/$($principal.id)/appRoleAssignments" -Body @{
-                    principalId = $principal.id
-                    resourceId = $graphPrincipal.id
-                    appRoleId = $permission.AppRoleId
-                } | Out-Null
+                $requestArgs = @{
+                    Method = 'POST'
+                    Connection = $connection
+                    RetryOnNotFound = $true
+                    RetryOnErrorMatch = 'does not reference a valid'
+                    Path = "/servicePrincipals/$($principal.id)/appRoleAssignments"
+                    Body = @{
+                        principalId = $principal.id
+                        resourceId = $graphPrincipal.id
+                        appRoleId = $permission.AppRoleId
+                    }
+                }
+                Invoke-EntraRequest @requestArgs | Out-Null
                 $granted.Add($permission.Permission)
                 Write-Verbose "Consented: $($permission.Permission)"
             } catch {
@@ -334,10 +365,20 @@
             #
             # Two secrets, because the PFX is useless without the password that unwraps it and
             # storing them together would make the vault entry self-decrypting.
-            $null = Set-TestVaultSecret -VaultName $VaultName -SecretName $secretName `
-                -PlainText ([Convert]::ToBase64String($pfx)) -Confirm:$false
-            $null = Set-TestVaultSecret -VaultName $VaultName -SecretName "$secretName-password" `
-                -PlainText $transitPassword -Confirm:$false
+            $secretArgs = @{
+                VaultName = $VaultName
+                SecretName = $secretName
+                PlainText = ([Convert]::ToBase64String($pfx))
+                Confirm = $false
+            }
+            $null = Set-TestVaultSecret @secretArgs
+            $secretArgs = @{
+                VaultName = $VaultName
+                SecretName = "$secretName-password"
+                PlainText = $transitPassword
+                Confirm = $false
+            }
+            $null = Set-TestVaultSecret @secretArgs
 
             Write-Verbose "Private key stored in SecretStore vault '$VaultName' as '$secretName'"
         } catch {

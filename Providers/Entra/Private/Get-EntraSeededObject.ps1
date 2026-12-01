@@ -149,9 +149,14 @@
             try {
                 # The typed member form, so Graph returns full objects of the right kind
                 # rather than bare directoryObject references needing a second lookup each.
-                $members = @(Invoke-EntraRequest -Method GET -Connection $Connection -Paginate `
-                        -Path "/directory/administrativeUnits/$($unit.id)/members/microsoft.graph.$($shape[$Type].Graph)" `
-                        -Query @{ '$select' = $shape[$Type].Select })
+                $requestArgs = @{
+                    Method = 'GET'
+                    Connection = $Connection
+                    Paginate = $true
+                    Path = "/directory/administrativeUnits/$($unit.id)/members/microsoft.graph.$($shape[$Type].Graph)"
+                    Query = @{ '$select' = $shape[$Type].Select }
+                }
+                $members = @(Invoke-EntraRequest @requestArgs)
 
                 foreach ($member in $members) { & $claim $member 'unit' }
                 Write-Verbose "Administrative unit '$($unit.displayName)' holds $($members.Count) $Type"
@@ -174,8 +179,15 @@
             # catches a user whose UPN was changed but whose name still carries the prefix.
             $candidates = @()
             foreach ($property in 'userPrincipalName', 'displayName') {
-                $candidates += @(Invoke-EntraRequest -Method GET -Path '/users' -Connection $Connection -Paginate -ConsistencyLevel `
-                        -Query @{ '$filter' = "startswith($property,'$prefix')"; '$select' = $shape.Users.Select })
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/users'
+                    Connection = $Connection
+                    Paginate = $true
+                    ConsistencyLevel = $true
+                    Query = @{ '$filter' = "startswith($property,'$prefix')"; '$select' = $shape.Users.Select }
+                }
+                $candidates += @(Invoke-EntraRequest @requestArgs)
             }
 
             foreach ($candidate in $candidates) {
@@ -210,8 +222,15 @@
         }
 
         'Groups' {
-            $candidates = @(Invoke-EntraRequest -Method GET -Path '/groups' -Connection $Connection -Paginate -ConsistencyLevel `
-                    -Query @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Groups.Select })
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/groups'
+                Connection = $Connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Groups.Select }
+            }
+            $candidates = @(Invoke-EntraRequest @requestArgs)
 
             foreach ($candidate in $candidates) {
                 if (-not ($candidate.description -and $candidate.description -like "*$($marker.Tag)*")) {
@@ -226,8 +245,15 @@
         }
 
         'Applications' {
-            $candidates = @(Invoke-EntraRequest -Method GET -Path '/applications' -Connection $Connection -Paginate -ConsistencyLevel `
-                    -Query @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Applications.Select })
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/applications'
+                Connection = $Connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Applications.Select }
+            }
+            $candidates = @(Invoke-EntraRequest @requestArgs)
 
             foreach ($candidate in $candidates) {
                 # The bootstrapped service app is excluded from ordinary discovery, and this is
@@ -253,8 +279,15 @@
 
         'ServicePrincipals' {
             # Cannot belong to an administrative unit, so the tag is the only corroboration.
-            $candidates = @(Invoke-EntraRequest -Method GET -Path '/servicePrincipals' -Connection $Connection -Paginate -ConsistencyLevel `
-                    -Query @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.ServicePrincipals.Select })
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/servicePrincipals'
+                Connection = $Connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.ServicePrincipals.Select }
+            }
+            $candidates = @(Invoke-EntraRequest @requestArgs)
 
             foreach ($candidate in $candidates) {
                 # Same exclusion as the application above, for the same reason.
@@ -275,8 +308,15 @@
         'Devices' {
             # Devices carry no second marker that survives creation, so the prefix is all
             # there is. It is enough only because the prefix must end in a separator.
-            $candidates = @(Invoke-EntraRequest -Method GET -Path '/devices' -Connection $Connection -Paginate -ConsistencyLevel `
-                    -Query @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Devices.Select })
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/devices'
+                Connection = $Connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Devices.Select }
+            }
+            $candidates = @(Invoke-EntraRequest @requestArgs)
             foreach ($candidate in $candidates) { & $claim $candidate 'name' }
         }
 
@@ -317,8 +357,14 @@
         'DirectoryRoles' {
             # Only custom definitions. isBuiltIn separates the roles Entra ships from the ones
             # this module created, and a built-in cannot be deleted at all.
-            $all = @(Invoke-EntraRequest -Method GET -Path '/roleManagement/directory/roleDefinitions' -Connection $Connection -Paginate `
-                    -Query @{ '$select' = 'id,displayName,description,isBuiltIn,isEnabled,rolePermissions' })
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/roleManagement/directory/roleDefinitions'
+                Connection = $Connection
+                Paginate = $true
+                Query = @{ '$select' = 'id,displayName,description,isBuiltIn,isEnabled,rolePermissions' }
+            }
+            $all = @(Invoke-EntraRequest @requestArgs)
             foreach ($candidate in $all) {
                 if (-not ($candidate.displayName -and $candidate.displayName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))) { continue }
                 if ($candidate.isBuiltIn) {
@@ -354,9 +400,14 @@
 
             $all = @()
             try {
-                $all = @(Invoke-EntraRequest -Method GET -Connection $Connection -Paginate `
-                        -Path '/roleManagement/directory/roleEligibilitySchedules' `
-                        -Query @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId,status' })
+                $requestArgs = @{
+                    Method = 'GET'
+                    Connection = $Connection
+                    Paginate = $true
+                    Path = '/roleManagement/directory/roleEligibilitySchedules'
+                    Query = @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId,status' }
+                }
+                $all = @(Invoke-EntraRequest @requestArgs)
             } catch {
                 # Warned rather than passed over, and the distinction matters more here than
                 # anywhere else in this function. Every other type has a name or tag fallback,
@@ -381,8 +432,9 @@
 
                 # Carried so the caller can name the role without resolving it again, and so
                 # teardown's ShouldProcess line reads as something a human recognises.
-                $candidate | Add-Member -NotePropertyName displayName `
-                    -NotePropertyValue ('{0} eligibility at {1}' -f $roleNameById[$candidate.roleDefinitionId], $candidate.directoryScopeId) -Force
+                $roleName = $roleNameById[$candidate.roleDefinitionId]
+                $eligibilityName = '{0} eligibility at {1}' -f $roleName, $candidate.directoryScopeId
+                $candidate | Add-Member -NotePropertyName displayName -NotePropertyValue $eligibilityName -Force
                 & $claim $candidate 'seeded-role'
             }
         }

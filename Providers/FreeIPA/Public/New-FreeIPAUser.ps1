@@ -97,8 +97,13 @@ function New-FreeIPAUser {
     foreach ($row in $rows) {
         $login = $row.Username
         $index++
-        Write-TestProgress -Activity 'Seeding users' -Status "$index of $($rows.Count): $login" `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $rows.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding users'
+            Status = "$index of $($rows.Count): $login"
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $rows.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if (-not $PSCmdlet.ShouldProcess("$($row.DisplayName) ($login, $($row.Lifecycle))", 'Create FreeIPA user')) { continue }
 
@@ -277,8 +282,13 @@ function New-FreeIPAUser {
         for ($start = 0; $start -lt $members.Count; $start += 100) {
             $chunk = @($members[$start..([Math]::Min($start + 99, $members.Count - 1))])
             try {
-                $outcome = Invoke-FreeIPARequest -Method 'group_add_member' -Arguments $groupName -Connection $connection `
-                    -Options @{ user = [object[]]$chunk }
+                $requestArgs = @{
+                    Method = 'group_add_member'
+                    Arguments = $groupName
+                    Connection = $connection
+                    Options = @{ user = [object[]]$chunk }
+                }
+                $outcome = Invoke-FreeIPARequest @requestArgs
                 $result.MembershipsApplied += [int]$outcome.completed
                 foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                     if ($failure -like '*already a member*') { continue }

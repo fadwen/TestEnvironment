@@ -74,8 +74,13 @@ function New-AuthentikUser {
     foreach ($row in $rows) {
         $email = '{0}@{1}' -f $row.Username, $connection.EmailDomain
         $index++
-        Write-TestProgress -Activity 'Seeding users' -Status "$index of $($rows.Count): $($row.Username)" `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $rows.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding users'
+            Status = "$index of $($rows.Count): $($row.Username)"
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $rows.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if (-not $PSCmdlet.ShouldProcess("$($row.Name) <$email>", 'Create Authentik user')) { continue }
 
@@ -128,8 +133,13 @@ function New-AuthentikUser {
 
     # The workers get the connection and the password through -Parameter and nothing else; a
     # worker runspace has the module's functions and none of the session's state.
-    $answers = @(Invoke-TestParallel -InputObject $plans.ToArray() -Activity 'Creating users' -ShowProgress:$ShowProgress `
-            -Parameter @{ Connection = $connection; Password = $plainPassword } -ScriptBlock {
+    $parallelArgs = @{
+        InputObject = $plans.ToArray()
+        Activity = 'Creating users'
+        ShowProgress = $ShowProgress
+        Parameter = @{ Connection = $connection; Password = $plainPassword }
+    }
+    $answers = @(Invoke-TestParallel @parallelArgs -ScriptBlock {
             param($Item, $Parameter)
             $user = if ($Item.ExistingPk) {
                 Invoke-AuthentikRequest -Method PATCH -Path "/core/users/$($Item.ExistingPk)/" -Body $Item.Body -Connection $Parameter.Connection
@@ -138,8 +148,13 @@ function New-AuthentikUser {
             }
             $passwordSet = $false
             if ($Parameter.Password) {
-                $null = Invoke-AuthentikRequest -Method POST -Path "/core/users/$($user.pk)/set_password/" `
-                    -Body @{ password = $Parameter.Password } -Connection $Parameter.Connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/core/users/$($user.pk)/set_password/"
+                    Body = @{ password = $Parameter.Password }
+                    Connection = $Parameter.Connection
+                }
+                $null = Invoke-AuthentikRequest @requestArgs
                 $passwordSet = $true
             }
             [PSCustomObject]@{ Pk = [int]$user.pk; PasswordSet = $passwordSet }

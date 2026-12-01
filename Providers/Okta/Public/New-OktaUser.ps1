@@ -136,8 +136,7 @@
         try {
             $existing = $null
             try {
-                $existing = Invoke-OktaRequest -Method GET `
-                    -Path "/api/v1/users/$([uri]::EscapeDataString($login))"
+                $existing = Invoke-OktaRequest -Method GET -Path "/api/v1/users/$([uri]::EscapeDataString($login))"
             } catch {
                 Write-Verbose "No existing user for $login; it will be created."
             }
@@ -145,8 +144,12 @@
             if ($existing) {
                 # A partial profile update. Okta merges rather than replaces here, which is
                 # what makes a re-run after a half-finished seed safe.
-                $user = Invoke-OktaRequest -Method POST -Path "/api/v1/users/$($existing.id)" `
-                    -Body @{ profile = $userProfile }
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/api/v1/users/$($existing.id)"
+                    Body = @{ profile = $userProfile }
+                }
+                $user = Invoke-OktaRequest @requestArgs
                 $result.UpdatedUsers++
                 Write-Verbose "Updated $login"
             } else {
@@ -165,15 +168,19 @@
                     $body.type = @{ id = $userTypeIdByKey[$typeName] }
                 }
 
-                $user = Invoke-OktaRequest -Method POST -Path '/api/v1/users' `
-                    -Query @{ activate = $activate.ToString().ToLowerInvariant() } -Body $body
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/api/v1/users'
+                    Query = @{ activate = $activate.ToString().ToLowerInvariant() }
+                    Body = $body
+                }
+                $user = Invoke-OktaRequest @requestArgs
                 $result.CreatedUsers++
                 Write-Verbose "Created $login ($lifecycle)"
             }
 
             if ($lifecycle -eq 'Suspended' -and $user.status -ne 'SUSPENDED') {
-                $null = Invoke-OktaRequest -Method POST `
-                    -Path "/api/v1/users/$($user.id)/lifecycle/suspend"
+                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/users/$($user.id)/lifecycle/suspend"
                 $user.status = 'SUSPENDED'
             }
 

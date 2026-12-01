@@ -184,8 +184,13 @@
             # The policy list endpoint requires a type; there is no "all policies" listing.
             $items = if ($sweep.Key -eq 'Policies') {
                 @(foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
-                        Invoke-OktaRequest -Method GET -Path $sweep.Path `
-                            -Query @{ type = $policyType; limit = 200 } -Paginate
+                        $requestArgs = @{
+                            Method = 'GET'
+                            Path = $sweep.Path
+                            Query = @{ type = $policyType; limit = 200 }
+                            Paginate = $true
+                        }
+                        Invoke-OktaRequest @requestArgs
                     })
             } else {
                 @(Invoke-OktaRequest -Method GET -Path $sweep.Path -Query $query -Paginate)
@@ -202,8 +207,11 @@
                 try {
                     if ($sweep.Deactivate) {
                         try {
-                            $null = Invoke-OktaRequest -Method POST `
-                                -Path "$($sweep.Path)/$($item.id)/lifecycle/deactivate"
+                            $requestArgs = @{
+                                Method = 'POST'
+                                Path = "$($sweep.Path)/$($item.id)/lifecycle/deactivate"
+                            }
+                            $null = Invoke-OktaRequest @requestArgs
                         } catch {
                             Write-Verbose "$($item.name) was already inactive."
                         }
@@ -226,8 +234,13 @@
         Write-TestMessage -Message 'Step 1: Removing group rules' -Type Info
         try {
             $rulePrefix = '{0}-Rule-' -f $connection.Prefix
-            $rules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' `
-                    -Query @{ limit = 200 } -Paginate |
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/api/v1/groups/rules'
+                Query = @{ limit = 200 }
+                Paginate = $true
+            }
+            $rules = @(Invoke-OktaRequest @requestArgs |
                     Where-Object {
                         $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase)
                     })
@@ -236,8 +249,11 @@
                 if (-not $PSCmdlet.ShouldProcess($rule.name, 'Delete group rule')) { continue }
                 try {
                     try {
-                        $null = Invoke-OktaRequest -Method POST `
-                            -Path "/api/v1/groups/rules/$($rule.id)/lifecycle/deactivate"
+                        $requestArgs = @{
+                            Method = 'POST'
+                            Path = "/api/v1/groups/rules/$($rule.id)/lifecycle/deactivate"
+                        }
+                        $null = Invoke-OktaRequest @requestArgs
                     } catch {
                         Write-Verbose "Rule $($rule.name) was already inactive."
                     }
@@ -269,8 +285,11 @@
                     # performs the first of them. Deactivating explicitly means the DELETE
                     # below is always the second step, whatever state the user was in.
                     if ($user.status -ne 'DEPROVISIONED') {
-                        $null = Invoke-OktaRequest -Method POST `
-                            -Path "/api/v1/users/$($user.id)/lifecycle/deactivate"
+                        $requestArgs = @{
+                            Method = 'POST'
+                            Path = "/api/v1/users/$($user.id)/lifecycle/deactivate"
+                        }
+                        $null = Invoke-OktaRequest @requestArgs
                     }
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/users/$($user.id)"
                     $results.Users.Removed += $login
@@ -322,8 +341,11 @@
 
                 try {
                     try {
-                        $null = Invoke-OktaRequest -Method POST `
-                            -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
+                        $requestArgs = @{
+                            Method = 'POST'
+                            Path = "/api/v1/apps/$($app.id)/lifecycle/deactivate"
+                        }
+                        $null = Invoke-OktaRequest @requestArgs
                     } catch {
                         Write-Verbose "App $($app.label) was already inactive."
                     }
@@ -344,8 +366,12 @@
     if ('ServiceApp' -notin $Keep) {
         Write-TestMessage -Message 'Step 5: Removing the service app' -Type Info
         try {
-            $serviceApps = @(Get-OktaSeededApp -Prefix $connection.Prefix `
-                    -EmailDomain $connection.EmailDomain -IncludeServiceApp |
+            $appArgs = @{
+                Prefix = $connection.Prefix
+                EmailDomain = $connection.EmailDomain
+                IncludeServiceApp = $true
+            }
+            $serviceApps = @(Get-OktaSeededApp @appArgs |
                     Where-Object {
                         -not $_.label.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
                     })
@@ -355,8 +381,11 @@
 
                 try {
                     try {
-                        $null = Invoke-OktaRequest -Method POST `
-                            -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
+                        $requestArgs = @{
+                            Method = 'POST'
+                            Path = "/api/v1/apps/$($app.id)/lifecycle/deactivate"
+                        }
+                        $null = Invoke-OktaRequest @requestArgs
                     } catch {
                         Write-Verbose "App $($app.label) was already inactive."
                     }
@@ -416,8 +445,7 @@
     if ('LinkedObjects' -notin $Keep) {
         Write-TestMessage -Message 'Removing linked object definitions' -Type Info
         try {
-            $linkRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') `
-                    -Encoding UTF8)
+            $linkRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') -Encoding UTF8)
             $defined = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
 
             foreach ($linkRow in $linkRows) {
@@ -427,8 +455,11 @@
                 }
 
                 try {
-                    $null = Invoke-OktaRequest -Method DELETE `
-                        -Path "/api/v1/meta/schemas/user/linkedObjects/$($linkRow.PrimaryName)"
+                    $requestArgs = @{
+                        Method = 'DELETE'
+                        Path = "/api/v1/meta/schemas/user/linkedObjects/$($linkRow.PrimaryName)"
+                    }
+                    $null = Invoke-OktaRequest @requestArgs
                     $results.LinkedObjects.Removed += $linkRow.PrimaryName
                 } catch {
                     $results.LinkedObjects.Errors += "$($linkRow.PrimaryName): $($_.Exception.Message)"
@@ -475,8 +506,7 @@
                 $deleted = $false
                 foreach ($attempt in 1..2) {
                     try {
-                        $null = Invoke-OktaRequest -Method DELETE `
-                            -Path "/api/v1/meta/types/user/$($match[0].id)"
+                        $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/meta/types/user/$($match[0].id)"
                         $deleted = $true
                         break
                     } catch {

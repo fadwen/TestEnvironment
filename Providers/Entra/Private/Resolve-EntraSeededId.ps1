@@ -77,8 +77,13 @@
         # Addressed by UPN directly rather than filtered. It is one call either way, and a
         # direct address cannot return two results the way a filter can.
         try {
-            $user = Invoke-EntraRequest -Method GET -Path "/users/$([uri]::EscapeDataString($upn))" `
-                -Query @{ '$select' = 'id' } -Connection $Connection
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/users/$([uri]::EscapeDataString($upn))"
+                Query = @{ '$select' = 'id' }
+                Connection = $Connection
+            }
+            $user = Invoke-EntraRequest @requestArgs
             $id = $user.id
         } catch {
             Write-Verbose "No seeded user for key '$Key' ($upn): $($_.Exception.Message)"
@@ -97,8 +102,15 @@
             # Deliberately not called $matches. That is an automatic variable PowerShell
             # overwrites on every -match operation, so any regex evaluated between here and
             # the read below would silently replace this result with capture groups.
-            $found = @(Invoke-EntraRequest -Method GET -Path '/groups' -Connection $Connection -Paginate -ConsistencyLevel `
-                    -Query @{ '$filter' = "displayName eq '$literal'"; '$select' = 'id,displayName' })
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/groups'
+                Connection = $Connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{ '$filter' = "displayName eq '$literal'"; '$select' = 'id,displayName' }
+            }
+            $found = @(Invoke-EntraRequest @requestArgs)
 
             if ($found.Count -gt 1) {
                 Write-Warning ("Found $($found.Count) groups called '$displayName'. Using the first; the " +

@@ -72,8 +72,13 @@ function New-PingOneResource {
             if (-not $PSCmdlet.ShouldProcess("$name/$scopeName", 'Create PingOne resource scope')) { continue }
 
             try {
-                $null = Invoke-PingOneRequest -Method POST -Path "resources/$($resource.id)/scopes" `
-                    -Body @{ name = $scopeName; description = $marker.Tag } -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "resources/$($resource.id)/scopes"
+                    Body = @{ name = $scopeName; description = $marker.Tag }
+                    Connection = $connection
+                }
+                $null = Invoke-PingOneRequest @requestArgs
                 $scopesCreated++
             } catch {
                 $errors.Add("Could not create scope $scopeName on ${name}: $($_.Exception.Message)")

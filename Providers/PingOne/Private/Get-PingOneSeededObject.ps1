@@ -141,8 +141,14 @@ function Get-PingOneSeededObject {
                 $filter = '{0} eq "{1}"' -f $attributeName, $tag
                 # Nulls filtered out explicitly, so no path can ever hand teardown a user with no
                 # id - which would become "DELETE users/" with nothing after the slash.
-                $tagged = @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $Connection `
-                        -Query @{ filter = $filter } | Where-Object { $null -ne $_ -and $_.id })
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = 'users'
+                    Paginate = $true
+                    Connection = $Connection
+                    Query = @{ filter = $filter }
+                }
+                $tagged = @(Invoke-PingOneRequest @requestArgs | Where-Object { $null -ne $_ -and $_.id })
             }
             foreach ($user in $tagged) {
                 if (-not $claimed.ContainsKey([string]$user.id)) {

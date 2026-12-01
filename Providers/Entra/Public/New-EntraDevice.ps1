@@ -80,8 +80,13 @@
         return
     }
 
-    $createResults = @(Invoke-EntraBatch -Request $createRequests.ToArray() -Connection $connection `
-            -Activity 'Seeding devices' -ShowProgress:$ShowProgress)
+    $batchArgs = @{
+        Request = $createRequests.ToArray()
+        Connection = $connection
+        Activity = 'Seeding devices'
+        ShowProgress = $ShowProgress
+    }
+    $createResults = @(Invoke-EntraBatch @batchArgs)
 
     $idByKey = @{}
     foreach ($result in $createResults) {
@@ -125,8 +130,14 @@
         if ($ownerRequests.Count -gt 0) {
             # -RetryOnNotFound because a device is reliably not addressable for its owner
             # reference for a few seconds after the create returns.
-            $ownerResults = @(Invoke-EntraBatch -Request $ownerRequests.ToArray() -Connection $connection `
-                    -RetryOnNotFound -Activity 'Assigning device owners' -ShowProgress:$ShowProgress)
+            $batchArgs = @{
+                Request = $ownerRequests.ToArray()
+                Connection = $connection
+                RetryOnNotFound = $true
+                Activity = 'Assigning device owners'
+                ShowProgress = $ShowProgress
+            }
+            $ownerResults = @(Invoke-EntraBatch @batchArgs)
 
             $duplicate = 'already exist|added object references already exist|A conflicting object'
             $failed = @($ownerResults | Where-Object { -not $_.Success -and $_.Error -notmatch $duplicate })
@@ -143,8 +154,14 @@
             Where-Object { $_.displayName -eq ('{0}Devices' -f $marker.Prefix) } | Select-Object -First 1
 
         if ($unit) {
-            $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
-                -Activity 'Placing devices in their administrative unit' -ShowProgress:$ShowProgress
+            $memberArgs = @{
+                UnitId = $unit.id
+                ObjectId = @($idByKey.Values)
+                Connection = $connection
+                Activity = 'Placing devices in their administrative unit'
+                ShowProgress = $ShowProgress
+            }
+            $placed = Add-EntraUnitMember @memberArgs
             Write-Verbose "Placed $placed device(s) in '$($unit.displayName)'"
         } else {
             Write-Warning ("No $($marker.Prefix)Devices administrative unit exists, so the created devices are not " +

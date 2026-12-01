@@ -84,8 +84,7 @@
     $rules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' -Query @{ limit = 200 } -Paginate |
             Where-Object { $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase) })
 
-    $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix `
-            -EmailDomain $connection.EmailDomain -IncludeServiceApp)
+    $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain -IncludeServiceApp)
 
     # Every user type, not just the default. Reading only the default schema is the exact
     # mistake the second user type exists to expose, so the report must not make it.
@@ -128,19 +127,22 @@
 
     # There is no "all policies" listing; the endpoint requires a type.
     $policies = @(foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
-            Invoke-OktaRequest -Method GET -Path '/api/v1/policies' `
-                -Query @{ type = $policyType; limit = 200 } -Paginate |
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/api/v1/policies'
+                Query = @{ type = $policyType; limit = 200 }
+                Paginate = $true
+            }
+            Invoke-OktaRequest @requestArgs |
                 Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
                         [StringComparison]::OrdinalIgnoreCase) }
         })
 
-    $origins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' `
-            -Query @{ limit = 200 } -Paginate |
+    $origins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' -Query @{ limit = 200 } -Paginate |
             Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
                     [StringComparison]::OrdinalIgnoreCase) })
 
-    $hooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' `
-            -Query @{ limit = 200 } -Paginate |
+    $hooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' -Query @{ limit = 200 } -Paginate |
             Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
                     [StringComparison]::OrdinalIgnoreCase) })
 
@@ -165,8 +167,13 @@
         # limit on ONE group should cost you that group's member count, not the whole report.
         $members = @()
         try {
-            $members = @(Invoke-OktaRequest -Method GET -Path "/api/v1/groups/$($group.id)/users" `
-                    -Query @{ limit = 200 } -Paginate)
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/api/v1/groups/$($group.id)/users"
+                Query = @{ limit = 200 }
+                Paginate = $true
+            }
+            $members = @(Invoke-OktaRequest @requestArgs)
         } catch {
             Write-Warning ("Could not read members of '$($group.profile.name)': " +
                 "$($_.Exception.Message). Its count is reported as zero.")
@@ -189,10 +196,20 @@
         $assignedGroups = @()
         $assignedUsers = @()
         try {
-            $assignedGroups = @(Invoke-OktaRequest -Method GET `
-                    -Path "/api/v1/apps/$($app.id)/groups" -Query @{ limit = 200 } -Paginate)
-            $assignedUsers = @(Invoke-OktaRequest -Method GET `
-                    -Path "/api/v1/apps/$($app.id)/users" -Query @{ limit = 200 } -Paginate)
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/api/v1/apps/$($app.id)/groups"
+                Query = @{ limit = 200 }
+                Paginate = $true
+            }
+            $assignedGroups = @(Invoke-OktaRequest @requestArgs)
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/api/v1/apps/$($app.id)/users"
+                Query = @{ limit = 200 }
+                Paginate = $true
+            }
+            $assignedUsers = @(Invoke-OktaRequest @requestArgs)
         } catch {
             Write-Verbose "Could not read assignments for '$($app.label)': $($_.Exception.Message)"
         }
@@ -263,18 +280,24 @@
             })
     }
 
-    $report = New-TestEnvironmentReport -Provider 'Okta' -Target $connection.OrgUrl -TypeName 'OktaEnvironmentReport' -Section $sections `
-        -Property ([ordered]@{
-            GeneratedUtc = [DateTime]::UtcNow.ToString('o')
-            OrgUrl = $connection.OrgUrl
-            Prefix = $connection.Prefix
-            AuthType = $connection.AuthType
-            Licence = [PSCustomObject]@{
-                ActiveUserLimit = $headroom.Limit
-                InUse = $headroom.InUse
-                Available = $headroom.Available
-            }
-        })
+    $reportArgs = @{
+        Provider = 'Okta'
+        Target = $connection.OrgUrl
+        TypeName = 'OktaEnvironmentReport'
+        Section = $sections
+        Property = ([ordered]@{
+                GeneratedUtc = [DateTime]::UtcNow.ToString('o')
+                OrgUrl = $connection.OrgUrl
+                Prefix = $connection.Prefix
+                AuthType = $connection.AuthType
+                Licence = [PSCustomObject]@{
+                    ActiveUserLimit = $headroom.Limit
+                    InUse = $headroom.InUse
+                    Available = $headroom.Available
+                }
+            })
+    }
+    $report = New-TestEnvironmentReport @reportArgs
 
     switch ($OutputFormat) {
         'Console' {

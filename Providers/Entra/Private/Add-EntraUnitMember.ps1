@@ -88,8 +88,14 @@
     # earlier, and Graph rejects a reference to an object the handling replica has not seen
     # yet with a 404. Verified live: without it a first pass placed 72 of 305 users and
     # reported the other 233 as failures.
-    $results = @(Invoke-EntraBatch -Request $requests -Connection $Connection -RetryOnNotFound `
-            -Activity $Activity -ShowProgress:$ShowProgress)
+    $batchArgs = @{
+        Request = $requests
+        Connection = $Connection
+        RetryOnNotFound = $true
+        Activity = $Activity
+        ShowProgress = $ShowProgress
+    }
+    $results = @(Invoke-EntraBatch @batchArgs)
 
     $placed = @($results | Where-Object { $_.Success })
     $failed = @($results | Where-Object { -not $_.Success })

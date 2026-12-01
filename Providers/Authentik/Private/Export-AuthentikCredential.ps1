@@ -96,7 +96,16 @@ function Export-AuthentikCredential {
         createdUtc = [DateTime]::UtcNow.ToString('o')
     }
 
-    Export-TestCredentialRecord -Path $Path -Record $record -Secret $Token -SecretField 'tokenProtected' `
-        -SecretName ('AuthentikEnvironment-{0}-{1}' -f ([uri]$BaseUrl).Host, $Username) `
-        -UseSecretStore:$UseSecretStore -VaultName $VaultName -VaultPassword $VaultPassword -Confirm:$false
+    $recordArgs = @{
+        Path = $Path
+        Record = $record
+        Secret = $Token
+        SecretField = 'tokenProtected'
+        SecretName = ('AuthentikEnvironment-{0}-{1}' -f ([uri]$BaseUrl).Host, $Username)
+        UseSecretStore = $UseSecretStore
+        VaultName = $VaultName
+        VaultPassword = $VaultPassword
+        Confirm = $false
+    }
+    Export-TestCredentialRecord @recordArgs
 }

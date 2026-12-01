@@ -105,16 +105,27 @@ function New-ADTestDnsZone {
         foreach ($device in $devices) {
             $index++
             $recordName = ('{0}{1}' -f $seed.Prefix, $device.DeviceName).ToLowerInvariant()
-            Write-TestProgress -Activity 'Writing device DNS records' -Status "$index of $($devices.Count): $recordName" `
-                -PercentComplete ([int](100 * $index / [Math]::Max(1, $devices.Count))) -ShowProgress:$ShowProgress
+            $progressArgs = @{
+                Activity = 'Writing device DNS records'
+                Status = "$index of $($devices.Count): $recordName"
+                PercentComplete = ([int](100 * $index / [Math]::Max(1, $devices.Count)))
+                ShowProgress = $ShowProgress
+            }
+            Write-TestProgress @progressArgs
             if (-not $PSCmdlet.ShouldProcess("$recordName ($($device.IPAddress))", 'Create DNS A record')) { continue }
             try {
                 $already = Get-DnsServerResourceRecord -ZoneName $ready.Forward -Name $recordName -RRType A @dnsTarget -ErrorAction SilentlyContinue
                 if ($already) { continue }
                 # -CreatePtr writes the reverse record too, which is why the reverse zone is
                 # created first; without it the A record is written and the PTR is silently not.
-                $null = Add-DnsServerResourceRecordA -ZoneName $ready.Forward -Name $recordName `
-                    -IPv4Address $device.IPAddress -CreatePtr @dnsTarget -ErrorAction Stop
+                $recordArgs = @{
+                    ZoneName = $ready.Forward
+                    Name = $recordName
+                    IPv4Address = $device.IPAddress
+                    CreatePtr = $true
+                    ErrorAction = 'Stop'
+                }
+                $null = Add-DnsServerResourceRecordA @recordArgs @dnsTarget
                 $result.DeviceRecords++
             } catch {
                 $message = "DNS record '$recordName': $($_.Exception.Message)"

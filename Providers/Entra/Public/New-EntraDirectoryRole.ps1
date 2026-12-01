@@ -39,8 +39,13 @@
         $index++
         $displayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
 
-        Write-TestProgress -Activity 'Seeding custom directory roles' -Status $displayName `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding custom directory roles'
+            Status = $displayName
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         $already = $existing | Where-Object { $_.displayName -eq $displayName } | Select-Object -First 1
         if ($already) {
@@ -65,13 +70,18 @@
         if (-not $PSCmdlet.ShouldProcess($displayName, 'Create custom directory role definition')) { continue }
 
         try {
-            $role = Invoke-EntraRequest -Method POST -Connection $connection `
-                -Path '/roleManagement/directory/roleDefinitions' -Body @{
-                displayName = $displayName
-                description = $marker.Description
-                isEnabled = $true
-                rolePermissions = @(@{ allowedResourceActions = $actions })
+            $requestArgs = @{
+                Method = 'POST'
+                Connection = $connection
+                Path = '/roleManagement/directory/roleDefinitions'
+                Body = @{
+                    displayName = $displayName
+                    description = $marker.Description
+                    isEnabled = $true
+                    rolePermissions = @(@{ allowedResourceActions = $actions })
+                }
             }
+            $role = Invoke-EntraRequest @requestArgs
         } catch {
             Write-Error "Failed to create custom role '${displayName}': $($_.Exception.Message)"
             continue

@@ -94,8 +94,12 @@
                 refresh_token = $Connection.RefreshToken
             }
         } else {
-            $assertion = New-EntraClientAssertion -Certificate $Connection.Certificate `
-                -ClientId $Connection.ClientId -TenantId $Connection.TenantId
+            $assertionArgs = @{
+                Certificate = $Connection.Certificate
+                ClientId = $Connection.ClientId
+                TenantId = $Connection.TenantId
+            }
+            $assertion = New-EntraClientAssertion @assertionArgs
             @{
                 client_id = $Connection.ClientId
                 scope = "$($Connection.GraphBaseUri)/.default"
@@ -110,8 +114,13 @@
 
         try {
             Write-Verbose "Requesting an access token from $tokenUri"
-            $response = Invoke-TestWebRequest -Uri $tokenUri -Method POST -Body $body `
-                -ContentType 'application/x-www-form-urlencoded'
+            $requestArgs = @{
+                Uri = $tokenUri
+                Method = 'POST'
+                Body = $body
+                ContentType = 'application/x-www-form-urlencoded'
+            }
+            $response = Invoke-TestWebRequest @requestArgs
             $payload = $response.Content | ConvertFrom-Json
         } catch {
             # Entra puts the actionable part in error_description, including the AADSTS code,

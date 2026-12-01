@@ -73,8 +73,13 @@ function Set-FreeIPAPassword {
 
     if (-not $PSCmdlet.ShouldProcess($Username, 'Change the password')) { return }
 
-    $response = Send-FreeIPAHttpRequest -Connection $Connection -Path '/ipa/session/change_password' `
-        -Form @{ user = $Username; old_password = $OldPassword; new_password = $NewPassword } -Accept 'text/plain'
+    $requestArgs = @{
+        Connection = $Connection
+        Path = '/ipa/session/change_password'
+        Form = @{ user = $Username; old_password = $OldPassword; new_password = $NewPassword }
+        Accept = 'text/plain'
+    }
+    $response = Send-FreeIPAHttpRequest @requestArgs
 
     $result = 'error'
     if ($response.Headers.ContainsKey('X-IPA-Pwchange-Result')) { $result = [string]$response.Headers['X-IPA-Pwchange-Result'] }

@@ -77,8 +77,13 @@ function New-FreeIPAGroup {
     foreach ($row in $rows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         $index++
-        Write-TestProgress -Activity 'Seeding groups' -Status "$index of $($rows.Count): $name" `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $rows.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding groups'
+            Status = "$index of $($rows.Count): $name"
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $rows.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA group')) { continue }
 
@@ -86,8 +91,14 @@ function New-FreeIPAGroup {
             $description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
 
             if ($existing.ContainsKey($name)) {
-                $null = Invoke-FreeIPARequest -Method 'group_mod' -Arguments $name -Connection $connection `
-                    -Options @{ description = $description } -IgnoreError 'EmptyModlist'
+                $requestArgs = @{
+                    Method = 'group_mod'
+                    Arguments = $name
+                    Connection = $connection
+                    Options = @{ description = $description }
+                    IgnoreError = 'EmptyModlist'
+                }
+                $null = Invoke-FreeIPARequest @requestArgs
                 $result.UpdatedGroups++
                 Write-Verbose "Updated group $name"
             } else {
@@ -138,8 +149,13 @@ function New-FreeIPAGroup {
     foreach ($parentName in ($childrenOf.Keys | Sort-Object)) {
         if (-not $PSCmdlet.ShouldProcess($parentName, "Nest $($childrenOf[$parentName].Count) member group(s)")) { continue }
         try {
-            $outcome = Invoke-FreeIPARequest -Method 'group_add_member' -Arguments $parentName -Connection $connection `
-                -Options @{ group = [object[]]@($childrenOf[$parentName]) }
+            $requestArgs = @{
+                Method = 'group_add_member'
+                Arguments = $parentName
+                Connection = $connection
+                Options = @{ group = [object[]]@($childrenOf[$parentName]) }
+            }
+            $outcome = Invoke-FreeIPARequest @requestArgs
             $result.NestingsApplied += [int]$outcome.completed
             foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                 if ($failure -like '*already a member*') { continue }

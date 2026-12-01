@@ -31,8 +31,15 @@ function Get-FreeIPAIdentitySnapshot {
     $identities = foreach ($user in @(Get-FreeIPASeededObject -Type Users -Detail -Connection $connection)) {
         $locked = $false
         if ($user.PSObject.Properties['nsaccountlock']) { $locked = ((& $first $user.nsaccountlock) -eq 'True') }
-        New-TestIdentity -Provider 'FreeIPA' -Login (& $first $user.uid) -DisplayName (& $first $user.displayname) `
-            -GivenName (& $first $user.givenname) -Surname (& $first $user.sn) -Enabled (-not $locked)
+        $identityArgs = @{
+            Provider = 'FreeIPA'
+            Login = (& $first $user.uid)
+            DisplayName = (& $first $user.displayname)
+            GivenName = (& $first $user.givenname)
+            Surname = (& $first $user.sn)
+            Enabled = (-not $locked)
+        }
+        New-TestIdentity @identityArgs
     }
     [PSCustomObject]@{ Provider = 'FreeIPA'; Target = $connection.BaseUrl; Identities = @($identities) }
 }

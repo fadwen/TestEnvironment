@@ -49,26 +49,41 @@
                 return
             }
 
-            $null = (New-ADTestOU -Name 'EdgeCases' -Path $testDataOU `
-                    -Description 'Deliberately awkward directory states for script testing' `
-                    -Unprotected).DistinguishedName
+            $ouArgs = @{
+                Name = 'EdgeCases'
+                Path = $testDataOU
+                Description = 'Deliberately awkward directory states for script testing'
+                Unprotected = $true
+            }
+            $null = (New-ADTestOU @ouArgs).DistinguishedName
 
             #region AclDelegation
             if (& $wanted 'AclDelegation') {
                 Write-TestMessage -Message "Creating delegated permissions..." -Type Info
 
                 try {
-                    $delegatedOU = (New-ADTestOU -Name 'Delegated' -Path $edgeOU `
-                            -Description 'Objects an edge case group holds explicit rights over' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'Delegated'
+                        Path = $edgeOU
+                        Description = 'Objects an edge case group holds explicit rights over'
+                        Unprotected = $true
+                    }
+                    $delegatedOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     $delegateName = 'EdgeCase Delegated Admins'
                     $delegate = Get-ADGroup -Filter "Name -eq '$delegateName'" -SearchBase $edgeOU -ErrorAction SilentlyContinue
 
                     if (-not $delegate) {
-                        $delegate = New-ADGroup -Name $delegateName -SamAccountName 'EdgeCaseDelegatedAdmins' `
-                            -GroupScope Global -GroupCategory Security -Path $edgeOU `
-                            -Description 'Holds delegated rights over OU=Delegated' -PassThru
+                        $groupArgs = @{
+                            Name = $delegateName
+                            SamAccountName = 'EdgeCaseDelegatedAdmins'
+                            GroupScope = 'Global'
+                            GroupCategory = 'Security'
+                            Path = $edgeOU
+                            Description = 'Holds delegated rights over OU=Delegated'
+                            PassThru = $true
+                        }
+                        $delegate = New-ADGroup @groupArgs
                     }
 
                     # Something for the delegation to apply to, so a permissions report has
@@ -76,9 +91,15 @@
                     foreach ($n in 1..3) {
                         $sam = "EdgeCaseTarget$n"
                         if (-not (Get-ADGroup -Filter "SamAccountName -eq '$sam'" -ErrorAction SilentlyContinue)) {
-                            New-ADGroup -Name "EdgeCase Target $n" -SamAccountName $sam `
-                                -GroupScope Global -GroupCategory Security -Path $delegatedOU `
-                                -Description "Inherits the delegation applied to OU=Delegated"
+                            $groupArgs = @{
+                                Name = "EdgeCase Target $n"
+                                SamAccountName = $sam
+                                GroupScope = 'Global'
+                                GroupCategory = 'Security'
+                                Path = $delegatedOU
+                                Description = "Inherits the delegation applied to OU=Delegated"
+                            }
+                            New-ADGroup @groupArgs
                         }
                     }
 
@@ -110,16 +131,26 @@
                 Write-TestMessage -Message "Planting orphaned SIDs..." -Type Info
 
                 try {
-                    $orphanOU = (New-ADTestOU -Name 'Orphaned' -Path $edgeOU `
-                            -Description 'Objects carrying access control entries for deleted principals' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'Orphaned'
+                        Path = $edgeOU
+                        Description = 'Objects carrying access control entries for deleted principals'
+                        Unprotected = $true
+                    }
+                    $orphanOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     foreach ($n in 1..2) {
                         $sam = "EdgeCaseOrphanHost$n"
                         if (-not (Get-ADGroup -Filter "SamAccountName -eq '$sam'" -ErrorAction SilentlyContinue)) {
-                            New-ADGroup -Name "EdgeCase Orphan Host $n" -SamAccountName $sam `
-                                -GroupScope Global -GroupCategory Security -Path $orphanOU `
-                                -Description 'Carries an access control entry for a SID that no longer resolves'
+                            $groupArgs = @{
+                                Name = "EdgeCase Orphan Host $n"
+                                SamAccountName = $sam
+                                GroupScope = 'Global'
+                                GroupCategory = 'Security'
+                                Path = $orphanOU
+                                Description = 'Carries an access control entry for a SID that no longer resolves'
+                            }
+                            New-ADGroup @groupArgs
                         }
                     }
 
@@ -160,9 +191,13 @@
                 Write-TestMessage -Message "Creating accounts with legacy Kerberos encryption..." -Type Info
 
                 try {
-                    $kerbOU = (New-ADTestOU -Name 'Kerberos' -Path $edgeOU `
-                            -Description 'Accounts carrying legacy Kerberos encryption settings' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'Kerberos'
+                        Path = $edgeOU
+                        Description = 'Accounts carrying legacy Kerberos encryption settings'
+                        Unprotected = $true
+                    }
+                    $kerbOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     # The values matter individually.
                     #
@@ -196,16 +231,24 @@
                     )
 
                     foreach ($account in $kerbAccount) {
-                        $null = New-ADTestEdgeUser -Name $account.Name -SamAccountName $account.Sam `
-                            -Path $kerbOU -Description $account.Desc
+                        $userArgs = @{
+                            Name = $account.Name
+                            SamAccountName = $account.Sam
+                            Path = $kerbOU
+                            Description = $account.Desc
+                        }
+                        $null = New-ADTestEdgeUser @userArgs
 
                         # Written as a literal 0, not cleared. An absent attribute and an
                         # attribute set to 0 are different things to an LDAP filter: the
                         # RC4-to-AES script selects on "-eq 0", which an absent attribute
                         # does not satisfy, so clearing it produced a fixture that script
                         # could never see.
-                        Set-ADUser -Identity $account.Sam `
-                            -Replace @{ 'msDS-SupportedEncryptionTypes' = $account.Enc }
+                        $userArgs = @{
+                            Identity = $account.Sam
+                            Replace = @{ 'msDS-SupportedEncryptionTypes' = $account.Enc }
+                        }
+                        Set-ADUser @userArgs
 
                         $script:Created.Add([PSCustomObject]@{
                                 EdgeCase = 'LegacyEncryption'
@@ -222,12 +265,16 @@
                     # with "The name provided is not a properly formed account name", which
                     # does not obviously mean "too long".
                     $desOnlySam = 'EdgeCaseKerbDesOnly'
-                    $null = New-ADTestEdgeUser -Name 'EdgeCase Kerb DES Key Only' -SamAccountName $desOnlySam `
-                        -Path $kerbOU -Description 'USE_DES_KEY_ONLY set in userAccountControl'
+                    $userArgs = @{
+                        Name = 'EdgeCase Kerb DES Key Only'
+                        SamAccountName = $desOnlySam
+                        Path = $kerbOU
+                        Description = 'USE_DES_KEY_ONLY set in userAccountControl'
+                    }
+                    $null = New-ADTestEdgeUser @userArgs
 
                     $current = (Get-ADUser -Identity $desOnlySam -Properties userAccountControl).userAccountControl
-                    Set-ADUser -Identity $desOnlySam `
-                        -Replace @{ userAccountControl = ($current -bor 0x200000) }
+                    Set-ADUser -Identity $desOnlySam -Replace @{ userAccountControl = ($current -bor 0x200000) }
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'LegacyEncryption'
@@ -244,9 +291,13 @@
                 Write-TestMessage -Message "Creating accounts with varied password expiry..." -Type Info
 
                 try {
-                    $pwOU = (New-ADTestOU -Name 'PasswordPolicy' -Path $edgeOU `
-                            -Description 'Accounts exercising each password expiry outcome' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'PasswordPolicy'
+                        Path = $edgeOU
+                        Description = 'Accounts exercising each password expiry outcome'
+                        Unprotected = $true
+                    }
+                    $pwOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     # Every account the rest of the module creates has PasswordNeverExpires
                     # set, so a password expiry report only ever reaches one of its branches.
@@ -317,9 +368,13 @@
                 Write-TestMessage -Message "Creating an ambiguous group name..." -Type Info
 
                 try {
-                    $ambiguousOU = (New-ADTestOU -Name 'Ambiguous' -Path $edgeOU `
-                            -Description 'Holds the second group sharing an ambiguous display name' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'Ambiguous'
+                        Path = $edgeOU
+                        Description = 'Holds the second group sharing an ambiguous display name'
+                        Unprotected = $true
+                    }
+                    $ambiguousOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     # A common name is unique only within its container, so the same display
                     # name can exist twice in one domain as long as the two live in different
@@ -334,9 +389,15 @@
                             @{ Path = $ambiguousOU; Sam = 'EdgeCaseAmbiguousB' })) {
                         if (-not (Get-ADGroup -Filter ("SamAccountName -eq " +
                                     "'$($pair.Sam)'") -ErrorAction SilentlyContinue)) {
-                            New-ADGroup -Name $ambiguousName -SamAccountName $pair.Sam `
-                                -GroupScope Global -GroupCategory Security -Path $pair.Path `
-                                -Description "Shares a display name with another group in a different OU"
+                            $groupArgs = @{
+                                Name = $ambiguousName
+                                SamAccountName = $pair.Sam
+                                GroupScope = 'Global'
+                                GroupCategory = 'Security'
+                                Path = $pair.Path
+                                Description = "Shares a display name with another group in a different OU"
+                            }
+                            New-ADGroup @groupArgs
                         }
                     }
 
@@ -355,9 +416,13 @@
                 Write-TestMessage -Message "Creating a move target OU..." -Type Info
 
                 try {
-                    $moveOU = (New-ADTestOU -Name 'MoveTarget' -Path $edgeOU `
-                            -Description 'Empty destination for group move and migration scripts' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'MoveTarget'
+                        Path = $edgeOU
+                        Description = 'Empty destination for group move and migration scripts'
+                        Unprotected = $true
+                    }
+                    $moveOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'MoveTarget'
@@ -374,9 +439,13 @@
                 Write-TestMessage -Message "Creating objects whose name contains a comma..." -Type Info
 
                 try {
-                    $commaOU = (New-ADTestOU -Name 'CommaNames' -Path $edgeOU `
-                            -Description 'Objects whose common name contains a comma' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'CommaNames'
+                        Path = $edgeOU
+                        Description = 'Objects whose common name contains a comma'
+                        Unprotected = $true
+                    }
+                    $commaOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     # "Surname, Given" is one of the most common naming conventions there is,
                     # and AD stores the resulting CN escaped: CN=Nakamura\, Yuki. Code that
@@ -390,16 +459,31 @@
                     $commaGroupSam = 'EdgeCaseCommaGroup'
                     if (-not (Get-ADGroup -Filter ("SamAccountName -eq " +
                                 "'$commaGroupSam'") -ErrorAction SilentlyContinue)) {
-                        New-ADGroup -Name 'Acme, Inc Contractors' -SamAccountName $commaGroupSam `
-                            -GroupScope Global -GroupCategory Security -Path $commaOU `
-                            -Description 'Common name contains a comma; AD stores it escaped'
+                        $groupArgs = @{
+                            Name = 'Acme, Inc Contractors'
+                            SamAccountName = $commaGroupSam
+                            GroupScope = 'Global'
+                            GroupCategory = 'Security'
+                            Path = $commaOU
+                            Description = 'Common name contains a comma; AD stores it escaped'
+                        }
+                        New-ADGroup @groupArgs
                     }
 
-                    $null = New-ADTestEdgeUser -Name 'Nakamura, Yuki' -SamAccountName 'EdgeCaseCommaUser' `
-                        -Path $commaOU -Description 'Common name in Surname, Given form'
+                    $userArgs = @{
+                        Name = 'Nakamura, Yuki'
+                        SamAccountName = 'EdgeCaseCommaUser'
+                        Path = $commaOU
+                        Description = 'Common name in Surname, Given form'
+                    }
+                    $null = New-ADTestEdgeUser @userArgs
 
-                    Add-ADGroupMember -Identity $commaGroupSam -Members 'EdgeCaseCommaUser' `
-                        -ErrorAction SilentlyContinue
+                    $memberArgs = @{
+                        Identity = $commaGroupSam
+                        Members = 'EdgeCaseCommaUser'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    Add-ADGroupMember @memberArgs
 
                     # A child group nested INTO the comma-named one. This is the part that
                     # matters: a nesting report names the PARENT, so the escaped comma only
@@ -408,13 +492,23 @@
                     $commaChildSam = 'EdgeCaseCommaChild'
                     if (-not (Get-ADGroup -Filter ("SamAccountName -eq " +
                                 "'$commaChildSam'") -ErrorAction SilentlyContinue)) {
-                        New-ADGroup -Name 'EdgeCase Comma Child' -SamAccountName $commaChildSam `
-                            -GroupScope Global -GroupCategory Security -Path $commaOU `
-                            -Description 'Nested into a group whose name contains a comma'
+                        $groupArgs = @{
+                            Name = 'EdgeCase Comma Child'
+                            SamAccountName = $commaChildSam
+                            GroupScope = 'Global'
+                            GroupCategory = 'Security'
+                            Path = $commaOU
+                            Description = 'Nested into a group whose name contains a comma'
+                        }
+                        New-ADGroup @groupArgs
                     }
 
-                    Add-ADGroupMember -Identity $commaGroupSam -Members $commaChildSam `
-                        -ErrorAction SilentlyContinue
+                    $memberArgs = @{
+                        Identity = $commaGroupSam
+                        Members = $commaChildSam
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    Add-ADGroupMember @memberArgs
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'CommaName'
@@ -431,9 +525,14 @@
                 Write-TestMessage -Message "Creating an account with no userPrincipalName..." -Type Info
 
                 try {
-                    $null = New-ADTestEdgeUser -Name 'EdgeCase No UPN' -SamAccountName 'EdgeCaseNoUpn' `
-                        -Path $edgeOU -Description 'No userPrincipalName: exercises the SamAccountName fallback' `
-                        -NoUserPrincipalName
+                    $userArgs = @{
+                        Name = 'EdgeCase No UPN'
+                        SamAccountName = 'EdgeCaseNoUpn'
+                        Path = $edgeOU
+                        Description = 'No userPrincipalName: exercises the SamAccountName fallback'
+                        NoUserPrincipalName = $true
+                    }
+                    $null = New-ADTestEdgeUser @userArgs
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'MissingUpn'
@@ -450,21 +549,36 @@
                 Write-TestMessage -Message "Creating a group with non-user, non-group members..." -Type Info
 
                 try {
-                    $mixedOU = (New-ADTestOU -Name 'MixedMembership' -Path $edgeOU `
-                            -Description 'A group whose members are not all users or groups' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'MixedMembership'
+                        Path = $edgeOU
+                        Description = 'A group whose members are not all users or groups'
+                        Unprotected = $true
+                    }
+                    $mixedOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     $mixedSam = 'EdgeCaseMixedMembers'
                     if (-not (Get-ADGroup -Filter ("SamAccountName -eq " +
                                 "'$mixedSam'") -ErrorAction SilentlyContinue)) {
-                        New-ADGroup -Name 'EdgeCase Mixed Members' -SamAccountName $mixedSam `
-                            -GroupScope Global -GroupCategory Security -Path $mixedOU `
-                            -Description 'Contains a computer and a contact as well as a user'
+                        $groupArgs = @{
+                            Name = 'EdgeCase Mixed Members'
+                            SamAccountName = $mixedSam
+                            GroupScope = 'Global'
+                            GroupCategory = 'Security'
+                            Path = $mixedOU
+                            Description = 'Contains a computer and a contact as well as a user'
+                        }
+                        New-ADGroup @groupArgs
                     }
 
                     if (-not (Get-ADComputer -Filter "Name -eq 'EDGECASE-PC01'" -ErrorAction SilentlyContinue)) {
-                        New-ADComputer -Name 'EDGECASE-PC01' -SamAccountName 'EDGECASE-PC01$' `
-                            -Path $mixedOU -Description 'Group member that is a computer'
+                        $computerArgs = @{
+                            Name = 'EDGECASE-PC01'
+                            SamAccountName = 'EDGECASE-PC01$'
+                            Path = $mixedOU
+                            Description = 'Group member that is a computer'
+                        }
+                        New-ADComputer @computerArgs
                     }
 
                     # A contact has no sAMAccountName and no SID at all, which is a stronger
@@ -473,12 +587,22 @@
                     $contactDn = "CN=EdgeCase Contact,$mixedOU"
                     if (-not (Get-ADObject -Filter ("DistinguishedName -eq " +
                                 "'$contactDn'") -ErrorAction SilentlyContinue)) {
-                        New-ADObject -Name 'EdgeCase Contact' -Type 'contact' -Path $mixedOU `
-                            -OtherAttributes @{ mail = "edgecase.contact@$($domain.DNSName)" }
+                        $objectArgs = @{
+                            Name = 'EdgeCase Contact'
+                            Type = 'contact'
+                            Path = $mixedOU
+                            OtherAttributes = @{ mail = "edgecase.contact@$($domain.DNSName)" }
+                        }
+                        New-ADObject @objectArgs
                     }
 
-                    $null = New-ADTestEdgeUser -Name 'EdgeCase Mixed User' -SamAccountName 'EdgeCaseMixedUser' `
-                        -Path $mixedOU -Description 'The one member that is an ordinary user'
+                    $userArgs = @{
+                        Name = 'EdgeCase Mixed User'
+                        SamAccountName = 'EdgeCaseMixedUser'
+                        Path = $mixedOU
+                        Description = 'The one member that is an ordinary user'
+                    }
+                    $null = New-ADTestEdgeUser @userArgs
 
                     # The computer and the user go in with Add-ADGroupMember. The contact
                     # cannot: Add-ADGroupMember resolves -Members as a security principal and
@@ -514,17 +638,32 @@
                     $fgppSubjectSam = 'EdgeCaseFgppSubjects'
                     if (-not (Get-ADGroup -Filter ("SamAccountName -eq " +
                                 "'$fgppSubjectSam'") -ErrorAction SilentlyContinue)) {
-                        New-ADGroup -Name 'EdgeCase FGPP Subjects' -SamAccountName $fgppSubjectSam `
-                            -GroupScope Global -GroupCategory Security -Path $edgeOU `
-                            -Description 'Members are governed by the edge case password settings object'
+                        $groupArgs = @{
+                            Name = 'EdgeCase FGPP Subjects'
+                            SamAccountName = $fgppSubjectSam
+                            GroupScope = 'Global'
+                            GroupCategory = 'Security'
+                            Path = $edgeOU
+                            Description = 'Members are governed by the edge case password settings object'
+                        }
+                        New-ADGroup @groupArgs
                     }
 
-                    $null = New-ADTestEdgeUser -Name 'EdgeCase FGPP User' -SamAccountName 'EdgeCaseFgppUser' `
-                        -Path $edgeOU -Description 'Password expiry comes from an FGPP, not the domain default' `
-                        -Extra @{ PasswordNeverExpires = $false }
+                    $userArgs = @{
+                        Name = 'EdgeCase FGPP User'
+                        SamAccountName = 'EdgeCaseFgppUser'
+                        Path = $edgeOU
+                        Description = 'Password expiry comes from an FGPP, not the domain default'
+                        Extra = @{ PasswordNeverExpires = $false }
+                    }
+                    $null = New-ADTestEdgeUser @userArgs
 
-                    Add-ADGroupMember -Identity $fgppSubjectSam -Members 'EdgeCaseFgppUser' `
-                        -ErrorAction SilentlyContinue
+                    $memberArgs = @{
+                        Identity = $fgppSubjectSam
+                        Members = 'EdgeCaseFgppUser'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    Add-ADGroupMember @memberArgs
 
                     # A one-day maximum age against a domain default of several weeks. That
                     # difference is the whole point: an expiry report that reads the computed
@@ -538,18 +677,25 @@
                     $policyName = 'EdgeCase Short Expiry'
                     if (-not (Get-ADFineGrainedPasswordPolicy -Filter ("Name -eq " +
                                 "'$policyName'") -ErrorAction SilentlyContinue)) {
-                        New-ADFineGrainedPasswordPolicy -Name $policyName `
-                            -Precedence 500 `
-                            -MaxPasswordAge '1.00:00:00' `
-                            -MinPasswordAge '00:00:00' `
-                            -MinPasswordLength 8 `
-                            -PasswordHistoryCount 1 `
-                            -ComplexityEnabled $true `
-                            -Description 'Short maximum password age for edge case testing'
+                        $policyArgs = @{
+                            Name = $policyName
+                            Precedence = 500
+                            MaxPasswordAge = '1.00:00:00'
+                            MinPasswordAge = '00:00:00'
+                            MinPasswordLength = 8
+                            PasswordHistoryCount = 1
+                            ComplexityEnabled = $true
+                            Description = 'Short maximum password age for edge case testing'
+                        }
+                        New-ADFineGrainedPasswordPolicy @policyArgs
                     }
 
-                    Add-ADFineGrainedPasswordPolicySubject -Identity $policyName `
-                        -Subjects $fgppSubjectSam -ErrorAction SilentlyContinue
+                    $subjectArgs = @{
+                        Identity = $policyName
+                        Subjects = $fgppSubjectSam
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    Add-ADFineGrainedPasswordPolicySubject @subjectArgs
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'FineGrainedPolicy'
@@ -566,9 +712,13 @@
                 Write-TestMessage -Message "Populating governance attributes..." -Type Info
 
                 try {
-                    $govOU = (New-ADTestOU -Name 'Governance' -Path $edgeOU `
-                            -Description 'Groups carrying base-schema attributes a governance export can read' `
-                            -Unprotected).DistinguishedName
+                    $ouArgs = @{
+                        Name = 'Governance'
+                        Path = $edgeOU
+                        Description = 'Groups carrying base-schema attributes a governance export can read'
+                        Unprotected = $true
+                    }
+                    $govOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     # See the note in .NOTES: extensionAttribute1-15 need the Exchange schema,
                     # so these are the base-schema attributes that come closest in meaning and
@@ -592,9 +742,15 @@
                     foreach ($item in $govGroup) {
                         if (-not (Get-ADGroup -Filter ("SamAccountName -eq " +
                                     "'$($item.Sam)'") -ErrorAction SilentlyContinue)) {
-                            New-ADGroup -Name $item.Name -SamAccountName $item.Sam `
-                                -GroupScope Global -GroupCategory Security -Path $govOU `
-                                -Description 'Carries governance attributes for export testing'
+                            $groupArgs = @{
+                                Name = $item.Name
+                                SamAccountName = $item.Sam
+                                GroupScope = 'Global'
+                                GroupCategory = 'Security'
+                                Path = $govOU
+                                Description = 'Carries governance attributes for export testing'
+                            }
+                            New-ADGroup @groupArgs
                         }
 
                         # The third group is left deliberately blank so an export has both a

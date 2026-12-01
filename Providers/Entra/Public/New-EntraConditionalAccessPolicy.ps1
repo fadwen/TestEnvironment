@@ -115,8 +115,13 @@
         $index++
         $displayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
 
-        Write-TestProgress -Activity 'Seeding Conditional Access policies' -Status $displayName `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $definitions.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding Conditional Access policies'
+            Status = $displayName
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $definitions.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Conditional Access policy '$displayName' already exists; reusing it"

@@ -77,8 +77,13 @@ function Get-ADTestDnsZoneObject {
 
     foreach ($searchBase in $searchBases) {
         try {
-            $found = Get-ADObject -LDAPFilter "(&(objectClass=dnsZone)(name=$ZoneName))" `
-                -SearchBase $searchBase -Properties adminDescription -ErrorAction Stop |
+            $objectArgs = @{
+                LDAPFilter = "(&(objectClass=dnsZone)(name=$ZoneName))"
+                SearchBase = $searchBase
+                Properties = 'adminDescription'
+                ErrorAction = 'Stop'
+            }
+            $found = Get-ADObject @objectArgs |
                 Select-Object -First 1
             if ($found) {
                 Write-Verbose "Zone '$ZoneName' found under $searchBase"

@@ -138,8 +138,13 @@
     }
 
     if ($createRequests.Count -gt 0) {
-        $createResults = @(Invoke-EntraBatch -Request $createRequests.ToArray() -Connection $connection `
-                -Activity 'Seeding groups' -ShowProgress:$ShowProgress)
+        $batchArgs = @{
+            Request = $createRequests.ToArray()
+            Connection = $connection
+            Activity = 'Seeding groups'
+            ShowProgress = $ShowProgress
+        }
+        $createResults = @(Invoke-EntraBatch @batchArgs)
 
         $newCount = 0
         foreach ($result in $createResults) {
@@ -207,8 +212,14 @@
 
         if ($memberRequests.Count -gt 0) {
             Write-Verbose "Adding $($memberRequests.Count) group membership(s)"
-            $memberResults = @(Invoke-EntraBatch -Request $memberRequests.ToArray() -Connection $connection `
-                    -RetryOnNotFound -Activity 'Adding group members' -ShowProgress:$ShowProgress)
+            $batchArgs = @{
+                Request = $memberRequests.ToArray()
+                Connection = $connection
+                RetryOnNotFound = $true
+                Activity = 'Adding group members'
+                ShowProgress = $ShowProgress
+            }
+            $memberResults = @(Invoke-EntraBatch @batchArgs)
 
             $duplicate = 'already exist|added object references already exist|A conflicting object'
             $failed = @($memberResults | Where-Object { -not $_.Success -and $_.Error -notmatch $duplicate })
@@ -224,8 +235,14 @@
             Where-Object { $_.displayName -eq ('{0}Groups' -f $marker.Prefix) } | Select-Object -First 1
 
         if ($unit) {
-            $placed = Add-EntraUnitMember -UnitId $unit.id -ObjectId @($idByKey.Values) -Connection $connection `
-                -Activity 'Placing groups in their administrative unit' -ShowProgress:$ShowProgress
+            $memberArgs = @{
+                UnitId = $unit.id
+                ObjectId = @($idByKey.Values)
+                Connection = $connection
+                Activity = 'Placing groups in their administrative unit'
+                ShowProgress = $ShowProgress
+            }
+            $placed = Add-EntraUnitMember @memberArgs
             Write-Verbose "Placed $placed group(s) in '$($unit.displayName)'"
         } else {
             Write-Warning ("No $($marker.Prefix)Groups administrative unit exists, so the created groups are not " +

@@ -48,8 +48,13 @@
         [string]$SeedMarker
     )
 
-    $groups = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups' `
-            -Query @{ limit = 200; q = $Prefix } -Paginate)
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/api/v1/groups'
+        Query = @{ limit = 200; q = $Prefix }
+        Paginate = $true
+    }
+    $groups = @(Invoke-OktaRequest @requestArgs)
 
     return @($groups | Where-Object {
             $_.type -eq 'OKTA_GROUP' -and

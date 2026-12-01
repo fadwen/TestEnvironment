@@ -65,12 +65,17 @@
                 # half-seeded org. Two minutes covers the genuinely transient case; beyond that
                 # the orchestrator reports the step as failed and the message below says exactly
                 # which command to re-run once Okta has settled.
-                $type = Invoke-OktaPendingCleanupRequest -Method POST -MaxWaitSeconds 120 `
-                    -Path '/api/v1/meta/types/user' -Body @{
-                    name = $typeName
-                    displayName = $displayName
-                    description = $row.Description
+                $requestArgs = @{
+                    Method = 'POST'
+                    MaxWaitSeconds = 120
+                    Path = '/api/v1/meta/types/user'
+                    Body = @{
+                        name = $typeName
+                        displayName = $displayName
+                        description = $row.Description
+                    }
                 }
+                $type = Invoke-OktaPendingCleanupRequest @requestArgs
                 $result.CreatedTypes++
                 Write-Verbose "Created user type $typeName"
             }

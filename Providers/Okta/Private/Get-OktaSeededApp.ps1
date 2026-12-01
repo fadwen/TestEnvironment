@@ -65,8 +65,7 @@
         [switch]$IncludeServiceApp
     )
 
-    $apps = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' `
-            -Query @{ q = $Prefix; limit = 200 } -Paginate)
+    $apps = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' -Query @{ q = $Prefix; limit = 200 } -Paginate)
 
     $domain = $EmailDomain.TrimStart('@')
 

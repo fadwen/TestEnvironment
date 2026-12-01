@@ -118,8 +118,14 @@ function New-AuthentikPolicy {
                     Write-Warning $message
                 } else {
                     $target = $targetBySlug[$targetSlug]
-                    $existingBindings = @(Invoke-AuthentikRequest -Method GET -Path '/policies/bindings/' `
-                            -Query @{ policy = [string]$policy.pk; target = $target } -Connection $connection -Paginate)
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = '/policies/bindings/'
+                        Query = @{ policy = [string]$policy.pk; target = $target }
+                        Connection = $connection
+                        Paginate = $true
+                    }
+                    $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
                     if ($existingBindings.Count -eq 0) {
                         $null = Invoke-AuthentikRequest -Method POST -Path '/policies/bindings/' -Connection $connection -Body @{
                             policy = [string]$policy.pk

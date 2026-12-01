@@ -52,8 +52,13 @@ function Test-ADEnvironment {
 
     # Every search below is scoped to a child of the seed OU. A search base that does not exist
     # is an error to the AD cmdlets rather than an empty result, so the root is checked once.
-    $rootExists = @(Get-ADOrganizationalUnit -Filter "Name -eq '$($script:ADTestRootName)'" -SearchBase $domain.DomainDN `
-            -SearchScope OneLevel -ErrorAction Stop).Count -gt 0
+    $unitArgs = @{
+        Filter = "Name -eq '$($script:ADTestRootName)'"
+        SearchBase = $domain.DomainDN
+        SearchScope = 'OneLevel'
+        ErrorAction = 'Stop'
+    }
+    $rootExists = @(Get-ADOrganizationalUnit @unitArgs).Count -gt 0
     if (-not $rootExists) {
         Write-Warning "The seed OU $seedRoot does not exist; nothing is seeded."
     }
@@ -67,9 +72,9 @@ function Test-ADEnvironment {
     # --- Users and service accounts --------------------------------------------------------
     $userRows = & $read 'ADUsers.csv'
     $users = & $search Get-ADUser 'Users' 'user'
-    $checks.Add((New-TestEnvironmentCheck -Name 'Users' `
-                -Expected @($userRows | ForEach-Object { $_.SamAccountName }) `
-                -Found @($users | ForEach-Object { [string]$_.SamAccountName }) -IgnoreCase))
+    $expected = @($userRows | ForEach-Object { $_.SamAccountName })
+    $found = @($users | ForEach-Object { [string]$_.SamAccountName })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
 
     $userBySam = @{}
     foreach ($user in $users) { if ($user.SamAccountName) { $userBySam[([string]$user.SamAccountName).ToLowerInvariant()] = $user } }
@@ -86,22 +91,22 @@ function Test-ADEnvironment {
 
     $serviceRows = & $read 'ADServiceAccounts.csv'
     $serviceAccounts = & $search Get-ADUser 'ServiceAccounts' 'service account'
-    $checks.Add((New-TestEnvironmentCheck -Name 'Service accounts' `
-                -Expected @($serviceRows | ForEach-Object { $_.SamAccountName }) `
-                -Found @($serviceAccounts | ForEach-Object { [string]$_.SamAccountName }) -IgnoreCase))
+    $expected = @($serviceRows | ForEach-Object { $_.SamAccountName })
+    $found = @($serviceAccounts | ForEach-Object { [string]$_.SamAccountName })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Service accounts' -Expected $expected -Found $found -IgnoreCase))
 
     # --- Computers and groups --------------------------------------------------------------
     $deviceRows = & $read 'ADDevices.csv'
     $computers = & $search Get-ADComputer 'Devices' 'computer'
-    $checks.Add((New-TestEnvironmentCheck -Name 'Computers' `
-                -Expected @($deviceRows | ForEach-Object { & $prefixed $_.DeviceName }) `
-                -Found @($computers | ForEach-Object { [string]$_.Name }) -IgnoreCase))
+    $expected = @($deviceRows | ForEach-Object { & $prefixed $_.DeviceName })
+    $found = @($computers | ForEach-Object { [string]$_.Name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Computers' -Expected $expected -Found $found -IgnoreCase))
 
     $groupRows = & $read 'ADSecurityGroups.csv'
     $groups = & $search Get-ADGroup 'Groups' 'group'
-    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' `
-                -Expected @($groupRows | ForEach-Object { & $prefixed $_.GroupName }) `
-                -Found @($groups | ForEach-Object { [string]$_.Name }) -IgnoreCase))
+    $expected = @($groupRows | ForEach-Object { & $prefixed $_.GroupName })
+    $found = @($groups | ForEach-Object { [string]$_.Name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found -IgnoreCase))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership -and $rootExists) {

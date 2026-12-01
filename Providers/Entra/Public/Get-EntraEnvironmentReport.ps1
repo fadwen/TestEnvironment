@@ -122,9 +122,14 @@
     $seededRoleIds = @(@(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection).id)
     foreach ($roleId in $seededRoleIds) {
         try {
-            $activeAssignments += @(Invoke-EntraRequest -Method GET -Connection $connection -Paginate `
-                    -Path '/roleManagement/directory/roleAssignments' `
-                    -Query @{ '$filter' = "roleDefinitionId eq '$roleId'"; '$select' = 'id,principalId,directoryScopeId' })
+            $requestArgs = @{
+                Method = 'GET'
+                Connection = $connection
+                Paginate = $true
+                Path = '/roleManagement/directory/roleAssignments'
+                Query = @{ '$filter' = "roleDefinitionId eq '$roleId'"; '$select' = 'id,principalId,directoryScopeId' }
+            }
+            $activeAssignments += @(Invoke-EntraRequest @requestArgs)
         } catch {
             Write-Verbose "Could not read active assignments for role $roleId : $($_.Exception.Message)"
         }
@@ -260,8 +265,13 @@
         $assignments = @()
         if ($principal) {
             try {
-                $assignments = @((Invoke-EntraRequest -Method GET -Path "/servicePrincipals/$($principal.id)/appRoleAssignedTo" `
-                            -Connection $connection -Paginate) | ForEach-Object { $_.principalDisplayName })
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = "/servicePrincipals/$($principal.id)/appRoleAssignedTo"
+                    Connection = $connection
+                    Paginate = $true
+                }
+                $assignments = @((Invoke-EntraRequest @requestArgs) | ForEach-Object { $_.principalDisplayName })
             } catch {
                 Write-Warning "Could not read assignments for '$($application.displayName)': $($_.Exception.Message)"
             }
@@ -325,8 +335,12 @@
                 }
             })
     }
-    $report = New-TestEnvironmentReport -Provider 'Entra' -Target $connection.TenantId -TypeName 'EntraEnvironmentReport' -Section $sections `
-        -Property ([ordered]@{
+    $reportArgs = @{
+        Provider = 'Entra'
+        Target = $connection.TenantId
+        TypeName = 'EntraEnvironmentReport'
+        Section = $sections
+        Property = [ordered]@{
             TenantId = $connection.TenantId
             TenantName = $connection.TenantName
             Prefix = $marker.Prefix
@@ -338,7 +352,9 @@
             # $null when the tenant refused the read, which is "unknown" and not zero.
             RoleEligibilityCount = $eligibilityCount
             RoleAssignments = $activeAssignments.Count
-        })
+        }
+    }
+    $report = New-TestEnvironmentReport @reportArgs
 
     if ($OutputFormat -eq 'Console') {
         Write-TestMessage -Message "Entra test environment in $($report.TenantName) ($($report.TenantId))" -Type Header
@@ -376,9 +392,15 @@
             Write-Host ('  {0,-46} {1}' -f $p.DisplayName, $p.State)
         }
     } else {
-        Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
-            -FilePrefix 'EntraLab' -Title 'Entra Test Environment Report' `
-            -Note @("Tenant $($report.TenantName) ($($report.TenantId))", "Prefix $($report.Prefix) on $($report.UpnSuffix)")
+        $reportArgs = @{
+            Report = $report
+            OutputFormat = $OutputFormat
+            OutputPath = $OutputPath
+            FilePrefix = 'EntraLab'
+            Title = 'Entra Test Environment Report'
+            Note = @("Tenant $($report.TenantName) ($($report.TenantId))", "Prefix $($report.Prefix) on $($report.UpnSuffix)")
+        }
+        Export-TestEnvironmentReport @reportArgs
     }
 
     if ($PassThru) { return $report }

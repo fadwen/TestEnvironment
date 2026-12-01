@@ -77,8 +77,13 @@ function New-OneLoginUser {
     foreach ($row in $rows) {
         $index++
         $login = Resolve-OneLoginSeedName -Key $row.Key -Kind Username -Connection $connection
-        Write-TestProgress -Activity 'Creating OneLogin users' -Status $login `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $rows.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Creating OneLogin users'
+            Status = $login
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $rows.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if (-not $script:OneLoginUserStatus.Contains($row.Status) -or -not $script:OneLoginUserState.Contains($row.State)) {
             $errors.Add("User $login has status '$($row.Status)' and state '$($row.State)', which the provider does not know")

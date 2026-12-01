@@ -74,8 +74,13 @@ function New-AuthentikGroup {
     foreach ($row in $rows) {
         $name = '{0}{1}' -f $marker.Prefix, $row.DisplayName
         $index++
-        Write-TestProgress -Activity 'Seeding groups' -Status "$index of $($rows.Count): $name" `
-            -PercentComplete ([int](100 * $index / [Math]::Max(1, $rows.Count))) -ShowProgress:$ShowProgress
+        $progressArgs = @{
+            Activity = 'Seeding groups'
+            Status = "$index of $($rows.Count): $name"
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $rows.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik group')) { continue }
 

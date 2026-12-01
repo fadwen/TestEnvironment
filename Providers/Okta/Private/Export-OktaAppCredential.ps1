@@ -86,10 +86,18 @@
         createdUtc = [DateTime]::UtcNow.ToString('o')
     }
 
-    $written = Export-TestCredentialRecord -Path $Path -Record $record `
-        -Secret ($PrivateJwk | ConvertTo-Json -Depth 10 -Compress) -SecretField 'privateJwkProtected' `
-        -SecretName ('OktaEnvironment-{0}-{1}' -f ([uri]$OrgUrl).Host, $ClientId) `
-        -UseSecretStore:$UseSecretStore -VaultName $VaultName -VaultPassword $VaultPassword -Confirm:$false
+    $recordArgs = @{
+        Path = $Path
+        Record = $record
+        Secret = ($PrivateJwk | ConvertTo-Json -Depth 10 -Compress)
+        SecretField = 'privateJwkProtected'
+        SecretName = ('OktaEnvironment-{0}-{1}' -f ([uri]$OrgUrl).Host, $ClientId)
+        UseSecretStore = $UseSecretStore
+        VaultName = $VaultName
+        VaultPassword = $VaultPassword
+        Confirm = $false
+    }
+    $written = Export-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
         Path = $Path

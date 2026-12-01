@@ -48,8 +48,11 @@
     if ($script:OktaConnection.AuthType -eq 'ServiceApp' -and $script:OktaConnection.TokenExpiresUtc) {
         if ([DateTime]::UtcNow -ge $script:OktaConnection.TokenExpiresUtc.AddSeconds(-60)) {
             Write-Verbose 'Service app access token is about to expire; requesting a new one.'
-            $token = Get-OktaAccessToken -CredentialPath $script:OktaConnection.CredentialPath `
-                -Scope $script:OktaConnection.Scopes
+            $tokenArgs = @{
+                CredentialPath = $script:OktaConnection.CredentialPath
+                Scope = $script:OktaConnection.Scopes
+            }
+            $token = Get-OktaAccessToken @tokenArgs
             $script:OktaConnection.AuthorizationHeader = "Bearer $($token.AccessToken)"
             $script:OktaConnection.TokenExpiresUtc = $token.ExpiresUtc
         }

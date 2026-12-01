@@ -32,8 +32,7 @@
         Errors = @()
     }
 
-    $existingHooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' `
-            -Query @{ limit = 200 } -Paginate)
+    $existingHooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' -Query @{ limit = 200 } -Paginate)
     $hooks = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {

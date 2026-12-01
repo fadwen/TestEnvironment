@@ -42,9 +42,15 @@ function Import-FreeIPACredential {
         [System.Security.SecureString]$VaultPassword
     )
 
-    $read = Import-TestCredentialRecord -Path $Path -Required baseUrl, username -SecretField 'passwordProtected' `
-        -SecretLabel 'password' -MissingRecordMessage 'Run New-TestServiceApp after connecting with a credential.' `
-        -VaultPassword $VaultPassword
+    $recordArgs = @{
+        Path = $Path
+        Required = 'baseUrl', 'username'
+        SecretField = 'passwordProtected'
+        SecretLabel = 'password'
+        MissingRecordMessage = 'Run New-TestServiceApp after connecting with a credential.'
+        VaultPassword = $VaultPassword
+    }
+    $read = Import-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
         BaseUrl = [string]$read.Record.baseUrl

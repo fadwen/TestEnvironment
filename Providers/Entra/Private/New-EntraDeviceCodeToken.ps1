@@ -111,8 +111,13 @@
         $body = 'client_id={0}&scope={1}' -f [uri]::EscapeDataString($ClientId), [uri]::EscapeDataString($scope)
 
         try {
-            $response = Invoke-TestWebRequest -Uri "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/devicecode" `
-                -Method POST -Body $body -ContentType 'application/x-www-form-urlencoded'
+            $requestArgs = @{
+                Uri = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/devicecode"
+                Method = 'POST'
+                Body = $body
+                ContentType = 'application/x-www-form-urlencoded'
+            }
+            $response = Invoke-TestWebRequest @requestArgs
             $device = $response.Content | ConvertFrom-Json
         } catch {
             throw (New-Object System.Exception(
@@ -143,8 +148,13 @@
             Start-Sleep -Seconds $interval
 
             try {
-                $tokenResponse = Invoke-TestWebRequest -Uri "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/token" `
-                    -Method POST -Body $pollBody -ContentType 'application/x-www-form-urlencoded'
+                $requestArgs = @{
+                    Uri = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/token"
+                    Method = 'POST'
+                    Body = $pollBody
+                    ContentType = 'application/x-www-form-urlencoded'
+                }
+                $tokenResponse = Invoke-TestWebRequest @requestArgs
 
                 $token = $tokenResponse.Content | ConvertFrom-Json
 

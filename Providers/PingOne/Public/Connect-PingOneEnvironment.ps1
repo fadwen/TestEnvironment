@@ -188,8 +188,13 @@ function Connect-PingOneEnvironment {
     # Named in the absolute form below /v1, because the environment itself is the one thing
     # that is not a collection underneath the environment.
     try {
-        $environment = Invoke-PingOneRequest -Method GET -Path "/environments/$EnvironmentId" `
-            -Connection $candidate -ErrorAction Stop
+        $requestArgs = @{
+            Method = 'GET'
+            Path = "/environments/$EnvironmentId"
+            Connection = $candidate
+            ErrorAction = 'Stop'
+        }
+        $environment = Invoke-PingOneRequest @requestArgs
     } catch {
         throw ("Could not read environment $EnvironmentId from $($hosts.Api): $($_.Exception.Message) " +
             "If the environment exists, check -Region - it defaults to NorthAmerica and the region " +

@@ -433,9 +433,14 @@ function Get-FreeIPAEnvironmentReport {
     # In the one order the console, the CSV folder and the HTML page all follow.
     $ordered = [ordered]@{}
     foreach ($name in $script:FreeIPAReportSections) { $ordered[$name] = $sections[$name] }
-    $report = New-TestEnvironmentReport -Provider 'FreeIPA' -Target $connection.BaseUrl -TypeName 'FreeIPAEnvironmentReport' `
-        -Property ([ordered]@{ GeneratedUtc = [DateTime]::UtcNow.ToString('o'); BaseUrl = $connection.BaseUrl; Prefix = $connection.Prefix; AuthType = $connection.AuthType }) `
-        -Section $ordered
+    $reportArgs = @{
+        Provider = 'FreeIPA'
+        Target = $connection.BaseUrl
+        TypeName = 'FreeIPAEnvironmentReport'
+        Property = ([ordered]@{ GeneratedUtc = [DateTime]::UtcNow.ToString('o'); BaseUrl = $connection.BaseUrl; Prefix = $connection.Prefix; AuthType = $connection.AuthType })
+        Section = $ordered
+    }
+    $report = New-TestEnvironmentReport @reportArgs
 
     switch ($OutputFormat) {
         'Console' {
@@ -448,8 +453,14 @@ function Get-FreeIPAEnvironmentReport {
             }
         }
         default {
-            Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
-                -FilePrefix 'FreeIPALab' -Title 'FreeIPA Test Environment Report'
+            $reportArgs = @{
+                Report = $report
+                OutputFormat = $OutputFormat
+                OutputPath = $OutputPath
+                FilePrefix = 'FreeIPALab'
+                Title = 'FreeIPA Test Environment Report'
+            }
+            Export-TestEnvironmentReport @reportArgs
         }
     }
 

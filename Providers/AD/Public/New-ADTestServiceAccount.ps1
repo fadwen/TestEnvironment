@@ -114,8 +114,11 @@
                     # Measured across sixty thousand generated passwords, that refused about one
                     # seed run in three hundred: seen once in a day of runs, on svc-webapp, which
                     # the same measurement puts joint-first for likelihood.
-                    $forbidden = Get-ADTestNameToken -DisplayName $prefixedName `
-                        -SamAccountName $serviceAccount.SamAccountName
+                    $tokenArgs = @{
+                        DisplayName = $prefixedName
+                        SamAccountName = $serviceAccount.SamAccountName
+                    }
+                    $forbidden = Get-ADTestNameToken @tokenArgs
                     $password = New-TestPassword -Length 16 -NotContaining $forbidden
                     $securePassword = ConvertTo-TestSecureString -PlainText $password
 
@@ -144,8 +147,12 @@
 
                         # Scoped to the seed OU, so a real account sharing the display name is
                         # never linked to a seeded object.
-                        $manager = Get-ADUser -Filter "Name -eq '$($managerName.Replace("'", "''"))'" `
-                            -SearchBase "OU=$($script:ADTestRootName),$($domain.DomainDN)" -ErrorAction SilentlyContinue
+                        $userArgs = @{
+                            Filter = "Name -eq '$($managerName.Replace("'", "''"))'"
+                            SearchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                            ErrorAction = 'SilentlyContinue'
+                        }
+                        $manager = Get-ADUser @userArgs
                         if (-not $manager) {
                             Write-Warning ("Manager '$managerName' not found for service account " +
                                 "$($serviceAccount.SamAccountName)")
@@ -247,8 +254,12 @@
                             $targets = @($serviceAccount.DelegateTo -split ';' |
                                     Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
                             try {
-                                Set-ADUser -Identity $newAccount.DistinguishedName `
-                                    -Add @{ 'msDS-AllowedToDelegateTo' = $targets } -ErrorAction Stop
+                                $userArgs = @{
+                                    Identity = $newAccount.DistinguishedName
+                                    Add = @{ 'msDS-AllowedToDelegateTo' = $targets }
+                                    ErrorAction = 'Stop'
+                                }
+                                Set-ADUser @userArgs
                                 Write-Verbose ("Constrained delegation on $($serviceAccount.SamAccountName) " +
                                     "to $($targets -join ', ')")
                             } catch {
@@ -281,9 +292,13 @@
                     # against a missing adminDescription would pass on an object nobody tagged.
                     $ownTag = (Get-ADTestSeedMarker).Tag
                     if (-not $WhatIfPreference -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
-                        $orphan = Get-ADUser -Filter ("SamAccountName -eq " +
-                            "'$($serviceAccount.SamAccountName)'") -Properties adminDescription `
-                            -ErrorAction SilentlyContinue
+                        $userArgs = @{
+                            Filter = ("SamAccountName -eq " +
+                                "'$($serviceAccount.SamAccountName)'")
+                            Properties = 'adminDescription'
+                            ErrorAction = 'SilentlyContinue'
+                        }
+                        $orphan = Get-ADUser @userArgs
                         if ($orphan -and $orphan.adminDescription -eq $ownTag) {
                             try {
                                 Remove-ADUser -Identity $orphan -Confirm:$false -ErrorAction Stop

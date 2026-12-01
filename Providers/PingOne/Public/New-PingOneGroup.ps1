@@ -23,8 +23,12 @@ function New-PingOneGroup {
 
     $populationNameByKey = @{}
     foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOnePopulations.csv') -Encoding UTF8)) {
-        $populationNameByKey[$populationRow.Key] = Resolve-PingOneSeedName -Key $populationRow.Name `
-            -Kind DisplayName -Connection $connection
+        $nameArgs = @{
+            Key = $populationRow.Name
+            Kind = 'DisplayName'
+            Connection = $connection
+        }
+        $populationNameByKey[$populationRow.Key] = Resolve-PingOneSeedName @nameArgs
     }
     $populationId = @{}
     foreach ($population in (Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate -Connection $connection)) {
@@ -121,8 +125,14 @@ function New-PingOneGroup {
         if (-not $PSCmdlet.ShouldProcess("$($row.Key) -> $($row.Parent)", 'Nest PingOne group')) { continue }
 
         try {
-            $null = Invoke-PingOneRequest -Method POST -Path "groups/$childId/memberOfGroups" `
-                -Body @{ id = $parentId } -Connection $connection -IgnoreError 'UNIQUENESS_VIOLATION'
+            $requestArgs = @{
+                Method = 'POST'
+                Path = "groups/$childId/memberOfGroups"
+                Body = @{ id = $parentId }
+                Connection = $connection
+                IgnoreError = 'UNIQUENESS_VIOLATION'
+            }
+            $null = Invoke-PingOneRequest @requestArgs
             $nestingsApplied++
         } catch {
             $errors.Add("Could not nest '$($row.Key)' in '$($row.Parent)': $($_.Exception.Message)")

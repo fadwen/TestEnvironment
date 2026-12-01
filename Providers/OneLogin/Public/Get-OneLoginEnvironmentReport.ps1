@@ -185,30 +185,35 @@ function Get-OneLoginEnvironmentReport {
         [PSCustomObject]@{ Shortname = $field.shortname; Name = $field.name }
     }
 
-    $report = New-TestEnvironmentReport -Provider 'OneLogin' -Target $connection.Subdomain -TypeName 'OneLoginEnvironmentReport' `
-        -Property ([ordered]@{
-            Subdomain = $connection.Subdomain
-            AccountId = $connection.AccountId
-            Prefix = $connection.Prefix
-            UsersByStatus = [PSCustomObject]$byStatus
-            UsersByState = [PSCustomObject]$byState
-            UsersWithManager = @($users | Where-Object { $_.manager_user_id }).Count
-            UsersInNoGroup = @($users | Where-Object { -not $_.group_id }).Count
-            UsersLocked = @($users | Where-Object { [int]$_.status -eq $script:OneLoginUserStatus['Locked'] }).Count
-        }) `
-        -Section ([ordered]@{
-            Attributes = @($attributeRows)
-            Users = @($userRows)
-            Roles = @($roleRows)
-            Groups = @($groupRows)
-            Apps = @($appRows)
-            Mappings = @($mappingRows)
-            Policies = @($policyRows)
-            ApiAuthorizations = @($apiRows)
-            AppRules = @($appRuleRows)
-            Hooks = @($hookRows)
-            SelfRegistration = @($registrationRows)
-        })
+    $reportArgs = @{
+        Provider = 'OneLogin'
+        Target = $connection.Subdomain
+        TypeName = 'OneLoginEnvironmentReport'
+        Property = ([ordered]@{
+                Subdomain = $connection.Subdomain
+                AccountId = $connection.AccountId
+                Prefix = $connection.Prefix
+                UsersByStatus = [PSCustomObject]$byStatus
+                UsersByState = [PSCustomObject]$byState
+                UsersWithManager = @($users | Where-Object { $_.manager_user_id }).Count
+                UsersInNoGroup = @($users | Where-Object { -not $_.group_id }).Count
+                UsersLocked = @($users | Where-Object { [int]$_.status -eq $script:OneLoginUserStatus['Locked'] }).Count
+            })
+        Section = ([ordered]@{
+                Attributes = @($attributeRows)
+                Users = @($userRows)
+                Roles = @($roleRows)
+                Groups = @($groupRows)
+                Apps = @($appRows)
+                Mappings = @($mappingRows)
+                Policies = @($policyRows)
+                ApiAuthorizations = @($apiRows)
+                AppRules = @($appRuleRows)
+                Hooks = @($hookRows)
+                SelfRegistration = @($registrationRows)
+            })
+    }
+    $report = New-TestEnvironmentReport @reportArgs
 
     if ($OutputFormat -eq 'Console') {
         Write-TestMessage -Message ('OneLogin Test Environment Report ({0}.onelogin.com)' -f $connection.Subdomain) -Type Header
@@ -238,9 +243,15 @@ function Get-OneLoginEnvironmentReport {
         $report.Hooks | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
         $report.SelfRegistration | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
     } else {
-        Export-TestEnvironmentReport -Report $report -OutputFormat $OutputFormat -OutputPath $OutputPath `
-            -FilePrefix 'OneLoginLab' -Title 'OneLogin Test Environment Report' `
-            -Note @("Account $($connection.Subdomain).onelogin.com")
+        $reportArgs = @{
+            Report = $report
+            OutputFormat = $OutputFormat
+            OutputPath = $OutputPath
+            FilePrefix = 'OneLoginLab'
+            Title = 'OneLogin Test Environment Report'
+            Note = @("Account $($connection.Subdomain).onelogin.com")
+        }
+        Export-TestEnvironmentReport @reportArgs
     }
 
     if ($PassThru) { return $report }
