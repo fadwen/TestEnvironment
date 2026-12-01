@@ -41,7 +41,7 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive' {
                     Name = 'svc-b-20260101-000000'; VaultName = 'V'; Metadata = @{ Source = 'ADTestEnvironment' }
                 }
                 [PSCustomObject]@{
-                    Name = 'SomeoneElsesSecret';    VaultName = 'V'; Metadata = @{ Source = 'AnotherTool' }
+                    Name = 'SomeoneElsesSecret'; VaultName = 'V'; Metadata = @{ Source = 'AnotherTool' }
                 }
             )
 
@@ -104,9 +104,9 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-SecretInfo {
                     @([PSCustomObject]@{
-                        Name = 'Foreign'; VaultName = 'V'
-                        Metadata = @{ Source = 'AnotherTool' }
-                    })
+                            Name = 'Foreign'; VaultName = 'V'
+                            Metadata = @{ Source = 'AnotherTool' }
+                        })
                 }
 
                 $result = Remove-ADTestSecretVault -VaultName 'V' -Force
@@ -181,9 +181,9 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive' {
                 Mock Test-ADTestAdministrator { $false }
 
                 $removeArgs = @{
-                    VaultName     = 'V'
-                    Force         = $true
-                    GlobalVault   = $true
+                    VaultName = 'V'
+                    Force = $true
+                    GlobalVault = $true
                     WarningAction = 'SilentlyContinue'
                 }
                 $result = Remove-ADTestSecretVault @removeArgs

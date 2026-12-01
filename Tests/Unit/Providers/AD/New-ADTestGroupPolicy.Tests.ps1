@@ -37,11 +37,11 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                 @(
                     [PSCustomObject]@{
                         SamAccountName = 'svc-a'
-                        SID            = [PSCustomObject]@{ Value = 'S-1-5-21-1-1-1-1001' }
+                        SID = [PSCustomObject]@{ Value = 'S-1-5-21-1-1-1-1001' }
                     }
                     [PSCustomObject]@{
                         SamAccountName = 'svc-b'
-                        SID            = [PSCustomObject]@{ Value = 'S-1-5-21-1-1-1-1002' }
+                        SID = [PSCustomObject]@{ Value = 'S-1-5-21-1-1-1-1002' }
                     }
                 )
             }

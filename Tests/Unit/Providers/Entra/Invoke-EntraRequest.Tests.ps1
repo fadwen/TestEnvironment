@@ -30,15 +30,15 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
             # A connection that never triggers a token request: the expiry is far enough out
             # that Get-EntraAccessToken returns the cached value untouched.
             $script:TestConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                ClientId       = '00000000-0000-0000-0000-000000000002'
-                Certificate    = $null
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ENTRALAB-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                Certificate = $null
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
         }
     }
@@ -235,14 +235,13 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $script:CallCount++
                     $body = if ($script:CallCount -eq 1) {
                         '{"value":[{"id":"1"},{"id":"2"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users?$skiptoken=abc"}'
-                    }
-                    else {
+                    } else {
                         '{"value":[{"id":"3"}]}'
                     }
                     [PSCustomObject]@{
                         RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
-                        Content          = $body
-                        Headers          = @{}
+                        Content = $body
+                        Headers = @{}
                     }
                 }
 
@@ -260,8 +259,8 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://elsewhere.example/v1.0/users?$skiptoken=abc"}'
                     [PSCustomObject]@{
                         RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
-                        Content          = $body
-                        Headers          = @{}
+                        Content = $body
+                        Headers = @{}
                     }
                 }
 
@@ -283,8 +282,8 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users"}'
                     [PSCustomObject]@{
                         RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
-                        Content          = $body
-                        Headers          = @{}
+                        Content = $body
+                        Headers = @{}
                     }
                 }
 
@@ -303,8 +302,8 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $emptyPage = '{"value":[]}'
                     [PSCustomObject]@{
                         RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($emptyPage))
-                        Content          = $emptyPage
-                        Headers          = @{}
+                        Content = $emptyPage
+                        Headers = @{}
                     }
                 }
 
@@ -503,8 +502,11 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
 
                 $caught = $null
-                try { Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection }
-                catch { $caught = $_.Exception }
+                try {
+                    Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection
+                } catch {
+                    $caught = $_.Exception
+                }
 
                 $caught | Should-NotBeNull
                 $caught.InnerException | Should-NotBeNull

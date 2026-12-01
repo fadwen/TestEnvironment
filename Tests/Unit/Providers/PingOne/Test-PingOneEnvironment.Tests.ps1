@@ -53,14 +53,14 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
             foreach ($row in $groupRows) { $groupNameByKey[$row.Key] = 'ZZ-TEST-{0}' -f $row.Name }
 
             $script:Fixture = @{
-                Populations  = @($populationRows | ForEach-Object { [PSCustomObject]@{ id = "p-$($_.Key)"; name = 'ZZ-TEST-{0}' -f $_.Name } })
-                Users        = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {
+                Populations = @($populationRows | ForEach-Object { [PSCustomObject]@{ id = "p-$($_.Key)"; name = 'ZZ-TEST-{0}' -f $_.Name } })
+                Users = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {
                         [PSCustomObject]@{ id = "u-$($_.Key)"; username = ('ZZ-TEST-{0}' -f $_.Key).ToLowerInvariant(); name = [PSCustomObject]@{ given = $_.GivenName; family = $_.FamilyName } }
                     })
-                Groups       = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object { [PSCustomObject]@{ id = "g-$($_.Key)"; name = 'ZZ-TEST-{0}' -f $_.Name } })
+                Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object { [PSCustomObject]@{ id = "g-$($_.Key)"; name = 'ZZ-TEST-{0}' -f $_.Name } })
                 Applications = @($applicationRows | ForEach-Object { [PSCustomObject]@{ id = "a-$($_.Key)"; name = 'ZZ-TEST-{0}' -f $_.Name } })
-                Resources    = @($resourceRows | ForEach-Object { [PSCustomObject]@{ id = "r-$($_.Key)"; name = 'ZZ-TEST-{0}' -f $_.Name } })
-                Attributes   = @($attributeRows | ForEach-Object { [PSCustomObject]@{ id = "at-$($_.Name)"; name = $_.Name } })
+                Resources = @($resourceRows | ForEach-Object { [PSCustomObject]@{ id = "r-$($_.Key)"; name = 'ZZ-TEST-{0}' -f $_.Name } })
+                Attributes = @($attributeRows | ForEach-Object { [PSCustomObject]@{ id = "at-$($_.Name)"; name = $_.Name } })
             }
             $script:MembershipsByUserId = @{}
             foreach ($row in $userRows) {

@@ -27,11 +27,11 @@ Describe 'Disconnect-OktaEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
             $script:OktaConnection = @{
-                OrgUrl              = 'https://trial-1.okta.com'
+                OrgUrl = 'https://trial-1.okta.com'
                 AuthorizationHeader = 'SSWS a-real-looking-token'
-                AuthType            = 'ApiToken'
-                Prefix              = 'OKTALAB'
-                EmailDomain         = 'oktalab.example.com'
+                AuthType = 'ApiToken'
+                Prefix = 'OKTALAB'
+                EmailDomain = 'oktalab.example.com'
             }
         }
     }

@@ -27,14 +27,14 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl              = 'https://trial-123456.okta.com'
+                    OrgUrl = 'https://trial-123456.okta.com'
                     AuthorizationHeader = 'SSWS test'
-                    AuthType            = 'ApiToken'
-                    Prefix              = 'OKTALAB'
-                    EmailDomain         = 'oktalab.example.com'
-                    ActiveUserLimit     = 10
-                    SeedMarker          = '[OKTALAB-seed]'
-                    SeedTag          = 'OKTALAB-seed'
+                    AuthType = 'ApiToken'
+                    Prefix = 'OKTALAB'
+                    EmailDomain = 'oktalab.example.com'
+                    ActiveUserLimit = 10
+                    SeedMarker = '[OKTALAB-seed]'
+                    SeedTag = 'OKTALAB-seed'
                 }
             }
             Mock Write-TestMessage { }
@@ -42,20 +42,20 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
             Mock Get-OktaSeededUser {
                 @([PSCustomObject]@{
-                    id      = 'u1'
-                    status  = 'ACTIVE'
-                    profile = [PSCustomObject]@{ login = 'awhitfield@oktalab.example.com' }
-                })
+                        id = 'u1'
+                        status = 'ACTIVE'
+                        profile = [PSCustomObject]@{ login = 'awhitfield@oktalab.example.com' }
+                    })
             }
             Mock Get-OktaSeededGroup {
                 @([PSCustomObject]@{
-                    id      = 'g1'
-                    type    = 'OKTA_GROUP'
-                    profile = [PSCustomObject]@{
-                        name        = 'OKTALAB-All Employees'
-                        description = 'Everyone [seed:OKTALAB]'
-                    }
-                })
+                        id = 'g1'
+                        type = 'OKTA_GROUP'
+                        profile = [PSCustomObject]@{
+                            name = 'OKTALAB-All Employees'
+                            description = 'Everyone [seed:OKTALAB]'
+                        }
+                    })
             }
 
             # Must honour -IncludeServiceApp. Returning the service app to the lab-app sweep as
@@ -64,8 +64,8 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             Mock Get-OktaSeededApp {
                 if ($IncludeServiceApp) {
                     return @([PSCustomObject]@{
-                        id = 'a1'; label = 'OKTALAB Test Environment Automation'; status = 'ACTIVE'
-                    })
+                            id = 'a1'; label = 'OKTALAB Test Environment Automation'; status = 'ACTIVE'
+                        })
                 }
                 return @()
             }
@@ -395,8 +395,8 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
                 Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'DELETE' -and
                     ($Path -like '/api/v1/eventHooks/*' -or $Path -like '/api/v1/trustedOrigins/*' -or
-                     $Path -like '/api/v1/policies/*' -or $Path -like '/api/v1/zones/*' -or
-                     $Path -like '/api/v1/meta/types/user/*' -or $Path -like '*linkedObjects/*') }
+                    $Path -like '/api/v1/policies/*' -or $Path -like '/api/v1/zones/*' -or
+                    $Path -like '/api/v1/meta/types/user/*' -or $Path -like '*linkedObjects/*') }
             }
         }
     }

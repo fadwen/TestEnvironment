@@ -329,8 +329,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             foreach ($u in $script:Users) {
                 if ($u.NoPrivateGroup -eq 'TRUE') {
                     ($script:Groups | Where-Object Name -eq $u.PrimaryGroup).Type | Should-Be 'posix'
-                }
-                else {
+                } else {
                     $u.PrimaryGroup | Should-Be ''
                 }
             }
@@ -377,10 +376,10 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             # handling goes wrong. Folding any of these rows back to ASCII removes the case
             # without failing anything else, which is how the coverage was missing before.
             $blocks = [ordered]@{
-                Han        = '\p{IsCJKUnifiedIdeographs}'
-                Cyrillic   = '\p{IsCyrillic}'
-                Greek      = '\p{IsGreekandCoptic}'
-                Arabic     = '\p{IsArabic}'
+                Han = '\p{IsCJKUnifiedIdeographs}'
+                Cyrillic = '\p{IsCyrillic}'
+                Greek = '\p{IsGreekandCoptic}'
+                Arabic = '\p{IsArabic}'
                 Devanagari = '\p{IsDevanagari}'
             }
 
@@ -410,7 +409,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             # length check and every truncation in the module has something that can split it.
             $astral = @($script:Users | Where-Object {
                     @($_.DisplayName.ToCharArray() | Where-Object { [char]::IsHighSurrogate($_) }).Count -gt 0
-            })
+                })
             $astral.Count | Should-BeGreaterThan 0
 
             foreach ($row in $astral) {
@@ -459,8 +458,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
                     $p.Timeout | Should-MatchString '^\d+$'
                     $p.Retries | Should-MatchString '^\d+$'
                     $p.Provider | Should-Be ''
-                }
-                else {
+                } else {
                     $p.Provider | Should-MatchString '^(google|github|microsoft|okta|keycloak)$'
                     $p.ClientId | Should-MatchString '^\{prefix\}'
                     $p.Description | Should-Be ''
@@ -833,8 +831,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
                 if ($m.HbacRule) {
                     $script:HbacRules.Name | Should-ContainCollection $m.HbacRule
                     $members | Should-Be ''
-                }
-                else {
+                } else {
                     $members | Should-NotBe ''
                 }
                 @(& $script:Split $m.Users | Where-Object { $script:Users.Username -notcontains $_ }) | Should-BeCollection -Count 0

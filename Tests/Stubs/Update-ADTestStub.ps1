@@ -48,7 +48,7 @@ Import-Module GroupPolicy
 Import-Module DnsServer
 
 $common = [System.Management.Automation.PSCmdlet]::CommonParameters +
-          [System.Management.Automation.PSCmdlet]::OptionalCommonParameters
+[System.Management.Automation.PSCmdlet]::OptionalCommonParameters
 
 # Only the cmdlets the module and its suites actually touch. Keeping the list explicit
 # stops a stub drifting into a module-wide mirror of RSAT.
@@ -129,8 +129,7 @@ foreach ($moduleName in $sets.Keys) {
         $stateChanging = @('New', 'Set', 'Remove', 'Add', 'Reset', 'Register', 'Unregister')
         $binding = if ($verb -in $stateChanging) {
             '[CmdletBinding(SupportsShouldProcess)]'
-        }
-        else {
+        } else {
             '[CmdletBinding()]'
         }
 
@@ -148,11 +147,9 @@ foreach ($moduleName in $sets.Keys) {
 
             if ($inner -and $safeType -contains $inner) {
                 "        [System.Nullable[$($inner.FullName)]]`$$($p.Key)"
-            }
-            elseif ($safeType -contains $type) {
+            } elseif ($safeType -contains $type) {
                 "        [$($type.FullName)]`$$($p.Key)"
-            }
-            else {
+            } else {
                 "        `$$($p.Key)"
             }
         }

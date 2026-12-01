@@ -100,12 +100,12 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
             # Four guaranteed characters in a sixteen-character password. An implementation that
             # filled first and guaranteed afterwards would fail here before anywhere else.
             $short = @(InModuleScope TestEnvironment {
-                1..40 | ForEach-Object { New-TestPassword -Length 16 }
-            })
+                    1..40 | ForEach-Object { New-TestPassword -Length 16 }
+                })
             $special = '[!#$%*+\-=?@]'
             $bad = @($short | Where-Object {
-                $_ -cnotmatch '[A-Z]' -or $_ -cnotmatch '[a-z]' -or $_ -notmatch '\d' -or $_ -notmatch $special
-            })
+                    $_ -cnotmatch '[A-Z]' -or $_ -cnotmatch '[a-z]' -or $_ -notmatch '\d' -or $_ -notmatch $special
+                })
 
             $bad.Count | Should-Be 0
         }

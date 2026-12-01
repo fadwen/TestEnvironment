@@ -33,7 +33,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $script:Connection = @{
                 EnvironmentId = '00000000-0000-4000-8000-000000000001'
-                ApiHost       = 'api.pingone.com'
+                ApiHost = 'api.pingone.com'
             }
             Mock Get-PingOneAccessToken { 'test-token' }
 
@@ -45,8 +45,8 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 param([string]$Json)
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($Json)
                 [PSCustomObject]@{
-                    Content          = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
-                    Headers          = @{ 'Content-Type' = 'application/json' }
+                    Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
+                    Headers = @{ 'Content-Type' = 'application/json' }
                     RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
                 }
             }

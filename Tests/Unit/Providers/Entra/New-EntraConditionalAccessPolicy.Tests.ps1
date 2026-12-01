@@ -29,15 +29,15 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:EntraConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                TenantName     = 'Contoso'
-                ClientId       = '00000000-0000-0000-0000-000000000002'
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ENTRALAB-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                TenantName = 'Contoso'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
 
             # Every policy body the function would send, captured instead of sent. Nothing in
@@ -70,7 +70,8 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             Mock Invoke-EntraRequest {
                 if ($Path -like '*authenticationStrength*') {
                     return [PSCustomObject]@{ value = @(
-                            [PSCustomObject]@{ id = 'strength-1'; displayName = 'Phishing-resistant MFA' }) }
+                            [PSCustomObject]@{ id = 'strength-1'; displayName = 'Phishing-resistant MFA' })
+                    }
                 }
                 if ($Method -eq 'POST' -and $Path -eq '/identity/conditionalAccess/policies') {
                     $script:SentBodies.Add($Body)

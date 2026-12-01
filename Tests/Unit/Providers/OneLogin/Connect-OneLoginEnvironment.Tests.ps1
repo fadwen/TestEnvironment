@@ -115,15 +115,15 @@ Describe 'Get-OneLoginEnvironmentReport and the identity snapshot' -Tag 'Unit', 
             $jose = 'Jos' + [string][char]0xE9
             $script:Fixture = @{
                 Attributes = @([PSCustomObject]@{ id = 1; shortname = 'zztest_seed_tag'; name = 'ZZ-TEST seed tag' })
-                Users      = @(
+                Users = @(
                     [PSCustomObject]@{ id = 10; username = 'zz-test-jnino'; firstname = $jose; lastname = 'Nino'; status = 1; state = 1; group_id = 20; manager_user_id = $null; role_ids = @(30); custom_attributes = [PSCustomObject]@{ zztest_contractor = 'false' } }
                     [PSCustomObject]@{ id = 11; username = 'zz-test-mbell'; firstname = 'Marcus'; lastname = 'Bell'; status = 2; state = 1; group_id = $null; manager_user_id = 10; role_ids = @(); custom_attributes = $null }
                     [PSCustomObject]@{ id = 12; username = 'zz-test-pmorel'; firstname = 'Pascale'; lastname = 'Morel'; status = 7; state = 2; group_id = $null; manager_user_id = $null; role_ids = @(); custom_attributes = $null }
                 )
-                Roles      = @([PSCustomObject]@{ id = 30; name = 'ZZ-TEST-All Staff'; users = @(10); apps = @(40) })
-                Groups     = @([PSCustomObject]@{ id = 20; name = 'ZZ-TEST-Seattle HQ'; MemberIds = @('10') })
-                Apps       = @([PSCustomObject]@{ id = 40; name = 'ZZ-TEST-Wiki SAML'; connector_id = 110016; visible = $true })
-                Mappings   = @([PSCustomObject]@{ id = 50; name = 'ZZ-TEST-Finance'; enabled = $true; conditions = @(1, 2); actions = @(1) })
+                Roles = @([PSCustomObject]@{ id = 30; name = 'ZZ-TEST-All Staff'; users = @(10); apps = @(40) })
+                Groups = @([PSCustomObject]@{ id = 20; name = 'ZZ-TEST-Seattle HQ'; MemberIds = @('10') })
+                Apps = @([PSCustomObject]@{ id = 40; name = 'ZZ-TEST-Wiki SAML'; connector_id = 110016; visible = $true })
+                Mappings = @([PSCustomObject]@{ id = 50; name = 'ZZ-TEST-Finance'; enabled = $true; conditions = @(1, 2); actions = @(1) })
             }
             Mock Get-OneLoginSeededObject { @($script:Fixture[$Type]) }
             Mock Invoke-OneLoginRequest { throw "Unexpected request $Method $Path" }

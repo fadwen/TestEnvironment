@@ -49,59 +49,88 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
             }
             Mock Get-OktaUserHeadroom {
                 [PSCustomObject]@{ Limit = 10; InUse = 10; Available = 0; SeededInUse = 8
-                                   AvailableForSeed = 8; ExistingLogins = @() }
+                    AvailableForSeed = 8; ExistingLogins = @()
+                }
             }
             Mock Get-OktaSeededUser {
                 @([PSCustomObject]@{
-                    id = 'u1'; status = 'ACTIVE'
-                    profile = [PSCustomObject]@{ login = 'a@oktalab.example.com'; displayName = 'A' }
-                })
+                        id = 'u1'; status = 'ACTIVE'
+                        profile = [PSCustomObject]@{ login = 'a@oktalab.example.com'; displayName = 'A' }
+                    })
             }
             Mock Get-OktaSeededGroup {
                 @([PSCustomObject]@{
-                    id = 'g1'; profile = [PSCustomObject]@{ name = 'OKTALAB-All Employees'; description = 'x' }
-                })
+                        id = 'g1'; profile = [PSCustomObject]@{ name = 'OKTALAB-All Employees'; description = 'x' }
+                    })
             }
             Mock Get-OktaSeededApp {
                 @([PSCustomObject]@{ id = 'a1'; label = 'OKTALAB-Intranet Portal'
-                                     status = 'ACTIVE'; signOnMode = 'BOOKMARK' })
+                        status = 'ACTIVE'; signOnMode = 'BOOKMARK'
+                    })
             }
 
             Mock Invoke-OktaRequest {
                 switch -Regex ($Path) {
-                    '/api/v1/groups/rules$'  { return @([PSCustomObject]@{
-                        id = 'r1'; name = 'OKTALAB-Rule-Contractors'; status = 'ACTIVE'
-                        conditions = @{ expression = @{ value = 'x' } }
-                        actions = @{ assignUserToGroups = @{ groupIds = @('g1') } } }) }
-                    '/api/v1/meta/types/user$' { return @(
-                        [PSCustomObject]@{ id = 't0'; name = 'user'; displayName = 'User'; default = $true }
-                        [PSCustomObject]@{ id = 't1'; name = 'oktalabContractor'
-                            displayName = 'OKTALAB-Lab Contractor'; default = $false
-                            _links = @{ schema = @{
-                                href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1' } } }
-                    ) }
-                    '/api/v1/meta/schemas/user/linkedObjects$' { return @([PSCustomObject]@{
-                        primary = @{ name = 'labMentor' }; associated = @{ name = 'labMentee' } }) }
+                    '/api/v1/groups/rules$' {
+                        return @([PSCustomObject]@{
+                                id = 'r1'; name = 'OKTALAB-Rule-Contractors'; status = 'ACTIVE'
+                                conditions = @{ expression = @{ value = 'x' } }
+                                actions = @{ assignUserToGroups = @{ groupIds = @('g1') } }
+                            })
+                    }
+                    '/api/v1/meta/types/user$' {
+                        return @(
+                            [PSCustomObject]@{ id = 't0'; name = 'user'; displayName = 'User'; default = $true }
+                            [PSCustomObject]@{ id = 't1'; name = 'oktalabContractor'
+                                displayName = 'OKTALAB-Lab Contractor'; default = $false
+                                _links = @{ schema = @{
+                                        href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1'
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    '/api/v1/meta/schemas/user/linkedObjects$' {
+                        return @([PSCustomObject]@{
+                                primary = @{ name = 'labMentor' }; associated = @{ name = 'labMentee' }
+                            })
+                    }
                     '/api/v1/meta/schemas/user/' {
                         return [PSCustomObject]@{ definitions = @{ custom = @{
-                            properties = [PSCustomObject]@{
-                                labSeedTag = [PSCustomObject]@{ title = 'Lab Seed Tag'; type = 'string' } } } } }
+                                    properties = [PSCustomObject]@{
+                                        labSeedTag = [PSCustomObject]@{ title = 'Lab Seed Tag'; type = 'string' }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    '/api/v1/zones$'          { return @([PSCustomObject]@{
-                        id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'; status = 'ACTIVE'
-                        gateways = @(@{ value = '198.51.100.0/24' }) }) }
-                    '/api/v1/policies$'       { return @([PSCustomObject]@{
-                        id = 'p1'; name = 'OKTALAB-Admin-Session'; type = $Query.type
-                        status = 'ACTIVE'; priority = 1 }) }
-                    '/api/v1/trustedOrigins$' { return @([PSCustomObject]@{
-                        id = 'o1'; name = 'OKTALAB-Lab-Portal'; origin = 'https://portal.example.com'
-                        scopes = @(@{ type = 'CORS' }) }) }
-                    '/api/v1/eventHooks$'     { return @([PSCustomObject]@{
-                        id = 'h1'; name = 'OKTALAB-Lifecycle-Watcher'; status = 'ACTIVE'
-                        events = @{ items = @('user.lifecycle.create') }
-                        channel = @{ config = @{ uri = 'https://example.com/x' } } }) }
-                    '/groups$'                { return @() }
-                    '/users$'                 { return @() }
+                    '/api/v1/zones$' {
+                        return @([PSCustomObject]@{
+                                id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'; status = 'ACTIVE'
+                                gateways = @(@{ value = '198.51.100.0/24' })
+                            })
+                    }
+                    '/api/v1/policies$' {
+                        return @([PSCustomObject]@{
+                                id = 'p1'; name = 'OKTALAB-Admin-Session'; type = $Query.type
+                                status = 'ACTIVE'; priority = 1
+                            })
+                    }
+                    '/api/v1/trustedOrigins$' {
+                        return @([PSCustomObject]@{
+                                id = 'o1'; name = 'OKTALAB-Lab-Portal'; origin = 'https://portal.example.com'
+                                scopes = @(@{ type = 'CORS' })
+                            })
+                    }
+                    '/api/v1/eventHooks$' {
+                        return @([PSCustomObject]@{
+                                id = 'h1'; name = 'OKTALAB-Lifecycle-Watcher'; status = 'ACTIVE'
+                                events = @{ items = @('user.lifecycle.create') }
+                                channel = @{ config = @{ uri = 'https://example.com/x' } }
+                            })
+                    }
+                    '/groups$' { return @() }
+                    '/users$' { return @() }
                 }
                 return @()
             }
@@ -115,17 +144,17 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
             $r = Get-OktaEnvironmentReport -PassThru
 
             $expected = @{
-                'OktaUsers.csv'             = 'Users'
-                'OktaGroups.csv'            = 'Groups'
-                'OktaGroupRules.csv'        = 'GroupRules'
-                'OktaApps.csv'              = 'Apps'
+                'OktaUsers.csv' = 'Users'
+                'OktaGroups.csv' = 'Groups'
+                'OktaGroupRules.csv' = 'GroupRules'
+                'OktaApps.csv' = 'Apps'
                 'OktaProfileAttributes.csv' = 'CustomAttributes'
-                'OktaUserTypes.csv'         = 'UserTypes'
-                'OktaNetworkZones.csv'      = 'NetworkZones'
-                'OktaPolicies.csv'          = 'Policies'
-                'OktaTrustedOrigins.csv'    = 'TrustedOrigins'
-                'OktaEventHooks.csv'        = 'EventHooks'
-                'OktaLinkedObjects.csv'     = 'LinkedObjects'
+                'OktaUserTypes.csv' = 'UserTypes'
+                'OktaNetworkZones.csv' = 'NetworkZones'
+                'OktaPolicies.csv' = 'Policies'
+                'OktaTrustedOrigins.csv' = 'TrustedOrigins'
+                'OktaEventHooks.csv' = 'EventHooks'
+                'OktaLinkedObjects.csv' = 'LinkedObjects'
             }
 
             $csvs = @(Get-ChildItem -Path (Get-OktaDataPath) -Filter *.csv | ForEach-Object { $_.Name })
@@ -227,10 +256,11 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaSeededUser {
                 @([PSCustomObject]@{
-                    id = 'u1'; status = 'ACTIVE'
-                    profile = [PSCustomObject]@{
-                        login = 'zmueller@oktalab.example.com'; displayName = 'Zoé Müller' }
-                })
+                        id = 'u1'; status = 'ACTIVE'
+                        profile = [PSCustomObject]@{
+                            login = 'zmueller@oktalab.example.com'; displayName = 'Zoé Müller'
+                        }
+                    })
             }
 
             $path = Join-Path $script:Scratch 'csv-utf8'

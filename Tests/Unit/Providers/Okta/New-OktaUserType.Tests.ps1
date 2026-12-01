@@ -28,7 +28,8 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com' }
+                    EmailDomain = 'oktalab.example.com'
+                }
             }
             Mock Invoke-OktaRequest {
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/types/user') {
@@ -38,8 +39,8 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
             }
             Mock Invoke-OktaPendingCleanupRequest {
                 [PSCustomObject]@{
-                    id     = 'tNEW'
-                    name   = $Body.name
+                    id = 'tNEW'
+                    name = $Body.name
                     _links = @{ schema = @{ href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc9' } }
                 }
             }
@@ -87,7 +88,9 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
                         [PSCustomObject]@{
                             id = 't1'; name = 'oktalabContractor'; default = $false
                             _links = @{ schema = @{
-                                href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1' } }
+                                    href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1'
+                                }
+                            }
                         }
                     )
                 }
@@ -114,11 +117,15 @@ Describe 'New-OktaProfileAttribute across user types' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com' }
+                    EmailDomain = 'oktalab.example.com'
+                }
             }
             Mock Get-OktaSchemaPath {
-                if ($UserTypeKey) { "/api/v1/meta/schemas/user/osc-$UserTypeKey" }
-                else { '/api/v1/meta/schemas/user/default' }
+                if ($UserTypeKey) {
+                    "/api/v1/meta/schemas/user/osc-$UserTypeKey"
+                } else {
+                    '/api/v1/meta/schemas/user/default'
+                }
             }
             Mock Invoke-OktaPendingCleanupRequest { $null }
         }

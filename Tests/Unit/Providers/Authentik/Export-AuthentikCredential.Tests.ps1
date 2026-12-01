@@ -57,8 +57,7 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
             if ($script:OnWindows) {
                 $written.Protection | Should-Be 'DPAPI'
                 $text | Should-NotMatchString 'SECRET-TOKEN-VALUE'
-            }
-            else {
+            } else {
                 # Off Windows there is no DPAPI, and the fallback says so loudly.
                 $written.Protection | Should-Be 'None'
             }

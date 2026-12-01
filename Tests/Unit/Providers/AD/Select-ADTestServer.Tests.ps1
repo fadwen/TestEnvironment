@@ -36,9 +36,9 @@ Describe 'Select-ADTestServer' -Tag 'Unit', 'Private', 'Safety' {
                     throw 'Unable to find a default server with Active Directory Web Services running.'
                 }
                 [PSCustomObject]@{
-                    DNSRoot                        = 'contoso.com'
-                    PDCEmulator                    = 'pdc.contoso.com'
-                    ReplicaDirectoryServers        = @('dead.contoso.com', 'pdc.contoso.com', 'dc03.contoso.com')
+                    DNSRoot = 'contoso.com'
+                    PDCEmulator = 'pdc.contoso.com'
+                    ReplicaDirectoryServers = @('dead.contoso.com', 'pdc.contoso.com', 'dc03.contoso.com')
                     ReadOnlyReplicaDirectoryServers = @()
                 }
             }

@@ -67,7 +67,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-GPO {
                     [PSCustomObject]@{
-                        Id          = [guid]'11111111-2222-3333-4444-555555555555'
+                        Id = [guid]'11111111-2222-3333-4444-555555555555'
                         DisplayName = $script:PolicyName
                         Description = $script:PolicyMarker
                     }
@@ -83,7 +83,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-GPO {
                     [PSCustomObject]@{
-                        Id          = [guid]'11111111-2222-3333-4444-555555555555'
+                        Id = [guid]'11111111-2222-3333-4444-555555555555'
                         DisplayName = $script:PolicyName
                         Description = 'A real production policy that happens to share the name'
                     }
@@ -109,7 +109,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-GPO {
                     [PSCustomObject]@{
-                        Id          = [guid]'11111111-2222-3333-4444-555555555555'
+                        Id = [guid]'11111111-2222-3333-4444-555555555555'
                         DisplayName = $script:PolicyName
                         Description = $script:PolicyMarker
                     }
@@ -392,11 +392,11 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 }
                 Mock Get-ADFineGrainedPasswordPolicy {
                     @([PSCustomObject]@{
-                        Name              = 'ZZ-TEST-contractors'
-                        adminDescription  = 'ZZ-TEST-seed'
-                        DistinguishedName = 'CN=ZZ-TEST-contractors,' +
+                            Name = 'ZZ-TEST-contractors'
+                            adminDescription = 'ZZ-TEST-seed'
+                            DistinguishedName = 'CN=ZZ-TEST-contractors,' +
                             'CN=Password Settings Container,CN=System,DC=contoso,DC=com'
-                    })
+                        })
                 }
                 Mock Remove-ADFineGrainedPasswordPolicy { }
 
@@ -423,11 +423,11 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 }
                 Mock Get-ADFineGrainedPasswordPolicy {
                     @([PSCustomObject]@{
-                        Name              = 'EdgeCase Quarterly Review'
-                        adminDescription  = $null
-                        DistinguishedName = 'CN=EdgeCase Quarterly Review,' +
+                            Name = 'EdgeCase Quarterly Review'
+                            adminDescription = $null
+                            DistinguishedName = 'CN=EdgeCase Quarterly Review,' +
                             'CN=Password Settings Container,CN=System,DC=contoso,DC=com'
-                    })
+                        })
                 }
                 Mock Remove-ADFineGrainedPasswordPolicy { }
 
@@ -490,7 +490,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup {
                     @([PSCustomObject]@{ Name = 'Finance Payroll Admins'
-                            DistinguishedName = 'CN=Finance Payroll Admins,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
+                            DistinguishedName = 'CN=Finance Payroll Admins,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                        })
                 }
 
                 Remove-ADEnvironment -Force -WarningAction SilentlyContinue | Out-Null
@@ -504,7 +505,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup {
                     @([PSCustomObject]@{ Name = 'Finance Payroll Admins'
-                            DistinguishedName = 'CN=Finance Payroll Admins,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
+                            DistinguishedName = 'CN=Finance Payroll Admins,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                        })
                 }
 
                 $warnings = @()
@@ -521,7 +523,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADGroup {
                     @([PSCustomObject]@{ Name = 'ZZ-TEST-Engineering'
                             DistinguishedName = 'CN=ZZ-TEST-Engineering,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
-                            adminDescription = 'ZZ-TEST-seed' })
+                            adminDescription = 'ZZ-TEST-seed'
+                        })
                 }
 
                 Remove-ADEnvironment -Force -WarningAction SilentlyContinue | Out-Null
@@ -539,7 +542,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADGroup { @() }
                 Mock Get-ADObject {
                     @([PSCustomObject]@{ ObjectClass = 'group'
-                            DistinguishedName = 'CN=ZZ-TEST-Stray,CN=Users,DC=contoso,DC=com' })
+                            DistinguishedName = 'CN=ZZ-TEST-Stray,CN=Users,DC=contoso,DC=com'
+                        })
                 }
 
                 $warnings = @()
@@ -562,7 +566,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 }
                 Mock Get-ADObject {
                     @([PSCustomObject]@{ ObjectClass = 'group'
-                            DistinguishedName = 'CN=Finance Payroll Admins,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
+                            DistinguishedName = 'CN=Finance Payroll Admins,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                        })
                 }
                 Mock Set-ADOrganizationalUnit { }
                 Mock Remove-ADOrganizationalUnit { }

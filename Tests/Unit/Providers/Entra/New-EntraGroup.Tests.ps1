@@ -30,15 +30,15 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:EntraConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                TenantName     = 'Contoso'
-                ClientId       = '00000000-0000-0000-0000-000000000002'
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ENTRALAB-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                TenantName = 'Contoso'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
 
             $script:CreateBodies = [System.Collections.Generic.List[object]]::new()
@@ -70,16 +70,19 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                 $index = 0
                 @(foreach ($item in $Request) {
                         $index++
-                        if ($item.Url -eq '/groups') { $script:CreateBodies.Add($item.Body) }
-                        elseif ($item.Url -like '*/members/$ref') { $script:MemberRefs.Add($item) }
+                        if ($item.Url -eq '/groups') {
+                            $script:CreateBodies.Add($item.Body)
+                        } elseif ($item.Url -like '*/members/$ref') {
+                            $script:MemberRefs.Add($item)
+                        }
 
                         [PSCustomObject]@{
                             PSTypeName = 'EntraBatchResult'
-                            Reference  = $item.Reference
-                            Success    = $true
-                            Status     = 201
-                            Body       = [PSCustomObject]@{ id = "created-$($item.Reference)" }
-                            Error      = $null
+                            Reference = $item.Reference
+                            Success = $true
+                            Status = 201
+                            Body = [PSCustomObject]@{ id = "created-$($item.Reference)" }
+                            Error = $null
                         }
                     })
             }

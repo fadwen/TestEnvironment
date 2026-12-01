@@ -35,18 +35,18 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
             # variables, and $PSBoundParameters inside one is not populated from them.
             Mock New-ADFineGrainedPasswordPolicy {
                 $script:Created.Add(@{
-                        Name              = $Name
-                        Precedence        = $Precedence
+                        Name = $Name
+                        Precedence = $Precedence
                         MinPasswordLength = $MinPasswordLength
-                        MaxPasswordAge    = $MaxPasswordAge
-                        MinPasswordAge    = $MinPasswordAge
-                        HistoryCount      = $PasswordHistoryCount
-                        Complexity        = $ComplexityEnabled
-                        Reversible        = $ReversibleEncryptionEnabled
-                        LockoutThreshold  = $LockoutThreshold
-                        Protected         = $ProtectedFromAccidentalDeletion
-                        OtherAttributes   = $OtherAttributes
-                        Description       = $Description
+                        MaxPasswordAge = $MaxPasswordAge
+                        MinPasswordAge = $MinPasswordAge
+                        HistoryCount = $PasswordHistoryCount
+                        Complexity = $ComplexityEnabled
+                        Reversible = $ReversibleEncryptionEnabled
+                        LockoutThreshold = $LockoutThreshold
+                        Protected = $ProtectedFromAccidentalDeletion
+                        OtherAttributes = $OtherAttributes
+                        Description = $Description
                     })
             }
             Mock Set-ADFineGrainedPasswordPolicy { }

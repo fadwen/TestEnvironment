@@ -40,7 +40,7 @@ BeforeDiscovery {
         Get-ChildItem -Path $script:FunctionFolder -Filter *.ps1 -ErrorAction SilentlyContinue |
             ForEach-Object {
                 @{
-                    Name     = $_.FullName.Substring($script:ModuleRoot.Length).TrimStart('\', '/')
+                    Name = $_.FullName.Substring($script:ModuleRoot.Length).TrimStart('\', '/')
                     FullName = $_.FullName
                     BaseName = $_.BaseName
                 }
@@ -328,7 +328,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                         }, $true)) {
 
                     foreach ($block in ($job.CommandElements |
-                            Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })) {
+                                Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })) {
 
                         $scoped = @($block.FindAll({
                                     param($node)
@@ -474,8 +474,8 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
             # Two-argument Join-Path throughout: the three-argument form is PowerShell 6+ and
             # this suite also runs under Windows PowerShell 5.1.
             Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Core'),
-                                (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Private'),
-                                (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Public') -Filter *.ps1 |
+            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Private'),
+            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Public') -Filter *.ps1 |
                 Where-Object { $_.FullName -notin $script:ExportedFile } |
                 Select-Object -ExpandProperty FullName
         )
@@ -540,8 +540,11 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending = @(
             foreach ($file in $script:OtherFile) {
                 $text = Get-Content -LiteralPath $file -Raw
-                if ($text -match '\.EXTERNALHELP') { "$(Split-Path -Path $file -Leaf) carries .EXTERNALHELP" }
-                elseif ($text -notmatch '\.DESCRIPTION') { "$(Split-Path -Path $file -Leaf) has no .DESCRIPTION" }
+                if ($text -match '\.EXTERNALHELP') {
+                    "$(Split-Path -Path $file -Leaf) carries .EXTERNALHELP"
+                } elseif ($text -notmatch '\.DESCRIPTION') {
+                    "$(Split-Path -Path $file -Leaf) has no .DESCRIPTION"
+                }
             }
         )
         $offending | Should-BeCollection @()

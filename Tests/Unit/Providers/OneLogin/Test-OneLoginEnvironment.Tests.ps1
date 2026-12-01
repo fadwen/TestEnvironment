@@ -60,15 +60,15 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
             $users = [System.Collections.Generic.List[object]]::new()
             foreach ($row in $userRows) {
                 $user = [PSCustomObject]@{
-                    id              = $idOf[$row.Key]
-                    username        = ('zz-test-{0}' -f $row.Key)
-                    firstname       = $row.GivenName
-                    lastname        = $row.Surname
-                    status          = $script:OneLoginUserStatus[$row.Status]
-                    state           = $script:OneLoginUserState[$row.State]
-                    group_id        = $(if ($row.Group) { $groupId[$row.Group] } else { $null })
+                    id = $idOf[$row.Key]
+                    username = ('zz-test-{0}' -f $row.Key)
+                    firstname = $row.GivenName
+                    lastname = $row.Surname
+                    status = $script:OneLoginUserStatus[$row.Status]
+                    state = $script:OneLoginUserState[$row.State]
+                    group_id = $(if ($row.Group) { $groupId[$row.Group] } else { $null })
                     manager_user_id = $(if ($row.Manager) { $idOf[$row.Manager] } else { $null })
-                    locked_until    = $(if ($row.Status -eq 'Locked') { (Get-Date).AddDays(364).ToUniversalTime().ToString('o') } else { $null })
+                    locked_until = $(if ($row.Status -eq 'Locked') { (Get-Date).AddDays(364).ToUniversalTime().ToString('o') } else { $null })
                 }
                 $directory = Resolve-OneLoginDirectoryIdentity -Row $row -RoleNameByKey $roleDataName -GroupNameByKey $groupDataName -Connection $connection
                 foreach ($name in $directory.Keys) { $user | Add-Member -NotePropertyName $name -NotePropertyValue $directory[$name] }
@@ -116,17 +116,17 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
 
             $n = 0
             $script:Fixture = @{
-                Attributes        = @(& $read 'OneLoginCustomAttributes.csv' | ForEach-Object { [PSCustomObject]@{ id = 1; shortname = $_.Shortname } })
-                Users             = $users
-                Roles             = $roles
-                Groups            = @($groupRows | ForEach-Object { [PSCustomObject]@{ id = $groupId[$_.Key]; name = 'ZZ-TEST-{0}' -f $_.Name; policy_id = $policyOfGroup[$_.Key] } })
-                Apps              = @($appRows | ForEach-Object { [PSCustomObject]@{ id = $appId[$_.Key]; name = 'ZZ-TEST-{0}' -f $_.Name } })
-                Mappings          = @(& $read 'OneLoginMappings.csv' | ForEach-Object { [PSCustomObject]@{ id = 1; name = 'ZZ-TEST-{0}' -f $_.Name } })
-                Policies          = @($policies)
+                Attributes = @(& $read 'OneLoginCustomAttributes.csv' | ForEach-Object { [PSCustomObject]@{ id = 1; shortname = $_.Shortname } })
+                Users = $users
+                Roles = $roles
+                Groups = @($groupRows | ForEach-Object { [PSCustomObject]@{ id = $groupId[$_.Key]; name = 'ZZ-TEST-{0}' -f $_.Name; policy_id = $policyOfGroup[$_.Key] } })
+                Apps = @($appRows | ForEach-Object { [PSCustomObject]@{ id = $appId[$_.Key]; name = 'ZZ-TEST-{0}' -f $_.Name } })
+                Mappings = @(& $read 'OneLoginMappings.csv' | ForEach-Object { [PSCustomObject]@{ id = 1; name = 'ZZ-TEST-{0}' -f $_.Name } })
+                Policies = @($policies)
                 ApiAuthorizations = @($apiServers)
-                AppRules          = @(& $read 'OneLoginAppRules.csv' | ForEach-Object { $n++; [PSCustomObject]@{ id = 1100 + $n; name = 'ZZ-TEST-{0}' -f $_.Name; AppId = $appId[$_.App] } })
-                Hooks             = @(& $read 'OneLoginHooks.csv' | ForEach-Object { [PSCustomObject]@{ id = "hook-$($_.Key)"; type = $_.Type; disabled = $true } })
-                SelfRegistration  = @(& $read 'OneLoginSelfRegistrations.csv' | ForEach-Object { [PSCustomObject]@{ id = 1200; name = 'ZZ-TEST-{0}' -f $_.Name } })
+                AppRules = @(& $read 'OneLoginAppRules.csv' | ForEach-Object { $n++; [PSCustomObject]@{ id = 1100 + $n; name = 'ZZ-TEST-{0}' -f $_.Name; AppId = $appId[$_.App] } })
+                Hooks = @(& $read 'OneLoginHooks.csv' | ForEach-Object { [PSCustomObject]@{ id = "hook-$($_.Key)"; type = $_.Type; disabled = $true } })
+                SelfRegistration = @(& $read 'OneLoginSelfRegistrations.csv' | ForEach-Object { [PSCustomObject]@{ id = 1200; name = 'ZZ-TEST-{0}' -f $_.Name } })
             }
             $script:IdOf = $idOf
             $script:AppId = $appId

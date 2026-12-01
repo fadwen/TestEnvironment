@@ -41,14 +41,14 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             # The instance as the seed builds it: a group's primary key is its row key here, which
             # is what a user row names in its Groups column.
             $script:Fixture = @{
-                Users        = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {
+                Users = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {
                         [PSCustomObject]@{ pk = "u-$($_.Username)"; username = $_.Username; name = $_.Name; path = 'zz-test'; groups = @($_.Groups -split ';' | Where-Object { $_ }) }
                     })
-                Groups       = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
+                Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
                         [PSCustomObject]@{ pk = $_.Name; name = 'ZZ-TEST-{0}' -f $_.DisplayName }
                     })
                 Applications = @($applicationRows | ForEach-Object { [PSCustomObject]@{ pk = "a-$($_.Name)"; name = 'ZZ-TEST-{0}' -f $_.Name; slug = $_.Slug } })
-                Flows        = @([PSCustomObject]@{ pk = 'f-1'; name = 'ZZ-TEST-Sign in' }, [PSCustomObject]@{ pk = 'f-2'; name = 'ZZ-TEST-Enrol' })
+                Flows = @([PSCustomObject]@{ pk = 'f-1'; name = 'ZZ-TEST-Sign in' }, [PSCustomObject]@{ pk = 'f-2'; name = 'ZZ-TEST-Enrol' })
             }
             $script:UserRows = $userRows
             $script:ExpectedPairs = @($userRows | ForEach-Object { @($_.Groups -split ';' | Where-Object { $_ }) }).Count

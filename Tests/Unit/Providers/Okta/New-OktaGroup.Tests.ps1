@@ -27,10 +27,10 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl      = 'https://trial-1.okta.com'
-                    Prefix      = 'OKTALAB'
+                    OrgUrl = 'https://trial-1.okta.com'
+                    Prefix = 'OKTALAB'
                     EmailDomain = 'oktalab.example.com'
-                    SeedMarker  = '[OktaEnvironment]'
+                    SeedMarker = '[OktaEnvironment]'
                 }
             }
 
@@ -38,12 +38,12 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
             # this inside the test rather than here.
             Mock Get-OktaSeededUser {
                 @('awhitfield', 'jnino', 'zmueller', 'mbell', 'praghunathan', 'talvarez',
-                  'hkobayashi', 'ofitzgerald' | ForEach-Object {
-                    [PSCustomObject]@{
-                        id      = "00u$_"
-                        profile = [PSCustomObject]@{ login = "$_@oktalab.example.com" }
-                    }
-                })
+                    'hkobayashi', 'ofitzgerald' | ForEach-Object {
+                        [PSCustomObject]@{
+                            id = "00u$_"
+                            profile = [PSCustomObject]@{ login = "$_@oktalab.example.com" }
+                        }
+                    })
             }
 
             # GET returns nothing, so every group takes the create path unless a test says
@@ -52,7 +52,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 if ($Method -eq 'GET') { return @() }
                 if ($Method -eq 'PUT' -and $Path -match '/users/') { return $null }
                 return [PSCustomObject]@{
-                    id      = "grp-$($Body.profile.name)"
+                    id = "grp-$($Body.profile.name)"
                     profile = [PSCustomObject]@{ name = $Body.profile.name }
                 }
             }
@@ -112,9 +112,9 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
-                            id      = 'grp-existing'
-                            profile = [PSCustomObject]@{ name = 'OKTALAB-Finance' }
-                        })
+                                id = 'grp-existing'
+                                profile = [PSCustomObject]@{ name = 'OKTALAB-Finance' }
+                            })
                     }
                     return [PSCustomObject]@{ id = 'grp-existing' }
                 }
@@ -146,7 +146,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 $r = New-OktaGroup -GroupName Dept-Engineering, Dept-IT -PassThru -Confirm:$false
 
                 $inBoth = @($r.Groups | Where-Object {
-                    $_.Members -contains 'talvarez@oktalab.example.com' })
+                        $_.Members -contains 'talvarez@oktalab.example.com' })
                 @($inBoth) | Should-BeCollection -Count 2
             }
         }
@@ -168,9 +168,9 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Get-OktaSeededUser {
                     @([PSCustomObject]@{
-                        id      = '00ujnino'
-                        profile = [PSCustomObject]@{ login = 'jnino@oktalab.example.com' }
-                    })
+                            id = '00ujnino'
+                            profile = [PSCustomObject]@{ login = 'jnino@oktalab.example.com' }
+                        })
                 }
 
                 $groupArgs = @{
@@ -267,22 +267,22 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl      = 'https://trial-1.okta.com'
-                    Prefix      = 'OKTALAB'
+                    OrgUrl = 'https://trial-1.okta.com'
+                    Prefix = 'OKTALAB'
                     EmailDomain = 'oktalab.example.com'
-                    SeedMarker  = '[OktaEnvironment]'
+                    SeedMarker = '[OktaEnvironment]'
                 }
             }
 
             # The three rule-target groups exist, named the way Okta would know them.
             Mock Get-OktaSeededGroup {
                 @('Automatic Contractors', 'Automatic High Clearance', 'Automatic Engineering' |
-                    ForEach-Object {
-                        [PSCustomObject]@{
-                            id      = "grp-$($_ -replace ' ', '')"
-                            profile = [PSCustomObject]@{ name = "OKTALAB-$_" }
-                        }
-                    })
+                        ForEach-Object {
+                            [PSCustomObject]@{
+                                id = "grp-$($_ -replace ' ', '')"
+                                profile = [PSCustomObject]@{ name = "OKTALAB-$_" }
+                            }
+                        })
             }
 
             Mock Invoke-OktaRequest {
@@ -342,7 +342,8 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
-                            id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors' })
+                                id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'
+                            })
                     }
                     return [PSCustomObject]@{ id = 'rule-existing' }
                 }
@@ -362,7 +363,8 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
-                            id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors' })
+                                id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'
+                            })
                     }
                     if ($Path -like '*lifecycle/deactivate') { throw 'HTTP 400 already inactive' }
                     return [PSCustomObject]@{ id = 'rule-existing' }

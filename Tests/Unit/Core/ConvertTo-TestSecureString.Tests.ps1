@@ -29,8 +29,11 @@ BeforeAll {
         param([System.Security.SecureString]$Secure)
 
         $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
-        try { return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-        finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        try {
+            return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        } finally {
+            [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+        }
     }
 }
 
@@ -70,14 +73,14 @@ Describe 'ConvertTo-TestSecureString' -Tag 'Unit', 'Private' {
         }
 
         It 'round-trips <Label> exactly' -ForEach @(
-            @{ Label = 'a simple value';        Value = 'Password123!' }
-            @{ Label = 'a single character';    Value = 'x' }
+            @{ Label = 'a simple value'; Value = 'Password123!' }
+            @{ Label = 'a single character'; Value = 'x' }
             @{ Label = 'every special the generator uses'; Value = '!@#$%^&*()_+-=[]{}|;:,.<>?' }
-            @{ Label = 'embedded quotes';       Value = "it's a `"quote`"" }
-            @{ Label = 'a dollar sign';         Value = 'costs $5 $notAVariable' }
-            @{ Label = 'a backtick';            Value = 'tick`here' }
-            @{ Label = 'non-ASCII';             Value = 'Ren' + [char]0xE9 + 'e-Z' + [char]0xFC + 'rich' }
-            @{ Label = 'a long value';          Value = ('A1!b' * 32) }
+            @{ Label = 'embedded quotes'; Value = "it's a `"quote`"" }
+            @{ Label = 'a dollar sign'; Value = 'costs $5 $notAVariable' }
+            @{ Label = 'a backtick'; Value = 'tick`here' }
+            @{ Label = 'non-ASCII'; Value = 'Ren' + [char]0xE9 + 'e-Z' + [char]0xFC + 'rich' }
+            @{ Label = 'a long value'; Value = ('A1!b' * 32) }
         ) {
             # $expected, not $input - $input is an automatic variable holding the pipeline
             # enumerator, and assigning to it is both a PSScriptAnalyzer error and a good

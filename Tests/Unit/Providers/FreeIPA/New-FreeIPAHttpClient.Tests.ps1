@@ -37,8 +37,7 @@ Describe 'New-FreeIPAHttpClient' -Tag 'Unit', 'Private', 'Safety' {
                     $handler | Should-HaveType ([System.Net.Http.HttpClientHandler])
                     $handler.AllowAutoRedirect | Should-BeFalse
                     $handler.UseCookies | Should-BeTrue
-                }
-                finally {
+                } finally {
                     $http.Client.Dispose()
                 }
             }

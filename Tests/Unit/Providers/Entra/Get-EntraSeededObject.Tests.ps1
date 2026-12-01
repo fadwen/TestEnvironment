@@ -29,14 +29,14 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:TestConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                ClientId       = '00000000-0000-0000-0000-000000000002'
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ENTRALAB-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
 
             # The seeded administrative units, returned to any lookup of them. Individual
@@ -79,9 +79,9 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
         It 'records both routes when the container and the name agree' {
             InModuleScope TestEnvironment {
                 $object = [PSCustomObject]@{
-                    id                            = 'u1'
-                    displayName                   = 'ENTRALAB-Ada Whitfield'
-                    userPrincipalName             = 'ENTRALAB-awhitfield@contoso.onmicrosoft.com'
+                    id = 'u1'
+                    displayName = 'ENTRALAB-Ada Whitfield'
+                    userPrincipalName = 'ENTRALAB-awhitfield@contoso.onmicrosoft.com'
                     onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
                 }
                 $script:UnitMembers = @($object)
@@ -101,9 +101,9 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
                 $script:Units = @()
                 $script:UnitMembers = @()
                 $script:Fallback = @([PSCustomObject]@{
-                        id                            = 'u1'
-                        displayName                   = 'ENTRALAB-Ada Whitfield'
-                        userPrincipalName             = 'ENTRALAB-awhitfield@contoso.onmicrosoft.com'
+                        id = 'u1'
+                        displayName = 'ENTRALAB-Ada Whitfield'
+                        userPrincipalName = 'ENTRALAB-awhitfield@contoso.onmicrosoft.com'
                         onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
                     })
 
@@ -165,9 +165,9 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
         It 'claims a user carrying only the seed tag, so an interrupted teardown can still find it' {
             InModuleScope TestEnvironment {
                 $script:Fallback = @([PSCustomObject]@{
-                        id                            = 'u1'
-                        displayName                   = 'ENTRALAB-Renamed Later'
-                        userPrincipalName             = 'somethingelse@contoso.onmicrosoft.com'
+                        id = 'u1'
+                        displayName = 'ENTRALAB-Renamed Later'
+                        userPrincipalName = 'somethingelse@contoso.onmicrosoft.com'
                         onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
                     })
 
@@ -180,9 +180,9 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
         It 'refuses a user whose name matches the prefix but proves nothing' {
             InModuleScope TestEnvironment {
                 $script:Fallback = @([PSCustomObject]@{
-                        id                            = 'real1'
-                        displayName                   = 'ENTRALAB-Looks Like Ours'
-                        userPrincipalName             = 'realperson@contoso.com'
+                        id = 'real1'
+                        displayName = 'ENTRALAB-Looks Like Ours'
+                        userPrincipalName = 'realperson@contoso.com'
                         onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = $null }
                     })
 
@@ -194,9 +194,9 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
         It 'refuses a user with the prefix on the WRONG domain' {
             InModuleScope TestEnvironment {
                 $script:Fallback = @([PSCustomObject]@{
-                        id                            = 'other1'
-                        displayName                   = 'ENTRALAB-Elsewhere'
-                        userPrincipalName             = 'ENTRALAB-someone@notourdomain.com'
+                        id = 'other1'
+                        displayName = 'ENTRALAB-Elsewhere'
+                        userPrincipalName = 'ENTRALAB-someone@notourdomain.com'
                         onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = $null }
                     })
 

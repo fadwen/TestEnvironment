@@ -29,15 +29,15 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
             Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; TenantName = 'Contoso Lab'; UpnSuffix = 'lab.example.com' } }
             Mock Get-EntraSeedMarker { [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; UpnSuffix = 'lab.example.com' } }
             $script:Fixture = @{
-                Users             = @(
+                Users = @(
                     [PSCustomObject]@{ id = 'u1'; displayName = ('Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'); userPrincipalName = 'ZZ-TEST-zmueller@lab.example.com'; accountEnabled = $true; userType = 'Member'; department = 'Engineering' }
                     [PSCustomObject]@{ id = 'u2'; displayName = 'Guest One'; userPrincipalName = 'guest_example.com#EXT#@lab.example.com'; accountEnabled = $true; userType = 'Guest'; externalUserState = 'PendingAcceptance' }
                 )
-                Groups            = @([PSCustomObject]@{ id = 'g1'; displayName = 'ZZ-TEST-Engineering'; groupTypes = @(); assignedLicenses = @() })
-                Devices           = @([PSCustomObject]@{ id = 'd1'; displayName = 'ZZ-TEST-SEA-ENG-001'; operatingSystem = 'Windows' })
-                Applications      = @([PSCustomObject]@{ id = 'a1'; appId = 'app-1'; displayName = 'ZZ-TEST-Portal'; tags = @() })
+                Groups = @([PSCustomObject]@{ id = 'g1'; displayName = 'ZZ-TEST-Engineering'; groupTypes = @(); assignedLicenses = @() })
+                Devices = @([PSCustomObject]@{ id = 'd1'; displayName = 'ZZ-TEST-SEA-ENG-001'; operatingSystem = 'Windows' })
+                Applications = @([PSCustomObject]@{ id = 'a1'; appId = 'app-1'; displayName = 'ZZ-TEST-Portal'; tags = @() })
                 ServicePrincipals = @([PSCustomObject]@{ id = 'sp1'; appId = 'app-1'; displayName = 'ZZ-TEST-Portal' })
-                DirectoryRoles    = @()
+                DirectoryRoles = @()
             }
             Mock Get-EntraSeededObject {
                 if ($Type -eq 'RoleEligibilities') { throw 'AadPremiumLicenseRequired' }
@@ -46,9 +46,13 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
             }
             Mock Invoke-EntraBatch {
                 foreach ($item in @($Request)) {
-                    $body = if ($item.Url -like '*/manager*') { [PSCustomObject]@{ displayName = 'Ada Whitfield' } }
-                    elseif ($item.Url -like '*licenseAssignmentStates*') { [PSCustomObject]@{ licenseAssignmentStates = @() } }
-                    else { 3 }
+                    $body = if ($item.Url -like '*/manager*') {
+                        [PSCustomObject]@{ displayName = 'Ada Whitfield' }
+                    } elseif ($item.Url -like '*licenseAssignmentStates*') {
+                        [PSCustomObject]@{ licenseAssignmentStates = @() }
+                    } else {
+                        3
+                    }
                     [PSCustomObject]@{ Reference = $item.Reference; Success = $true; Status = 200; Body = $body }
                 }
             }

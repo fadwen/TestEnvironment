@@ -147,12 +147,12 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
             $path = Join-Path $script:Scratch 'legacy.json'
             $legacy = [ordered]@{
                 schemaVersion = 1
-                orgUrl        = 'https://trial-1.okta.com'
-                clientId      = '0oaLEGACY'
-                appId         = '0oaLEGACY'
-                label         = 'Lab'
-                scopes        = @('okta.users.manage')
-                privateJwk    = $script:Jwk
+                orgUrl = 'https://trial-1.okta.com'
+                clientId = '0oaLEGACY'
+                appId = '0oaLEGACY'
+                label = 'Lab'
+                scopes = @('okta.users.manage')
+                privateJwk = $script:Jwk
             }
             Set-Content -Path $path -Value ($legacy | ConvertTo-Json -Depth 10)
 
@@ -169,12 +169,12 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'mismatch.json'
             Set-Content -Path $path -Value (@{
-                schemaVersion = 2
-                orgUrl        = 'https://trial-1.okta.com'
-                clientId      = '0oaX'
-                appId         = '0oaX'
-                protection    = 'DPAPI'
-            } | ConvertTo-Json)
+                    schemaVersion = 2
+                    orgUrl = 'https://trial-1.okta.com'
+                    clientId = '0oaX'
+                    appId = '0oaX'
+                    protection = 'DPAPI'
+                } | ConvertTo-Json)
 
             { Import-OktaAppCredential -Path $path } | Should-Throw -ExceptionMessage '*no protected key*'
         }
@@ -184,12 +184,12 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'novault.json'
             Set-Content -Path $path -Value (@{
-                schemaVersion = 2
-                orgUrl        = 'https://trial-1.okta.com'
-                clientId      = '0oaX'
-                appId         = '0oaX'
-                protection    = 'SecretStore'
-            } | ConvertTo-Json)
+                    schemaVersion = 2
+                    orgUrl = 'https://trial-1.okta.com'
+                    clientId = '0oaX'
+                    appId = '0oaX'
+                    protection = 'SecretStore'
+                } | ConvertTo-Json)
 
             { Import-OktaAppCredential -Path $path } |
                 Should-Throw -ExceptionMessage '*does not name the vault*'

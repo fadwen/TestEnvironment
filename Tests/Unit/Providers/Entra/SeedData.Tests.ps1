@@ -88,10 +88,10 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         # without failing anything else, which is how the coverage was missing before.
         $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraUsers.csv') -Encoding UTF8)
         $blocks = [ordered]@{
-            Han        = '\p{IsCJKUnifiedIdeographs}'
-            Cyrillic   = '\p{IsCyrillic}'
-            Greek      = '\p{IsGreekandCoptic}'
-            Arabic     = '\p{IsArabic}'
+            Han = '\p{IsCJKUnifiedIdeographs}'
+            Cyrillic = '\p{IsCyrillic}'
+            Greek = '\p{IsGreekandCoptic}'
+            Arabic = '\p{IsArabic}'
             Devanagari = '\p{IsDevanagari}'
         }
 
@@ -123,7 +123,7 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'EntraUsers.csv') -Encoding UTF8)
         $astral = @($users | Where-Object {
                 @($_.DisplayName.ToCharArray() | Where-Object { [char]::IsHighSurrogate($_) }).Count -gt 0
-        })
+            })
         $astral.Count | Should-BeGreaterThan 0
 
         foreach ($row in $astral) {
@@ -592,8 +592,7 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         foreach ($eligibility in $eligibilities) {
             if ($eligibility.PrincipalKind -eq 'Group') {
                 @($groupRows.Key) | Should-ContainCollection @($eligibility.PrincipalKey)
-            }
-            else {
+            } else {
                 $userKeys | Should-ContainCollection @($eligibility.PrincipalKey)
             }
         }

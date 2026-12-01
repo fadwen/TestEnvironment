@@ -37,9 +37,9 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 $all = @{ 'Content-Type' = 'application/json' }
                 foreach ($key in $Headers.Keys) { $all[$key] = $Headers[$key] }
                 [PSCustomObject]@{
-                    StatusCode       = 200
-                    Content          = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
-                    Headers          = $all
+                    StatusCode = 200
+                    Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
+                    Headers = $all
                     RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
                 }
             }
@@ -48,9 +48,9 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 param([int]$Status, [string]$Json, [hashtable]$Headers = @{})
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($Json)
                 [PSCustomObject]@{
-                    StatusCode       = $Status
-                    Content          = $Json
-                    Headers          = $Headers
+                    StatusCode = $Status
+                    Content = $Json
+                    Headers = $Headers
                     RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
                 }
             }
@@ -137,8 +137,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                     @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection).id | Should-BeCollection @(1, 2, 3)
                     Should-Invoke Invoke-WebRequest -Times 2 -Exactly
                     Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -like '*limit=2&page=1' }
-                }
-                finally { $script:OneLoginPageSize = 100 }
+                } finally { $script:OneLoginPageSize = 100 }
             }
         }
 
@@ -149,8 +148,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                     Mock Invoke-WebRequest { & $script:Respond '[{"id":1},{"id":2}]' @{ 'Total-Pages' = '1' } }
                     @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:Connection) | Should-BeCollection -Count 2
                     Should-Invoke Invoke-WebRequest -Times 1 -Exactly
-                }
-                finally { $script:OneLoginPageSize = 100 }
+                } finally { $script:OneLoginPageSize = 100 }
             }
         }
 

@@ -29,35 +29,35 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
             Mock Write-Host { }
 
             $script:Fixture = @{
-                Users                  = @(
+                Users = @(
                     [PSCustomObject]@{ pk = 1; username = 'zmueller'; name = ('Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'); type = 'internal'; is_active = $true; groups = @('g-eng'); attributes = [PSCustomObject]@{ labDepartment = 'Engineering'; labClearanceLevel = 'Secret'; labIsContractor = $false; labRiskScore = 28 } }
                     [PSCustomObject]@{ pk = 2; username = 'hkobayashi'; name = 'Hana Kobayashi'; type = 'external'; is_active = $true; groups = @('g-con'); attributes = [PSCustomObject]@{ labIsContractor = $true } }
                 )
-                Groups                 = @(
+                Groups = @(
                     [PSCustomObject]@{ pk = 'g-eng'; name = 'ZZ-TEST-Department Engineering'; parents = @('g-all'); roles = @('role-1'); attributes = [PSCustomObject]@{ labCategory = 'Department' } }
                     [PSCustomObject]@{ pk = 'g-all'; name = 'ZZ-TEST-All Staff'; parents = @(); roles = @(); attributes = [PSCustomObject]@{ labCategory = 'Organisation' } }
                     [PSCustomObject]@{ pk = 'g-con'; name = 'ZZ-TEST-Contractors'; parents = @(); roles = @(); attributes = [PSCustomObject]@{} }
                 )
-                Roles                  = @([PSCustomObject]@{ pk = 'role-1'; name = 'ZZ-TEST-Application Auditor' })
-                Applications           = @([PSCustomObject]@{ pk = 'app-1'; pbm_uuid = 'pbm-wiki'; name = 'ZZ-TEST-Engineering Wiki'; slug = 'zz-test-wiki'; provider = 7; provider_obj = [PSCustomObject]@{ name = 'ZZ-TEST-Wiki Provider'; verbose_name = 'OAuth2/OpenID Provider' }; meta_launch_url = 'https://wiki.lab.example.com'; meta_hide = $false })
-                Outposts               = @(
+                Roles = @([PSCustomObject]@{ pk = 'role-1'; name = 'ZZ-TEST-Application Auditor' })
+                Applications = @([PSCustomObject]@{ pk = 'app-1'; pbm_uuid = 'pbm-wiki'; name = 'ZZ-TEST-Engineering Wiki'; slug = 'zz-test-wiki'; provider = 7; provider_obj = [PSCustomObject]@{ name = 'ZZ-TEST-Wiki Provider'; verbose_name = 'OAuth2/OpenID Provider' }; meta_launch_url = 'https://wiki.lab.example.com'; meta_hide = $false })
+                Outposts = @(
                     [PSCustomObject]@{ pk = 'o-1'; name = 'ZZ-TEST-Edge Proxy'; type = 'proxy'; providers = @(7); service_connection = $null }
                     [PSCustomObject]@{ pk = 'o-2'; name = 'ZZ-TEST-Deployed One'; type = 'ldap'; providers = @(); service_connection = 'sc-1' }
                 )
-                Certificates           = @([PSCustomObject]@{ pk = 'kp-1'; name = 'ZZ-TEST-SAML Signing'; cert_subject = 'CN=ZZ-TEST-SAML Signing'; cert_expiry = '2027-09-10T18:00:00Z' })
-                Flows                  = @([PSCustomObject]@{ pk = 'f-1'; name = 'ZZ-TEST-Sign in'; slug = 'zz-test-partner-authentication'; designation = 'authentication'; stages = @('s-1', 's-2') })
-                Stages                 = @([PSCustomObject]@{ pk = 's-1'; name = 'ZZ-TEST-Identify' }, [PSCustomObject]@{ pk = 's-2'; name = 'ZZ-TEST-Log In' })
-                ScopeMappings          = @([PSCustomObject]@{ pk = 'm-1'; name = 'ZZ-TEST-Lab Profile'; scope_name = 'lab_profile'; description = 'Your lab profile' })
-                Entitlements           = @([PSCustomObject]@{ pbm_uuid = 'pbm-editor'; name = 'ZZ-TEST-Editor'; app_slug = 'zz-test-wiki' })
-                Policies               = @([PSCustomObject]@{ pk = 'pol-deny'; name = 'ZZ-TEST-Deny Contractors'; verbose_name = 'Expression Policy' }, [PSCustomObject]@{ pk = 'pol-login'; name = 'ZZ-TEST-Login Failures'; verbose_name = 'Event Matcher Policy' })
-                NotificationRules      = @([PSCustomObject]@{ pk = 'rule-alert'; name = 'ZZ-TEST-Alert Relay'; severity = 'alert'; transports = @('t-1') })
+                Certificates = @([PSCustomObject]@{ pk = 'kp-1'; name = 'ZZ-TEST-SAML Signing'; cert_subject = 'CN=ZZ-TEST-SAML Signing'; cert_expiry = '2027-09-10T18:00:00Z' })
+                Flows = @([PSCustomObject]@{ pk = 'f-1'; name = 'ZZ-TEST-Sign in'; slug = 'zz-test-partner-authentication'; designation = 'authentication'; stages = @('s-1', 's-2') })
+                Stages = @([PSCustomObject]@{ pk = 's-1'; name = 'ZZ-TEST-Identify' }, [PSCustomObject]@{ pk = 's-2'; name = 'ZZ-TEST-Log In' })
+                ScopeMappings = @([PSCustomObject]@{ pk = 'm-1'; name = 'ZZ-TEST-Lab Profile'; scope_name = 'lab_profile'; description = 'Your lab profile' })
+                Entitlements = @([PSCustomObject]@{ pbm_uuid = 'pbm-editor'; name = 'ZZ-TEST-Editor'; app_slug = 'zz-test-wiki' })
+                Policies = @([PSCustomObject]@{ pk = 'pol-deny'; name = 'ZZ-TEST-Deny Contractors'; verbose_name = 'Expression Policy' }, [PSCustomObject]@{ pk = 'pol-login'; name = 'ZZ-TEST-Login Failures'; verbose_name = 'Event Matcher Policy' })
+                NotificationRules = @([PSCustomObject]@{ pk = 'rule-alert'; name = 'ZZ-TEST-Alert Relay'; severity = 'alert'; transports = @('t-1') })
                 NotificationTransports = @([PSCustomObject]@{ pk = 't-1'; name = 'ZZ-TEST-Alert Webhook' })
-                Tokens                 = @(
+                Tokens = @(
                     [PSCustomObject]@{ identifier = 'zz-test-tomas-stale'; user_obj = [PSCustomObject]@{ username = 'talvarez' }; intent = 'app_password'; expiring = $true; expires = [DateTime]::UtcNow.AddDays(-1) }
                     [PSCustomObject]@{ identifier = 'zz-test-ada-cli'; user_obj = [PSCustomObject]@{ username = 'awhitfield' }; intent = 'app_password'; expiring = $true; expires = [DateTime]::UtcNow.AddMinutes(20).ToString('o') }
                     [PSCustomObject]@{ identifier = 'zz-test-reporting-service'; user_obj = [PSCustomObject]@{ username = 'svc-reporting' }; intent = 'api'; expiring = $false; expires = [DateTime]::UtcNow.AddDays(-30) }
                 )
-                Invitations            = @([PSCustomObject]@{ pk = 'i-1'; name = 'zz-test-new-hire-pending'; expires = [DateTime]::UtcNow.AddDays(14); single_use = $true })
+                Invitations = @([PSCustomObject]@{ pk = 'i-1'; name = 'zz-test-new-hire-pending'; expires = [DateTime]::UtcNow.AddDays(14); single_use = $true })
             }
             Mock Get-AuthentikSeededObject { $script:Fixture[$Type] }
 

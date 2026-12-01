@@ -31,10 +31,10 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         InModuleScope TestEnvironment {
             Mock Get-PingOneConnection {
                 @{
-                    EnvironmentId   = '00000000-0000-4000-8000-000000000001'
+                    EnvironmentId = '00000000-0000-4000-8000-000000000001'
                     EnvironmentName = 'Test'
-                    Prefix          = 'ZZ-TEST-'
-                    EmailDomain     = 'pingonelab.example.com'
+                    Prefix = 'ZZ-TEST-'
+                    EmailDomain = 'pingonelab.example.com'
                 }
             }
             Mock Write-TestMessage { }

@@ -53,13 +53,13 @@ BeforeAll {
 
         $scopes = if ($WholeFile) { @($ast) } else {
             @($ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.CommandAst] -and
-                    $node.GetCommandName() -eq 'Start-Job'
-                }, $true) | ForEach-Object {
-                @($_.CommandElements |
-                        Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })[0]
-            })
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -eq 'Start-Job'
+                    }, $true) | ForEach-Object {
+                    @($_.CommandElements |
+                            Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })[0]
+                    })
         }
 
         foreach ($body in $scopes) {

@@ -55,8 +55,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
             if ($script:OnWindows) {
                 $written.Protection | Should-Be 'DPAPI'
                 $text | Should-NotMatchString 'SECRET-PASSWORD'
-            }
-            else {
+            } else {
                 $written.Protection | Should-Be 'None'
             }
             $text | Should-MatchString '"provider": *"FreeIPA"'

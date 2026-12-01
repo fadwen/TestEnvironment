@@ -62,8 +62,8 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
                 Mock New-ADOrganizationalUnit { }
 
                 $ouArgs = @{
-                    Name        = 'EdgeCases'
-                    Path        = 'OU=Test,DC=contoso,DC=com'
+                    Name = 'EdgeCases'
+                    Path = 'OU=Test,DC=contoso,DC=com'
                     Description = 'd'
                     Unprotected = $true
                 }
@@ -128,8 +128,8 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
                 Mock New-ADOrganizationalUnit { throw 'Access is denied' }
 
                 $newADTestOUArgs1 = @{
-                    Name        = 'Widgets'
-                    Path        = 'OU=Test,DC=contoso,DC=com'
+                    Name = 'Widgets'
+                    Path = 'OU=Test,DC=contoso,DC=com'
                     Description = 'd'
                     ErrorAction = 'SilentlyContinue'
                 }

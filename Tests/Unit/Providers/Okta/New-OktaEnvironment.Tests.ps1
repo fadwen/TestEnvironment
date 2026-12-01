@@ -29,14 +29,14 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl              = 'https://trial-123456.okta.com'
+                    OrgUrl = 'https://trial-123456.okta.com'
                     AuthorizationHeader = 'SSWS test'
-                    AuthType            = 'ApiToken'
-                    Prefix              = 'OKTALAB'
-                    EmailDomain         = 'oktalab.example.com'
-                    ActiveUserLimit     = 10
-                    SeedMarker          = '[OKTALAB-seed]'
-                    SeedTag          = 'OKTALAB-seed'
+                    AuthType = 'ApiToken'
+                    Prefix = 'OKTALAB'
+                    EmailDomain = 'oktalab.example.com'
+                    ActiveUserLimit = 10
+                    SeedMarker = '[OKTALAB-seed]'
+                    SeedTag = 'OKTALAB-seed'
                 }
             }
             Mock Write-TestMessage { }
@@ -137,7 +137,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
                 $script:StepOrder.Add('UserTypes')
                 [PSCustomObject]@{
                     CreatedTypes = 0; ExistingTypes = 0; Types = @()
-                    Errors       = @("Failed to create user type 'oktalabContractor': HTTP 400")
+                    Errors = @("Failed to create user type 'oktalabContractor': HTTP 400")
                 }
             }
 
@@ -155,7 +155,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
                 $script:StepOrder.Add('UserTypes')
                 [PSCustomObject]@{
                     CreatedTypes = 0; ExistingTypes = 0; Types = @()
-                    Errors       = @('the specific thing that went wrong')
+                    Errors = @('the specific thing that went wrong')
                 }
             }
 
@@ -364,7 +364,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             $null = New-OktaEnvironment -ShowProgress -Confirm:$false -Verbose 4>&1 -OutVariable stream
 
             $verbose = @($stream | Where-Object {
-                $_ -is [System.Management.Automation.VerboseRecord] })
+                    $_ -is [System.Management.Automation.VerboseRecord] })
             $text = @($verbose.Message) -join "`n"
 
             $text | Should-MatchString '17 created, 30 memberships'
@@ -378,7 +378,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             $null = New-OktaEnvironment -Confirm:$false -Verbose 4>&1 -OutVariable stream
 
             $verbose = @($stream | Where-Object {
-                $_ -is [System.Management.Automation.VerboseRecord] })
+                    $_ -is [System.Management.Automation.VerboseRecord] })
 
             (@($verbose.Message) -join "`n") | Should-NotMatchString '17 created, 30 memberships'
         }

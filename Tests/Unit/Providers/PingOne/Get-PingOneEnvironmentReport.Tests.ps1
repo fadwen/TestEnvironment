@@ -27,14 +27,14 @@ Describe 'Get-PingOneEnvironmentReport' -Tag 'Unit', 'Public' {
             Mock Write-Host { }
             Mock Get-PingOneConnection { @{ EnvironmentId = 'env-1'; EnvironmentName = 'Ping-Test'; Prefix = 'ZZ-TEST-' } }
             $script:Fixture = @{
-                Attributes   = @([PSCustomObject]@{ id = 'at1'; name = 'zzTestSeedTag'; type = 'STRING'; required = $false; unique = $false })
-                Populations  = @([PSCustomObject]@{ id = 'p1'; name = 'ZZ-TEST-Employees'; description = 'x' }, [PSCustomObject]@{ id = 'p2'; name = 'ZZ-TEST-Empty'; description = 'y' })
-                Users        = @(
+                Attributes = @([PSCustomObject]@{ id = 'at1'; name = 'zzTestSeedTag'; type = 'STRING'; required = $false; unique = $false })
+                Populations = @([PSCustomObject]@{ id = 'p1'; name = 'ZZ-TEST-Employees'; description = 'x' }, [PSCustomObject]@{ id = 'p2'; name = 'ZZ-TEST-Empty'; description = 'y' })
+                Users = @(
                     [PSCustomObject]@{ id = 'u1'; username = 'zz-test-jnino'; name = [PSCustomObject]@{ given = ('Jos' + [string][char]0xE9); family = ('Ni' + [string][char]0xF1 + 'o') }; population = [PSCustomObject]@{ id = 'p1' }; enabled = $true; mfaEnabled = $true }
                     [PSCustomObject]@{ id = 'u2'; username = 'zz-test-mbell'; name = [PSCustomObject]@{ given = 'Marcus'; family = 'Bell' }; population = [PSCustomObject]@{ id = 'p1' }; enabled = $false; mfaEnabled = $false }
                 )
-                Groups       = @([PSCustomObject]@{ id = 'g1'; name = 'ZZ-TEST-Engineering'; directMemberCounts = [PSCustomObject]@{ users = 2; groups = 0 } })
-                Resources    = @([PSCustomObject]@{ id = 'r1'; name = 'ZZ-TEST-Payroll API'; audience = 'payroll'; type = 'CUSTOM' })
+                Groups = @([PSCustomObject]@{ id = 'g1'; name = 'ZZ-TEST-Engineering'; directMemberCounts = [PSCustomObject]@{ users = 2; groups = 0 } })
+                Resources = @([PSCustomObject]@{ id = 'r1'; name = 'ZZ-TEST-Payroll API'; audience = 'payroll'; type = 'CUSTOM' })
                 Applications = @([PSCustomObject]@{ id = 'a1'; name = 'ZZ-TEST-Portal'; protocol = 'OPENID_CONNECT'; type = 'WEB_APP'; enabled = $true })
             }
             Mock Get-PingOneSeededObject { @($script:Fixture[$Type]) }

@@ -34,8 +34,7 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
                     $name = [string]$call.params[0][0]
                     if ($script:Refuse.ContainsKey($name)) {
                         [PSCustomObject]@{ error = $script:Refuse[$name].message; error_name = $script:Refuse[$name].name; error_code = 4002; result = $null }
-                    }
-                    else {
+                    } else {
                         [PSCustomObject]@{ error = $null; result = [PSCustomObject]@{ uid = @($name) }; value = $name; summary = "Added $name" }
                     }
                 }

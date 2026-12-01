@@ -34,8 +34,8 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl   = 'https://trial-1.okta.com'
-                    Prefix   = 'OKTALAB'
+                    OrgUrl = 'https://trial-1.okta.com'
+                    Prefix = 'OKTALAB'
                     AuthType = 'ApiToken'
                 }
             }
@@ -43,7 +43,7 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
             Mock Get-OktaCredentialPath { 'TestDrive:/okta-app.json' }
             Mock New-OktaRsaKeyPair {
                 @{
-                    PublicJwk  = @{ kty = 'RSA'; kid = 'kid-1'; n = 'nnn'; e = 'AQAB' }
+                    PublicJwk = @{ kty = 'RSA'; kid = 'kid-1'; n = 'nnn'; e = 'AQAB' }
                     PrivateJwk = @{ kty = 'RSA'; kid = 'kid-1'; d = 'ddd' }
                 }
             }
@@ -161,7 +161,8 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
                         return @([PSCustomObject]@{
-                            id = 'existing1'; label = 'OKTALAB Test Environment Automation' })
+                                id = 'existing1'; label = 'OKTALAB Test Environment Automation'
+                            })
                     }
                     return $null
                 }
@@ -182,7 +183,8 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
                         return @([PSCustomObject]@{
-                            id = 'existing1'; label = 'OKTALAB Test Environment Automation' })
+                                id = 'existing1'; label = 'OKTALAB Test Environment Automation'
+                            })
                     }
                     if ($Path -eq '/oauth2/v1/clients') {
                         return [PSCustomObject]@{ client_id = 'cid1' }
