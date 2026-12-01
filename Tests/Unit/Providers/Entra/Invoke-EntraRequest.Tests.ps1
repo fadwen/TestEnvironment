@@ -502,8 +502,11 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
 
                 $caught = $null
-                try { Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection }
-                catch { $caught = $_.Exception }
+                try {
+                    Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection
+                } catch {
+                    $caught = $_.Exception
+                }
 
                 $caught | Should-NotBeNull
                 $caught.InnerException | Should-NotBeNull

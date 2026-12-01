@@ -70,8 +70,11 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                 $index = 0
                 @(foreach ($item in $Request) {
                         $index++
-                        if ($item.Url -eq '/groups') { $script:CreateBodies.Add($item.Body) }
-                        elseif ($item.Url -like '*/members/$ref') { $script:MemberRefs.Add($item) }
+                        if ($item.Url -eq '/groups') {
+                            $script:CreateBodies.Add($item.Body)
+                        } elseif ($item.Url -like '*/members/$ref') {
+                            $script:MemberRefs.Add($item)
+                        }
 
                         [PSCustomObject]@{
                             PSTypeName = 'EntraBatchResult'

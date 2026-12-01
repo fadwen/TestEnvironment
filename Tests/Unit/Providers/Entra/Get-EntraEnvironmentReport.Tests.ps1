@@ -46,9 +46,13 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
             }
             Mock Invoke-EntraBatch {
                 foreach ($item in @($Request)) {
-                    $body = if ($item.Url -like '*/manager*') { [PSCustomObject]@{ displayName = 'Ada Whitfield' } }
-                    elseif ($item.Url -like '*licenseAssignmentStates*') { [PSCustomObject]@{ licenseAssignmentStates = @() } }
-                    else { 3 }
+                    $body = if ($item.Url -like '*/manager*') {
+                        [PSCustomObject]@{ displayName = 'Ada Whitfield' }
+                    } elseif ($item.Url -like '*licenseAssignmentStates*') {
+                        [PSCustomObject]@{ licenseAssignmentStates = @() }
+                    } else {
+                        3
+                    }
                     [PSCustomObject]@{ Reference = $item.Reference; Success = $true; Status = 200; Body = $body }
                 }
             }

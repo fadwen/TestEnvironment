@@ -121,8 +121,11 @@ Describe 'New-OktaProfileAttribute across user types' -Tag 'Unit', 'Public' {
                 }
             }
             Mock Get-OktaSchemaPath {
-                if ($UserTypeKey) { "/api/v1/meta/schemas/user/osc-$UserTypeKey" }
-                else { '/api/v1/meta/schemas/user/default' }
+                if ($UserTypeKey) {
+                    "/api/v1/meta/schemas/user/osc-$UserTypeKey"
+                } else {
+                    '/api/v1/meta/schemas/user/default'
+                }
             }
             Mock Invoke-OktaPendingCleanupRequest { $null }
         }

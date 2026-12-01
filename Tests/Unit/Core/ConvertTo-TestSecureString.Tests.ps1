@@ -29,8 +29,11 @@ BeforeAll {
         param([System.Security.SecureString]$Secure)
 
         $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
-        try { return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-        finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+        try {
+            return [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        } finally {
+            [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+        }
     }
 }
 

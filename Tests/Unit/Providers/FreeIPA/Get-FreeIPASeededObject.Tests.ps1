@@ -61,16 +61,23 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
                         @((& $z 'zz-test-lab.ipa.example.com.' 'hostmaster.zz-test-lab.ipa.example.com.'), (& $z '213.10.in-addr.arpa.' 'hostmaster.zz-test-lab.ipa.example.com.'), (& $z 'zz-test-other.ipa.example.com.' 'hostmaster.zz-test-lab.ipa.example.com.'))
                     }
                     'dnsrecord_find' {
-                        if ($Arguments[0] -like '213.*') { @([PSCustomObject]@{ idnsname = @([PSCustomObject]@{ __dns_name__ = '11.0' }); ptrrecord = @('zz-test-web01.zz-test-lab.ipa.example.com.') }) }
-                        else { @([PSCustomObject]@{ idnsname = @([PSCustomObject]@{ __dns_name__ = '@' }); nsrecord = @('ipa.example.com.') }, [PSCustomObject]@{ idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' }); arecord = @('10.213.0.11') }) }
+                        if ($Arguments[0] -like '213.*') {
+                            @([PSCustomObject]@{ idnsname = @([PSCustomObject]@{ __dns_name__ = '11.0' }); ptrrecord = @('zz-test-web01.zz-test-lab.ipa.example.com.') })
+                        } else {
+                            @([PSCustomObject]@{ idnsname = @([PSCustomObject]@{ __dns_name__ = '@' }); nsrecord = @('ipa.example.com.') }, [PSCustomObject]@{ idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' }); arecord = @('10.213.0.11') })
+                        }
                     }
                     'radiusproxy_find' { @([PSCustomObject]@{ cn = @('zz-test-legacy-radius'); description = @('x [ZZ-TEST-seed]') }, [PSCustomObject]@{ cn = @('zz-test-nomarker'); description = @('x') }) }
                     'idp_find' { @([PSCustomObject]@{ cn = @('zz-test-github') }, [PSCustomObject]@{ cn = @('corp-okta') }) }
                     'caacl_find' { @([PSCustomObject]@{ cn = @('zz-test-user-certs'); description = @('x [ZZ-TEST-seed]') }, [PSCustomObject]@{ cn = @('hosts_services_caIPAserviceCert'); description = @('') }, [PSCustomObject]@{ cn = @('zz-test-nomarker'); description = @('x') }) }
                     'cert_find' {
-                        if ($Options.ContainsKey('user')) { @([PSCustomObject]@{ serial_number = '11'; status = 'VALID'; owner_user = @('awhitfield') }, [PSCustomObject]@{ serial_number = '12'; status = 'REVOKED'; owner_user = @('awhitfield') }) }
-                        elseif ($Options.ContainsKey('host')) { @([PSCustomObject]@{ serial_number = '13'; status = 'VALID'; owner_host = @('zz-test-web01.zz-test-lab.ipa.example.com') }) }
-                        else { @() }
+                        if ($Options.ContainsKey('user')) {
+                            @([PSCustomObject]@{ serial_number = '11'; status = 'VALID'; owner_user = @('awhitfield') }, [PSCustomObject]@{ serial_number = '12'; status = 'REVOKED'; owner_user = @('awhitfield') })
+                        } elseif ($Options.ContainsKey('host')) {
+                            @([PSCustomObject]@{ serial_number = '13'; status = 'VALID'; owner_host = @('zz-test-web01.zz-test-lab.ipa.example.com') })
+                        } else {
+                            @()
+                        }
                     }
                     default { @() }
                 }

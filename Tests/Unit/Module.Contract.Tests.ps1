@@ -540,8 +540,11 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending = @(
             foreach ($file in $script:OtherFile) {
                 $text = Get-Content -LiteralPath $file -Raw
-                if ($text -match '\.EXTERNALHELP') { "$(Split-Path -Path $file -Leaf) carries .EXTERNALHELP" }
-                elseif ($text -notmatch '\.DESCRIPTION') { "$(Split-Path -Path $file -Leaf) has no .DESCRIPTION" }
+                if ($text -match '\.EXTERNALHELP') {
+                    "$(Split-Path -Path $file -Leaf) carries .EXTERNALHELP"
+                } elseif ($text -notmatch '\.DESCRIPTION') {
+                    "$(Split-Path -Path $file -Leaf) has no .DESCRIPTION"
+                }
             }
         )
         $offending | Should-BeCollection @()

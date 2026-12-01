@@ -55,8 +55,11 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' -Skip:(-not $script:HasSecr
             $script:Opens = 'OktaTestEnvironmentPassword'
             Mock Unlock-SecretStore {
                 $pointer = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($Password)
-                try { $plain = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
-                finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
+                try {
+                    $plain = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+                } finally {
+                    [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+                }
                 $script:Attempts.Add($plain)
                 if ($plain -ne $script:Opens) { throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.' }
             }
