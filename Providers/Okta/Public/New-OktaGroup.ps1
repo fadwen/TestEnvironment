@@ -42,8 +42,7 @@
     # in the CSV and ids in the API, and at eight users the whole mapping costs one call.
     $userIdByLogin = @{}
     if (-not $SkipMemberAssignment) {
-        $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix `
-                -EmailDomain $connection.EmailDomain)
+        $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
         foreach ($user in $seeded) {
             $userIdByLogin[$user.profile.login] = $user.id
         }

@@ -226,8 +226,7 @@
                         -Path $kerbOU -Description 'USE_DES_KEY_ONLY set in userAccountControl'
 
                     $current = (Get-ADUser -Identity $desOnlySam -Properties userAccountControl).userAccountControl
-                    Set-ADUser -Identity $desOnlySam `
-                        -Replace @{ userAccountControl = ($current -bor 0x200000) }
+                    Set-ADUser -Identity $desOnlySam -Replace @{ userAccountControl = ($current -bor 0x200000) }
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'LegacyEncryption'

@@ -416,8 +416,7 @@
     if ('LinkedObjects' -notin $Keep) {
         Write-TestMessage -Message 'Removing linked object definitions' -Type Info
         try {
-            $linkRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') `
-                    -Encoding UTF8)
+            $linkRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') -Encoding UTF8)
             $defined = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
 
             foreach ($linkRow in $linkRows) {
@@ -475,8 +474,7 @@
                 $deleted = $false
                 foreach ($attempt in 1..2) {
                     try {
-                        $null = Invoke-OktaRequest -Method DELETE `
-                            -Path "/api/v1/meta/types/user/$($match[0].id)"
+                        $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/meta/types/user/$($match[0].id)"
                         $deleted = $true
                         break
                     } catch {

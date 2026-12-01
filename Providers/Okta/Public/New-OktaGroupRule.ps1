@@ -112,8 +112,7 @@
             }
 
             if ($activate) {
-                $null = Invoke-OktaRequest -Method POST `
-                    -Path "/api/v1/groups/rules/$($rule.id)/lifecycle/activate"
+                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/groups/rules/$($rule.id)/lifecycle/activate"
                 $result.ActivatedRules++
             }
 

@@ -84,8 +84,7 @@
     $rules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' -Query @{ limit = 200 } -Paginate |
             Where-Object { $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase) })
 
-    $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix `
-            -EmailDomain $connection.EmailDomain -IncludeServiceApp)
+    $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain -IncludeServiceApp)
 
     # Every user type, not just the default. Reading only the default schema is the exact
     # mistake the second user type exists to expose, so the report must not make it.
@@ -134,13 +133,11 @@
                         [StringComparison]::OrdinalIgnoreCase) }
         })
 
-    $origins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' `
-            -Query @{ limit = 200 } -Paginate |
+    $origins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' -Query @{ limit = 200 } -Paginate |
             Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
                     [StringComparison]::OrdinalIgnoreCase) })
 
-    $hooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' `
-            -Query @{ limit = 200 } -Paginate |
+    $hooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' -Query @{ limit = 200 } -Paginate |
             Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
                     [StringComparison]::OrdinalIgnoreCase) })
 

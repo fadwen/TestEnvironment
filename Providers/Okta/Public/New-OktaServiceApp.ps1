@@ -234,8 +234,7 @@
         foreach ($app in $existing) {
             if ($PSCmdlet.ShouldProcess($app.label, "Delete the existing app $($app.id)")) {
                 try {
-                    $null = Invoke-OktaRequest -Method POST `
-                        -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
+                    $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
                 } catch {
                     Write-Verbose "App $($app.id) was already inactive."
                 }

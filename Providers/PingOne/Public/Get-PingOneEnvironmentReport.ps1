@@ -143,8 +143,7 @@ function Get-PingOneEnvironmentReport {
             UsersByPopulation = [PSCustomObject]$usersByPopulation
             UsersDisabled = @($users | Where-Object { -not $_.enabled }).Count
             UsersWithMfa = @($users | Where-Object { $_.mfaEnabled }).Count
-        }) `
-        -Section ([ordered]@{
+        }) -Section ([ordered]@{
             Attributes = @($attributeRows)
             Populations = @($populationRows)
             Users = @($userRows)

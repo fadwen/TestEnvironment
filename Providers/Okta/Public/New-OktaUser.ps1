@@ -136,8 +136,7 @@
         try {
             $existing = $null
             try {
-                $existing = Invoke-OktaRequest -Method GET `
-                    -Path "/api/v1/users/$([uri]::EscapeDataString($login))"
+                $existing = Invoke-OktaRequest -Method GET -Path "/api/v1/users/$([uri]::EscapeDataString($login))"
             } catch {
                 Write-Verbose "No existing user for $login; it will be created."
             }
@@ -172,8 +171,7 @@
             }
 
             if ($lifecycle -eq 'Suspended' -and $user.status -ne 'SUSPENDED') {
-                $null = Invoke-OktaRequest -Method POST `
-                    -Path "/api/v1/users/$($user.id)/lifecycle/suspend"
+                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/users/$($user.id)/lifecycle/suspend"
                 $user.status = 'SUSPENDED'
             }
 

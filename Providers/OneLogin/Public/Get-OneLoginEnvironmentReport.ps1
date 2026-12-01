@@ -195,8 +195,7 @@ function Get-OneLoginEnvironmentReport {
             UsersWithManager = @($users | Where-Object { $_.manager_user_id }).Count
             UsersInNoGroup = @($users | Where-Object { -not $_.group_id }).Count
             UsersLocked = @($users | Where-Object { [int]$_.status -eq $script:OneLoginUserStatus['Locked'] }).Count
-        }) `
-        -Section ([ordered]@{
+        }) -Section ([ordered]@{
             Attributes = @($attributeRows)
             Users = @($userRows)
             Roles = @($roleRows)

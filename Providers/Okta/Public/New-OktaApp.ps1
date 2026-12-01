@@ -50,15 +50,13 @@
             $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
         }
 
-        $seededGroups = @(Get-OktaSeededGroup -Prefix $connection.Prefix `
-                -SeedMarker $connection.SeedMarker)
+        $seededGroups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
         foreach ($group in $seededGroups) {
             $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
             if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
         }
 
-        $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix `
-                -EmailDomain $connection.EmailDomain)
+        $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
         foreach ($user in $seeded) { $userIdByLogin[$user.profile.login] = $user.id }
     }
 

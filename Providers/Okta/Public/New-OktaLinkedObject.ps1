@@ -41,8 +41,7 @@
             $alreadyThere = @($existing | Where-Object { $_.primary.name -eq $row.PrimaryName })
 
             if ($alreadyThere.Count -eq 0) {
-                $null = Invoke-OktaRequest -Method POST `
-                    -Path '/api/v1/meta/schemas/user/linkedObjects' -Body @{
+                $null = Invoke-OktaRequest -Method POST -Path '/api/v1/meta/schemas/user/linkedObjects' -Body @{
                     primary = @{
                         name = $row.PrimaryName
                         title = $row.PrimaryTitle

@@ -49,8 +49,7 @@
     }
 
     $zoneIdByKey = @{}
-    $liveZones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' `
-            -Query @{ limit = 200 } -Paginate)
+    $liveZones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' -Query @{ limit = 200 } -Paginate)
     foreach ($zone in $liveZones) {
         if ($zone.name -and $zone.name.StartsWith("$($connection.Prefix)-",
                 [StringComparison]::OrdinalIgnoreCase)) {
@@ -125,8 +124,7 @@
             if ($row.RuleName) {
                 $ruleName = '{0}-{1}' -f $connection.Prefix, $row.RuleName
 
-                $existingRules = @(Invoke-OktaRequest -Method GET `
-                        -Path "/api/v1/policies/$($policy.id)/rules" |
+                $existingRules = @(Invoke-OktaRequest -Method GET -Path "/api/v1/policies/$($policy.id)/rules" |
                         Where-Object { $_.name -eq $ruleName })
 
                 if ($existingRules.Count -eq 0) {
@@ -150,8 +148,7 @@
                         $session.maxSessionLifetimeMinutes = [int]$row.MaxSessionLifetimeMinutes
                     }
 
-                    $null = Invoke-OktaRequest -Method POST `
-                        -Path "/api/v1/policies/$($policy.id)/rules" -Body @{
+                    $null = Invoke-OktaRequest -Method POST -Path "/api/v1/policies/$($policy.id)/rules" -Body @{
                         type = 'SIGN_ON'
                         name = $ruleName
                         conditions = @{ network = $network; authContext = @{ authType = 'ANY' } }

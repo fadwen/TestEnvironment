@@ -181,8 +181,7 @@
     # Cheapest call that proves both the host and the credential. limit=1 keeps it to a single
     # user's worth of response on a tenant that may only hold ten.
     try {
-        $null = Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Query @{ limit = 1 } `
-            -Connection $candidate
+        $null = Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Query @{ limit = 1 } -Connection $candidate
     } catch {
         throw ("Could not authenticate to $normalisedOrg as $authType`: $($_.Exception.Message)")
     }
