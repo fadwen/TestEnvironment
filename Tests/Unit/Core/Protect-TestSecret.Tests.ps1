@@ -81,8 +81,8 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
             $protected = Protect-TestSecret -PlainText $secret -WarningAction SilentlyContinue
 
             if ($protected.Method -eq 'DPAPI') {
-                $isHex = $protected.Value -match '^[0-9a-fA-F]+$' -and
-                ($protected.Value.Length % 2) -eq 0
+                $isHex = ($protected.Value -match '^[0-9a-fA-F]+$' -and
+                    ($protected.Value.Length % 2) -eq 0)
                 if ($isHex) {
                     $raw = [byte[]]::new($protected.Value.Length / 2)
                     for ($i = 0; $i -lt $raw.Length; $i++) {
@@ -97,9 +97,8 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
 
     It 'claims DPAPI only on Windows' {
         InModuleScope TestEnvironment {
-            $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or
-            ($PSVersionTable.PSObject.Properties['Platform'] -and
-            $PSVersionTable.Platform -eq 'Win32NT') -or ($env:OS -eq 'Windows_NT')
+            $isWin32 = $PSVersionTable['Platform'] -eq 'Win32NT'
+            $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $isWin32 -or ($env:OS -eq 'Windows_NT')
 
             $method = (Protect-TestSecret -PlainText 'x' -WarningAction SilentlyContinue).Method
 

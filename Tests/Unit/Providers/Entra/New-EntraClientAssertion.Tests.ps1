@@ -74,13 +74,12 @@ Describe 'New-EntraClientAssertion' -Tag 'Unit' {
         # The mistake that produces AADSTS700027. Base64url-encoding the hex string is the
         # obvious wrong thing to do and yields a valid-looking token Entra cannot match to a
         # registered key.
-        $expected = [Convert]::ToBase64String($script:Certificate.GetCertHash()).
-        TrimEnd('=').Replace('+', '-').Replace('/', '_')
+        $base64 = [Convert]::ToBase64String($script:Certificate.GetCertHash())
+        $expected = $base64.TrimEnd('=').Replace('+', '-').Replace('/', '_')
         $script:Header.x5t | Should-Be $expected
 
-        $hexEncoded = [Convert]::ToBase64String(
-            [System.Text.Encoding]::UTF8.GetBytes($script:Certificate.Thumbprint)).
-        TrimEnd('=').Replace('+', '-').Replace('/', '_')
+        $thumbprintBytes = [System.Text.Encoding]::UTF8.GetBytes($script:Certificate.Thumbprint)
+        $hexEncoded = [Convert]::ToBase64String($thumbprintBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
         $script:Header.x5t | Should-NotBe $hexEncoded
     }
 

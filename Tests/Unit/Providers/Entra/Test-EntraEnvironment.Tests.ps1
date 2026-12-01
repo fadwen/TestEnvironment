@@ -48,8 +48,8 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 Devices = @($deviceRows | ForEach-Object { [PSCustomObject]@{ id = "d-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } })
                 # The schema application that carries the directory extensions is seeded by the
                 # extension step and named by no row.
-                Applications = @($applicationRows | ForEach-Object { [PSCustomObject]@{ id = "a-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } }) +
-                @([PSCustomObject]@{ id = 'a-schema'; displayName = 'ZZ-TEST-Schema' })
+                Applications = (@($applicationRows | ForEach-Object { [PSCustomObject]@{ id = "a-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } }) +
+                    @([PSCustomObject]@{ id = 'a-schema'; displayName = 'ZZ-TEST-Schema' }))
                 ConditionalAccessPolicies = @([PSCustomObject]@{ id = 'ca-1'; displayName = 'ZZ-TEST-Report only' })
             }
 
