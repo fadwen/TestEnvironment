@@ -23,15 +23,15 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:EntraConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                TenantName     = 'Contoso'
-                ClientId       = '00000000-0000-0000-0000-000000000002'
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ENTRALAB-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                TenantName = 'Contoso'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
 
             # Every request the function makes, in order. Nothing reaches a tenant.
@@ -76,11 +76,11 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                         $script:Calls.Add([PSCustomObject]@{ Method = $item.Method; Path = $item.Url; Body = $item.Body })
                         [PSCustomObject]@{
                             PSTypeName = 'EntraBatchResult'
-                            Reference  = $item.Reference
-                            Success    = $true
-                            Status     = 204
-                            Body       = $null
-                            Error      = $null
+                            Reference = $item.Reference
+                            Success = $true
+                            Status = 204
+                            Body = $null
+                            Error = $null
                         }
                     })
             }
@@ -506,11 +506,11 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                             $failed = $item.Url -eq '/users/u1'
                             [PSCustomObject]@{
                                 PSTypeName = 'EntraBatchResult'
-                                Reference  = $item.Reference
-                                Success    = -not $failed
-                                Status     = $(if ($failed) { 400 } else { 204 })
-                                Body       = $null
-                                Error      = $(if ($failed) { 'Entra said no' } else { $null })
+                                Reference = $item.Reference
+                                Success = -not $failed
+                                Status = $(if ($failed) { 400 } else { 204 })
+                                Body = $null
+                                Error = $(if ($failed) { 'Entra said no' } else { $null })
                             }
                         })
                 }

@@ -46,27 +46,27 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             $user = {
                 param($row)
                 [PSCustomObject]@{
-                    uid            = @($row.Username)
-                    displayname    = @($row.DisplayName)
-                    userclass      = @('ZZ-TEST-seed', $row.Class)
+                    uid = @($row.Username)
+                    displayname = @($row.DisplayName)
+                    userclass = @('ZZ-TEST-seed', $row.Class)
                     memberof_group = @($row.Groups -split ';' | Where-Object { $_ } | ForEach-Object { 'zz-test-{0}' -f $_.ToLowerInvariant() })
                 }
             }
 
             $script:Fixture = @{
-                Users          = [System.Collections.Generic.List[object]]@($userRows | Where-Object { $_.Lifecycle -notin 'Staged', 'Preserved' } | ForEach-Object { & $user $_ })
-                StagedUsers    = @($userRows | Where-Object { $_.Lifecycle -eq 'Staged' } | ForEach-Object { & $user $_ })
+                Users = [System.Collections.Generic.List[object]]@($userRows | Where-Object { $_.Lifecycle -notin 'Staged', 'Preserved' } | ForEach-Object { & $user $_ })
+                StagedUsers = @($userRows | Where-Object { $_.Lifecycle -eq 'Staged' } | ForEach-Object { & $user $_ })
                 PreservedUsers = @($userRows | Where-Object { $_.Lifecycle -eq 'Preserved' } | ForEach-Object { & $user $_ })
-                Groups         = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
+                Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
                         [PSCustomObject]@{ cn = @('zz-test-{0}' -f $_.Name.ToLowerInvariant()); description = @('x [ZZ-TEST-seed]') }
                     })
-                Hosts          = @($hostRows | ForEach-Object {
+                Hosts = @($hostRows | ForEach-Object {
                         [PSCustomObject]@{
-                            fqdn               = @('zz-test-{0}.zz-test-lab.ipa.example.com' -f $_.Name.ToLowerInvariant())
+                            fqdn = @('zz-test-{0}.zz-test-lab.ipa.example.com' -f $_.Name.ToLowerInvariant())
                             memberof_hostgroup = @($_.Hostgroups -split ';' | Where-Object { $_ } | ForEach-Object { 'zz-test-{0}' -f $_.ToLowerInvariant() })
                         }
                     })
-                HbacRules      = @([PSCustomObject]@{ cn = @('zz-test-finance-payroll') })
+                HbacRules = @([PSCustomObject]@{ cn = @('zz-test-finance-payroll') })
             }
             $script:ActiveRows = @($userRows | Where-Object { $_.Lifecycle -notin 'Staged', 'Preserved' })
             $script:StagedRows = @($userRows | Where-Object { $_.Lifecycle -eq 'Staged' })

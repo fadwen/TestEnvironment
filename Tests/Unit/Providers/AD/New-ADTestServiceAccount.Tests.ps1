@@ -44,9 +44,9 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
             $script:Created = [System.Collections.Generic.List[object]]::new()
             Mock New-ADUser {
                 $script:Created.Add(@{
-                        Name       = $Name
-                        Sam        = $SamAccountName
-                        Spns       = $ServicePrincipalNames
+                        Name = $Name
+                        Sam = $SamAccountName
+                        Spns = $ServicePrincipalNames
                     })
                 [PSCustomObject]@{ DistinguishedName = "CN=$Name,OU=ServiceAccounts,DC=contoso,DC=com"; SamAccountName = $SamAccountName }
             }

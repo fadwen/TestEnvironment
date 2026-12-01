@@ -39,8 +39,8 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
             }
             Mock Invoke-OktaPendingCleanupRequest {
                 [PSCustomObject]@{
-                    id     = 'tNEW'
-                    name   = $Body.name
+                    id = 'tNEW'
+                    name = $Body.name
                     _links = @{ schema = @{ href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc9' } }
                 }
             }

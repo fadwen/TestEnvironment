@@ -195,10 +195,10 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
 
         It 'covers writing systems beyond Latin, because a directory of only accented Latin finds only Latin bugs' {
             $blocks = [ordered]@{
-                Han        = '\p{IsCJKUnifiedIdeographs}'
-                Cyrillic   = '\p{IsCyrillic}'
-                Greek      = '\p{IsGreekandCoptic}'
-                Arabic     = '\p{IsArabic}'
+                Han = '\p{IsCJKUnifiedIdeographs}'
+                Cyrillic = '\p{IsCyrillic}'
+                Greek = '\p{IsGreekandCoptic}'
+                Arabic = '\p{IsArabic}'
                 Devanagari = '\p{IsDevanagari}'
             }
             foreach ($name in $blocks.Keys) {

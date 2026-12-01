@@ -40,7 +40,7 @@ BeforeDiscovery {
         Get-ChildItem -Path $script:FunctionFolder -Filter *.ps1 -ErrorAction SilentlyContinue |
             ForEach-Object {
                 @{
-                    Name     = $_.FullName.Substring($script:ModuleRoot.Length).TrimStart('\', '/')
+                    Name = $_.FullName.Substring($script:ModuleRoot.Length).TrimStart('\', '/')
                     FullName = $_.FullName
                     BaseName = $_.BaseName
                 }

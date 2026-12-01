@@ -71,7 +71,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
 
             Mock Invoke-OktaRequest {
                 switch -Regex ($Path) {
-                    '/api/v1/groups/rules$'  { return @([PSCustomObject]@{
+                    '/api/v1/groups/rules$' { return @([PSCustomObject]@{
                         id = 'r1'; name = 'OKTALAB-Rule-Contractors'; status = 'ACTIVE'
                         conditions = @{ expression = @{ value = 'x' } }
                         actions = @{ assignUserToGroups = @{ groupIds = @('g1') } } 
@@ -101,12 +101,12 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                         } 
                         }
                     }
-                    '/api/v1/zones$'          { return @([PSCustomObject]@{
+                    '/api/v1/zones$' { return @([PSCustomObject]@{
                         id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'; status = 'ACTIVE'
                         gateways = @(@{ value = '198.51.100.0/24' }) 
                     }) 
                     }
-                    '/api/v1/policies$'       { return @([PSCustomObject]@{
+                    '/api/v1/policies$' { return @([PSCustomObject]@{
                         id = 'p1'; name = 'OKTALAB-Admin-Session'; type = $Query.type
                         status = 'ACTIVE'; priority = 1 
                     }) 
@@ -116,14 +116,14 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                         scopes = @(@{ type = 'CORS' }) 
                     }) 
                     }
-                    '/api/v1/eventHooks$'     { return @([PSCustomObject]@{
+                    '/api/v1/eventHooks$' { return @([PSCustomObject]@{
                         id = 'h1'; name = 'OKTALAB-Lifecycle-Watcher'; status = 'ACTIVE'
                         events = @{ items = @('user.lifecycle.create') }
                         channel = @{ config = @{ uri = 'https://example.com/x' } } 
                     }) 
                     }
-                    '/groups$'                { return @() }
-                    '/users$'                 { return @() }
+                    '/groups$' { return @() }
+                    '/users$' { return @() }
                 }
                 return @()
             }
@@ -137,17 +137,17 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
             $r = Get-OktaEnvironmentReport -PassThru
 
             $expected = @{
-                'OktaUsers.csv'             = 'Users'
-                'OktaGroups.csv'            = 'Groups'
-                'OktaGroupRules.csv'        = 'GroupRules'
-                'OktaApps.csv'              = 'Apps'
+                'OktaUsers.csv' = 'Users'
+                'OktaGroups.csv' = 'Groups'
+                'OktaGroupRules.csv' = 'GroupRules'
+                'OktaApps.csv' = 'Apps'
                 'OktaProfileAttributes.csv' = 'CustomAttributes'
-                'OktaUserTypes.csv'         = 'UserTypes'
-                'OktaNetworkZones.csv'      = 'NetworkZones'
-                'OktaPolicies.csv'          = 'Policies'
-                'OktaTrustedOrigins.csv'    = 'TrustedOrigins'
-                'OktaEventHooks.csv'        = 'EventHooks'
-                'OktaLinkedObjects.csv'     = 'LinkedObjects'
+                'OktaUserTypes.csv' = 'UserTypes'
+                'OktaNetworkZones.csv' = 'NetworkZones'
+                'OktaPolicies.csv' = 'Policies'
+                'OktaTrustedOrigins.csv' = 'TrustedOrigins'
+                'OktaEventHooks.csv' = 'EventHooks'
+                'OktaLinkedObjects.csv' = 'LinkedObjects'
             }
 
             $csvs = @(Get-ChildItem -Path (Get-OktaDataPath) -Filter *.csv | ForEach-Object { $_.Name })

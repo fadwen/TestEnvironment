@@ -116,8 +116,8 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive' {
             # happens when a status changes between the two calls.
             Mock Invoke-OktaRequest {
                 @([PSCustomObject]@{
-                    id      = 'dupe'
-                    status  = 'ACTIVE'
+                    id = 'dupe'
+                    status = 'ACTIVE'
                     profile = [PSCustomObject]@{ login = 'x@oktalab.example.com'; labSeedTag = 'OKTALAB-seed' }
                 })
             }

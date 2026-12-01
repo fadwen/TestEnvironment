@@ -26,8 +26,8 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $script:Connection = @{
                 EnvironmentId = '00000000-0000-4000-8000-000000000001'
-                Prefix        = 'ZZ-TEST-'
-                EmailDomain   = 'pingonelab.example.com'
+                Prefix = 'ZZ-TEST-'
+                EmailDomain = 'pingonelab.example.com'
             }
 
             # The backstop. A call no test mocked would otherwise run the real function and reach

@@ -40,15 +40,15 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
 
             $upn = { param($key) 'ZZ-TEST-{0}@lab.example.com' -f $key }
             $script:Fixture = @{
-                Users                     = [System.Collections.Generic.List[object]]@(
+                Users = [System.Collections.Generic.List[object]]@(
                     @($userRows | ForEach-Object { [PSCustomObject]@{ id = "u-$($_.Key)"; userPrincipalName = & $upn $_.Key; displayName = $_.DisplayName; userType = 'Member' } }) +
                     @($guestRows | ForEach-Object { [PSCustomObject]@{ id = "guest-$($_.Key)"; userPrincipalName = "zz-test-$($_.Key)_example.com#EXT#@lab.example.com"; displayName = $_.DisplayName; userType = 'Guest' } })
                 )
-                Groups                    = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object { [PSCustomObject]@{ id = "g-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } })
-                Devices                   = @($deviceRows | ForEach-Object { [PSCustomObject]@{ id = "d-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } })
+                Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object { [PSCustomObject]@{ id = "g-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } })
+                Devices = @($deviceRows | ForEach-Object { [PSCustomObject]@{ id = "d-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } })
                 # The schema application that carries the directory extensions is seeded by the
                 # extension step and named by no row.
-                Applications              = @($applicationRows | ForEach-Object { [PSCustomObject]@{ id = "a-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } }) +
+                Applications = @($applicationRows | ForEach-Object { [PSCustomObject]@{ id = "a-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } }) +
                     @([PSCustomObject]@{ id = 'a-schema'; displayName = 'ZZ-TEST-Schema' })
                 ConditionalAccessPolicies = @([PSCustomObject]@{ id = 'ca-1'; displayName = 'ZZ-TEST-Report only' })
             }

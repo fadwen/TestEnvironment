@@ -27,14 +27,14 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl              = 'https://trial-123456.okta.com'
+                    OrgUrl = 'https://trial-123456.okta.com'
                     AuthorizationHeader = 'SSWS test'
-                    AuthType            = 'ApiToken'
-                    Prefix              = 'OKTALAB'
-                    EmailDomain         = 'oktalab.example.com'
-                    ActiveUserLimit     = 10
-                    SeedMarker          = '[OKTALAB-seed]'
-                    SeedTag          = 'OKTALAB-seed'
+                    AuthType = 'ApiToken'
+                    Prefix = 'OKTALAB'
+                    EmailDomain = 'oktalab.example.com'
+                    ActiveUserLimit = 10
+                    SeedMarker = '[OKTALAB-seed]'
+                    SeedTag = 'OKTALAB-seed'
                 }
             }
             Mock Write-TestMessage { }
@@ -42,17 +42,17 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
             Mock Get-OktaSeededUser {
                 @([PSCustomObject]@{
-                    id      = 'u1'
-                    status  = 'ACTIVE'
+                    id = 'u1'
+                    status = 'ACTIVE'
                     profile = [PSCustomObject]@{ login = 'awhitfield@oktalab.example.com' }
                 })
             }
             Mock Get-OktaSeededGroup {
                 @([PSCustomObject]@{
-                    id      = 'g1'
-                    type    = 'OKTA_GROUP'
+                    id = 'g1'
+                    type = 'OKTA_GROUP'
                     profile = [PSCustomObject]@{
-                        name        = 'OKTALAB-All Employees'
+                        name = 'OKTALAB-All Employees'
                         description = 'Everyone [seed:OKTALAB]'
                     }
                 })

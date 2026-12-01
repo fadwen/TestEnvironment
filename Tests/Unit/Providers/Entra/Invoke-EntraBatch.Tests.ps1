@@ -28,14 +28,14 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:TestConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                ClientId       = '00000000-0000-0000-0000-000000000002'
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ENTRALAB-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
             $script:SentBatches = [System.Collections.Generic.List[object]]::new()
             Mock Start-Sleep { }

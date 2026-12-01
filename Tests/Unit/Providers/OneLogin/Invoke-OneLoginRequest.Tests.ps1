@@ -37,9 +37,9 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 $all = @{ 'Content-Type' = 'application/json' }
                 foreach ($key in $Headers.Keys) { $all[$key] = $Headers[$key] }
                 [PSCustomObject]@{
-                    StatusCode       = 200
-                    Content          = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
-                    Headers          = $all
+                    StatusCode = 200
+                    Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
+                    Headers = $all
                     RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
                 }
             }
@@ -48,9 +48,9 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 param([int]$Status, [string]$Json, [hashtable]$Headers = @{})
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($Json)
                 [PSCustomObject]@{
-                    StatusCode       = $Status
-                    Content          = $Json
-                    Headers          = $Headers
+                    StatusCode = $Status
+                    Content = $Json
+                    Headers = $Headers
                     RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
                 }
             }

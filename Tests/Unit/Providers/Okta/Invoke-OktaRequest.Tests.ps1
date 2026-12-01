@@ -34,7 +34,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:Connection = @{
-                OrgUrl              = 'https://trial-123456.okta.com'
+                OrgUrl = 'https://trial-123456.okta.com'
                 AuthorizationHeader = 'SSWS test'
             }
         }
@@ -123,8 +123,8 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest {
                     [PSCustomObject]@{
                         # Deliberately wrong, to prove it is not the source that is used.
-                        Content          = '{"name":"mojibake"}'
-                        Headers          = @{}
+                        Content = '{"name":"mojibake"}'
+                        Headers = @{}
                         RawContentStream = [System.IO.MemoryStream]::new($bytes)
                     }
                 }

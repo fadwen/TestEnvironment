@@ -33,11 +33,11 @@ Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Import-OktaAppCredential {
                 [PSCustomObject]@{
-                    orgUrl     = 'https://trial-1.okta.com'
-                    clientId   = '0oaCLIENT'
-                    appId      = '0oaCLIENT'
-                    label      = 'Lab'
-                    scopes     = @('okta.users.manage', 'okta.groups.manage')
+                    orgUrl = 'https://trial-1.okta.com'
+                    clientId = '0oaCLIENT'
+                    appId = '0oaCLIENT'
+                    label = 'Lab'
+                    scopes = @('okta.users.manage', 'okta.groups.manage')
                     protection = 'DPAPI'
                     privateJwk = [PSCustomObject]@{ kid = 'k'; d = 'x' }
                 }
@@ -47,9 +47,9 @@ Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public' {
             Mock Invoke-OktaRequest {
                 [PSCustomObject]@{
                     access_token = 'eyJACCESS'
-                    token_type   = 'Bearer'
-                    scope        = 'okta.users.manage okta.groups.manage'
-                    expires_in   = 3600
+                    token_type = 'Bearer'
+                    scope = 'okta.users.manage okta.groups.manage'
+                    expires_in = 3600
                 }
             }
         }

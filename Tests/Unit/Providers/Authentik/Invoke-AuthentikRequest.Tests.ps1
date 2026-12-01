@@ -23,7 +23,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:Connection = @{
-                BaseUrl             = 'https://auth.example.com'
+                BaseUrl = 'https://auth.example.com'
                 AuthorizationHeader = 'Bearer test-token'
             }
             Mock Start-Sleep { }

@@ -24,16 +24,16 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:EntraConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                TenantName     = 'Contoso'
-                ClientId       = '14d82eec-204b-4c2f-b7e8-296a70dab67e'
-                AuthMode       = 'DeviceCode'
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ZZ-TEST-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                TenantName = 'Contoso'
+                ClientId = '14d82eec-204b-4c2f-b7e8-296a70dab67e'
+                AuthMode = 'DeviceCode'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ZZ-TEST-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
 
             # The record lives under TestDrive so each test decides whether one exists.

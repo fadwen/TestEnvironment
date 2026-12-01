@@ -27,10 +27,10 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl      = 'https://trial-1.okta.com'
-                    Prefix      = 'OKTALAB'
+                    OrgUrl = 'https://trial-1.okta.com'
+                    Prefix = 'OKTALAB'
                     EmailDomain = 'oktalab.example.com'
-                    SeedMarker  = '[OktaEnvironment]'
+                    SeedMarker = '[OktaEnvironment]'
                 }
             }
 
@@ -40,7 +40,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 @('awhitfield', 'jnino', 'zmueller', 'mbell', 'praghunathan', 'talvarez',
                   'hkobayashi', 'ofitzgerald' | ForEach-Object {
                     [PSCustomObject]@{
-                        id      = "00u$_"
+                        id = "00u$_"
                         profile = [PSCustomObject]@{ login = "$_@oktalab.example.com" }
                     }
                 })
@@ -52,7 +52,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 if ($Method -eq 'GET') { return @() }
                 if ($Method -eq 'PUT' -and $Path -match '/users/') { return $null }
                 return [PSCustomObject]@{
-                    id      = "grp-$($Body.profile.name)"
+                    id = "grp-$($Body.profile.name)"
                     profile = [PSCustomObject]@{ name = $Body.profile.name }
                 }
             }
@@ -112,7 +112,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
-                            id      = 'grp-existing'
+                            id = 'grp-existing'
                             profile = [PSCustomObject]@{ name = 'OKTALAB-Finance' }
                         })
                     }
@@ -168,7 +168,7 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Get-OktaSeededUser {
                     @([PSCustomObject]@{
-                        id      = '00ujnino'
+                        id = '00ujnino'
                         profile = [PSCustomObject]@{ login = 'jnino@oktalab.example.com' }
                     })
                 }
@@ -267,10 +267,10 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl      = 'https://trial-1.okta.com'
-                    Prefix      = 'OKTALAB'
+                    OrgUrl = 'https://trial-1.okta.com'
+                    Prefix = 'OKTALAB'
                     EmailDomain = 'oktalab.example.com'
-                    SeedMarker  = '[OktaEnvironment]'
+                    SeedMarker = '[OktaEnvironment]'
                 }
             }
 
@@ -279,7 +279,7 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
                 @('Automatic Contractors', 'Automatic High Clearance', 'Automatic Engineering' |
                     ForEach-Object {
                         [PSCustomObject]@{
-                            id      = "grp-$($_ -replace ' ', '')"
+                            id = "grp-$($_ -replace ' ', '')"
                             profile = [PSCustomObject]@{ name = "OKTALAB-$_" }
                         }
                     })

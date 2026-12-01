@@ -24,14 +24,14 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl              = 'https://trial-123456.okta.com'
+                    OrgUrl = 'https://trial-123456.okta.com'
                     AuthorizationHeader = 'SSWS test'
-                    AuthType            = 'ApiToken'
-                    Prefix              = 'OKTALAB'
-                    EmailDomain         = 'oktalab.example.com'
-                    ActiveUserLimit     = 10
-                    SeedMarker          = '[OKTALAB-seed]'
-                    SeedTag          = 'OKTALAB-seed'
+                    AuthType = 'ApiToken'
+                    Prefix = 'OKTALAB'
+                    EmailDomain = 'oktalab.example.com'
+                    ActiveUserLimit = 10
+                    SeedMarker = '[OKTALAB-seed]'
+                    SeedTag = 'OKTALAB-seed'
                 }
             }
 

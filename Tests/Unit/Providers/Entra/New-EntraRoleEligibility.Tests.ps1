@@ -29,15 +29,15 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:EntraConnection = @{
-                TenantId       = '00000000-0000-0000-0000-000000000001'
-                TenantName     = 'Contoso'
-                ClientId       = '00000000-0000-0000-0000-000000000002'
-                GraphBaseUri   = 'https://graph.microsoft.com'
-                Prefix         = 'ENTRALAB-'
-                UpnSuffix      = 'contoso.onmicrosoft.com'
-                AccessToken    = 'test-token'
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                TenantName = 'Contoso'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
-                TokenRoles     = @()
+                TokenRoles = @()
             }
 
             # Every request the function would send, captured rather than sent, with its path so

@@ -66,9 +66,9 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 Target = 'https://auth.example.com'
                 Property = ([ordered]@{ Prefix = 'ZZ-TEST-' })
                 Section = ([ordered]@{
-                    Users  = @([PSCustomObject]@{ Username = 'zmueller'; Name = $accented; Groups = @('a', 'b'); Attributes = [PSCustomObject]@{ Clearance = 'Secret' } })
+                    Users = @([PSCustomObject]@{ Username = 'zmueller'; Name = $accented; Groups = @('a', 'b'); Attributes = [PSCustomObject]@{ Clearance = 'Secret' } })
                     Groups = @()
-                    Apps   = @([PSCustomObject]@{ Name = 'Tom & Jerry <Wiki>' })
+                    Apps = @([PSCustomObject]@{ Name = 'Tom & Jerry <Wiki>' })
                 })
             }
             $script:Report = New-TestEnvironmentReport @reportArgs

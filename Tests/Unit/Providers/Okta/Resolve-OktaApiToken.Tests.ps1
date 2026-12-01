@@ -127,11 +127,11 @@ Describe 'New-OktaServiceApp revoke interlock' -Tag 'Unit', 'Public', 'Destructi
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl              = 'https://trial-1.okta.com'
+                    OrgUrl = 'https://trial-1.okta.com'
                     AuthorizationHeader = 'SSWS test'
-                    AuthType            = 'ApiToken'
-                    Prefix              = 'OKTALAB'
-                    EmailDomain         = 'oktalab.example.com'
+                    AuthType = 'ApiToken'
+                    Prefix = 'OKTALAB'
+                    EmailDomain = 'oktalab.example.com'
                 }
             }
             Mock Write-TestMessage { }

@@ -376,10 +376,10 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             # handling goes wrong. Folding any of these rows back to ASCII removes the case
             # without failing anything else, which is how the coverage was missing before.
             $blocks = [ordered]@{
-                Han        = '\p{IsCJKUnifiedIdeographs}'
-                Cyrillic   = '\p{IsCyrillic}'
-                Greek      = '\p{IsGreekandCoptic}'
-                Arabic     = '\p{IsArabic}'
+                Han = '\p{IsCJKUnifiedIdeographs}'
+                Cyrillic = '\p{IsCyrillic}'
+                Greek = '\p{IsGreekandCoptic}'
+                Arabic = '\p{IsArabic}'
                 Devanagari = '\p{IsDevanagari}'
             }
 

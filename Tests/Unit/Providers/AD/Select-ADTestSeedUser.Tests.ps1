@@ -25,7 +25,7 @@ Describe 'Select-ADTestSeedUser' -Tag 'Unit', 'Private' {
 
             @($selection.Users).Count | Should-Be 311
             # Every row with no manager comes before every row with one.
-            $firstWithManager = [array]::FindIndex([object[]]@($selection.Users), [Predicate[object]]{ param($u) -not [string]::IsNullOrWhiteSpace($u.Manager) })
+            $firstWithManager = [array]::FindIndex([object[]]@($selection.Users), [Predicate[object]] { param($u) -not [string]::IsNullOrWhiteSpace($u.Manager) })
             @($selection.Users | Select-Object -First $firstWithManager | Where-Object { $_.Manager }).Count | Should-Be 0
             @($selection.ManagerAssignments).Count | Should-Be @($selection.Users | Where-Object { $_.Manager }).Count
         }

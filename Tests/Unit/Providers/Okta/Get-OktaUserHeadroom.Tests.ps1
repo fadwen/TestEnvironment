@@ -30,11 +30,11 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{
-                    OrgUrl              = 'https://trial-000000.okta.com'
+                    OrgUrl = 'https://trial-000000.okta.com'
                     AuthorizationHeader = 'SSWS test'
-                    Prefix              = 'OKTALAB'
-                    EmailDomain         = 'oktalab.example.com'
-                    ActiveUserLimit     = 10
+                    Prefix = 'OKTALAB'
+                    EmailDomain = 'oktalab.example.com'
+                    ActiveUserLimit = 10
                 }
             }
         }
@@ -62,9 +62,9 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
                 @(
                     @(1..8 | ForEach-Object {
                         [PSCustomObject]@{
-                            id      = "s$_"
+                            id = "s$_"
                             profile = [PSCustomObject]@{
-                                login      = "seed$_@oktalab.example.com"
+                                login = "seed$_@oktalab.example.com"
                                 labSeedTag = 'OKTALAB-seed'
                             }
                         }
@@ -130,7 +130,7 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
                 @(
                     [PSCustomObject]@{ id = 'a1'; profile = [PSCustomObject]@{ login = 'admin@contoso.com' } }
                     [PSCustomObject]@{
-                        id      = 'o1'
+                        id = 'o1'
                         profile = [PSCustomObject]@{ login = 'x@otherlab.example.com'; labSeedTag = 'CONTOSO-seed' }
                     }
                 )

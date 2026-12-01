@@ -30,9 +30,9 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
             $script:Utf8 = [System.Text.Encoding]::UTF8.GetBytes('{"name":"José Niño 姜"}')
             $script:Respond = {
                 [PSCustomObject]@{
-                    StatusCode       = 200
-                    Headers          = @{ 'Content-Type' = 'application/json' }
-                    Content          = [System.Text.Encoding]::GetEncoding('ISO-8859-1').GetString($script:Utf8)
+                    StatusCode = 200
+                    Headers = @{ 'Content-Type' = 'application/json' }
+                    Content = [System.Text.Encoding]::GetEncoding('ISO-8859-1').GetString($script:Utf8)
                     RawContentStream = [System.IO.MemoryStream]::new($script:Utf8)
                 }
             }
@@ -143,9 +143,9 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
                     # A plain number: .NET Framework's HttpStatusCode has no 429 member and
                     # refuses the cast, where a real response carries the unnamed value and
                     # Invoke-TestWebRequest reads it as an integer either way.
-                    StatusCode        = 429
+                    StatusCode = 429
                     StatusDescription = 'Too Many Requests'
-                    Headers           = @{ 'Retry-After' = '7'; 'X-Trace' = @('a', 'b') }
+                    Headers = @{ 'Retry-After' = '7'; 'X-Trace' = @('a', 'b') }
                 }
                 $response | Add-Member -MemberType ScriptMethod -Name GetResponseStream -Value { $reads.Count++; [System.IO.MemoryStream]::new($body) }.GetNewClosure()
                 # A plain exception carrying the response as an added property, thrown as a
@@ -205,11 +205,11 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
             $script:Respond = {
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes('{"detail":"Niño exists"}')
                 [PSCustomObject]@{
-                    StatusCode        = 400
+                    StatusCode = 400
                     StatusDescription = 'Bad Request'
-                    Headers           = @{ 'Content-Type' = @('application/json') }
-                    Content           = [System.Text.Encoding]::GetEncoding('ISO-8859-1').GetString($bytes)
-                    RawContentStream  = [System.IO.MemoryStream]::new($bytes)
+                    Headers = @{ 'Content-Type' = @('application/json') }
+                    Content = [System.Text.Encoding]::GetEncoding('ISO-8859-1').GetString($bytes)
+                    RawContentStream = [System.IO.MemoryStream]::new($bytes)
                 }
             }
             $caught = $null
@@ -226,9 +226,9 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
         InModuleScope TestEnvironment {
             $script:Respond = {
                 [PSCustomObject]@{
-                    StatusCode       = 200
-                    Headers          = @{ 'Link' = @('<https://a/1>; rel="self"', '<https://a/2>; rel="next"'); 'x-rate-limit-reset' = '1700000000' }
-                    Content          = '{}'
+                    StatusCode = 200
+                    Headers = @{ 'Link' = @('<https://a/1>; rel="self"', '<https://a/2>; rel="next"'); 'x-rate-limit-reset' = '1700000000' }
+                    Content = '{}'
                     RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes('{}'))
                 }
             }
@@ -278,9 +278,9 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 $script:Respond = {
                     [PSCustomObject]@{
-                        StatusCode       = 302
-                        Headers          = @{ Location = 'https://elsewhere.example/' }
-                        Content          = ''
+                        StatusCode = 302
+                        Headers = @{ Location = 'https://elsewhere.example/' }
+                        Content = ''
                         RawContentStream = $null
                     }
                 }

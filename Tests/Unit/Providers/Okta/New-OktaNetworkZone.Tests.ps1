@@ -146,7 +146,7 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
             Mock Get-OktaSeededUser {
                 @('awhitfield', 'jnino', 'zmueller', 'talvarez', 'praghunathan' | ForEach-Object {
                     [PSCustomObject]@{
-                        id      = "00u$_"
+                        id = "00u$_"
                         profile = [PSCustomObject]@{ login = "$_@oktalab.example.com" }
                     }
                 })
