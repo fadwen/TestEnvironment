@@ -57,7 +57,8 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                     'Sales' { @(
                             [PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" }
                             [PSCustomObject]@{ SamAccountName = 'bmoore'; DistinguishedName = "CN=bmoore,OU=Users,$($script:Root)" }
-                        ) }
+                        ) 
+                    }
                     'Sales Management' { @([PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" }) }
                 }
             }

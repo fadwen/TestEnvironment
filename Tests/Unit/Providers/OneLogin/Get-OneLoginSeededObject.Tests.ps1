@@ -119,7 +119,8 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                             [PSCustomObject]@{ id = 1; name = 'ZZ-TEST-Partner Sign-up' }
                             [PSCustomObject]@{ id = 2; name = 'ZZ-TEST-Real Sign-up' }
                             [PSCustomObject]@{ id = 3; name = 'Customer Sign-up' }
-                        ) }
+                        ) 
+                    }
                 }
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'self_registration_profiles/1' } { [PSCustomObject]@{ self_registration_profile = [PSCustomObject]@{ id = 1; name = 'ZZ-TEST-Partner Sign-up'; helptext = 'Seeded. [ZZ-TEST-seed]' } } }
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'self_registration_profiles/2' } { [PSCustomObject]@{ self_registration_profile = [PSCustomObject]@{ id = 2; name = 'ZZ-TEST-Real Sign-up'; helptext = 'Welcome' } } }

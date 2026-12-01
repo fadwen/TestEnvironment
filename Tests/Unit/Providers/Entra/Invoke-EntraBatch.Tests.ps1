@@ -59,7 +59,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 Mock Invoke-EntraRequest {
                     $script:SentBatches.Add($Body.requests)
                     [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } }) }
+                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } }) 
+                    }
                 }
 
                 $requests = 1..20 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users'; Body = @{} } }
@@ -75,7 +76,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 Mock Invoke-EntraRequest {
                     $script:SentBatches.Add($Body.requests)
                     [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } }) }
+                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } }) 
+                    }
                 }
 
                 $requests = 1..21 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users'; Body = @{} } }
@@ -116,7 +118,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                             [PSCustomObject]@{ id = '2'; status = 201; body = [PSCustomObject]@{ id = 'third' } }
                             [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'first' } }
                             [PSCustomObject]@{ id = '1'; status = 201; body = [PSCustomObject]@{ id = 'second' } }
-                        ) }
+                        ) 
+                    }
                 }
 
                 $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
@@ -135,7 +138,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
             InModuleScope TestEnvironment {
                 Mock Invoke-EntraRequest {
                     [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 400; body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Bad'; message = 'no' } } } }) }
+                                [PSCustomObject]@{ id = $_.id; status = 400; body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Bad'; message = 'no' } } } }) 
+                    }
                 }
 
                 $requests = 1..5 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users' } }
@@ -159,7 +163,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     [PSCustomObject]@{ responses = @(
                             [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'ok' } }
                             [PSCustomObject]@{ id = '1'; status = 400; body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Request_BadRequest'; message = 'Already exists' } } }
-                        ) }
+                        ) 
+                    }
                 }
 
                 $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
@@ -188,7 +193,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                         return [PSCustomObject]@{ responses = @(
                                 [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'ok' } }
                                 [PSCustomObject]@{ id = '1'; status = 429; body = $null }
-                            ) }
+                            ) 
+                        }
                     }
                     return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'later' } }) }
                 }
@@ -357,7 +363,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $script:Pass++
                     if ($script:Pass -eq 1) { throw 'gateway exploded' }
                     [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'ok' } } }) }
+                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'ok' } } }) 
+                    }
                 }
 
                 $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(

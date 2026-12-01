@@ -592,8 +592,7 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         foreach ($eligibility in $eligibilities) {
             if ($eligibility.PrincipalKind -eq 'Group') {
                 @($groupRows.Key) | Should-ContainCollection @($eligibility.PrincipalKey)
-            }
-            else {
+            } else {
                 $userKeys | Should-ContainCollection @($eligibility.PrincipalKey)
             }
         }

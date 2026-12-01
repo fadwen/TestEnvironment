@@ -522,8 +522,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
                     $actual = [System.IO.File]::ReadAllBytes((Join-Path $script:DataPath $name))
                     [Convert]::ToBase64String($actual) | Should-Be ([Convert]::ToBase64String($expected))
                 }
-            }
-            finally {
+            } finally {
                 Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
             }
         }

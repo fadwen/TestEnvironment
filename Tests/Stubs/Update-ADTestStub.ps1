@@ -129,8 +129,7 @@ foreach ($moduleName in $sets.Keys) {
         $stateChanging = @('New', 'Set', 'Remove', 'Add', 'Reset', 'Register', 'Unregister')
         $binding = if ($verb -in $stateChanging) {
             '[CmdletBinding(SupportsShouldProcess)]'
-        }
-        else {
+        } else {
             '[CmdletBinding()]'
         }
 
@@ -148,11 +147,9 @@ foreach ($moduleName in $sets.Keys) {
 
             if ($inner -and $safeType -contains $inner) {
                 "        [System.Nullable[$($inner.FullName)]]`$$($p.Key)"
-            }
-            elseif ($safeType -contains $type) {
+            } elseif ($safeType -contains $type) {
                 "        [$($type.FullName)]`$$($p.Key)"
-            }
-            else {
+            } else {
                 "        `$$($p.Key)"
             }
         }

@@ -139,8 +139,7 @@ Describe 'New-EntraClientAssertion' -Tag 'Unit' {
                 [System.Security.Cryptography.HashAlgorithmName]::SHA256,
                 [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
             $verified | Should-BeTrue
-        }
-        finally {
+        } finally {
             $publicKey.Dispose()
         }
     }
@@ -160,8 +159,7 @@ Describe 'New-EntraClientAssertion' -Tag 'Unit' {
                 $tampered, $signature,
                 [System.Security.Cryptography.HashAlgorithmName]::SHA256,
                 [System.Security.Cryptography.RSASignaturePadding]::Pkcs1) | Should-BeFalse
-        }
-        finally {
+        } finally {
             $publicKey.Dispose()
         }
     }

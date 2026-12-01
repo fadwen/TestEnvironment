@@ -212,8 +212,7 @@ Describe 'New-FreeIPAUser' -Tag 'Unit', 'Public', 'Safety' {
                 foreach ($c in @($Command)) {
                     if ($c.Method -eq 'user_add' -and $c.Arguments[0] -eq 'jnino') {
                         [PSCustomObject]@{ Command = $c; Success = $false; Ignored = $false; Result = $null; ErrorName = 'ValidationError'; ErrorMessage = 'FreeIPA user_add failed (ValidationError 3009): invalid something' }
-                    }
-                    else { [PSCustomObject]@{ Command = $c; Success = $true; Ignored = $false; Result = $null; ErrorName = $null; ErrorMessage = $null } }
+                    } else { [PSCustomObject]@{ Command = $c; Success = $true; Ignored = $false; Result = $null; ErrorName = $null; ErrorMessage = $null } }
                 }
             }
             Mock Invoke-FreeIPARequest {

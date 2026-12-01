@@ -70,7 +70,8 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             Mock Invoke-EntraRequest {
                 if ($Path -like '*authenticationStrength*') {
                     return [PSCustomObject]@{ value = @(
-                            [PSCustomObject]@{ id = 'strength-1'; displayName = 'Phishing-resistant MFA' }) }
+                            [PSCustomObject]@{ id = 'strength-1'; displayName = 'Phishing-resistant MFA' }) 
+                    }
                 }
                 if ($Method -eq 'POST' -and $Path -eq '/identity/conditionalAccess/policies') {
                     $script:SentBodies.Add($Body)

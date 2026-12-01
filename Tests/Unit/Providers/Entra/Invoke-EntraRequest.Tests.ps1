@@ -235,8 +235,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $script:CallCount++
                     $body = if ($script:CallCount -eq 1) {
                         '{"value":[{"id":"1"},{"id":"2"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users?$skiptoken=abc"}'
-                    }
-                    else {
+                    } else {
                         '{"value":[{"id":"3"}]}'
                     }
                     [PSCustomObject]@{

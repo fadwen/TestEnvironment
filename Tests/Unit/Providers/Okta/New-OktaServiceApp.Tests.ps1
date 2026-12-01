@@ -161,7 +161,8 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
                         return @([PSCustomObject]@{
-                            id = 'existing1'; label = 'OKTALAB Test Environment Automation' })
+                            id = 'existing1'; label = 'OKTALAB Test Environment Automation' 
+                        })
                     }
                     return $null
                 }
@@ -182,7 +183,8 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
                         return @([PSCustomObject]@{
-                            id = 'existing1'; label = 'OKTALAB Test Environment Automation' })
+                            id = 'existing1'; label = 'OKTALAB Test Environment Automation' 
+                        })
                     }
                     if ($Path -eq '/oauth2/v1/clients') {
                         return [PSCustomObject]@{ client_id = 'cid1' }

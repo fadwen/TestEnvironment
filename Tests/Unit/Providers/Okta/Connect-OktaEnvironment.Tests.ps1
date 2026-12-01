@@ -103,7 +103,8 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]' }
+                   EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]' 
+                }
             }
             Mock Get-OktaSeededUser {
                 $rows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaUsers.csv') -Encoding UTF8
@@ -172,7 +173,8 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]' }
+                   EmailDomain = 'oktalab.example.com'; SeedMarker = '[seed:OKTALAB]' 
+                }
             }
             Mock Get-OktaSeededGroup {
                 $rows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaGroups.csv') -Encoding UTF8

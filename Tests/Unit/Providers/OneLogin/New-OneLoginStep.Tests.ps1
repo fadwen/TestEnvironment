@@ -103,7 +103,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                     param([int]$Status)
                     $ada = [PSCustomObject]@{ id = 4001; username = 'zz-test-awhitfield'; firstname = 'Ada'; lastname = 'Whitfield'; title = 'Chief Executive'; department = 'Executive'; company = $null
                         status = $Status; state = 1; group_id = 610; manager_user_id = $null
-                        custom_attributes = [PSCustomObject]@{ zztest_seed_tag = 'ZZ-TEST-seed'; zztest_badge_id = 'B-1001'; zztest_contractor = 'false'; zztest_cost_center = 'CC-100' } }
+                        custom_attributes = [PSCustomObject]@{ zztest_seed_tag = 'ZZ-TEST-seed'; zztest_badge_id = 'B-1001'; zztest_contractor = 'false'; zztest_cost_center = 'CC-100' } 
+                    }
                     foreach ($name in $script:AdaDirectory.Keys) { $ada | Add-Member -NotePropertyName $name -NotePropertyValue $script:AdaDirectory[$name] }
                     $ada
                 }

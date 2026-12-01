@@ -72,8 +72,7 @@ Describe 'Invoke-TestParallel' -Tag 'Unit', 'Private' {
                         [bool]$script:AuthentikConnection -and $Item
                     })
                 $results[0].Output[0] | Should-BeFalse
-            }
-            finally { $script:AuthentikConnection = $null }
+            } finally { $script:AuthentikConnection = $null }
         }
     }
 

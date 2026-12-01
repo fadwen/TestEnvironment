@@ -31,22 +31,34 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive' {
                 @(
                     # Tagged and under the lab domain: unambiguously ours.
                     [PSCustomObject]@{ id = 'u1'; status = 'ACTIVE'; profile = [PSCustomObject]@{
-                        login = 'awhitfield@oktalab.example.com'; labSeedTag = 'OKTALAB-seed' } }
+                        login = 'awhitfield@oktalab.example.com'; labSeedTag = 'OKTALAB-seed' 
+                    } 
+                    }
                     # Under the lab domain but the tag was removed by a half-finished teardown.
                     [PSCustomObject]@{ id = 'u2'; status = 'ACTIVE'; profile = [PSCustomObject]@{
-                        login = 'jnino@oktalab.example.com' } }
+                        login = 'jnino@oktalab.example.com' 
+                    } 
+                    }
                     # Tagged but somebody moved it to another domain.
                     [PSCustomObject]@{ id = 'u3'; status = 'ACTIVE'; profile = [PSCustomObject]@{
-                        login = 'moved@contoso.com'; labSeedTag = 'OKTALAB-seed' } }
+                        login = 'moved@contoso.com'; labSeedTag = 'OKTALAB-seed' 
+                    } 
+                    }
                     # A real admin. Neither marker.
                     [PSCustomObject]@{ id = 'u4'; status = 'ACTIVE'; profile = [PSCustomObject]@{
-                        login = 'admin@contoso.com' } }
+                        login = 'admin@contoso.com' 
+                    } 
+                    }
                     # Another lab sharing the tenant under a different prefix.
                     [PSCustomObject]@{ id = 'u5'; status = 'ACTIVE'; profile = [PSCustomObject]@{
-                        login = 'someone@otherlab.example.com'; labSeedTag = 'CONTOSO-seed' } }
+                        login = 'someone@otherlab.example.com'; labSeedTag = 'CONTOSO-seed' 
+                    } 
+                    }
                     # The nastiest one: the seed domain appears as a substring of another.
                     [PSCustomObject]@{ id = 'u6'; status = 'ACTIVE'; profile = [PSCustomObject]@{
-                        login = 'trap@notoktalab.example.com.evil.test' } }
+                        login = 'trap@notoktalab.example.com.evil.test' 
+                    } 
+                    }
                 )
             }
         }

@@ -96,8 +96,7 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                 try {
                     $sent.HasPrivateKey | Should-BeFalse
                     $sent.Subject | Should-MatchString 'ENTRALAB-ServiceApp'
-                }
-                finally { $sent.Dispose() }
+                } finally { $sent.Dispose() }
             }
         }
 

@@ -263,8 +263,7 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
                 $caught = $null
                 try {
                     Invoke-TestWebRequest -Uri 'https://api.example.com/x?token=secret' -Method GET
-                }
-                catch {
+                } catch {
                     $caught = $_
                 }
 

@@ -329,8 +329,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             foreach ($u in $script:Users) {
                 if ($u.NoPrivateGroup -eq 'TRUE') {
                     ($script:Groups | Where-Object Name -eq $u.PrimaryGroup).Type | Should-Be 'posix'
-                }
-                else {
+                } else {
                     $u.PrimaryGroup | Should-Be ''
                 }
             }
@@ -459,8 +458,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
                     $p.Timeout | Should-MatchString '^\d+$'
                     $p.Retries | Should-MatchString '^\d+$'
                     $p.Provider | Should-Be ''
-                }
-                else {
+                } else {
                     $p.Provider | Should-MatchString '^(google|github|microsoft|okta|keycloak)$'
                     $p.ClientId | Should-MatchString '^\{prefix\}'
                     $p.Description | Should-Be ''
@@ -833,8 +831,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
                 if ($m.HbacRule) {
                     $script:HbacRules.Name | Should-ContainCollection $m.HbacRule
                     $members | Should-Be ''
-                }
-                else {
+                } else {
                     $members | Should-NotBe ''
                 }
                 @(& $script:Split $m.Users | Where-Object { $script:Users.Username -notcontains $_ }) | Should-BeCollection -Count 0

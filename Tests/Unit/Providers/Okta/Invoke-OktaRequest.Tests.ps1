@@ -162,8 +162,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                         MaxRetry = 1
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                }
-                catch { $thrown = $_ }
+                } catch { $thrown = $_ }
 
                 $thrown.Exception.Message | Should-MatchString 'An object with this field already exists'
             }
@@ -187,8 +186,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                         MaxRetry = 1
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                }
-                catch { $thrown = $_ }
+                } catch { $thrown = $_ }
 
                 @($thrown.Exception.Message -split "`n").Count | Should-Be 1
                 $thrown.Exception.InnerException | Should-NotBeNull
@@ -214,8 +212,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                         MaxRetry = 5
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                }
-                catch { $null = $_ }
+                } catch { $null = $_ }
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
             }

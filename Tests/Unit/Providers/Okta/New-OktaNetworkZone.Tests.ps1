@@ -140,7 +140,8 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                   EmailDomain = 'oktalab.example.com' }
+                   EmailDomain = 'oktalab.example.com' 
+                }
             }
             Mock Get-OktaSeededUser {
                 @('awhitfield', 'jnino', 'zmueller', 'talvarez', 'praghunathan' | ForEach-Object {

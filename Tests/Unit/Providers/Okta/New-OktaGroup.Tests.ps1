@@ -342,7 +342,8 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
-                            id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors' })
+                            id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors' 
+                        })
                     }
                     return [PSCustomObject]@{ id = 'rule-existing' }
                 }
@@ -362,7 +363,8 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
-                            id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors' })
+                            id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors' 
+                        })
                     }
                     if ($Path -like '*lifecycle/deactivate') { throw 'HTTP 400 already inactive' }
                     return [PSCustomObject]@{ id = 'rule-existing' }
