@@ -53,12 +53,13 @@
     # which would repeat the same request. The rule matches that function's: the seed tag, or
     # the seed email domain as a true suffix.
     $suffix = '@' + $connection.EmailDomain.TrimStart('@')
+    $seedTag = Get-OktaSeedTag -Prefix $connection.Prefix
+    $ignoreCase = [StringComparison]::OrdinalIgnoreCase
     $seeded = @($existing | Where-Object {
             $userProfile = $_.profile
-            ($userProfile.PSObject.Properties['labSeedTag'] -and
-            $userProfile.labSeedTag -eq (Get-OktaSeedTag -Prefix $connection.Prefix)) -or
-            ($userProfile.login -and
-            $userProfile.login.EndsWith($suffix, [StringComparison]::OrdinalIgnoreCase))
+            $hasSeedTag = $userProfile.PSObject.Properties['labSeedTag'] -and $userProfile.labSeedTag -eq $seedTag
+            $hasSeedLogin = $userProfile.login -and $userProfile.login.EndsWith($suffix, $ignoreCase)
+            $hasSeedTag -or $hasSeedLogin
         })
 
     $inUse = $existing.Count
