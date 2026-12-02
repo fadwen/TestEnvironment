@@ -47,7 +47,7 @@ All notable changes to this module are recorded here. Format follows
   function, `Resolve-TestSecurityProtocol`, in place of their own copies of the decision; the
   third copy, in `New-EntraDeviceCodeToken`, is gone, because both of its requests already go
   through `Invoke-TestWebRequest`. PowerShell 7 was never affected. (#73)
-- **Every example in the help and the READMEs can be pasted as written.** Fifteen, the about
+- **Every example in the help and the READMEs can be pasted as written.** Fourteen, the about
   topic's among them, used placeholders such as `-TenantId <tenant-guid>`, which PowerShell reads
   as a redirection and refuses; they now use variables (`$tenantId`) or example hosts, and the
   `Update-TestContainment` example no longer mixes its output into the command. Fifty-seven
