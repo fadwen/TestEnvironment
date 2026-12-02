@@ -32,22 +32,27 @@
 
     .EXAMPLE
         New-ADTestSecretVault
+
         Creates the default ADTestEnvironment vault with default password "ADTestEnvironmentPassword"
 
     .EXAMPLE
         New-ADTestSecretVault -UseDefaultPassword:$false
+
         Creates the vault but prompts for password instead of using default
 
     .EXAMPLE
         New-ADTestSecretVault -VaultName "ProdVault" -VaultPassword $securePass
+
         Creates a custom named vault with specified password
 
     .EXAMPLE
         New-ADTestSecretVault -Force
+
         Recreates the vault even if it already exists
 
     .EXAMPLE
         New-ADTestSecretVault -GlobalVault
+
         Creates a global vault (AllUsers scope) - requires admin privileges
 
     .OUTPUTS

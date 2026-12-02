@@ -17,6 +17,7 @@
 
 .EXAMPLE
     .\Update-ADTestStub.ps1 -OutputPath .
+
     Regenerates the stubs in place.
 
 .NOTES

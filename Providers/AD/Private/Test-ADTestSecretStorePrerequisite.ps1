@@ -21,14 +21,17 @@
 
     .EXAMPLE
         Test-ADTestSecretStorePrerequisite
+
         Checks and installs missing SecretStore modules
 
     .EXAMPLE
         Test-ADTestSecretStorePrerequisite -InstallIfMissing:$false
+
         Only checks for modules without installing
 
     .EXAMPLE
         Test-ADTestSecretStorePrerequisite -MaxRetries 3 -RetryDelaySeconds 5
+
         Checks and installs modules with custom retry settings for handling "in use" errors
 
     .OUTPUTS

@@ -31,6 +31,7 @@
 
     .EXAMPLE
         Get-OktaEnvironmentReport
+
         Prints a summary to the console
 
     .EXAMPLE
@@ -38,6 +39,7 @@
 
     .EXAMPLE
         Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath .\reports\
+
         Writes one OktaLab<Section>.csv per section: OktaLabUsers.csv, OktaLabGroups.csv,
         OktaLabGroupRules.csv and so on
 

@@ -32,10 +32,12 @@
 
     .EXAMPLE
         Get-OktaServiceApp
+
         Shows the client id, scopes, storage location and protection method
 
     .EXAMPLE
         Get-OktaServiceApp -IncludePrivateKey -Confirm:$false | Select-Object -Expand PrivateJwk
+
         Extracts the raw key, for moving it into another tool
 
     .NOTES

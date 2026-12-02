@@ -94,18 +94,22 @@
     .EXAMPLE
         Connect-OktaEnvironment -OrgUrl https://trial-123456.okta.com -ApiToken $token
         New-OktaEnvironment
+
         The normal first run
 
     .EXAMPLE
         New-OktaEnvironment -WhatIf
+
         Shows every object that would be created, without creating any
 
     .EXAMPLE
         New-OktaEnvironment -Skip ServiceApp -UserCount 4
+
         Seeds a smaller environment and keeps using the SSWS token
 
     .EXAMPLE
         New-OktaEnvironment -Skip Schema, Users -PassThru
+
         Rebuilds only the groups and rules over users that already exist
 
     .NOTES

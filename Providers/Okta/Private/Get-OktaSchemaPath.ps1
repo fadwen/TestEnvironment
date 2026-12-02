@@ -22,6 +22,7 @@
 
     .EXAMPLE
         Get-OktaSchemaPath -Prefix 'OKTALAB'
+
         Returns the default user schema path
 
     .EXAMPLE

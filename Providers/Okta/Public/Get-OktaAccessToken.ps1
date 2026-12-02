@@ -44,6 +44,7 @@
 
     .EXAMPLE
         Get-OktaAccessToken
+
         Mints a token using the saved credential for the connected org
 
     .EXAMPLE
@@ -52,6 +53,7 @@
 
     .EXAMPLE
         Get-OktaAccessToken -Scope okta.users.read
+
         Requests a narrower token than the app is entitled to
 
     .NOTES

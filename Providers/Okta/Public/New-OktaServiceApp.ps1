@@ -99,22 +99,27 @@
 
     .EXAMPLE
         New-OktaServiceApp
+
         Creates the app with the default scopes and writes the key to the default location
 
     .EXAMPLE
         New-OktaServiceApp -Scope okta.users.read, okta.groups.read -AdminRole READ_ONLY_ADMIN
+
         A read-only companion app, for testing a reporting script under least privilege
 
     .EXAMPLE
         New-OktaServiceApp -Force -PassThru
+
         Rotates the key by replacing the app
 
     .EXAMPLE
         New-OktaServiceApp -RevokeApiToken 'bootstrap' -WhatIf
+
         Shows which token would be revoked, without creating or revoking anything
 
     .EXAMPLE
         New-OktaServiceApp -RevokeApiToken 'bootstrap'
+
         Creates the app and retires the SSWS token that created it, once the app has proven
         itself by issuing a token
 
