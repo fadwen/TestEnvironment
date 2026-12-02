@@ -25,6 +25,10 @@ file that failed discovery fails no test.
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
+The run also has a time budget. It warns when the tests take longer than -DurationBudget, and
+fails when they take more than a quarter longer than that, so a slow suite is caught by the
+change that makes it slow.
+
 With -Coverage the script measures command coverage of the shipped code and fails when it is
 below -MinimumCoverage. It lists the coverage of each area, because one figure for the module
 hides an area that is far below the rest. Code that runs in a Start-Job body is in another
@@ -50,6 +54,12 @@ Measures command coverage and enforces -MinimumCoverage.
 .PARAMETER MinimumCoverage
 The lowest coverage, in percent of commands, that passes. The default is the floor the
 workflow enforces. It is ignored without -Coverage.
+
+.PARAMETER DurationBudget
+The time budget of the run in seconds. A run that takes longer writes a warning, and one that
+takes more than a quarter longer fails. The default is the budget the workflow measured for the
+running edition of PowerShell, 300 seconds on PowerShell 7 and 500 on Windows PowerShell. 0
+turns the check off, for a workstation that is slower than the CI runners.
 
 .PARAMETER Verbosity
 How much Pester writes while it runs: None, Normal, Detailed or Diagnostic.
@@ -100,6 +110,10 @@ param(
     [Parameter()]
     [ValidateRange(0, 100)]
     [double]$MinimumCoverage = 72,
+
+    [Parameter()]
+    [ValidateRange(0, 86400)]
+    [int]$DurationBudget,
 
     [Parameter()]
     [ValidateSet('None', 'Normal', 'Detailed', 'Diagnostic')]
@@ -197,6 +211,30 @@ if ($result.Result -ne 'Passed') {
 
 Write-Information ('{0} passed, {1} skipped, in {2:n0} seconds.' -f @(
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
+
+# The standards give a unit suite 30 seconds (TST-47). This suite has about 3,800 tests and runs
+# for minutes, and the 30-second budget was replaced by these, measured on CI. 45 successful runs
+# of the quality gates on 2026-11-30 to 2026-12-02 took 142 to 305 seconds, median 223, in the
+# PowerShell 7.6 job, which also measures coverage, and 200 to 494 seconds, median 443, in the
+# Windows PowerShell 5.1 job. Each budget is about the slowest of those runs; the quarter on top
+# absorbs a slow runner, so a run past it is slower than any the suite has had.
+$editionBudget = @{ Core = 300; Desktop = 500 }
+$budget = $DurationBudget
+if (-not $PSBoundParameters.ContainsKey('DurationBudget')) {
+    $budget = $editionBudget[$PSVersionTable.PSEdition]
+}
+if ($budget -gt 0) {
+    $seconds = [math]::Round($result.Duration.TotalSeconds)
+    $limit = $budget * 1.25
+    if ($seconds -gt $limit) {
+        throw ('The tests took {0} seconds, more than {1:0.##}, a quarter over the budget of {2}.' -f @(
+                $seconds, $limit, $budget))
+    }
+    if ($seconds -gt $budget) {
+        Write-Warning ('The tests took {0} seconds, over the budget of {1}. The run fails past {2:0.##}.' -f @(
+                $seconds, $budget, $limit))
+    }
+}
 
 if ($Coverage) {
     $analyzed = $result.CodeCoverage.CommandsAnalyzedCount

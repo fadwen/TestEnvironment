@@ -37,6 +37,10 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning
 ./Build/Publish-Module.ps1 -WhatIf                          # the full release rehearsal
 ```
 
+The unit run fails when it takes more than a quarter longer than its time budget, 300 seconds on
+PowerShell 7 and 500 on Windows PowerShell, as measured on CI. On a workstation slower than the
+runners, pass `-DurationBudget 0`.
+
 The unit suite reaches no tenant, domain, org, instance or realm; every provider's seed suite
 carries a backstop that fails if a call escapes the mocks. A change to a provider's behaviour
 should also be run against a real one you own, and the pull request should say what you ran and
