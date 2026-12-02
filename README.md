@@ -18,7 +18,7 @@ it down again cleanly. One module, several directories: you name the provider on
 time, and everything afterwards reads the connection rather than being told again.
 
 ```powershell
-Connect-TestEnvironment -Provider Entra -TenantId <tenant-guid> -CertificateThumbprint <thumb>
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -CertificateThumbprint $thumbprint
 New-TestEnvironment
 Get-TestEnvironmentReport
 Test-TestEnvironment
@@ -88,15 +88,16 @@ README says how.
 ```powershell
 Import-Module TestEnvironment
 
-Connect-TestEnvironment -Provider Entra -TenantId <tenant-guid> -CertificateThumbprint <thumbprint>
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -CertificateThumbprint $thumbprint
 Connect-TestEnvironment -Provider AD                                     # the caller's own identity
-Connect-TestEnvironment -Provider Okta -OrgUrl https://<org>.okta.com -ServiceApp
-Connect-TestEnvironment -Provider Authentik -BaseUrl https://<instance> -ServiceAccount
-Connect-TestEnvironment -Provider FreeIPA -BaseUrl https://<server> -ServiceAccount
-Connect-TestEnvironment -Provider PingOne -EnvironmentId <guid> -ClientId <guid> -UseStoredSecret
-Connect-TestEnvironment -Provider OneLogin -Subdomain <account> -UseStoredCredential
-# ...or, for any provider that has stored its credential, the one name they all answer to:
-Connect-TestEnvironment -Provider <name> ... -UseStoredCredential
+Connect-TestEnvironment -Provider Okta -OrgUrl https://trial-123456.okta.com -ServiceApp
+Connect-TestEnvironment -Provider Authentik -BaseUrl https://auth.example.com -ServiceAccount
+Connect-TestEnvironment -Provider FreeIPA -BaseUrl https://ipa.example.com -ServiceAccount
+Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId -ClientId $clientId -UseStoredSecret
+Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -UseStoredCredential
+# ...or, for any provider that has stored its credential, the one name they all answer to,
+# after that provider's own connection parameters:
+Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId -ClientId $clientId -UseStoredCredential
 
 New-TestEnvironment -WhatIf          # see what it would do
 New-TestEnvironment -ShowProgress    # do it

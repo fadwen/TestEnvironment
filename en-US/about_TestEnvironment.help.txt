@@ -28,7 +28,7 @@ LONG DESCRIPTION
 
     Every session follows the same four steps, and the provider is named once:
 
-        Connect-TestEnvironment -Provider Entra -TenantId <id> -ClientId <c> -CertificateThumbprint <t>
+        Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $clientId -CertificateThumbprint $thumbprint
         New-TestEnvironment
         Get-TestEnvironmentReport
         Test-TestEnvironment

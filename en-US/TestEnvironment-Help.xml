@@ -307,7 +307,7 @@ Connect-TestEnvironment -Provider AD
         <maml:title>--------- Example 2: Connects app-only to Entra with a certificate ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
-Connect-TestEnvironment -Provider Entra -TenantId &lt;id&gt; -ClientId &lt;c&gt; -CertificateThumbprint &lt;t&gt;
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $clientId -CertificateThumbprint $thumbprint
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: Nothing, unless -PassThru is supplied</maml:para>
@@ -321,7 +321,7 @@ Connect-TestEnvironment -Provider Entra -TenantId &lt;id&gt; -ClientId &lt;c&gt;
         <maml:title>--------- Example 3: Reconnects with whatever the provider stored ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
-Connect-TestEnvironment -Provider PingOne -EnvironmentId &lt;id&gt; -ClientId &lt;c&gt; -UseStoredCredential
+Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId -ClientId $clientId -UseStoredCredential
 Connect-TestEnvironment -Provider FreeIPA -BaseUrl https://ipa.example.com -UseStoredCredential
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
@@ -336,7 +336,7 @@ Connect-TestEnvironment -Provider FreeIPA -BaseUrl https://ipa.example.com -UseS
         <maml:title>--------- Example 4: Signs a human in once so the module can create the app it uses afterwards ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
-Connect-TestEnvironment -Provider Entra -TenantId &lt;id&gt; -Interactive
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp
 ```</maml:para>
           <maml:para>&#x80;</maml:para>

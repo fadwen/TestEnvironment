@@ -58,14 +58,17 @@
 
     .EXAMPLE
         Remove-OktaEnvironment -WhatIf
+
         Lists every object that would be deleted. Worth running first, every time.
 
     .EXAMPLE
         Remove-OktaEnvironment -Force
+
         Tears the environment down without prompting
 
     .EXAMPLE
         Remove-OktaEnvironment -Keep ServiceApp, Schema -Force
+
         Clears the users, groups and rules but keeps the app you authenticate with, ready for
         an immediate re-seed
 

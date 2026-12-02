@@ -27,10 +27,12 @@
 
     .EXAMPLE
         $entry = New-ADTestPasswordExportEntry -ServiceAccountName "svc-app1" -Password "SecurePass123!"
+
         Creates a basic password export entry
 
     .EXAMPLE
         $entry = New-ADTestPasswordExportEntry -ServiceAccountName "svc-db1" -Password "DatabasePass456@" -Description "Database service account" -Department "IT"
+
         Creates a detailed password export entry
 
     .OUTPUTS

@@ -62,15 +62,18 @@
     .EXAMPLE
         $token = Read-Host 'SSWS token' -AsSecureString
         Connect-OktaEnvironment -OrgUrl https://trial-123456.okta.com -ApiToken $token
+
         First run: bootstrap with the API token
 
     .EXAMPLE
         Connect-OktaEnvironment -OrgUrl https://trial-123456.okta.com -ServiceApp
+
         Every run after that: authenticate as the app
 
     .EXAMPLE
         Connect-OktaEnvironment -OrgUrl https://trial-123456.okta.com -ApiToken $token `
             -Prefix CONTOSO -EmailDomain contoso-lab.example.com
+
         Seed under a different prefix, so two labs can share one tenant
 
     .NOTES

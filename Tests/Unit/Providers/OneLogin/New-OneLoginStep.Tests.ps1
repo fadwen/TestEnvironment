@@ -270,7 +270,10 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
 
         It 'locks again only when the lock is missing or has less than a month left' {
             InModuleScope TestEnvironment {
-                $script:Until = (Get-Date).AddDays(200)
+                # A fixed clock: New-OneLoginUser compares the lock with Get-Date.
+                $script:Now = [datetime]::new(2026, 6, 1, 12, 0, 0, [DateTimeKind]::Local)
+                Mock Get-Date { $script:Now }
+                $script:Until = $script:Now.AddDays(200)
                 Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } {
                     [PSCustomObject]@{ id = 4008; username = 'zz-test-ofitzgerald'; status = 3; state = 1; locked_until = $script:Until.ToString('o') }
                 }
@@ -278,7 +281,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 @($script:Sent | Where-Object Path -like '/api/1/users/*/lock_user') | Should-BeCollection -Count 0
 
                 $script:Sent.Clear()
-                $script:Until = (Get-Date).AddDays(3)
+                $script:Until = $script:Now.AddDays(3)
                 $null = New-OneLoginUser -Username ofitzgerald -Confirm:$false
                 @($script:Sent | Where-Object Path -eq '/api/1/users/4008/lock_user') | Should-BeCollection -Count 1
             }

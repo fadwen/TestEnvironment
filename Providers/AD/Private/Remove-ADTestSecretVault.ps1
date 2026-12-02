@@ -26,18 +26,22 @@
 
     .EXAMPLE
         Remove-ADTestSecretVault
+
         Removes the default ADTestEnvironment vault
 
     .EXAMPLE
         Remove-ADTestSecretVault -ResetSecretStore
+
         Removes the default vault AND resets SecretStore configuration
 
     .EXAMPLE
         Remove-ADTestSecretVault -VaultName "ProdVault" -ResetSecretStore -Force
+
         Removes a custom vault, resets SecretStore, without prompts
 
     .EXAMPLE
         Remove-ADTestSecretVault -GlobalVault -Force
+
         Removes a global vault (AllUsers scope) without prompts
 
     .OUTPUTS

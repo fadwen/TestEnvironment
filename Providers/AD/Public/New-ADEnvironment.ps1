@@ -62,35 +62,43 @@
 
     .EXAMPLE
         New-ADEnvironment
+
         Creates the complete test environment
 
     .EXAMPLE
         New-ADEnvironment -UseSecretStore
+
         Creates the complete test environment with service account passwords stored in SecretStore vault
 
     .EXAMPLE
-        $vaultPass = ConvertTo-SecureString "VaultPass123!" -AsPlainText -Force
+        $vaultPass = Read-Host -Prompt 'Vault password' -AsSecureString
         New-ADEnvironment -UseSecretStore -VaultName "ProdVault" -VaultPassword $vaultPass
+
         Creates the environment with passwords stored in a custom named vault
 
     .EXAMPLE
         New-ADEnvironment -UseSecretStore -GlobalVault
+
         Creates the environment with service account passwords in a global vault (requires admin privileges)
 
     .EXAMPLE
         New-ADEnvironment -WhatIf
+
         Shows what would be created without making changes
 
     .EXAMPLE
         New-ADEnvironment -Skip Devices,Groups
+
         Creates only OUs, users, and service accounts
 
     .EXAMPLE
         New-ADEnvironment -Skip ServiceAccounts
+
         Creates OUs, users, devices, and groups but skips service accounts
 
     .EXAMPLE
         New-ADEnvironment -Skip OUStructure,Users,Devices,ServiceAccounts,Groups -WhatIf
+
         Shows what would happen if all components were skipped (essentially a no-op)
 
     .OUTPUTS

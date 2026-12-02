@@ -39,27 +39,33 @@
 
     .EXAMPLE
         Remove-ADEnvironment -WhatIf
+
         Shows what would be removed without making changes
 
     .EXAMPLE
         Remove-ADEnvironment -Keep Users, Groups -Force
+
         Removes the devices, service accounts, policies and DNS, leaving the people and the
         groups in place for a report that was already written against them
 
     .EXAMPLE
         Remove-ADEnvironment -RemoveOUs -Force
+
         Removes all test data including OUs and SecretStore vault without confirmation
 
     .EXAMPLE
         Remove-ADEnvironment -VaultName "CustomVault"
+
         Removes test data and a custom named vault
 
     .EXAMPLE
         Remove-ADEnvironment -ResetSecretStore -Force
+
         Removes test data, vault, AND resets SecretStore configuration without prompts
 
     .EXAMPLE
         Remove-ADEnvironment -GlobalVault -Force
+
         Removes test data and a global vault (requires admin privileges)
 
     .OUTPUTS

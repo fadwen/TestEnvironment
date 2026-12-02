@@ -58,9 +58,9 @@ also accepts Europe, Canada, AsiaPacific and Australia, which have not been exer
 # -AuthEnvironmentId is the environment the worker LIVES in, which on a trial is usually
 # Administrators rather than the sandbox being seeded.
 $secret = Read-Host 'Worker secret' -AsSecureString
-Connect-TestEnvironment -Provider PingOne -EnvironmentId <sandbox guid> `
-    -ClientId <worker guid> -ClientSecret $secret `
-    -AuthEnvironmentId <administrators guid> -SaveSecret
+Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId `
+    -ClientId $clientId -ClientSecret $secret `
+    -AuthEnvironmentId $authEnvironmentId -SaveSecret
 
 New-TestEnvironment -WhatIf          # list what it would create, creating nothing
 New-TestEnvironment -ShowProgress    # create it

@@ -34,8 +34,8 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
 
     if (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretStore) {
-        Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction SilentlyContinue
-        Import-Module Microsoft.PowerShell.SecretStore -Force -ErrorAction SilentlyContinue
+        if (-not (Get-Module -Name Microsoft.PowerShell.SecretManagement)) { Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction SilentlyContinue }
+        if (-not (Get-Module -Name Microsoft.PowerShell.SecretStore)) { Import-Module Microsoft.PowerShell.SecretStore -ErrorAction SilentlyContinue }
     }
 }
 

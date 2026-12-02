@@ -29,6 +29,10 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment -Parameters @{ DataPath = $script:DataPath } {
             param($DataPath)
             Mock Write-TestMessage { }
+            # A fixed clock: the verifier compares each lock with Get-Date, and the fixtures
+            # below are built from the same instant, so no result depends on when the suite runs.
+            $script:Now = [datetime]::new(2026, 6, 1, 12, 0, 0, [DateTimeKind]::Local)
+            Mock Get-Date { $script:Now }
             Mock Get-OneLoginConnection { @{ Subdomain = 'contoso'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' } }
             Mock Resolve-OneLoginSeedName {
                 switch ($Kind) {
@@ -68,7 +72,7 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
                     state = $script:OneLoginUserState[$row.State]
                     group_id = $(if ($row.Group) { $groupId[$row.Group] } else { $null })
                     manager_user_id = $(if ($row.Manager) { $idOf[$row.Manager] } else { $null })
-                    locked_until = $(if ($row.Status -eq 'Locked') { (Get-Date).AddDays(364).ToUniversalTime().ToString('o') } else { $null })
+                    locked_until = $(if ($row.Status -eq 'Locked') { $script:Now.AddDays(364).ToUniversalTime().ToString('o') } else { $null })
                 }
                 $directory = Resolve-OneLoginDirectoryIdentity -Row $row -RoleNameByKey $roleDataName -GroupNameByKey $groupDataName -Connection $connection
                 foreach ($name in $directory.Keys) { $user | Add-Member -NotePropertyName $name -NotePropertyValue $directory[$name] }
@@ -162,7 +166,7 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
             $orders = $script:Fixture.ApiAuthorizations | Where-Object name -eq 'ZZ-TEST-Orders API'
             $script:ApiPart["$($orders.id)/clients"] = @($script:ApiPart["$($orders.id)/clients"]) + [PSCustomObject]@{ app_id = $script:AppId['wiki-saml']; scopes = @([PSCustomObject]@{ value = 'orders:admin' }) }
             ($script:Fixture.Users | Where-Object username -eq 'zz-test-jnino').samaccountname = 'jnino'
-            ($script:Fixture.Users | Where-Object username -eq 'zz-test-ofitzgerald').locked_until = (Get-Date).AddHours(2).ToUniversalTime().ToString('o')
+            ($script:Fixture.Users | Where-Object username -eq 'zz-test-ofitzgerald').locked_until = $script:Now.AddHours(2).ToUniversalTime().ToString('o')
 
             $checks = (Test-OneLoginEnvironment -SkipMembership -Quiet).Checks
             @(($checks | Where-Object Name -eq 'Policy settings').Missing) | Should-BeCollection @('strict-office: minimum_password_length is 8, should be 14')

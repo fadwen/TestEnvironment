@@ -53,7 +53,7 @@
         EntraServiceApp when -PassThru is supplied
 
     .EXAMPLE
-        PS> Connect-EntraEnvironment -TenantId <tenant> -Interactive
+        PS> Connect-EntraEnvironment -TenantId $tenantId -Interactive
         PS> New-EntraServiceApp -PassThru
 
         DESCRIPTION: Signs a human in once, then creates and authorises the application
@@ -61,7 +61,7 @@
         USE CASE: First run against a new tenant
 
     .EXAMPLE
-        PS> Connect-EntraEnvironment -TenantId <tenant> -Interactive
+        PS> Connect-EntraEnvironment -TenantId $tenantId -Interactive
         PS> New-EntraServiceApp -Scope User.ReadWrite.All, Group.ReadWrite.All
 
         DESCRIPTION: Grants only what a directory-only seed needs

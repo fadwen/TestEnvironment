@@ -22,18 +22,22 @@
 
     .EXAMPLE
         Get-ADEnvironmentReport
+
         Displays a console report with complete details
 
     .EXAMPLE
         Get-ADEnvironmentReport -OutputFormat HTML -OutputPath "C:\Reports\ADTestReport.html"
+
         Writes one HTML page with a table per section
 
     .EXAMPLE
         Get-ADEnvironmentReport -OutputFormat CSV -OutputPath "C:\Reports\"
+
         Writes one ADLab<Section>.csv per section, group members included
 
     .EXAMPLE
         $report = Get-ADEnvironmentReport -PassThru
+
         The report object, for a script
 
     .OUTPUTS

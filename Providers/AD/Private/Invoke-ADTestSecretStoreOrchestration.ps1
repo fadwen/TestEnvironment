@@ -31,10 +31,12 @@
 
     .EXAMPLE
         Invoke-ADTestSecretStoreOrchestration -PasswordData $passwords -VaultName "TestVault"
+
         Creates vault and stores passwords
 
     .EXAMPLE
         Invoke-ADTestSecretStoreOrchestration -PasswordData $passwords -GlobalVault
+
         Creates global vault and stores passwords
 
     .OUTPUTS

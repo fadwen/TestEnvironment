@@ -47,6 +47,17 @@ All notable changes to this module are recorded here. Format follows
   function, `Resolve-TestSecurityProtocol`, in place of their own copies of the decision; the
   third copy, in `New-EntraDeviceCodeToken`, is gone, because both of its requests already go
   through `Invoke-TestWebRequest`. PowerShell 7 was never affected. (#73)
+- **Every example in the help and the READMEs can be pasted as written.** Fourteen, the about
+  topic's among them, used placeholders such as `-TenantId <tenant-guid>`, which PowerShell reads
+  as a redirection and refuses; they now use variables (`$tenantId`) or example hosts, and the
+  `Update-TestContainment` example no longer mixes its output into the command. Fifty-seven
+  examples in the help of the AD and Okta commands ran their description into the command, so
+  `Get-Help` showed the sentence as code; a blank line now separates them. One example of the
+  Entra seed-data script named the script by an old name, and one passed a password written in
+  the example; it now reads it with `Read-Host -AsSecureString`. A contract test parses every
+  example in the READMEs, the help Markdown, the comment-based help and the about topic, fails
+  on a command that does not exist, and binds each call to the module or its scripts against the
+  real command, so a renamed command or parameter fails there before a reader finds it. (#77)
 
 ## [1.5.0] - 2026-09-29
 
