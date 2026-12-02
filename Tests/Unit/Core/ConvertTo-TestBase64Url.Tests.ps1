@@ -44,6 +44,30 @@ Describe 'ConvertTo-TestBase64Url' -Tag 'Unit' {
         }
     }
 
+    It 'leaves no padding at any length from 1 to 12 bytes' {
+        InModuleScope TestEnvironment {
+            # Every remainder class over a multiple of three, four times over.
+            $encoded = @(foreach ($length in 1..12) { ConvertTo-TestBase64Url -Bytes ([byte[]](1..$length)) })
+
+            $encoded | Should-BeCollection -Count 12
+            $encoded | Should-All { $_ -notmatch '=' }
+        }
+    }
+
+    It 'substitutes a plus and a slash in the same input' {
+        InModuleScope TestEnvironment {
+            # 0xFB 0xFF encodes to '+/' in standard base64, so this input produces both of the
+            # characters that must be swapped, not just one of them.
+            $bytes = [byte[]]@(0xFB, 0xFF, 0xBF, 0xFF, 0xEF, 0xFF)
+            $standard = [Convert]::ToBase64String($bytes)
+            $result = ConvertTo-TestBase64Url -Bytes $bytes
+
+            $standard | Should-MatchString '\+'
+            $standard | Should-MatchString '/'
+            $result | Should-NotMatchString '[+/=]'
+        }
+    }
+
     It 'encodes an empty array to an empty string' {
         InModuleScope TestEnvironment {
             ConvertTo-TestBase64Url -Bytes ([byte[]]@()) | Should-Be ''
@@ -57,6 +81,27 @@ Describe 'ConvertTo-TestBase64Url' -Tag 'Unit' {
 
             $decoded.Count | Should-Be 256
             [Convert]::ToBase64String($decoded) | Should-Be ([Convert]::ToBase64String($original))
+        }
+    }
+
+    It 'round-trips random bytes at lengths up to 256' {
+        InModuleScope TestEnvironment {
+            # Whether a '+' or padding turns up depends on the content of a key, not only its
+            # length, so fixed patterns alone do not cover what a real signature produces.
+            $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+            try {
+                $pairs = @(foreach ($length in 1, 2, 3, 16, 31, 32, 255, 256) {
+                        $bytes = [byte[]]::new($length)
+                        $random.GetBytes($bytes)
+                        $decoded = ConvertFrom-TestBase64Url -Text (ConvertTo-TestBase64Url -Bytes $bytes)
+                        , @([Convert]::ToBase64String($bytes), [Convert]::ToBase64String($decoded))
+                    })
+            } finally {
+                $random.Dispose()
+            }
+
+            $pairs | Should-BeCollection -Count 8
+            $pairs | Should-All { $_[0] -ceq $_[1] }
         }
     }
 
@@ -94,6 +139,12 @@ Describe 'ConvertFrom-TestBase64Url' -Tag 'Unit' {
             # from any byte sequence. Accepting it would mean silently returning wrong bytes.
             { ConvertFrom-TestBase64Url -Text 'ABCDE' -ErrorAction Stop } |
                 Should-Throw -ExceptionMessage '*one character over*'
+        }
+    }
+
+    It 'returns nothing for an empty string' {
+        InModuleScope TestEnvironment {
+            @(ConvertFrom-TestBase64Url -Text '') | Should-BeCollection -Count 0
         }
     }
 

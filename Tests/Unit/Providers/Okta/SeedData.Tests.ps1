@@ -22,6 +22,9 @@ BeforeAll {
     # folders: an Okta CSV is shared with nothing.
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
 }
+
+# Exception to TST-01: this suite tests the Okta users, groups, group rules and profile attributes
+# files together, so no one file name fits it.
 Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
 
     BeforeAll {

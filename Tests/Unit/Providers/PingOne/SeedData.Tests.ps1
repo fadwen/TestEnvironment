@@ -27,6 +27,8 @@ BeforeAll {
     $script:Split = { param($value) @(([string]$value -split ';') | Where-Object { $_ }) }
 }
 
+# Exception to TST-01: this suite tests every seed data file under Providers/PingOne/Data together,
+# so no one file name fits it.
 Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Shape' {

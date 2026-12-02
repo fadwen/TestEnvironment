@@ -31,6 +31,14 @@ $script:TestEnvironmentDefaultPrefix = 'ZZ-TEST-'
 
 # --- Core -------------------------------------------------------------------------------
 # Loaded first, because providers call into it.
+# Exception to MOD-01: the functions live in Core, in a Private and a Public folder for each
+# provider under Providers, and in Public for the shared dispatchers, not in one Private and one
+# Public folder. A provider appears by existing under Providers and is loaded and shipped as a
+# unit with its data; one pair of folders would mix every provider's functions together.
+# Exception to MOD-05: the load order is Core, then each provider's Private, Public and
+# Initialize.ps1, then the shared dispatchers in Public, not Classes, Private, Public, because
+# providers call into Core and the dispatchers into the providers. Only the order is excused;
+# strict mode and failing the import when a file fails to load are not.
 foreach ($function in (Get-ChildItem -Path "$ModuleRoot\Core\*.ps1" -ErrorAction SilentlyContinue)) {
     Write-Verbose "Loading core function: $($function.Name)"
     . $function.FullName

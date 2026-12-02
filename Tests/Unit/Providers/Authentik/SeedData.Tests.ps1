@@ -34,6 +34,8 @@ BeforeAll {
     $script:Stages = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikStages.csv') -Encoding UTF8)
 }
 
+# Exception to TST-01: this suite tests every seed data file under Providers/Authentik/Data together,
+# so no one file name fits it.
 Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Counts' {

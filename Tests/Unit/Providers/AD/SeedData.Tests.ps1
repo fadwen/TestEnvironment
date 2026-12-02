@@ -33,6 +33,8 @@ BeforeAll {
     $script:DataRoot = Join-Path $script:ModuleRoot 'Providers\AD\Data'
 }
 
+# Exception to TST-01: this suite tests every seed data file under Providers/AD/Data together,
+# so no one file name fits it.
 Describe 'AD seed data' -Tag 'Unit', 'Contract' {
 
     It '<Name>.csv exists and parses' -ForEach $script:SeedFile {

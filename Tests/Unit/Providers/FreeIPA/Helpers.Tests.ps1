@@ -18,6 +18,8 @@ BeforeAll {
 }
 
 
+# Exception to TST-01: this suite tests the small FreeIPA helper files together, one Describe for
+# each, so no one file name fits it.
 Describe 'Get-FreeIPASeedMarker and Get-FreeIPAServiceAccountName' -Tag 'Unit', 'Private' {
 
     It 'derives the lower-case name prefix, the tag, the marker and the class attribute from one prefix' {

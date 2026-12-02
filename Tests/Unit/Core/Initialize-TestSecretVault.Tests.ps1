@@ -167,4 +167,92 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' -Skip:(-not $script:
             $result.Available | Should-BeTrue
         }
     }
+
+    Context 'With the store state read through Get-SecretStoreConfiguration' {
+        # The tests above replace Get-TestSecretStoreState, so they prove what the vault does with
+        # each state but not that the state is read correctly on the way in. These mock one layer
+        # lower, so a store that throws because it is locked travels through the real state check
+        # into the real initializer, which is the path that once reconfigured another module's
+        # store.
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration {
+                    [PSCustomObject]@{ Authentication = 'Password'; Interaction = 'None' }
+                }
+            }
+        }
+
+        It 'configures a store that has never been configured' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration { throw 'The SecretStore has not been configured.' }
+
+                Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false | Out-Null
+
+                Should-Invoke Set-SecretStoreConfiguration -Times 1 -Exactly
+            }
+        }
+
+        It 'NEVER reconfigures a store another module already configured' {
+            InModuleScope TestEnvironment {
+                Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false | Out-Null
+
+                Should-NotInvoke Set-SecretStoreConfiguration
+            }
+        }
+
+        It 'treats a LOCKED store as configured and unlocks it' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration {
+                    throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
+                }
+
+                Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false | Out-Null
+
+                Should-NotInvoke Set-SecretStoreConfiguration
+                Should-Invoke Unlock-SecretStore -Times 1 -Exactly
+            }
+        }
+
+        It 'adapts to a passwordless store rather than imposing a password on it' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None'; Interaction = 'None' } }
+
+                $result = Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false
+
+                Should-NotInvoke Set-SecretStoreConfiguration
+                Should-NotInvoke Unlock-SecretStore
+                $result.Available | Should-BeTrue
+            }
+        }
+
+        It 'fails loudly when the store cannot be unlocked' {
+            InModuleScope TestEnvironment {
+                Mock Unlock-SecretStore { throw 'Store file integrity check failed.' }
+
+                { Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false -ErrorAction Stop } |
+                    Should-Throw -ExceptionMessage '*VaultPassword*'
+            }
+        }
+
+        It 'names the other modules in that failure, because they are the likely cause' {
+            InModuleScope TestEnvironment {
+                Mock Unlock-SecretStore { throw 'Store file integrity check failed.' }
+
+                { Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false -ErrorAction Stop } |
+                    Should-Throw -ExceptionMessage '*per-user store*'
+            }
+        }
+
+        It 'registers the vault only when it does not already exist' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Test' } }
+
+                $result = Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false
+
+                Should-NotInvoke Register-SecretVault
+                $result.Created | Should-BeFalse
+                $result.Available | Should-BeTrue
+            }
+        }
+    }
 }
