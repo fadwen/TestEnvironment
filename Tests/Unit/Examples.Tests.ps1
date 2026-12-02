@@ -1,103 +1,40 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    Every usage example the repository shows a reader parses, and every call it makes to this
-    module, or to one of its scripts, names parameters that command has (TST-45).
+    Every usage example the repository shows a reader parses, names only commands that exist,
+    and calls this module and its scripts with parameters they have (TST-45).
 
-    The examples come from three places: the fenced PowerShell blocks of each README and of
-    the help Markdown under docs/TestEnvironment, and the .EXAMPLE sections of the comment-based
-    help of every function in the module and of every script. None of them can be run as
-    written here, because they reach a tenant, a domain or an org, so each is bound statically
-    against the real command instead: a renamed or removed parameter, a typo, or a placeholder
-    that does not parse fails here rather than in front of a reader.
+    Get-DocumentedExample.ps1 says where the examples come from: the README files, the help
+    Markdown, the comment-based help of every function and script, and the about topics. None
+    of them can be run as written here, because each reaches a tenant, a domain or an org, so
+    each is checked statically instead:
+
+    - it parses, so a placeholder such as <tenant-guid> fails;
+    - every command it names resolves, inside the module so that private functions count, and a
+      script path resolves beside the file the example came from or at the module root, so a
+      renamed command fails, and so does a description written on the code side of an example;
+    - every call to a function of the module or to one of its scripts binds against the real
+      command, so a renamed or removed parameter fails.
 
     The shared commands (New-TestEnvironment and the rest) declare the parameters of whichever
     provider is connected, so an example is bound once for each provider it could be meant for:
     the provider its own Connect-TestEnvironment line names, or every provider when it names
-    none. It passes when the calls bind for at least one of them.
+    none. It passes when its calls bind for at least one of them.
+
+    Every example is checked once, in one pass before the tests run, and each test only reads its
+    own result: checking inside each test cost about 40 ms an example in Pester's own work.
 #>
 
 BeforeDiscovery {
     $moduleRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-
-    # The fenced PowerShell blocks of a Markdown file, with the line each one starts on.
-    $getFencedBlock = {
-        param([string]$Path)
-
-        $lines = [System.IO.File]::ReadAllLines($Path)
-        $inside = $false
-        $start = 0
-        $buffer = $null
-        for ($index = 0; $index -lt $lines.Count; $index++) {
-            $line = $lines[$index]
-            if (-not $inside -and $line -match '^\s*```powershell\s*$') {
-                $inside = $true
-                $start = $index + 2
-                $buffer = [System.Collections.Generic.List[string]]::new()
-                continue
-            }
-            if ($inside -and $line -match '^\s*```\s*$') {
-                $inside = $false
-                @{ Line = $start; Text = ($buffer -join "`n") }
-                continue
-            }
-            if ($inside) { $buffer.Add($line) }
-        }
-    }
-
-    # The code of each .EXAMPLE in a file's comment-based help: the lines before the first
-    # blank line, without a PS> prompt, which is what Get-Help shows as the command.
-    $getHelpExample = {
-        param([string]$Path)
-
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$null, [ref]$null)
-        $owners = @($ast) + @($ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                }, $true))
-        foreach ($owner in $owners) {
-            $help = $owner.GetHelpContent()
-            if (-not $help) { continue }
-            $name = if ($owner -is [System.Management.Automation.Language.FunctionDefinitionAst]) { $owner.Name } else { '(script)' }
-            $number = 0
-            foreach ($example in $help.Examples) {
-                $number++
-                $code = [System.Collections.Generic.List[string]]::new()
-                foreach ($line in (($example -replace "`r", '') -split "`n")) {
-                    if (-not $line.Trim()) {
-                        if ($code.Count -gt 0) { break }
-                        continue
-                    }
-                    $code.Add(($line -replace '^\s*PS[^>]*>\s?', ''))
-                }
-                @{ Line = $owner.Extent.StartLineNumber; Name = '{0} example {1}' -f $name, $number; Text = ($code -join "`n") }
-            }
-        }
-    }
-
-    $relative = { param([string]$Path) $Path.Substring($moduleRoot.Length + 1).Replace('\', '/') }
-
-    $markdown = @(
-        Get-ChildItem -LiteralPath $moduleRoot -Filter 'README.md' -Recurse -File |
-            Where-Object { $_.FullName -notmatch '[\\/](\.git|\.github|\.claude|\.agents|out)[\\/]' }
-        Get-ChildItem -LiteralPath (Join-Path $moduleRoot 'docs') -Filter '*.md' -Recurse -File
-    )
-    $script:MarkdownExample = @(
-        foreach ($file in $markdown) {
-            foreach ($block in (& $getFencedBlock $file.FullName)) {
-                @{ Source = & $relative $file.FullName; Line = $block.Line; Text = $block.Text }
-            }
-        }
-    )
-
-    $scriptFolder = foreach ($folder in 'Core', 'Providers', 'Public', 'Build', 'Verify', 'Tests') {
-        Join-Path $moduleRoot $folder
-    }
-    $script:HelpExample = @(
-        foreach ($file in (Get-ChildItem -LiteralPath $scriptFolder -Filter '*.ps1' -Recurse -File)) {
-            if ($file.Name -like '*.Tests.ps1') { continue }
-            foreach ($example in (& $getHelpExample $file.FullName)) {
-                @{ Source = & $relative $file.FullName; Line = $example.Line; Name = $example.Name; Text = $example.Text }
+    . (Join-Path $PSScriptRoot 'Get-DocumentedExample.ps1')
+    $script:Example = @(
+        foreach ($example in (Get-DocumentedExample -ModuleRoot $moduleRoot)) {
+            @{
+                Source = $example.Source
+                Line = $example.Line
+                Name = $example.Name
+                Key = '{0}|{1}|{2}' -f $example.Source, $example.Line, $example.Name
             }
         }
     )
@@ -109,87 +46,150 @@ BeforeAll {
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
     if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    . (Join-Path $PSScriptRoot 'Get-DocumentedExample.ps1')
+    $examples = @(Get-DocumentedExample -ModuleRoot $script:ModuleRoot)
+    $script:ExampleCount = $examples.Count
+    $script:KeyCount = @($examples | ForEach-Object { '{0}|{1}|{2}' -f $_.Source, $_.Line, $_.Name } | Sort-Object -Unique).Count
 
-    # Binds every call in an example to a command of this module, or to one of its scripts, and
-    # returns one line for each parameter that did not bind. It runs inside the module because a
-    # private function resolves only there, and a call to a command that does not resolve binds
-    # every name it is given without complaint.
-    $script:GetBindingFailure = {
-        param([string]$Text, [string]$ModuleRoot)
+    # Commands the examples use from modules a CI host does not have: RSAT on every runner, and
+    # PSResourceGet on the Windows PowerShell 5.1 one. Each is a real command of the module named
+    # beside it; nothing else is accepted unresolved.
+    $external = @{
+        'Get-ADObject' = 'ActiveDirectory'
+        'Get-GPO' = 'GroupPolicy'
+        'Install-PSResource' = 'Microsoft.PowerShell.PSResourceGet'
+    }
 
-        InModuleScope TestEnvironment -Parameters @{ Text = $Text; ModuleRoot = $ModuleRoot } {
-            param($Text, $ModuleRoot)
+    # Checks every example in one pass inside the module, where a private function resolves, and
+    # returns each example's problems by key. A call to a command that does not resolve would
+    # bind any parameter name without complaint, which is why resolving comes first.
+    $checkArgs = @{ Example = $examples; ModuleRoot = $script:ModuleRoot; External = @($external.Keys) }
+    $script:Result = InModuleScope TestEnvironment -Parameters $checkArgs {
+        param($Example, $ModuleRoot, $External)
 
-            $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$null)
-            $calls = @($ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst]
-                    }, $true) | Where-Object {
-                    $name = $_.GetCommandName()
-                    if (-not $name) { return $false }
-                    if ($name -like '*.ps1') {
-                        return Test-Path -LiteralPath (Join-Path $ModuleRoot $name)
-                    }
-                    $command = Get-Command -Name $name -CommandType Function -ErrorAction SilentlyContinue
-                    $null -ne $command -and $command.ModuleName -eq 'TestEnvironment'
-                })
-            if ($calls.Count -eq 0) { return }
-
-            # The provider an example is meant for is the one its own connect line names. The
-            # shared commands mirror the connected provider's parameters, so without one every
-            # provider is tried and the example has to bind for at least one of them.
-            $named = @($calls | Where-Object { $_.GetCommandName() -eq 'Connect-TestEnvironment' } | ForEach-Object {
-                    $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($_, $true)
-                    if ($binding.BoundParameters.ContainsKey('Provider')) { $binding.BoundParameters['Provider'].ConstantValue }
-                } | Where-Object { $_ })
-            $all = @((Get-Command -Name Connect-TestEnvironment).Parameters['Provider'].Attributes |
-                    Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } |
-                    ForEach-Object { $_.ValidValues })
-            $candidates = if ($named.Count -gt 0) { $named } else { $all }
-
-            $savedProvider = $script:ActiveProvider
-            Push-Location -LiteralPath $ModuleRoot
-            try {
-                $best = $null
-                foreach ($provider in $candidates) {
-                    $script:ActiveProvider = $provider
-                    $failures = @(foreach ($call in $calls) {
-                            $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($call, $true)
-                            foreach ($key in $binding.BindingExceptions.Keys) {
-                                '{0} -{1}: {2}' -f $call.GetCommandName(), $key,
-                                $binding.BindingExceptions[$key].BindingException.Message
-                            }
-                        })
-                    if ($failures.Count -eq 0) { return }
-                    if ($null -eq $best -or $failures.Count -lt $best.Count) { $best = $failures }
+        $providers = @((Get-Command -Name Connect-TestEnvironment).Parameters['Provider'].Attributes |
+                Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } |
+                ForEach-Object { $_.ValidValues })
+        $result = @{}
+        # Looking a name up searches every module on the path when it is not found, so each name
+        # is looked up once.
+        $commandOf = @{}
+        # A helper's examples may call the functions its own file defines.
+        $definedIn = @{}
+        $savedProvider = $script:ActiveProvider
+        try {
+            foreach ($item in $Example) {
+                $key = '{0}|{1}|{2}' -f $item.Source, $item.Line, $item.Name
+                $problems = [System.Collections.Generic.List[string]]::new()
+                $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseInput($item.Text, [ref]$null, [ref]$errors)
+                foreach ($parseError in @($errors)) { $problems.Add(('Does not parse: {0}' -f $parseError.Message)) }
+                if ($problems.Count -gt 0) {
+                    $result[$key] = $problems.ToArray()
+                    continue
                 }
-                $best
-            } finally {
-                Pop-Location
-                $script:ActiveProvider = $savedProvider
+
+                $sourcePath = Join-Path $ModuleRoot $item.Source
+                $sourceFolder = Split-Path -Path $sourcePath -Parent
+                if (-not $definedIn.ContainsKey($item.Source)) {
+                    $definedIn[$item.Source] = @()
+                    if ($item.Source -like '*.ps1') {
+                        $sourceAst = [System.Management.Automation.Language.Parser]::ParseFile($sourcePath, [ref]$null, [ref]$null)
+                        $definedIn[$item.Source] = @($sourceAst.FindAll({
+                                    param($node)
+                                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                                }, $true) | ForEach-Object { $_.Name })
+                    }
+                }
+                $toBind = [System.Collections.Generic.List[object]]::new()
+                foreach ($call in $ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.CommandAst]
+                        }, $true)) {
+                    $name = $call.GetCommandName()
+                    # A script block or a variable invoked with & has no name to resolve.
+                    if (-not $name) { continue }
+
+                    if ($name -match '[\\/]' -or $name -like '*.ps1') {
+                        $base = $null
+                        foreach ($folder in $sourceFolder, $ModuleRoot) {
+                            if (Test-Path -LiteralPath (Join-Path $folder $name) -PathType Leaf) {
+                                $base = $folder
+                                break
+                            }
+                        }
+                        if ($base) {
+                            $toBind.Add(@{ Call = $call; Location = $base })
+                        } else {
+                            $problems.Add(('{0}: no such script beside {1} or at the module root' -f $name, $item.Source))
+                        }
+                        continue
+                    }
+
+                    if (-not $commandOf.ContainsKey($name)) {
+                        $commandOf[$name] = @(Get-Command -Name $name -ErrorAction SilentlyContinue)
+                    }
+                    $command = $commandOf[$name]
+                    if ($command.Count -eq 0) {
+                        $known = $External -contains $name -or $definedIn[$item.Source] -contains $name
+                        if (-not $known) { $problems.Add(('{0}: not a command' -f $name)) }
+                        continue
+                    }
+                    if ($command[0].CommandType -eq 'Function' -and $command[0].ModuleName -eq 'TestEnvironment') {
+                        $toBind.Add(@{ Call = $call; Location = $ModuleRoot })
+                    }
+                }
+
+                if ($toBind.Count -gt 0) {
+                    $named = @($toBind | Where-Object { $_.Call.GetCommandName() -eq 'Connect-TestEnvironment' } | ForEach-Object {
+                            $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($_.Call, $true)
+                            if ($binding.BoundParameters.ContainsKey('Provider')) {
+                                $binding.BoundParameters['Provider'].ConstantValue
+                            }
+                        } | Where-Object { $_ })
+                    $candidates = $providers
+                    if ($named.Count -gt 0) { $candidates = $named }
+
+                    $best = $null
+                    foreach ($provider in $candidates) {
+                        $script:ActiveProvider = $provider
+                        $failures = @(foreach ($entry in $toBind) {
+                                Push-Location -LiteralPath $entry.Location
+                                try {
+                                    $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($entry.Call, $true)
+                                } finally {
+                                    Pop-Location
+                                }
+                                foreach ($parameter in $binding.BindingExceptions.Keys) {
+                                    '{0} -{1}: {2}' -f $entry.Call.GetCommandName(), $parameter,
+                                    $binding.BindingExceptions[$parameter].BindingException.Message
+                                }
+                            })
+                        if ($null -eq $best -or $failures.Count -lt $best.Count) { $best = $failures }
+                        if ($failures.Count -eq 0) { break }
+                    }
+                    foreach ($failure in $best) { $problems.Add($failure) }
+                }
+
+                $result[$key] = $problems.ToArray()
             }
+        } finally {
+            $script:ActiveProvider = $savedProvider
         }
+        $result
     }
 }
 
-Describe 'Examples in the README files and the help Markdown' -Tag 'Unit', 'Contract' {
+Describe 'Documented examples' -Tag 'Unit', 'Contract' {
 
-    It '<Source> line <Line> parses and binds' -ForEach $script:MarkdownExample {
-        $errors = $null
-        $null = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$errors)
-        @($errors | ForEach-Object Message) | Should-BeCollection -Count 0
-
-        @(& $script:GetBindingFailure $Text $script:ModuleRoot) | Should-BeCollection -Count 0
+    It 'finds the examples, each under a key of its own' {
+        $script:ExampleCount | Should-BeGreaterThan 600
+        $script:KeyCount | Should-Be $script:ExampleCount
+        $script:Result.Count | Should-Be $script:ExampleCount
     }
-}
 
-Describe 'Examples in comment-based help' -Tag 'Unit', 'Contract' {
-
-    It '<Source>, <Name>, parses and binds' -ForEach $script:HelpExample {
-        $errors = $null
-        $null = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$errors)
-        @($errors | ForEach-Object Message) | Should-BeCollection -Count 0
-
-        @(& $script:GetBindingFailure $Text $script:ModuleRoot) | Should-BeCollection -Count 0
+    It '<Source> line <Line> (<Name>) parses, names commands that exist, and binds' -ForEach $script:Example {
+        $script:Result.ContainsKey($Key) | Should-BeTrue
+        @($script:Result[$Key]) | Should-BeCollection -Count 0
     }
 }
