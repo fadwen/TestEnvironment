@@ -121,6 +121,8 @@ BeforeAll {
     }
 }
 
+# Exception to TST-01: this suite tests every directory search in the AD seed step files,
+# not one function.
 Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
 
     It '<Name> scopes every search it runs in a job to the seed OU' -ForEach $script:JobFile {

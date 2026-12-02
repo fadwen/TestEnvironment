@@ -56,6 +56,8 @@ BeforeAll {
 }
 
 
+# Exception to TST-01: this suite tests the module as a whole - the manifest, the exports, provider
+# discovery, the layout and the compiled help - not one file.
 Describe 'Module manifest' -Tag 'Unit', 'Contract' {
 
     It 'is a valid manifest' {

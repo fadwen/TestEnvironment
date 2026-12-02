@@ -40,6 +40,9 @@ BeforeAll {
 }
 
 
+# Exception to TST-01: a second suite for Core/Initialize-TestSecretVault.ps1, holding the cases about the
+# store the earlier modules share. It came from the Okta module with the provider and is kept
+# apart from Initialize-TestSecretVault.Tests.ps1 so those cases stay together.
 Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' -Skip:(-not $script:HasSecretStore) {
 
     BeforeEach {

@@ -180,6 +180,7 @@ BeforeAll {
     }
 }
 
+# Exception to TST-01: this suite tests every documented example in the repository, not one file.
 Describe 'Documented examples' -Tag 'Unit', 'Contract' {
 
     It 'finds the examples, each under a key of its own' {

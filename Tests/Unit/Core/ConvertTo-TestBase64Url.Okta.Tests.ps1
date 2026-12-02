@@ -19,6 +19,9 @@ BeforeAll {
 }
 
 
+# Exception to TST-01: a second suite for Core/ConvertTo-TestBase64Url.ps1, holding the cases a JWT
+# signature depends on. It came from the Okta module with the provider and is kept apart from
+# ConvertTo-TestBase64Url.Tests.ps1 so those cases stay together.
 Describe 'ConvertTo-TestBase64Url' -Tag 'Unit', 'Private' {
 
     It 'produces no padding characters' {
