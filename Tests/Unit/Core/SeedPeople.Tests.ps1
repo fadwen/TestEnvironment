@@ -19,8 +19,6 @@ BeforeAll {
     foreach ($person in $script:People) { $script:ByKey[$person.Key] = $person }
 }
 
-# Exception to TST-01: this suite tests Core/Data/SeedPeople.csv and every provider's users file
-# against it, not one function.
 Describe 'The shared people' -Tag 'Unit', 'Contract' {
 
     It 'has a unique plain-ASCII key and a name for every row' {

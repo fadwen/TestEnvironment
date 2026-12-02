@@ -41,8 +41,8 @@ BeforeAll {
     $script:CanHoldRole = { param($user) $user.State -eq 'Approved' -and $user.Status -in 'Active', 'Suspended', 'Locked', 'PasswordExpired', 'AwaitingPasswordReset' }
 }
 
-# Exception to TST-01: this suite tests the provider's seed data files, not one function, so it
-# is named after the data.
+# Exception to TST-01: this suite tests every seed data file under Providers/OneLogin/Data together,
+# so no one file name fits it.
 Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Shape' {

@@ -82,8 +82,8 @@ BeforeAll {
     $script:Builtin = { param($value) @(& $script:Split $value | Where-Object { $_ -like 'builtin:*' } | ForEach-Object { $_.Substring(8) }) }
 }
 
-# Exception to TST-01: this suite tests the provider's seed data files, not one function, so it
-# is named after the data.
+# Exception to TST-01: this suite tests every seed data file under Providers/FreeIPA/Data together,
+# so no one file name fits it.
 Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Counts' {

@@ -23,8 +23,8 @@ BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
 }
 
-# Exception to TST-01: this suite tests the provider's seed data files, not one function, so it
-# is named after the data.
+# Exception to TST-01: this suite tests every seed data file under Providers/Okta/Data together,
+# so no one file name fits it.
 Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
 
     BeforeAll {

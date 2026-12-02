@@ -23,8 +23,8 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
 }
 
-# Exception to TST-01: this suite tests the ten OneLogin seed steps and the safety properties they
-# share, which no single step file holds.
+# Exception to TST-01: this suite tests the OneLogin seed steps together and the safety properties
+# they share, which no single step file holds.
 Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
 
     BeforeEach {
