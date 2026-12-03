@@ -118,7 +118,10 @@ there, and in a job the module's functions are undefined as well, and neither fa
 provider once did this for its prefix: a live run created 688 computers with no prefix and silently
 failed to create all 296 users. Pass values through `-ArgumentList` on a job and `-Parameter` on
 the pool. A contract test walks every `Start-Job` body for `$script:` reads and module-function
-calls, and every `Invoke-TestParallel` block for `$script:` reads.
+calls, and every `Invoke-TestParallel` block for `$script:` reads. It finds the block on the call
+or in a splatted table, through `Tests/Helpers/CommandAst.ps1`, fails a call whose block it
+cannot find, and counts the calls, so adding or removing a job or a worker call means changing
+that count too.
 
 ### The AD commands keep a `Test` infix; the others do not
 

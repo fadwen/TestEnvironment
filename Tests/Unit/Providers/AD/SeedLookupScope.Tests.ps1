@@ -42,6 +42,7 @@ BeforeDiscovery {
 
 BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/CommandAst.ps1')
 
     # Every search inside a Start-Job script block, or with -WholeFile every search in the file:
     # the command, whether it is scoped, and why.
@@ -51,37 +52,16 @@ BeforeAll {
         $path = @(Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers\AD') -Filter "$Name.ps1" -Recurse)[0].FullName
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
 
+        # A job's body is found wherever it was written, on the call or in a splatted table.
         $scopes = if ($WholeFile) { @($ast) } else {
             @($ast.FindAll({
                         param($node)
                         $node -is [System.Management.Automation.Language.CommandAst] -and
                         $node.GetCommandName() -eq 'Start-Job'
-                    }, $true) | ForEach-Object {
-                    @($_.CommandElements |
-                            Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })[0]
-                    })
+                    }, $true) | ForEach-Object { Get-TestCommandScriptBlock -Command $_ -Scope $ast })
         }
 
         foreach ($body in $scopes) {
-            # Splat tables defined in the scope, in the order they are assigned. A step reuses one
-            # name for several tables, so a call is judged by the table assigned last before it.
-            $tables = @(foreach ($assignment in $body.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                            $node.Left -is [System.Management.Automation.Language.VariableExpressionAst]
-                        }, $true)) {
-                    $table = $assignment.Right.Find({ param($node) $node -is [System.Management.Automation.Language.HashtableAst] }, $true)
-                    if (-not $table) { continue }
-                    $keys = @($table.KeyValuePairs | ForEach-Object { $_.Item1.Extent.Text.Trim("'", '"') })
-                    [PSCustomObject]@{
-                        Name = $assignment.Left.VariablePath.UserPath
-                        End = $assignment.Extent.EndOffset
-                        SearchBase = $keys -contains 'SearchBase'
-                        Filter = $keys -contains 'Filter' -or $keys -contains 'LDAPFilter'
-                        Text = $table.Extent.Text
-                    }
-                })
-
             foreach ($call in $body.FindAll({
                         param($node)
                         $node -is [System.Management.Automation.Language.CommandAst] -and
@@ -91,15 +71,22 @@ BeforeAll {
                         Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } |
                         ForEach-Object { $_.ParameterName })
                 # A splat with no table assigned before the call cannot be read, and a call that
-                # cannot be read is reported rather than judged on the rest of its text.
+                # cannot be read is reported rather than judged on the rest of its text. A step
+                # reuses one name for several tables, so the table assigned last before the call
+                # is the one that counts, which is the rule Get-TestSplatTable applies.
                 $unread = [System.Collections.Generic.List[string]]::new()
-                $splats = @(foreach ($element in $call.CommandElements) {
-                        if ($element -isnot [System.Management.Automation.Language.VariableExpressionAst]) { continue }
-                        if (-not $element.Splatted) { continue }
-                        $table = $tables |
-                            Where-Object { $_.Name -eq $element.VariablePath.UserPath -and $_.End -le $call.Extent.StartOffset } |
-                            Sort-Object -Property End | Select-Object -Last 1
-                        if ($table) { $table } else { $unread.Add('@' + $element.VariablePath.UserPath) }
+                $splats = @(foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $body)) {
+                        if ($null -eq $splat.Table) {
+                            $unread.Add('@' + $splat.Name)
+                            continue
+                        }
+                        $keys = @($splat.Table.KeyValuePairs |
+                                ForEach-Object { $_.Item1.Extent.Text.Trim("'", '"') })
+                        [PSCustomObject]@{
+                            SearchBase = $keys -contains 'SearchBase'
+                            Filter = $keys -contains 'Filter' -or $keys -contains 'LDAPFilter'
+                            Text = $splat.Table.Extent.Text
+                        }
                     })
 
                 # The call as a reader has to take it in: its own text and the tables it splats.
