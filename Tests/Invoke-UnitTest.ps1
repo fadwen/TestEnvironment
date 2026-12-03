@@ -61,8 +61,8 @@ workflow enforces. It is ignored without -Coverage.
 The time budget of the run in seconds. A run that takes longer writes a warning, and one that
 takes more than a quarter longer fails. The default is the budget measured on CI for the running
 edition of PowerShell, 300 seconds on PowerShell 7 and 500 on Windows PowerShell. The time is
-Pester's own duration, the one the summary line prints. 0
-turns the check off, for a workstation that is slower than the CI runners.
+Pester's own duration, the one the summary line prints. 0 turns the check off, for a
+workstation that is slower than the CI runners.
 
 .PARAMETER Verbosity
 How much Pester writes while it runs: None, Normal, Detailed or Diagnostic.
