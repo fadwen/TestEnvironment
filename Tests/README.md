@@ -7,8 +7,9 @@ under `Core\`, provider-specific ones under `Providers\<name>\`, and the module-
 the root. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
 PingOne request and OneLogin request is mocked, so the suite reaches no tenant, no domain, no org, no realm and no
 environment, creates nothing, and is
-safe to run on a workstation. It runs in about a minute on a workstation, and about four minutes on
-a GitHub-hosted runner.
+safe to run on a workstation. On a GitHub-hosted runner it takes between 140 and 310 seconds
+under PowerShell 7.6 with coverage, and between 200 and 500 seconds under Windows PowerShell 5.1,
+depending on the runner.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that
@@ -29,6 +30,11 @@ asserts what a freshly imported module looks like.
 `Invoke-UnitTest.ps1` is what both test jobs in CI run. It imports Pester 6.2.0, shuffles, and
 fails unless Pester's result is `Passed` and at least one test ran: a failed `BeforeAll` or a file
 that failed discovery fails no test, so a count of failed tests would let both through.
+
+It also fails when the tests take more than a quarter longer than their time budget: 300 seconds on
+PowerShell 7 and 500 on Windows PowerShell, about the slowest runs measured on CI. The time on a
+runner varies by more than two to one with the runner a job lands on, so the budget catches a large
+slowdown rather than every one. On a workstation slower than the runners, pass `-DurationBudget 0`.
 
 Every run is shuffled with a fresh seed, on a workstation and in CI, and prints the seed, so a
 test that only passes because of what ran before it fails rather than hiding in file order. Repeat

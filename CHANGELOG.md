@@ -34,6 +34,13 @@ All notable changes to this module are recorded here. Format follows
   when the gate was added (72.86). Both test jobs call it, Pester is pinned to 6.2.0 and
   PSScriptAnalyzer to 1.25.0 in every job, and a pull request now rehearses the release with
   `./Build/Publish-Module.ps1 -WhatIf`. (#76)
+- **The unit run has a time budget.** `Tests/Invoke-UnitTest.ps1` warns when the tests take longer
+  than 300 seconds on PowerShell 7 or 500 on Windows PowerShell, about the slowest runs measured
+  on CI, and fails a quarter over that. The time on a runner varies by more than two to one with
+  the runner a job lands on, and the budget sits above the slowest, so it catches a change that
+  makes the suite much slower rather than every slowdown. A run that fails the budget or the
+  coverage floor reports every figure it measured before it fails. `-DurationBudget` sets another
+  budget, and 0 turns the check off. (#76)
 
 ### Fixed
 
