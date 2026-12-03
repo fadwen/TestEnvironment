@@ -22,9 +22,12 @@
 
 BeforeDiscovery {
     # The group step no longer runs anything in a job: its membership rules are data, read by
-    # Resolve-ADTestGroupMember in process, which the second group of tests covers.
+    # Resolve-ADTestGroupMember in process, which the second group of tests covers. JobCount is
+    # the number of jobs the file starts, exact for the same reason as LookupCount below: a job
+    # whose body this file stopped finding would otherwise drop out while the other kept the
+    # search count above zero.
     $script:JobFile = @(
-        @{ Name = 'New-ADTestUser' }
+        @{ Name = 'New-ADTestUser'; JobCount = 2 }
     )
     # LookupCount is the number of lookups of a user or group by display name the file holds. It is
     # exact on purpose: a lookup the reader below stops recognising would otherwise leave the
@@ -44,21 +47,38 @@ BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
     . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/CommandAst.ps1')
 
+    # Each Start-Job call in a file, with the blocks it is given, on the call or in a splatted
+    # table, and the splats whose table could not be found.
+    $script:GetJob = {
+        param([System.Management.Automation.Language.Ast]$Ast)
+
+        foreach ($call in $Ast.FindAll({
+                    param($node) $node -is [System.Management.Automation.Language.CommandAst]
+                }, $true)) {
+            if ($call.GetCommandName() -eq 'Start-Job') {
+                Get-TestCommandScriptBlock -Command $call -Scope $Ast
+            }
+        }
+    }
+
+    $script:ParseSeedFile = {
+        param([string]$Name)
+
+        $providerPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\AD'
+        $path = @(Get-ChildItem -Path $providerPath -Filter "$Name.ps1" -Recurse)[0].FullName
+        [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+    }
+
     # Every search inside a Start-Job script block, or with -WholeFile every search in the file:
     # the command, whether it is scoped, and why.
     $script:GetJobSearch = {
         param([string]$Name, [switch]$WholeFile)
 
-        $path = @(Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers\AD') -Filter "$Name.ps1" -Recurse)[0].FullName
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        $ast = & $script:ParseSeedFile $Name
 
         # A job's body is found wherever it was written, on the call or in a splatted table.
         $scopes = if ($WholeFile) { @($ast) } else {
-            @($ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -eq 'Start-Job'
-                    }, $true) | ForEach-Object { Get-TestCommandScriptBlock -Command $_ -Scope $ast })
+            @(& $script:GetJob $ast | ForEach-Object { $_.Blocks })
         }
 
         foreach ($body in $scopes) {
@@ -111,6 +131,15 @@ BeforeAll {
 # Exception to TST-01: this suite tests every directory search in the AD seed step files together,
 # so no one file name fits it.
 Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
+
+    It '<Name> starts <JobCount> jobs, every one with a body this file can read' -ForEach $script:JobFile {
+        # A job whose body cannot be read would add nothing to the searches judged below, and
+        # the test would pass on the jobs that remained.
+        $jobs = @(& $script:GetJob (& $script:ParseSeedFile $Name))
+
+        $jobs | Should-BeCollection -Count $JobCount
+        $jobs | Should-All { $_.Blocks.Count -gt 0 -and $_.Unread.Count -eq 0 }
+    }
 
     It '<Name> scopes every search it runs in a job to the seed OU' -ForEach $script:JobFile {
         $searches = @(& $script:GetJobSearch $Name | Where-Object Searches)

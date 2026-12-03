@@ -11,6 +11,12 @@ safe to run on a workstation. On a GitHub-hosted runner it takes between 140 and
 under PowerShell 7.6 with coverage, and between 200 and 500 seconds under Windows PowerShell 5.1,
 depending on the runner.
 
+`Helpers\` holds what more than one suite needs to read the module's source. `CommandAst.ps1`
+finds the script blocks a command call is given, on the call or in a splatted table, and the
+splats whose table it cannot find; the contract suite and `Providers\AD\SeedLookupScope.Tests.ps1`
+dot-source it. It is never shipped, and a suite that needs to read a splatted table uses it rather
+than writing its own.
+
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that
 state one file leaves in the module is visible to the next, which is what the shuffled CI run exists
@@ -55,7 +61,7 @@ promise the README makes, or a regression for a bug that reached a real director
 
 | File | Covers |
 |---|---|
-| `Module.Contract.Tests.ps1` | Manifest validity, export agreement, one function per file, no cmdlet shadowing, no stray files at the module root, no duplicate function names across providers, and that nothing provider-specific has crept into `Core` |
+| `Module.Contract.Tests.ps1` | Manifest validity, export agreement, one function per file, no cmdlet shadowing, no stray files at the module root, no duplicate function names across providers, that nothing provider-specific has crept into `Core`, and that no `Start-Job` body or `Invoke-TestParallel` block reads `$script:` state or, in a job, calls a module function - with every block a call is given found on the call or in a splatted table, an unreadable splat failing, and the number of calls pinned |
 | `Core\SeedPeople.Tests.ps1` | The one file the shared people's names live in: unique ASCII keys, the writing-system cohort present, the decomposed name, ideographic space and astral surname kept by codepoint, every generator reading the file, and every provider's users file carrying each shared person under exactly the shared names |
 | `Core\Export-TestCredentialRecord.Tests.ps1` | The one credential record: the secret is never on disk readable where the platform can protect it, a vault pointer is written only after the vault is proven usable, the record is UTF-8 with no byte order mark, the folder and file are restricted to the current user, a record that lies about its protection or names no vault is refused, and every provider path helper builds on the one credential root |
 | `Core\Protect-TestSecret.Tests.ps1` | That the plaintext is not recoverable from a protected value by inspection, the round trip is exact including non-ASCII, DPAPI is claimed only on Windows, and a blob another user or machine wrote is explained rather than failing opaquely |
