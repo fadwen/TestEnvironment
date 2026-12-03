@@ -244,6 +244,7 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
         ('{0}:{1}' -f $found[0].Line, $found[0].Actual) | Should-Be '3:2'
         ('{0}:{1}' -f $found[1].Line, $found[1].Actual) | Should-Be '4:4'
     }
+
     It '<File> carries no prefix, because the step applies it' -ForEach $script:DataFile {
         # The prefix comes from the connection at creation time. A literal in the data would be
         # doubled on create and survive a prefix change, so teardown would stop matching it.
@@ -339,7 +340,6 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
     }
 
     It 'gives every network zone a type and usage Okta takes, and only documentation address ranges' {
-
         $bad = foreach ($zone in $script:Zones) {
             if ($zone.Type -cne 'IP' -or $zone.Usage -cnotin 'POLICY', 'BLOCKLIST') { $zone.Name }
             $gateways = @($zone.Gateways -split ';' | Where-Object { $_ })
