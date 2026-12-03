@@ -207,10 +207,7 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
         # under the wrong column, and Import-Csv says nothing. The header check above cannot see
         # it, because the header is the one line that is right.
         $path = Join-Path -Path $script:DataPath -ChildPath $File
-        $bad = @(Get-TestCsvFieldCountMismatch -LiteralPath $path |
-                ForEach-Object { 'line {0}: {1} fields, header has {2}' -f $_.Line, $_.Actual, $_.Expected })
-
-        ($bad -join '; ') | Should-Be ''
+        Get-TestCsvFieldCountReport -LiteralPath $path | Should-Be ''
     }
 
     It 'judges the gateway <Gateway> as documentation-only: <Expected>' -ForEach @(
@@ -243,6 +240,8 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
         $found | Should-BeCollection -Count 2
         ('{0}:{1}' -f $found[0].Line, $found[0].Actual) | Should-Be '3:2'
         ('{0}:{1}' -f $found[1].Line, $found[1].Actual) | Should-Be '4:4'
+        Get-TestCsvFieldCountReport -LiteralPath $path |
+            Should-Be 'line 3: 2 fields, header has 3; line 4: 4 fields, header has 3'
     }
 
     It '<File> carries no prefix, because the step applies it' -ForEach $script:DataFile {

@@ -29,10 +29,7 @@ Describe 'The shared people' -Tag 'Unit', 'Contract' {
         # A row a field short moves every later name one column left, and the four generators
         # would copy the shifted names into every provider's users file.
         $path = Join-Path -Path $script:ModuleRoot -ChildPath 'Core\Data\SeedPeople.csv'
-        $bad = @(Get-TestCsvFieldCountMismatch -LiteralPath $path |
-                ForEach-Object { 'line {0}: {1} fields, header has {2}' -f $_.Line, $_.Actual, $_.Expected })
-
-        ($bad -join '; ') | Should-Be ''
+        Get-TestCsvFieldCountReport -LiteralPath $path | Should-Be ''
     }
 
     It 'has a unique plain-ASCII key and a name for every row' {

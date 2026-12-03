@@ -48,13 +48,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It '<File> has as many fields in every row as in its header' -ForEach $script:CsvFieldFile {
-        # Import-Csv reads a row a field short or long without a word, and every value after the
-        # gap lands under the wrong column. A header check cannot see it, because the header is
-        # the one line that is right.
-        $bad = @(Get-TestCsvFieldCountMismatch -LiteralPath $Path |
-                ForEach-Object { 'line {0}: {1} fields, header has {2}' -f $_.Line, $_.Actual, $_.Expected })
-
-        ($bad -join '; ') | Should-Be ''
+        Get-TestCsvFieldCountReport -LiteralPath $Path | Should-Be ''
     }
 
     It '<Name>.csv exists and parses' -ForEach $script:SeedFile {

@@ -67,8 +67,8 @@ All notable changes to this module are recorded here. Format follows
   real command, so a renamed command or parameter fails there before a reader finds it. (#77)
 - **Five Entra seed descriptions are no longer cut off at their first comma.** Four rows of
   `EntraApplications.csv` and one of `EntraDirectoryExtensions.csv` held a comma in an unquoted
-  `Purpose`. `Import-Csv` read the text after it as an extra field and dropped it, so the seed's
-  output and the report showed half a sentence. The values are quoted now. Every provider's
+  `Purpose`. `Import-Csv` read the text after it as an extra field and dropped it, so the objects
+  the seed emits showed half a sentence. The values are quoted now. Every provider's
   seed-data suite, and the suite for the shared people file, now counts each row's fields against
   the header, which is how these were found. (#122)
 
