@@ -53,6 +53,112 @@ BeforeAll {
     $script:Manifest = Join-Path $script:ModuleRoot 'TestEnvironment.psd1'
 
     Import-Module $script:Manifest -Force
+
+    . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/CommandAst.ps1')
+
+    # The module's source, parsed once for the tests that read it as source.
+    $script:ModuleSource = @(
+        foreach ($folder in 'Core', 'Public', 'Providers') {
+            $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+            foreach ($file in Get-ChildItem -Path $folderPath -Filter *.ps1 -Recurse) {
+                [PSCustomObject]@{
+                    File = $file.Name
+                    FullName = $file.FullName
+                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                        $file.FullName, [ref]$null, [ref]$null)
+                }
+            }
+        }
+    )
+
+    # Every function the module defines, read from its source rather than listed by a naming
+    # pattern, so a provider's functions are known the moment its folder exists. The seed-data
+    # generators under Tools are scripts the module does not load, and a function written inside
+    # a script block belongs to that block, so neither counts.
+    $script:ModuleFunctionName = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::OrdinalIgnoreCase)
+    foreach ($source in $script:ModuleSource) {
+        if ($source.FullName -match '[\\/]Tools[\\/]') {
+            continue
+        }
+        foreach ($definition in $source.Ast.FindAll({
+                    param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $false)) {
+            $null = $script:ModuleFunctionName.Add($definition.Name)
+        }
+    }
+
+    # Every call of a command that runs its blocks away from this session - a job or a worker -
+    # in the module's source, with the blocks it is given, on the call or in a splatted table, and
+    # the splats whose table could not be found. -Ast reads one parsed source instead, for the test
+    # of the readers themselves.
+    $script:FindIsolatedCall = {
+        param(
+            [string]$CommandName,
+            [System.Management.Automation.Language.Ast]$Ast
+        )
+
+        $sources = $script:ModuleSource
+        if ($Ast) {
+            $sources = @([PSCustomObject]@{ File = 'source'; Ast = $Ast })
+        }
+
+        foreach ($source in $sources) {
+            foreach ($call in $source.Ast.FindAll({
+                        param($node) $node -is [System.Management.Automation.Language.CommandAst]
+                    }, $true)) {
+                if ($call.GetCommandName() -ne $CommandName) {
+                    continue
+                }
+                $given = Get-TestCommandScriptBlock -Command $call -Scope $source.Ast
+                [PSCustomObject]@{
+                    File = $source.File
+                    Line = $call.Extent.StartLineNumber
+                    Blocks = @($given.Blocks)
+                    Unread = @($given.Unread)
+                }
+            }
+        }
+    }
+
+    # What one such call's blocks reach that is not there when they run: $script: state, and with
+    # -ModuleFunctions the module's functions, which a job does not have and a worker does. A
+    # splat this cannot read, and a call with no block at all, are findings too, because judging
+    # what could be read and passing on the rest is not a pass.
+    $script:JudgeIsolatedCall = {
+        param(
+            [object]$Call,
+            [switch]$ModuleFunctions
+        )
+
+        foreach ($name in $Call.Unread) {
+            'splats @{0}, whose table this test cannot find' -f $name
+        }
+        if ($Call.Blocks.Count -eq 0 -and $Call.Unread.Count -eq 0) {
+            'passes no script block this test can read'
+        }
+
+        foreach ($block in $Call.Blocks) {
+            $scoped = @($block.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $node.VariablePath.IsScript
+                    }, $true) | ForEach-Object { '$' + $_.VariablePath.UserPath })
+
+            # Judged by what the body names, not by what happens to be loaded here.
+            $moduleCalls = @()
+            if ($ModuleFunctions) {
+                $moduleCalls = @($block.FindAll({
+                            param($node) $node -is [System.Management.Automation.Language.CommandAst]
+                        }, $true) | ForEach-Object { $_.GetCommandName() } |
+                        Where-Object { $null -ne $_ -and $script:ModuleFunctionName.Contains($_) })
+            }
+
+            foreach ($name in (@($scoped) + @($moduleCalls) | Sort-Object -Unique)) {
+                'uses ' + $name
+            }
+        }
+    }
 }
 
 
@@ -319,37 +425,16 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # inside two job bodies; the live run created 688 computers with no prefix and silently
         # failed to create all 296 users. The unit tests mock above the job boundary and saw
         # nothing wrong. Values a job needs must be passed through -ArgumentList.
+        $calls = @(& $script:FindIsolatedCall -CommandName 'Start-Job')
+
+        # The number of jobs the module starts today. A count that fell to zero would mean the
+        # search stopped finding them and the test judged nothing; change it with the calls.
+        $calls | Should-BeCollection -Count 3
+
         $offending = @(
-            foreach ($file in (Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers') -Filter *.ps1 -Recurse)) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
-
-                foreach ($job in $ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.CommandAst] -and
-                            $node.GetCommandName() -eq 'Start-Job'
-                        }, $true)) {
-
-                    foreach ($block in ($job.CommandElements |
-                                Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })) {
-
-                        $scoped = @($block.FindAll({
-                                    param($node)
-                                    $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                                    $node.VariablePath.IsScript
-                                }, $true) | ForEach-Object { '$script:' + $_.VariablePath.UserPath })
-
-                        # Module functions are equally unreachable. Matched by this repository's
-                        # naming rather than by resolving them, because the contract is about
-                        # what the job body names, not about what happens to be loaded here.
-                        $moduleCalls = @($block.FindAll({
-                                    param($node) $node -is [System.Management.Automation.Language.CommandAst]
-                                }, $true) | ForEach-Object { $_.GetCommandName() } |
-                                Where-Object { $_ -match '^[A-Za-z]+-(Test|ADTest|Entra|Okta|Authentik)[A-Za-z]*$' })
-
-                        foreach ($name in (@($scoped) + @($moduleCalls) | Sort-Object -Unique)) {
-                            '{0} (job at line {1}) uses {2}' -f $file.Name, $job.Extent.StartLineNumber, $name
-                        }
-                    }
+            foreach ($call in $calls) {
+                foreach ($finding in @(& $script:JudgeIsolatedCall -Call $call -ModuleFunctions)) {
+                    '{0} (job at line {1}) {2}' -f $call.File, $call.Line, $finding
                 }
             }
         )
@@ -363,27 +448,92 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # is $null in a worker, so a request made without -Connection fails there, one item at
         # a time, while the unit tests - which run the block inline - see nothing wrong. The
         # same rule as Start-Job: everything a worker needs travels in through -Parameter.
+        $calls = @(& $script:FindIsolatedCall -CommandName 'Invoke-TestParallel')
+
+        # The number of worker calls the module makes today, for the same reason as the jobs'.
+        $calls | Should-BeCollection -Count 2
+
         $offending = @(
-            foreach ($file in (Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers') -Filter *.ps1 -Recurse)) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
-                foreach ($call in $ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.CommandAst] -and
-                            $node.GetCommandName() -eq 'Invoke-TestParallel'
-                        }, $true)) {
-                    foreach ($block in ($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })) {
-                        foreach ($name in @($block.FindAll({
-                                        param($node)
-                                        $node -is [System.Management.Automation.Language.VariableExpressionAst] -and $node.VariablePath.IsScript
-                                    }, $true) | ForEach-Object { '$script:' + $_.VariablePath.UserPath } | Sort-Object -Unique)) {
-                            '{0} (worker at line {1}) reads {2}' -f $file.Name, $call.Extent.StartLineNumber, $name
-                        }
-                    }
+            foreach ($call in $calls) {
+                foreach ($finding in @(& $script:JudgeIsolatedCall -Call $call)) {
+                    '{0} (worker at line {1}) {2}' -f $call.File, $call.Line, $finding
                 }
             }
         )
 
         ($offending -join '; ') | Should-Be ''
+    }
+
+    It 'judges every block a job is given and fails a splat it cannot read: <Case>' -ForEach @(
+        @{
+            Case = 'the body in a splatted table'
+            Source = @(
+                '$jobArgs = @{ Name = ''x''; ScriptBlock = { $script:ADTestRootName; Get-ADTestSeedMarker } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:ADTestRootName', 'uses Get-ADTestSeedMarker')
+        }
+        @{
+            Case = 'an initialization script in the table'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 }; InitializationScript = { $script:ADTestRootName } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:ADTestRootName')
+        }
+        @{
+            Case = 'a splat that was never assigned'
+            Source = @('Start-Job @neverAssigned')
+            Expected = @('splats @neverAssigned, whose table this test cannot find')
+        }
+        @{
+            Case = 'an unread splat beside a block on the call'
+            Source = @('Start-Job -InitializationScript { 1 } @neverAssigned')
+            Expected = @('splats @neverAssigned, whose table this test cannot find')
+        }
+        @{
+            Case = 'the last of two tables before the call'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Earlier } }'
+                '$jobArgs = @{ ScriptBlock = { $script:Later } }'
+                'Start-Job @jobArgs'
+                '$jobArgs = @{ ScriptBlock = { $script:AfterTheCall } }'
+            )
+            Expected = @('uses $script:Later')
+        }
+        @{
+            Case = 'a table assigned in a sibling function'
+            Source = @(
+                'function A { $jobArgs = @{ ScriptBlock = { $script:Elsewhere } } }'
+                'function B { param($jobArgs) Start-Job @jobArgs }'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'a table assigned inside another job body'
+            Source = @(
+                'Start-Job -ScriptBlock { $jobArgs = @{ ScriptBlock = { 1 } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'a call with no block at all'
+            Source = @('Start-Job -Name x')
+            Expected = @('passes no script block this test can read')
+        }
+    ) {
+        # The two tests above judge the blocks the module's calls are given. These pin the rules
+        # that find them: a block in a splatted table is read whatever its key, the table is the
+        # last one the call can see before it, and a splat or a call that cannot be read is a
+        # finding rather than something to pass over.
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput(
+            ($Source -join "`n"), [ref]$null, [ref]$null)
+        $calls = @(& $script:FindIsolatedCall -CommandName 'Start-Job' -Ast $ast)
+        $found = @(foreach ($call in $calls) { & $script:JudgeIsolatedCall -Call $call -ModuleFunctions })
+
+        $found | Should-BeCollection -Count $Expected.Count
+        ($found -join '; ') | Should-Be ($Expected -join '; ')
     }
 
     It 'reads the edition and the platform in Get-TestRuntime and nowhere else' {
