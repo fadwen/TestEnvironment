@@ -38,8 +38,9 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning
 ```
 
 The unit run fails when it takes more than a quarter longer than its time budget, 300 seconds on
-PowerShell 7 and 500 on Windows PowerShell, as measured on CI. On a workstation slower than the
-runners, pass `-DurationBudget 0`.
+PowerShell 7 and 500 on Windows PowerShell, about the slowest runs measured on CI. On a
+workstation slower than the runners, pass `-DurationBudget 0`. `CLAUDE.md` under Checks records
+how the budget was measured.
 
 The unit suite reaches no tenant, domain, org, instance or realm; every provider's seed suite
 carries a backstop that fails if a call escapes the mocks. A change to a provider's behaviour

@@ -26,8 +26,10 @@ The order of files, blocks and tests is shuffled on every run, and the seed is p
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
 The run also has a time budget. It warns when the tests take longer than -DurationBudget, and
-fails when they take more than a quarter longer than that, so a slow suite is caught by the
-change that makes it slow.
+fails when they take more than a quarter longer than that. The time on a CI runner varies by
+more than two to one with the runner a job lands on, and the budget is set above the slowest,
+so it catches a large slowdown when it lands rather than every slowdown. A failed budget or
+coverage floor is reported after all the figures the run measured.
 
 With -Coverage the script measures command coverage of the shipped code and fails when it is
 below -MinimumCoverage. It lists the coverage of each area, because one figure for the module
@@ -57,8 +59,9 @@ workflow enforces. It is ignored without -Coverage.
 
 .PARAMETER DurationBudget
 The time budget of the run in seconds. A run that takes longer writes a warning, and one that
-takes more than a quarter longer fails. The default is the budget the workflow measured for the
-running edition of PowerShell, 300 seconds on PowerShell 7 and 500 on Windows PowerShell. 0
+takes more than a quarter longer fails. The default is the budget measured on CI for the running
+edition of PowerShell, 300 seconds on PowerShell 7 and 500 on Windows PowerShell. The time is
+Pester's own duration, the one the summary line prints. 0
 turns the check off, for a workstation that is slower than the CI runners.
 
 .PARAMETER Verbosity
@@ -212,25 +215,37 @@ if ($result.Result -ne 'Passed') {
 Write-Information ('{0} passed, {1} skipped, in {2:n0} seconds.' -f @(
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
+# Failures of the time budget and the coverage floor are collected and thrown together after
+# both are reported, so a run that fails one still prints every figure it measured.
+$failures = [System.Collections.Generic.List[string]]::new()
+
 # The standards give a unit suite 30 seconds (TST-47). This suite has about 3,800 tests and runs
-# for minutes, and the 30-second budget was replaced by these, measured on CI. 45 successful runs
-# of the quality gates on 2026-11-30 to 2026-12-02 took 142 to 305 seconds, median 223, in the
-# PowerShell 7.6 job, which also measures coverage, and 200 to 494 seconds, median 443, in the
-# Windows PowerShell 5.1 job. Each budget is about the slowest of those runs; the quarter on top
-# absorbs a slow runner, so a run past it is slower than any the suite has had.
+# for minutes, so the budget is measured on CI instead. The figure is Pester's own duration, the
+# "in S seconds" line this script prints; the step time the Actions page shows is larger, by the
+# import and, with -Coverage, by building the coverage report, so it is not the figure to measure.
+# 50 successful quality-gate runs from 2026-11-30 to 2026-12-02 took 142 to 305 seconds, median
+# 223, in the PowerShell 7.6 job, which also measures coverage, and 200 to 494, median 349.5, in
+# the Windows PowerShell 5.1 job. The 5.1 times fall in three clusters, about 200 to 230, 265 to
+# 390 and 443 to 494, set by the runner a job lands on and not by the suite: the same suite took
+# 220 and 494 seconds on one day. Each budget is about the slowest run, and the run fails a
+# quarter over it, so a budget failure is a suite slower than the slowest runner has ever made
+# it. That never fails for the runner, and the price is that it catches a large slowdown, not
+# every one: on a fast runner the suite can become more than twice as slow before a run fails.
 $editionBudget = @{ Core = 300; Desktop = 500 }
 $budget = $DurationBudget
 if (-not $PSBoundParameters.ContainsKey('DurationBudget')) {
+    # The edition is read here and not through Get-TestRuntime, which the module invariant names
+    # as the one place that reads it, because this script does not ship and the module is not
+    # imported until Pester runs. The contract test for that invariant covers shipped code only.
     $budget = $editionBudget[$PSVersionTable.PSEdition]
 }
+$seconds = [math]::Round($result.Duration.TotalSeconds)
 if ($budget -gt 0) {
-    $seconds = [math]::Round($result.Duration.TotalSeconds)
     $limit = $budget * 1.25
     if ($seconds -gt $limit) {
-        throw ('The tests took {0} seconds, more than {1:0.##}, a quarter over the budget of {2}.' -f @(
-                $seconds, $limit, $budget))
-    }
-    if ($seconds -gt $budget) {
+        $failures.Add(('The tests took {0} seconds, more than {1:0.##}, a quarter over the budget of {2}.' -f @(
+                    $seconds, $limit, $budget)))
+    } elseif ($seconds -gt $budget) {
         Write-Warning ('The tests took {0} seconds, over the budget of {1}. The run fails past {2:0.##}.' -f @(
                 $seconds, $budget, $limit))
     }
@@ -275,10 +290,13 @@ if ($Coverage) {
     $percent = [math]::Round($result.CodeCoverage.CoveragePercent, 2)
     Write-Information "Coverage of the module: $percent percent of $analyzed commands. The minimum is $MinimumCoverage."
     if ($percent -lt $MinimumCoverage) {
-        throw "Code coverage is $percent percent. The minimum is $MinimumCoverage."
+        $failures.Add("Code coverage is $percent percent. The minimum is $MinimumCoverage.")
     }
 }
 
+if ($failures.Count -gt 0) {
+    throw ($failures -join ' ')
+}
 if ($PassThru) {
     $result
 }

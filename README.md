@@ -198,17 +198,21 @@ running `./Build/Build-Help.ps1`, which the project instructions describe.
 
 ## 🧪 Tests
 
-More than 2,900 Pester tests, with every Graph call, RSAT cmdlet, Okta, Authentik, FreeIPA, OneLogin and
+About 3,800 Pester tests, with every Graph call, RSAT cmdlet, Okta, Authentik, FreeIPA, OneLogin and
 PingOne request mocked, so the suite reaches no tenant, no domain, no org, no instance and no realm, and
-is safe to run on a workstation. It takes about a minute on a workstation, and about four minutes
-on a GitHub-hosted runner.
+is safe to run on a workstation. On a GitHub-hosted runner it takes between 140 and 310 seconds
+under PowerShell 7.6 with coverage, and between 200 and 500 seconds under Windows PowerShell 5.1,
+depending on the runner.
 
 ```powershell
 .\Tests\Invoke-UnitTest.ps1
 ```
 
 That script is what CI runs: it shuffles the order, prints the seed, and fails unless Pester's
-result is `Passed`. Add `-Coverage` for the coverage of each area and the floor CI enforces.
+result is `Passed`. It also fails when the tests take more than a quarter longer than their time
+budget, 300 seconds on PowerShell 7 and 500 on Windows PowerShell; pass `-DurationBudget 0` on a
+workstation slower than the runners. Add `-Coverage` for the coverage of each area and the floor CI
+enforces.
 
 [Tests/README.md](https://github.com/fadwen/TestEnvironment/blob/main/Tests/README.md) lists
 what each suite pins, the tag filters for the contract, safety and teardown subsets, and the
