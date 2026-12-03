@@ -17,6 +17,12 @@
 #>
 
 BeforeDiscovery {
+    # Every CSV in the provider's data folder, found rather than listed, so a file added there is
+    # held to the field-count check below without anyone remembering to name it.
+    $csvFolder = Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\..\Providers\AD\Data'
+    $script:CsvFieldFile = @(Get-ChildItem -LiteralPath $csvFolder -Filter *.csv -File |
+            ForEach-Object { @{ File = $_.Name; Path = $_.FullName } })
+
     $script:SeedFile = @(
         @{ Name = 'ADUsers'; Key = 'SamAccountName'; Required = @('SamAccountName', 'Name', 'GivenName', 'Surname', 'Department', 'Enabled', 'UserPrincipalName', 'Tier') }
         @{ Name = 'ADServiceAccounts'; Key = 'SamAccountName'; Required = @('SamAccountName', 'Name', 'Department', 'Enabled', 'ServiceType', 'ServicePurpose') }
@@ -36,6 +42,20 @@ BeforeAll {
 # Exception to TST-01: this suite tests every seed data file under Providers/AD/Data together,
 # so no one file name fits it.
 Describe 'AD seed data' -Tag 'Unit', 'Contract' {
+
+    BeforeAll {
+        . (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\Helpers\CsvField.ps1')
+    }
+
+    It '<File> has as many fields in every row as in its header' -ForEach $script:CsvFieldFile {
+        # Import-Csv reads a row a field short or long without a word, and every value after the
+        # gap lands under the wrong column. A header check cannot see it, because the header is
+        # the one line that is right.
+        $bad = @(Get-TestCsvFieldCountMismatch -LiteralPath $Path |
+                ForEach-Object { 'line {0}: {1} fields, header has {2}' -f $_.Line, $_.Actual, $_.Expected })
+
+        ($bad -join '; ') | Should-Be ''
+    }
 
     It '<Name>.csv exists and parses' -ForEach $script:SeedFile {
         $path = Join-Path $script:DataRoot "$Name.csv"

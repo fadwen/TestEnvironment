@@ -16,6 +16,14 @@
     regenerates it and fails if the committed files have drifted from what the tool writes.
 #>
 
+BeforeDiscovery {
+    # Every CSV in the provider's data folder, found rather than listed, so a file added there is
+    # held to the field-count check below without anyone remembering to name it.
+    $csvFolder = Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\..\Providers\Authentik\Data'
+    $script:CsvFieldFile = @(Get-ChildItem -LiteralPath $csvFolder -Filter *.csv -File |
+            ForEach-Object { @{ File = $_.Name; Path = $_.FullName } })
+}
+
 BeforeAll {
     $script:DataPath = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))) 'Providers\Authentik\Data'
     $script:Groups = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikGroups.csv') -Encoding UTF8)
@@ -37,6 +45,20 @@ BeforeAll {
 # Exception to TST-01: this suite tests every seed data file under Providers/Authentik/Data together,
 # so no one file name fits it.
 Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
+
+    BeforeAll {
+        . (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\Helpers\CsvField.ps1')
+    }
+
+    It '<File> has as many fields in every row as in its header' -ForEach $script:CsvFieldFile {
+        # Import-Csv reads a row a field short or long without a word, and every value after the
+        # gap lands under the wrong column. A header check cannot see it, because the header is
+        # the one line that is right.
+        $bad = @(Get-TestCsvFieldCountMismatch -LiteralPath $Path |
+                ForEach-Object { 'line {0}: {1} fields, header has {2}' -f $_.Line, $_.Actual, $_.Expected })
+
+        ($bad -join '; ') | Should-Be ''
+    }
 
     Context 'Counts' {
         It 'holds the designed number of core rows per file' {
