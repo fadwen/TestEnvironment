@@ -24,30 +24,77 @@ BeforeAll {
 }
 
 BeforeDiscovery {
-    # Each seed data file this suite reads, with the columns its step reads from a row. A file
-    # whose header loses one of these is a step that reads an empty value for every row, which
-    # Import-Csv reports as nothing at all. NameColumn is the column the step builds the object's
-    # name from, so it must be unique.
+    # Each seed data file this suite reads, with every column its New-Okta* step reads from a
+    # row. A file whose header loses one of these is a step that reads an empty value for every
+    # row, which Import-Csv reports as nothing at all. The columns a step never reads are left
+    # out: Purpose in apps, zones, event hooks and trusted origins, Proxies in zones and
+    # Description in group rules, which only document the row. NameColumn is the column the step
+    # builds the object's name from, so it must be unique.
     $script:DataFile = @(
-        @{ File = 'OktaUsers.csv'; NameColumn = 'LoginPrefix'
-            Columns = @('LoginPrefix', 'DisplayName', 'ManagerLoginPrefix', 'LifecycleState', 'OktaUserType',
-                'Tier') }
-        @{ File = 'OktaGroups.csv'; NameColumn = 'Name'
-            Columns = @('Name', 'DisplayName', 'Description', 'Category', 'Assignment', 'Members') }
-        @{ File = 'OktaGroupRules.csv'; NameColumn = 'Name'; Columns = @('Name', 'TargetGroup') }
-        @{ File = 'OktaProfileAttributes.csv'; NameColumn = 'Name'; Columns = @('Name', 'Type') }
-        @{ File = 'OktaApps.csv'; NameColumn = 'Name'
-            Columns = @('Name', 'Label', 'Template', 'SignOnMode', 'Url', 'Category', 'Groups', 'DirectUsers') }
-        @{ File = 'OktaPolicies.csv'; NameColumn = 'Name'
+        @{
+            File = 'OktaUsers.csv'
+            NameColumn = 'LoginPrefix'
+            Columns = @('LoginPrefix', 'FirstName', 'MiddleName', 'LastName', 'DisplayName', 'NickName',
+                'HonorificPrefix', 'Title', 'UserType', 'Department', 'Division', 'Organization', 'CostCenter',
+                'EmployeeNumber', 'ManagerLoginPrefix', 'MobilePhone', 'PrimaryPhone', 'StreetAddress', 'City',
+                'State', 'ZipCode', 'CountryCode', 'PreferredLanguage', 'Locale', 'Timezone', 'LabBadgeId',
+                'LabClearanceLevel', 'LabIsContractor', 'LabRiskScore', 'LabContractEndDate', 'LabEntitlements',
+                'LabCostCenterOwner', 'Groups', 'LifecycleState', 'OktaUserType', 'LabAgencyName',
+                'LabPurchaseOrder', 'Tier')
+        }
+        @{
+            File = 'OktaGroups.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'DisplayName', 'Description', 'Category', 'Assignment', 'Members')
+        }
+        @{
+            File = 'OktaGroupRules.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'TargetGroup', 'Expression', 'Activate')
+        }
+        @{
+            File = 'OktaProfileAttributes.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'Title', 'Description', 'Type', 'ItemType', 'EnumValues', 'Required', 'MinLength',
+                'MaxLength', 'Scope', 'Master', 'SelfPermission', 'UserType')
+        }
+        @{
+            File = 'OktaApps.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'Label', 'Template', 'SignOnMode', 'Url', 'Category', 'Groups', 'DirectUsers')
+        }
+        @{
+            File = 'OktaPolicies.csv'
+            NameColumn = 'Name'
             Columns = @('Name', 'Type', 'Description', 'Groups', 'RuleName', 'RuleZone', 'RuleAccess',
-                'MinLength', 'MaxAgeDays', 'MaxSessionIdleMinutes', 'MaxSessionLifetimeMinutes') }
-        @{ File = 'OktaNetworkZones.csv'; NameColumn = 'Name'; Columns = @('Name', 'Type', 'Usage', 'Gateways') }
-        @{ File = 'OktaUserTypes.csv'; NameColumn = 'Name'; Columns = @('Name', 'DisplayName', 'Description') }
-        @{ File = 'OktaEventHooks.csv'; NameColumn = 'Name'; Columns = @('Name', 'Uri', 'Events') }
-        @{ File = 'OktaLinkedObjects.csv'; NameColumn = 'PrimaryName'
+                'MinLength', 'MaxAgeDays', 'MaxSessionIdleMinutes', 'MaxSessionLifetimeMinutes')
+        }
+        @{
+            File = 'OktaNetworkZones.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'Type', 'Usage', 'Gateways')
+        }
+        @{
+            File = 'OktaUserTypes.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'DisplayName', 'Description')
+        }
+        @{
+            File = 'OktaEventHooks.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'Uri', 'Events')
+        }
+        @{
+            File = 'OktaLinkedObjects.csv'
+            NameColumn = 'PrimaryName'
             Columns = @('PrimaryName', 'PrimaryTitle', 'PrimaryDescription', 'AssociatedName', 'AssociatedTitle',
-                'AssociatedDescription', 'Links') }
-        @{ File = 'OktaTrustedOrigins.csv'; NameColumn = 'Name'; Columns = @('Name', 'Origin', 'Scopes') }
+                'AssociatedDescription', 'Links')
+        }
+        @{
+            File = 'OktaTrustedOrigins.csv'
+            NameColumn = 'Name'
+            Columns = @('Name', 'Origin', 'Scopes')
+        }
     )
 }
 
@@ -56,22 +103,35 @@ BeforeDiscovery {
 Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
 
     BeforeAll {
-        $script:DataPath = Join-Path $script:ModuleRoot 'Providers\Okta\Data'
-        $script:Users = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaUsers.csv') -Encoding UTF8)
-        $script:Groups = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaGroups.csv') -Encoding UTF8)
-        $script:Rules = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaGroupRules.csv') -Encoding UTF8)
-        $script:Attributes = @(
-            Import-Csv -Path (Join-Path $script:DataPath 'OktaProfileAttributes.csv') -Encoding UTF8)
-        $script:Apps = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaApps.csv') -Encoding UTF8)
-        $script:Policies = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaPolicies.csv') -Encoding UTF8)
-        $script:Zones = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaNetworkZones.csv') -Encoding UTF8)
-        $script:UserTypes = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaUserTypes.csv') -Encoding UTF8)
-        $script:Hooks = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaEventHooks.csv') -Encoding UTF8)
-        $script:LinkedObjects = @(
-            Import-Csv -Path (Join-Path $script:DataPath 'OktaLinkedObjects.csv') -Encoding UTF8)
-        $script:Origins = @(Import-Csv -Path (Join-Path $script:DataPath 'OktaTrustedOrigins.csv') -Encoding UTF8)
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Helpers\CsvField.ps1')
+        if (-not (Get-Module -Name TestEnvironment)) {
+            Import-Module -Name (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+        }
 
-        # A URL the seed sends to Okta, or an event hook Okta will post to, must be on a domain
+        $script:DataPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Okta\Data'
+        $script:ReadData = {
+            param([string]$File)
+            # A file of one row comes back as one object; every caller wraps the call in @().
+            Import-Csv -LiteralPath (Join-Path -Path $script:DataPath -ChildPath $File) -Encoding UTF8
+        }
+        $script:Users = @(& $script:ReadData 'OktaUsers.csv')
+        $script:Groups = @(& $script:ReadData 'OktaGroups.csv')
+        $script:Rules = @(& $script:ReadData 'OktaGroupRules.csv')
+        $script:Attributes = @(& $script:ReadData 'OktaProfileAttributes.csv')
+        $script:Apps = @(& $script:ReadData 'OktaApps.csv')
+        $script:Policies = @(& $script:ReadData 'OktaPolicies.csv')
+        $script:Zones = @(& $script:ReadData 'OktaNetworkZones.csv')
+        $script:UserTypes = @(& $script:ReadData 'OktaUserTypes.csv')
+        $script:Hooks = @(& $script:ReadData 'OktaEventHooks.csv')
+        $script:LinkedObjects = @(& $script:ReadData 'OktaLinkedObjects.csv')
+        $script:Origins = @(& $script:ReadData 'OktaTrustedOrigins.csv')
+
+        # The domain New-OktaApp rewrites to the connection's email domain. An app URL is the only
+        # marker teardown can find every app type by, so it has to be on this domain; read from
+        # the module so the test follows the value if it changes.
+        $script:SeedDomain = InModuleScope -ModuleName TestEnvironment -ScriptBlock { $script:DefaultSeedDomain }
+
+        # An event hook Okta will post to, or an origin it will trust, must be on a domain
         # reserved for documentation (RFC 2606), so nothing seeded can reach a real host.
         $script:IsReservedHost = {
             param([string]$Url)
@@ -81,6 +141,41 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
             }
             $uri.Scheme -eq 'https' -and ($uri.Host -eq 'example.com' -or $uri.Host.EndsWith('.example.com'))
         }
+
+        # A gateway is one address, an address range or a CIDR block, and every address it covers
+        # must sit in one documentation /24 (RFC 5737), so a seeded zone, a blocklist above all,
+        # can never match a real address.
+        $script:IsDocumentationGateway = {
+            param([string]$Gateway)
+            $blocks = '192.0.2', '198.51.100', '203.0.113'
+            $parse = {
+                param([string]$Text)
+                $address = $null
+                $isAddress = [System.Net.IPAddress]::TryParse($Text, [ref]$address) -and
+                    $address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and
+                    $address.ToString() -eq $Text
+                if ($isAddress) { , $address.GetAddressBytes() }
+            }
+            $blockOf = { param([byte[]]$Bytes) '{0}.{1}.{2}' -f $Bytes[0], $Bytes[1], $Bytes[2] }
+
+            if ($Gateway -match '^([^/]+)/(\d{1,2})$') {
+                $base = & $parse $Matches[1]
+                $prefix = [int]$Matches[2]
+                return $null -ne $base -and $prefix -ge 24 -and $prefix -le 32 -and
+                    $blocks -contains (& $blockOf $base)
+            }
+            $ends = @($Gateway -split '-')
+            if ($ends.Count -gt 2) {
+                return $false
+            }
+            $first = & $parse $ends[0]
+            $last = & $parse $ends[-1]
+            if ($null -eq $first -or $null -eq $last) {
+                return $false
+            }
+            $blocks -contains (& $blockOf $first) -and (& $blockOf $first) -eq (& $blockOf $last) -and
+                $first[3] -le $last[3]
+        }
     }
 
     It 'reads every seed data file the provider ships' -ForEach @(
@@ -88,7 +183,7 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
     ) {
         # A file added under Data with no entry above would be seeded with no check at all, which
         # is how seven of these eleven files went unread.
-        $shipped = @(Get-ChildItem -Path $script:DataPath -Filter *.csv | ForEach-Object Name | Sort-Object)
+        $shipped = @(Get-ChildItem -LiteralPath $script:DataPath -Filter *.csv | ForEach-Object Name | Sort-Object)
         $read = @($ReadFile | Sort-Object)
 
         $shipped.Count | Should-BeGreaterThan 0
@@ -96,7 +191,7 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
     }
 
     It '<File> has every column its step reads, at least one row, and unique names' -ForEach $script:DataFile {
-        $rows = @(Import-Csv -Path (Join-Path $script:DataPath $File) -Encoding UTF8)
+        $rows = @(& $script:ReadData $File)
         $header = @($rows[0].PSObject.Properties.Name)
         $names = @($rows | ForEach-Object { $_.$NameColumn })
 
@@ -107,6 +202,48 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
         ($duplicates -join ', ') | Should-Be ''
     }
 
+    It '<File> has as many fields in every row as in its header' -ForEach $script:DataFile {
+        # The defect this suite exists for: a row a field short or long reads every later value
+        # under the wrong column, and Import-Csv says nothing. The header check above cannot see
+        # it, because the header is the one line that is right.
+        $path = Join-Path -Path $script:DataPath -ChildPath $File
+        $bad = @(Get-TestCsvFieldCountMismatch -LiteralPath $path |
+                ForEach-Object { 'line {0}: {1} fields, header has {2}' -f $_.Line, $_.Actual, $_.Expected })
+
+        ($bad -join '; ') | Should-Be ''
+    }
+
+    It 'judges the gateway <Gateway> as documentation-only: <Expected>' -ForEach @(
+        @{ Gateway = '192.0.2.0/24'; Expected = $true }
+        @{ Gateway = '203.0.113.8/29'; Expected = $true }
+        @{ Gateway = '198.51.100.7'; Expected = $true }
+        @{ Gateway = '198.51.100.10-198.51.100.20'; Expected = $true }
+        @{ Gateway = '198.51.100.20-203.0.113.5'; Expected = $false }
+        @{ Gateway = '198.51.100.20-198.51.100.10'; Expected = $false }
+        @{ Gateway = '192.0.2.999'; Expected = $false }
+        @{ Gateway = '192.0.2.0/16'; Expected = $false }
+        @{ Gateway = '10.0.0.0/8'; Expected = $false }
+        @{ Gateway = '8.8.8.8'; Expected = $false }
+        @{ Gateway = '192.0.2.1-192.0.2.5-192.0.2.9'; Expected = $false }
+    ) {
+        # The zone test is only as strict as this check, so its edges are pinned here: both
+        # ends of a range in one block, in order, and every octet a real one.
+        & $script:IsDocumentationGateway $Gateway | Should-Be $Expected
+    }
+
+    It 'counts the fields of a short, a long and a quoted row correctly' {
+        # The helper the test above relies on, held to a file whose answer is known, so a parser
+        # that miscounted could not make that test pass on every file.
+        $path = Join-Path -Path $TestDrive -ChildPath 'fields.csv'
+        $text = "`"A`",`"B`",`"C`"`n`"1`",`"2`",`"3`"`n`"1`",`"2`"`n`"1`",`"2`",`"3`",`"4`"`n`"1,5`",`"2`",`"3`"`n"
+        [System.IO.File]::WriteAllText($path, $text, [System.Text.UTF8Encoding]::new($false))
+
+        $found = @(Get-TestCsvFieldCountMismatch -LiteralPath $path)
+
+        $found | Should-BeCollection -Count 2
+        ('{0}:{1}' -f $found[0].Line, $found[0].Actual) | Should-Be '3:2'
+        ('{0}:{1}' -f $found[1].Line, $found[1].Actual) | Should-Be '4:4'
+    }
     It '<File> carries no prefix, because the step applies it' -ForEach $script:DataFile {
         # The prefix comes from the connection at creation time. A literal in the data would be
         # doubled on create and survive a prefix change, so teardown would stop matching it.
@@ -143,9 +280,20 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
         (@($dangling) -join ', ') | Should-Be ''
     }
 
-    It 'points every app at an https address on a reserved example domain' {
-        $bad = @($script:Apps | Where-Object { -not (& $script:IsReservedHost $_.Url) } | ForEach-Object Name)
-        ($bad -join ', ') | Should-Be ''
+    It 'points every app at an https address on the seed domain, which the app step rewrites' {
+        # New-OktaApp replaces the seed domain with the connection's email domain, and teardown
+        # finds an app by that URL. An app on any other host, even another example.com one,
+        # keeps its URL under a custom domain and is never found again.
+        $bad = foreach ($app in $script:Apps) {
+            $uri = $null
+            $onSeedDomain = [uri]::TryCreate($app.Url, [System.UriKind]::Absolute, [ref]$uri) -and
+                $uri.Scheme -eq 'https' -and
+                ($uri.Host -eq $script:SeedDomain -or $uri.Host.EndsWith(".$($script:SeedDomain)"))
+            if (-not $onSeedDomain) { $app.Name }
+        }
+
+        $script:SeedDomain | Should-BeLikeString '*.example.com'
+        (@($bad) -join ', ') | Should-Be ''
     }
 
     It 'gives every policy a type the policy step builds, and every sign-on rule a name and an access' {
@@ -191,31 +339,30 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
     }
 
     It 'gives every network zone a type and usage Okta takes, and only documentation address ranges' {
-        # 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24 are reserved for documentation (RFC
-        # 5737), so a zone the seed creates, a blocklist above all, can never match a real
-        # address.
-        $range = '(192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}'
-        $documentation = '^{0}(/2[4-9]|/3[0-2]|-{0})?$' -f $range
+
         $bad = foreach ($zone in $script:Zones) {
             if ($zone.Type -cne 'IP' -or $zone.Usage -cnotin 'POLICY', 'BLOCKLIST') { $zone.Name }
             $gateways = @($zone.Gateways -split ';' | Where-Object { $_ })
             if ($gateways.Count -eq 0) { "$($zone.Name): no gateways" }
             foreach ($gateway in $gateways) {
-                if ($gateway -notmatch $documentation) { "$($zone.Name):$gateway" }
+                if (-not (& $script:IsDocumentationGateway $gateway)) { "$($zone.Name):$gateway" }
             }
         }
 
         (@($bad) -join ', ') | Should-Be ''
     }
 
-    It 'names every user type as an identifier, and gives every typed user one that exists' {
+    It 'names every user type as an identifier, and names only user types that exist' {
         # The API name is the sanitised prefix followed by this name, and Okta accepts letters
-        # and digits only. A user whose type is missing makes the user step throw.
+        # and digits only. A user whose type is missing makes the user step throw, and so does an
+        # attribute whose type is missing, when the attribute step asks for that type's schema.
         $typeNames = @($script:UserTypes.Name)
         $bad = @(
             $script:UserTypes | Where-Object { $_.Name -cnotmatch '^[A-Za-z][A-Za-z0-9]*$' } | ForEach-Object Name
             $script:Users | Where-Object { $_.OktaUserType -and $typeNames -cnotcontains $_.OktaUserType } |
                 ForEach-Object LoginPrefix
+            $script:Attributes | Where-Object { $_.UserType -and $typeNames -cnotcontains $_.UserType } |
+                ForEach-Object Name
         )
 
         ($bad -join ', ') | Should-Be ''
@@ -325,6 +472,36 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
         $dangling = @($script:Rules | Where-Object { $groupNames -notcontains $_.TargetGroup })
 
         @($dangling).Count | Should-Be 0
+    }
+
+    It 'writes group rules over custom attributes the schema defines' {
+        # A rule naming an attribute the profile does not have is refused when it is created or
+        # never matches anyone, and either way the group it fills stays empty.
+        $attributeNames = @($script:Attributes.Name)
+        $bad = foreach ($rule in $script:Rules) {
+            foreach ($reference in [regex]::Matches($rule.Expression, '\buser\.(lab\w+)')) {
+                $attribute = $reference.Groups[1].Value
+                if ($attributeNames -cnotcontains $attribute) { "$($rule.Name):$attribute" }
+            }
+        }
+
+        @($script:Rules | Where-Object { $_.Expression -match '\buser\.lab' }).Count | Should-BeGreaterThan 0
+        (@($bad) -join ', ') | Should-Be ''
+    }
+
+    It 'lists on every user exactly the manual groups that list the user as a member' {
+        # New-OktaGroup builds membership from the groups file, and New-OktaUser reports the
+        # user's Groups column. Two lists of the same fact drift apart unless something holds
+        # them together, and a group named only on the user does not exist at all.
+        $bad = foreach ($user in $script:Users) {
+            $stated = @($user.Groups -split ';' | Where-Object { $_ } | Sort-Object) -join ';'
+            $member = @($script:Groups | Where-Object {
+                    $_.Assignment -eq 'Manual' -and @($_.Members -split ';') -contains $user.LoginPrefix
+                } | ForEach-Object Name | Sort-Object) -join ';'
+            if ($stated -cne $member) { "$($user.LoginPrefix): '$stated' against '$member'" }
+        }
+
+        (@($bad) -join ', ') | Should-Be ''
     }
 
     It 'gives every user a lifecycle state the module knows how to create' {

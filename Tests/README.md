@@ -11,11 +11,13 @@ safe to run on a workstation. On a GitHub-hosted runner it takes between 140 and
 under PowerShell 7.6 with coverage, and between 200 and 500 seconds under Windows PowerShell 5.1,
 depending on the runner.
 
-`Helpers\` holds what more than one suite needs to read the module's source. `CommandAst.ps1`
-finds the script blocks a command call is given, on the call or in a splatted table, and the
-splats whose table it cannot find; the contract suite and `Providers\AD\SeedLookupScope.Tests.ps1`
-dot-source it. It is never shipped, and a suite that needs to read a splatted table uses it rather
-than writing its own.
+`Helpers\` holds what more than one suite needs to read the module's source and data. It is never
+shipped. `CommandAst.ps1` finds the script blocks a command call is given, on the call or in a
+splatted table, and the splats whose table it cannot find; the contract suite and
+`Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
+table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV file whose field
+count differs from the header's, which `Import-Csv` passes without a word; the Okta seed data
+suite dot-sources it.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that
