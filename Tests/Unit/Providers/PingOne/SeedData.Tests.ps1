@@ -12,6 +12,14 @@
     at commit time rather than halfway through a seed.
 #>
 
+BeforeDiscovery {
+    # Every CSV in the provider's data folder, found rather than listed, so a file added there is
+    # held to the field-count check below without anyone remembering to name it.
+    $csvFolder = Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\..\Providers\PingOne\Data'
+    $script:CsvFieldFile = @(Get-ChildItem -LiteralPath $csvFolder -Filter *.csv -File |
+            ForEach-Object { @{ File = $_.Name; Path = $_.FullName } })
+}
+
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
     $script:DataPath = Join-Path $script:ModuleRoot 'Providers\PingOne\Data'
@@ -30,6 +38,14 @@ BeforeAll {
 # Exception to TST-01: this suite tests every seed data file under Providers/PingOne/Data together,
 # so no one file name fits it.
 Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
+
+    BeforeAll {
+        . (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\Helpers\CsvField.ps1')
+    }
+
+    It '<File> has as many fields in every row as in its header' -ForEach $script:CsvFieldFile {
+        Get-TestCsvFieldCountReport -LiteralPath $Path | Should-Be ''
+    }
 
     Context 'Shape' {
 

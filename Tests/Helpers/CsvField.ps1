@@ -65,3 +65,41 @@ function Get-TestCsvFieldCountMismatch {
         }
     }
 }
+
+
+function Get-TestCsvFieldCountReport {
+    <#
+    .SYNOPSIS
+    Describes the rows of a CSV file whose field count differs from its header's.
+
+    .DESCRIPTION
+    Runs Get-TestCsvFieldCountMismatch on the file and joins what it finds into one line of
+    text, one entry for each bad row, such as 'line 9: 8 fields, header has 7'. A file whose
+    rows all match gives an empty string, so a test asserts the result is empty and a failure
+    names every bad line at once.
+
+    .PARAMETER LiteralPath
+    The CSV file to read. The first line is the header.
+
+    .EXAMPLE
+    Get-TestCsvFieldCountReport -LiteralPath $csvPath | Should-Be ''
+
+    Fails with the line number and field count of each row that differs from the header.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$LiteralPath
+    )
+
+    $entries = @(Get-TestCsvFieldCountMismatch -LiteralPath $LiteralPath |
+            ForEach-Object { 'line {0}: {1} fields, header has {2}' -f $_.Line, $_.Actual, $_.Expected })
+    $entries -join '; '
+}

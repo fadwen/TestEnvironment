@@ -21,6 +21,17 @@ BeforeAll {
 
 Describe 'The shared people' -Tag 'Unit', 'Contract' {
 
+    BeforeAll {
+        . (Join-Path -Path $PSScriptRoot -ChildPath '..\..\Helpers\CsvField.ps1')
+    }
+
+    It 'has as many fields in every row as in its header' {
+        # A row a field short moves every later name one column left, and the four generators
+        # would copy the shifted names into every provider's users file.
+        $path = Join-Path -Path $script:ModuleRoot -ChildPath 'Core\Data\SeedPeople.csv'
+        Get-TestCsvFieldCountReport -LiteralPath $path | Should-Be ''
+    }
+
     It 'has a unique plain-ASCII key and a name for every row' {
         $script:People.Count | Should-BeGreaterThan 0
         @($script:People | Where-Object { $_.Key -notmatch '^[a-z0-9._-]+$' }) | Should-BeCollection -Count 0

@@ -16,8 +16,10 @@ shipped. `CommandAst.ps1` finds the script blocks a command call is given, on th
 splatted table, and the splats whose table it cannot find; the contract suite and
 `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
 table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV file whose field
-count differs from the header's, which `Import-Csv` passes without a word; the Okta seed data
-suite dot-sources it.
+count differs from the header's, which `Import-Csv` passes without a word:
+`Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
+the one line a test asserts is empty. Every provider's seed data suite and
+`Core\SeedPeople.Tests.ps1` dot-source it.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that
