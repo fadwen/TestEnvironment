@@ -58,7 +58,7 @@ replaced, because replacing it would drop the values every seeded user holds.
 
 ## EXAMPLES
 
-### Example 1: Creates every custom attribute the seed needs
+### Example 1: Create every custom attribute
 
 ```powershell
 New-PingOneProfileAttribute
@@ -68,7 +68,7 @@ DESCRIPTION: Creates every custom attribute the seed needs
 OUTPUT: None
 USE CASE: The first step of a seed, run for you by New-TestEnvironment
 
-### Example 2: Creates just the ownership marker
+### Example 2: Create the ownership marker alone
 
 ```powershell
 New-PingOneProfileAttribute -Name zzTestSeedTag -PassThru
@@ -78,7 +78,7 @@ DESCRIPTION: Creates just the ownership marker
 OUTPUT: A result object naming what was created and what already existed
 USE CASE: Repairing an environment whose marker attribute was deleted by hand
 
-### Example 3: Lists the custom attributes it would add to the user schema
+### Example 3: Preview the schema changes
 
 ```powershell
 New-PingOneProfileAttribute -WhatIf
