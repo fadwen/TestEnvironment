@@ -72,7 +72,7 @@ present is left alone.
 
 ## EXAMPLES
 
-### Example 1: Creates the nineteen designed people and none of the volume
+### Example 1: Create the designed people
 
 ```powershell
 New-PingOneUser -Tier Core
@@ -82,7 +82,7 @@ DESCRIPTION: Creates the nineteen designed people and none of the volume
 OUTPUT: None
 USE CASE: The fast loop, when the test is behaviour rather than scale
 
-### Example 2: Creates two named people and reports what happened
+### Example 2: Create two people and see the result
 
 ```powershell
 New-PingOneUser -Username awhitfield, jmarchetti -PassThru
@@ -92,7 +92,7 @@ DESCRIPTION: Creates two named people and reports what happened
 OUTPUT: A result object with the created users and any errors
 USE CASE: Recreating a person deleted by hand
 
-### Example 3: Creates the 300 generated users with a progress bar
+### Example 3: Create the generated users
 
 ```powershell
 New-PingOneUser -Tier Bulk -ShowProgress

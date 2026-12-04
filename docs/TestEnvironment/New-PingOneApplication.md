@@ -64,7 +64,7 @@ present is left alone.
 
 ## EXAMPLES
 
-### Example 1: Creates every seeded application and grants their scopes
+### Example 1: Create every seeded application
 
 ```powershell
 New-PingOneApplication
@@ -74,7 +74,7 @@ DESCRIPTION: Creates every seeded application and grants their scopes
 OUTPUT: None
 USE CASE: The last object step of New-TestEnvironment
 
-### Example 2: Creates just the two public clients
+### Example 2: Create the public clients alone
 
 ```powershell
 New-PingOneApplication -Key portal-spa, field-native -PassThru
@@ -84,7 +84,7 @@ DESCRIPTION: Creates just the two public clients
 OUTPUT: A result object naming them and their grants
 USE CASE: Testing how a review treats applications with no secret
 
-### Example 3: Lists each application and scope grant it would create
+### Example 3: Preview the applications and grants
 
 ```powershell
 New-PingOneApplication -WhatIf

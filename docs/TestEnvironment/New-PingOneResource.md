@@ -50,7 +50,7 @@ is left alone.
 
 ## EXAMPLES
 
-### Example 1: Creates both seeded resources and their scopes
+### Example 1: Create both seeded resources
 
 ```powershell
 New-PingOneResource
@@ -60,7 +60,7 @@ DESCRIPTION: Creates both seeded resources and their scopes
 OUTPUT: None
 USE CASE: Run for you by New-TestEnvironment, before the applications that are granted them
 
-### Example 2: Creates the Reports API resource and its single scope
+### Example 2: Create the Reports API alone
 
 ```powershell
 New-PingOneResource -Key reports-api -PassThru
@@ -70,7 +70,7 @@ DESCRIPTION: Creates the Reports API resource and its single scope
 OUTPUT: A result object naming the resource and its scopes
 USE CASE: Recreating a resource that was deleted by hand
 
-### Example 3: Lists the resources and scopes it would create
+### Example 3: Preview the resources and scopes
 
 ```powershell
 New-PingOneResource -WhatIf
