@@ -47,6 +47,9 @@
     .PARAMETER MaxRetry
         Attempts made against a rate limit or a server error before giving up
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The deserialised response body, or $null for a 204
 

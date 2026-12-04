@@ -87,6 +87,9 @@ function Get-OneLoginSeededObject {
     .PARAMETER Connection
         The connection to use. Defaults to the session's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The OneLogin objects this module owns, of the requested type. Under -Unproven,
         PSCustomObjects with Type, Id, Name and Reason.

@@ -47,6 +47,9 @@ function Get-AuthentikSeededObject {
     .PARAMETER Connection
         The connection to look through. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Object[]. The objects as Authentik returned them, or an empty array.
 

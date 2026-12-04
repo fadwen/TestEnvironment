@@ -12,6 +12,9 @@
     .PARAMETER SecureString
         The SecureString to convert
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         String
 

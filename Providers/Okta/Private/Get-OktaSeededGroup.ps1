@@ -24,6 +24,9 @@
     .PARAMETER SeedMarker
         The description suffix that confirms ownership
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Array of Okta group objects
 

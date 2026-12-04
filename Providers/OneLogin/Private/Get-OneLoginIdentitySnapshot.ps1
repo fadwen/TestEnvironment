@@ -12,6 +12,9 @@ function Get-OneLoginIdentitySnapshot {
         Enabled means the account can be used: approved, and neither suspended nor never
         activated. OneLogin keeps those as two numbers, a state and a status, and a person who is
         rejected or suspended is as disabled as one switched off anywhere else.
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE

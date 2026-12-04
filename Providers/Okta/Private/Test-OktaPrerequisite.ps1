@@ -20,6 +20,9 @@
     .PARAMETER ActiveUserLimit
         The tenant's active user ceiling, used with -RequiredUserSlots
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Boolean indicating whether all prerequisites are met
 

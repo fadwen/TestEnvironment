@@ -24,6 +24,9 @@ function Get-EntraDelegatedScope {
         The Graph endpoint the scopes belong to. Resource-scoped names are returned bare; the
         device-code request prefixes them.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String[]. The scopes, sorted, with openid and offline_access last.
 

@@ -40,6 +40,9 @@
 
         The report object, for a script
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         ADEnvironmentReport, the shape every provider returns, when -PassThru is supplied
 

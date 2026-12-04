@@ -15,6 +15,9 @@ function Get-ADTestDataPath {
         names a profile that exists on exactly one host. A missing Data folder is a broken
         install and should say so rather than quietly finding something else.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the full path to the provider's Data folder.
 

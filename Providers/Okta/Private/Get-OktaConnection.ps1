@@ -12,6 +12,9 @@
         Return $null instead of throwing when no connection is established. Used by teardown
         and report paths that want to degrade rather than fail.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Hashtable with OrgUrl, AuthorizationHeader, AuthType, Prefix, EmailDomain and
         ConnectedAt keys.

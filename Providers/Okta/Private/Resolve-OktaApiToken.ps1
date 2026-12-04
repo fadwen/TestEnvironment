@@ -24,6 +24,9 @@
     .PARAMETER NameOrId
         The token's name as shown in the admin console, or its id
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The matching token object
 

@@ -27,6 +27,9 @@
         then the default of each of the three earlier modules, because the store is shared per
         user and may have been configured by any of them.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the base64-encoded PFX.
 

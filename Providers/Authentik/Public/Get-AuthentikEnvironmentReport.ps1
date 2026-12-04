@@ -31,6 +31,9 @@ function Get-AuthentikEnvironmentReport {
     .PARAMETER PassThru
         Returns the report object as well.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject. The report, when -PassThru is supplied or the format is Console with
         -PassThru.

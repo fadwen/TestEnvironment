@@ -67,6 +67,9 @@
     .PARAMETER PassThru
         Returns a summary of everything created
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraEnvironmentResult when -PassThru is supplied
 

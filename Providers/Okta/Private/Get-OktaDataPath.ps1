@@ -13,6 +13,9 @@ function Get-OktaDataPath {
         provider, so there is one answer rather than a first-match-wins search, and a missing
         Data folder is reported as the broken install it is.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the full path to the provider's Data folder.
 

@@ -28,6 +28,9 @@ function New-FreeIPACertificateRequest {
     .PARAMETER KeySize
         RSA key size. Defaults to 2048.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The request as PEM, with the BEGIN and END lines.
 

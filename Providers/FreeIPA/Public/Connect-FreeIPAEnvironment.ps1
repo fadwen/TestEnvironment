@@ -61,6 +61,9 @@ function Connect-FreeIPAEnvironment {
     .PARAMETER PassThru
         Returns the connection, without its password or client.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject. The connection, when -PassThru is supplied.
 

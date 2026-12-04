@@ -30,6 +30,9 @@ function Export-TestEnvironmentReport {
     .PARAMETER Warning
         Lines written under the HTML heading and marked as warnings, for the one number a reader
         must not miss
+    .INPUTS
+        None.
+
     .OUTPUTS
         None. The path written is reported through Write-Verbose.
     .EXAMPLE

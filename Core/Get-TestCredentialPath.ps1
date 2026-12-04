@@ -18,6 +18,9 @@
         Tenant the record belongs to. Included in the file name so several tenants can be
         bootstrapped from one machine without overwriting each other.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the full path to the record file.
 

@@ -16,6 +16,9 @@
     .PARAMETER Bytes
         The bytes to encode
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The base64url representation, unpadded.
 

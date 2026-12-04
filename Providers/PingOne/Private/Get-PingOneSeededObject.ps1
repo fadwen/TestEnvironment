@@ -34,6 +34,9 @@ function Get-PingOneSeededObject {
     .PARAMETER Connection
         The connection to use. Defaults to the session's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The PingOne objects this module owns, of the requested type.
 

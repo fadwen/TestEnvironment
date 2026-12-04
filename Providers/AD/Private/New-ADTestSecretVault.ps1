@@ -55,6 +55,9 @@
 
         Creates a global vault (AllUsers scope) - requires admin privileges
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject containing vault creation results
 

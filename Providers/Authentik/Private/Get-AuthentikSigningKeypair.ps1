@@ -16,6 +16,9 @@ function Get-AuthentikSigningKeypair {
     .PARAMETER Connection
         The connection to use. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The keypair's primary key.
 

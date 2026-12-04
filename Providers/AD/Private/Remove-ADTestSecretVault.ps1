@@ -44,6 +44,9 @@
 
         Removes a global vault (AllUsers scope) without prompts
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject containing vault removal results
 

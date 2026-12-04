@@ -14,6 +14,9 @@ function ConvertFrom-FreeIPACertificateDate {
     .PARAMETER Value
         The text as returned.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.DateTime in UTC, or $null.
 

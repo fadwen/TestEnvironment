@@ -17,6 +17,9 @@ function Get-EntraCapability {
         before, so the probe can only ever remove noise, never a step the tenant would have run.
     .PARAMETER Connection
         The connection being established; the same hashtable Connect-EntraEnvironment builds
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Known, EntraP1, EntraP2 and Plans, the provisioned plan names
     .EXAMPLE

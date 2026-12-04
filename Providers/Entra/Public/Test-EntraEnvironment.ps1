@@ -24,6 +24,9 @@ function Test-EntraEnvironment {
         Do not read group memberships, which costs one batched request per seeded group
     .PARAMETER Quiet
         Return the result without writing to the console
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE

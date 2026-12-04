@@ -18,6 +18,9 @@ function Get-OktaSeedTag {
     .PARAMETER Prefix
         The prefix, bare or with a trailing separator.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the seed tag.
 

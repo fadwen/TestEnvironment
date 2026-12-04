@@ -27,6 +27,9 @@
         DESCRIPTION: Uses the documented default when no password was supplied
         OUTPUT: A read-only SecureString
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Security.SecureString
 

@@ -20,6 +20,9 @@ function Get-AuthentikSeedMarker {
     .PARAMETER Connection
         The connection whose prefix to derive from. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         AuthentikSeedMarker with Prefix, SlugPrefix, UserPath, Tag, Marker, Attribute and
         Description.

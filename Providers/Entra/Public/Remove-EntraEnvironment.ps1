@@ -64,6 +64,15 @@
     .PARAMETER PassThru
         Returns what was removed, and what was left alone
 
+    .PARAMETER RemoveServiceApp
+        Also deletes the bootstrapped service app, the one carrying the prefix and the
+        EntraEnvironmentServiceApp tag, and its service principal, after every other directory
+        object. Off by default, because it is the credential the module authenticates with: the
+        session cannot reach the tenant afterwards until New-EntraServiceApp is run again.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraTeardownResult when -PassThru is supplied
 

@@ -18,6 +18,9 @@ function Get-OneLoginAppSecretPath {
     .PARAMETER AppId
         The app's id in OneLogin.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the full path to the record, or the pattern for every record of the account.
 

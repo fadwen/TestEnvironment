@@ -35,6 +35,9 @@
 
         Exports passwords to a custom location with custom filename prefix
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         String containing the full path to the created password file
 

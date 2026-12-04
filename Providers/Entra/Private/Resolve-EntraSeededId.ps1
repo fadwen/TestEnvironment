@@ -30,6 +30,9 @@
     .PARAMETER Connection
         Connection to use instead of the module's active one
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the object id, or $null when the object does not exist
 

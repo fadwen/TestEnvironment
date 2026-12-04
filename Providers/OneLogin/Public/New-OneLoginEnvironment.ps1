@@ -78,6 +78,9 @@ function New-OneLoginEnvironment {
     .PARAMETER PassThru
         Return the results object.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing every step, when -PassThru is used.
 

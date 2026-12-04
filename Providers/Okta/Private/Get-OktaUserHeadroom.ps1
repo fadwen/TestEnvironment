@@ -23,6 +23,9 @@
     .PARAMETER ActiveUserLimit
         The tenant's active user ceiling. Ten for the Integrator Free Plan.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Limit, InUse, Available, SeededInUse, AvailableForSeed and
         ExistingLogins

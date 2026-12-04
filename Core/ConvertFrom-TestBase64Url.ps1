@@ -14,6 +14,9 @@
     .PARAMETER Text
         The base64url text to decode
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Byte[]
 

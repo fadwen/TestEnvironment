@@ -41,6 +41,9 @@
     .PARAMETER TimeoutSeconds
         How long to wait for the human before giving up
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable with AccessToken, RefreshToken and ExpiresOn.
 

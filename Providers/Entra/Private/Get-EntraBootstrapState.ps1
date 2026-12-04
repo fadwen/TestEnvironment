@@ -26,6 +26,9 @@ function Get-EntraBootstrapState {
     .PARAMETER Connection
         The connection to look through. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraBootstrapState. Scenario is one of ReadyToConnect, AppWithoutCredential,
         StaleRecord, NothingYet or Unknown, and Commands holds the exact commands to run next.

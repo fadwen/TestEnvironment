@@ -16,6 +16,9 @@ function Disconnect-ADEnvironment {
     .PARAMETER PassThru
         Returns what was disconnected
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         ADEnvironmentDisconnectResult when -PassThru is supplied
 

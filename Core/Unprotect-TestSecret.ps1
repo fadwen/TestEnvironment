@@ -15,6 +15,9 @@ function Unprotect-TestSecret {
     .PARAMETER Value
         The stored value.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The secret.
 

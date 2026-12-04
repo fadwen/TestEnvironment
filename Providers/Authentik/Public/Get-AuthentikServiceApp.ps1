@@ -24,6 +24,9 @@ function Get-AuthentikServiceApp {
     .PARAMETER TestCredential
         Prove the token authenticates.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Username, UserPk, Protection, VaultName, SecretName,
         CredentialPath, CreatedUtc, AccountExists and CredentialWorks.

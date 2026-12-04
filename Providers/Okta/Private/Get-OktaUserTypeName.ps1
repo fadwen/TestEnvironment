@@ -23,6 +23,9 @@
     .PARAMETER UserTypeKey
         The type's key from the seed data, for example 'Contractor'.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the API name.
 

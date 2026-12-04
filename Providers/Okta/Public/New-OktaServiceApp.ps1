@@ -93,6 +93,9 @@
     .PARAMETER PassThru
         Return the detailed result object
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with ClientId, AppId, Label, Scopes, AdminRoles, CredentialPath and
         Warnings

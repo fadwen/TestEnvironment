@@ -21,6 +21,9 @@ function Test-PingOneEnvironment {
         Do not read group memberships, which costs one call per seeded user that has any
     .PARAMETER Quiet
         Return the result without writing to the console
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE

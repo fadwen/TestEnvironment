@@ -30,6 +30,9 @@
     .PARAMETER Install
         Install the SecretManagement and SecretStore modules if they are missing
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         TestVaultState with VaultName, Created and Available
 

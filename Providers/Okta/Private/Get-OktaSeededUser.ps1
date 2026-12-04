@@ -27,6 +27,9 @@
     .PARAMETER EmailDomain
         The email domain the seeded logins live under
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Array of Okta user objects
 

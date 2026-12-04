@@ -14,6 +14,9 @@ function Get-ADTestDomain {
 
         Detection only runs when nothing is connected, which keeps the helper usable on its own.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable with DNSName, DomainDN and ForestDN. ForestDN is the forest
         root's distinguished name, which differs from DomainDN in a child domain; when nothing is

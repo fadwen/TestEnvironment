@@ -21,6 +21,9 @@
     .PARAMETER VaultPassword
         Password used to unlock the SecretStore vault, when the credential lives in one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with orgUrl, clientId, appId, label, scopes, protection and privateJwk.
 

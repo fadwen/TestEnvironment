@@ -8,6 +8,9 @@ function Get-ADIdentitySnapshot {
         login the other providers use, so a comparison against another provider matches most of
         these people by display name; the display name is the one the seed wrote, from the same
         shared file as everywhere else.
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE

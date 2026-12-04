@@ -15,6 +15,9 @@ function Test-ADTestDirectoryReachable {
         with a summary that said four of seven steps succeeded. The directory was left
         half-built and the failure that mattered was buried.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean.
 

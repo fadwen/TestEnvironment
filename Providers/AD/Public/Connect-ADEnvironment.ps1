@@ -38,6 +38,14 @@
     .PARAMETER PassThru
         Returns the connection summary
 
+    .PARAMETER Prefix
+        Names every object the provider creates except the human user accounts, and names the
+        container they live in, <Prefix>TestData. Must start with a letter or digit and end in a
+        hyphen or an underscore. Defaults to the module-wide ZZ-TEST-.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         ADEnvironmentConnection when -PassThru is supplied
 

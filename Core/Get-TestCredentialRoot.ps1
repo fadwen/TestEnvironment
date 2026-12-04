@@ -14,6 +14,9 @@ function Get-TestCredentialRoot {
         $HOME rather than $env:USERPROFILE, because the latter does not exist off Windows and the
         module runs on both.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The folder's path.
 

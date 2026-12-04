@@ -88,6 +88,9 @@
     .PARAMETER PassThru
         Return the detailed results object
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject summarising every operation, when -PassThru is used
 

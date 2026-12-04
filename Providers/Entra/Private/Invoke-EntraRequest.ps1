@@ -72,6 +72,9 @@
     .PARAMETER MaxRetry
         Attempts made against a throttle, a server error, or a retryable 404
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The deserialised response body, the collected value array with -Paginate, or $null
         for a 204.

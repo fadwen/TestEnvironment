@@ -14,6 +14,9 @@ function ConvertFrom-FreeIPADateTime {
     .PARAMETER Value
         The value as it came out of ConvertFrom-Json.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.DateTimeOffset, or $null.
 

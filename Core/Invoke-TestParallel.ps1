@@ -35,6 +35,9 @@ function Invoke-TestParallel {
         A progress bar's activity; nothing is drawn when it is not given
     .PARAMETER ShowProgress
         Draws the progress bar
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestParallelResult per item: Index, Input, Output, Error, Success
     .EXAMPLE

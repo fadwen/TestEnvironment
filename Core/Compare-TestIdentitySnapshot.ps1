@@ -26,6 +26,9 @@ function Compare-TestIdentitySnapshot {
         The first provider's identities
     .PARAMETER Right
         The second provider's identities
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentComparison, with the two sides, MatchedByKey,
         MatchedByName, OnlyLeft, OnlyRight, NameMismatch, StateDifference and Passed

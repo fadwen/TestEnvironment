@@ -58,6 +58,9 @@ function Invoke-OneLoginRequest {
     .PARAMETER Connection
         The connection to use. Defaults to the session's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The response object, or the items from every page under -Paginate, or $null for an
         ignored status.

@@ -20,6 +20,9 @@ function Protect-TestSecret {
     .PARAMETER PlainText
         The secret to protect.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Method (DPAPI or None) and Value.
 

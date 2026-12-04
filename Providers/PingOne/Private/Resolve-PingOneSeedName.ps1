@@ -31,6 +31,9 @@ function Resolve-PingOneSeedName {
     .PARAMETER Connection
         The connection to take the prefix and email domain from. Defaults to the session's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String
 

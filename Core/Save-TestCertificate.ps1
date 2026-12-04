@@ -23,6 +23,9 @@
     .PARAMETER Certificate
         The certificate to install, with its private key attached
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean, true when the stored certificate has a usable private key.
 

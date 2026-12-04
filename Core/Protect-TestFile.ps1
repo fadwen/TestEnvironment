@@ -13,6 +13,9 @@ function Protect-TestFile {
     .PARAMETER Path
         The file or folder to restrict.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean. Whether the permissions were changed.
 

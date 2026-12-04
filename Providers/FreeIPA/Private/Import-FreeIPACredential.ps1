@@ -14,6 +14,9 @@ function Import-FreeIPACredential {
     .PARAMETER VaultPassword
         The vault's password, when the password is in a vault whose password is not a default.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Username, Password, CaCertificate, Protection, VaultName,
         SecretName, CreatedUtc and Path.

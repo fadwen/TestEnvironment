@@ -40,6 +40,9 @@
     .PARAMETER LifetimeMinutes
         How long the assertion stays valid
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The signed JWT, as three base64url segments separated by dots.
 

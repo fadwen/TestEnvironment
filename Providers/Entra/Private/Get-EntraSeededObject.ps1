@@ -44,6 +44,9 @@
     .PARAMETER Connection
         Connection to use instead of the module's active one
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The matching Graph objects, each with a SeedProof property naming why it was claimed.
 

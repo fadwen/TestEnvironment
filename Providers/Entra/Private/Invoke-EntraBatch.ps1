@@ -55,6 +55,15 @@
     .PARAMETER Connection
         Connection to use instead of the module's active one
 
+    .PARAMETER RetryOnErrorMatch
+        Treat an individual 4xx response whose error text matches this regular expression as
+        retryable, as Invoke-EntraRequest does for a single request: Graph reports some
+        replication failures as 400, which the status code alone cannot tell from a malformed
+        request.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraBatchResult[], one per request, carrying Reference, Success, Status, Body and
         Error.

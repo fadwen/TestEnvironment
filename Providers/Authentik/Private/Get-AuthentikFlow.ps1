@@ -20,6 +20,9 @@ function Get-AuthentikFlow {
     .PARAMETER Connection
         The connection to look through. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The flow's primary key, a UUID.
 

@@ -21,6 +21,9 @@ function Get-OneLoginSeedScope {
     .PARAMETER Tier
         The tiers of people being seeded. Both when omitted.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Roles and Groups, each a set of row keys.
 

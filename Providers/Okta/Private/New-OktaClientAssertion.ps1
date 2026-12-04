@@ -29,6 +29,9 @@
     .PARAMETER LifetimeSeconds
         How long the assertion stays valid. Okta's ceiling is one hour.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         String containing the compact-serialised JWT
 

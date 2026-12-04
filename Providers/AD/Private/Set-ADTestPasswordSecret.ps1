@@ -36,6 +36,9 @@
 
         Stores passwords in a custom vault, overwriting any existing secrets
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject containing storage operation results
 

@@ -35,6 +35,9 @@
 
         Creates a detailed password export entry
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject containing standardized password export entry
 

@@ -13,6 +13,9 @@ function Get-OneLoginConnection {
         named with. Teardown keys off the prefix, so setting it once at connect time removes the
         failure mode where an account is seeded under one prefix and torn down under another.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable, the live connection.
 

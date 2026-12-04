@@ -7,6 +7,9 @@ function Get-FreeIPAIdentitySnapshot {
         lock state come back; staged and preserved users are left out, because neither can sign
         in anywhere and neither exists in the other providers as such. The key is the uid, which
         the seed never prefixes, so it is the shared login. Enabled is the inverse of nsaccountlock.
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE

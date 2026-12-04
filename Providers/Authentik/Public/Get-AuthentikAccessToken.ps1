@@ -25,6 +25,9 @@ function Get-AuthentikAccessToken {
     .PARAMETER AsPlainText
         Return the token as a string.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Identity, Token, AuthType and CredentialPath; or with
         -AsPlainText, the token as a string.

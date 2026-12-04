@@ -39,6 +39,9 @@ function New-FreeIPAServiceApp {
     .PARAMETER PassThru
         Returns the result object.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Username, AdminGroup, CredentialPath, Protection,
         VaultName, HandoverVerified and Warnings.

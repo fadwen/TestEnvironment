@@ -44,6 +44,12 @@ function Set-ADTestServerPin {
         OUTPUT: None
         USE CASE: Called by Disconnect-ADEnvironment
 
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        None.
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net

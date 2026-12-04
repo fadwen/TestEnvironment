@@ -56,6 +56,9 @@
     .PARAMETER PassThru
         Return the connection object
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing the connection, when -PassThru is used
 

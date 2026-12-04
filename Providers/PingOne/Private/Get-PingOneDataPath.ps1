@@ -11,6 +11,9 @@ function Get-PingOneDataPath {
         from $PSScriptRoot, so it still resolves when the module is loaded from a staged copy
         under out/ or from an installed location in the Gallery's folder layout.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the full path to the Data folder.
 

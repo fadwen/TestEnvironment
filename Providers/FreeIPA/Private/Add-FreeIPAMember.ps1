@@ -27,6 +27,9 @@ function Add-FreeIPAMember {
     .PARAMETER Connection
         The connection to send through. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Completed and Errors.
 

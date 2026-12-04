@@ -25,6 +25,9 @@ function New-FreeIPAHttpClient {
     .PARAMETER CaCertificate
         The PEM text of the certificate authority to pin, or nothing to use the OS trust store.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Client, the HttpClient with cookies enabled and the Referer header
         set, and Cookies, the container the session cookie lands in.

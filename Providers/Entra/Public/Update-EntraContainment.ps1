@@ -31,6 +31,9 @@
     .PARAMETER PassThru
         Returns a per-type summary
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraContainmentResult[] when -PassThru is supplied
 

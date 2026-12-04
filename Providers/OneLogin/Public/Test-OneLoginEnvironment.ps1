@@ -25,6 +25,9 @@ function Test-OneLoginEnvironment {
         Do not judge role memberships and app grants
     .PARAMETER Quiet
         Return the result without writing to the console
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE

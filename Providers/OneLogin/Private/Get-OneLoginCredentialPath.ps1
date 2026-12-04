@@ -14,6 +14,9 @@ function Get-OneLoginCredentialPath {
     .PARAMETER Subdomain
         The account's subdomain, the name in https://<subdomain>.onelogin.com.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String, the full path to the record.
 

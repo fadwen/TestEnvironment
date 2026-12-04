@@ -8,6 +8,9 @@ function Get-PingOneIdentitySnapshot {
         no display name, so the display name is left empty and the comparison falls back to the
         parts rather than composing a name the environment never stored: a composed one would put
         the family name last for a person whose name puts it first.
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE

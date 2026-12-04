@@ -22,6 +22,9 @@ function Get-FreeIPASeedZone {
     .PARAMETER Connection
         The connection whose domain the forward zone sits under. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         FreeIPASeedZone with Forward, Reverse, Subnet and Contact.
 

@@ -41,6 +41,9 @@
     .PARAMETER VaultPassword
         Password for the vault when -UseSecretStore is specified.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing what was written.
 

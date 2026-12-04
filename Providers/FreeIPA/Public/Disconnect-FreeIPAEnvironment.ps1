@@ -14,6 +14,9 @@ function Disconnect-FreeIPAEnvironment {
     .PARAMETER PassThru
         Returns a result naming the server that was disconnected.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl and Identity, when -PassThru is supplied.
 

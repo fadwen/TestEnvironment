@@ -34,6 +34,12 @@ function Write-EntraBootstrapNextStep {
         OUTPUT: Nothing on the pipeline; a banner on the host
         USE CASE: Called by Connect-EntraEnvironment at the end of an interactive sign-in
 
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        None.
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net

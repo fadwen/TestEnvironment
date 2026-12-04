@@ -24,6 +24,14 @@
     .PARAMETER TestCredential
         Attempts a token request with the stored certificate and reports whether it worked
 
+    .PARAMETER VaultPassword
+        The password of the vault that holds the key, when the record keeps it in a SecretStore
+        vault whose password is not a default. Without it the certificate and a -TestCredential
+        check are reported as failing on such a vault.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraServiceAppStatus
 

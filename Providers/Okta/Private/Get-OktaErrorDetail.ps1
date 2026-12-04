@@ -16,6 +16,9 @@
     .PARAMETER ErrorRecord
         The ErrorRecord caught from Invoke-WebRequest
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         String suitable for putting straight into an exception message
 

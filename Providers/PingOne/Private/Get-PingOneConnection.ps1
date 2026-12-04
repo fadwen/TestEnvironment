@@ -18,6 +18,9 @@ function Get-PingOneConnection {
         So AuthEnvironmentId is where the token comes from and EnvironmentId is what gets
         seeded, and they are allowed to differ.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable, the live connection.
 

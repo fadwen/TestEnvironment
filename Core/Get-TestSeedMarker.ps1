@@ -27,6 +27,9 @@ function Get-TestSeedMarker {
     .PARAMETER Prefix
         Naming prefix, including its trailing separator. Defaults to the module's own.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         TestSeedMarker with Prefix, Tag, Description and DescriptionPattern.
 

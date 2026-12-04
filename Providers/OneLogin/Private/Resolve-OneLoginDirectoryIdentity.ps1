@@ -40,6 +40,9 @@ function Resolve-OneLoginDirectoryIdentity {
     .PARAMETER Connection
         The connection to take the prefix and email domain from. Defaults to the session's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary of OneLogin user field names and values.
 

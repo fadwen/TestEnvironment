@@ -16,6 +16,9 @@ function Get-OneLoginAppSecretRecord {
     .PARAMETER Subdomain
         The account whose records to list.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject per record with Path, Subdomain, AppId, AppKey, AppName, ClientId,
         Protection, VaultName and SecretName.

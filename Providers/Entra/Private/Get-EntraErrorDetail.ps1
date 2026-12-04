@@ -18,6 +18,9 @@
     .PARAMETER ErrorRecord
         The error record caught from Invoke-WebRequest
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. A single-line description.
 

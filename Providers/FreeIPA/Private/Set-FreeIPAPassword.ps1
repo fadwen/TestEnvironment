@@ -30,6 +30,9 @@ function Set-FreeIPAPassword {
     .PARAMETER NewPassword
         The new password.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         None.
 

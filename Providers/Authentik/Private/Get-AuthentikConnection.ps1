@@ -19,6 +19,9 @@ function Get-AuthentikConnection {
         Return $null rather than throwing when nothing is connected. For callers that can
         answer the question without a connection, such as reading a credential record.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable. The connection, as Connect-AuthentikEnvironment built it.
 

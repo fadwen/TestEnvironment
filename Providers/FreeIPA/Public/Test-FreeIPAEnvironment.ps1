@@ -24,6 +24,9 @@ function Test-FreeIPAEnvironment {
         Do not compare group and hostgroup memberships
     .PARAMETER Quiet
         Return the result without writing to the console
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE

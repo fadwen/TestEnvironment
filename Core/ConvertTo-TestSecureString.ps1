@@ -31,6 +31,9 @@
         DESCRIPTION: Converts a freshly generated password
         OUTPUT: A read-only SecureString
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Security.SecureString
 

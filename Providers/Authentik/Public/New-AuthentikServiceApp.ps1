@@ -39,6 +39,9 @@ function New-AuthentikServiceApp {
     .PARAMETER PassThru
         Returns the result object.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Username, UserPk, SuperuserGroup, CredentialPath,
         Protection, VaultName, HandoverVerified and Warnings.

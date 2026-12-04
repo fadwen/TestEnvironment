@@ -25,6 +25,9 @@ function Select-ADTestOwnedObject {
     .PARAMETER Kind
         What to call these in the warning, for example 'group'.
 
+    .INPUTS
+        System.Object. Directory objects, each read with adminDescription among its properties.
+
     .OUTPUTS
         The subset carrying the seed tag.
 
