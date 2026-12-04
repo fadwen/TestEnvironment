@@ -261,6 +261,33 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'creates no definition and no link under -WhatIf, <Case>' -ForEach @(
+        @{ Case = 'when the definition is new'; Existing = $false }
+        @{ Case = 'when it reuses the seed''s definition'; Existing = $true }
+    ) {
+        # Each link is its own change, so a reused definition must not let -WhatIf link anyone.
+        InModuleScope TestEnvironment -Parameters @{ Existing = $Existing } {
+            param($Existing)
+            $script:LinkedObjectExists = $Existing
+            Mock Invoke-OktaRequest {
+                if ($Method -eq 'GET' -and $script:LinkedObjectExists) {
+                    return @([PSCustomObject]@{
+                            primary = @{ name = 'oktalabLabMentor'; description = 'Mentor [OKTALAB-seed]' }
+                            associated = @{ name = 'oktalabLabMentee'; description = 'Mentee [OKTALAB-seed]' }
+                        })
+                }
+                if ($Method -eq 'GET') { return @() }
+                return $null
+            }
+
+            $r = New-OktaLinkedObject -PassThru -WhatIf
+
+            Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' -or $Method -eq 'PUT' }
+            $r.LinksCreated | Should-Be 0
+            $r.Errors | Should-BeCollection -Count 0
+        }
+    }
+
     It 'creates the definition but no links with -SkipLinks' {
         InModuleScope TestEnvironment {
             $r = New-OktaLinkedObject -SkipLinks -PassThru -Confirm:$false

@@ -73,7 +73,7 @@ Use case: Testing a report against a linked-object definition nobody has used ye
 New-OktaLinkedObject -WhatIf
 ```
 
-Output: One WhatIf line for the definition and one per link.
+Output: One WhatIf line for each link, and one for the definition unless the seed's definition already exists.
 
 Use case: Confirming which seeded users would be paired before anything is written.
 

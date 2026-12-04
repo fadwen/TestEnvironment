@@ -71,6 +71,9 @@ All notable changes to this module are recorded here. Format follows
   the seed emits showed half a sentence. The values are quoted now. Every provider's
   seed-data suite, and the suite for the shared people file, now counts each row's fields against
   the header, which is how these were found. (#122)
+- **`New-OktaLinkedObject -WhatIf` previews each link and makes none.** The links were made with
+  no confirmation of their own, so under `-Confirm` a yes to the definition made every link, and
+  `-WhatIf` showed the definition alone. Each link is now confirmed on its own. (#120)
 
 ### Security
 

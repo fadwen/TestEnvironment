@@ -14098,7 +14098,7 @@ New-OktaLinkedObject -SkipLinks -PassThru
 New-OktaLinkedObject -WhatIf
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: One WhatIf line for the definition and one per link.</maml:para>
+          <maml:para>Output: One WhatIf line for each link, and one for the definition unless the seed's definition already exists.</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Confirming which seeded users would be paired before anything is written.</maml:para>
         </maml:introduction>
