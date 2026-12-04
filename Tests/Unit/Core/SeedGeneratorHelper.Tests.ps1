@@ -4,8 +4,9 @@
     Core/Tools/SeedGeneratorHelper.ps1 holds the one definition of the key and hash helpers that
     every seed generator shares. A person keeps the same login in every lab, and the bulk
     memberships sample the same people in every provider, only while every generator derives them
-    the same way, so these pin the values the committed seed data was built from and refuse a
-    generator that defines its own copy again.
+    the same way, so these pin each helper's output for fixed inputs, so that a change to a rule
+    fails here, and refuse a generator that defines its own copy again. The proof against the
+    committed seed data is regenerating it and finding no diff.
 #>
 
 BeforeDiscovery {
@@ -24,7 +25,7 @@ BeforeAll {
 
 Describe 'Get-StableHash' -Tag 'Unit', 'Core' {
 
-    It 'returns <Expected> for <Label>, the value the seed data was built from' -ForEach @(
+    It 'returns <Expected> for <Label>' -ForEach @(
         @{ Label = 'a person and a group'; Text = 'awhitfield|Engineering'; Expected = 3201086302 }
         @{ Label = 'the empty string'; Text = ''; Expected = 1120186595 }
         # Built from a codepoint so the source stays ASCII: the bytes hashed are UTF-8.
@@ -65,9 +66,9 @@ Describe 'Select-StableSample' -Tag 'Unit', 'Core' {
         $script:Pool = @(1..20 | ForEach-Object { 'person{0:d2}' -f $_ })
     }
 
-    It 'samples <Group> as <Expected>, the members the seed data was built from' -ForEach @(
+    It 'samples <Group> from a fixed pool as <Expected>' -ForEach @(
         @{ Group = 'Project-Atlas'; Expected = 'person13,person18,person14,person08' }
-        @{ Group = 'Empty-Hold'; Expected = 'person01,person07,person15,person10,person09,person04,person08,person03' }
+        @{ Group = 'Sample-Group'; Expected = 'person20,person19,person17,person04,person07,person02,person03' }
         @{ Group = 'Ops'; Expected = 'person06,person01,person12' }
     ) {
         $members = @(Select-StableSample -GroupKey $Group -Pool $script:Pool)
@@ -115,8 +116,8 @@ Describe 'Select-StableSample' -Tag 'Unit', 'Core' {
     }
 
     It 'returns the whole pool when it is smaller than the sample, and nothing for an empty pool' {
-        @(Select-StableSample -GroupKey 'Empty-Hold' -Pool 'a', 'b') | Should-BeCollection -Count 2
-        @(Select-StableSample -GroupKey 'Empty-Hold' -Pool @()) | Should-BeCollection -Count 0
+        @(Select-StableSample -GroupKey 'Sample-Group' -Pool 'a', 'b') | Should-BeCollection -Count 2
+        @(Select-StableSample -GroupKey 'Sample-Group' -Pool @()) | Should-BeCollection -Count 0
     }
 }
 
