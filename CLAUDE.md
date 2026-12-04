@@ -161,6 +161,13 @@ whose hash with the group sorts lowest, never an index into a pool: indexing mea
 person anywhere in the AD data moved every sampled membership in every provider, so a one-row change
 produced a five-hundred-line diff and a churned membership could hide a real one.
 
+The hash and the login key come from `Get-StableHash` and `ConvertTo-Key` in
+`Core/Tools/SeedGeneratorHelper.ps1`, which every generator dot-sources. They were once five copies,
+one per generator, that nothing kept identical; a change to one would have given that provider other
+logins and other samples than the rest. `SeedGeneratorHelper.Tests.ps1` pins their values and fails
+a generator that defines its own copy. The root module loads only the files directly under `Core`,
+so the helper never becomes module code.
+
 ### Some safety properties have no parameter, by design
 
 A seeded Conditional Access policy is report-only or disabled and the module cannot create
