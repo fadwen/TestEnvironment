@@ -398,7 +398,9 @@ that could express it.
 Entra teardown enumerates the administrative units the module created; AD teardown
 enumerates `OU=TestData` and claims password settings objects and DNS zones by the tag, never
 by their names - it used to match password policies on `EdgeCase*` alone, which would have
-deleted a real policy that happened to share the name; Okta reads the seed tag; Authentik
+deleted a real policy that happened to share the name; Okta reads the seed tag, and takes a
+linked object definition only with the prefix on both its names and the marker on both its
+descriptions; Authentik
 lists the users under the seed path and requires the tag on everything that can carry one; FreeIPA
 filters users and hosts on the tag in `userclass` server-side and requires the bracketed marker in
 the description of everything else, and asks for staged and preserved users separately because

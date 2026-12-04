@@ -148,7 +148,10 @@
             Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
                     [StringComparison]::OrdinalIgnoreCase) })
 
-    $linkedObjects = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
+    # Only the definitions teardown would remove, so the report names the same objects it does.
+    $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
+    $linkedObjects = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects' |
+            Where-Object { Test-OktaSeededLinkedObject -Definition $_ @proofArgs })
 
     $userReport = foreach ($user in $users) {
         [PSCustomObject]@{

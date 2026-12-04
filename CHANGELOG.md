@@ -72,6 +72,17 @@ All notable changes to this module are recorded here. Format follows
   seed-data suite, and the suite for the shared people file, now counts each row's fields against
   the header, which is how these were found. (#122)
 
+### Security
+
+- **Okta teardown no longer deletes a linked object definition for its name alone.** It deleted
+  `labMentor` whenever the org had a definition of that name, and deleting a definition removes
+  every link made with it, on every user. The seed now creates the relationship under the prefix,
+  as `zztestLabMentor` and `zztestLabMentee`, with the seed marker on both descriptions; teardown
+  deletes only a definition that carries both, and names any other with a seed-data name in a
+  warning and leaves it. The seed refuses an existing definition of its names that is not proved
+  to be its own, and the Okta report lists only the seed's definitions. A `labMentor` definition
+  that an earlier version seeded is left in place by teardown and has to be deleted by hand. (#120)
+
 ## [1.5.0] - 2026-09-29
 
 ### Added

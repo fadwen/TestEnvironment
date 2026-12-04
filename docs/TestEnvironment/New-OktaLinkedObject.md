@@ -41,6 +41,14 @@ than one that does not.
 The definition is org-wide and the links are per user. Removing the definition removes every link
 made with it, which is why teardown deletes it after the users are gone.
 
+Because a definition takes every link with it, the seed writes it under names an org cannot already
+hold for itself and marks it. The seed data's `labMentor` and `labMentee` are created with the prefix
+in front, as `zztestLabMentor` and `zztestLabMentee` under the default prefix, and both descriptions
+end with the seed marker. Teardown deletes a definition only when both names carry the prefix and
+both descriptions carry the marker. When a definition of either name already exists and is not
+proved to be the seed's, this command leaves it as it is, makes no links with it, and reports it in
+Errors and as a warning.
+
 ## EXAMPLES
 
 ### Example 1: Defines the linked-object relationship and links the seeded users

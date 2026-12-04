@@ -1,4 +1,4 @@
-﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
     The three remaining seed functions whose bodies are a CSV row turned into a POST: network
@@ -140,7 +140,7 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                    EmailDomain = 'oktalab.example.com'
+                    EmailDomain = 'oktalab.example.com'; SeedMarker = '[OKTALAB-seed]'
                 }
             }
             Mock Get-OktaSeededUser {
@@ -174,7 +174,7 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
 
             Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                 $Method -eq 'PUT' -and
-                $Path -eq '/api/v1/users/00uzmueller/linkedObjects/labMentor/00ujnino'
+                $Path -eq '/api/v1/users/00uzmueller/linkedObjects/oktalabLabMentor/00ujnino'
             }
         }
     }
@@ -193,6 +193,71 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
             $r.LinksCreated | Should-Be 0
             @($r.Definitions).Count | Should-Be 1
             @($r.Errors).Count | Should-Be 3
+        }
+    }
+
+    It 'creates both names under the prefix with the marker on both descriptions' {
+        # The prefix keeps the seed off a name the org may hold, and the marker is what
+        # teardown proves the definition by before it deletes it.
+        InModuleScope TestEnvironment {
+            $null = New-OktaLinkedObject -PassThru -Confirm:$false
+
+            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                $Method -eq 'POST' -and
+                $Body.primary.name -ceq 'oktalabLabMentor' -and
+                $Body.associated.name -ceq 'oktalabLabMentee' -and
+                $Body.primary.description.EndsWith(' [OKTALAB-seed]') -and
+                $Body.associated.description.EndsWith(' [OKTALAB-seed]')
+            }
+        }
+    }
+
+    It 'reuses a definition it proves to be the seed''s' {
+        InModuleScope TestEnvironment {
+            Mock Invoke-OktaRequest {
+                if ($Method -eq 'GET') {
+                    return @([PSCustomObject]@{
+                            primary = @{ name = 'oktalabLabMentor'; description = 'Mentor [OKTALAB-seed]' }
+                            associated = @{ name = 'oktalabLabMentee'; description = 'Mentee [OKTALAB-seed]' }
+                        })
+                }
+                return $null
+            }
+
+            $r = New-OktaLinkedObject -PassThru -Confirm:$false
+
+            Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' }
+            $r.LinksCreated | Should-Be 3
+        }
+    }
+
+    It 'refuses a definition of its name that <Case>, and links nobody with it' -ForEach @(
+        @{ Case = 'has no marker'; Primary = 'oktalabLabMentor'; Associated = 'oktalabLabMentee'; Marker = '' }
+        @{ Case = 'pairs the name with another'; Primary = 'oktalabLabMentor'; Associated = 'oktalabOther'
+            Marker = ' [OKTALAB-seed]'
+        }
+        @{ Case = 'holds it as the associated half'; Primary = 'oktalabOther'; Associated = 'oktalabLabMentor'
+            Marker = ' [OKTALAB-seed]'
+        }
+    ) {
+        # Adopting it would make it teardown's to delete, and with it every link on every user.
+        InModuleScope TestEnvironment -Parameters @{ Primary = $Primary; Associated = $Associated; Marker = $Marker } {
+            param($Primary, $Associated, $Marker)
+            $script:ExistingDefinition = [PSCustomObject]@{
+                primary = @{ name = $Primary; description = "Mentor$Marker" }
+                associated = @{ name = $Associated; description = "Mentee$Marker" }
+            }
+            Mock Invoke-OktaRequest {
+                if ($Method -eq 'GET') { return @($script:ExistingDefinition) }
+                return $null
+            }
+
+            $r = New-OktaLinkedObject -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' -or $Method -eq 'PUT' }
+            $r.LinksCreated | Should-Be 0
+            $r.Errors | Should-BeCollection -Count 1
+            $r.Errors[0] | Should-BeLikeString '*was not created by the seed*'
         }
     }
 
