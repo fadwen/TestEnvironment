@@ -58,8 +58,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
-        Last Updated: 2026-08-07
 
         The returned token is a bearer credential with whatever admin role the app holds.
         Treat it exactly as you would the SSWS token it replaces.

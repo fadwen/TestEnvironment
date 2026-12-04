@@ -60,8 +60,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
-        Last Updated: 2025-08-05
 
         Security Notes:
         - SecretStore is configured with no authentication for automation ease

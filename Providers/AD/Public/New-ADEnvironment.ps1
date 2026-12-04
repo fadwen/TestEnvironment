@@ -106,8 +106,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 2.0.0
-        Last Updated: 2025-08-05
 
         REQUIREMENTS:
         - Active Directory PowerShell module

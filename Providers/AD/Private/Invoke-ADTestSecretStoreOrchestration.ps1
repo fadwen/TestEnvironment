@@ -44,8 +44,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
-        Last Updated: 2025-08-05
 
         Security Notes:
         - Validates SecretStore prerequisites before proceeding

@@ -44,7 +44,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.1.0
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true)]
