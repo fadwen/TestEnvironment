@@ -1,14 +1,21 @@
 <#
 .SYNOPSIS
-Defines the key and hash helpers every seed generator shares.
+Defines the key, hash and sampling helpers every seed generator shares.
 
 .DESCRIPTION
-Each New-<Provider>TestSeedData.ps1 dot-sources this file, so there is one definition of the
-two helpers the generators must agree on. A person keeps the same login in every lab only while
-every generator derives keys the same way, and a bulk membership is sampled by the hash of the
-person and the group, so one provider's change to either would give it different logins or
-different memberships from the rest. SeedGeneratorHelper.Tests.ps1 fails when a generator
-defines its own copy again.
+Each New-<Provider>TestSeedData.ps1 dot-sources this file, so there is one definition of what
+the generators must agree on.
+
+- ConvertTo-Key derives a person's login, so a person keeps the same login in every lab.
+- Get-StableHash replaces Get-Random for every attribute that has to vary, so a rebuild writes
+  identical files and a diff shows only real changes.
+- Select-StableSample chooses the members of a group that nothing in the data decides. Each
+  provider samples its own pool under its own group names, so the labs' samples differ by
+  design; what the shared rule guarantees is that a provider's samples stay put when a row
+  elsewhere in the data changes, and that the rule cannot drift between providers.
+
+SeedGeneratorHelper.Tests.ps1 pins their values and fails when a generator defines its own copy
+again or sorts by the hash inline.
 
 This file is an authoring aid, not module code: the root module loads only the files directly
 under Core, never this folder.
@@ -16,7 +23,8 @@ under Core, never this folder.
 .EXAMPLE
 . (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
-Defines Get-StableHash and ConvertTo-Key in a generator under Providers/<Provider>/Tools.
+Defines Get-StableHash, ConvertTo-Key and Select-StableSample in a generator under
+Providers/<Provider>/Tools.
 
 .INPUTS
 None.
@@ -107,4 +115,57 @@ function ConvertTo-Key {
         $clean = $clean.Substring(0, 40)
     }
     $clean
+}
+
+
+function Select-StableSample {
+    <#
+    .SYNOPSIS
+    Chooses the members of a group that nothing in the seed data decides.
+
+    .DESCRIPTION
+    The group takes between three and eight members, a number derived from the hash of its key,
+    so a report meets groups of several sizes. The members are the people whose hash with the
+    group's key sorts lowest, ties broken by the name.
+
+    Indexing into the pool by position, which the generators once did, meant that adding one
+    person anywhere in the AD data moved every sampled membership in every provider, so a
+    one-row change produced a five-hundred-line diff and a churned membership could hide a real
+    one. With this rule, adding a person to the pool changes a group only when that person's
+    own hash lands among its first few: they join, the last of the members leaves, and every
+    other member stays.
+
+    .PARAMETER GroupKey
+    The group's key or name, as the provider's data writes it.
+
+    .PARAMETER Pool
+    The people the provider samples from, by key. Which people that is, and whether contractors
+    are among them, is each provider's decision.
+
+    .EXAMPLE
+    Select-StableSample -GroupKey 'Project-Atlas' -Pool $pool
+
+    Returns the keys of the three to eight people of the pool sampled into Project-Atlas.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The members' keys, in sampled order.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$GroupKey,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Pool
+    )
+
+    $take = 3 + ((Get-StableHash -Text $GroupKey) % 6)
+    $byHash = @{ Expression = { Get-StableHash -Text "$GroupKey|$_" } }
+    $byName = @{ Expression = { $_ } }
+    $Pool | Sort-Object -Property $byHash, $byName | Select-Object -First $take
 }

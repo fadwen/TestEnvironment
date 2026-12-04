@@ -59,6 +59,67 @@ Describe 'ConvertTo-Key' -Tag 'Unit', 'Core' {
     }
 }
 
+Describe 'Select-StableSample' -Tag 'Unit', 'Core' {
+
+    BeforeAll {
+        $script:Pool = @(1..20 | ForEach-Object { 'person{0:d2}' -f $_ })
+    }
+
+    It 'samples <Group> as <Expected>, the members the seed data was built from' -ForEach @(
+        @{ Group = 'Project-Atlas'; Expected = 'person13,person18,person14,person08' }
+        @{ Group = 'Empty-Hold'; Expected = 'person01,person07,person15,person10,person09,person04,person08,person03' }
+        @{ Group = 'Ops'; Expected = 'person06,person01,person12' }
+    ) {
+        $members = @(Select-StableSample -GroupKey $Group -Pool $script:Pool)
+
+        $members | Should-BeCollection -Count ($Expected.Split(',').Count)
+        $members -join ',' | Should-Be $Expected
+    }
+
+    It 'takes three to eight members, as the hash of the group decides' {
+        $sizes = @(foreach ($index in 1..60) {
+                $group = 'group{0}' -f $index
+                $members = @(Select-StableSample -GroupKey $group -Pool $script:Pool)
+                $members.Count | Should-Be (3 + ((Get-StableHash -Text $group) % 6))
+                $members.Count
+            })
+
+        ($sizes | Measure-Object -Minimum).Minimum | Should-Be 3
+        ($sizes | Measure-Object -Maximum).Maximum | Should-Be 8
+    }
+
+    It 'moves at most one existing member when a person joins the pool' {
+        # The property that replaced indexing by position: a new person enters a group only where
+        # their own hash lands among its first few, and then only the last member leaves.
+        $grown = $script:Pool + 'newcomer'
+        $moved = 0
+        foreach ($index in 1..60) {
+            $group = 'group{0}' -f $index
+            $before = @(Select-StableSample -GroupKey $group -Pool $script:Pool)
+            $after = @(Select-StableSample -GroupKey $group -Pool $grown)
+            $left = @($before | Where-Object { $after -notcontains $_ })
+            $joined = @($after | Where-Object { $before -notcontains $_ })
+
+            $left.Count | Should-BeLessThanOrEqual 1
+            if ($left.Count -eq 1) {
+                $joined | Should-BeCollection -Count 1
+                $joined[0] | Should-Be 'newcomer'
+                $left[0] | Should-Be $before[-1]
+                $moved++
+            } else {
+                $joined | Should-BeCollection -Count 0
+            }
+        }
+        # Some group must take the newcomer, or this proved nothing about the case that matters.
+        $moved | Should-BeGreaterThan 0
+    }
+
+    It 'returns the whole pool when it is smaller than the sample, and nothing for an empty pool' {
+        @(Select-StableSample -GroupKey 'Empty-Hold' -Pool 'a', 'b') | Should-BeCollection -Count 2
+        @(Select-StableSample -GroupKey 'Empty-Hold' -Pool @()) | Should-BeCollection -Count 0
+    }
+}
+
 Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Generator {
 
     BeforeAll {
@@ -72,6 +133,12 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
                     $node -is [System.Management.Automation.Language.CommandAst] -and
                     $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot
                 }, $true) | ForEach-Object { $_.Extent.Text })
+        $script:PairHashes = @($ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -eq 'Get-StableHash' -and
+                    $node.Extent.Text -match '\|'
+                }, $true) | ForEach-Object { '{0}: {1}' -f $_.Extent.StartLineNumber, $_.Extent.Text })
     }
 
     It 'dot-sources the shared helper file' {
@@ -82,7 +149,14 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
     It 'defines no copy of <Helper> of its own' -ForEach @(
         @{ Helper = 'Get-StableHash' }
         @{ Helper = 'ConvertTo-Key' }
+        @{ Helper = 'Select-StableSample' }
     ) {
         $script:Defined -contains $Helper | Should-BeFalse
+    }
+
+    It 'samples through Select-StableSample, never by sorting on a hash of its own' {
+        # A hash of a pair, "<group>|<person>", is the sampling rule; outside the shared helper it
+        # is a second copy of it.
+        @($script:PairHashes) | Should-BeCollection -Count 0
     }
 }
