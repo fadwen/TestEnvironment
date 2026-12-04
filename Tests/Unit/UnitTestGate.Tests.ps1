@@ -1,0 +1,234 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    Tests/Invoke-UnitTest.ps1 decides whether both test jobs of the quality gate pass, and each
+    of its decisions lives in Tests/Helpers/UnitTestGate.ps1. A check that broke would make CI
+    pass when it should fail, and nothing else would notice, so each one is proved here against
+    a fake Pester result: the run it must fail, and the run it must let through.
+#>
+
+BeforeAll {
+    . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/UnitTestGate.ps1')
+
+    # The members of a Pester.Run the gate reads, and nothing else.
+    function Get-FakeRun {
+        param(
+            [int]$Passed = 1,
+            [int]$Failed = 0,
+            [string]$Outcome = 'Passed',
+            [int]$FailedBlocks = 0,
+            [int]$FailedContainers = 0
+        )
+        [PSCustomObject]@{
+            PassedCount = $Passed
+            FailedCount = $Failed
+            Result = $Outcome
+            FailedBlocksCount = $FailedBlocks
+            FailedContainersCount = $FailedContainers
+        }
+    }
+}
+
+Describe 'Get-UnitTestRunFailure' -Tag 'Unit', 'Gate' {
+
+    It 'fails a run for which Pester returned nothing' {
+        Get-UnitTestRunFailure -Result $null -TestPath 'Tests/Unit' -Seed 7 |
+            Should-Be "Pester ran no tests from 'Tests/Unit'."
+    }
+
+    It 'fails a run in which no test passed or failed, whatever discovery found' {
+        # A tag filter can leave nothing to run while TotalCount still counts what was discovered.
+        $run = Get-FakeRun -Passed 0 -Failed 0
+        $run | Add-Member -NotePropertyName TotalCount -NotePropertyValue 3800
+
+        Get-UnitTestRunFailure -Result $run -TestPath 'Tests/Unit' -Seed 7 |
+            Should-Be "Pester ran no tests from 'Tests/Unit'."
+    }
+
+    It 'fails a run whose result is Failed although no test failed, as a failed <What> leaves it' -ForEach @(
+        @{ What = 'BeforeAll'; Blocks = 1; Containers = 0 }
+        @{ What = 'discovery'; Blocks = 0; Containers = 1 }
+    ) {
+        $run = Get-FakeRun -Passed 10 -Failed 0 -Outcome 'Failed' -FailedBlocks $Blocks -FailedContainers $Containers
+
+        $message = Get-UnitTestRunFailure -Result $run -TestPath 'Tests/Unit' -Seed 1234
+
+        $message | Should-BeLikeString "Pester result is 'Failed'.*"
+        $message | Should-BeLikeString "*Failed blocks: $Blocks. Failed files: $Containers.*"
+        $message | Should-BeLikeString '*-ShuffleSeed 1234.'
+    }
+
+    It 'fails a run with failed tests and names how many' {
+        $message = Get-UnitTestRunFailure -Result (Get-FakeRun -Passed 5 -Failed 2 -Outcome 'Failed') -TestPath 'x' -Seed 1
+
+        $message | Should-BeLikeString '*Failed tests: 2.*'
+    }
+
+    It 'lets a passed run through' {
+        Get-UnitTestRunFailure -Result (Get-FakeRun -Passed 5) -TestPath 'x' -Seed 1 | Should-BeNull
+    }
+}
+
+Describe 'Resolve-UnitTestCoveragePath' -Tag 'Unit', 'Gate' {
+
+    BeforeAll {
+        $script:Root = Join-Path $TestDrive 'repo'
+        $null = New-Item -Path (Join-Path $script:Root 'Core') -ItemType Directory -Force
+        Set-Content -LiteralPath (Join-Path $script:Root 'Core/A.ps1') -Value '1' -Encoding ascii
+    }
+
+    It 'returns each pattern joined to the root when it matches a file' {
+        $paths = @(Resolve-UnitTestCoveragePath -RepositoryRoot $script:Root -Pattern 'Core/*.ps1')
+
+        $paths | Should-BeCollection -Count 1
+        $paths[0] | Should-Be (Join-Path $script:Root 'Core/*.ps1')
+    }
+
+    It 'fails on a pattern that matches no file, and names it' {
+        { Resolve-UnitTestCoveragePath -RepositoryRoot $script:Root -Pattern 'Core/*.ps1', 'Classes/*.ps1' } |
+            Should-Throw -FullyQualifiedErrorId 'CoveragePathMatchesNothing,*' -ExceptionMessage "*'Classes/*.ps1'*"
+    }
+}
+
+Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
+
+    It 'gives <Expected> seconds on the <Edition> edition when no budget is passed' -ForEach @(
+        @{ Edition = 'Core'; Expected = 300 }
+        @{ Edition = 'Desktop'; Expected = 500 }
+    ) {
+        Get-UnitTestDurationBudget -Edition $Edition | Should-Be $Expected
+    }
+
+    It 'uses a passed budget, 0 among them, over the edition''s' {
+        Get-UnitTestDurationBudget -DurationBudget 0 -IsBound -Edition 'Core' | Should-Be 0
+        Get-UnitTestDurationBudget -DurationBudget 42 -IsBound -Edition 'Desktop' | Should-Be 42
+    }
+}
+
+Describe 'Get-UnitTestDurationVerdict' -Tag 'Unit', 'Gate' {
+
+    It 'judges <Seconds> seconds against 300 as <Judged>' -ForEach @(
+        @{ Seconds = 300; Judged = 'within'; IsWarning = $false; IsFailure = $false }
+        @{ Seconds = 301; Judged = 'a warning'; IsWarning = $true; IsFailure = $false }
+        @{ Seconds = 375; Judged = 'a warning'; IsWarning = $true; IsFailure = $false }
+        @{ Seconds = 376; Judged = 'a failure'; IsWarning = $false; IsFailure = $true }
+    ) {
+        $verdict = Get-UnitTestDurationVerdict -Seconds $Seconds -Budget 300
+
+        $verdict | Should-HaveType 'TestEnvironment.Tests.DurationVerdict'
+        [bool]$verdict.Warning | Should-Be $IsWarning
+        [bool]$verdict.Failure | Should-Be $IsFailure
+    }
+
+    It 'names the figures in a failure' {
+        (Get-UnitTestDurationVerdict -Seconds 400 -Budget 300).Failure |
+            Should-Be 'The tests took 400 seconds, more than 375, a quarter over the budget of 300.'
+    }
+
+    It 'judges nothing with a budget of 0' {
+        $verdict = Get-UnitTestDurationVerdict -Seconds 100000 -Budget 0
+
+        $verdict.Warning | Should-BeNull
+        $verdict.Failure | Should-BeNull
+    }
+}
+
+Describe 'Get-UnitTestCoverageArea' -Tag 'Unit', 'Gate' {
+
+    It 'puts <File> in <Expected>' -ForEach @(
+        @{ File = 'C:\repo\Providers\Okta\Private\Get-OktaUser.ps1'; Expected = 'Providers/Okta' }
+        @{ File = 'C:\repo\Providers\Okta\Initialize.ps1'; Expected = 'Providers/Okta' }
+        @{ File = 'C:\repo\Core\Invoke-TestWebRequest.ps1'; Expected = 'Core' }
+        @{ File = 'C:\repo\Public\New-TestEnvironment.ps1'; Expected = 'Public' }
+        @{ File = 'C:\repo\TestEnvironment.psm1'; Expected = 'Root module' }
+        @{ File = 'C:\repo/Providers/AD/Public/New-ADTestUser.ps1'; Expected = 'Providers/AD' }
+    ) {
+        Get-UnitTestCoverageArea -RepositoryRoot 'C:\repo' -File $File | Should-Be $Expected
+    }
+}
+
+Describe 'Get-UnitTestCoverageReport' -Tag 'Unit', 'Gate' {
+
+    BeforeAll {
+        $script:Root = 'C:\repo'
+        function Get-FakeCoverage {
+            param([int]$Analyzed, [double]$Percent, [string[]]$Executed, [string[]]$Missed)
+            [PSCustomObject]@{
+                CommandsAnalyzedCount = $Analyzed
+                CoveragePercent = $Percent
+                CommandsExecuted = @(foreach ($file in $Executed) { [PSCustomObject]@{ File = $file } })
+                CommandsMissed = @(foreach ($file in $Missed) { [PSCustomObject]@{ File = $file } })
+            }
+        }
+    }
+
+    It 'fails when coverage analysed no commands' {
+        $coverage = Get-FakeCoverage -Analyzed 0 -Percent 100 -Executed @() -Missed @()
+
+        { Get-UnitTestCoverageReport -CodeCoverage $coverage -RepositoryRoot $script:Root -MinimumCoverage 72 } |
+            Should-Throw -FullyQualifiedErrorId 'CoverageAnalysedNothing,*'
+    }
+
+    It 'counts each area and sorts the areas by name' {
+        $coverage = Get-FakeCoverage -Analyzed 5 -Percent 60 -Executed @(
+            'C:\repo\Providers\Okta\Private\A.ps1', 'C:\repo\Core\B.ps1', 'C:\repo\Core\B.ps1'
+        ) -Missed @('C:\repo\Providers\Okta\Private\A.ps1', 'C:\repo\Providers\Okta\Public\C.ps1')
+
+        $report = Get-UnitTestCoverageReport -CodeCoverage $coverage -RepositoryRoot $script:Root -MinimumCoverage 50
+
+        $report | Should-HaveType 'TestEnvironment.Tests.CoverageReport'
+        $report.Areas | Should-BeCollection -Count 2
+        $report.Areas[0].Area | Should-Be 'Core'
+        $report.Areas[0].Executed | Should-Be 2
+        $report.Areas[0].Total | Should-Be 2
+        $report.Areas[1].Area | Should-Be 'Providers/Okta'
+        $report.Areas[1].Executed | Should-Be 1
+        $report.Areas[1].Total | Should-Be 3
+        $report.Analyzed | Should-Be 5
+    }
+
+    It 'sets a failure below the floor, judging the figure rounded to two places' {
+        $below = Get-FakeCoverage -Analyzed 10 -Percent 71.994 -Executed @('C:\repo\Core\B.ps1') -Missed @()
+        $atFloor = Get-FakeCoverage -Analyzed 10 -Percent 71.996 -Executed @('C:\repo\Core\B.ps1') -Missed @()
+
+        (Get-UnitTestCoverageReport -CodeCoverage $below -RepositoryRoot $script:Root -MinimumCoverage 72).Failure |
+            Should-Be 'Code coverage is 71.99 percent. The minimum is 72.'
+        (Get-UnitTestCoverageReport -CodeCoverage $atFloor -RepositoryRoot $script:Root -MinimumCoverage 72).Failure |
+            Should-BeNull
+    }
+}
+
+Describe 'Invoke-UnitTestUnderStop' -Tag 'Unit', 'Gate' {
+
+    BeforeEach {
+        $script:SavedPreference = $global:ErrorActionPreference
+        $global:ErrorActionPreference = 'Continue'
+    }
+
+    AfterEach {
+        $global:ErrorActionPreference = $script:SavedPreference
+    }
+
+    It 'holds the global and local preference at Stop while the block runs, and returns its output' {
+        $seen = Invoke-UnitTestUnderStop -ScriptBlock { '{0}|{1}' -f $global:ErrorActionPreference, $ErrorActionPreference }
+
+        $seen | Should-Be 'Stop|Stop'
+    }
+
+    It 'runs the block with strict mode off' {
+        # Under strict mode, reading a variable that was never assigned is an error.
+        Invoke-UnitTestUnderStop -ScriptBlock { $null -eq $neverAssignedInThisTest } | Should-BeTrue
+    }
+
+    It 'puts the caller''s global preference back after the block returns' {
+        $null = Invoke-UnitTestUnderStop -ScriptBlock { 1 }
+
+        $global:ErrorActionPreference | Should-Be 'Continue'
+    }
+
+    It 'puts the caller''s global preference back after the block throws' {
+        { Invoke-UnitTestUnderStop -ScriptBlock { throw 'boom' } } | Should-Throw -ExceptionMessage 'boom'
+
+        $global:ErrorActionPreference | Should-Be 'Continue'
+    }
+}
