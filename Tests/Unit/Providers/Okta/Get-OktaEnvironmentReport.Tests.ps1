@@ -91,9 +91,17 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                         )
                     }
                     '/api/v1/meta/schemas/user/linkedObjects$' {
-                        return @([PSCustomObject]@{
-                                primary = @{ name = 'labMentor' }; associated = @{ name = 'labMentee' }
-                            })
+                        # One the seed made and one of the org's own.
+                        return @(
+                            [PSCustomObject]@{
+                                primary = @{ name = 'oktalabLabMentor'; description = 'Mentor [seed:OKTALAB]' }
+                                associated = @{ name = 'oktalabLabMentee'; description = 'Mentee [seed:OKTALAB]' }
+                            }
+                            [PSCustomObject]@{
+                                primary = @{ name = 'manager'; description = 'Manager' }
+                                associated = @{ name = 'subordinate'; description = 'Subordinate' }
+                            }
+                        )
                     }
                     '/api/v1/meta/schemas/user/' {
                         return [PSCustomObject]@{ definitions = @{ custom = @{
@@ -174,6 +182,16 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
 
             @($r.CustomAttributes.UserType | Sort-Object -Unique) |
                 Should-BeCollection @('oktalabContractor', 'user')
+        }
+    }
+
+    It 'lists the linked object definitions the seed made and not the org''s own' {
+        # The same proof teardown uses, so the report names exactly what teardown would remove.
+        InModuleScope TestEnvironment {
+            $r = Get-OktaEnvironmentReport -PassThru
+
+            $r.LinkedObjects | Should-BeCollection -Count 1
+            $r.LinkedObjects[0].Primary | Should-Be 'oktalabLabMentor'
         }
     }
 

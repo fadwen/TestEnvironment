@@ -13958,7 +13958,15 @@ mirror the management chain, so a script that conflates them produces a visibly 
 than one that does not.
 
 The definition is org-wide and the links are per user. Removing the definition removes every link
-made with it, which is why teardown deletes it after the users are gone.</maml:para>
+made with it, which is why teardown deletes it after the users are gone.
+
+Because a definition takes every link with it, the seed writes it under names an org cannot already
+hold for itself and marks it. The seed data's `labMentor` and `labMentee` are created with the prefix
+in front, as `zztestLabMentor` and `zztestLabMentee` under the default prefix, and both descriptions
+end with the seed marker. Teardown deletes a definition only when both names carry the prefix and
+both descriptions carry the marker. When a definition of either name already exists and is not
+proved to be the seed's, this command leaves it as it is, makes no links with it, and reports it in
+Errors and as a warning.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -14090,7 +14098,7 @@ New-OktaLinkedObject -SkipLinks -PassThru
 New-OktaLinkedObject -WhatIf
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: One WhatIf line for the definition and one per link.</maml:para>
+          <maml:para>Output: One WhatIf line for each link, and one for the definition unless the seed's definition already exists.</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Confirming which seeded users would be paired before anything is written.</maml:para>
         </maml:introduction>

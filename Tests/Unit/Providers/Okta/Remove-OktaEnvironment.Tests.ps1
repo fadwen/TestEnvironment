@@ -1,4 +1,4 @@
-﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
     Teardown regression tests for the classic -Force-defeats--WhatIf bug. It happens when the
@@ -103,8 +103,19 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                         [PSCustomObject]@{ id = 'z2'; name = 'LegacyVPN' }
                     )
                 }
+                # Ours, carrying the prefix and the marker on both halves, and one with the seed
+                # data's bare name and no marker: the org's own, or one an older version seeded.
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/schemas/user/linkedObjects') {
-                    return @([PSCustomObject]@{ primary = @{ name = 'labMentor' } })
+                    return @(
+                        [PSCustomObject]@{
+                            primary = @{ name = 'oktalabLabMentor'; description = 'Mentor [OKTALAB-seed]' }
+                            associated = @{ name = 'oktalabLabMentee'; description = 'Mentee [OKTALAB-seed]' }
+                        }
+                        [PSCustomObject]@{
+                            primary = @{ name = 'labMentor'; description = 'Mentor' }
+                            associated = @{ name = 'labMentee'; description = 'Mentee' }
+                        }
+                    )
                 }
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/types/user') {
                     return @(
@@ -316,13 +327,42 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
-        It 'deletes the linked object definition' {
+        It 'deletes our linked object definition and leaves the unproved one, under -Force' {
+            # Deleting a definition takes every link made with it, on every user, so a name from
+            # the seed data is not enough: the prefix and the marker have to be there as well.
             InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
+                $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
+                        Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
 
                 Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                     $Method -eq 'DELETE' -and
+                    $Path -eq '/api/v1/meta/schemas/user/linkedObjects/oktalabLabMentor'
+                }
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'DELETE' -and
                     $Path -eq '/api/v1/meta/schemas/user/linkedObjects/labMentor'
+                }
+                @($warnings | Where-Object { $_.Message -like "*'labMentor'*left in place*" }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
+        It 'leaves a prefixed definition without the marker in place' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/schemas/user/linkedObjects') {
+                        return @([PSCustomObject]@{
+                                primary = @{ name = 'oktalabLabMentor'; description = 'Mentor' }
+                                associated = @{ name = 'oktalabLabMentee'; description = 'Mentee' }
+                            })
+                    }
+                    return $null
+                }
+
+                $null = Remove-OktaEnvironment -Force -WarningAction SilentlyContinue
+
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'DELETE' -and $Path -like '/api/v1/meta/schemas/user/linkedObjects/*'
                 }
             }
         }
@@ -379,7 +419,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 foreach ($expectedPath in @('/api/v1/eventHooks/h1', '/api/v1/trustedOrigins/o1',
                         '/api/v1/policies/p1', '/api/v1/zones/z1',
                         '/api/v1/meta/types/user/t1',
-                        '/api/v1/meta/schemas/user/linkedObjects/labMentor')) {
+                        '/api/v1/meta/schemas/user/linkedObjects/oktalabLabMentor')) {
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq $expectedPath
                     }

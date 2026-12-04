@@ -9,8 +9,8 @@
 
         First, ownership is proven rather than assumed. Users must carry the labSeedTag
         attribute or sit under the seed email domain; groups must have both the name prefix
-        and the seed marker in their description. Nothing is deleted because its name looked
-        familiar.
+        and the seed marker in their description, and so must both halves of a linked object
+        definition. Nothing is deleted because its name looked familiar.
 
         Second, the order is forced by Okta's own dependencies and runs in reverse of
         creation:
@@ -27,7 +27,8 @@
            and should not also strand eight lab apps you asked to be rid of.
         6. The service app, deactivated then deleted, and its private key with it.
         7. Linked object definitions. After the users, since removing a definition removes
-           every link made with it.
+           every link made with it. A definition with a name from the seed data that is not
+           proved to be the seed's is reported with a warning and left in place.
         8. Custom profile attributes, nulled out of every schema. Removing an attribute that
            users still carry destroys their data, and it is what Get-OktaSeededUser
            identifies users by.
@@ -450,23 +451,40 @@
         try {
             $linkRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') -Encoding UTF8)
             $defined = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
+            $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
+            $owned = @($defined | Where-Object { Test-OktaSeededLinkedObject -Definition $_ @proofArgs })
 
-            foreach ($linkRow in $linkRows) {
-                if (-not @($defined | Where-Object { $_.primary.name -eq $linkRow.PrimaryName })) { continue }
-                if (-not $PSCmdlet.ShouldProcess($linkRow.PrimaryName, 'Delete linked object definition')) {
+            # A definition that carries a name from the seed data but not the proof is somebody
+            # else's, or one an earlier version seeded under the bare name. Deleting it would take
+            # every link made with it, on every user, so it is named and left in place.
+            $seedNames = foreach ($linkRow in $linkRows) {
+                $linkRow.PrimaryName
+                Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $linkRow.PrimaryName
+            }
+            foreach ($definition in $defined) {
+                $primaryName = [string]$definition.primary.name
+                if ($seedNames -ccontains $primaryName -and $owned -notcontains $definition) {
+                    Write-Warning ("Linked object '$primaryName' is not proved to be the seed's, " +
+                        'so it was left in place. Delete it by hand if it is.')
+                }
+            }
+
+            foreach ($definition in $owned) {
+                $primaryName = [string]$definition.primary.name
+                if (-not $PSCmdlet.ShouldProcess($primaryName, 'Delete linked object definition')) {
                     continue
                 }
 
                 try {
                     $requestArgs = @{
                         Method = 'DELETE'
-                        Path = "/api/v1/meta/schemas/user/linkedObjects/$($linkRow.PrimaryName)"
+                        Path = "/api/v1/meta/schemas/user/linkedObjects/$primaryName"
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                    $results.LinkedObjects.Removed += $linkRow.PrimaryName
+                    $results.LinkedObjects.Removed += $primaryName
                 } catch {
-                    $results.LinkedObjects.Errors += "$($linkRow.PrimaryName): $($_.Exception.Message)"
-                    Write-Error "Failed to delete linked object '$($linkRow.PrimaryName)': $($_.Exception.Message)"
+                    $results.LinkedObjects.Errors += "${primaryName}: $($_.Exception.Message)"
+                    Write-Error "Failed to delete linked object '$primaryName': $($_.Exception.Message)"
                 }
             }
         } catch {

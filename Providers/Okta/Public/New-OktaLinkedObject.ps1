@@ -1,4 +1,4 @@
-﻿function New-OktaLinkedObject {
+function New-OktaLinkedObject {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
@@ -35,29 +35,60 @@
     $definitions = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {
-        if (-not $PSCmdlet.ShouldProcess($row.PrimaryName, 'Create Okta linked object definition')) { continue }
+        $primaryName = Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $row.PrimaryName
+        $associatedName = Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $row.AssociatedName
 
         try {
-            $alreadyThere = @($existing | Where-Object { $_.primary.name -eq $row.PrimaryName })
+            # Either name may be taken, by the primary or the associated half of a definition.
+            $alreadyThere = @($existing | Where-Object {
+                    @($_.primary.name, $_.associated.name) -contains $primaryName -or
+                    @($_.primary.name, $_.associated.name) -contains $associatedName
+                })
+            $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
+            $foreign = @($alreadyThere | Where-Object {
+                    $_.primary.name -cne $primaryName -or $_.associated.name -cne $associatedName -or
+                    -not (Test-OktaSeededLinkedObject -Definition $_ @proofArgs)
+                })
 
-            if ($alreadyThere.Count -eq 0) {
+            if ($foreign.Count -gt 0) {
+                # Adopting it would make it teardown's to delete, and deleting a definition takes
+                # every link made with it, on every user.
+                $message = ("Linked object '$primaryName' or '$associatedName' already exists and " +
+                    'was not created by the seed. It was left as it is and no links were made.')
+                $result.Errors += $message
+                Write-Warning $message
+                continue
+            }
+
+            # A declined definition under -WhatIf still previews its links, which then say what
+            # they would do; declined under -Confirm, there is no definition to link with.
+            $definitionReady = $alreadyThere.Count -gt 0
+            $declineReason = [System.Management.Automation.ShouldProcessReason]::None
+            $createDefinition = (-not $definitionReady) -and $PSCmdlet.ShouldProcess(
+                "Creating Okta linked object definition '$primaryName'.",
+                "Create Okta linked object definition '$primaryName'?",
+                'Confirm', [ref]$declineReason)
+            $previewOnly = $declineReason -eq [System.Management.Automation.ShouldProcessReason]::WhatIf
+            if (-not $definitionReady -and -not $createDefinition -and -not $previewOnly) { continue }
+
+            if ($createDefinition) {
                 $null = Invoke-OktaRequest -Method POST -Path '/api/v1/meta/schemas/user/linkedObjects' -Body @{
                     primary = @{
-                        name = $row.PrimaryName
+                        name = $primaryName
                         title = $row.PrimaryTitle
-                        description = $row.PrimaryDescription
+                        description = '{0} {1}' -f $row.PrimaryDescription, $connection.SeedMarker
                         type = 'USER'
                     }
                     associated = @{
-                        name = $row.AssociatedName
+                        name = $associatedName
                         title = $row.AssociatedTitle
-                        description = $row.AssociatedDescription
+                        description = '{0} {1}' -f $row.AssociatedDescription, $connection.SeedMarker
                         type = 'USER'
                     }
                 }
-                Write-Verbose "Created linked object definition $($row.PrimaryName)"
-            } else {
-                Write-Verbose "Reusing linked object definition $($row.PrimaryName)"
+                Write-Verbose "Created linked object definition $primaryName"
+            } elseif ($definitionReady) {
+                Write-Verbose "Reusing linked object definition $primaryName"
             }
 
             $linked = @()
@@ -85,22 +116,29 @@
                     # which reads backwards until you see it: you are setting "this user's
                     # mentor is X", not "X mentors this user". Getting it the wrong way round
                     # produces a link that exists and points the wrong way.
+                    $linkTarget = "$primaryLogin -> $associatedLogin"
+                    if (-not $PSCmdlet.ShouldProcess($linkTarget, "Link Okta users with $primaryName")) {
+                        continue
+                    }
+
                     $null = Invoke-OktaRequest -Method PUT -Path (
                         "/api/v1/users/$($userIdByLogin[$associatedLogin])/linkedObjects/" +
-                        "$($row.PrimaryName)/$($userIdByLogin[$primaryLogin])")
+                        "$primaryName/$($userIdByLogin[$primaryLogin])")
 
-                    $linked += "$primaryLogin -> $associatedLogin"
+                    $linked += $linkTarget
                     $result.LinksCreated++
                 }
             }
 
-            $definitions.Add([PSCustomObject]@{
-                    Primary = $row.PrimaryName
-                    Associated = $row.AssociatedName
-                    Links = $linked
-                })
+            if ($definitionReady -or $createDefinition) {
+                $definitions.Add([PSCustomObject]@{
+                        Primary = $primaryName
+                        Associated = $associatedName
+                        Links = $linked
+                    })
+            }
         } catch {
-            $message = "Failed to create linked object '$($row.PrimaryName)': $($_.Exception.Message)"
+            $message = "Failed to create linked object '$primaryName': $($_.Exception.Message)"
             $result.Errors += $message
             Write-Error $message
         }
