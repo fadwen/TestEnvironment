@@ -163,15 +163,12 @@ function Get-UnitTestDurationBudget {
     Gets the time budget of a run, in seconds.
 
     .DESCRIPTION
-    A budget the caller passed is used as it is, 0 among them, which turns the check off.
-    Otherwise the budget is the one measured on CI for the edition: 300 seconds on PowerShell 7
-    and 500 on Windows PowerShell. Invoke-UnitTest.ps1 says how those were measured.
+    A budget passed with -DurationBudget is used as it is, 0 among them, which turns the check
+    off. Otherwise the budget is the one measured on CI for the edition: 300 seconds on
+    PowerShell 7 and 500 on Windows PowerShell. Invoke-UnitTest.ps1 says how those were measured.
 
     .PARAMETER DurationBudget
-    The budget the caller passed, in seconds. Read only with -IsBound.
-
-    .PARAMETER IsBound
-    The caller passed -DurationBudget.
+    The budget in seconds, when the caller chose one. Leave it out to take the edition's.
 
     .PARAMETER Edition
     The edition of the running PowerShell, Core or Desktop, as $PSVersionTable.PSEdition says.
@@ -193,15 +190,12 @@ function Get-UnitTestDurationBudget {
         [Parameter()]
         [int]$DurationBudget,
 
-        [Parameter()]
-        [switch]$IsBound,
-
         [Parameter(Mandatory)]
         [ValidateSet('Core', 'Desktop')]
         [string]$Edition
     )
 
-    if ($IsBound) {
+    if ($PSBoundParameters.ContainsKey('DurationBudget')) {
         return $DurationBudget
     }
     @{ Core = 300; Desktop = 500 }[$Edition]
@@ -245,15 +239,20 @@ function Get-UnitTestDurationVerdict {
         [int]$Budget
     )
 
+    # Formatted with the invariant culture, so a workstation whose decimal separator is a comma
+    # writes the same figures as CI.
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
     $failure = $null
     $warning = $null
     if ($Budget -gt 0) {
         $limit = $Budget * 1.25
         if ($Seconds -gt $limit) {
-            $failure = 'The tests took {0} seconds, more than {1:0.##}, a quarter over the budget of {2}.' -f @(
+            $failure = [string]::Format($invariant,
+                'The tests took {0} seconds, more than {1:0.##}, a quarter over the budget of {2}.',
                 $Seconds, $limit, $Budget)
         } elseif ($Seconds -gt $Budget) {
-            $warning = 'The tests took {0} seconds, over the budget of {1}. The run fails past {2:0.##}.' -f @(
+            $warning = [string]::Format($invariant,
+                'The tests took {0} seconds, over the budget of {1}. The run fails past {2:0.##}.',
                 $Seconds, $Budget, $limit)
         }
     }

@@ -99,9 +99,13 @@ Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
         Get-UnitTestDurationBudget -Edition $Edition | Should-Be $Expected
     }
 
-    It 'uses a passed budget, 0 among them, over the edition''s' {
-        Get-UnitTestDurationBudget -DurationBudget 0 -IsBound -Edition 'Core' | Should-Be 0
-        Get-UnitTestDurationBudget -DurationBudget 42 -IsBound -Edition 'Desktop' | Should-Be 42
+    It 'uses a passed budget of <Budget> over the edition''s' -ForEach @(
+        # 0 turns the check off, so it must not fall back to the edition's budget.
+        @{ Budget = 0 }
+        @{ Budget = 42 }
+    ) {
+        Get-UnitTestDurationBudget -DurationBudget $Budget -Edition 'Core' | Should-Be $Budget
+        Get-UnitTestDurationBudget -DurationBudget $Budget -Edition 'Desktop' | Should-Be $Budget
     }
 }
 
@@ -123,6 +127,20 @@ Describe 'Get-UnitTestDurationVerdict' -Tag 'Unit', 'Gate' {
     It 'names the figures in a failure' {
         (Get-UnitTestDurationVerdict -Seconds 400 -Budget 300).Failure |
             Should-Be 'The tests took 400 seconds, more than 375, a quarter over the budget of 300.'
+    }
+
+    It 'writes its figures the same way whatever the current culture' {
+        $thread = [System.Threading.Thread]::CurrentThread
+        $savedCulture = $thread.CurrentCulture
+        try {
+            # German writes 1.25 as 1,25.
+            $thread.CurrentCulture = [System.Globalization.CultureInfo]::new('de-DE')
+            $verdict = Get-UnitTestDurationVerdict -Seconds 2 -Budget 1
+        } finally {
+            $thread.CurrentCulture = $savedCulture
+        }
+
+        $verdict.Failure | Should-Be 'The tests took 2 seconds, more than 1.25, a quarter over the budget of 1.'
     }
 
     It 'judges nothing with a budget of 0' {
@@ -209,15 +227,29 @@ Describe 'Invoke-UnitTestUnderStop' -Tag 'Unit', 'Gate' {
         $global:ErrorActionPreference = $script:SavedPreference
     }
 
-    It 'holds the global and local preference at Stop while the block runs, and returns its output' {
-        $seen = Invoke-UnitTestUnderStop -ScriptBlock { '{0}|{1}' -f $global:ErrorActionPreference, $ErrorActionPreference }
-
-        $seen | Should-Be 'Stop|Stop'
+    It 'holds the global preference at Stop while the block runs, and returns its output' {
+        Invoke-UnitTestUnderStop -ScriptBlock { $global:ErrorActionPreference } | Should-Be 'Stop'
     }
 
-    It 'runs the block with strict mode off' {
-        # Under strict mode, reading a variable that was never assigned is an error.
-        Invoke-UnitTestUnderStop -ScriptBlock { $null -eq $neverAssignedInThisTest } | Should-BeTrue
+    It 'gives the block a preference of Stop when its caller''s own is Continue' {
+        # The test files read the nearest local preference, so the caller's must not reach them.
+        $seen = & {
+            $ErrorActionPreference = 'Continue'
+            Invoke-UnitTestUnderStop -ScriptBlock { $ErrorActionPreference }
+        }
+
+        $seen | Should-Be 'Stop'
+    }
+
+    It 'runs the block with strict mode off when its caller runs under strict mode' {
+        # Invoke-UnitTest.ps1 itself runs under strict mode, where reading a variable that was
+        # never assigned is an error; the test files must not inherit it.
+        $result = & {
+            Set-StrictMode -Version Latest
+            Invoke-UnitTestUnderStop -ScriptBlock { $null -eq $neverAssignedInThisTest }
+        }
+
+        $result | Should-BeTrue
     }
 
     It 'puts the caller''s global preference back after the block returns' {

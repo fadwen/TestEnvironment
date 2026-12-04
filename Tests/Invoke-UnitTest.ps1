@@ -187,7 +187,8 @@ if ($runFailure) {
     throw $runFailure
 }
 
-Write-Information ('{0} passed, {1} skipped, in {2:n0} seconds.' -f @(
+Write-Information ([string]::Format([System.Globalization.CultureInfo]::InvariantCulture,
+        '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
 # Failures of the time budget and the coverage floor are collected and thrown together after
@@ -209,10 +210,9 @@ $failures = [System.Collections.Generic.List[string]]::new()
 # The edition is read here and not through Get-TestRuntime, which the module invariant names as
 # the one place that reads it, because this script does not ship and the module is not imported
 # until Pester runs. The contract test for that invariant covers shipped code only.
-$budgetParameters = @{
-    DurationBudget = $DurationBudget
-    IsBound = $PSBoundParameters.ContainsKey('DurationBudget')
-    Edition = $PSVersionTable.PSEdition
+$budgetParameters = @{ Edition = $PSVersionTable.PSEdition }
+if ($PSBoundParameters.ContainsKey('DurationBudget')) {
+    $budgetParameters['DurationBudget'] = $DurationBudget
 }
 $budget = Get-UnitTestDurationBudget @budgetParameters
 $verdict = Get-UnitTestDurationVerdict -Seconds ([math]::Round($result.Duration.TotalSeconds)) -Budget $budget
@@ -231,12 +231,14 @@ if ($Coverage) {
     }
     $report = Get-UnitTestCoverageReport @reportParameters
     Write-Information 'Coverage by area, in percent of commands:'
+    # Every figure is written with the invariant culture, as the failure messages are: -f takes
+    # the current culture and would write 72,42 on a workstation whose decimal separator is a comma.
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
     foreach ($area in $report.Areas) {
-        Write-Information ('  {0,-22} {1,6:n1}  of {2,5} commands' -f @(
+        Write-Information ([string]::Format($invariant, '  {0,-22} {1,6:n1}  of {2,5} commands',
                 $area.Area, (100 * $area.Executed / $area.Total), $area.Total))
     }
-    Write-Information ('Coverage of the module: {0} percent of {1} commands. The minimum is {2}.' -f @(
-            $report.Percent, $report.Analyzed, $MinimumCoverage))
+    Write-Information "Coverage of the module: $($report.Percent) percent of $($report.Analyzed) commands. The minimum is $MinimumCoverage."
     if ($report.Failure) {
         $failures.Add($report.Failure)
     }
