@@ -30,6 +30,9 @@
         error - "a parameter with the name 'PassThru' was defined multiple times" - so a
         dispatcher that keeps a parameter of its own has to name it here.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Management.Automation.RuntimeDefinedParameterDictionary
 

@@ -29,6 +29,9 @@
         Connection to use instead of the module's active one. Connect-EntraEnvironment
         passes this to validate a credential before storing it.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraAccessToken, or System.String with -AsPlainText
 

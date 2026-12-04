@@ -18,6 +18,9 @@ function Get-AuthentikErrorDetail {
     .PARAMETER ErrorRecord
         The error Invoke-WebRequest raised.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. One line describing the failure.
 

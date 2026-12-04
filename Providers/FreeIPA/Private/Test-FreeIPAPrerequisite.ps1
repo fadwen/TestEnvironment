@@ -12,6 +12,9 @@ function Test-FreeIPAPrerequisite {
     .PARAMETER CheckDataFiles
         Verify that every seed CSV the provider reads exists.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean. True when every check passed.
 

@@ -73,6 +73,9 @@
         OUTPUT: The status and the body the server sent
         USE CASE: Every provider's retry and error handling
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with StatusCode (integer), Headers (case-insensitive hashtable, each
         value a string) and Content (the body as a string, empty when there was none).

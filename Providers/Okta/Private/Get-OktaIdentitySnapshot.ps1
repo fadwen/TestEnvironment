@@ -6,6 +6,9 @@ function Get-OktaIdentitySnapshot {
         The users teardown would find. The key is the login's local part, jnino from
         jnino@oktalab.example.com, which is the shared login every other provider keeps. Enabled
         is whether the status is ACTIVE; a suspended, staged or deprovisioned user is not.
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE

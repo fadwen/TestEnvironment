@@ -39,6 +39,9 @@
 
         Creates global vault and stores passwords
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject containing orchestration results
 

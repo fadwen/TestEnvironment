@@ -22,6 +22,9 @@ function Get-OneLoginErrorDetail {
     .PARAMETER ErrorRecord
         The error record from the failed call.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Status, Code, Message, RetryAfterSeconds and Summary. Summary is the
         one-line form worth putting in an exception message.

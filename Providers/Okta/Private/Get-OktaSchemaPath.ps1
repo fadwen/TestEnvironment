@@ -17,6 +17,9 @@
     .PARAMETER Prefix
         The connection prefix, used to build the type's API name
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         String path to the schema
 

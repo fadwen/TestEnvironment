@@ -17,6 +17,9 @@ function Get-FreeIPAAccessToken {
     .PARAMETER AsPlainText
         Return the cookie value as a string.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Identity, AuthType, CookieName, Referer and Token; or
         with -AsPlainText, the cookie value as a string.

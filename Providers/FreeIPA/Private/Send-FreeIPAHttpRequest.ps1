@@ -29,6 +29,9 @@ function Send-FreeIPAHttpRequest {
     .PARAMETER Accept
         The Accept header. FreeIPA's login endpoints want text/plain; the API wants JSON.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with StatusCode, Headers and Body.
 

@@ -29,6 +29,9 @@ function Resolve-ADTestGroupMember {
     .PARAMETER SeedRoot
         The distinguished name of the seed's root OU.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Microsoft.ActiveDirectory.Management.ADUser, or nothing when the rule matches nobody.
 

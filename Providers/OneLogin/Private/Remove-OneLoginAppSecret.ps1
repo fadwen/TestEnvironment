@@ -15,6 +15,9 @@ function Remove-OneLoginAppSecret {
     .PARAMETER Record
         A record as Get-OneLoginAppSecretRecord returns it.
 
+    .INPUTS
+        System.Management.Automation.PSCustomObject. A record as Get-OneLoginAppSecretRecord returns it.
+
     .OUTPUTS
         System.Boolean, $true when the record was removed.
 

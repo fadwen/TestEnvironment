@@ -45,6 +45,9 @@ function Connect-AuthentikEnvironment {
     .PARAMETER PassThru
         Returns the connection, without its Authorization header.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject. The connection, when -PassThru is supplied.
 

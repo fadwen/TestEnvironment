@@ -49,6 +49,20 @@
     .PARAMETER PassThru
         Returns the details of what was created
 
+    .PARAMETER UseSecretStore
+        Keep the private key in a SecretStore vault rather than in the credential record,
+        installing SecretManagement and SecretStore if they are missing. Nothing is created when
+        the vault cannot be used.
+
+    .PARAMETER VaultName
+        The vault to use with -UseSecretStore. Defaults to EntraEnvironment.
+
+    .PARAMETER VaultPassword
+        With -UseSecretStore, the vault's password, when it is not the module default.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraServiceApp when -PassThru is supplied
 

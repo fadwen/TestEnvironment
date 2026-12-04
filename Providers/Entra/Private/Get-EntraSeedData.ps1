@@ -19,6 +19,9 @@
     .PARAMETER Name
         The file's base name, without the .csv extension, for example EntraUsers
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Management.Automation.PSCustomObject[]
 

@@ -45,6 +45,9 @@ function New-TestEnvironmentCheck {
         How many objects the directory holds, for a count check
     .PARAMETER ExpectedCount
         How many objects the seed data says there should be; omit to record the count without judging it
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentCheck, with Name, Kind, Expected, Found, Missing,
         Unexpected and Passed. Passed is $null for an observational count.

@@ -16,6 +16,9 @@
         An explicit path, returned unchanged, so a caller can pass a user-supplied -CredentialPath
         straight through.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The record's path.
 

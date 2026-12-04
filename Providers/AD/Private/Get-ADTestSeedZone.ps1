@@ -26,6 +26,9 @@ function Get-ADTestSeedZone {
     .PARAMETER Domain
         The domain to sit under, as Get-ADTestDomain returns it. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Hashtable with Forward, Reverse, Subnet and NetworkId.
 

@@ -14,6 +14,12 @@
     .EXAMPLE
         Disconnect-OktaEnvironment
 
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        None.
+
     .NOTES
         Author: Jeffrey Stuhr
 

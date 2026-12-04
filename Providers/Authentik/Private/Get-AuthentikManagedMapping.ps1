@@ -25,6 +25,9 @@ function Get-AuthentikManagedMapping {
     .PARAMETER Connection
         The connection to use. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String[]. The primary keys of the mappings found, in the order asked for.
 

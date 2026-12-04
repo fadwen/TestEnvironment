@@ -26,6 +26,12 @@ function Disconnect-OneLoginEnvironment {
         OUTPUT: None
         USE CASE: Finishing with one account before connecting to another
 
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        None.
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net

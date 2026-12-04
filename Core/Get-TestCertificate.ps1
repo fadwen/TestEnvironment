@@ -35,6 +35,9 @@
     .PARAMETER Certificate
         An already-loaded certificate object, returned as-is after validation
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Security.Cryptography.X509Certificates.X509Certificate2
 

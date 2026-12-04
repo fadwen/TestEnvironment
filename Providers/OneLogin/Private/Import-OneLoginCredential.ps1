@@ -17,6 +17,9 @@ function Import-OneLoginCredential {
     .PARAMETER VaultPassword
         The vault's password, when the secret is in a vault whose password is not a default.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Subdomain, ClientId, ClientSecret, Protection and Path.
 

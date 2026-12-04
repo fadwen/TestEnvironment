@@ -21,6 +21,9 @@
     .PARAMETER PlainText
         The base64-encoded PFX to store
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean, true when the secret was written.
 

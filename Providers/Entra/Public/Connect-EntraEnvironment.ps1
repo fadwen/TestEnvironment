@@ -84,6 +84,18 @@
     .PARAMETER PassThru
         Returns the connection summary
 
+    .PARAMETER UseSecretStore
+        Connects with the credential New-EntraServiceApp stored for the tenant: the record names
+        the application and where its key is, so neither -ClientId nor a certificate is typed.
+        Alias: UseStoredCredential.
+
+    .PARAMETER VaultPassword
+        With -UseSecretStore, the password of the vault that holds the key, when it is not a
+        default.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraConnection when -PassThru is supplied, carrying Capabilities: whether the tenant's
         licences could be read, and whether it holds Entra ID P1 and P2

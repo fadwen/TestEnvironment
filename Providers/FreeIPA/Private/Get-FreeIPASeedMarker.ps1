@@ -19,6 +19,9 @@ function Get-FreeIPASeedMarker {
     .PARAMETER Connection
         The connection whose prefix to derive from. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         FreeIPASeedMarker with Prefix, NamePrefix, Tag, Marker, Attribute and Description.
 

@@ -7,6 +7,9 @@ function Get-EntraIdentitySnapshot {
         minted by Entra and matches nothing anywhere else. The key is the UPN's local part with
         the seed prefix stripped, so ZZ-TEST-jnino@lab.example.com is jnino, which is what every
         other provider that keeps the shared logins calls the same person.
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE

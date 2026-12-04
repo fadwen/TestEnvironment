@@ -68,6 +68,9 @@
 
         Removes test data and a global vault (requires admin privileges)
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Hashtable with removal results and statistics
 

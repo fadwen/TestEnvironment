@@ -26,6 +26,9 @@ function Get-PingOneSeedMarker {
         The prefix, bare or with a trailing separator. Defaults to the connected prefix, and
         then to the module default.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Prefix and Tag.
 

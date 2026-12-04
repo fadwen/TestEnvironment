@@ -19,6 +19,9 @@
     .PARAMETER PassThru
         Returns a summary of the connection that was cleared
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraDisconnectResult when -PassThru is supplied
 

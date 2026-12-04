@@ -23,6 +23,12 @@
         contain something whose name happens to start with the prefix, and a deleted Entra
         object is recoverable for thirty days only if somebody notices within thirty days.
 
+    .PARAMETER Connection
+        The connection whose prefix and UPN suffix to derive from. Defaults to the active one.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraSeedMarker
 

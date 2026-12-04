@@ -16,6 +16,9 @@ function Connect-FreeIPASession {
     .PARAMETER Connection
         The connection, carrying the client, the login and the password.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Success and Reason.
 

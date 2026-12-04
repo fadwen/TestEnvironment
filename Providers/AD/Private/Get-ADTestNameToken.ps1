@@ -35,6 +35,9 @@ function Get-ADTestNameToken {
     .PARAMETER SamAccountName
         The logon name the account will carry. Checked whole, not split.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String[], the tokens a password for this account must not contain. Empty when
         the name yields nothing long enough to matter.

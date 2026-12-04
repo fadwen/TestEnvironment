@@ -704,4 +704,52 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         )
         $offending | Should-BeCollection @()
     }
+
+    It 'gives every function that is not exported the help sections DOC-01 asks for, and no version line' {
+        # Read through the parser, as Get-Help reads it, so a block in a place Get-Help does not
+        # look (between [CmdletBinding()] and param(), say) counts as missing. Every function is
+        # checked, the helpers inside the seed generators and the build scripts among them.
+        $folders = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
+            Join-Path $script:ModuleRoot $name
+        }
+        $offending = @(
+            foreach ($file in (Get-ChildItem -LiteralPath $folders -Filter '*.ps1' -Recurse -File)) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $functions = $ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                    }, $true)
+                foreach ($function in $functions) {
+                    if ($function.Extent.Text -match '\.EXTERNALHELP') { continue }
+                    $where = '{0} in {1}' -f $function.Name, $file.Name
+                    $help = $function.GetHelpContent()
+                    if (-not $help) {
+                        "$where has no help Get-Help can find"
+                        continue
+                    }
+                    if (-not $help.Synopsis) { "$where has no .SYNOPSIS" }
+                    if (-not $help.Description) { "$where has no .DESCRIPTION" }
+                    if (@($help.Inputs).Count -eq 0) { "$where has no .INPUTS" }
+                    if (@($help.Outputs).Count -eq 0) { "$where has no .OUTPUTS" }
+                    if (@($help.Examples).Count -eq 0) { "$where has no .EXAMPLE" }
+                    $parameters = @()
+                    if ($function.Body.ParamBlock) {
+                        $parameters = @($function.Body.ParamBlock.Parameters)
+                    } elseif ($function.Parameters) {
+                        $parameters = @($function.Parameters)
+                    }
+                    $documented = @($help.Parameters.Keys | ForEach-Object { $_.ToUpperInvariant() })
+                    foreach ($parameter in $parameters) {
+                        $name = $parameter.Name.VariablePath.UserPath
+                        if ($documented -notcontains $name.ToUpperInvariant()) { "$where has no .PARAMETER $name" }
+                    }
+                    # DOC-07: a version or a date in help is stale from the next edit on.
+                    if (@($help.Notes) -join "`n" -match '(?im)^\s*(Version|Last Updated)\s*:') {
+                        "$where has a version or date line in .NOTES"
+                    }
+                }
+            }
+        )
+        $offending | Should-BeCollection @()
+    }
 }

@@ -24,6 +24,9 @@
     .PARAMETER KeyId
         The kid to stamp on both halves. Defaults to a new GUID.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with KeyId, PublicJwk (hashtable, safe to send to Okta) and
         PrivateJwk (hashtable, secret).

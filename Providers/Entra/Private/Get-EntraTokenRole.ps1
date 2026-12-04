@@ -20,6 +20,9 @@
     .PARAMETER AccessToken
         The raw JWT
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String[]. The granted application permissions, sorted, or an empty array.
 

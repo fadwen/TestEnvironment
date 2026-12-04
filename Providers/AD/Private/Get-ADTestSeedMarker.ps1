@@ -14,6 +14,9 @@ function Get-ADTestSeedMarker {
         an empty string, which says nothing about the real problem and turns "this test did not
         set up a prefix" into fourteen unrelated failures.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         TestSeedMarker
 

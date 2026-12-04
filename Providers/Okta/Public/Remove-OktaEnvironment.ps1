@@ -54,6 +54,9 @@
     .PARAMETER PassThru
         Return the detailed results object
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with per-component Removed and Errors collections
 

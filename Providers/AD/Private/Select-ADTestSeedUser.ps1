@@ -30,6 +30,9 @@ function Select-ADTestSeedUser {
         OUTPUT: An object with Users and ManagerAssignments
         USE CASE: Called by New-ADTestUser before any job starts
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Users, the rows to create in creation order, and ManagerAssignments,
         the subset of those rows whose manager is also being created.

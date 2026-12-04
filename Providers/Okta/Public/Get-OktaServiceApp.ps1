@@ -27,6 +27,9 @@
         Also return the private JWK. Prompts for confirmation, because the returned object then
         contains a live admin credential.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing the credential
 

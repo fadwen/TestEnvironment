@@ -62,6 +62,9 @@ function Remove-OneLoginEnvironment {
     .PARAMETER PassThru
         Return the results object.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing what was removed and what was left alone, when -PassThru is used.
 

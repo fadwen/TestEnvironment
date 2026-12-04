@@ -36,6 +36,9 @@ function New-AuthentikEnvironment {
     .PARAMETER PassThru
         Returns the result object.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration,
         Operations and Summary.

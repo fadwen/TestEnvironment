@@ -42,6 +42,9 @@
         else. Callers creating directory accounts should pass the tokens of the name they are
         about to use.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String
 

@@ -21,6 +21,12 @@ function Disconnect-PingOneEnvironment {
         OUTPUT: None
         USE CASE: Finishing with one environment before connecting to another
 
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        None.
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net

@@ -35,6 +35,9 @@ function Get-PingOneEnvironmentReport {
     .PARAMETER PassThru
         Returns the report object as well.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PingOneEnvironmentReport, when -PassThru is supplied.
 

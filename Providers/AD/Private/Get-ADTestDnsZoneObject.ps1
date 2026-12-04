@@ -29,6 +29,9 @@ function Get-ADTestDnsZoneObject {
         only in a single-domain forest: a child domain that searched ForestDnsZones under its
         own DN would miss every forest-replicated zone.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The directory object, or nothing when the zone is not directory-integrated.
 

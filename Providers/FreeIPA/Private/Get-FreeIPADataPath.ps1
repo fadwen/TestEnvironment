@@ -10,6 +10,9 @@ function Get-FreeIPADataPath {
         folder, and a copy that shipped without one fails here with a message naming the
         missing folder rather than later with a missing-file error per CSV.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The full path of the Data folder.
 

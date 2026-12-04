@@ -31,6 +31,9 @@ function Select-ADTestServer {
     .PARAMETER Credential
         The credential to test with, if the caller supplied one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The name of a domain controller that answered.
 

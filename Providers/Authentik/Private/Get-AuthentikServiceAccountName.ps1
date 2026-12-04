@@ -14,6 +14,9 @@ function Get-AuthentikServiceAccountName {
     .PARAMETER Marker
         The seed marker to derive from. Defaults to the active connection's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The username, for example 'zz-test-automation'.
 

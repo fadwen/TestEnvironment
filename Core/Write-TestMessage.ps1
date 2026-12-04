@@ -37,6 +37,12 @@ function Write-TestMessage {
         OUTPUT: The message between two rows of equals signs, in cyan
         USE CASE: The start of a multi-step operation
 
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        None.
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net

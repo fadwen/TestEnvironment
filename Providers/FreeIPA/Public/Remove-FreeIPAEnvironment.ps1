@@ -56,6 +56,9 @@ function Remove-FreeIPAEnvironment {
     .PARAMETER PassThru
         Returns the result object.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Prefix, StartTime, EndTime and a Removed and Errors list
         per object type.

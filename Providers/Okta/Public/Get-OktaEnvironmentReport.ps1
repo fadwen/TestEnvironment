@@ -26,6 +26,9 @@
     .PARAMETER PassThru
         Return the report object as well as rendering it
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing the environment, when -PassThru is used
 

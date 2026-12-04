@@ -20,6 +20,9 @@
         being able to add a new password, which describes a different problem entirely and
         sends you looking in the wrong place.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         TestSecretStoreState with Configured, Authentication and Locked.
 

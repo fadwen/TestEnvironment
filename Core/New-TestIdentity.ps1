@@ -23,6 +23,9 @@ function New-TestIdentity {
         The surname as stored, where the provider has one
     .PARAMETER Enabled
         Whether the account can sign in
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestIdentity
     .EXAMPLE

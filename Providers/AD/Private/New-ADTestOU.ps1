@@ -35,6 +35,9 @@
         DESCRIPTION: Creates an OU a recursive teardown can remove
         OUTPUT: Hashtable with Success, Action, Message and DistinguishedName
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable
 

@@ -25,6 +25,9 @@ function Confirm-TestTeardown {
     .PARAMETER Caption
         The prompt's title, naming the provider.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean. True only when the question was asked and answered yes.
 

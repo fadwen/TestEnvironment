@@ -31,6 +31,9 @@ function Import-TestCredentialRecord {
     .PARAMETER VaultPassword
         The vault's password, when the secret is in a vault whose password is not a default.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Record (the parsed JSON), Secret, Protection, VaultName, SecretName,
         CreatedUtc and Path.

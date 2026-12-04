@@ -26,6 +26,9 @@ function Set-ADTestSeedTag {
         a fine-grained password policy sits in the Password Settings Container, not with the
         objects it applies to.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Int32, the number of objects stamped.
 

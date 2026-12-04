@@ -19,6 +19,9 @@
     .EXAMPLE
         if (Test-ADTestAdministrator) { $vaultParams.Scope = 'AllUsers' }
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean
 

@@ -14,6 +14,9 @@ function Get-FreeIPAServiceAccountName {
     .PARAMETER Marker
         The seed marker to derive from. Defaults to the active connection's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The login, for example 'zz-test-automation'.
 

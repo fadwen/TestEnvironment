@@ -38,6 +38,9 @@
         Return the raw token string rather than the result object. Convenient for piping into
         another tool, and deliberately not the default.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with AccessToken, TokenType, Scopes, ExpiresInSeconds and ExpiresUtc,
         or a String when -AsPlainText is used.

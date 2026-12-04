@@ -9,6 +9,9 @@
         the failure names the fix once, rather than each caller producing its own version of
         a null reference several frames deeper.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable
 

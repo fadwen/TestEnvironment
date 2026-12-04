@@ -39,6 +39,9 @@ function Get-OneLoginEnvironmentReport {
     .PARAMETER PassThru
         Returns the report object as well.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         OneLoginEnvironmentReport, when -PassThru is supplied.
 

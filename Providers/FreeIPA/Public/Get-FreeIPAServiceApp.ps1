@@ -25,6 +25,9 @@ function Get-FreeIPAServiceApp {
     .PARAMETER TestCredential
         Prove the password authenticates.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with BaseUrl, Username, Protection, VaultName, SecretName, PinnedCa,
         CredentialPath, CreatedUtc, AccountExists and CredentialWorks.

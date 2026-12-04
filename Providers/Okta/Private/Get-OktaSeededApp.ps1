@@ -38,6 +38,9 @@
     .PARAMETER IncludeServiceApp
         Return the service app as well as the lab apps
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Array of Okta app objects
 

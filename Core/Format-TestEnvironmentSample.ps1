@@ -9,6 +9,9 @@ function Format-TestEnvironmentSample {
         The names
     .PARAMETER Limit
         How many to show before summarising the rest
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String
     .EXAMPLE

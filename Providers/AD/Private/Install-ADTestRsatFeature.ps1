@@ -19,6 +19,9 @@ function Install-ADTestRsatFeature {
     .PARAMETER Module
         Which module is missing: ActiveDirectory or GroupPolicy.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean, true when the feature is installed and the module should now import.
 

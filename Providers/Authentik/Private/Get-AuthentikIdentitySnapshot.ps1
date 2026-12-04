@@ -7,6 +7,9 @@ function Get-AuthentikIdentitySnapshot {
         username as stored, which the seed never prefixes, so it is the shared login. Authentik
         keeps one name field, so the display name is compared and there is no given name or
         surname to fall back to.
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE

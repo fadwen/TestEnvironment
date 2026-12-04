@@ -14,6 +14,9 @@ function Get-FreeIPAMemberFailure {
     .PARAMETER Outcome
         The envelope an add-member or remove-member call returned.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String[]. One line per failure, or an empty array.
 

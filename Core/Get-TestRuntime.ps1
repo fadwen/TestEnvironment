@@ -56,6 +56,9 @@ function Get-TestRuntime {
         OUTPUT: SkipHttpErrorCheck on PowerShell 7, ResponseStream on Windows PowerShell
         USE CASE: Called by Invoke-TestWebRequest on every call, from the cache
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject of type TestEnvironmentRuntime: Edition, Version, Platform, Preferred,
         Recommendation, Capability (one boolean per detected feature), Http, Parallel.

@@ -1,6 +1,4 @@
 ﻿function Test-ADTestPrerequisite {
-    [CmdletBinding()]
-    [OutputType([bool])]
     <#
     .SYNOPSIS
         Tests prerequisites for AD test data operations
@@ -12,19 +10,26 @@
     .PARAMETER CheckDataFiles
         Also verify that required CSV data files exist
 
+    .INPUTS
+        None.
+
     .OUTPUTS
-        Boolean indicating if all prerequisites are met
+        System.Boolean. $true when every check passed; otherwise $false, with one error written
+        for each check that failed.
 
     .EXAMPLE
         if (-not (Test-ADTestPrerequisite)) {
             throw "Prerequisites not met"
         }
 
+        Stops a script when the ActiveDirectory module or the domain is not available.
+
     .NOTES
         Author: Jeffrey Stuhr
     #>
 
     [CmdletBinding()]
+    [OutputType([bool])]
     param(
         [switch]$CheckDataFiles
     )

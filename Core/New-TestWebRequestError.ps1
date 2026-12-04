@@ -51,6 +51,9 @@ function New-TestWebRequestError {
         OUTPUT: Nothing; the caller's catch receives the record
         USE CASE: Called only by Invoke-TestWebRequest
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Management.Automation.ErrorRecord
 

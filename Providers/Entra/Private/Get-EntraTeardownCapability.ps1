@@ -28,6 +28,9 @@ function Get-EntraTeardownCapability {
     .PARAMETER Connection
         The connection to judge. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraTeardownCapability with Known, IdentityKind, IdentityObjectId, Permissions,
         DirectoryRoles, Layers and ApplicationsOwnedOnly.

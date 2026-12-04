@@ -34,6 +34,9 @@
 
         Checks and installs modules with custom retry settings for handling "in use" errors
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject containing prerequisite check results
 

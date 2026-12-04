@@ -13,6 +13,9 @@ function ConvertTo-FreeIPADateTime {
     .PARAMETER Value
         The point in time. Converted to UTC before formatting.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String.
 

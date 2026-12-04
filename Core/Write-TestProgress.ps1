@@ -29,6 +29,9 @@
         Whether to draw a progress bar at all. The seeding functions pass their own switch
         straight through, so a caller can turn it off in one place.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         None
 

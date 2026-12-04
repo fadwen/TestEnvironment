@@ -26,6 +26,9 @@
         $policy = Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com'
         Get-GPO -Name $policy.Name
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing the policy: Name, Comment, LinkTarget and Right.
 

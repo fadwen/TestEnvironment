@@ -20,6 +20,9 @@ function Test-ADEnvironment {
         Do not compare group memberships, which costs one Get-ADGroupMember per group with a rule
     .PARAMETER Quiet
         Return the result without writing to the console
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE

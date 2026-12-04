@@ -18,6 +18,9 @@
     .PARAMETER TokenName
         The token's name, used only to make the confirmation prompt and messages readable
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Boolean indicating whether the token was revoked
 

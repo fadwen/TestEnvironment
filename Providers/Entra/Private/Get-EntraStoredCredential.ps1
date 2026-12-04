@@ -23,6 +23,9 @@
     .PARAMETER VaultPassword
         Password for the vault, when the key is stored in one
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Hashtable with ClientId and Certificate.
 

@@ -18,6 +18,9 @@
     .PARAMETER SecretName
         The secret's name within the vault
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         Boolean indicating whether a secret was actually removed
 

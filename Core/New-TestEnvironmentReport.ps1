@@ -23,6 +23,9 @@ function New-TestEnvironmentReport {
         The sections, in the order they are rendered: name to rows
     .PARAMETER TypeName
         The provider's own type name for the report, inserted ahead of the shared one
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentReport
     .EXAMPLE

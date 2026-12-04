@@ -101,6 +101,14 @@
 
         Shows what would happen if all components were skipped (essentially a no-op)
 
+    .PARAMETER IncludeEdgeCase
+        Also runs New-ADTestEdgeCase, which creates the awkward directory states the CSV data
+        cannot express. Off by default and separate from -Skip, because it writes access
+        control entries and plants a SID that resolves to nothing.
+
+    .INPUTS
+        None.
+
     .OUTPUTS
         Hashtable containing summary of operations performed
 

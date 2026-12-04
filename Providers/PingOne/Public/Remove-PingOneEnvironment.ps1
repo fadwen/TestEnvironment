@@ -41,6 +41,9 @@ function Remove-PingOneEnvironment {
     .PARAMETER PassThru
         Return the results object.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing what was removed, when -PassThru is used.
 

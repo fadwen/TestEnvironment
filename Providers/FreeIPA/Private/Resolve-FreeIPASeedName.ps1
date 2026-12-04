@@ -31,6 +31,9 @@ function Resolve-FreeIPASeedName {
     .PARAMETER Connection
         The connection whose domain a host name takes. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String. The name in the realm.
 

@@ -52,6 +52,9 @@ function Invoke-FreeIPARequest {
         A connection to use instead of the active one. Tests pass one; the bootstrap passes
         the one it is in the middle of proving.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Object. The 'result' envelope FreeIPA returned, whose 'result' property is the
         entry; or with -Find, the array of entries; or $null for an ignored error.

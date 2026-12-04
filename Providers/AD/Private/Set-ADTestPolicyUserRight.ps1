@@ -34,6 +34,9 @@
     .EXAMPLE
         Set-ADTestPolicyUserRight -PolicyId $gpo.Id -Right 'SeDenyNetworkLogonRight' -Account $users
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         None.
 

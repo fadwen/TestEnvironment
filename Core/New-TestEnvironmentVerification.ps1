@@ -17,6 +17,9 @@ function New-TestEnvironmentVerification {
         The checks, as New-TestEnvironmentCheck built them
     .PARAMETER Quiet
         Return the result without writing anything to the console
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification, with Provider, Target, VerifiedOn,
         Checks, Failed and Passed.

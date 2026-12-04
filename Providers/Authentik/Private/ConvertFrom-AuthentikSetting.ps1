@@ -15,6 +15,9 @@ function ConvertFrom-AuthentikSetting {
     .PARAMETER Text
         The cell. Empty or whitespace yields an empty hashtable.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary
 

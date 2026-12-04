@@ -34,6 +34,9 @@ function Export-OneLoginCredential {
     .PARAMETER VaultPassword
         The vault's password, when it is not the module default.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Path, Protection, VaultName and SecretName.
 

@@ -48,6 +48,9 @@
         DESCRIPTION: Creates an account with no userPrincipalName
         OUTPUT: True
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Boolean
 

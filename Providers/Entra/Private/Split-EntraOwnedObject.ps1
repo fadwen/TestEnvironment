@@ -27,6 +27,9 @@ function Split-EntraOwnedObject {
     .PARAMETER Connection
         The connection to read through. Defaults to the active one.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject with Owned and Unowned, each an array of the input objects.
 

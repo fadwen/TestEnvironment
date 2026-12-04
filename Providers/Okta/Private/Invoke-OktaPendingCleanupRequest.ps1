@@ -36,6 +36,9 @@
     .PARAMETER MaxWaitSeconds
         Total time to keep retrying before giving up
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         The deserialised response body
 

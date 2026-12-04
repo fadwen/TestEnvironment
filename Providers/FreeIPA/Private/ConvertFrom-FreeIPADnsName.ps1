@@ -14,6 +14,9 @@ function ConvertFrom-FreeIPADnsName {
     .PARAMETER Value
         The value as returned: an array, the object, or text.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.String.
 

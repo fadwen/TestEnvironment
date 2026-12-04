@@ -31,6 +31,9 @@
     .PARAMETER PassThru
         Returns the report object as well.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         EntraEnvironmentReport, the shape every provider returns, when -PassThru is supplied.
 

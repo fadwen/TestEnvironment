@@ -32,6 +32,9 @@
     .PARAMETER Connection
         Connection to use instead of the module's active one
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Int32, the number of objects successfully placed.
 

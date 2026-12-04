@@ -44,6 +44,9 @@ function Invoke-AuthentikRequest {
     .PARAMETER MaxRetry
         Attempts before a 429 or 5xx is reported as a failure.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         System.Object. The deserialised page, or with -Paginate an array of every result.
 

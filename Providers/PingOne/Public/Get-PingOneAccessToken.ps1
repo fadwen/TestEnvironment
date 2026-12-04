@@ -29,6 +29,9 @@ function Get-PingOneAccessToken {
     .PARAMETER Connection
         The connection to use. Defaults to the session's.
 
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject describing the token, or System.String with -AsPlainText.
 

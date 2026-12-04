@@ -23,6 +23,9 @@ function Invoke-FreeIPABatch {
         How many commands travel in one request
     .PARAMETER Connection
         The connection; the active one when omitted
+    .INPUTS
+        None.
+
     .OUTPUTS
         PSCustomObject typed FreeIPABatchResult, one per command, in order
     .EXAMPLE
