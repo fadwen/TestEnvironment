@@ -73,8 +73,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 2.0.0
-        Last Updated: 2025-08-05
 
         WARNING: This function is destructive. Always test with -WhatIf first.
 

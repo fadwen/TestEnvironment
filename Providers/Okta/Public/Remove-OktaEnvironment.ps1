@@ -75,8 +75,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
-        Last Updated: 2026-08-07
 
         User deletion is irreversible. Okta has no recycle bin.
 

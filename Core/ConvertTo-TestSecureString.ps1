@@ -38,7 +38,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
     #>
 
     [CmdletBinding()]

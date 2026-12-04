@@ -32,7 +32,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
 
         Changing this value strands any vault created with the previous one. Remove the old
         vault with Remove-ADEnvironment before changing it.

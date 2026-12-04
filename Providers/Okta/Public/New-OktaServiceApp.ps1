@@ -125,8 +125,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
-        Last Updated: 2026-08-07
 
         Requires an SSWS connection held by a super admin. Assigning an admin role to a client
         is a super admin operation; a lesser token gets through the app creation and then

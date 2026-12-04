@@ -114,8 +114,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
-        Last Updated: 2026-08-07
 
         REQUIREMENTS:
         - An Okta org and an SSWS API token belonging to a super admin

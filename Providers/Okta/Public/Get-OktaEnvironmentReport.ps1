@@ -45,8 +45,6 @@
 
     .NOTES
         Author: Jeffrey Stuhr
-        Version: 1.0.0
-        Last Updated: 2026-08-07
 
         CSV export is written as UTF-8 explicitly. Windows PowerShell's Export-Csv defaults to
         ASCII and would replace every accented character in the seeded names with a question
