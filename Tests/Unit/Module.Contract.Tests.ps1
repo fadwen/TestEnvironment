@@ -705,7 +705,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
-    It 'gives every function that is not exported the help sections DOC-01 asks for, and no version line' {
+    It 'gives every function that is not exported the help sections DOC-01 asks for, and no version or date line' {
         # Read through the parser, as Get-Help reads it, so a block in a place Get-Help does not
         # look (between [CmdletBinding()] and param(), say) counts as missing. Every function is
         # checked, the helpers inside the seed generators and the build scripts among them.
@@ -720,9 +720,11 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                         $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
                     }, $true)
                 foreach ($function in $functions) {
-                    if ($function.Extent.Text -match '\.EXTERNALHELP') { continue }
                     $where = '{0} in {1}' -f $function.Name, $file.Name
                     $help = $function.GetHelpContent()
+                    # An export's help is compiled, and the tests above hold it. Only a block Get-Help
+                    # reads as external help is skipped, not a function that mentions the keyword.
+                    if ($help -and $help.MamlHelpFile) { continue }
                     if (-not $help) {
                         "$where has no help Get-Help can find"
                         continue
@@ -744,7 +746,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                         if ($documented -notcontains $name.ToUpperInvariant()) { "$where has no .PARAMETER $name" }
                     }
                     # DOC-07: a version or a date in help is stale from the next edit on.
-                    if (@($help.Notes) -join "`n" -match '(?im)^\s*(Version|Last Updated)\s*:') {
+                    if (@($help.Notes) -join "`n" -match '(?im)^\s*(Version|Date|Last Updated)\s*:') {
                         "$where has a version or date line in .NOTES"
                     }
                 }

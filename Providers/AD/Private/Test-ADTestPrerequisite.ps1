@@ -14,8 +14,9 @@
         None.
 
     .OUTPUTS
-        System.Boolean. $true when every check passed; otherwise $false, with one error written
-        for each check that failed.
+        System.Boolean. $true when every check passed. Otherwise one error is written for each
+        check that failed, then $false is returned; under ErrorAction Stop the first failed check
+        ends the call with its error and nothing is returned.
 
     .EXAMPLE
         if (-not (Test-ADTestPrerequisite)) {
