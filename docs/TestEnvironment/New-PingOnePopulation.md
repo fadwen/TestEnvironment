@@ -48,25 +48,31 @@ which is what makes a partial run resumable.
 
 ## EXAMPLES
 
-### EXAMPLE 1
+### Example 1: Create every seeded population
 
+```powershell
 New-PingOnePopulation
+```
 
 DESCRIPTION: Creates every seeded population
 OUTPUT: None
 USE CASE: Run for you as the second step of New-TestEnvironment
 
-### EXAMPLE 2
+### Example 2: Create one population and see the result
 
+```powershell
 New-PingOnePopulation -Key staff -PassThru
+```
 
 DESCRIPTION: Creates one population and reports what happened
 OUTPUT: A result object naming it and its id
 USE CASE: Rebuilding a container that was deleted by hand
 
-### EXAMPLE 3
+### Example 3: Preview the populations
 
+```powershell
 New-PingOnePopulation -WhatIf
+```
 
 DESCRIPTION: Lists the populations it would create
 OUTPUT: One What if line per population, and nothing created

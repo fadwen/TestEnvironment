@@ -61,25 +61,31 @@ place is left alone.
 
 ## EXAMPLES
 
-### EXAMPLE 1
+### Example 1: Create every seeded group
 
+```powershell
 New-PingOneGroup
+```
 
 DESCRIPTION: Creates every seeded group and nests the chain
 OUTPUT: None
 USE CASE: Run for you by New-TestEnvironment, before the users step
 
-### EXAMPLE 2
+### Example 2: Create the dynamic groups alone
 
+```powershell
 New-PingOneGroup -Key dyn-staff, dyn-nobody -PassThru
+```
 
 DESCRIPTION: Creates just the two dynamic groups
 OUTPUT: A result object naming them and their filters
 USE CASE: Testing how a report treats filtered membership
 
-### EXAMPLE 3
+### Example 3: Create the nested chain alone
 
+```powershell
 New-PingOneGroup -Key all-staff, engineering, platform
+```
 
 DESCRIPTION: Creates the three-deep chain and nests Team Platform in Engineering in All Staff
 OUTPUT: None
