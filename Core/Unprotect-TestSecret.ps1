@@ -19,7 +19,7 @@ function Unprotect-TestSecret {
         System.String. The secret.
 
     .EXAMPLE
-        PS> Unprotect-TestSecret -Method DPAPI -Value $record.tokenProtected
+        Unprotect-TestSecret -Method DPAPI -Value $record.tokenProtected
 
         DESCRIPTION: Recovers a secret from a credential record
         OUTPUT: The plaintext

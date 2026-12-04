@@ -24,7 +24,7 @@ function Select-ADTestSeedUser {
         Core, Bulk, or both. Nothing keeps every row.
 
     .EXAMPLE
-        PS> Select-ADTestSeedUser -Path (Join-Path (Get-ADTestDataPath) 'ADUsers.csv') -Tier Core
+        Select-ADTestSeedUser -Path (Join-Path (Get-ADTestDataPath) 'ADUsers.csv') -Tier Core
 
         DESCRIPTION: The eleven people every provider holds, and the manager pairs among them
         OUTPUT: An object with Users and ManagerAssignments

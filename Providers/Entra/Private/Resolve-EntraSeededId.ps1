@@ -34,7 +34,7 @@
         System.String, the object id, or $null when the object does not exist
 
     .EXAMPLE
-        PS> Resolve-EntraSeededId -Key jnino -Kind User -Cache $cache
+        Resolve-EntraSeededId -Key jnino -Kind User -Cache $cache
 
         DESCRIPTION: Finds the object id of the seeded user whose key is jnino
         OUTPUT: 5ba0f0b4-6299-4ff5-893e-92d22a597ca6

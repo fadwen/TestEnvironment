@@ -43,7 +43,7 @@
         Reports what would be written without writing it.
 
     .EXAMPLE
-        PS> .\New-PingOneTestSeedData.ps1 -Verbose
+        .\New-PingOneTestSeedData.ps1 -Verbose
 
         DESCRIPTION: Regenerates every PingOne seed CSV
         OUTPUT: Row counts per file

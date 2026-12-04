@@ -29,7 +29,7 @@ function Get-AuthentikManagedMapping {
         System.String[]. The primary keys of the mappings found, in the order asked for.
 
     .EXAMPLE
-        PS> Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-openid'
+        Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-openid'
 
         DESCRIPTION: Resolves the openid scope mapping
         OUTPUT: One UUID

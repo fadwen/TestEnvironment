@@ -22,7 +22,7 @@ function Get-OneLoginAppSecretPath {
         System.String, the full path to the record, or the pattern for every record of the account.
 
     .EXAMPLE
-        PS> Get-OneLoginAppSecretPath -Subdomain contoso -AppId 4920377
+        Get-OneLoginAppSecretPath -Subdomain contoso -AppId 4920377
 
         DESCRIPTION: Resolves one app's record path
         OUTPUT: C:\Users\you\.testenvironment\contoso.onelogin-app.4920377.json

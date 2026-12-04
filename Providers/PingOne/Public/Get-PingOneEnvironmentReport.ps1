@@ -39,7 +39,7 @@ function Get-PingOneEnvironmentReport {
         PingOneEnvironmentReport, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Get-TestEnvironmentReport
+        Get-TestEnvironmentReport
 
         DESCRIPTION: Summarises the seeded environment
         OUTPUT: Counts and state breakdowns per object type

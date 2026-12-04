@@ -24,7 +24,7 @@ function Get-AuthentikFlow {
         System.String. The flow's primary key, a UUID.
 
     .EXAMPLE
-        PS> $authorization = Get-AuthentikFlow -Designation authorization
+        $authorization = Get-AuthentikFlow -Designation authorization
 
         DESCRIPTION: Resolves the authorization flow a new provider needs
         OUTPUT: The UUID of default-provider-authorization-implicit-consent, or the first authorization flow

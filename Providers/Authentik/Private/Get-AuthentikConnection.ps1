@@ -23,7 +23,7 @@ function Get-AuthentikConnection {
         System.Collections.Hashtable. The connection, as Connect-AuthentikEnvironment built it.
 
     .EXAMPLE
-        PS> $connection = Get-AuthentikConnection
+        $connection = Get-AuthentikConnection
 
         DESCRIPTION: Reads the active connection
         OUTPUT: The connection hashtable, including the Authorization header

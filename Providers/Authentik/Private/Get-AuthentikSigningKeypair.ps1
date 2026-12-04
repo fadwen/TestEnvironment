@@ -20,7 +20,7 @@ function Get-AuthentikSigningKeypair {
         System.String. The keypair's primary key.
 
     .EXAMPLE
-        PS> $kp = Get-AuthentikSigningKeypair
+        $kp = Get-AuthentikSigningKeypair
 
         DESCRIPTION: Returns the seeded keypair, generating it on the first call
         OUTPUT: A UUID

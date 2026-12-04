@@ -17,7 +17,7 @@ function Protect-TestFile {
         System.Boolean. Whether the permissions were changed.
 
     .EXAMPLE
-        PS> Protect-TestFile -Path $recordPath -Confirm:$false
+        Protect-TestFile -Path $recordPath -Confirm:$false
 
         DESCRIPTION: Locks the record down to the current user
         OUTPUT: $true

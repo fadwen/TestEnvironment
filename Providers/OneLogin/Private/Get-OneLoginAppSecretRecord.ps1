@@ -21,7 +21,7 @@ function Get-OneLoginAppSecretRecord {
         Protection, VaultName and SecretName.
 
     .EXAMPLE
-        PS> Get-OneLoginAppSecretRecord -Subdomain contoso
+        Get-OneLoginAppSecretRecord -Subdomain contoso
 
         DESCRIPTION: Lists every saved app secret for the contoso account
         OUTPUT: One object per record, with no secret in it

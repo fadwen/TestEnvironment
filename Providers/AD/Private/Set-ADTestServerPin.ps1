@@ -31,14 +31,14 @@ function Set-ADTestServerPin {
         Remove the pin instead of setting one.
 
     .EXAMPLE
-        PS> Set-ADTestServerPin -Server 'DC01.ad.contoso.com'
+        Set-ADTestServerPin -Server 'DC01.ad.contoso.com'
 
         DESCRIPTION: Points every later AD and DNS call at one controller
         OUTPUT: None
         USE CASE: Called by Connect-ADEnvironment once it has found one that answers
 
     .EXAMPLE
-        PS> Set-ADTestServerPin -Clear
+        Set-ADTestServerPin -Clear
 
         DESCRIPTION: Removes the pin
         OUTPUT: None

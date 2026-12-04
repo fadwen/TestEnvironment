@@ -19,7 +19,7 @@ function Get-ADTestDataPath {
         System.String, the full path to the provider's Data folder.
 
     .EXAMPLE
-        PS> Get-ADTestDataPath
+        Get-ADTestDataPath
 
         DESCRIPTION: Resolves the AD provider's seed data folder
         OUTPUT: C:\...\TestEnvironment\Providers\AD\Data

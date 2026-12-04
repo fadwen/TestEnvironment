@@ -20,7 +20,7 @@ function Disconnect-ADEnvironment {
         ADEnvironmentDisconnectResult when -PassThru is supplied
 
     .EXAMPLE
-        PS> Disconnect-TestEnvironment
+        Disconnect-TestEnvironment
 
         DESCRIPTION: Forgets the connected domain
         OUTPUT: Nothing, unless -PassThru is supplied

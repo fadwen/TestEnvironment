@@ -42,14 +42,14 @@
         ADEnvironmentConnection when -PassThru is supplied
 
     .EXAMPLE
-        PS> Connect-TestEnvironment -Provider AD
+        Connect-TestEnvironment -Provider AD
 
         DESCRIPTION: Verifies prerequisites and fixes the session on the local domain
         OUTPUT: Nothing, unless -PassThru is supplied
         USE CASE: The normal path on a domain-joined workstation or a domain controller
 
     .EXAMPLE
-        PS> Connect-TestEnvironment -Provider AD -Server dc01.ad.contoso.com -PassThru
+        Connect-TestEnvironment -Provider AD -Server dc01.ad.contoso.com -PassThru
 
         DESCRIPTION: Pins the session to one domain controller
         OUTPUT: The connection, naming the domain and the controller

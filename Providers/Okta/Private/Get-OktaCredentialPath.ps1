@@ -20,7 +20,7 @@
         System.String. The record's path.
 
     .EXAMPLE
-        PS> Get-OktaCredentialPath -OrgUrl 'https://trial-123456.okta.com'
+        Get-OktaCredentialPath -OrgUrl 'https://trial-123456.okta.com'
 
         DESCRIPTION: Resolves the record path for org
         OUTPUT: The path under ~/.testenvironment

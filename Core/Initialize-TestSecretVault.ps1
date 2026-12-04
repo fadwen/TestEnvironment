@@ -34,7 +34,7 @@
         TestVaultState with VaultName, Created and Available
 
     .EXAMPLE
-        PS> Initialize-TestSecretVault -VaultName 'TestEnvironment' -Install
+        Initialize-TestSecretVault -VaultName 'TestEnvironment' -Install
 
         DESCRIPTION: Registers the vault, installing the gallery modules if needed
         OUTPUT: An object reporting whether the vault was created and is usable

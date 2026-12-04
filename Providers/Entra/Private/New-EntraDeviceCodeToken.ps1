@@ -45,7 +45,7 @@
         System.Collections.Hashtable with AccessToken, RefreshToken and ExpiresOn.
 
     .EXAMPLE
-        PS> New-EntraDeviceCodeToken -TenantId $tenant
+        New-EntraDeviceCodeToken -TenantId $tenant
 
         DESCRIPTION: Prints a code, waits for the human, returns their token
         OUTPUT: A hashtable carrying the access and refresh tokens

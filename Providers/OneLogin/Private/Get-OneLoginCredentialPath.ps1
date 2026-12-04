@@ -18,7 +18,7 @@ function Get-OneLoginCredentialPath {
         System.String, the full path to the record.
 
     .EXAMPLE
-        PS> Get-OneLoginCredentialPath -Subdomain contoso
+        Get-OneLoginCredentialPath -Subdomain contoso
 
         DESCRIPTION: Resolves the record path, creating the folder if needed
         OUTPUT: C:\Users\you\.testenvironment\contoso.onelogin.json

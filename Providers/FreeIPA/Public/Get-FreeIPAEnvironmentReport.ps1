@@ -37,14 +37,14 @@ function Get-FreeIPAEnvironmentReport {
         PSCustomObject. The report, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Get-FreeIPAEnvironmentReport
+        Get-FreeIPAEnvironmentReport
 
         DESCRIPTION: Prints the seeded estate to the console
         OUTPUT: One table per object type
         USE CASE: A quick look after seeding
 
     .EXAMPLE
-        PS> Get-FreeIPAEnvironmentReport -OutputFormat JSON -OutputPath ./freeipa-report.json
+        Get-FreeIPAEnvironmentReport -OutputFormat JSON -OutputPath ./freeipa-report.json
 
         DESCRIPTION: Writes the report as JSON
         OUTPUT: The file, and nothing on the pipeline

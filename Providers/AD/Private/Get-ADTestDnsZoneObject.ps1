@@ -33,7 +33,7 @@ function Get-ADTestDnsZoneObject {
         The directory object, or nothing when the zone is not directory-integrated.
 
     .EXAMPLE
-        PS> Get-ADTestDnsZoneObject -ZoneName 'zz-test-lab.ad.contoso.com'
+        Get-ADTestDnsZoneObject -ZoneName 'zz-test-lab.ad.contoso.com'
 
         DESCRIPTION: Finds the object so it can be tagged or checked
         OUTPUT: An ADObject with its adminDescription

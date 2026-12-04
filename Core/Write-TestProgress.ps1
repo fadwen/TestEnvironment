@@ -33,7 +33,7 @@
         None
 
     .EXAMPLE
-        PS> Write-TestProgress -Activity 'Seeding users' -Status 'Ada Whitfield' -PercentComplete 30 -ShowProgress
+        Write-TestProgress -Activity 'Seeding users' -Status 'Ada Whitfield' -PercentComplete 30 -ShowProgress
 
         DESCRIPTION: Updates the progress bar and writes the same line to the verbose stream
         OUTPUT: None

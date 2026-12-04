@@ -20,7 +20,7 @@ function Get-EntraCapability {
     .OUTPUTS
         PSCustomObject with Known, EntraP1, EntraP2 and Plans, the provisioned plan names
     .EXAMPLE
-        PS> Get-EntraCapability -Connection $candidate
+        Get-EntraCapability -Connection $candidate
 
         Known True, EntraP1 False, EntraP2 False for a tenant on free Entra ID.
     #>

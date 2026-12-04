@@ -77,14 +77,14 @@
         for a 204.
 
     .EXAMPLE
-        PS> Invoke-EntraRequest -Method GET -Path '/users' -Query @{ '$select' = 'displayName' } -Paginate
+        Invoke-EntraRequest -Method GET -Path '/users' -Query @{ '$select' = 'displayName' } -Paginate
 
         DESCRIPTION: Reads every user, following pagination
         OUTPUT: An array of user objects
         USE CASE: The read half of almost everything this module does
 
     .EXAMPLE
-        PS> Invoke-EntraRequest -Method DELETE -Path "/groups/$id" -RetryOnNotFound
+        Invoke-EntraRequest -Method DELETE -Path "/groups/$id" -RetryOnNotFound
 
         DESCRIPTION: Deletes a group that may have been created moments ago
         OUTPUT: $null

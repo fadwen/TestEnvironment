@@ -27,7 +27,7 @@
         System.Boolean, true when the stored certificate has a usable private key.
 
     .EXAMPLE
-        PS> Save-TestCertificate -Certificate $certificate
+        Save-TestCertificate -Certificate $certificate
 
         DESCRIPTION: Installs the certificate into Cert:\CurrentUser\My
         OUTPUT: True

@@ -49,7 +49,7 @@ function Export-OneLoginAppSecret {
         PSCustomObject with Path, Protection, VaultName and SecretName.
 
     .EXAMPLE
-        PS> Export-OneLoginAppSecret -Subdomain contoso -AppId 42 -AppKey expenses -AppName 'ZZ-TEST-Expenses Web' -ClientId $id -ClientSecret $secret -Confirm:$false
+        Export-OneLoginAppSecret -Subdomain contoso -AppId 42 -AppKey expenses -AppName 'ZZ-TEST-Expenses Web' -ClientId $id -ClientSecret $secret -Confirm:$false
 
         DESCRIPTION: Saves the app's secret DPAPI-protected
         OUTPUT: Path and Protection 'DPAPI'

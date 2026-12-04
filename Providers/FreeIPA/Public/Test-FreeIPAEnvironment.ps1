@@ -27,11 +27,11 @@ function Test-FreeIPAEnvironment {
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
-        PS> Test-FreeIPAEnvironment
+        Test-FreeIPAEnvironment
 
         Prints one line per check and returns the result.
     .EXAMPLE
-        PS> (Test-FreeIPAEnvironment -Quiet).Checks | Where-Object { $_.Passed -eq $false }
+        (Test-FreeIPAEnvironment -Quiet).Checks | Where-Object { $_.Passed -eq $false }
 
         Lists only the checks that failed, with their missing and unexpected names.
     #>

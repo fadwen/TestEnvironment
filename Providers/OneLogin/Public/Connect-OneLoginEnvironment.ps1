@@ -65,15 +65,15 @@ function Connect-OneLoginEnvironment {
         PSCustomObject describing the connection, when -PassThru is used.
 
     .EXAMPLE
-        PS> $secret = Read-Host 'Client secret' -AsSecureString
-        PS> Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -ClientId 7f12... -ClientSecret $secret -SaveSecret
+        $secret = Read-Host 'Client secret' -AsSecureString
+        Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -ClientId 7f12... -ClientSecret $secret -SaveSecret
 
         DESCRIPTION: First run, saving the credential for later ones
         OUTPUT: Nothing, unless -PassThru is given
         USE CASE: Connecting to a new account
 
     .EXAMPLE
-        PS> Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -UseStoredCredential
+        Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -UseStoredCredential
 
         DESCRIPTION: Every run after that
         OUTPUT: Nothing

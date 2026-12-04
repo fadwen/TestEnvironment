@@ -36,7 +36,7 @@ function Import-TestCredentialRecord {
         CreatedUtc and Path.
 
     .EXAMPLE
-        PS> $read = Import-TestCredentialRecord -Path $path -Required baseUrl, username -SecretField tokenProtected -SecretLabel token -MissingRecordMessage 'Run New-TestServiceApp first.'
+        $read = Import-TestCredentialRecord -Path $path -Required baseUrl, username -SecretField tokenProtected -SecretLabel token -MissingRecordMessage 'Run New-TestServiceApp first.'
 
         DESCRIPTION: Reads a record and recovers its token
         OUTPUT: The record's fields and the plaintext token

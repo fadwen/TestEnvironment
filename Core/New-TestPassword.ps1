@@ -46,7 +46,7 @@
         System.String
 
     .EXAMPLE
-        PS> $password = New-TestPassword
+        $password = New-TestPassword
 
         DESCRIPTION: Generates a 32-character password meeting directory complexity requirements
         OUTPUT: A random string

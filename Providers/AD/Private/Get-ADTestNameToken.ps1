@@ -40,7 +40,7 @@ function Get-ADTestNameToken {
         the name yields nothing long enough to matter.
 
     .EXAMPLE
-        PS> Get-ADTestNameToken -DisplayName 'ZZ-TEST-Web Application Service' -SamAccountName 'svc-webapp'
+        Get-ADTestNameToken -DisplayName 'ZZ-TEST-Web Application Service' -SamAccountName 'svc-webapp'
 
         DESCRIPTION: Returns the tokens Windows would check for this account
         OUTPUT: TEST, Web, Application, Service, svc-webapp

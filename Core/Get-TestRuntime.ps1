@@ -50,7 +50,7 @@ function Get-TestRuntime {
         Detect again rather than returning the cached result. For tests.
 
     .EXAMPLE
-        PS> (Get-TestRuntime).Http.ErrorBody
+        (Get-TestRuntime).Http.ErrorBody
 
         DESCRIPTION: Which way a failed response's body is read on this host
         OUTPUT: SkipHttpErrorCheck on PowerShell 7, ResponseStream on Windows PowerShell

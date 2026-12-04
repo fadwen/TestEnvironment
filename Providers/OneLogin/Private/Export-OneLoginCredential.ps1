@@ -38,7 +38,7 @@ function Export-OneLoginCredential {
         PSCustomObject with Path, Protection, VaultName and SecretName.
 
     .EXAMPLE
-        PS> Export-OneLoginCredential -Path $path -Subdomain contoso -ClientId $id -ClientSecret $secret -Confirm:$false
+        Export-OneLoginCredential -Path $path -Subdomain contoso -ClientId $id -ClientSecret $secret -Confirm:$false
 
         DESCRIPTION: Writes the record with the secret DPAPI-protected
         OUTPUT: Path and Protection 'DPAPI'

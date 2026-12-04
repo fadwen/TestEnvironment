@@ -59,15 +59,15 @@
         flattens anything nested further.
 
     .EXAMPLE
-        PS> $response = Invoke-TestWebRequest -Uri 'https://api.example.com/users' -Method POST -Headers $auth -Body @{ name = 'José' }
-        PS> $page = $response.Content | ConvertFrom-Json
+        $response = Invoke-TestWebRequest -Uri 'https://api.example.com/users' -Method POST -Headers $auth -Body @{ name = 'José' }
+        $page = $response.Content | ConvertFrom-Json
 
         DESCRIPTION: Sends one JSON body and reads the answer
         OUTPUT: StatusCode, Headers and the decoded Content
         USE CASE: Called by every provider's Invoke-<Provider>Request
 
     .EXAMPLE
-        PS> try { Invoke-TestWebRequest -Uri $uri -Method GET -Headers $auth } catch { $_.Exception.Response.StatusCode; $_.ErrorDetails.Message }
+        try { Invoke-TestWebRequest -Uri $uri -Method GET -Headers $auth } catch { $_.Exception.Response.StatusCode; $_.ErrorDetails.Message }
 
         DESCRIPTION: Reads a failure the same way on either edition
         OUTPUT: The status and the body the server sent

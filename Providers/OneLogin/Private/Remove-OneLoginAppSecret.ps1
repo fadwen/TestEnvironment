@@ -19,7 +19,7 @@ function Remove-OneLoginAppSecret {
         System.Boolean, $true when the record was removed.
 
     .EXAMPLE
-        PS> Get-OneLoginAppSecretRecord -Subdomain contoso | Remove-OneLoginAppSecret -Confirm:$false
+        Get-OneLoginAppSecretRecord -Subdomain contoso | Remove-OneLoginAppSecret -Confirm:$false
 
         DESCRIPTION: Removes every saved app secret for the account
         OUTPUT: $true per record removed

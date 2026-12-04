@@ -44,14 +44,14 @@ function New-FreeIPAEnvironment {
         Operations and Summary.
 
     .EXAMPLE
-        PS> New-FreeIPAEnvironment
+        New-FreeIPAEnvironment
 
         DESCRIPTION: Seeds everything
         OUTPUT: A summary line per step and a closing verdict
         USE CASE: Called by New-TestEnvironment when FreeIPA is the active provider
 
     .EXAMPLE
-        PS> New-FreeIPAEnvironment -Skip Hosts, Hostgroups -PassThru
+        New-FreeIPAEnvironment -Skip Hosts, Hostgroups -PassThru
 
         DESCRIPTION: Seeds everything except the host groups and hosts
         OUTPUT: The result object with eighteen attempted steps

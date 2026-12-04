@@ -23,14 +23,14 @@
         EntraDisconnectResult when -PassThru is supplied
 
     .EXAMPLE
-        PS> Disconnect-EntraEnvironment
+        Disconnect-EntraEnvironment
 
         DESCRIPTION: Clears the credential without unloading the module
         OUTPUT: None
         USE CASE: Ending a session, or switching to a different tenant
 
     .EXAMPLE
-        PS> Disconnect-EntraEnvironment -WhatIf
+        Disconnect-EntraEnvironment -WhatIf
 
         DESCRIPTION: Reports what would be cleared and clears nothing
         OUTPUT: What if: Performing the operation "Clear stored connection" on target "Contoso"

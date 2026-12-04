@@ -44,7 +44,7 @@
         System.String. The signed JWT, as three base64url segments separated by dots.
 
     .EXAMPLE
-        PS> New-EntraClientAssertion -Certificate $cert -ClientId $appId -TenantId $tenant
+        New-EntraClientAssertion -Certificate $cert -ClientId $appId -TenantId $tenant
 
         DESCRIPTION: Signs an assertion for the client credentials grant
         OUTPUT: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsIng1dCI6Ii4uLiJ9.eyJhdWQiOiJodHRwczov...

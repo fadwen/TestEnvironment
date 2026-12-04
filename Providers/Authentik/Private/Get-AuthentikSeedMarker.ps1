@@ -25,7 +25,7 @@ function Get-AuthentikSeedMarker {
         Description.
 
     .EXAMPLE
-        PS> $marker = Get-AuthentikSeedMarker
+        $marker = Get-AuthentikSeedMarker
 
         DESCRIPTION: Reads the forms for the active connection
         OUTPUT: Prefix 'ZZ-TEST-', SlugPrefix 'zz-test', Tag 'ZZ-TEST-seed', Marker '[ZZ-TEST-seed]'

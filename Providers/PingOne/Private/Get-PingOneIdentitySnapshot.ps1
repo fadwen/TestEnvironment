@@ -11,7 +11,7 @@ function Get-PingOneIdentitySnapshot {
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE
-        PS> (Get-PingOneIdentitySnapshot).Identities.Count
+        (Get-PingOneIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

@@ -20,7 +20,7 @@ function Get-FreeIPACredentialPath {
         System.String. The record's path.
 
     .EXAMPLE
-        PS> Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com'
+        Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com'
 
         DESCRIPTION: Resolves the record path for realm
         OUTPUT: The path under ~/.testenvironment

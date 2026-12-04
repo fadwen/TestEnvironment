@@ -28,7 +28,7 @@ function Get-EntraDelegatedScope {
         System.String[]. The scopes, sorted, with openid and offline_access last.
 
     .EXAMPLE
-        PS> Get-EntraDelegatedScope
+        Get-EntraDelegatedScope
 
         DESCRIPTION: Lists the delegated scopes an interactive session asks for
         OUTPUT: AdministrativeUnit.ReadWrite.All, Application.ReadWrite.All, ... openid, offline_access

@@ -24,7 +24,7 @@ function Protect-TestSecret {
         PSCustomObject with Method (DPAPI or None) and Value.
 
     .EXAMPLE
-        PS> $protected = Protect-TestSecret -PlainText $token
+        $protected = Protect-TestSecret -PlainText $token
 
         DESCRIPTION: Protects a secret for a credential record
         OUTPUT: Method 'DPAPI' and an opaque value on Windows

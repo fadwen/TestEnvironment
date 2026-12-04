@@ -39,7 +39,7 @@
         Reports what would be written without writing it
 
     .EXAMPLE
-        PS> .\New-EntraTestSeedData.ps1
+        .\New-EntraTestSeedData.ps1
 
         DESCRIPTION: Regenerates every seed CSV at AD parity
         OUTPUT: Row counts per file

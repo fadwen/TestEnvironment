@@ -20,7 +20,7 @@
         System.String. The base64url representation, unpadded.
 
     .EXAMPLE
-        PS> ConvertTo-TestBase64Url -Bytes ([System.Text.Encoding]::UTF8.GetBytes('{"alg":"RS256"}'))
+        ConvertTo-TestBase64Url -Bytes ([System.Text.Encoding]::UTF8.GetBytes('{"alg":"RS256"}'))
 
         DESCRIPTION: Encodes a JWT header segment
         OUTPUT: eyJhbGciOiJSUzI1NiJ9

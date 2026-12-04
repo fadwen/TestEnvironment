@@ -28,11 +28,11 @@ function Test-OneLoginEnvironment {
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
-        PS> Test-OneLoginEnvironment
+        Test-OneLoginEnvironment
 
         Prints one line per check and returns the result.
     .EXAMPLE
-        PS> Test-OneLoginEnvironment -SkipMembership -Quiet | Select-Object -ExpandProperty Checks
+        Test-OneLoginEnvironment -SkipMembership -Quiet | Select-Object -ExpandProperty Checks
 
         The object checks alone, as objects.
     #>

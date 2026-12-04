@@ -13,7 +13,7 @@
         System.Collections.Hashtable
 
     .EXAMPLE
-        PS> $connection = Get-EntraConnection
+        $connection = Get-EntraConnection
 
         DESCRIPTION: Retrieves the connection established by Connect-EntraEnvironment
         OUTPUT: The connection hashtable

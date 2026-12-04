@@ -18,7 +18,7 @@ function Get-FreeIPAMemberFailure {
         System.String[]. One line per failure, or an empty array.
 
     .EXAMPLE
-        PS> Get-FreeIPAMemberFailure -Outcome $outcome
+        Get-FreeIPAMemberFailure -Outcome $outcome
 
         DESCRIPTION: Lists what a group_add_member call could not do
         OUTPUT: 'user jnino: This entry is already a member'

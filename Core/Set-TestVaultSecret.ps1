@@ -25,7 +25,7 @@
         System.Boolean, true when the secret was written.
 
     .EXAMPLE
-        PS> Set-TestVaultSecret -VaultName TestEnvironment -SecretName $name -PlainText $pfx
+        Set-TestVaultSecret -VaultName TestEnvironment -SecretName $name -PlainText $pfx
 
         DESCRIPTION: Stores the private key
         OUTPUT: True

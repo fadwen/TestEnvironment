@@ -15,7 +15,7 @@ function Disconnect-PingOneEnvironment {
         call to revoke a client credentials token.
 
     .EXAMPLE
-        PS> Disconnect-TestEnvironment
+        Disconnect-TestEnvironment
 
         DESCRIPTION: Ends the session's connection
         OUTPUT: None

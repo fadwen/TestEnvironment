@@ -71,21 +71,21 @@
         EntraEnvironmentResult when -PassThru is supplied
 
     .EXAMPLE
-        PS> New-EntraEnvironment -WhatIf
+        New-EntraEnvironment -WhatIf
 
         DESCRIPTION: Lists every object that would be created, and creates nothing
         OUTPUT: One What if line per object
         USE CASE: Always worth running first against a tenant that is in real use
 
     .EXAMPLE
-        PS> New-EntraEnvironment -ShowProgress -PassThru
+        New-EntraEnvironment -ShowProgress -PassThru
 
         DESCRIPTION: Seeds the full environment with a progress bar
         OUTPUT: The summary, including per-step counts and any failures
         USE CASE: The normal path
 
     .EXAMPLE
-        PS> New-EntraEnvironment -Skip ConditionalAccessPolicies, NamedLocations
+        New-EntraEnvironment -Skip ConditionalAccessPolicies, NamedLocations
 
         DESCRIPTION: Seeds the directory and access layers but no policy objects
         OUTPUT: None

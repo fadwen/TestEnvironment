@@ -22,7 +22,7 @@ function Get-AuthentikErrorDetail {
         System.String. One line describing the failure.
 
     .EXAMPLE
-        PS> Get-AuthentikErrorDetail -ErrorRecord $_
+        Get-AuthentikErrorDetail -ErrorRecord $_
 
         DESCRIPTION: Turns a caught request error into its message
         OUTPUT: 'slug: application with this slug already exists.'

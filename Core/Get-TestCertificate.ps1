@@ -39,7 +39,7 @@
         System.Security.Cryptography.X509Certificates.X509Certificate2
 
     .EXAMPLE
-        PS> Get-TestCertificate -Thumbprint '9FC871A73BCE94325FD5E05DA33CBFF651E0A467'
+        Get-TestCertificate -Thumbprint '9FC871A73BCE94325FD5E05DA33CBFF651E0A467'
 
         DESCRIPTION: Finds the certificate in the current user's personal store
         OUTPUT: The X509Certificate2, with its private key

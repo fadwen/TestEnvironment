@@ -21,7 +21,7 @@ function New-TestEnvironmentVerification {
         PSCustomObject typed TestEnvironmentVerification, with Provider, Target, VerifiedOn,
         Checks, Failed and Passed.
     .EXAMPLE
-        PS> New-TestEnvironmentVerification -Provider Okta -Target 'https://dev-1.okta.com' -Check $checks
+        New-TestEnvironmentVerification -Provider Okta -Target 'https://dev-1.okta.com' -Check $checks
 
         Prints one line per check and a verdict, and returns the result.
     #>

@@ -38,7 +38,7 @@ function Get-PingOneSeededObject {
         The PingOne objects this module owns, of the requested type.
 
     .EXAMPLE
-        PS> Get-PingOneSeededObject -Type Users
+        Get-PingOneSeededObject -Type Users
 
         DESCRIPTION: Lists the seeded people, by population and then by tag
         OUTPUT: User objects

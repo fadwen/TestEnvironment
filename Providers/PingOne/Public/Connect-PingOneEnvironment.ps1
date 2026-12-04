@@ -79,8 +79,8 @@ function Connect-PingOneEnvironment {
         PSCustomObject describing the connection, when -PassThru is used.
 
     .EXAMPLE
-        PS> $secret = Read-Host 'Worker secret' -AsSecureString
-        PS> Connect-PingOneEnvironment -EnvironmentId 0e2469df-9492-43bf-b8d6-8b9023795e55 `
+        $secret = Read-Host 'Worker secret' -AsSecureString
+        Connect-PingOneEnvironment -EnvironmentId 0e2469df-9492-43bf-b8d6-8b9023795e55 `
                 -ClientId bb016fd3-0157-40ac-8ca3-74eda168d0d9 -ClientSecret $secret `
                 -AuthEnvironmentId ed8e5fd7-15dc-4ac4-8665-6adb1b88ed51 -SaveSecret
 
@@ -89,7 +89,7 @@ function Connect-PingOneEnvironment {
         USE CASE: Connecting to a trial, where the worker is usually not in the sandbox
 
     .EXAMPLE
-        PS> Connect-PingOneEnvironment -EnvironmentId 0e2469df-... -ClientId bb016fd3-... `
+        Connect-PingOneEnvironment -EnvironmentId 0e2469df-... -ClientId bb016fd3-... `
                 -UseStoredSecret -AuthEnvironmentId ed8e5fd7-...
 
         DESCRIPTION: Every run after that

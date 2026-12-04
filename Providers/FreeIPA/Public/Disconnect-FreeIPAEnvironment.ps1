@@ -18,7 +18,7 @@ function Disconnect-FreeIPAEnvironment {
         PSCustomObject with BaseUrl and Identity, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Disconnect-FreeIPAEnvironment
+        Disconnect-FreeIPAEnvironment
 
         DESCRIPTION: Clears the connection
         OUTPUT: None

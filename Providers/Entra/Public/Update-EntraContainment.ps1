@@ -35,14 +35,14 @@
         EntraContainmentResult[] when -PassThru is supplied
 
     .EXAMPLE
-        PS> Update-EntraContainment
+        Update-EntraContainment
 
         DESCRIPTION: Places anything that was created but not contained
         OUTPUT: None
         USE CASE: The last step of New-EntraEnvironment, and after any partial seed
 
     .EXAMPLE
-        PS> Update-EntraContainment -PassThru | Format-Table
+        Update-EntraContainment -PassThru | Format-Table
 
         DESCRIPTION: Reports how many of each type were already contained and how many were added
         OUTPUT: One row per object type

@@ -19,7 +19,7 @@ function ConvertFrom-AuthentikSetting {
         System.Collections.Specialized.OrderedDictionary
 
     .EXAMPLE
-        PS> ConvertFrom-AuthentikSetting -Text 'length_min=12;check_zxcvbn=TRUE;countries=US|GB'
+        ConvertFrom-AuthentikSetting -Text 'length_min=12;check_zxcvbn=TRUE;countries=US|GB'
 
         DESCRIPTION: Parses three settings
         OUTPUT: An ordered hashtable with an int, a bool and a two-element string array

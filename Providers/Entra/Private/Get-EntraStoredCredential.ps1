@@ -27,7 +27,7 @@
         System.Collections.Hashtable with ClientId and Certificate.
 
     .EXAMPLE
-        PS> Get-EntraStoredCredential -TenantId $tenant
+        Get-EntraStoredCredential -TenantId $tenant
 
         DESCRIPTION: Reads the record and returns the credential it names
         OUTPUT: A hashtable carrying the client id and an X509Certificate2

@@ -44,7 +44,7 @@ function Resolve-OneLoginDirectoryIdentity {
         System.Collections.Specialized.OrderedDictionary of OneLogin user field names and values.
 
     .EXAMPLE
-        PS> Resolve-OneLoginDirectoryIdentity -Row $row -RoleNameByKey $roles -GroupNameByKey $groups
+        Resolve-OneLoginDirectoryIdentity -Row $row -RoleNameByKey $roles -GroupNameByKey $groups
 
         DESCRIPTION: Builds the identifiers for one person
         OUTPUT: samaccountname zz-test-jnino, userprincipalname zz-test-jnino@onelogin-lab.example.com, ...

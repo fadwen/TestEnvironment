@@ -17,7 +17,7 @@ function ConvertTo-FreeIPADateTime {
         System.String.
 
     .EXAMPLE
-        PS> ConvertTo-FreeIPADateTime -Value ([DateTimeOffset]::UtcNow.AddDays(-14))
+        ConvertTo-FreeIPADateTime -Value ([DateTimeOffset]::UtcNow.AddDays(-14))
 
         DESCRIPTION: Formats a date two weeks ago
         OUTPUT: 20260827120000Z

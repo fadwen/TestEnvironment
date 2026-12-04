@@ -24,7 +24,7 @@
         TestSecretStoreState with Configured, Authentication and Locked.
 
     .EXAMPLE
-        PS> Get-TestSecretStoreState
+        Get-TestSecretStoreState
 
         DESCRIPTION: Reports the shared store's current state
         OUTPUT: Configured=True Authentication=Password Locked=True

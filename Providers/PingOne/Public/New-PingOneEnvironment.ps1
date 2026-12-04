@@ -52,14 +52,14 @@ function New-PingOneEnvironment {
         PSCustomObject describing every step, when -PassThru is used.
 
     .EXAMPLE
-        PS> New-TestEnvironment -WhatIf
+        New-TestEnvironment -WhatIf
 
         DESCRIPTION: Shows every object the seed would create, creating none
         OUTPUT: A What if: line per object
         USE CASE: Checking what a seed will do before running it against an environment you care about
 
     .EXAMPLE
-        PS> New-TestEnvironment -Tier Core -PassThru
+        New-TestEnvironment -Tier Core -PassThru
 
         DESCRIPTION: Seeds every object type with only the designed people
         OUTPUT: The results object

@@ -50,7 +50,7 @@ function Get-FreeIPASeededObject {
         System.Object[]. The entries as FreeIPA returned them, or an empty array.
 
     .EXAMPLE
-        PS> Get-FreeIPASeededObject -Type Users
+        Get-FreeIPASeededObject -Type Users
 
         DESCRIPTION: Lists the seeded users
         OUTPUT: Every active or disabled user carrying the tag, minus the automation account

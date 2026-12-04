@@ -44,14 +44,14 @@ function New-FreeIPAServiceApp {
         VaultName, HandoverVerified and Warnings.
 
     .EXAMPLE
-        PS> New-FreeIPAServiceApp
+        New-FreeIPAServiceApp
 
         DESCRIPTION: Creates the service account and writes the record
         OUTPUT: A banner naming the command to connect with from now on
         USE CASE: Once per realm, after connecting with an administrator's credential
 
     .EXAMPLE
-        PS> New-FreeIPAServiceApp -UseSecretStore -Force
+        New-FreeIPAServiceApp -UseSecretStore -Force
 
         DESCRIPTION: Replaces the account and keeps the new password in the vault
         OUTPUT: The banner, and the result under -PassThru

@@ -53,16 +53,16 @@
         EntraServiceApp when -PassThru is supplied
 
     .EXAMPLE
-        PS> Connect-EntraEnvironment -TenantId $tenantId -Interactive
-        PS> New-EntraServiceApp -PassThru
+        Connect-EntraEnvironment -TenantId $tenantId -Interactive
+        New-EntraServiceApp -PassThru
 
         DESCRIPTION: Signs a human in once, then creates and authorises the application
         OUTPUT: The application id, the certificate thumbprint, and the granted permissions
         USE CASE: First run against a new tenant
 
     .EXAMPLE
-        PS> Connect-EntraEnvironment -TenantId $tenantId -Interactive
-        PS> New-EntraServiceApp -Scope User.ReadWrite.All, Group.ReadWrite.All
+        Connect-EntraEnvironment -TenantId $tenantId -Interactive
+        New-EntraServiceApp -Scope User.ReadWrite.All, Group.ReadWrite.All
 
         DESCRIPTION: Grants only what a directory-only seed needs
         OUTPUT: None

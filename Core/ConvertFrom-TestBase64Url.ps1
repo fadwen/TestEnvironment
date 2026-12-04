@@ -18,7 +18,7 @@
         System.Byte[]
 
     .EXAMPLE
-        PS> ConvertFrom-TestBase64Url -Text 'eyJhbGciOiJSUzI1NiJ9'
+        ConvertFrom-TestBase64Url -Text 'eyJhbGciOiJSUzI1NiJ9'
 
         DESCRIPTION: Decodes a JWT header segment
         OUTPUT: The UTF-8 bytes of {"alg":"RS256"}

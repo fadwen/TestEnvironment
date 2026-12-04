@@ -35,14 +35,14 @@
         EntraEnvironmentReport, the shape every provider returns, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Get-EntraEnvironmentReport
+        Get-EntraEnvironmentReport
 
         DESCRIPTION: Prints a summary of everything currently seeded
         OUTPUT: A per-type breakdown with membership and licence detail
         USE CASE: Confirming a seed worked, or seeing what is left after a partial teardown
 
     .EXAMPLE
-        PS> Get-EntraEnvironmentReport -OutputFormat JSON -OutputPath .\lab.json
+        Get-EntraEnvironmentReport -OutputFormat JSON -OutputPath .\lab.json
 
         DESCRIPTION: Writes the full report as JSON
         OUTPUT: The file, and nothing on the pipeline

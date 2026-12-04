@@ -31,7 +31,7 @@ function Add-FreeIPAMember {
         PSCustomObject with Completed and Errors.
 
     .EXAMPLE
-        PS> Add-FreeIPAMember -Method 'hbacrule_add_user' -Name 'zz-test-staff-bastion' -Members @{ group = @('zz-test-all-staff') }
+        Add-FreeIPAMember -Method 'hbacrule_add_user' -Name 'zz-test-staff-bastion' -Members @{ group = @('zz-test-all-staff') }
 
         DESCRIPTION: Adds a group to an HBAC rule's who-clause
         OUTPUT: Completed 1, no errors

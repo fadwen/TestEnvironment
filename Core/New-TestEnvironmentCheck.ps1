@@ -49,11 +49,11 @@ function New-TestEnvironmentCheck {
         PSCustomObject typed TestEnvironmentCheck, with Name, Kind, Expected, Found, Missing,
         Unexpected and Passed. Passed is $null for an observational count.
     .EXAMPLE
-        PS> New-TestEnvironmentCheck -Name 'Users' -Expected $upns -Found $directory.userPrincipalName -IgnoreCase
+        New-TestEnvironmentCheck -Name 'Users' -Expected $upns -Found $directory.userPrincipalName -IgnoreCase
 
         Compares the seeded UPNs with the directory's and names the ones missing on either side.
     .EXAMPLE
-        PS> New-TestEnvironmentCheck -Name 'Conditional Access policies' -FoundCount $policies.Count
+        New-TestEnvironmentCheck -Name 'Conditional Access policies' -FoundCount $policies.Count
 
         Records how many policies are there without judging it.
     #>

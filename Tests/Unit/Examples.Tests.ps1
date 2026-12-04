@@ -9,6 +9,7 @@
     of them can be run as written here, because each reaches a tenant, a domain or an org, so
     each is checked statically instead:
 
+    - no line types a PS> prompt, which Get-Help adds itself (DOC-08);
     - it parses, so a placeholder such as <tenant-guid> fails;
     - every command it names resolves, inside the module so that private functions count, and a
       script path resolves beside the file the example came from or at the module root, so a
@@ -63,9 +64,18 @@ BeforeAll {
     # Checks every example in one pass inside the module, where a private function resolves, and
     # returns each example's problems by key. A call to a command that does not resolve would
     # bind any parameter name without complaint, which is why resolving comes first.
-    $checkArgs = @{ Example = $examples; ModuleRoot = $script:ModuleRoot; External = @($external.Keys) }
+    # The prompt check is decided here, because the helper that makes it is defined in this file's
+    # scope and not inside the module.
+    $prompted = @($examples | Where-Object { Test-DocumentedExamplePrompt -Text $_.Text } |
+            ForEach-Object { '{0}|{1}|{2}' -f $_.Source, $_.Line, $_.Name })
+    $checkArgs = @{
+        Example = $examples
+        ModuleRoot = $script:ModuleRoot
+        External = @($external.Keys)
+        Prompted = $prompted
+    }
     $script:Result = InModuleScope TestEnvironment -Parameters $checkArgs {
-        param($Example, $ModuleRoot, $External)
+        param($Example, $ModuleRoot, $External, $Prompted)
 
         $providers = @((Get-Command -Name Connect-TestEnvironment).Parameters['Provider'].Attributes |
                 Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } |
@@ -81,6 +91,10 @@ BeforeAll {
             foreach ($item in $Example) {
                 $key = '{0}|{1}|{2}' -f $item.Source, $item.Line, $item.Name
                 $problems = [System.Collections.Generic.List[string]]::new()
+                if ($Prompted -contains $key) {
+                    $result[$key] = @('Starts a line with a PS> prompt, which Get-Help adds itself (DOC-08)')
+                    continue
+                }
                 $errors = $null
                 $ast = [System.Management.Automation.Language.Parser]::ParseInput($item.Text, [ref]$null, [ref]$errors)
                 foreach ($parseError in @($errors)) { $problems.Add(('Does not parse: {0}' -f $parseError.Message)) }
@@ -192,5 +206,30 @@ Describe 'Documented examples' -Tag 'Unit', 'Contract' {
     It '<Source> line <Line> (<Name>) parses, names commands that exist, and binds' -ForEach $script:Example {
         $script:Result.ContainsKey($Key) | Should-BeTrue
         @($script:Result[$Key]) | Should-BeCollection -Count 0
+    }
+
+    It 'returns an about topic line with its prompt, and the prompt check refuses it' {
+        $root = Join-Path $TestDrive 'PromptedAbout'
+        foreach ($folder in 'docs', 'Core', 'Providers', 'Public', 'Build', 'Verify', 'Tests', 'en-US') {
+            $null = New-Item -Path (Join-Path $root $folder) -ItemType Directory -Force
+        }
+        Set-Content -LiteralPath (Join-Path $root 'TestEnvironment.psd1') -Encoding ascii -Value @(
+            "@{ FunctionsToExport = @('Connect-TestEnvironment') }"
+        )
+        Set-Content -LiteralPath (Join-Path $root 'en-US/about_Prompted.help.txt') -Encoding ascii -Value @(
+            'TOPIC'
+            '    about_Prompted'
+            ''
+            '        PS> Connect-TestEnvironment -Provider Okta'
+        )
+
+        $found = @(Get-DocumentedExample -ModuleRoot $root)
+
+        $found | Should-BeCollection -Count 1
+        $found[0].Source | Should-Be 'en-US/about_Prompted.help.txt'
+        $found[0].Line | Should-Be 4
+        $found[0].Text | Should-Be 'PS> Connect-TestEnvironment -Provider Okta'
+        Test-DocumentedExamplePrompt -Text $found[0].Text | Should-BeTrue
+        Test-DocumentedExamplePrompt -Text 'Connect-TestEnvironment -Provider Okta' | Should-BeFalse
     }
 }

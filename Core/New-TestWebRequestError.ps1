@@ -45,7 +45,7 @@ function New-TestWebRequestError {
         The exception the cmdlet threw, when it threw one, kept as the inner exception.
 
     .EXAMPLE
-        PS> $PSCmdlet.ThrowTerminatingError((New-TestWebRequestError -Method GET -Uri $uri -StatusCode 429 -Headers $headers -Body $body))
+        $PSCmdlet.ThrowTerminatingError((New-TestWebRequestError -Method GET -Uri $uri -StatusCode 429 -Headers $headers -Body $body))
 
         DESCRIPTION: What Invoke-TestWebRequest does with a failed response
         OUTPUT: Nothing; the caller's catch receives the record

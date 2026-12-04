@@ -10,7 +10,7 @@ function Get-AuthentikIdentitySnapshot {
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE
-        PS> (Get-AuthentikIdentitySnapshot).Identities.Count
+        (Get-AuthentikIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
