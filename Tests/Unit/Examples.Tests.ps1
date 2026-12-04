@@ -195,6 +195,25 @@ Describe 'Documented examples' -Tag 'Unit', 'Contract' {
         $script:Result.Count | Should-Be $script:ExampleCount
     }
 
+    It 'puts the command of every help page example in a fenced block under a titled heading' {
+        # The suite reads only fenced blocks from the Markdown, so an example written as bare
+        # text is never checked, and PlatyPS compiles it as a paragraph (PLT-05).
+        $docs = Join-Path $script:ModuleRoot 'docs'
+        $unfenced = foreach ($file in (Get-ChildItem -LiteralPath $docs -Filter '*.md' -Recurse -File)) {
+            $text = [System.IO.File]::ReadAllText($file.FullName).Replace("`r`n", "`n")
+            $sections = [regex]::Split($text, '(?m)^(?=#{2,3} )')
+            foreach ($section in $sections) {
+                if ($section -notmatch '^### Example') { continue }
+                $heading = ($section -split "`n")[0]
+                $titled = $heading -cmatch '^### Example \d+: \S'
+                $fenced = $section -match '(?m)^```powershell[ \t]*$'
+                if (-not ($titled -and $fenced)) { '{0}: {1}' -f $file.Name, $heading }
+            }
+        }
+
+        @($unfenced) | Should-BeCollection -Count 0
+    }
+
     It '<Source> line <Line> (<Name>) parses, names commands that exist, and binds' -ForEach $script:Example {
         $script:Result.ContainsKey($Key) | Should-BeTrue
         @($script:Result[$Key]) | Should-BeCollection -Count 0

@@ -17908,9 +17908,11 @@ LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>--------- EXAMPLE 1 ---------</maml:title>
+        <maml:title>--------- Example 1: Creates every seeded application and grants their scopes ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneApplication</maml:para>
+          <maml:para>```powershell
+New-PingOneApplication
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates every seeded application and grants their scopes
 OUTPUT: None
@@ -17920,9 +17922,11 @@ USE CASE: The last object step of New-TestEnvironment</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 2 ---------</maml:title>
+        <maml:title>--------- Example 2: Creates just the two public clients ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneApplication -Key portal-spa, field-native -PassThru</maml:para>
+          <maml:para>```powershell
+New-PingOneApplication -Key portal-spa, field-native -PassThru
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates just the two public clients
 OUTPUT: A result object naming them and their grants
@@ -17932,9 +17936,11 @@ USE CASE: Testing how a review treats applications with no secret</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 3 ---------</maml:title>
+        <maml:title>--------- Example 3: Lists each application and scope grant it would create ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneApplication -WhatIf</maml:para>
+          <maml:para>```powershell
+New-PingOneApplication -WhatIf
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Lists each application and scope grant it would create
 OUTPUT: One What if line per application and grant, and nothing created
@@ -18102,9 +18108,11 @@ LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>--------- EXAMPLE 1 ---------</maml:title>
+        <maml:title>--------- Example 1: Creates every seeded group and nests the chain ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneGroup</maml:para>
+          <maml:para>```powershell
+New-PingOneGroup
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates every seeded group and nests the chain
 OUTPUT: None
@@ -18114,9 +18122,11 @@ USE CASE: Run for you by New-TestEnvironment, before the users step</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 2 ---------</maml:title>
+        <maml:title>--------- Example 2: Creates just the two dynamic groups ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneGroup -Key dyn-staff, dyn-nobody -PassThru</maml:para>
+          <maml:para>```powershell
+New-PingOneGroup -Key dyn-staff, dyn-nobody -PassThru
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates just the two dynamic groups
 OUTPUT: A result object naming them and their filters
@@ -18126,9 +18136,11 @@ USE CASE: Testing how a report treats filtered membership</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 3 ---------</maml:title>
+        <maml:title>--------- Example 3: Creates the three-deep chain and nests Team Platform in Engineering in All Staff ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneGroup -Key all-staff, engineering, platform</maml:para>
+          <maml:para>```powershell
+New-PingOneGroup -Key all-staff, engineering, platform
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates the three-deep chain and nests Team Platform in Engineering in All Staff
 OUTPUT: None
@@ -18283,9 +18295,11 @@ LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>--------- EXAMPLE 1 ---------</maml:title>
+        <maml:title>--------- Example 1: Creates every seeded population ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOnePopulation</maml:para>
+          <maml:para>```powershell
+New-PingOnePopulation
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates every seeded population
 OUTPUT: None
@@ -18295,9 +18309,11 @@ USE CASE: Run for you as the second step of New-TestEnvironment</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 2 ---------</maml:title>
+        <maml:title>--------- Example 2: Creates one population and reports what happened ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOnePopulation -Key staff -PassThru</maml:para>
+          <maml:para>```powershell
+New-PingOnePopulation -Key staff -PassThru
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates one population and reports what happened
 OUTPUT: A result object naming it and its id
@@ -18307,9 +18323,11 @@ USE CASE: Rebuilding a container that was deleted by hand</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 3 ---------</maml:title>
+        <maml:title>--------- Example 3: Lists the populations it would create ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOnePopulation -WhatIf</maml:para>
+          <maml:para>```powershell
+New-PingOnePopulation -WhatIf
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Lists the populations it would create
 OUTPUT: One What if line per population, and nothing created
@@ -18474,9 +18492,11 @@ LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>--------- EXAMPLE 1 ---------</maml:title>
+        <maml:title>--------- Example 1: Creates every custom attribute the seed needs ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneProfileAttribute</maml:para>
+          <maml:para>```powershell
+New-PingOneProfileAttribute
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates every custom attribute the seed needs
 OUTPUT: None
@@ -18486,9 +18506,11 @@ USE CASE: The first step of a seed, run for you by New-TestEnvironment</maml:par
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 2 ---------</maml:title>
+        <maml:title>--------- Example 2: Creates just the ownership marker ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneProfileAttribute -Name zzTestSeedTag -PassThru</maml:para>
+          <maml:para>```powershell
+New-PingOneProfileAttribute -Name zzTestSeedTag -PassThru
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates just the ownership marker
 OUTPUT: A result object naming what was created and what already existed
@@ -18498,9 +18520,11 @@ USE CASE: Repairing an environment whose marker attribute was deleted by hand</m
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 3 ---------</maml:title>
+        <maml:title>--------- Example 3: Lists the custom attributes it would add to the user schema ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneProfileAttribute -WhatIf</maml:para>
+          <maml:para>```powershell
+New-PingOneProfileAttribute -WhatIf
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Lists the custom attributes it would add to the user schema
 OUTPUT: One What if line per attribute, and nothing created
@@ -18657,9 +18681,11 @@ LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>--------- EXAMPLE 1 ---------</maml:title>
+        <maml:title>--------- Example 1: Creates both seeded resources and their scopes ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneResource</maml:para>
+          <maml:para>```powershell
+New-PingOneResource
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates both seeded resources and their scopes
 OUTPUT: None
@@ -18669,9 +18695,11 @@ USE CASE: Run for you by New-TestEnvironment, before the applications that are g
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 2 ---------</maml:title>
+        <maml:title>--------- Example 2: Creates the Reports API resource and its single scope ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneResource -Key reports-api -PassThru</maml:para>
+          <maml:para>```powershell
+New-PingOneResource -Key reports-api -PassThru
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates the Reports API resource and its single scope
 OUTPUT: A result object naming the resource and its scopes
@@ -18681,9 +18709,11 @@ USE CASE: Recreating a resource that was deleted by hand</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 3 ---------</maml:title>
+        <maml:title>--------- Example 3: Lists the resources and scopes it would create ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneResource -WhatIf</maml:para>
+          <maml:para>```powershell
+New-PingOneResource -WhatIf
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Lists the resources and scopes it would create
 OUTPUT: One What if line per resource and scope, and nothing created
@@ -18896,9 +18926,11 @@ LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
     </maml:alertSet>
     <command:examples>
       <command:example>
-        <maml:title>--------- EXAMPLE 1 ---------</maml:title>
+        <maml:title>--------- Example 1: Creates the nineteen designed people and none of the volume ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneUser -Tier Core</maml:para>
+          <maml:para>```powershell
+New-PingOneUser -Tier Core
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates the nineteen designed people and none of the volume
 OUTPUT: None
@@ -18908,9 +18940,11 @@ USE CASE: The fast loop, when the test is behaviour rather than scale</maml:para
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 2 ---------</maml:title>
+        <maml:title>--------- Example 2: Creates two named people and reports what happened ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneUser -Username awhitfield, jmarchetti -PassThru</maml:para>
+          <maml:para>```powershell
+New-PingOneUser -Username awhitfield, jmarchetti -PassThru
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates two named people and reports what happened
 OUTPUT: A result object with the created users and any errors
@@ -18920,9 +18954,11 @@ USE CASE: Recreating a person deleted by hand</maml:para>
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- EXAMPLE 3 ---------</maml:title>
+        <maml:title>--------- Example 3: Creates the 300 generated users with a progress bar ---------</maml:title>
         <maml:introduction>
-          <maml:para>New-PingOneUser -Tier Bulk -ShowProgress</maml:para>
+          <maml:para>```powershell
+New-PingOneUser -Tier Bulk -ShowProgress
+```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>DESCRIPTION: Creates the 300 generated users with a progress bar
 OUTPUT: None
