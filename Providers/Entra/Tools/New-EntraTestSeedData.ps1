@@ -67,8 +67,9 @@ $OutputPath = (Resolve-Path -LiteralPath $OutputPath).ProviderPath
 Write-Verbose "Reading AD data from $AdDataPath"
 Write-Verbose "Writing Entra data to $OutputPath"
 
-# Get-StableHash and ConvertTo-Key are shared with every other seed generator, so a person has
-# the same key and the same sampled memberships in every lab.
+# The login key, the stable hash and the sampling rule are shared with every other seed
+# generator, so a person has the same login in every lab and a row changed elsewhere in the data
+# moves no sampled membership.
 . (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
 # --------------------------------------------------------------------------------------
@@ -245,13 +246,7 @@ foreach ($adGroup in $adGroups) {
     if ($usersByDepartment.ContainsKey($adGroup.Category)) {
         $members = @($usersByDepartment[$adGroup.Category] | Select-Object -First 12)
     } else {
-        $hash = Get-StableHash $key
-        $take = 3 + ($hash % 6)
-        # The members are the people whose hash with the group sorts lowest. Indexing into the pool
-        # by position, which this used to do, meant that adding one person anywhere in the AD data
-        # moved every sampled membership in every provider; this way a new person joins a group only
-        # where their own hash lands among its first few, and everyone else stays put.
-        $members = @($allUsers.Key | Sort-Object -Property @{ Expression = { Get-StableHash "$key|$_" } }, @{ Expression = { $_ } } | Select-Object -First $take)
+        $members = @(Select-StableSample -GroupKey $key -Pool @($allUsers.Key))
     }
 
     $bulkGroups.Add([ordered]@{

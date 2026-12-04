@@ -71,8 +71,8 @@ $OutputPath = (Resolve-Path -LiteralPath $OutputPath).ProviderPath
 Write-Verbose "Reading the shared people file from $AdDataPath"
 Write-Verbose "Writing PingOne data to $OutputPath"
 
-# Get-StableHash and ConvertTo-Key are shared with every other seed generator, so a person has
-# the same key and the same sampled memberships in every lab.
+# The login key and the stable hash are shared with every other seed generator, so a person has
+# the same login in every lab and a rebuild writes identical files.
 . (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
 # --------------------------------------------------------------------------------------
