@@ -43,7 +43,7 @@ function Get-OneLoginEnvironmentReport {
         OneLoginEnvironmentReport, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Get-TestEnvironmentReport
+        Get-TestEnvironmentReport
 
         DESCRIPTION: Summarises the seeded account
         OUTPUT: Counts and state breakdowns per object type

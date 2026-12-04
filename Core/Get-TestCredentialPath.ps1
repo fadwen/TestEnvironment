@@ -22,7 +22,7 @@
         System.String, the full path to the record file.
 
     .EXAMPLE
-        PS> Get-TestCredentialPath -TenantId $tenant
+        Get-TestCredentialPath -TenantId $tenant
 
         DESCRIPTION: Resolves the record path, creating the folder if needed
         OUTPUT: C:\Users\you\.testenvironment\b818de68-....serviceapp.json

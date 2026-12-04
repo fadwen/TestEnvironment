@@ -21,7 +21,7 @@ function Import-OneLoginCredential {
         PSCustomObject with Subdomain, ClientId, ClientSecret, Protection and Path.
 
     .EXAMPLE
-        PS> $credential = Import-OneLoginCredential -Path (Get-OneLoginCredentialPath -Subdomain contoso)
+        $credential = Import-OneLoginCredential -Path (Get-OneLoginCredentialPath -Subdomain contoso)
 
         DESCRIPTION: Reads the record and recovers the secret
         OUTPUT: The credential with the secret as a SecureString

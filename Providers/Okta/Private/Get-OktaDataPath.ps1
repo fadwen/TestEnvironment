@@ -17,7 +17,7 @@ function Get-OktaDataPath {
         System.String, the full path to the provider's Data folder.
 
     .EXAMPLE
-        PS> Get-OktaDataPath
+        Get-OktaDataPath
 
         DESCRIPTION: Resolves the Okta provider's seed data folder
         OUTPUT: C:\...\TestEnvironment\Providers\Okta\Data

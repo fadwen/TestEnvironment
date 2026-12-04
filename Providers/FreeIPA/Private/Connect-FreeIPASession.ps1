@@ -20,7 +20,7 @@ function Connect-FreeIPASession {
         PSCustomObject with Success and Reason.
 
     .EXAMPLE
-        PS> $login = Connect-FreeIPASession -Connection $candidate
+        $login = Connect-FreeIPASession -Connection $candidate
 
         DESCRIPTION: Opens a session for a connection being built
         OUTPUT: Success true, or Success false with the server's reason

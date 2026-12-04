@@ -22,7 +22,7 @@ function Get-OktaSeedTag {
         System.String, the seed tag.
 
     .EXAMPLE
-        PS> Get-OktaSeedTag -Prefix 'ZZ-TEST'
+        Get-OktaSeedTag -Prefix 'ZZ-TEST'
 
         DESCRIPTION: Derives the tag from the bare form this provider stores
         OUTPUT: ZZ-TEST-seed

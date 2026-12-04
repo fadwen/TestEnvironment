@@ -9,6 +9,7 @@
     of them can be run as written here, because each reaches a tenant, a domain or an org, so
     each is checked statically instead:
 
+    - no line types a PS> prompt, which Get-Help adds itself (DOC-08);
     - it parses, so a placeholder such as <tenant-guid> fails;
     - every command it names resolves, inside the module so that private functions count, and a
       script path resolves beside the file the example came from or at the module root, so a
@@ -81,6 +82,11 @@ BeforeAll {
             foreach ($item in $Example) {
                 $key = '{0}|{1}|{2}' -f $item.Source, $item.Line, $item.Name
                 $problems = [System.Collections.Generic.List[string]]::new()
+                # PS> parses as a command named PS redirected to a file, so it is refused by name.
+                if ($item.Text -match '(?m)^\s*PS[^>\r\n]*>') {
+                    $result[$key] = @('Starts a line with a PS> prompt, which Get-Help adds itself (DOC-08)')
+                    continue
+                }
                 $errors = $null
                 $ast = [System.Management.Automation.Language.Parser]::ParseInput($item.Text, [ref]$null, [ref]$errors)
                 foreach ($parseError in @($errors)) { $problems.Add(('Does not parse: {0}' -f $parseError.Message)) }

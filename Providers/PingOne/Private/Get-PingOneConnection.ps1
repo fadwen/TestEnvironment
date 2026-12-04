@@ -22,7 +22,7 @@ function Get-PingOneConnection {
         System.Collections.Hashtable, the live connection.
 
     .EXAMPLE
-        PS> $connection = Get-PingOneConnection
+        $connection = Get-PingOneConnection
 
         DESCRIPTION: Fetches the connection every other function works through
         OUTPUT: The connection hashtable

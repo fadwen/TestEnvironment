@@ -18,7 +18,7 @@ function Get-FreeIPAServiceAccountName {
         System.String. The login, for example 'zz-test-automation'.
 
     .EXAMPLE
-        PS> Get-FreeIPAServiceAccountName
+        Get-FreeIPAServiceAccountName
 
         DESCRIPTION: Derives the automation account's login for the active connection
         OUTPUT: zz-test-automation

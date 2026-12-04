@@ -29,14 +29,14 @@ function Get-OneLoginAccessToken {
         PSCustomObject describing the token, or System.String with -AsPlainText.
 
     .EXAMPLE
-        PS> Get-TestAccessToken
+        Get-TestAccessToken
 
         DESCRIPTION: Returns the current token's expiry and account
         OUTPUT: An object with ExpiresUtc and AccountId
         USE CASE: Checking that a connection is still good before a long run
 
     .EXAMPLE
-        PS> $bearer = Get-OneLoginAccessToken -AsPlainText
+        $bearer = Get-OneLoginAccessToken -AsPlainText
 
         DESCRIPTION: Fetches the raw token for an Authorization header
         OUTPUT: The token string

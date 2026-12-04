@@ -11,7 +11,7 @@ function Get-ADIdentitySnapshot {
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE
-        PS> (Get-ADIdentitySnapshot).Identities.Count
+        (Get-ADIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

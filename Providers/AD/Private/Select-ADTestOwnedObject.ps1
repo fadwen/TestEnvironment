@@ -29,7 +29,7 @@ function Select-ADTestOwnedObject {
         The subset carrying the seed tag.
 
     .EXAMPLE
-        PS> $groups | Select-ADTestOwnedObject -Kind group
+        $groups | Select-ADTestOwnedObject -Kind group
 
         DESCRIPTION: Keeps only the groups this module created
         OUTPUT: The owned subset, with a warning naming each one skipped

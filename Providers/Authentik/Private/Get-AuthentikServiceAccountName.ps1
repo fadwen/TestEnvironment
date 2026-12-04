@@ -18,7 +18,7 @@ function Get-AuthentikServiceAccountName {
         System.String. The username, for example 'zz-test-automation'.
 
     .EXAMPLE
-        PS> Get-AuthentikServiceAccountName
+        Get-AuthentikServiceAccountName
 
         DESCRIPTION: Derives the automation account's username for the active connection
         OUTPUT: zz-test-automation

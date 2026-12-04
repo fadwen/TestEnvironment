@@ -41,7 +41,7 @@ function Export-FreeIPACredential {
         PSCustomObject with Path, Protection, VaultName and SecretName.
 
     .EXAMPLE
-        PS> Export-FreeIPACredential -Path $path -BaseUrl $url -Username $name -Password $password -Confirm:$false
+        Export-FreeIPACredential -Path $path -BaseUrl $url -Username $name -Password $password -Confirm:$false
 
         DESCRIPTION: Writes the record with the password DPAPI-protected
         OUTPUT: Path and Protection 'DPAPI'

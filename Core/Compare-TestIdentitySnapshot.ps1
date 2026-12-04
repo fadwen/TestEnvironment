@@ -30,7 +30,7 @@ function Compare-TestIdentitySnapshot {
         PSCustomObject typed TestEnvironmentComparison, with the two sides, MatchedByKey,
         MatchedByName, OnlyLeft, OnlyRight, NameMismatch, StateDifference and Passed
     .EXAMPLE
-        PS> Compare-TestIdentitySnapshot -Left $entra -Right $pingOne
+        Compare-TestIdentitySnapshot -Left $entra -Right $pingOne
 
         Matches 329 people by key, reports the one PingOne-only account, and passes when every
         matched pair's names agree.

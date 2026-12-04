@@ -48,7 +48,7 @@
         The matching Graph objects, each with a SeedProof property naming why it was claimed.
 
     .EXAMPLE
-        PS> Get-EntraSeededObject -Type Users
+        Get-EntraSeededObject -Type Users
 
         DESCRIPTION: Finds every seeded user, and no others
         OUTPUT: The user objects, each carrying a SeedProof property

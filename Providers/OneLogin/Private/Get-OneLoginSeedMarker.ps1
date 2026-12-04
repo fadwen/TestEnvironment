@@ -28,7 +28,7 @@ function Get-OneLoginSeedMarker {
         PSCustomObject with Prefix, Tag, Description and DescriptionPattern.
 
     .EXAMPLE
-        PS> Get-OneLoginSeedMarker
+        Get-OneLoginSeedMarker
 
         DESCRIPTION: Returns the marker for the connected account
         OUTPUT: Prefix ZZ-TEST- and Tag ZZ-TEST-seed

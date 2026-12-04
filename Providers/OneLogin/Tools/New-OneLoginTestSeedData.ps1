@@ -56,7 +56,7 @@
         Where to write the CSVs. Defaults to the OneLogin provider's own Data folder.
 
     .EXAMPLE
-        PS> .\New-OneLoginTestSeedData.ps1 -Verbose
+        .\New-OneLoginTestSeedData.ps1 -Verbose
 
         DESCRIPTION: Regenerates every OneLogin seed CSV
         OUTPUT: Row counts per file

@@ -57,14 +57,14 @@ function Invoke-FreeIPARequest {
         entry; or with -Find, the array of entries; or $null for an ignored error.
 
     .EXAMPLE
-        PS> Invoke-FreeIPARequest -Method 'user_find' -Options @{ userclass = 'ZZ-TEST-seed' } -Find
+        Invoke-FreeIPARequest -Method 'user_find' -Options @{ userclass = 'ZZ-TEST-seed' } -Find
 
         DESCRIPTION: Lists every user carrying the seed tag
         OUTPUT: An array of user entries
         USE CASE: Ownership discovery before teardown
 
     .EXAMPLE
-        PS> Invoke-FreeIPARequest -Method 'group_add' -Arguments 'zz-test-all-staff' -Options @{ description = 'Every employee [ZZ-TEST-seed]' }
+        Invoke-FreeIPARequest -Method 'group_add' -Arguments 'zz-test-all-staff' -Options @{ description = 'Every employee [ZZ-TEST-seed]' }
 
         DESCRIPTION: Creates a group
         OUTPUT: The envelope, with the group under .result

@@ -33,7 +33,7 @@ function Resolve-ADTestGroupMember {
         Microsoft.ActiveDirectory.Management.ADUser, or nothing when the rule matches nobody.
 
     .EXAMPLE
-        PS> Resolve-ADTestGroupMember -Rule $row -SeedRoot 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+        Resolve-ADTestGroupMember -Rule $row -SeedRoot 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
 
         DESCRIPTION: Resolves one group's members
         OUTPUT: The users the row's rule names, each once

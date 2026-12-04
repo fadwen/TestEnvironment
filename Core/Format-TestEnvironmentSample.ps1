@@ -12,7 +12,7 @@ function Format-TestEnvironmentSample {
     .OUTPUTS
         System.String
     .EXAMPLE
-        PS> Format-TestEnvironmentSample -Item $check.Missing
+        Format-TestEnvironmentSample -Item $check.Missing
 
         "a, b, c, d, e and 12 more"
     #>

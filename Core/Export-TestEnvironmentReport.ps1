@@ -33,7 +33,7 @@ function Export-TestEnvironmentReport {
     .OUTPUTS
         None. The path written is reported through Write-Verbose.
     .EXAMPLE
-        PS> Export-TestEnvironmentReport -Report $report -OutputFormat CSV -OutputPath ./out -FilePrefix OktaLab
+        Export-TestEnvironmentReport -Report $report -OutputFormat CSV -OutputPath ./out -FilePrefix OktaLab
 
         Writes OktaLabUsers.csv, OktaLabGroups.csv and so on, one per section.
     #>

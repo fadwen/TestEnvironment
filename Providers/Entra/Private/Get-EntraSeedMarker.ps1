@@ -27,7 +27,7 @@
         EntraSeedMarker
 
     .EXAMPLE
-        PS> $marker = Get-EntraSeedMarker
+        $marker = Get-EntraSeedMarker
 
         DESCRIPTION: Derives the markers from the active connection's prefix
         OUTPUT: An object carrying the prefix, the seed tag and the UPN suffix

@@ -20,7 +20,7 @@ function Disconnect-OneLoginEnvironment {
         Nothing in the account changes.
 
     .EXAMPLE
-        PS> Disconnect-TestEnvironment
+        Disconnect-TestEnvironment
 
         DESCRIPTION: Ends the session's connection
         OUTPUT: None

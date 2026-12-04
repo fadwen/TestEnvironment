@@ -92,14 +92,14 @@ function Get-OneLoginSeededObject {
         PSCustomObjects with Type, Id, Name and Reason.
 
     .EXAMPLE
-        PS> Get-OneLoginSeededObject -Type Roles
+        Get-OneLoginSeededObject -Type Roles
 
         DESCRIPTION: Lists the seeded roles, proved by what they hold
         OUTPUT: Role objects
         USE CASE: Called by Remove-OneLoginEnvironment and Get-OneLoginEnvironmentReport
 
     .EXAMPLE
-        PS> Get-OneLoginSeededObject -Type Hooks -Unproven
+        Get-OneLoginSeededObject -Type Hooks -Unproven
 
         DESCRIPTION: Lists hooks carrying the seed marker that this module will not touch, and why
         OUTPUT: Type, Id, Name and Reason for each

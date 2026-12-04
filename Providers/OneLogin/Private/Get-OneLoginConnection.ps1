@@ -17,7 +17,7 @@ function Get-OneLoginConnection {
         System.Collections.Hashtable, the live connection.
 
     .EXAMPLE
-        PS> $connection = Get-OneLoginConnection
+        $connection = Get-OneLoginConnection
 
         DESCRIPTION: Fetches the connection every other function works through
         OUTPUT: The connection hashtable

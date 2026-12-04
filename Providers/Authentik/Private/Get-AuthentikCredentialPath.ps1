@@ -20,7 +20,7 @@ function Get-AuthentikCredentialPath {
         System.String. The record's path.
 
     .EXAMPLE
-        PS> Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com'
+        Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com'
 
         DESCRIPTION: Resolves the record path for instance
         OUTPUT: The path under ~/.testenvironment

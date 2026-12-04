@@ -26,7 +26,7 @@ function Get-FreeIPASeedZone {
         FreeIPASeedZone with Forward, Reverse, Subnet and Contact.
 
     .EXAMPLE
-        PS> Get-FreeIPASeedZone
+        Get-FreeIPASeedZone
 
         DESCRIPTION: Reads the zones for the active connection
         OUTPUT: Forward 'zz-test-lab.ipa.example.com', Reverse '213.10.in-addr.arpa.', Subnet '10.213.0.0/16', Contact 'hostmaster.zz-test-lab.ipa.example.com.'

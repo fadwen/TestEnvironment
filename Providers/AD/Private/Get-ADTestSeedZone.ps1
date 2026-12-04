@@ -30,7 +30,7 @@ function Get-ADTestSeedZone {
         Hashtable with Forward, Reverse, Subnet and NetworkId.
 
     .EXAMPLE
-        PS> Get-ADTestSeedZone
+        Get-ADTestSeedZone
 
         DESCRIPTION: The zones for the connected domain
         OUTPUT: @{ Forward = 'zz-test-lab.ad.contoso.com'; Reverse = '214.10.in-addr.arpa'; Subnet = '10.214'; NetworkId = '10.214.0.0/16' }

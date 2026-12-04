@@ -22,7 +22,7 @@ function Get-FreeIPAConnection {
         System.Collections.Hashtable. The connection, as Connect-FreeIPAEnvironment built it.
 
     .EXAMPLE
-        PS> $connection = Get-FreeIPAConnection
+        $connection = Get-FreeIPAConnection
 
         DESCRIPTION: Reads the active connection
         OUTPUT: The connection hashtable, including the HTTP client and credential

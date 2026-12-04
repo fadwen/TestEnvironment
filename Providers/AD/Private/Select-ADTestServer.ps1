@@ -35,7 +35,7 @@ function Select-ADTestServer {
         System.String. The name of a domain controller that answered.
 
     .EXAMPLE
-        PS> Select-ADTestServer
+        Select-ADTestServer
 
         DESCRIPTION: Finds a working domain controller in a domain with a stale registration
         OUTPUT: 'DC01.ad.contoso.com'

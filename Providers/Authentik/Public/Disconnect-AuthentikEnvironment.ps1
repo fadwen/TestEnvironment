@@ -18,7 +18,7 @@ function Disconnect-AuthentikEnvironment {
         PSCustomObject with BaseUrl and Identity, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Disconnect-AuthentikEnvironment
+        Disconnect-AuthentikEnvironment
 
         DESCRIPTION: Clears the connection
         OUTPUT: None

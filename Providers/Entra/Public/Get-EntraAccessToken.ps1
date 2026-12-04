@@ -33,14 +33,14 @@
         EntraAccessToken, or System.String with -AsPlainText
 
     .EXAMPLE
-        PS> Get-EntraAccessToken
+        Get-EntraAccessToken
 
         DESCRIPTION: Returns the cached token's metadata, renewing it if it is close to expiry
         OUTPUT: An object with ExpiresOn, ExpiresInMinutes and the granted roles
         USE CASE: Checking what the app is actually authorised to do before a seed run
 
     .EXAMPLE
-        PS> $bearer = Get-EntraAccessToken -AsPlainText
+        $bearer = Get-EntraAccessToken -AsPlainText
 
         DESCRIPTION: Retrieves the raw token
         OUTPUT: eyJ0eXAiOiJKV1QiLCJub25jZSI6...

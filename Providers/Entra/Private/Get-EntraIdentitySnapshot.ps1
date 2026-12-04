@@ -10,7 +10,7 @@ function Get-EntraIdentitySnapshot {
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE
-        PS> (Get-EntraIdentitySnapshot).Identities.Count
+        (Get-EntraIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

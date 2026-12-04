@@ -34,7 +34,7 @@ function Set-FreeIPAPassword {
         None.
 
     .EXAMPLE
-        PS> Set-FreeIPAPassword -Connection $connection -Username 'zz-test-automation' -OldPassword $random -NewPassword $fresh
+        Set-FreeIPAPassword -Connection $connection -Username 'zz-test-automation' -OldPassword $random -NewPassword $fresh
 
         DESCRIPTION: Makes an admin-set password current
         OUTPUT: None; throws with the policy error if the realm refuses

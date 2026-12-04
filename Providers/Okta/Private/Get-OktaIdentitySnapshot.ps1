@@ -9,7 +9,7 @@ function Get-OktaIdentitySnapshot {
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE
-        PS> (Get-OktaIdentitySnapshot).Identities.Count
+        (Get-OktaIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

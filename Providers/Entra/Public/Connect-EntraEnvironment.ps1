@@ -89,7 +89,7 @@
         licences could be read, and whether it holds Entra ID P1 and P2
 
     .EXAMPLE
-        PS> Connect-EntraEnvironment -TenantId b818de68-9112-40b3-adc2-6838048cd611 `
+        Connect-EntraEnvironment -TenantId b818de68-9112-40b3-adc2-6838048cd611 `
                 -ClientId 895bcc2f-ad2f-4ec4-8dfe-310251b5e1a8 `
                 -CertificateThumbprint 9FC871A73BCE94325FD5E05DA33CBFF651E0A467
 
@@ -98,7 +98,7 @@
         USE CASE: The normal path, run once at the start of a session
 
     .EXAMPLE
-        PS> Connect-EntraEnvironment -TenantId $tenant -ClientId $app `
+        Connect-EntraEnvironment -TenantId $tenant -ClientId $app `
                 -CertificatePath .\lab.pfx -CertificatePassword $pfxPassword -PassThru
 
         DESCRIPTION: Connects using a PFX rather than the certificate store
@@ -106,8 +106,8 @@
         USE CASE: A build agent that receives the certificate as a file
 
     .EXAMPLE
-        PS> Connect-EntraEnvironment -TenantId $tenant -Interactive -FullAccess
-        PS> New-EntraEnvironment
+        Connect-EntraEnvironment -TenantId $tenant -Interactive -FullAccess
+        New-EntraEnvironment
 
         DESCRIPTION: Signs a Global Administrator in and seeds as them, with no service app
         OUTPUT: A device code to enter, one consent screen on the first run, then the seed

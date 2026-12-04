@@ -30,7 +30,7 @@ function Get-AuthentikAccessToken {
         -AsPlainText, the token as a string.
 
     .EXAMPLE
-        PS> $token = Get-AuthentikAccessToken -AsPlainText
+        $token = Get-AuthentikAccessToken -AsPlainText
 
         DESCRIPTION: Returns the session's token for a script that calls the API directly
         OUTPUT: The token string

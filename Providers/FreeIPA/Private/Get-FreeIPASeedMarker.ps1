@@ -23,7 +23,7 @@ function Get-FreeIPASeedMarker {
         FreeIPASeedMarker with Prefix, NamePrefix, Tag, Marker, Attribute and Description.
 
     .EXAMPLE
-        PS> $marker = Get-FreeIPASeedMarker
+        $marker = Get-FreeIPASeedMarker
 
         DESCRIPTION: Reads the forms for the active connection
         OUTPUT: Prefix 'ZZ-TEST-', NamePrefix 'zz-test-', Tag 'ZZ-TEST-seed', Marker '[ZZ-TEST-seed]'

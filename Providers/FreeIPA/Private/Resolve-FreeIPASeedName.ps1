@@ -35,7 +35,7 @@ function Resolve-FreeIPASeedName {
         System.String. The name in the realm.
 
     .EXAMPLE
-        PS> Resolve-FreeIPASeedName -Key 'web01' -Kind Host
+        Resolve-FreeIPASeedName -Key 'web01' -Kind Host
 
         DESCRIPTION: Resolves a host key to its fully qualified name
         OUTPUT: zz-test-web01.ipa.example.com

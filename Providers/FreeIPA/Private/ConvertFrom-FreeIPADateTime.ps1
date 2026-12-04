@@ -18,7 +18,7 @@ function ConvertFrom-FreeIPADateTime {
         System.DateTimeOffset, or $null.
 
     .EXAMPLE
-        PS> ConvertFrom-FreeIPADateTime -Value $user.krbpasswordexpiration
+        ConvertFrom-FreeIPADateTime -Value $user.krbpasswordexpiration
 
         DESCRIPTION: Reads a user's password expiry
         OUTPUT: The expiry as a DateTimeOffset in UTC

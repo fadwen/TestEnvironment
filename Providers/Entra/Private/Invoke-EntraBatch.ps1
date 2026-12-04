@@ -60,10 +60,10 @@
         Error.
 
     .EXAMPLE
-        PS> $requests = foreach ($u in $users) {
+        $requests = foreach ($u in $users) {
                 [PSCustomObject]@{ Reference = $u.Key; Method = 'POST'; Url = '/users'; Body = $u.Body }
             }
-        PS> $results = Invoke-EntraBatch -Request $requests -ShowProgress
+        $results = Invoke-EntraBatch -Request $requests -ShowProgress
 
         DESCRIPTION: Creates every user in chunks of twenty
         OUTPUT: One result per user, correlated by its seed key

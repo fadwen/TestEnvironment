@@ -20,7 +20,7 @@ function Get-ADTestDomain {
         connected it is derived from the detected domain's forest, or falls back to DomainDN.
 
     .EXAMPLE
-        PS> Get-ADTestDomain
+        Get-ADTestDomain
 
         DESCRIPTION: Returns the connected domain, detecting one if nothing is connected
         OUTPUT: @{ DNSName = 'ad.contoso.com'; DomainDN = 'DC=ad,DC=contoso,DC=com'; ForestDN = 'DC=ad,DC=contoso,DC=com' }

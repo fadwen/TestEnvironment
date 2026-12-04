@@ -27,7 +27,7 @@ function Get-OneLoginErrorDetail {
         one-line form worth putting in an exception message.
 
     .EXAMPLE
-        PS> try { Invoke-TestWebRequest ... } catch { Get-OneLoginErrorDetail -ErrorRecord $_ }
+        try { Invoke-TestWebRequest ... } catch { Get-OneLoginErrorDetail -ErrorRecord $_ }
 
         DESCRIPTION: Turns a failure into something worth printing
         OUTPUT: Status 422, Code UnprocessableEntityError, and a summary naming both

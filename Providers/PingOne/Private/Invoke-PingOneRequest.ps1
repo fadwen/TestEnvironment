@@ -69,14 +69,14 @@
         ignored error.
 
     .EXAMPLE
-        PS> Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate
+        Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate
 
         DESCRIPTION: Reads every population, following pagination
         OUTPUT: The population objects themselves, not the envelope
         USE CASE: Ownership discovery and the environment report
 
     .EXAMPLE
-        PS> Invoke-PingOneRequest -Method DELETE -Path "groups/$id" -IgnoreError 'NOT_FOUND'
+        Invoke-PingOneRequest -Method DELETE -Path "groups/$id" -IgnoreError 'NOT_FOUND'
 
         DESCRIPTION: Deletes a group that another step may already have removed
         OUTPUT: $null when it was already gone

@@ -22,7 +22,7 @@ function Get-PingOneCredentialPath {
         System.String, the full path to the record.
 
     .EXAMPLE
-        PS> Get-PingOneCredentialPath -EnvironmentId $environmentId
+        Get-PingOneCredentialPath -EnvironmentId $environmentId
 
         DESCRIPTION: Resolves the record path, creating the folder if needed
         OUTPUT: C:\Users\you\.testenvironment\0e2469df-....pingone.secret

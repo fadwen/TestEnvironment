@@ -24,14 +24,14 @@ function Write-TestMessage {
         How to present it. Header wraps the message in rules; the rest are colour only.
 
     .EXAMPLE
-        PS> Write-TestMessage -Message 'Step 2: Creating User Accounts' -Type Info
+        Write-TestMessage -Message 'Step 2: Creating User Accounts' -Type Info
 
         DESCRIPTION: Writes a step heading in green
         OUTPUT: Step 2: Creating User Accounts
         USE CASE: Called throughout the seeding orchestrators
 
     .EXAMPLE
-        PS> Write-TestMessage -Message 'Active Directory Test Environment Creation' -Type Header
+        Write-TestMessage -Message 'Active Directory Test Environment Creation' -Type Header
 
         DESCRIPTION: Writes a banner bounded by rules
         OUTPUT: The message between two rows of equals signs, in cyan

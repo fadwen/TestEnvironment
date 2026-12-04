@@ -18,7 +18,7 @@ function Get-ADTestSeedMarker {
         TestSeedMarker
 
     .EXAMPLE
-        PS> (Get-ADTestSeedMarker).Prefix
+        (Get-ADTestSeedMarker).Prefix
 
         DESCRIPTION: The prefix every AD object except a human user account is named with
         OUTPUT: ZZ-TEST-

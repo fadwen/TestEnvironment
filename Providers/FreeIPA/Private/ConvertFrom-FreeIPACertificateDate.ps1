@@ -18,7 +18,7 @@ function ConvertFrom-FreeIPACertificateDate {
         System.DateTime in UTC, or $null.
 
     .EXAMPLE
-        PS> ConvertFrom-FreeIPACertificateDate -Value 'Mon Sep 11 22:16:42 2028 UTC'
+        ConvertFrom-FreeIPACertificateDate -Value 'Mon Sep 11 22:16:42 2028 UTC'
 
         DESCRIPTION: Parses a validity date
         OUTPUT: The DateTime 2028-09-11 22:16:42 with Kind Utc

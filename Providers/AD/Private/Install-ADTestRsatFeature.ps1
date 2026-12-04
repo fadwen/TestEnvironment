@@ -23,7 +23,7 @@ function Install-ADTestRsatFeature {
         System.Boolean, true when the feature is installed and the module should now import.
 
     .EXAMPLE
-        PS> Install-ADTestRsatFeature -Module ActiveDirectory
+        Install-ADTestRsatFeature -Module ActiveDirectory
 
         DESCRIPTION: Installs RSAT's AD DS tools
         OUTPUT: True on success

@@ -16,7 +16,7 @@ function Test-AuthentikPrerequisite {
         System.Boolean. True when every check passed.
 
     .EXAMPLE
-        PS> if (-not (Test-AuthentikPrerequisite -CheckDataFiles)) { throw 'Prerequisites not met' }
+        if (-not (Test-AuthentikPrerequisite -CheckDataFiles)) { throw 'Prerequisites not met' }
 
         DESCRIPTION: Gates the seed on its prerequisites
         OUTPUT: One error per problem, then $false; or $true

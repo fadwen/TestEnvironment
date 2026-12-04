@@ -31,14 +31,14 @@ function Get-TestSeedMarker {
         TestSeedMarker with Prefix, Tag, Description and DescriptionPattern.
 
     .EXAMPLE
-        PS> Get-TestSeedMarker
+        Get-TestSeedMarker
 
         DESCRIPTION: Returns the default marker
         OUTPUT: Prefix ZZ-TEST-, Tag ZZ-TEST-seed, and the description sentence
         USE CASE: Called by every provider function that creates or identifies an object
 
     .EXAMPLE
-        PS> (Get-TestSeedMarker -Prefix 'LAB-').Tag
+        (Get-TestSeedMarker -Prefix 'LAB-').Tag
 
         DESCRIPTION: Derives the tag from a non-default prefix
         OUTPUT: LAB-seed

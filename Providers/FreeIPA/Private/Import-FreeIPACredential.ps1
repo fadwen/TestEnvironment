@@ -19,7 +19,7 @@ function Import-FreeIPACredential {
         SecretName, CreatedUtc and Path.
 
     .EXAMPLE
-        PS> $credential = Import-FreeIPACredential -Path $path
+        $credential = Import-FreeIPACredential -Path $path
 
         DESCRIPTION: Reads the record and recovers the password
         OUTPUT: The credential with its plaintext password

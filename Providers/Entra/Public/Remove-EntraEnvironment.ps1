@@ -68,21 +68,21 @@
         EntraTeardownResult when -PassThru is supplied
 
     .EXAMPLE
-        PS> Remove-EntraEnvironment -WhatIf
+        Remove-EntraEnvironment -WhatIf
 
         DESCRIPTION: Lists exactly what would be deleted, and deletes nothing
         OUTPUT: One What if line per object
         USE CASE: Always worth running first
 
     .EXAMPLE
-        PS> Remove-EntraEnvironment -Force -PurgeRecycleBin
+        Remove-EntraEnvironment -Force -PurgeRecycleBin
 
         DESCRIPTION: Removes everything and empties the recycle bin of it
         OUTPUT: None
         USE CASE: Tearing down before an immediate re-seed, where a reserved group name would collide
 
     .EXAMPLE
-        PS> Remove-EntraEnvironment -Keep Users, Groups -Force
+        Remove-EntraEnvironment -Keep Users, Groups -Force
 
         DESCRIPTION: Removes the policy, application and device layers but leaves the directory
         OUTPUT: None

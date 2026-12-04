@@ -30,7 +30,7 @@ function New-FreeIPAHttpClient {
         set, and Cookies, the container the session cookie lands in.
 
     .EXAMPLE
-        PS> $http = New-FreeIPAHttpClient -BaseUrl https://ipa.example.com -CaCertificate $pem
+        $http = New-FreeIPAHttpClient -BaseUrl https://ipa.example.com -CaCertificate $pem
 
         DESCRIPTION: Builds a client that trusts only the realm's CA
         OUTPUT: The client and its cookie container

@@ -25,7 +25,7 @@ function Get-OneLoginSeedScope {
         PSCustomObject with Roles and Groups, each a set of row keys.
 
     .EXAMPLE
-        PS> (Get-OneLoginSeedScope -Tier Bulk).Roles.Contains('finance')
+        (Get-OneLoginSeedScope -Tier Bulk).Roles.Contains('finance')
 
         DESCRIPTION: Asks whether a Bulk-only seed would give Finance a member
         OUTPUT: False

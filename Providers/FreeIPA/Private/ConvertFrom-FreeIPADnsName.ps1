@@ -18,7 +18,7 @@ function ConvertFrom-FreeIPADnsName {
         System.String.
 
     .EXAMPLE
-        PS> ConvertFrom-FreeIPADnsName -Value @([PSCustomObject]@{ __dns_name__ = 'zz-test-lab.ipa.example.com.' })
+        ConvertFrom-FreeIPADnsName -Value @([PSCustomObject]@{ __dns_name__ = 'zz-test-lab.ipa.example.com.' })
 
         DESCRIPTION: Reads a zone name
         OUTPUT: 'zz-test-lab.ipa.example.com.'

@@ -34,7 +34,7 @@
         System.Management.Automation.RuntimeDefinedParameterDictionary
 
     .EXAMPLE
-        PS> Get-TestProviderParameter -CommandName 'New-EntraEnvironment'
+        Get-TestProviderParameter -CommandName 'New-EntraEnvironment'
 
         DESCRIPTION: Mirrors the Entra provider's parameters onto the caller
         OUTPUT: A dictionary the dynamicparam block returns

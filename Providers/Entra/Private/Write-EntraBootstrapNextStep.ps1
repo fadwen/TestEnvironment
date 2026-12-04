@@ -28,7 +28,7 @@ function Write-EntraBootstrapNextStep {
         is able to do the whole job as itself rather than only bootstrap.
 
     .EXAMPLE
-        PS> Write-EntraBootstrapNextStep -State (Get-EntraBootstrapState)
+        Write-EntraBootstrapNextStep -State (Get-EntraBootstrapState)
 
         DESCRIPTION: Prints the next-step banner for the active connection
         OUTPUT: Nothing on the pipeline; a banner on the host

@@ -29,7 +29,7 @@ function Get-AuthentikServiceApp {
         CredentialPath, CreatedUtc, AccountExists and CredentialWorks.
 
     .EXAMPLE
-        PS> Get-AuthentikServiceApp -TestCredential
+        Get-AuthentikServiceApp -TestCredential
 
         DESCRIPTION: Reads the record and proves the token
         OUTPUT: The account's identifiers with CredentialWorks true or false

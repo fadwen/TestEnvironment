@@ -22,7 +22,7 @@ function Get-FreeIPAAccessToken {
         with -AsPlainText, the cookie value as a string.
 
     .EXAMPLE
-        PS> $session = Get-FreeIPAAccessToken -AsPlainText
+        $session = Get-FreeIPAAccessToken -AsPlainText
 
         DESCRIPTION: Returns the session cookie for a script that calls the API directly
         OUTPUT: The cookie value

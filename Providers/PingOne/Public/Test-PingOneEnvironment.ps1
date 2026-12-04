@@ -24,11 +24,11 @@ function Test-PingOneEnvironment {
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
-        PS> Test-PingOneEnvironment
+        Test-PingOneEnvironment
 
         Prints one line per check and returns the result.
     .EXAMPLE
-        PS> Test-PingOneEnvironment -SkipMembership -Quiet | Select-Object -ExpandProperty Checks
+        Test-PingOneEnvironment -SkipMembership -Quiet | Select-Object -ExpandProperty Checks
 
         The object checks alone, as objects.
     #>

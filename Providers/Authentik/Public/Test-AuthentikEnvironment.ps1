@@ -24,11 +24,11 @@ function Test-AuthentikEnvironment {
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
-        PS> Test-AuthentikEnvironment
+        Test-AuthentikEnvironment
 
         Prints one line per check and returns the result.
     .EXAMPLE
-        PS> (Test-AuthentikEnvironment -Quiet).Checks | Where-Object { $_.Passed -eq $false }
+        (Test-AuthentikEnvironment -Quiet).Checks | Where-Object { $_.Passed -eq $false }
 
         Lists only the checks that failed, with their missing and unexpected names.
     #>

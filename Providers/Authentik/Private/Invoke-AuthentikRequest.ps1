@@ -48,14 +48,14 @@ function Invoke-AuthentikRequest {
         System.Object. The deserialised page, or with -Paginate an array of every result.
 
     .EXAMPLE
-        PS> Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Query @{ path = 'zz-test' } -Paginate
+        Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Query @{ path = 'zz-test' } -Paginate
 
         DESCRIPTION: Lists every user under the seed path across all pages
         OUTPUT: An array of user objects
         USE CASE: Ownership discovery before teardown
 
     .EXAMPLE
-        PS> Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Body @{ name = 'ZZ-TEST-All Staff' }
+        Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Body @{ name = 'ZZ-TEST-All Staff' }
 
         DESCRIPTION: Creates a group
         OUTPUT: The group as Authentik stored it, including its pk

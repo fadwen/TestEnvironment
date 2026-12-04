@@ -61,14 +61,14 @@ function Remove-FreeIPAEnvironment {
         per object type.
 
     .EXAMPLE
-        PS> Remove-FreeIPAEnvironment -WhatIf
+        Remove-FreeIPAEnvironment -WhatIf
 
         DESCRIPTION: Lists everything that would be removed
         OUTPUT: One WhatIf line per object the module can prove it owns
         USE CASE: Always the first teardown call
 
     .EXAMPLE
-        PS> Remove-FreeIPAEnvironment -Keep Groups -Force -PassThru
+        Remove-FreeIPAEnvironment -Keep Groups -Force -PassThru
 
         DESCRIPTION: Removes everything except the groups, without prompting
         OUTPUT: The result object with counts per type

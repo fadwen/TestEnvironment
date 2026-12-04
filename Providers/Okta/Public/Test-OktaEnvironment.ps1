@@ -26,11 +26,11 @@ function Test-OktaEnvironment {
     .OUTPUTS
         PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
-        PS> Test-OktaEnvironment
+        Test-OktaEnvironment
 
         Prints one line per check and returns the result.
     .EXAMPLE
-        PS> if (-not (Test-OktaEnvironment -Quiet).Passed) { throw 'The Okta seed is incomplete.' }
+        if (-not (Test-OktaEnvironment -Quiet).Passed) { throw 'The Okta seed is incomplete.' }
 
         Gates a script on the org matching the data.
     #>

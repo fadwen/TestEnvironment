@@ -36,14 +36,14 @@ function Get-AuthentikEnvironmentReport {
         -PassThru.
 
     .EXAMPLE
-        PS> Get-AuthentikEnvironmentReport
+        Get-AuthentikEnvironmentReport
 
         DESCRIPTION: Prints the seeded estate to the console
         OUTPUT: One table per object type
         USE CASE: A quick look after seeding
 
     .EXAMPLE
-        PS> Get-AuthentikEnvironmentReport -OutputFormat JSON -OutputPath ./authentik-report.json
+        Get-AuthentikEnvironmentReport -OutputFormat JSON -OutputPath ./authentik-report.json
 
         DESCRIPTION: Writes the report as JSON
         OUTPUT: The file, and nothing on the pipeline

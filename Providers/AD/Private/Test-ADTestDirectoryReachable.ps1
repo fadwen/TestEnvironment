@@ -19,7 +19,7 @@ function Test-ADTestDirectoryReachable {
         System.Boolean.
 
     .EXAMPLE
-        PS> Test-ADTestDirectoryReachable
+        Test-ADTestDirectoryReachable
 
         DESCRIPTION: Checks the pinned controller after a step failed
         OUTPUT: $false if it has stopped answering

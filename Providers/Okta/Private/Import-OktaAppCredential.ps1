@@ -25,7 +25,7 @@
         PSCustomObject with orgUrl, clientId, appId, label, scopes, protection and privateJwk.
 
     .EXAMPLE
-        PS> $credential = Import-OktaAppCredential -Path $path
+        $credential = Import-OktaAppCredential -Path $path
 
         DESCRIPTION: Reads the record and recovers the private key
         OUTPUT: The credential with its JWK

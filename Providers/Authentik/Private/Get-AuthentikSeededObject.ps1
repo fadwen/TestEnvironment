@@ -51,7 +51,7 @@ function Get-AuthentikSeededObject {
         System.Object[]. The objects as Authentik returned them, or an empty array.
 
     .EXAMPLE
-        PS> Get-AuthentikSeededObject -Type Users
+        Get-AuthentikSeededObject -Type Users
 
         DESCRIPTION: Lists the seeded users
         OUTPUT: Every user under the seed path carrying the tag, minus the automation account

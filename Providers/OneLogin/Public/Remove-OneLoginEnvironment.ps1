@@ -66,14 +66,14 @@ function Remove-OneLoginEnvironment {
         PSCustomObject describing what was removed and what was left alone, when -PassThru is used.
 
     .EXAMPLE
-        PS> Remove-TestEnvironment -WhatIf
+        Remove-TestEnvironment -WhatIf
 
         DESCRIPTION: Lists everything teardown would remove, removing nothing
         OUTPUT: A What if: line per object, and the objects it would leave alone
         USE CASE: Checking ownership before deleting anything in an account you care about
 
     .EXAMPLE
-        PS> Remove-TestEnvironment -Force -Keep Attributes -PassThru
+        Remove-TestEnvironment -Force -Keep Attributes -PassThru
 
         DESCRIPTION: Removes everything except the custom fields, unattended
         OUTPUT: The results object

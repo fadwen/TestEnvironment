@@ -26,7 +26,7 @@ function New-TestEnvironmentReport {
     .OUTPUTS
         PSCustomObject typed TestEnvironmentReport
     .EXAMPLE
-        PS> New-TestEnvironmentReport -Provider Okta -Target $connection.OrgUrl -Property ([ordered]@{ Prefix = 'OKTALAB' }) -Section ([ordered]@{ Users = $users; Groups = $groups })
+        New-TestEnvironmentReport -Provider Okta -Target $connection.OrgUrl -Property ([ordered]@{ Prefix = 'OKTALAB' }) -Section ([ordered]@{ Users = $users; Groups = $groups })
 
         A report with two sections, Counts of each, and Sections of ('Users', 'Groups').
     #>

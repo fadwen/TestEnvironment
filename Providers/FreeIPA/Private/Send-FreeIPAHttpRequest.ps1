@@ -33,7 +33,7 @@ function Send-FreeIPAHttpRequest {
         PSCustomObject with StatusCode, Headers and Body.
 
     .EXAMPLE
-        PS> Send-FreeIPAHttpRequest -Connection $connection -Path '/ipa/session/json' -Json $payload -Accept 'application/json'
+        Send-FreeIPAHttpRequest -Connection $connection -Path '/ipa/session/json' -Json $payload -Accept 'application/json'
 
         DESCRIPTION: Sends a JSON-RPC call
         OUTPUT: The status, headers and raw body

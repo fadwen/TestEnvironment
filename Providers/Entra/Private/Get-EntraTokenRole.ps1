@@ -24,7 +24,7 @@
         System.String[]. The granted application permissions, sorted, or an empty array.
 
     .EXAMPLE
-        PS> Get-EntraTokenRole -AccessToken $token
+        Get-EntraTokenRole -AccessToken $token
 
         DESCRIPTION: Lists the application permissions carried by the token
         OUTPUT: Directory.Read.All, Group.ReadWrite.All, User.ReadWrite.All

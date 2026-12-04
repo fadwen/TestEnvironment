@@ -65,14 +65,14 @@ function Connect-FreeIPAEnvironment {
         PSCustomObject. The connection, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential (Get-Credential admin) -CertificateAuthorityPath ./ca.crt
+        Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential (Get-Credential admin) -CertificateAuthorityPath ./ca.crt
 
         DESCRIPTION: Connects with an administrator's credential, trusting the realm's CA
         OUTPUT: Nothing, unless -PassThru is supplied
         USE CASE: The first session against a realm, before a service account exists
 
     .EXAMPLE
-        PS> Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -ServiceAccount
+        Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -ServiceAccount
 
         DESCRIPTION: Connects with the stored service account password
         OUTPUT: Nothing, unless -PassThru is supplied

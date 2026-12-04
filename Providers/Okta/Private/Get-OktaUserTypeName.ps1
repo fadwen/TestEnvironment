@@ -27,7 +27,7 @@
         System.String, the API name.
 
     .EXAMPLE
-        PS> Get-OktaUserTypeName -Prefix 'ZZ-TEST-' -UserTypeKey 'Contractor'
+        Get-OktaUserTypeName -Prefix 'ZZ-TEST-' -UserTypeKey 'Contractor'
 
         DESCRIPTION: Builds the API name for the seeded contractor type
         OUTPUT: zztestContractor

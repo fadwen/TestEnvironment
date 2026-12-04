@@ -63,14 +63,14 @@ function Invoke-OneLoginRequest {
         ignored status.
 
     .EXAMPLE
-        PS> Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate
+        Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate
 
         DESCRIPTION: Reads every role, one page after another
         OUTPUT: The role objects, one by one
         USE CASE: Ownership discovery and the report
 
     .EXAMPLE
-        PS> Invoke-OneLoginRequest -Method DELETE -Path "roles/$id" -IgnoreStatus 404
+        Invoke-OneLoginRequest -Method DELETE -Path "roles/$id" -IgnoreStatus 404
 
         DESCRIPTION: Deletes a role that another step may already have removed
         OUTPUT: $null when it was already gone

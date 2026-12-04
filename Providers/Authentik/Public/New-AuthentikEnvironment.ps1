@@ -41,14 +41,14 @@ function New-AuthentikEnvironment {
         Operations and Summary.
 
     .EXAMPLE
-        PS> New-AuthentikEnvironment
+        New-AuthentikEnvironment
 
         DESCRIPTION: Seeds everything
         OUTPUT: A summary line per step and a closing verdict
         USE CASE: Called by New-TestEnvironment when Authentik is the active provider
 
     .EXAMPLE
-        PS> New-AuthentikEnvironment -Skip Policies, NotificationRules -PassThru
+        New-AuthentikEnvironment -Skip Policies, NotificationRules -PassThru
 
         DESCRIPTION: Seeds everything except the policies and the notification rules
         OUTPUT: The result object with eleven attempted steps

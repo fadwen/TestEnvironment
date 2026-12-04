@@ -28,7 +28,7 @@
         EntraServiceAppStatus
 
     .EXAMPLE
-        PS> Get-EntraServiceApp -TestCredential
+        Get-EntraServiceApp -TestCredential
 
         DESCRIPTION: Reports what is stored and proves the credential still authenticates
         OUTPUT: The client id, thumbprint, granted permissions and a CredentialWorks flag

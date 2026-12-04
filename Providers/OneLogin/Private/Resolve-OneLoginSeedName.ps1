@@ -34,14 +34,14 @@ function Resolve-OneLoginSeedName {
         System.String
 
     .EXAMPLE
-        PS> Resolve-OneLoginSeedName -Key 'All Staff' -Kind DisplayName
+        Resolve-OneLoginSeedName -Key 'All Staff' -Kind DisplayName
 
         DESCRIPTION: Names a role as the account holds it
         OUTPUT: ZZ-TEST-All Staff
         USE CASE: Creating a role and finding it again at teardown
 
     .EXAMPLE
-        PS> Resolve-OneLoginSeedName -Key 'awhitfield' -Kind Username
+        Resolve-OneLoginSeedName -Key 'awhitfield' -Kind Username
 
         DESCRIPTION: Names a user
         OUTPUT: zz-test-awhitfield

@@ -19,7 +19,7 @@ function Import-AuthentikCredential {
         CreatedUtc and Path.
 
     .EXAMPLE
-        PS> $credential = Import-AuthentikCredential -Path $path
+        $credential = Import-AuthentikCredential -Path $path
 
         DESCRIPTION: Reads the record and recovers the token
         OUTPUT: The credential with its plaintext token

@@ -44,14 +44,14 @@ function New-AuthentikServiceApp {
         Protection, VaultName, HandoverVerified and Warnings.
 
     .EXAMPLE
-        PS> New-AuthentikServiceApp
+        New-AuthentikServiceApp
 
         DESCRIPTION: Creates the service account and writes the record
         OUTPUT: A banner naming the command to connect with from now on
         USE CASE: Once per instance, after connecting with an API token
 
     .EXAMPLE
-        PS> New-AuthentikServiceApp -UseSecretStore -Force
+        New-AuthentikServiceApp -UseSecretStore -Force
 
         DESCRIPTION: Replaces the account and keeps the new token in the vault
         OUTPUT: The banner, and the result under -PassThru

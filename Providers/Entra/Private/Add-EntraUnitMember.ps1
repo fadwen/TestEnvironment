@@ -36,7 +36,7 @@
         System.Int32, the number of objects successfully placed.
 
     .EXAMPLE
-        PS> Add-EntraUnitMember -UnitId $unit.Id -ObjectId $createdUserIds
+        Add-EntraUnitMember -UnitId $unit.Id -ObjectId $createdUserIds
 
         DESCRIPTION: Places every created user in the Users unit
         OUTPUT: 305

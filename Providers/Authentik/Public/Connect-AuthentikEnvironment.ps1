@@ -49,14 +49,14 @@ function Connect-AuthentikEnvironment {
         PSCustomObject. The connection, when -PassThru is supplied.
 
     .EXAMPLE
-        PS> Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $token
+        Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $token
 
         DESCRIPTION: Connects with an administrator's API token
         OUTPUT: Nothing, unless -PassThru is supplied
         USE CASE: The first session against an instance, before a service account exists
 
     .EXAMPLE
-        PS> Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ServiceAccount
+        Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ServiceAccount
 
         DESCRIPTION: Connects with the stored service account token
         OUTPUT: Nothing, unless -PassThru is supplied

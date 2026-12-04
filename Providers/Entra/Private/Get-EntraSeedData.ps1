@@ -23,7 +23,7 @@
         System.Management.Automation.PSCustomObject[]
 
     .EXAMPLE
-        PS> Get-EntraSeedData -Name EntraUsers
+        Get-EntraSeedData -Name EntraUsers
 
         DESCRIPTION: Loads the nine seed user definitions
         OUTPUT: One object per row, with the CSV headers as properties

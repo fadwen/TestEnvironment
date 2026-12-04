@@ -33,7 +33,7 @@ function Get-EntraTeardownCapability {
         DirectoryRoles, Layers and ApplicationsOwnedOnly.
 
     .EXAMPLE
-        PS> $capability = Get-EntraTeardownCapability
+        $capability = Get-EntraTeardownCapability
 
         DESCRIPTION: Judges the active connection
         OUTPUT: One Allowed flag and Reason per teardown layer

@@ -30,7 +30,7 @@ function Set-ADTestSeedTag {
         System.Int32, the number of objects stamped.
 
     .EXAMPLE
-        PS> Set-ADTestSeedTag -SearchBase 'OU=EdgeCases,OU=ZZ-TEST-TestData,DC=ad,DC=contoso,DC=com'
+        Set-ADTestSeedTag -SearchBase 'OU=EdgeCases,OU=ZZ-TEST-TestData,DC=ad,DC=contoso,DC=com'
 
         DESCRIPTION: Tags everything the edge cases created under their own container
         OUTPUT: The count stamped

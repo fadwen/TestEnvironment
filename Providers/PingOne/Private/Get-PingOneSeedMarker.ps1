@@ -30,7 +30,7 @@ function Get-PingOneSeedMarker {
         PSCustomObject with Prefix and Tag.
 
     .EXAMPLE
-        PS> Get-PingOneSeedMarker
+        Get-PingOneSeedMarker
 
         DESCRIPTION: Returns the marker for the connected environment
         OUTPUT: Prefix ZZ-TEST- and Tag ZZ-TEST-seed

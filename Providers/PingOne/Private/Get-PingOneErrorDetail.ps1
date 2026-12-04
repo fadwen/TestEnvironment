@@ -29,7 +29,7 @@ function Get-PingOneErrorDetail {
         the one-line form worth putting in an exception message.
 
     .EXAMPLE
-        PS> try { Invoke-WebRequest ... } catch { Get-PingOneErrorDetail -ErrorRecord $_ }
+        try { Invoke-WebRequest ... } catch { Get-PingOneErrorDetail -ErrorRecord $_ }
 
         DESCRIPTION: Turns a failure into something worth printing
         OUTPUT: Status 400, Code INVALID_DATA, Target name, and a summary naming all three

@@ -64,7 +64,7 @@
         Reports what would be written without writing it.
 
     .EXAMPLE
-        PS> .\New-FreeIPATestSeedData.ps1 -Verbose
+        .\New-FreeIPATestSeedData.ps1 -Verbose
 
         DESCRIPTION: Regenerates the four generated seed files at AD parity
         OUTPUT: Row counts per file

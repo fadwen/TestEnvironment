@@ -31,7 +31,7 @@ function Get-EntraBootstrapState {
         StaleRecord, NothingYet or Unknown, and Commands holds the exact commands to run next.
 
     .EXAMPLE
-        PS> Get-EntraBootstrapState
+        Get-EntraBootstrapState
 
         DESCRIPTION: Reads the tenant and the local record and names the scenario
         OUTPUT: An EntraBootstrapState with the next commands filled in

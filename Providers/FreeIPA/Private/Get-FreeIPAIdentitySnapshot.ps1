@@ -10,7 +10,7 @@ function Get-FreeIPAIdentitySnapshot {
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE
-        PS> (Get-FreeIPAIdentitySnapshot).Identities.Count
+        (Get-FreeIPAIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]

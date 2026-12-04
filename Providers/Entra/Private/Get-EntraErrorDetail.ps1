@@ -22,7 +22,7 @@
         System.String. A single-line description.
 
     .EXAMPLE
-        PS> Get-EntraErrorDetail -ErrorRecord $_
+        Get-EntraErrorDetail -ErrorRecord $_
 
         DESCRIPTION: Turns a failed response into something worth putting in an exception
         OUTPUT: Authorization_RequestDenied: Insufficient privileges to complete the operation. (request-id 3f2a...)

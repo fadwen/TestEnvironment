@@ -31,7 +31,7 @@
         System.String, the base64-encoded PFX.
 
     .EXAMPLE
-        PS> Get-TestVaultSecret -VaultName TestEnvironment -SecretName $name
+        Get-TestVaultSecret -VaultName TestEnvironment -SecretName $name
 
         DESCRIPTION: Retrieves the stored private key
         OUTPUT: The base64-encoded PFX

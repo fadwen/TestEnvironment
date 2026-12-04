@@ -38,7 +38,7 @@ function Invoke-TestParallel {
     .OUTPUTS
         PSCustomObject typed TestParallelResult per item: Index, Input, Output, Error, Success
     .EXAMPLE
-        PS> Invoke-TestParallel -InputObject $rows -Parameter @{ Connection = $connection } -ScriptBlock {
+        Invoke-TestParallel -InputObject $rows -Parameter @{ Connection = $connection } -ScriptBlock {
                 param($Item, $Parameter)
                 Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body $Item.Body -Connection $Parameter.Connection
             }

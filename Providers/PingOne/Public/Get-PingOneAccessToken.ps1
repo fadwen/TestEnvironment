@@ -33,14 +33,14 @@ function Get-PingOneAccessToken {
         PSCustomObject describing the token, or System.String with -AsPlainText.
 
     .EXAMPLE
-        PS> Get-TestAccessToken
+        Get-TestAccessToken
 
         DESCRIPTION: Returns the current token and when it expires
         OUTPUT: An object with ExpiresUtc and the scopes the token carries
         USE CASE: Checking that a connection is still good before a long run
 
     .EXAMPLE
-        PS> $bearer = Get-PingOneAccessToken -AsPlainText
+        $bearer = Get-PingOneAccessToken -AsPlainText
 
         DESCRIPTION: Fetches the raw token for an Authorization header
         OUTPUT: The token string

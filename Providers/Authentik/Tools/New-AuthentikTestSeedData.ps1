@@ -50,7 +50,7 @@
         Reports what would be written without writing it.
 
     .EXAMPLE
-        PS> .\New-AuthentikTestSeedData.ps1 -Verbose
+        .\New-AuthentikTestSeedData.ps1 -Verbose
 
         DESCRIPTION: Regenerates AuthentikUsers.csv and AuthentikGroups.csv at AD parity
         OUTPUT: Row counts per file

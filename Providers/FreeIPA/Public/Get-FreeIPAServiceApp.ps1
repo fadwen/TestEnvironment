@@ -30,7 +30,7 @@ function Get-FreeIPAServiceApp {
         CredentialPath, CreatedUtc, AccountExists and CredentialWorks.
 
     .EXAMPLE
-        PS> Get-FreeIPAServiceApp -TestCredential
+        Get-FreeIPAServiceApp -TestCredential
 
         DESCRIPTION: Reads the record and proves the password
         OUTPUT: The account's identifiers with CredentialWorks true or false

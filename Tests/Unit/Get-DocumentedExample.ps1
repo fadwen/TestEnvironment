@@ -32,8 +32,9 @@ function Get-DocumentedExample {
     .DESCRIPTION
     Reads the README files, the help Markdown, the comment-based help of every function and script,
     and the about topics, and emits one hashtable for each example: Source, Line, Name and Text.
-    The code of a comment-based example is the lines before its first blank line, without a PS>
-    prompt, which is what Get-Help shows as the command.
+    The code of a comment-based example is the lines before its first blank line, which is what
+    Get-Help shows as the command. A prompt typed in front of it is kept, so the suite can refuse
+    it: Get-Help adds its own (DOC-08).
 
     .PARAMETER ModuleRoot
     The root folder of the module, the folder that holds TestEnvironment.psd1.
@@ -112,7 +113,7 @@ function Get-DocumentedExample {
                         if ($code.Count -gt 0) { break }
                         continue
                     }
-                    $code.Add(($line -replace '^\s*PS[^>]*>\s?', ''))
+                    $code.Add($line)
                 }
                 @{
                     Source = & $relative $file.FullName

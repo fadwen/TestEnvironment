@@ -35,14 +35,14 @@ function Resolve-PingOneSeedName {
         System.String
 
     .EXAMPLE
-        PS> Resolve-PingOneSeedName -Key 'All Staff' -Kind DisplayName
+        Resolve-PingOneSeedName -Key 'All Staff' -Kind DisplayName
 
         DESCRIPTION: Names a group as the environment holds it
         OUTPUT: ZZ-TEST-All Staff
         USE CASE: Creating a group and finding it again at teardown
 
     .EXAMPLE
-        PS> Resolve-PingOneSeedName -Key 'awhitfield' -Kind Username
+        Resolve-PingOneSeedName -Key 'awhitfield' -Kind Username
 
         DESCRIPTION: Names a user as PingOne will store it
         OUTPUT: zz-test-awhitfield

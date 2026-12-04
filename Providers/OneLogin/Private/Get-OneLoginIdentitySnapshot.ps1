@@ -15,7 +15,7 @@ function Get-OneLoginIdentitySnapshot {
     .OUTPUTS
         PSCustomObject with Provider, Target and Identities
     .EXAMPLE
-        PS> (Get-OneLoginIdentitySnapshot).Identities.Count
+        (Get-OneLoginIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
