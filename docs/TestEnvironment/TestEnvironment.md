@@ -204,7 +204,7 @@ Creates the seeded certificate authority access control rules
 
 ### [New-FreeIPACertificate](New-FreeIPACertificate.md)
 
-Has the realm's CA issue the seeded certificates, and revokes the revoked ones
+Has the realm's CA issue the seeded certificates and revoke those marked revoked
 
 ### [New-FreeIPACertMapRule](New-FreeIPACertMapRule.md)
 

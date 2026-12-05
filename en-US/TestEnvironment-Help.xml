@@ -9626,7 +9626,7 @@ New-FreeIPACaAcl -WhatIf
     <command:details>
       <command:name>New-FreeIPACertificate</command:name>
       <maml:description>
-        <maml:para>Has the realm's CA issue the seeded certificates, and revokes the revoked ones</maml:para>
+        <maml:para>Has the realm's CA issue the seeded certificates and revoke those marked revoked</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPACertificate</command:noun>
