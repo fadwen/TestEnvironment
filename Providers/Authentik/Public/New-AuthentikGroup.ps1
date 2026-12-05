@@ -85,7 +85,7 @@ function New-AuthentikGroup {
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik group')) { continue }
 
         try {
-            $parents = [System.Collections.Generic.List[object]]::new()
+            $parents = [System.Collections.Generic.List[string]]::new()
             foreach ($parentKey in $parentsOf[$row.Name]) {
                 if ($pkByKey.ContainsKey($parentKey)) {
                     $parents.Add($pkByKey[$parentKey])

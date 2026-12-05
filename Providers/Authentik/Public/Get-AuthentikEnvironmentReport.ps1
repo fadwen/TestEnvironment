@@ -101,8 +101,10 @@ function Get-AuthentikEnvironmentReport {
     foreach ($group in $groups) {
         foreach ($pk in @($group.roles)) {
             $key = [string]$pk
-            if (-not $groupsByRole.ContainsKey($key)) { $groupsByRole[$key] = @() }
-            $groupsByRole[$key] += $group.name
+            if (-not $groupsByRole.ContainsKey($key)) {
+                $groupsByRole[$key] = [System.Collections.Generic.List[string]]::new()
+            }
+            $groupsByRole[$key].Add($group.name)
         }
     }
     $userNameByPk = @{}
@@ -160,14 +162,22 @@ function Get-AuthentikEnvironmentReport {
             foreach ($binding in $bindings) {
                 if ($binding.policy) {
                     $key = [string]$binding.policy
-                    if (-not $boundTo.ContainsKey($key)) { $boundTo[$key] = @() }
-                    $boundTo[$key] += [PSCustomObject]@{ Slug = $bindingTarget.Label; Order = $binding.order; Enabled = $binding.enabled }
+                    if (-not $boundTo.ContainsKey($key)) {
+                        $boundTo[$key] = [System.Collections.Generic.List[object]]::new()
+                    }
+                    $boundTo[$key].Add([PSCustomObject]@{
+                            Slug = $bindingTarget.Label
+                            Order = $binding.order
+                            Enabled = $binding.enabled
+                        })
                     continue
                 }
                 $subject = & $subjectOf $binding
                 if (-not $subject) { continue }
-                if (-not $grantedTo.ContainsKey($bindingTarget.Uuid)) { $grantedTo[$bindingTarget.Uuid] = @() }
-                $grantedTo[$bindingTarget.Uuid] += $subject
+                if (-not $grantedTo.ContainsKey($bindingTarget.Uuid)) {
+                    $grantedTo[$bindingTarget.Uuid] = [System.Collections.Generic.List[string]]::new()
+                }
+                $grantedTo[$bindingTarget.Uuid].Add($subject)
             }
         } catch {
             Write-Verbose "Could not read bindings for $($bindingTarget.Label): $($_.Exception.Message)"

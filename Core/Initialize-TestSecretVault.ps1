@@ -140,8 +140,6 @@
         # warning, because every read and write below would otherwise fail one at a time with
         # a less useful message.
         $unlocked = $false
-        $attempts = @($VaultPassword)
-
         # Only when the caller named no password of their own. The store is per USER and was
         # very likely configured by one of the three modules that preceded this one, each with
         # its own default - so a machine that has used ADTestEnvironment or OktaTestEnvironment
@@ -151,11 +149,16 @@
         # Tried in order, and only after the current default has failed, so nothing here
         # weakens the store: these are this project's own published defaults, on the caller's
         # own machine, and the alternative is a working credential made unreachable by a rename.
-        if (-not $PSBoundParameters.ContainsKey('VaultPassword')) {
-            foreach ($legacy in 'OktaTestEnvironmentPassword', 'ADTestEnvironmentPassword', 'EntraTestEnvironmentPassword') {
-                $attempts += (ConvertTo-SecureString -String $legacy -AsPlainText -Force)
+        $attempts = @(
+            $VaultPassword
+            if (-not $PSBoundParameters.ContainsKey('VaultPassword')) {
+                $legacyDefaults = 'OktaTestEnvironmentPassword', 'ADTestEnvironmentPassword',
+                    'EntraTestEnvironmentPassword'
+                foreach ($legacy in $legacyDefaults) {
+                    ConvertTo-SecureString -String $legacy -AsPlainText -Force
+                }
             }
-        }
+        )
 
         foreach ($attempt in $attempts) {
             try {
