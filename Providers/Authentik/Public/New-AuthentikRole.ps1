@@ -84,7 +84,7 @@ function New-AuthentikRole {
                 $result.PermissionsAssigned += $permissions.Count
             }
 
-            $assigned = @()
+            $assigned = [System.Collections.Generic.List[string]]::new()
             if (-not $SkipGroups) {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if (-not $groupByKey.ContainsKey($key)) {
@@ -105,7 +105,7 @@ function New-AuthentikRole {
                         $null = Invoke-AuthentikRequest @requestArgs
                         $group.roles = @($current + [string]$role.pk)
                     }
-                    $assigned += $key
+                    $assigned.Add($key)
                     $result.GroupsAssigned++
                 }
             }
@@ -115,7 +115,7 @@ function New-AuthentikRole {
                     Key = $row.Name
                     Name = $name
                     Permissions = $permissions
-                    Groups = $assigned
+                    Groups = $assigned.ToArray()
                 })
         } catch {
             $message = "Failed to create role '$name': $($_.Exception.Message)"

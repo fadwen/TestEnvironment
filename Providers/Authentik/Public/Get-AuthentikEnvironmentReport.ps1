@@ -138,10 +138,15 @@ function Get-AuthentikEnvironmentReport {
         if ($binding.user) { if ($userNameByPk.ContainsKey([string]$binding.user)) { return $userNameByPk[[string]$binding.user] } else { return "user $($binding.user)" } }
         $null
     }
-    $bindingTargets = @()
-    foreach ($application in $applications) { $bindingTargets += @{ Uuid = [string]$application.pbm_uuid; Label = $application.slug } }
-    foreach ($entitlement in $entitlements) { $bindingTargets += @{ Uuid = [string]$entitlement.pbm_uuid; Label = '{0}/{1}' -f $entitlement.app_slug, $entitlement.name } }
-    foreach ($rule in $rules) { $bindingTargets += @{ Uuid = [string]$rule.pk; Label = $rule.name } }
+    $bindingTargets = [System.Collections.Generic.List[hashtable]]::new()
+    foreach ($application in $applications) {
+        $bindingTargets.Add(@{ Uuid = [string]$application.pbm_uuid; Label = $application.slug })
+    }
+    foreach ($entitlement in $entitlements) {
+        $label = '{0}/{1}' -f $entitlement.app_slug, $entitlement.name
+        $bindingTargets.Add(@{ Uuid = [string]$entitlement.pbm_uuid; Label = $label })
+    }
+    foreach ($rule in $rules) { $bindingTargets.Add(@{ Uuid = [string]$rule.pk; Label = $rule.name }) }
     foreach ($bindingTarget in $bindingTargets) {
         try {
             $requestArgs = @{

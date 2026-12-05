@@ -77,7 +77,7 @@ function New-AuthentikScopeMapping {
                 Write-Verbose "Created scope mapping $name"
             }
 
-            $attached = @()
+            $attached = [System.Collections.Generic.List[string]]::new()
             if (-not $SkipProvider) {
                 foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
                     $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
@@ -112,7 +112,7 @@ function New-AuthentikScopeMapping {
                         $null = Invoke-AuthentikRequest @requestArgs
                         $result.ProvidersUpdated++
                     }
-                    $attached += $slug
+                    $attached.Add($slug)
                 }
             }
 
@@ -121,7 +121,7 @@ function New-AuthentikScopeMapping {
                     Key = $row.Name
                     Name = $name
                     ScopeName = $row.ScopeName
-                    Applications = $attached
+                    Applications = $attached.ToArray()
                 })
         } catch {
             $message = "Failed to create scope mapping '$name': $($_.Exception.Message)"

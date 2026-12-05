@@ -185,7 +185,7 @@ function New-AuthentikFlow {
                 Paginate = $true
             }
             $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
-            $boundStages = @()
+            $boundStages = [System.Collections.Generic.List[string]]::new()
             $stageKeys = @($row.Stages -split ';' | Where-Object { $_ })
             for ($index = 0; $index -lt $stageKeys.Count; $index++) {
                 $stageKey = $stageKeys[$index]
@@ -214,13 +214,13 @@ function New-AuthentikFlow {
                     }
                     $null = Invoke-AuthentikRequest @requestArgs
                 }
-                $boundStages += $stageKey
+                $boundStages.Add($stageKey)
             }
 
             # Attach to the providers behind the named applications, at the field the flow's
             # designation dictates. Only a seeded application ever resolves here, so the seed
             # can only ever change a provider it created.
-            $attached = @()
+            $attached = [System.Collections.Generic.List[string]]::new()
             if (-not $SkipProvider -and $flowFieldByDesignation.ContainsKey($row.Designation)) {
                 $field = $flowFieldByDesignation[$row.Designation]
                 foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
@@ -249,7 +249,7 @@ function New-AuthentikFlow {
                     }
                     $null = Invoke-AuthentikRequest @requestArgs
                     $result.ProvidersUpdated++
-                    $attached += $applicationSlug
+                    $attached.Add($applicationSlug)
                 }
             } elseif (-not $SkipProvider -and $row.Applications) {
                 $message = "Flow '$slug' is a $($row.Designation) flow, which no provider holds a field for. Not attached."
@@ -263,8 +263,8 @@ function New-AuthentikFlow {
                     Name = $name
                     Slug = $slug
                     Designation = $row.Designation
-                    Stages = $boundStages
-                    Applications = $attached
+                    Stages = $boundStages.ToArray()
+                    Applications = $attached.ToArray()
                 })
         } catch {
             $message = "Failed to create flow '$slug': $($_.Exception.Message)"

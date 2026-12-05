@@ -224,15 +224,15 @@ function Remove-AuthentikEnvironment {
     # left pointing at a target that is about to go.
     if ('Bindings' -notin $Keep) {
         try {
-            $bindingTargets = @()
+            $bindingTargets = [System.Collections.Generic.List[hashtable]]::new()
             foreach ($application in @(Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-                $bindingTargets += @{ Uuid = [string]$application.pbm_uuid; Name = $application.slug }
+                $bindingTargets.Add(@{ Uuid = [string]$application.pbm_uuid; Name = $application.slug })
             }
             foreach ($entitlement in @(Get-AuthentikSeededObject -Type Entitlements -Connection $connection)) {
-                $bindingTargets += @{ Uuid = [string]$entitlement.pbm_uuid; Name = $entitlement.name }
+                $bindingTargets.Add(@{ Uuid = [string]$entitlement.pbm_uuid; Name = $entitlement.name })
             }
             foreach ($rule in @(Get-AuthentikSeededObject -Type NotificationRules -Connection $connection)) {
-                $bindingTargets += @{ Uuid = [string]$rule.pk; Name = $rule.name }
+                $bindingTargets.Add(@{ Uuid = [string]$rule.pk; Name = $rule.name })
             }
             foreach ($bindingTarget in $bindingTargets) {
                 $requestArgs = @{

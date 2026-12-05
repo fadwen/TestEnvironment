@@ -569,6 +569,57 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($offending -join '; ') | Should-Be ''
     }
 
+    It 'grows no array with += inside a loop, outside the providers still to be converted' {
+        # STY-40. Each += copies the whole array, which Windows PowerShell 5.1 does on every
+        # pass. A collection is the output of the loop, or a List that is added to. The
+        # providers named here have not been converted yet, and each conversion removes its
+        # name, so the list only shrinks.
+        $notYet = 'AD', 'Entra', 'Okta'
+        $files = @(
+            foreach ($folder in 'Core', 'Providers', 'Public') {
+                Get-ChildItem -Path (Join-Path $script:ModuleRoot $folder) -Filter *.ps1 -Recurse
+            }
+        )
+        $files.Count | Should-BeGreaterThan 300
+
+        $offending = @(
+            foreach ($file in $files) {
+                $inProvider = [regex]::Match($file.FullName, '[\\/]Providers[\\/]([^\\/]+)[\\/]')
+                if ($inProvider.Success -and $notYet -contains $inProvider.Groups[1].Value) { continue }
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                $arrays = @($ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                            $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                            $node.Right.Extent.Text -match '^@\(\s*\)$'
+                        }, $true) | ForEach-Object { $_.Left.VariablePath.UserPath })
+                $grown = $ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                        $node.Operator -eq [System.Management.Automation.Language.TokenKind]::PlusEquals -and
+                        $node.Left -is [System.Management.Automation.Language.VariableExpressionAst]
+                    }, $true)
+                foreach ($growth in $grown) {
+                    if ($arrays -notcontains $growth.Left.VariablePath.UserPath) { continue }
+                    $parent = $growth.Parent
+                    while ($parent) {
+                        $isLoop = $parent -is [System.Management.Automation.Language.LoopStatementAst] -or
+                            ($parent -is [System.Management.Automation.Language.CommandAst] -and
+                            $parent.GetCommandName() -eq 'ForEach-Object')
+                        if ($isLoop) {
+                            '{0}:{1} {2}' -f $file.Name, $growth.Extent.StartLineNumber, $growth.Extent.Text
+                            break
+                        }
+                        $parent = $parent.Parent
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'keeps provider-specific calls out of Core' {
         # Core exists to hold what every provider shares. The moment a Core function calls into
         # one, the next provider inherits a dependency on a directory it has never heard of and
