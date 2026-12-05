@@ -6,8 +6,9 @@ Gets every usage example the repository shows a reader.
 Defines Get-DocumentedExample, which Examples.Tests.ps1 dot-sources twice: at discovery, to make
 one test per example, and before the tests run, to check every example in one pass. Each example
 is a hashtable with Source (the file, relative to the module root), Line, Name and Text. Also
-defines Test-DocumentedExamplePrompt, the one place the suite decides that an example types a
-prompt.
+defines Expand-DocumentedExampleSplat, which writes a splat out as the parameters its hashtable
+names so they can be bound, and Test-DocumentedExamplePrompt, the one place the suite decides
+that an example types a prompt.
 
 The examples are the fenced PowerShell blocks of every README.md and of the Markdown under docs,
 the .EXAMPLE sections of the comment-based help of every function and script under Core,
@@ -143,6 +144,121 @@ function Get-DocumentedExample {
             @{ Source = & $relative $file.FullName; Line = $index + 1; Name = 'line'; Text = $lines[$index].Trim() }
         }
     }
+}
+
+
+function Expand-DocumentedExampleSplat {
+    <#
+    .SYNOPSIS
+    Writes each splat of an example out as the parameters its hashtable names.
+
+    .DESCRIPTION
+    The static parameter binder cannot see into a splatted variable, so a call written with
+    @parameters would bind any key without complaint. An example that splats therefore has to
+    define the hashtable itself, as a literal; this replaces each @name with -Key:$(value) for
+    every key of the literal last assigned to $name before that splat, so the binder checks the
+    keys as parameters. A splat of anything else, a splat of a variable assigned only after it,
+    and a key that is not a plain parameter name, is returned as a problem. Text
+    that does not parse is returned unchanged with no problem, because the caller reports that.
+
+    .PARAMETER Text
+    The example's code, as Get-DocumentedExample returns it.
+
+    .EXAMPLE
+    Expand-DocumentedExampleSplat -Text "`$p = @{ Name = 'x' }`nGet-Thing @p"
+
+    Returns a Text in which the call reads Get-Thing -Name:$('x'), and no Problem.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Collections.Hashtable. Text, the expanded code, and Problem, an array of strings.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Text
+    )
+
+    $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$parseErrors)
+    if (@($parseErrors).Count -gt 0) {
+        return @{ Text = $Text; Problem = @() }
+    }
+
+    # Every assignment to each variable, in the order the example makes them: the hashtable literal
+    # assigned, or $null when the value was not one, and where the assignment ends.
+    $tables = @{}
+    $assignments = $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+        }, $true)
+    foreach ($assignment in ($assignments | Sort-Object -Property { $_.Extent.StartOffset })) {
+        if ($assignment.Left -isnot [System.Management.Automation.Language.VariableExpressionAst]) { continue }
+        $expression = $null
+        $right = $assignment.Right
+        if ($right -is [System.Management.Automation.Language.CommandExpressionAst]) {
+            $expression = $right.Expression
+        } elseif ($right -is [System.Management.Automation.Language.PipelineAst] -and
+            $right.PipelineElements.Count -eq 1 -and
+            $right.PipelineElements[0] -is [System.Management.Automation.Language.CommandExpressionAst]) {
+            $expression = $right.PipelineElements[0].Expression
+        }
+        if ($expression -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+            $expression = $expression.Child
+        }
+        $table = $null
+        if ($expression -is [System.Management.Automation.Language.HashtableAst]) { $table = $expression }
+        $variable = $assignment.Left.VariablePath.UserPath
+        if (-not $tables.ContainsKey($variable)) {
+            $tables[$variable] = [System.Collections.Generic.List[object]]::new()
+        }
+        $tables[$variable].Add(@{ End = $assignment.Extent.EndOffset; Table = $table })
+    }
+
+    $problems = [System.Collections.Generic.List[string]]::new()
+    $splats = $ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.VariableExpressionAst] -and $node.Splatted
+        }, $true)
+    # Replaced from the end, so each earlier extent still points at its own text.
+    $expanded = $Text
+    foreach ($splat in ($splats | Sort-Object -Property { $_.Extent.StartOffset } -Descending)) {
+        $name = $splat.VariablePath.UserPath
+        $start = $splat.Extent.StartOffset
+        # The example runs top to bottom, so the value a splat passes is the one last assigned
+        # before it, not the last one anywhere in the text.
+        $table = $null
+        if ($tables.ContainsKey($name)) {
+            foreach ($assigned in $tables[$name]) {
+                if ($assigned.End -le $start) { $table = $assigned.Table }
+            }
+        }
+        if ($null -eq $table) {
+            $problems.Add(('Splats @{0}, which the example does not define as a hashtable literal' -f $name))
+            continue
+        }
+        $parameters = foreach ($pair in $table.KeyValuePairs) {
+            $key = $pair.Item1
+            # A quoted key is a string constant too, and 'Display Name' would expand to a parameter
+            # and a stray positional argument, so the key's text is checked as well as its type.
+            $isPlainName = $key -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                $key.Value -match '^[A-Za-z_][A-Za-z0-9_]*$'
+            if (-not $isPlainName) {
+                $problems.Add(('Splats @{0}, whose key {1} is not a plain name' -f $name, $key.Extent.Text))
+                continue
+            }
+            '-{0}:$({1})' -f $key.Value, $pair.Item2.Extent.Text
+        }
+        $before = $expanded.Substring(0, $start)
+        $after = $expanded.Substring($splat.Extent.EndOffset)
+        $expanded = $before + (@($parameters) -join ' ') + $after
+    }
+
+    @{ Text = $expanded; Problem = $problems.ToArray() }
 }
 
 

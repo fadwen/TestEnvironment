@@ -69,7 +69,8 @@ function Connect-OneLoginEnvironment {
 
     .EXAMPLE
         $secret = Read-Host 'Client secret' -AsSecureString
-        Connect-TestEnvironment -Provider OneLogin -Subdomain contoso -ClientId 7f12... -ClientSecret $secret -SaveSecret
+        $client = @{ ClientId = '7f12...'; ClientSecret = $secret }
+        Connect-TestEnvironment -Provider OneLogin -Subdomain contoso @client -SaveSecret
 
         DESCRIPTION: First run, saving the credential for later ones
         OUTPUT: Nothing, unless -PassThru is given

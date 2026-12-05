@@ -26,7 +26,8 @@
 .PARAMETER PassThru
     Return the two verification results as well as writing the summary
 .EXAMPLE
-    ./Verify/Invoke-LiveCycle.ps1 -Provider PingOne -ConnectParameter @{ EnvironmentId = $env; ClientId = $client; UseStoredSecret = $true }
+    $connect = @{ EnvironmentId = $environmentId; ClientId = $client; UseStoredSecret = $true }
+    ./Verify/Invoke-LiveCycle.ps1 -Provider PingOne -ConnectParameter $connect
 
     Seeds the PingOne sandbox, verifies it, removes it, and verifies the removal.
 .EXAMPLE

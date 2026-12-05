@@ -32,7 +32,8 @@ function Confirm-TestTeardown {
         System.Boolean. True only when the question was asked and answered yes.
 
     .EXAMPLE
-        if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Okta test environment')) { return }
+        $caption = 'Remove Okta test environment'
+        if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption $caption)) { return }
 
         DESCRIPTION: Stops a teardown the operator did not confirm
         OUTPUT: False when refused, or when nobody could answer

@@ -25,12 +25,14 @@ function Test-TestSameOrigin {
     The address the credential was meant for, such as the address just requested.
 
     .EXAMPLE
-    Test-TestSameOrigin -Uri 'https://example.okta.com/api/v1/users?after=abc' -Reference 'https://example.okta.com/api/v1/users'
+    $asked = 'https://example.okta.com/api/v1/users'
+    Test-TestSameOrigin -Uri 'https://example.okta.com/api/v1/users?after=abc' -Reference $asked
 
     Returns $true: the next page is on the host that was just asked.
 
     .EXAMPLE
-    Test-TestSameOrigin -Uri 'https://elsewhere.example/api/v1/users' -Reference 'https://example.okta.com/api/v1/users'
+    $asked = 'https://example.okta.com/api/v1/users'
+    Test-TestSameOrigin -Uri 'https://elsewhere.example/api/v1/users' -Reference $asked
 
     Returns $false: the link points at another host.
 

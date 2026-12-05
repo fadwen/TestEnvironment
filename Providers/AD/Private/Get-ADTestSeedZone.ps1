@@ -36,7 +36,8 @@ function Get-ADTestSeedZone {
         Get-ADTestSeedZone
 
         DESCRIPTION: The zones for the connected domain
-        OUTPUT: @{ Forward = 'zz-test-lab.ad.contoso.com'; Reverse = '214.10.in-addr.arpa'; Subnet = '10.214'; NetworkId = '10.214.0.0/16' }
+        OUTPUT: @{ Forward = 'zz-test-lab.ad.contoso.com'; Reverse = '214.10.in-addr.arpa';
+        Subnet = '10.214'; NetworkId = '10.214.0.0/16' }
         USE CASE: Creating the zones, naming a record, and proving a zone is ours at teardown
 
     .NOTES

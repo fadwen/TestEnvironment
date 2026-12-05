@@ -67,7 +67,8 @@ function Invoke-FreeIPARequest {
         USE CASE: Ownership discovery before teardown
 
     .EXAMPLE
-        Invoke-FreeIPARequest -Method 'group_add' -Arguments 'zz-test-all-staff' -Options @{ description = 'Every employee [ZZ-TEST-seed]' }
+        $options = @{ description = 'Every employee [ZZ-TEST-seed]' }
+        Invoke-FreeIPARequest -Method 'group_add' -Arguments 'zz-test-all-staff' -Options $options
 
         DESCRIPTION: Creates a group
         OUTPUT: The envelope, with the group under .result

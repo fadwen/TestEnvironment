@@ -9,8 +9,8 @@ function New-AuthentikEnvironment {
         that carry their providers, the flows attached to them and the scope mappings,
         entitlements and policies that attach to them, notification rules before the bindings
         that make them fire, and tokens and invitations last because only the invitations
-        depend on anything, and that is the flows. Each step is attempted, recorded and followed by the next, so one
-        failing step does not abandon the rest.
+        depend on anything, and that is the flows. Each step is attempted, recorded and followed by
+        the next, so one failing step does not abandon the rest.
 
         A step that returns normally has not necessarily worked. Every component collects what
         it could not do into an Errors property rather than throwing on the first bad row, so

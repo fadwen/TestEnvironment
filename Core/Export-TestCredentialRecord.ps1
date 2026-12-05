@@ -52,7 +52,15 @@ function Export-TestCredentialRecord {
         PSCustomObject with Path, Protection, VaultName and SecretName.
 
     .EXAMPLE
-        Export-TestCredentialRecord -Path $path -Record ([ordered]@{ schemaVersion = 1; baseUrl = $url; username = $name }) -Secret $token -SecretField tokenProtected -SecretName "Lab-$host" -VaultName 'AuthentikEnvironment' -Confirm:$false
+        $export = @{
+            Path = $path
+            Record = [ordered]@{ schemaVersion = 1; baseUrl = $url; username = $name }
+            Secret = $token
+            SecretField = 'tokenProtected'
+            SecretName = "Lab-$hostName"
+            VaultName = 'AuthentikEnvironment'
+        }
+        Export-TestCredentialRecord @export -Confirm:$false
 
         DESCRIPTION: Writes a record with the token DPAPI-protected
         OUTPUT: Path and Protection 'DPAPI'
