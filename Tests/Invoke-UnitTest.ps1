@@ -133,6 +133,9 @@ $InformationPreference = 'Continue'
 
 $repositoryRoot = Split-Path -Path $PSScriptRoot -Parent
 $testPath = Convert-Path -LiteralPath $Path
+# Each decision this script makes lives in a function there, so UnitTestGate.Tests.ps1 can prove
+# that every one of them fails a run it should fail.
+. (Join-Path -Path $PSScriptRoot -ChildPath 'Helpers/UnitTestGate.ps1')
 
 Import-Module -Name Pester -RequiredVersion $PesterVersion -DisableNameChecking -ErrorAction Stop
 
@@ -152,8 +155,6 @@ if ($TagFilter) {
 }
 
 if ($Coverage) {
-    # Every entry has to match something: a pattern that matches nothing is reported as zero
-    # commands in zero files, and the run still passes.
     $coveragePatterns = @(
         'TestEnvironment.psm1'
         'Core/*.ps1'
@@ -162,13 +163,7 @@ if ($Coverage) {
         'Providers/*/Public/*.ps1'
         'Providers/*/Initialize.ps1'
     )
-    $coveragePaths = foreach ($pattern in $coveragePatterns) {
-        $fullPattern = Join-Path -Path $repositoryRoot -ChildPath $pattern
-        if (@(Get-ChildItem -Path $fullPattern -File).Count -eq 0) {
-            throw "The coverage path '$pattern' matches no file."
-        }
-        $fullPattern
-    }
+    $coveragePaths = Resolve-UnitTestCoveragePath -RepositoryRoot $repositoryRoot -Pattern $coveragePatterns
     $configuration.CodeCoverage.Enabled = $true
     $configuration.CodeCoverage.Path = @($coveragePaths)
     $configuration.CodeCoverage.CoveragePercentTarget = $MinimumCoverage
@@ -185,34 +180,15 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 # The global error preference is the one the module's functions see, and it differs between a
 # workflow step and a prompt. It is held at Stop for the run, the stricter value and the one a
 # workflow step has, and restored afterwards.
-$callerErrorPreference = $global:ErrorActionPreference
-$result = $null
-try {
-    $global:ErrorActionPreference = 'Stop'
-    $result = & {
-        Set-StrictMode -Off
-        # The test files read this scope's preference, not the global one. Set here so that
-        # they are under Stop as well, however the script was started.
-        $ErrorActionPreference = 'Stop'
-        Invoke-Pester -Configuration $configuration
-    }
-} finally {
-    $global:ErrorActionPreference = $callerErrorPreference
+$result = Invoke-UnitTestUnderStop -ScriptBlock { Invoke-Pester -Configuration $configuration }
+
+$runFailure = Get-UnitTestRunFailure -Result $result -TestPath $testPath -Seed $seed
+if ($runFailure) {
+    throw $runFailure
 }
 
-# TotalCount is what discovery found, whatever the filter left of it, so the tests that ran
-# are counted from their outcomes.
-if ($null -eq $result -or ($result.PassedCount + $result.FailedCount) -eq 0) {
-    throw "Pester ran no tests from '$testPath'."
-}
-
-if ($result.Result -ne 'Passed') {
-    $summary = 'Failed tests: {0}. Failed blocks: {1}. Failed files: {2}.' -f @(
-        $result.FailedCount, $result.FailedBlocksCount, $result.FailedContainersCount)
-    throw "Pester result is '$($result.Result)'. $summary Repeat the order with -ShuffleSeed $seed."
-}
-
-Write-Information ('{0} passed, {1} skipped, in {2:n0} seconds.' -f @(
+Write-Information ([string]::Format([System.Globalization.CultureInfo]::InvariantCulture,
+        '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
 # Failures of the time budget and the coverage floor are collected and thrown together after
@@ -231,66 +207,40 @@ $failures = [System.Collections.Generic.List[string]]::new()
 # quarter over it, so a budget failure is a suite slower than the slowest runner has ever made
 # it. That never fails for the runner, and the price is that it catches a large slowdown, not
 # every one: on a fast runner the suite can become more than twice as slow before a run fails.
-$editionBudget = @{ Core = 300; Desktop = 500 }
-$budget = $DurationBudget
-if (-not $PSBoundParameters.ContainsKey('DurationBudget')) {
-    # The edition is read here and not through Get-TestRuntime, which the module invariant names
-    # as the one place that reads it, because this script does not ship and the module is not
-    # imported until Pester runs. The contract test for that invariant covers shipped code only.
-    $budget = $editionBudget[$PSVersionTable.PSEdition]
+# The edition is read here and not through Get-TestRuntime, which the module invariant names as
+# the one place that reads it, because this script does not ship and the module is not imported
+# until Pester runs. The contract test for that invariant covers shipped code only.
+$budgetParameters = @{ Edition = $PSVersionTable.PSEdition }
+if ($PSBoundParameters.ContainsKey('DurationBudget')) {
+    $budgetParameters['DurationBudget'] = $DurationBudget
 }
-$seconds = [math]::Round($result.Duration.TotalSeconds)
-if ($budget -gt 0) {
-    $limit = $budget * 1.25
-    if ($seconds -gt $limit) {
-        $failures.Add(('The tests took {0} seconds, more than {1:0.##}, a quarter over the budget of {2}.' -f @(
-                    $seconds, $limit, $budget)))
-    } elseif ($seconds -gt $budget) {
-        Write-Warning ('The tests took {0} seconds, over the budget of {1}. The run fails past {2:0.##}.' -f @(
-                $seconds, $budget, $limit))
-    }
+$budget = Get-UnitTestDurationBudget @budgetParameters
+$verdict = Get-UnitTestDurationVerdict -Seconds ([math]::Round($result.Duration.TotalSeconds)) -Budget $budget
+if ($verdict.Warning) {
+    Write-Warning $verdict.Warning
+}
+if ($verdict.Failure) {
+    $failures.Add($verdict.Failure)
 }
 
 if ($Coverage) {
-    $analyzed = $result.CodeCoverage.CommandsAnalyzedCount
-    if ($analyzed -eq 0) {
-        throw 'Coverage analysed no commands, so the figure means nothing.'
+    $reportParameters = @{
+        CodeCoverage = $result.CodeCoverage
+        RepositoryRoot = $repositoryRoot
+        MinimumCoverage = $MinimumCoverage
     }
-
-    # Missed and executed commands by area: Core, Public, the root module, and each provider.
-    $areaOf = {
-        param([string]$file)
-        $relative = $file.Substring($repositoryRoot.Length).TrimStart('\', '/') -replace '\\', '/'
-        $parts = $relative -split '/'
-        if ($parts[0] -eq 'Providers' -and $parts.Count -gt 1) {
-            return 'Providers/' + $parts[1]
-        }
-        if ($parts.Count -eq 1) {
-            return 'Root module'
-        }
-        $parts[0]
-    }
-    $areas = @{}
-    foreach ($kind in 'CommandsExecuted', 'CommandsMissed') {
-        foreach ($command in @($result.CodeCoverage.$kind)) {
-            $area = & $areaOf $command.File
-            if (-not $areas.ContainsKey($area)) {
-                $areas[$area] = @{ CommandsExecuted = 0; CommandsMissed = 0 }
-            }
-            $areas[$area][$kind]++
-        }
-    }
+    $report = Get-UnitTestCoverageReport @reportParameters
     Write-Information 'Coverage by area, in percent of commands:'
-    foreach ($area in ($areas.Keys | Sort-Object)) {
-        $executed = $areas[$area]['CommandsExecuted']
-        $total = $executed + $areas[$area]['CommandsMissed']
-        Write-Information ('  {0,-22} {1,6:n1}  of {2,5} commands' -f $area, (100 * $executed / $total), $total)
+    # Every figure is written with the invariant culture, as the failure messages are: -f takes
+    # the current culture and would write 72,42 on a workstation whose decimal separator is a comma.
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    foreach ($area in $report.Areas) {
+        Write-Information ([string]::Format($invariant, '  {0,-22} {1,6:n1}  of {2,5} commands',
+                $area.Area, (100 * $area.Executed / $area.Total), $area.Total))
     }
-
-    $percent = [math]::Round($result.CodeCoverage.CoveragePercent, 2)
-    Write-Information "Coverage of the module: $percent percent of $analyzed commands. The minimum is $MinimumCoverage."
-    if ($percent -lt $MinimumCoverage) {
-        $failures.Add("Code coverage is $percent percent. The minimum is $MinimumCoverage.")
+    Write-Information "Coverage of the module: $($report.Percent) percent of $($report.Analyzed) commands. The minimum is $MinimumCoverage."
+    if ($report.Failure) {
+        $failures.Add($report.Failure)
     }
 }
 

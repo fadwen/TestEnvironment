@@ -11,15 +11,18 @@ safe to run on a workstation. On a GitHub-hosted runner it takes between 140 and
 under PowerShell 7.6 with coverage, and between 200 and 500 seconds under Windows PowerShell 5.1,
 depending on the runner.
 
-`Helpers\` holds what more than one suite needs to read the module's source and data. It is never
-shipped. `CommandAst.ps1` finds the script blocks a command call is given, on the call or in a
+`Helpers\` holds code the test run shares and that does not ship: what more than one suite needs to
+read the module's source and data, and the decisions of the run itself. `CommandAst.ps1` finds the script blocks a command call is given, on the call or in a
 splatted table, and the splats whose table it cannot find; the contract suite and
 `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
 table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV file whose field
 count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
 the one line a test asserts is empty. Every provider's seed data suite and
-`Core\SeedPeople.Tests.ps1` dot-source it.
+`Core\SeedPeople.Tests.ps1` dot-source it. `UnitTestGate.ps1` holds every decision
+`Invoke-UnitTest.ps1` makes about a run - whether it passed, the coverage paths and floor, the time
+budget, the error preference it runs under - as one function each; the script dot-sources it, and
+`Unit\UnitTestGate.Tests.ps1` proves that each one fails a run it should fail.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that
@@ -39,7 +42,9 @@ asserts what a freshly imported module looks like.
 
 `Invoke-UnitTest.ps1` is what both test jobs in CI run. It imports Pester 6.2.0, shuffles, and
 fails unless Pester's result is `Passed` and at least one test ran: a failed `BeforeAll` or a file
-that failed discovery fails no test, so a count of failed tests would let both through.
+that failed discovery fails no test, so a count of failed tests would let both through. Each of
+these checks has a test in `Unit\UnitTestGate.Tests.ps1`, because a check that broke would let CI
+pass a run it should fail, and nothing else would notice.
 
 It also fails when the tests take more than a quarter longer than their time budget: 300 seconds on
 PowerShell 7 and 500 on Windows PowerShell, about the slowest runs measured on CI. The time on a

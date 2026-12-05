@@ -1,0 +1,403 @@
+function Invoke-UnitTestUnderStop {
+    <#
+    .SYNOPSIS
+    Runs a script block with the global error preference held at Stop, and puts it back after.
+
+    .DESCRIPTION
+    A module's functions read the global $ErrorActionPreference, which is Stop in a workflow step
+    and Continue at a prompt. The unit suite runs under Stop in both places, so a result on a
+    workstation means what it means in CI. The caller's global preference is restored in finally,
+    whether the block returns or throws.
+
+    The block runs in a child scope with strict mode off and a local preference of Stop. Strict
+    mode is inherited by every scope a script calls, and the test files are not run under it
+    anywhere else; the test files read the local preference, not the global one.
+
+    .PARAMETER ScriptBlock
+    The work to run, usually the call to Invoke-Pester. Its output is returned.
+
+    .EXAMPLE
+    Invoke-UnitTestUnderStop -ScriptBlock { Invoke-Pester -Configuration $configuration }
+
+    Runs Pester under Stop and returns its result.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Object. Whatever the script block writes.
+    #>
+    [CmdletBinding()]
+    [OutputType([object])]
+    param(
+        [Parameter(Mandatory)]
+        [scriptblock]$ScriptBlock
+    )
+
+    $callerErrorPreference = $global:ErrorActionPreference
+    try {
+        $global:ErrorActionPreference = 'Stop'
+        & {
+            param([scriptblock]$Work)
+            Set-StrictMode -Off
+            $ErrorActionPreference = 'Stop'
+            & $Work
+        } $ScriptBlock
+    } finally {
+        $global:ErrorActionPreference = $callerErrorPreference
+    }
+}
+
+
+function Get-UnitTestRunFailure {
+    <#
+    .SYNOPSIS
+    Gets the reason a Pester run fails the gate, or nothing when it passes.
+
+    .DESCRIPTION
+    A run fails when Pester returned nothing, when no test ran, and when its result is not
+    Passed. TotalCount is what discovery found, whatever a tag filter left of it, so the tests
+    that ran are counted from their outcomes. The result is tested rather than the count of
+    failed tests, because a failed BeforeAll or a file that fails discovery fails no test.
+
+    .PARAMETER Result
+    The object Invoke-Pester returned with Run.PassThru, or $null when it returned nothing.
+
+    .PARAMETER TestPath
+    The file or folder that was run, named in the message.
+
+    .PARAMETER Seed
+    The shuffle seed of the run, repeated in the message so the order can be replayed.
+
+    .EXAMPLE
+    Get-UnitTestRunFailure -Result $result -TestPath $testPath -Seed $seed
+
+    Returns a message when the run failed, and nothing when it passed.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowNull()]
+        [object]$Result,
+
+        [Parameter(Mandatory)]
+        [string]$TestPath,
+
+        [Parameter(Mandatory)]
+        [int]$Seed
+    )
+
+    if ($null -eq $Result -or ($Result.PassedCount + $Result.FailedCount) -eq 0) {
+        return "Pester ran no tests from '$TestPath'."
+    }
+
+    if ($Result.Result -ne 'Passed') {
+        $summary = 'Failed tests: {0}. Failed blocks: {1}. Failed files: {2}.' -f @(
+            $Result.FailedCount, $Result.FailedBlocksCount, $Result.FailedContainersCount)
+        return "Pester result is '$($Result.Result)'. $summary Repeat the order with -ShuffleSeed $Seed."
+    }
+}
+
+
+function Resolve-UnitTestCoveragePath {
+    <#
+    .SYNOPSIS
+    Turns the coverage patterns into full paths, and fails on one that matches no file.
+
+    .DESCRIPTION
+    Pester reports a coverage pattern that matches nothing as zero commands in zero files, and
+    the run still passes, so a renamed folder would quietly drop out of the figure. Each
+    pattern is joined to the repository root and must match at least one file.
+
+    .PARAMETER RepositoryRoot
+    The root folder of the repository.
+
+    .PARAMETER Pattern
+    The coverage patterns, relative to the repository root, such as Core/*.ps1.
+
+    .EXAMPLE
+    Resolve-UnitTestCoveragePath -RepositoryRoot $repositoryRoot -Pattern 'Core/*.ps1', 'Public/*.ps1'
+
+    Returns the two patterns as full paths, or fails naming the one that matches nothing.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$RepositoryRoot,
+
+        [Parameter(Mandatory)]
+        [string[]]$Pattern
+    )
+
+    foreach ($item in $Pattern) {
+        $fullPattern = Join-Path -Path $RepositoryRoot -ChildPath $item
+        if (@(Get-ChildItem -Path $fullPattern -File -ErrorAction SilentlyContinue).Count -eq 0) {
+            $exception = [System.IO.FileNotFoundException]::new("The coverage path '$item' matches no file.")
+            $category = [System.Management.Automation.ErrorCategory]::ObjectNotFound
+            $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                $exception, 'CoveragePathMatchesNothing', $category, $item)
+            $PSCmdlet.ThrowTerminatingError($errorRecord)
+        }
+        $fullPattern
+    }
+}
+
+
+function Get-UnitTestDurationBudget {
+    <#
+    .SYNOPSIS
+    Gets the time budget of a run, in seconds.
+
+    .DESCRIPTION
+    A budget passed with -DurationBudget is used as it is, 0 among them, which turns the check
+    off. Otherwise the budget is the one measured on CI for the edition: 300 seconds on
+    PowerShell 7 and 500 on Windows PowerShell. Invoke-UnitTest.ps1 says how those were measured.
+
+    .PARAMETER DurationBudget
+    The budget in seconds, when the caller chose one. Leave it out to take the edition's.
+
+    .PARAMETER Edition
+    The edition of the running PowerShell, Core or Desktop, as $PSVersionTable.PSEdition says.
+
+    .EXAMPLE
+    Get-UnitTestDurationBudget -Edition 'Desktop'
+
+    Returns 500.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Int32.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter()]
+        [int]$DurationBudget,
+
+        [Parameter(Mandatory)]
+        [ValidateSet('Core', 'Desktop')]
+        [string]$Edition
+    )
+
+    if ($PSBoundParameters.ContainsKey('DurationBudget')) {
+        return $DurationBudget
+    }
+    @{ Core = 300; Desktop = 500 }[$Edition]
+}
+
+
+function Get-UnitTestDurationVerdict {
+    <#
+    .SYNOPSIS
+    Judges a run's duration against its budget.
+
+    .DESCRIPTION
+    A run over the budget earns a warning, and one more than a quarter over it a failure. A
+    budget of 0 judges nothing. Exactly one of Failure and Warning is set when the run is over,
+    and neither when it is within the budget.
+
+    .PARAMETER Seconds
+    The run's duration in whole seconds, Pester's own figure.
+
+    .PARAMETER Budget
+    The budget in seconds, from Get-UnitTestDurationBudget.
+
+    .EXAMPLE
+    Get-UnitTestDurationVerdict -Seconds 320 -Budget 300
+
+    Returns a warning: 320 is over 300 but not over 375.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.DurationVerdict. Failure and Warning, each a message or $null.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.DurationVerdict')]
+    param(
+        [Parameter(Mandatory)]
+        [double]$Seconds,
+
+        [Parameter(Mandatory)]
+        [int]$Budget
+    )
+
+    # Formatted with the invariant culture, so a workstation whose decimal separator is a comma
+    # writes the same figures as CI.
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    $failure = $null
+    $warning = $null
+    if ($Budget -gt 0) {
+        $limit = $Budget * 1.25
+        if ($Seconds -gt $limit) {
+            $failure = [string]::Format($invariant,
+                'The tests took {0} seconds, more than {1:0.##}, a quarter over the budget of {2}.',
+                $Seconds, $limit, $Budget)
+        } elseif ($Seconds -gt $Budget) {
+            $warning = [string]::Format($invariant,
+                'The tests took {0} seconds, over the budget of {1}. The run fails past {2:0.##}.',
+                $Seconds, $Budget, $limit)
+        }
+    }
+
+    [PSCustomObject]@{
+        PSTypeName = 'TestEnvironment.Tests.DurationVerdict'
+        Failure = $failure
+        Warning = $warning
+    }
+}
+
+
+function Get-UnitTestCoverageArea {
+    <#
+    .SYNOPSIS
+    Names the area of the module a file belongs to, for the coverage report.
+
+    .DESCRIPTION
+    A file under Providers belongs to its provider, a file directly in the repository root to
+    the root module, and any other file to its top folder, such as Core or Public. One figure for
+    the module hides an area far below the rest, so the coverage is listed by area.
+
+    .PARAMETER RepositoryRoot
+    The root folder of the repository.
+
+    .PARAMETER File
+    The full path of a file under the repository root, with either kind of separator.
+
+    .EXAMPLE
+    Get-UnitTestCoverageArea -RepositoryRoot 'C:\repo' -File 'C:\repo\Providers\Okta\Private\Get-OktaUser.ps1'
+
+    Returns Providers/Okta.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$RepositoryRoot,
+
+        [Parameter(Mandatory)]
+        [string]$File
+    )
+
+    $relative = $File.Substring($RepositoryRoot.Length).TrimStart('\', '/') -replace '\\', '/'
+    $parts = @($relative -split '/')
+    if ($parts[0] -eq 'Providers' -and $parts.Count -gt 1) {
+        return 'Providers/' + $parts[1]
+    }
+    if ($parts.Count -eq 1) {
+        return 'Root module'
+    }
+    $parts[0]
+}
+
+
+function Get-UnitTestCoverageReport {
+    <#
+    .SYNOPSIS
+    Summarises a run's command coverage by area and against the floor.
+
+    .DESCRIPTION
+    Counts the executed and missed commands of each area, rounds the module's coverage to two
+    places, and sets Failure when it is below the floor. Coverage that analysed no commands is a
+    terminating error rather than a figure, because zero commands means the coverage paths
+    matched nothing Pester could read, and the floor would pass or fail by accident.
+
+    .PARAMETER CodeCoverage
+    The CodeCoverage property of the Pester result.
+
+    .PARAMETER RepositoryRoot
+    The root folder of the repository, for naming each file's area.
+
+    .PARAMETER MinimumCoverage
+    The lowest coverage, in percent of commands, that passes.
+
+    .EXAMPLE
+    Get-UnitTestCoverageReport -CodeCoverage $result.CodeCoverage -RepositoryRoot $repositoryRoot -MinimumCoverage 72
+
+    Returns the coverage of each area, the module's figure, and a failure message below 72 percent.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.CoverageReport. Areas (one object per area, sorted by name, with Area,
+    Executed and Total), Analyzed, Percent and Failure.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.CoverageReport')]
+    param(
+        [Parameter(Mandatory)]
+        [object]$CodeCoverage,
+
+        [Parameter(Mandatory)]
+        [string]$RepositoryRoot,
+
+        [Parameter(Mandatory)]
+        [double]$MinimumCoverage
+    )
+
+    $analyzed = $CodeCoverage.CommandsAnalyzedCount
+    if ($analyzed -eq 0) {
+        $exception = [System.InvalidOperationException]::new('Coverage analysed no commands, so the figure means nothing.')
+        $category = [System.Management.Automation.ErrorCategory]::InvalidResult
+        $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+            $exception, 'CoverageAnalysedNothing', $category, $null)
+        $PSCmdlet.ThrowTerminatingError($errorRecord)
+    }
+
+    $counts = @{}
+    foreach ($kind in 'CommandsExecuted', 'CommandsMissed') {
+        foreach ($command in @($CodeCoverage.$kind)) {
+            $area = Get-UnitTestCoverageArea -RepositoryRoot $RepositoryRoot -File $command.File
+            if (-not $counts.ContainsKey($area)) {
+                $counts[$area] = @{ CommandsExecuted = 0; CommandsMissed = 0 }
+            }
+            $counts[$area][$kind]++
+        }
+    }
+    $areas = foreach ($area in ($counts.Keys | Sort-Object)) {
+        $executed = $counts[$area]['CommandsExecuted']
+        [PSCustomObject]@{
+            Area = $area
+            Executed = $executed
+            Total = $executed + $counts[$area]['CommandsMissed']
+        }
+    }
+
+    $percent = [math]::Round($CodeCoverage.CoveragePercent, 2)
+    $failure = $null
+    if ($percent -lt $MinimumCoverage) {
+        $failure = "Code coverage is $percent percent. The minimum is $MinimumCoverage."
+    }
+
+    [PSCustomObject]@{
+        PSTypeName = 'TestEnvironment.Tests.CoverageReport'
+        Areas = @($areas)
+        Analyzed = $analyzed
+        Percent = $percent
+        Failure = $failure
+    }
+}
