@@ -1,7 +1,7 @@
 function Get-OktaIdentitySnapshot {
     <#
     .SYNOPSIS
-        Reads the org's seeded users as identities Compare-TestEnvironment can match
+        Reads the org's seeded users as identities for Compare-TestEnvironment
     .DESCRIPTION
         The users teardown would find. The key is the login's local part, jnino from
         jnino@oktalab.example.com, which is the shared login every other provider keeps. Enabled
