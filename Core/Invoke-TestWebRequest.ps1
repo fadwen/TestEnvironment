@@ -237,7 +237,7 @@
             try {
                 $stream = $errorResponse.GetResponseStream()
                 if ($stream) {
-                    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+                    $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8)
                     try { $body = $reader.ReadToEnd() } finally { $reader.Dispose() }
                 }
             } catch { Write-Verbose "Could not read the failed response's body: $($_.Exception.Message)" }

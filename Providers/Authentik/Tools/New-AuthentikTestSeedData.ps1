@@ -2,7 +2,7 @@
 
 <#
     .SYNOPSIS
-        Regenerates the Authentik user and group seed CSVs from the AD provider's, at AD parity
+        Regenerates the Authentik user and group seed CSVs from the AD provider's data
 
     .DESCRIPTION
         This is an authoring tool, not part of the module. It runs by hand when the seed data
@@ -55,6 +55,12 @@
         DESCRIPTION: Regenerates AuthentikUsers.csv and AuthentikGroups.csv at AD parity
         OUTPUT: Row counts per file
         USE CASE: After changing the core rows, or after the AD provider's data changes
+
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        System.String. One line per file written, with its name, row count and path.
 
     .NOTES
         Author: Jeffrey Stuhr

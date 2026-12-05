@@ -97,8 +97,8 @@ This command does not accept pipeline input.
 ### TestEnvironmentRuntime
 
 Edition, Version and Platform; Preferred and Recommendation; Capability with SkipHttpErrorCheck,
-HttpTimeouts, JsonAsHashtable, ModernTls and NativeUtf8; Http with ErrorBody, Tls, Encoding and
-Progress; and Parallel.
+HttpTimeouts, JsonAsHashtable, CsvTypeInformationOptIn, ModernTls and NativeUtf8; Http with
+ErrorBody, Tls, Encoding and Progress; and Parallel.
 
 ## NOTES
 

@@ -157,7 +157,7 @@ function Get-OneLoginSeededObject {
     $hasPrefix = { param($name) ([string]$name).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }
     $idSet = {
         param([string[]]$Ids)
-        $set = New-Object 'System.Collections.Generic.HashSet[string]'
+        $set = [System.Collections.Generic.HashSet[string]]::new()
         foreach ($id in @($Ids)) { if ($id) { $null = $set.Add([string]$id) } }
         return , $set
     }
@@ -250,7 +250,7 @@ function Get-OneLoginSeededObject {
         }
 
         'SelfRegistration' {
-            $result = New-Object System.Collections.Generic.List[object]
+            $result = [System.Collections.Generic.List[object]]::new()
             $listed = Invoke-OneLoginRequest -Method GET -Path 'self_registration_profiles' -Connection $Connection
             foreach ($summary in @($listed.self_registration_profiles | Where-Object { $null -ne $_ })) {
                 if (-not $summary.id -or -not (& $hasPrefix $summary.name)) { continue }
@@ -269,7 +269,7 @@ function Get-OneLoginSeededObject {
         }
 
         'Roles' {
-            $result = New-Object System.Collections.Generic.List[object]
+            $result = [System.Collections.Generic.List[object]]::new()
             foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $Connection)) {
                 if ($null -eq $role -or -not $role.id -or -not (& $hasPrefix $role.name)) { continue }
 
@@ -305,7 +305,7 @@ function Get-OneLoginSeededObject {
             $policyById = @{}
             foreach ($policy in (& $list 'policies')) { $policyById[[string]$policy.id] = $policy }
 
-            $result = New-Object System.Collections.Generic.List[object]
+            $result = [System.Collections.Generic.List[object]]::new()
             foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $Connection)) {
                 if ($null -eq $group -or -not $group.id -or -not (& $hasPrefix $group.name)) { continue }
 
@@ -351,11 +351,11 @@ function Get-OneLoginSeededObject {
             foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $Connection)) {
                 if ($null -eq $group -or -not $group.policy_id) { continue }
                 $key = [string]$group.policy_id
-                if (-not $usedBy.ContainsKey($key)) { $usedBy[$key] = New-Object System.Collections.Generic.List[string] }
+                if (-not $usedBy.ContainsKey($key)) { $usedBy[$key] = [System.Collections.Generic.List[string]]::new() }
                 $usedBy[$key].Add([string]$group.id)
             }
 
-            $result = New-Object System.Collections.Generic.List[object]
+            $result = [System.Collections.Generic.List[object]]::new()
             foreach ($policy in (& $list 'policies')) {
                 if (-not $policy.id -or -not (& $hasPrefix $policy.name)) { continue }
                 $groups = @()
@@ -389,7 +389,7 @@ function Get-OneLoginSeededObject {
             # and one object plus another is not an array.
             $all = @(@(& $list 'mappings') + @(& $list 'mappings' @{ enabled = 'false' }))
             $seen = @{}
-            $result = New-Object System.Collections.Generic.List[object]
+            $result = [System.Collections.Generic.List[object]]::new()
             $source = 'custom_attribute_{0}' -f $attribute
             foreach ($mapping in $all) {
                 if (-not $mapping.id -or $seen.ContainsKey([string]$mapping.id)) { continue }
@@ -429,7 +429,7 @@ function Get-OneLoginSeededObject {
         'AppRules' {
             # Only on apps this module proves: a rule on somebody else's app is somebody else's,
             # whatever it is called. Enabled and disabled rules are two listings, as with mappings.
-            $result = New-Object System.Collections.Generic.List[object]
+            $result = [System.Collections.Generic.List[object]]::new()
             foreach ($appId in @($ownedApps)) {
                 $seen = @{}
                 foreach ($rule in @(@(& $list "apps/$appId/rules") + @(& $list "apps/$appId/rules" @{ enabled = 'false' }))) {
@@ -460,7 +460,7 @@ function Get-OneLoginSeededObject {
 
         'Hooks' {
             $line = $script:OneLoginHookMarker -f $marker.Description
-            $result = New-Object System.Collections.Generic.List[object]
+            $result = [System.Collections.Generic.List[object]]::new()
             foreach ($summary in (& $list 'hooks')) {
                 if (-not $summary.id) { continue }
                 # The hook itself, because the listing leaves its code out, and the code is where the

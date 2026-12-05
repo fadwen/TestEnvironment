@@ -62,7 +62,7 @@
             $rsa = [System.Security.Cryptography.RSA]::Create($KeySize)
         } catch {
             Write-Verbose "RSA::Create(int) unavailable ($($_.Exception.Message)); using RSACryptoServiceProvider."
-            $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider($KeySize)
+            $rsa = [System.Security.Cryptography.RSACryptoServiceProvider]::new($KeySize)
         }
 
         if ($rsa.KeySize -ne $KeySize) {

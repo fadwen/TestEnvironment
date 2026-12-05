@@ -1398,8 +1398,8 @@ was tried on PowerShell 7.3 and measured no faster, so it is not requested.</mam
         </dev:type>
         <maml:description>
           <maml:para>Edition, Version and Platform; Preferred and Recommendation; Capability with SkipHttpErrorCheck,
-HttpTimeouts, JsonAsHashtable, ModernTls and NativeUtf8; Http with ErrorBody, Tls, Encoding and
-Progress; and Parallel.</maml:para>
+HttpTimeouts, JsonAsHashtable, CsvTypeInformationOptIn, ModernTls and NativeUtf8; Http with
+ErrorBody, Tls, Encoding and Progress; and Parallel.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

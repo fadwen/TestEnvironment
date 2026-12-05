@@ -60,9 +60,9 @@ function Compare-TestIdentitySnapshot {
     foreach ($identity in $rightIdentities) {
         if ($identity.Key -and -not $rightByKey.ContainsKey($identity.Key)) { $rightByKey[[string]$identity.Key] = $identity }
     }
-    $pairs = New-Object System.Collections.Generic.List[object]
-    $matchedRight = New-Object 'System.Collections.Generic.HashSet[object]'
-    $unmatchedLeft = New-Object System.Collections.Generic.List[object]
+    $pairs = [System.Collections.Generic.List[object]]::new()
+    $matchedRight = [System.Collections.Generic.HashSet[object]]::new()
+    $unmatchedLeft = [System.Collections.Generic.List[object]]::new()
     foreach ($identity in $leftIdentities) {
         if ($identity.Key -and $rightByKey.ContainsKey($identity.Key)) {
             $other = $rightByKey[[string]$identity.Key]
@@ -83,7 +83,7 @@ function Compare-TestIdentitySnapshot {
         $name = & $fold $identity.DisplayName
         if (-not $rightByName.ContainsKey($name)) { $rightByName[$name] = $identity }
     }
-    $onlyLeft = New-Object System.Collections.Generic.List[string]
+    $onlyLeft = [System.Collections.Generic.List[string]]::new()
     foreach ($identity in $unmatchedLeft) {
         $name = if ($identity.DisplayName) { & $fold $identity.DisplayName } else { '' }
         if ($name -and $rightByName.ContainsKey($name) -and -not $matchedRight.Contains($rightByName[$name])) {
@@ -94,8 +94,8 @@ function Compare-TestIdentitySnapshot {
     }
     $onlyRight = @($rightIdentities | Where-Object { -not $matchedRight.Contains($_) } | ForEach-Object { & $describe $_ })
 
-    $nameMismatch = New-Object System.Collections.Generic.List[string]
-    $stateDifference = New-Object System.Collections.Generic.List[string]
+    $nameMismatch = [System.Collections.Generic.List[string]]::new()
+    $stateDifference = [System.Collections.Generic.List[string]]::new()
     $namesCompared = 0
     foreach ($pair in $pairs) {
         # Only the same kind of name against the same kind: display names where both sides keep

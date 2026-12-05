@@ -47,6 +47,15 @@ Describe 'Get-TestRuntime' -Tag 'Unit', 'Private' {
         }
     }
 
+    It 'detects on ConvertTo-Csv whether a type line has to be switched off' {
+        InModuleScope TestEnvironment {
+            $toCsv = @((Get-Command -Name ConvertTo-Csv -CommandType Cmdlet).Parameters.Keys)
+            $runtime = Get-TestRuntime -Refresh
+
+            $runtime.Capability.CsvTypeInformationOptIn | Should-Be ($toCsv -contains 'IncludeTypeInformation')
+        }
+    }
+
     It 'decides the HTTP methods from the capabilities' {
         InModuleScope TestEnvironment {
             $runtime = Get-TestRuntime

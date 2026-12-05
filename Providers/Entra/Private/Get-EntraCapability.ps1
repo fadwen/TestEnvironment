@@ -34,7 +34,7 @@ function Get-EntraCapability {
         [hashtable]$Connection
     )
 
-    $plans = New-Object System.Collections.Generic.List[string]
+    $plans = [System.Collections.Generic.List[string]]::new()
     $known = $true
     try {
         foreach ($sku in @((Invoke-EntraRequest -Method GET -Path '/subscribedSkus' -Connection $Connection).value)) {

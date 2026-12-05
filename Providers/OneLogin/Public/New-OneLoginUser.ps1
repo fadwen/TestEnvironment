@@ -201,7 +201,7 @@ function New-OneLoginUser {
         }
 
         foreach ($roleKey in @(([string]$row.Roles -split ';') | Where-Object { $_ })) {
-            if (-not $roleMembers.ContainsKey($roleKey)) { $roleMembers[$roleKey] = New-Object System.Collections.Generic.List[string] }
+            if (-not $roleMembers.ContainsKey($roleKey)) { $roleMembers[$roleKey] = [System.Collections.Generic.List[string]]::new() }
             $roleMembers[$roleKey].Add($idByKey[$row.Key])
         }
     }
@@ -264,7 +264,7 @@ function New-OneLoginUser {
             try {
                 $null = Invoke-OneLoginRequest -Method POST -Path "roles/$($role.id)/users" -Body ('[{0}]' -f ($batch -join ',')) -Connection $connection
                 $membershipsApplied += $batch.Count
-                if (-not $grantedTo.ContainsKey([string]$role.id)) { $grantedTo[[string]$role.id] = New-Object System.Collections.Generic.List[string] }
+                if (-not $grantedTo.ContainsKey([string]$role.id)) { $grantedTo[[string]$role.id] = [System.Collections.Generic.List[string]]::new() }
                 foreach ($id in $batch) { $grantedTo[[string]$role.id].Add([string]$id) }
             } catch {
                 $errors.Add("Could not add $($batch.Count) user(s) to role $($role.name): $($_.Exception.Message)")

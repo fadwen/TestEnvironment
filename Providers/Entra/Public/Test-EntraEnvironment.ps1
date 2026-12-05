@@ -50,7 +50,7 @@ function Test-EntraEnvironment {
 
     $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
-    $checks = New-Object System.Collections.Generic.List[object]
+    $checks = [System.Collections.Generic.List[object]]::new()
 
     $prefixed = { param($name) '{0}{1}' -f $marker.Prefix, $name }
     $upnOf = { param($key) '{0}{1}@{2}' -f $marker.Prefix, $key, $marker.UpnSuffix }
@@ -113,8 +113,8 @@ function Test-EntraEnvironment {
         $groupByName = @{}
         foreach ($group in $groups) { if ($group.displayName) { $groupByName[[string]$group.displayName] = $group } }
 
-        $expectedPairs = New-Object System.Collections.Generic.List[string]
-        $requests = New-Object System.Collections.Generic.List[object]
+        $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        $requests = [System.Collections.Generic.List[object]]::new()
         foreach ($row in $groupRows) {
             if ($row.MembershipType -eq 'Dynamic') { continue }
             $memberKeys = @($row.Members -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
@@ -138,7 +138,7 @@ function Test-EntraEnvironment {
             }
         }
 
-        $foundPairs = New-Object System.Collections.Generic.List[string]
+        $foundPairs = [System.Collections.Generic.List[string]]::new()
         if ($requests.Count -gt 0) {
             foreach ($result in (Invoke-EntraBatch -Request $requests.ToArray() -Connection $connection -Activity 'Reading memberships')) {
                 if (-not $result.Success) {

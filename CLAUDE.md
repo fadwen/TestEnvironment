@@ -64,7 +64,10 @@ parameter that exists on `Invoke-WebRequest` is one that works - caches the answ
 that differs by edition reads that object; a new `$PSVersionTable.PSEdition` test elsewhere is the
 old scattering coming back.
 
-What it decides today lives in `Invoke-TestWebRequest`: with `-SkipHttpErrorCheck` (PowerShell 7)
+What it decides today lives in two places. `Export-TestEnvironmentReport` passes
+`-NoTypeInformation` to `ConvertTo-Csv` only where `Capability.CsvTypeInformationOptIn` says the
+cmdlet would otherwise write a `#TYPE` line, because on PowerShell 7.7 the switch is obsolete and
+warns on every call. The rest lives in `Invoke-TestWebRequest`: with `-SkipHttpErrorCheck` (PowerShell 7)
 a failed response comes back as a response and its body is read like any other; without it
 (Windows PowerShell) the cmdlet throws and the body is read once from the exception's response
 stream. Either way the caller gets the one shape `New-TestWebRequestError` builds - an integer
@@ -441,9 +444,15 @@ writes JSON, CSV and HTML with `Export-TestEnvironmentReport`, both in `Core/`. 
 Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections and one property per
 section; `Sections` is the order the console, the CSV folder and the HTML page all follow, so the
 formats cannot drift from each other or from what `-PassThru` returns. The writer is the one place
-the file encoding is decided - UTF-8, because `Export-Csv` on Windows PowerShell defaults to ASCII
-and the seeded names exist to catch exactly that - and the one place a list becomes a joined column
-instead of `System.Object[]`. The three parameters are the same on every provider, `-OutputFormat`,
+a list becomes a joined column instead of `System.Object[]`, and the one place the file encoding is
+decided. It builds the bytes itself rather than through `Export-Csv`, which defaults to ASCII on
+Windows PowerShell and writes a byte order mark with `-Encoding UTF8` on 5.1 and none on 7, so the
+same report came out different on each. Every file is UTF-8, and the mark differs by format on
+purpose: a CSV section with rows starts with one and has CRLF lines on both editions, because Excel
+reads a CSV without a mark in the ANSI code page and shows the seeded names as mojibake; JSON has
+none, because RFC 8259 forbids it; HTML has none, because the page names its charset; an empty
+section is an empty file. One rule for every format would break one of the three. The seed side of
+the same decision is `Write-SeedCsv`, in the section on the shared people's names. The three parameters are the same on every provider, `-OutputFormat`,
 `-OutputPath` and `-PassThru`, and Entra keeps `-Format` and `-Path` as aliases only so an old call
 binds; a contract test in `Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every
 provider folder to them. The console rendering is deliberately not shared: what a person wants to
