@@ -231,9 +231,9 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
         $written = @(Get-ChildItem -LiteralPath $temp -File)
         $written.Count | Should-BeGreaterThan 0
         $differing = @(foreach ($file in $written) {
-                $expected = [System.IO.File]::ReadAllBytes($file.FullName)
-                $actual = [System.IO.File]::ReadAllBytes((Join-Path $dataPath $file.Name))
-                if ([Convert]::ToBase64String($actual) -ne [Convert]::ToBase64String($expected)) {
+                $regenerated = [System.IO.File]::ReadAllBytes($file.FullName)
+                $committed = [System.IO.File]::ReadAllBytes((Join-Path $dataPath $file.Name))
+                if ([Convert]::ToBase64String($committed) -ne [Convert]::ToBase64String($regenerated)) {
                     $file.Name
                 }
             })
