@@ -1,7 +1,7 @@
 ﻿function Save-TestCertificate {
     <#
     .SYNOPSIS
-        Installs a generated certificate into the current user's store, with its private key
+        Installs a generated certificate and its private key in the user's store
 
     .DESCRIPTION
         Exists as its own function for two reasons, and the second is the more important.

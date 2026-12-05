@@ -1,7 +1,7 @@
 function Invoke-FreeIPARequest {
     <#
     .SYNOPSIS
-        Calls one FreeIPA API method over JSON-RPC, with session renewal and a readable error
+        Calls one FreeIPA API method, with session renewal and a readable error
 
     .DESCRIPTION
         The single path every FreeIPA call takes. FreeIPA's API is JSON-RPC at

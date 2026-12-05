@@ -1,7 +1,7 @@
 function Set-FreeIPAPassword {
     <#
     .SYNOPSIS
-        Changes a user's password as that user, through the endpoint that needs no session
+        Changes a user's password as that user, through the endpoint needing no session
 
     .DESCRIPTION
         Any password an administrator sets in FreeIPA is expired the moment it is set: the user

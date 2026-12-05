@@ -1,7 +1,7 @@
 function New-FreeIPACertificateRequest {
     <#
     .SYNOPSIS
-        Builds a PKCS#10 certificate signing request with in-box .NET, and returns it as PEM
+        Builds a PKCS#10 certificate signing request with in-box .NET, as PEM
 
     .DESCRIPTION
         The realm's CA signs whatever the seed asks it to, and it asks with a request signed

@@ -1,7 +1,7 @@
 function Add-FreeIPAMember {
     <#
     .SYNOPSIS
-        Adds members to a FreeIPA object through one of its add-member methods, tolerating repeats
+        Adds members to a FreeIPA object through its add-member method, allowing repeats
 
     .DESCRIPTION
         Every FreeIPA object that holds members - a group, a netgroup, an HBAC rule, a sudo

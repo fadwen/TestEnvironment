@@ -1,7 +1,7 @@
 function Invoke-FreeIPABatch {
     <#
     .SYNOPSIS
-        Sends many FreeIPA commands in a few round trips through the JSON-RPC batch method
+        Sends many FreeIPA commands in a few round trips through the batch method
     .DESCRIPTION
         FreeIPA answers one command in well under a second, but the seed had 357 users, 413
         hosts and 836 DNS records to create one call each, and the round trip was where the

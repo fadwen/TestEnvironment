@@ -1,7 +1,7 @@
 ﻿function Invoke-OktaPendingCleanupRequest {
     <#
     .SYNOPSIS
-        Makes a request that can fail purely because Okta has not finished deleting something
+        Makes a request that can fail only because Okta is still deleting something
 
     .DESCRIPTION
         Okta deletes schema-bearing objects asynchronously. The DELETE returns success, the

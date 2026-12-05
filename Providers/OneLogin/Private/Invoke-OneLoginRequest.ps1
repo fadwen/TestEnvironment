@@ -1,7 +1,7 @@
 function Invoke-OneLoginRequest {
     <#
     .SYNOPSIS
-        Calls one OneLogin API method, with pagination, token renewal, rate-limit backoff and a readable error
+        Calls one OneLogin API method, with paging, token renewal and rate-limit backoff
 
     .DESCRIPTION
         The single path every OneLogin call takes, and the one function the unit suite mocks.

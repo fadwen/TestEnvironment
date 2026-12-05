@@ -1,7 +1,7 @@
 function Get-ADIdentitySnapshot {
     <#
     .SYNOPSIS
-        Reads the seeded users of the domain as identities Compare-TestEnvironment can match
+        Reads the domain's seeded users as identities Compare-TestEnvironment can match
     .DESCRIPTION
         The users under the seed OU that carry the tag, the way teardown finds them. The key is
         the SAM account name, which in this data is first name and initial rather than the shared

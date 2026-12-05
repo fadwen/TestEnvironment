@@ -1,8 +1,7 @@
 ﻿function New-OktaEnvironment {
     <#
     .SYNOPSIS
-        Creates a complete Okta test environment: user types, schema, users, groups, group
-        rules, apps, linked objects, zones, policies, origins, hooks and a service app
+        Creates an Okta test environment: people, groups, apps, policies and the rest
 
     .DESCRIPTION
         The single entry point. Runs twelve creation steps in the only order that works, because

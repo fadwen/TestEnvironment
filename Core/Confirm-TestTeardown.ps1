@@ -1,7 +1,7 @@
 function Confirm-TestTeardown {
     <#
     .SYNOPSIS
-        Asks the one teardown question, and reads a session that cannot answer as a refusal
+        Asks the one teardown question; a session that cannot answer is a refusal
 
     .DESCRIPTION
         Every provider's teardown asks once, for the whole run, whether to go ahead. The question

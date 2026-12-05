@@ -1,7 +1,7 @@
 function ConvertFrom-FreeIPACertificateDate {
     <#
     .SYNOPSIS
-        Parses the date format the certificate commands use, which is not the one everything else uses
+        Parses the date format of the certificate commands, unlike any other
 
     .DESCRIPTION
         Every other FreeIPA command returns a date as a {"__datetime__": "yyyyMMddHHmmssZ"}

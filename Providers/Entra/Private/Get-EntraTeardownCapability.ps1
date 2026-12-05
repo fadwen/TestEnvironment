@@ -1,7 +1,7 @@
 function Get-EntraTeardownCapability {
     <#
     .SYNOPSIS
-        Works out, before anything is prompted for, which teardown layers this identity can remove
+        Works out which teardown layers this identity can remove, before any prompt
 
     .DESCRIPTION
         A teardown that asks the person to confirm each deletion and then fails each one with

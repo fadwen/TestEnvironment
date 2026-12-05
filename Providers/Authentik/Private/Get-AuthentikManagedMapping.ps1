@@ -1,7 +1,7 @@
 function Get-AuthentikManagedMapping {
     <#
     .SYNOPSIS
-        Resolves the instance's own default property mappings by their managed identifiers
+        Resolves the instance's default property mappings by their managed identifiers
 
     .DESCRIPTION
         A provider created through the API carries no property mappings at all, where the

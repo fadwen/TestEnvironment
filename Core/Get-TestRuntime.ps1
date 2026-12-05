@@ -1,7 +1,7 @@
 function Get-TestRuntime {
     <#
     .SYNOPSIS
-        Detects the PowerShell the module is running on and decides, once, which methods it uses
+        Detects the running PowerShell and decides, once, which methods to use
 
     .DESCRIPTION
         The module targets Windows PowerShell 5.1, because a freshly built domain controller has

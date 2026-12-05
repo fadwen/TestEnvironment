@@ -1,7 +1,7 @@
 function Resolve-OneLoginDirectoryIdentity {
     <#
     .SYNOPSIS
-        Builds the directory-style identifiers a seeded person carries, all of them in the seed's own namespace
+        Builds the directory identifiers a seeded person carries, all in the seed's own
 
     .DESCRIPTION
         A OneLogin account is usually fed from Active Directory, so its people carry an AD user name,

@@ -1,7 +1,7 @@
 function Get-EntraBootstrapState {
     <#
     .SYNOPSIS
-        Works out whether the tenant already has a service app, and whether this machine can use it
+        Works out whether the tenant has a service app and this machine can use it
 
     .DESCRIPTION
         Answers the question a person has the moment an interactive sign-in succeeds: do I run

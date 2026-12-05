@@ -1,7 +1,7 @@
 ﻿function Invoke-TestWebRequest {
     <#
     .SYNOPSIS
-        The one HTTP call every REST provider makes, done the way this PowerShell does it best
+        Makes the one HTTP call every REST provider uses, the way this edition does best
 
     .DESCRIPTION
         Every request the module sends to Entra, Okta, Authentik or PingOne, and every token

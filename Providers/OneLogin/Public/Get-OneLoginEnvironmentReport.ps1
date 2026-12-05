@@ -1,7 +1,7 @@
 function Get-OneLoginEnvironmentReport {
     <#
     .SYNOPSIS
-        Reports what this module has seeded in a OneLogin account, and what shape it is in
+        Reports what this module has seeded in a OneLogin account, and its shape
 
     .DESCRIPTION
         Reached through Get-TestEnvironmentReport once a OneLogin connection is active.

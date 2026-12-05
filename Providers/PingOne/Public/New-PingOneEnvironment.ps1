@@ -1,7 +1,7 @@
 function New-PingOneEnvironment {
     <#
     .SYNOPSIS
-        Seeds a PingOne environment with populations, people, groups, resources and applications
+        Seeds a PingOne environment with populations, people, groups and applications
 
     .DESCRIPTION
         Reached through New-TestEnvironment once a PingOne connection is active. Runs every step

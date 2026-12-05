@@ -1,7 +1,7 @@
 function Get-AuthentikConnection {
     <#
     .SYNOPSIS
-        Returns the active Authentik connection, or fails with the command that would create one
+        Returns the Authentik connection, or fails naming the command that creates one
 
     .DESCRIPTION
         Every Authentik function reaches the instance through the connection that

@@ -1,7 +1,7 @@
 ﻿function New-ADEnvironment {
     <#
     .SYNOPSIS
-        Creates a complete Active Directory test environment with OUs, users, devices, and groups
+        Creates an Active Directory test environment: OUs, users, devices and groups
 
     .DESCRIPTION
         This function orchestrates the creation of a comprehensive AD test environment by:

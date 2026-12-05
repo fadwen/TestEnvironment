@@ -1,7 +1,7 @@
 function Get-TestCredentialRoot {
     <#
     .SYNOPSIS
-        Returns the module's per-user credential folder, creating and restricting it on first use
+        Returns the per-user credential folder, creating and restricting it once
 
     .DESCRIPTION
         Every provider that keeps a durable credential - a service app's key, a service account's

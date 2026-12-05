@@ -1,7 +1,7 @@
 function Get-AuthentikIdentitySnapshot {
     <#
     .SYNOPSIS
-        Reads the seeded users of the instance as identities Compare-TestEnvironment can match
+        Reads the instance's seeded users as identities Compare-TestEnvironment matches
     .DESCRIPTION
         The users teardown would find, the module's own service account left out. The key is the
         username as stored, which the seed never prefixes, so it is the shared login. Authentik

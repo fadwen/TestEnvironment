@@ -1,7 +1,7 @@
 function Get-FreeIPAConnection {
     <#
     .SYNOPSIS
-        Returns the active FreeIPA connection, or fails with the command that would create one
+        Returns the FreeIPA connection, or fails naming the command that creates one
 
     .DESCRIPTION
         Every FreeIPA function reaches the realm through the connection that

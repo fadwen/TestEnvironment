@@ -754,6 +754,35 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         )
         $offending | Should-BeCollection @()
     }
+
+    It 'keeps the synopsis of every function that is not exported to one line of at most 80 characters' {
+        # DOC-10. Get-Help prints the synopsis as one line under NAME's command, and a longer one
+        # wraps there; a synopsis that needs more room is a description.
+        $folders = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
+            Join-Path $script:ModuleRoot $name
+        }
+        $offending = @(
+            foreach ($file in (Get-ChildItem -LiteralPath $folders -Filter '*.ps1' -Recurse -File)) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $functions = $ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                    }, $true)
+                foreach ($function in $functions) {
+                    $help = $function.GetHelpContent()
+                    if (-not $help -or $help.MamlHelpFile -or -not $help.Synopsis) { continue }
+                    $lines = @($help.Synopsis.Trim() -split '\r?\n')
+                    $length = $lines[0].Trim().Length
+                    if ($lines.Count -gt 1) {
+                        '{0} in {1} has a synopsis on {2} lines' -f $function.Name, $file.Name, $lines.Count
+                    } elseif ($length -gt 80) {
+                        '{0} in {1} has a synopsis of {2} characters' -f $function.Name, $file.Name, $length
+                    }
+                }
+            }
+        )
+        $offending | Should-BeCollection @()
+    }
 }
 
 

@@ -1,7 +1,7 @@
 function Connect-FreeIPASession {
     <#
     .SYNOPSIS
-        Logs a connection's client in with its credential and reports how the server answered
+        Logs a connection's client in with its credential and reports the answer
 
     .DESCRIPTION
         FreeIPA's password login is a form post that sets a session cookie in the client's

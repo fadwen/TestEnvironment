@@ -1,7 +1,7 @@
 ﻿function Invoke-ADTestSecretStoreOrchestration {
     <#
     .SYNOPSIS
-        Orchestrates SecretStore vault creation and password storage for AD test environment
+        Creates the SecretStore vault and stores the passwords for the AD seed
 
     .DESCRIPTION
         Handles all SecretStore operations including:
