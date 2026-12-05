@@ -117,8 +117,8 @@ function New-TestEnvironmentCheck {
     switch ($PSCmdlet.ParameterSetName) {
         'Identity' {
             $comparer = if ($IgnoreCase) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
-            $expectedSet = New-Object 'System.Collections.Generic.HashSet[string]' -ArgumentList $comparer
-            $foundSet = New-Object 'System.Collections.Generic.HashSet[string]' -ArgumentList $comparer
+            $expectedSet = [System.Collections.Generic.HashSet[string]]::new($comparer)
+            $foundSet = [System.Collections.Generic.HashSet[string]]::new($comparer)
             foreach ($item in @($Expected)) { if ($null -ne $item -and $item -ne '') { $null = $expectedSet.Add($item) } }
             foreach ($item in @($Found)) { if ($null -ne $item -and $item -ne '') { $null = $foundSet.Add($item) } }
 

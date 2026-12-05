@@ -51,7 +51,7 @@ function Test-FreeIPAEnvironment {
     $connection = Get-FreeIPAConnection
     $marker = Get-FreeIPASeedMarker -Connection $connection
     $dataPath = Get-FreeIPADataPath
-    $checks = New-Object System.Collections.Generic.List[object]
+    $checks = [System.Collections.Generic.List[object]]::new()
 
     $read = { param($file) @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     # FreeIPA returns every attribute as a list, even a single-valued one.
@@ -122,8 +122,8 @@ function Test-FreeIPAEnvironment {
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {
-        $expectedPairs = New-Object System.Collections.Generic.List[string]
-        $foundPairs = New-Object System.Collections.Generic.List[string]
+        $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        $foundPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $activeRows) {
             $uid = [string]$row.Username
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
@@ -138,8 +138,8 @@ function Test-FreeIPAEnvironment {
         }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -IgnoreCase -MissingOnly))
 
-        $expectedHostPairs = New-Object System.Collections.Generic.List[string]
-        $foundHostPairs = New-Object System.Collections.Generic.List[string]
+        $expectedHostPairs = [System.Collections.Generic.List[string]]::new()
+        $foundHostPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $hostRows) {
             $fqdn = & $hostOf $row.Name
             foreach ($key in @($row.Hostgroups -split ';' | Where-Object { $_ })) {

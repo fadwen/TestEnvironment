@@ -55,8 +55,8 @@ function Repair-TestEnvironment {
         }
 
         # The steps that own what failed, plus what every repair needs around them.
-        $steps = New-Object System.Collections.Generic.List[string]
-        $unowned = New-Object System.Collections.Generic.List[string]
+        $steps = [System.Collections.Generic.List[string]]::new()
+        $unowned = [System.Collections.Generic.List[string]]::new()
         foreach ($check in $failed) {
             $name = [string]$check.Name
             if ($map.Step.ContainsKey($name)) {

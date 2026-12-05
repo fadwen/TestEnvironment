@@ -106,9 +106,9 @@
                     # GenericAll with All inheritance: the group gets one explicit entry on
                     # the OU and an inherited entry on every object inside it, which is what
                     # real delegation looks like and lets a report distinguish the two.
-                    $sid = New-Object System.Security.Principal.SecurityIdentifier($delegate.SID)
+                    $sid = [System.Security.Principal.SecurityIdentifier]::new($delegate.SID)
                     $acl = Get-Acl -Path "AD:\$delegatedOU"
-                    $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
+                    $rule = [System.DirectoryServices.ActiveDirectoryAccessRule]::new(
                         $sid,
                         [System.DirectoryServices.ActiveDirectoryRights]::GenericAll,
                         [System.Security.AccessControl.AccessControlType]::Allow,
@@ -164,11 +164,11 @@
 
                     foreach ($target in @(Get-ADGroup -Filter * -SearchBase $orphanOU)) {
                         $orphanRid++
-                        $orphanSid = New-Object System.Security.Principal.SecurityIdentifier(
+                        $orphanSid = [System.Security.Principal.SecurityIdentifier]::new(
                             "$domainSid-$orphanRid")
 
                         $acl = Get-Acl -Path "AD:\$($target.DistinguishedName)"
-                        $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
+                        $rule = [System.DirectoryServices.ActiveDirectoryAccessRule]::new(
                             $orphanSid,
                             [System.DirectoryServices.ActiveDirectoryRights]::GenericRead,
                             [System.Security.AccessControl.AccessControlType]::Allow)

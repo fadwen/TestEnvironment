@@ -51,7 +51,7 @@
         [string]$PlainText
     )
 
-    $secure = New-Object System.Security.SecureString
+    $secure = [System.Security.SecureString]::new()
 
     foreach ($character in $PlainText.ToCharArray()) {
         $secure.AppendChar($character)
