@@ -85,10 +85,10 @@ function New-AuthentikGroup {
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik group')) { continue }
 
         try {
-            $parents = @()
+            $parents = [System.Collections.Generic.List[string]]::new()
             foreach ($parentKey in $parentsOf[$row.Name]) {
                 if ($pkByKey.ContainsKey($parentKey)) {
-                    $parents += $pkByKey[$parentKey]
+                    $parents.Add($pkByKey[$parentKey])
                 } else {
                     Write-Warning "Group '$name' names parent '$parentKey', which does not exist yet. Created without it."
                 }
@@ -103,7 +103,7 @@ function New-AuthentikGroup {
             $body = @{
                 name = $name
                 is_superuser = $false
-                parents = $parents
+                parents = $parents.ToArray()
                 attributes = $attributes
             }
 

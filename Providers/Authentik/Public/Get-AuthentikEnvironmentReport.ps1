@@ -101,8 +101,10 @@ function Get-AuthentikEnvironmentReport {
     foreach ($group in $groups) {
         foreach ($pk in @($group.roles)) {
             $key = [string]$pk
-            if (-not $groupsByRole.ContainsKey($key)) { $groupsByRole[$key] = @() }
-            $groupsByRole[$key] += $group.name
+            if (-not $groupsByRole.ContainsKey($key)) {
+                $groupsByRole[$key] = [System.Collections.Generic.List[string]]::new()
+            }
+            $groupsByRole[$key].Add($group.name)
         }
     }
     $userNameByPk = @{}
@@ -138,10 +140,15 @@ function Get-AuthentikEnvironmentReport {
         if ($binding.user) { if ($userNameByPk.ContainsKey([string]$binding.user)) { return $userNameByPk[[string]$binding.user] } else { return "user $($binding.user)" } }
         $null
     }
-    $bindingTargets = @()
-    foreach ($application in $applications) { $bindingTargets += @{ Uuid = [string]$application.pbm_uuid; Label = $application.slug } }
-    foreach ($entitlement in $entitlements) { $bindingTargets += @{ Uuid = [string]$entitlement.pbm_uuid; Label = '{0}/{1}' -f $entitlement.app_slug, $entitlement.name } }
-    foreach ($rule in $rules) { $bindingTargets += @{ Uuid = [string]$rule.pk; Label = $rule.name } }
+    $bindingTargets = [System.Collections.Generic.List[hashtable]]::new()
+    foreach ($application in $applications) {
+        $bindingTargets.Add(@{ Uuid = [string]$application.pbm_uuid; Label = $application.slug })
+    }
+    foreach ($entitlement in $entitlements) {
+        $label = '{0}/{1}' -f $entitlement.app_slug, $entitlement.name
+        $bindingTargets.Add(@{ Uuid = [string]$entitlement.pbm_uuid; Label = $label })
+    }
+    foreach ($rule in $rules) { $bindingTargets.Add(@{ Uuid = [string]$rule.pk; Label = $rule.name }) }
     foreach ($bindingTarget in $bindingTargets) {
         try {
             $requestArgs = @{
@@ -155,14 +162,22 @@ function Get-AuthentikEnvironmentReport {
             foreach ($binding in $bindings) {
                 if ($binding.policy) {
                     $key = [string]$binding.policy
-                    if (-not $boundTo.ContainsKey($key)) { $boundTo[$key] = @() }
-                    $boundTo[$key] += [PSCustomObject]@{ Slug = $bindingTarget.Label; Order = $binding.order; Enabled = $binding.enabled }
+                    if (-not $boundTo.ContainsKey($key)) {
+                        $boundTo[$key] = [System.Collections.Generic.List[object]]::new()
+                    }
+                    $boundTo[$key].Add([PSCustomObject]@{
+                            Slug = $bindingTarget.Label
+                            Order = $binding.order
+                            Enabled = $binding.enabled
+                        })
                     continue
                 }
                 $subject = & $subjectOf $binding
                 if (-not $subject) { continue }
-                if (-not $grantedTo.ContainsKey($bindingTarget.Uuid)) { $grantedTo[$bindingTarget.Uuid] = @() }
-                $grantedTo[$bindingTarget.Uuid] += $subject
+                if (-not $grantedTo.ContainsKey($bindingTarget.Uuid)) {
+                    $grantedTo[$bindingTarget.Uuid] = [System.Collections.Generic.List[string]]::new()
+                }
+                $grantedTo[$bindingTarget.Uuid].Add($subject)
             }
         } catch {
             Write-Verbose "Could not read bindings for $($bindingTarget.Label): $($_.Exception.Message)"

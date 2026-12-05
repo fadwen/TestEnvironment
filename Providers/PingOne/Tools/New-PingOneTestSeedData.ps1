@@ -223,14 +223,16 @@ foreach ($adUser in $adUsers) {
     $population = if ($isContractor) { 'contractors' } else { $bulkPopulations[$hash % $bulkPopulations.Count] }
     if (-not $isContractor -and $population -ne 'staff' -and ($hash % 7) -ne 0) { $population = 'staff' }
 
-    $groups = @('all-staff')
-    switch -Regex ($adUser.Department) {
-        'Engineering|IT|Operations' { $groups += 'engineering' }
-        'Sales' { $groups += 'sales' }
-        # Finance is deliberately left out. It is the one-member group the payroll application is
-        # restricted to, and adding every generated accounting user to it erased that: a full seed
-        # gave it eight members while its purpose said one.
-    }
+    $groups = @(
+        'all-staff'
+        switch -Regex ($adUser.Department) {
+            'Engineering|IT|Operations' { 'engineering' }
+            'Sales' { 'sales' }
+            # Finance is deliberately left out. It is the one-member group the payroll application
+            # is restricted to, and adding every generated accounting user to it erased that: a
+            # full seed gave it eight members while its purpose said one.
+        }
+    )
     if ($population -eq 'contractors') { $groups = @('contractors') }
     if ($population -eq 'partners') { $groups = @('partners') }
 

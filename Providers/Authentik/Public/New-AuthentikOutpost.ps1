@@ -59,8 +59,8 @@ function New-AuthentikOutpost {
         if (-not $PSCmdlet.ShouldProcess($name, "Create Authentik $($row.Type) outpost")) { continue }
 
         try {
-            $providers = @()
-            $carried = @()
+            $providers = [System.Collections.Generic.List[int]]::new()
+            $carried = [System.Collections.Generic.List[string]]::new()
             foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
                 $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
                 if (-not $providerBySlug.ContainsKey($slug)) {
@@ -76,14 +76,14 @@ function New-AuthentikOutpost {
                     Write-Warning $message
                     continue
                 }
-                $providers += $provider.Pk
-                $carried += $slug
+                $providers.Add($provider.Pk)
+                $carried.Add($slug)
             }
 
             $body = @{
                 name = $name
                 type = $row.Type
-                providers = $providers
+                providers = $providers.ToArray()
                 config = @{ authentik_host = $connection.BaseUrl; log_level = 'info' }
             }
 
@@ -103,7 +103,7 @@ function New-AuthentikOutpost {
                     Key = $row.Name
                     Name = $name
                     Type = $row.Type
-                    Applications = $carried
+                    Applications = $carried.ToArray()
                     Deployed = $false
                 })
         } catch {

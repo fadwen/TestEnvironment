@@ -85,10 +85,10 @@ function New-AuthentikUser {
         if (-not $PSCmdlet.ShouldProcess("$($row.Name) <$email>", 'Create Authentik user')) { continue }
 
         try {
-            $groups = @()
+            $groups = [System.Collections.Generic.List[string]]::new()
             if (-not $SkipGroups) {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                    if ($groupPkByKey.ContainsKey($key)) { $groups += $groupPkByKey[$key] } else {
+                    if ($groupPkByKey.ContainsKey($key)) { $groups.Add($groupPkByKey[$key]) } else {
                         $message = "User '$($row.Username)' lists group '$key', which does not exist. Skipped."
                         $result.Errors += $message
                         Write-Warning $message
@@ -116,7 +116,7 @@ function New-AuthentikUser {
                 is_active = ($row.IsActive -eq 'TRUE')
                 type = $row.Type
                 path = $marker.UserPath
-                groups = $groups
+                groups = $groups.ToArray()
                 attributes = $attributes
             }
 

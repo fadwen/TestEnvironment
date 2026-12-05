@@ -117,8 +117,10 @@ function New-PingOneApplication {
         $scopesByResource = @{}
         foreach ($entry in (& $split $row.Scopes)) {
             $resourceKey, $scopeName = $entry -split ':', 2
-            if (-not $scopesByResource.ContainsKey($resourceKey)) { $scopesByResource[$resourceKey] = @() }
-            $scopesByResource[$resourceKey] += $scopeName
+            if (-not $scopesByResource.ContainsKey($resourceKey)) {
+                $scopesByResource[$resourceKey] = [System.Collections.Generic.List[string]]::new()
+            }
+            $scopesByResource[$resourceKey].Add($scopeName)
         }
         if ($scopesByResource.Count -eq 0) { continue }
 
