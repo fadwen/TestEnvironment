@@ -47,11 +47,11 @@
         [int]$ActiveUserLimit = 10
     )
 
-    $issues = @()
+    $issues = [System.Collections.Generic.List[string]]::new()
 
     $connection = Get-OktaConnection -AllowNone
     if (-not $connection) {
-        $issues += ('Not connected to Okta. Run Connect-OktaEnvironment first.')
+        $issues.Add('Not connected to Okta. Run Connect-OktaEnvironment first.')
     }
 
     if ($CheckDataFiles) {
@@ -66,11 +66,11 @@
             foreach ($file in $requiredFiles) {
                 $filePath = Join-Path -Path $dataPath -ChildPath $file
                 if (-not (Test-Path -Path $filePath)) {
-                    $issues += "Required data file missing: $filePath"
+                    $issues.Add("Required data file missing: $filePath")
                 }
             }
         } catch {
-            $issues += "Data path validation failed: $($_.Exception.Message)"
+            $issues.Add("Data path validation failed: $($_.Exception.Message)")
         }
     }
 
@@ -85,13 +85,13 @@
                     " ($($headroom.SeededInUse) of them already seeded and reusable)"
                 } else { '' }
 
-                $issues += ("The tenant holds $($headroom.InUse) of its $($headroom.Limit) active " +
+                $issues.Add("The tenant holds $($headroom.InUse) of its $($headroom.Limit) active " +
                     "users$reuse, leaving room for $($headroom.AvailableForSeed). Seeding needs " +
                     "$RequiredUserSlots. Remove users, lower -UserCount, or raise " +
                     '-ActiveUserLimit if this tenant is not on the Integrator Free Plan.')
             }
         } catch {
-            $issues += "Could not read the tenant's current user count: $($_.Exception.Message)"
+            $issues.Add("Could not read the tenant's current user count: $($_.Exception.Message)")
         }
     }
 

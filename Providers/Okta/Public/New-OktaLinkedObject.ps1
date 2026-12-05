@@ -91,7 +91,7 @@ function New-OktaLinkedObject {
                 Write-Verbose "Reusing linked object definition $primaryName"
             }
 
-            $linked = @()
+            $linked = [System.Collections.Generic.List[string]]::new()
 
             if (-not $SkipLinks) {
                 foreach ($pair in @($row.Links -split ';' | Where-Object { $_ })) {
@@ -125,7 +125,7 @@ function New-OktaLinkedObject {
                         "/api/v1/users/$($userIdByLogin[$associatedLogin])/linkedObjects/" +
                         "$primaryName/$($userIdByLogin[$primaryLogin])")
 
-                    $linked += $linkTarget
+                    $linked.Add($linkTarget)
                     $result.LinksCreated++
                 }
             }
@@ -134,7 +134,7 @@ function New-OktaLinkedObject {
                 $definitions.Add([PSCustomObject]@{
                         Primary = $primaryName
                         Associated = $associatedName
-                        Links = $linked
+                        Links = $linked.ToArray()
                     })
             }
         } catch {

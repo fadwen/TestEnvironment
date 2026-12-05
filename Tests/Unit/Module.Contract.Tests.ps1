@@ -574,7 +574,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # pass. A collection is the output of the loop, or a List that is added to. The
         # providers named here have not been converted yet, and each conversion removes its
         # name, so the list only shrinks.
-        $notYet = 'AD', 'Entra', 'Okta'
+        $notYet = 'AD', 'Entra'
         $files = @(
             foreach ($folder in 'Core', 'Providers', 'Public') {
                 Get-ChildItem -Path (Join-Path $script:ModuleRoot $folder) -Filter *.ps1 -Recurse
