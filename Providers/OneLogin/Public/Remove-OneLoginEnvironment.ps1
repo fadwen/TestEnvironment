@@ -156,8 +156,8 @@ function Remove-OneLoginEnvironment {
     Write-TestMessage -Message ('OneLogin Test Environment Teardown ({0}.onelogin.com)' -f $connection.Subdomain) -Type Header
 
     # Keeping a type keeps everything its proof reads, transitively.
-    $kept = New-Object 'System.Collections.Generic.HashSet[string]'
-    $pending = New-Object System.Collections.Generic.Queue[string]
+    $kept = [System.Collections.Generic.HashSet[string]]::new()
+    $pending = [System.Collections.Generic.Queue[string]]::new()
     foreach ($type in $Keep) { $pending.Enqueue($type) }
     while ($pending.Count -gt 0) {
         $type = $pending.Dequeue()

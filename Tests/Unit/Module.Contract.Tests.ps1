@@ -569,6 +569,44 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($offending -join '; ') | Should-Be ''
     }
 
+    It 'constructs .NET objects with ::new(), not New-Object, outside the exception sites' {
+        # STY-50. New-Object binds a parenthesised argument list as one array and can call
+        # another constructor than the one written, and it is the slower of the two on every
+        # edition. Exceptions, error records and error details are still built with New-Object
+        # at the throw sites that the error-handling work replaces, so those three are allowed
+        # until it does.
+        $allowed = '^(System\.)?(Exception|Management\.Automation\.(ErrorRecord|ErrorDetails))$'
+        $files = @(
+            foreach ($folder in 'Core', 'Providers', 'Public') {
+                Get-ChildItem -Path (Join-Path $script:ModuleRoot $folder) -Filter *.ps1 -Recurse
+            }
+        )
+        $files.Count | Should-BeGreaterThan 300
+
+        $offending = @(
+            foreach ($file in $files) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                $calls = $ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -eq 'New-Object'
+                    }, $true)
+                foreach ($call in $calls) {
+                    $type = @($call.CommandElements | Select-Object -Skip 1 | Where-Object {
+                            $_ -isnot [System.Management.Automation.Language.CommandParameterAst]
+                        } | Select-Object -First 1)
+                    $typeName = if ($type.Count -gt 0) { $type[0].Extent.Text.Trim("'", '"') } else { '' }
+                    if ($typeName -notmatch $allowed) {
+                        '{0}:{1} New-Object {2}' -f $file.Name, $call.Extent.StartLineNumber, $typeName
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'keeps provider-specific calls out of Core' {
         # Core exists to hold what every provider shares. The moment a Core function calls into
         # one, the next provider inherits a dependency on a directory it has never heard of and

@@ -47,7 +47,7 @@ function Test-PingOneEnvironment {
 
     $connection = Get-PingOneConnection
     $dataPath = Get-PingOneDataPath
-    $checks = New-Object System.Collections.Generic.List[object]
+    $checks = [System.Collections.Generic.List[object]]::new()
 
     $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     $displayOf = { param($key) Resolve-PingOneSeedName -Key $key -Kind DisplayName -Connection $connection }
@@ -116,8 +116,8 @@ function Test-PingOneEnvironment {
         $groupNameById = @{}
         foreach ($group in $groups) { $groupNameById[[string]$group.id] = [string]$group.name }
 
-        $expectedPairs = New-Object System.Collections.Generic.List[string]
-        $foundPairs = New-Object System.Collections.Generic.List[string]
+        $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        $foundPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $userRows) {
             $keys = @($row.Groups -split ';' | Where-Object { $_ })
             if ($keys.Count -eq 0) { continue }

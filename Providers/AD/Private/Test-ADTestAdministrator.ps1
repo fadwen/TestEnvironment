@@ -37,7 +37,7 @@
 
     try {
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        $principal = [Security.Principal.WindowsPrincipal]::new($identity)
         $adminRole = [Security.Principal.WindowsBuiltInRole]::Administrator
 
         return $principal.IsInRole($adminRole)

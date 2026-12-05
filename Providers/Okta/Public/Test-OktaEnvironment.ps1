@@ -49,7 +49,7 @@ function Test-OktaEnvironment {
 
     $connection = Get-OktaConnection
     $dataPath = Get-OktaDataPath
-    $checks = New-Object System.Collections.Generic.List[object]
+    $checks = [System.Collections.Generic.List[object]]::new()
 
     $read = { param($file) @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     $loginOf = { param($loginPrefix) '{0}@{1}' -f $loginPrefix, $connection.EmailDomain }
@@ -96,8 +96,8 @@ function Test-OktaEnvironment {
         $groupByName = @{}
         foreach ($group in $groups) { if ($group.profile.name) { $groupByName[[string]$group.profile.name] = $group } }
 
-        $expectedPairs = New-Object System.Collections.Generic.List[string]
-        $foundPairs = New-Object System.Collections.Generic.List[string]
+        $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        $foundPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $groupRows) {
             $members = @($row.Members -split ';' | Where-Object { $_ })
             if ($members.Count -eq 0) { continue }

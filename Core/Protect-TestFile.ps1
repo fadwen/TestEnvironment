@@ -73,7 +73,7 @@ function Protect-TestFile {
                 $null = $acl.RemoveAccessRule($rule)
             }
             $inheritance = if ($isContainer) { 'ContainerInherit, ObjectInherit' } else { 'None' }
-            $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(
+            $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
                 $identity, 'FullControl', $inheritance, 'None', 'Allow')
             $acl.SetAccessRule($rule)
             if ($extensions) { $extensions::SetAccessControl($item, $acl) } else { $item.SetAccessControl($acl) }

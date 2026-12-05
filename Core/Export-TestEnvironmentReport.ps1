@@ -131,12 +131,12 @@ th { background: #eef3f8; }
 tr:nth-child(even) td { background: #fafbfc; }
 </style>
 '@
-            $meta = New-Object System.Collections.Generic.List[string]
+            $meta = [System.Collections.Generic.List[string]]::new()
             if ($Report.Target) { $meta.Add(('Target {0}' -f (& $encode $Report.Target))) }
             if ($Report.PSObject.Properties['Prefix'] -and $Report.Prefix) { $meta.Add(('Prefix {0}' -f (& $encode $Report.Prefix))) }
             $meta.Add(('Generated {0}' -f (& $encode $Report.GeneratedOn)))
 
-            $body = New-Object System.Collections.Generic.List[string]
+            $body = [System.Collections.Generic.List[string]]::new()
             $body.Add(('<h1>{0}</h1>' -f (& $encode $Title)))
             $body.Add(('<p class="meta">{0}</p>' -f ($meta -join ' &middot; ')))
             foreach ($line in $Note) { $body.Add(('<p>{0}</p>' -f (& $encode $line))) }

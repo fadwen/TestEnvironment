@@ -93,7 +93,7 @@ if (-not $module) { throw "The $ModuleName module did not load in the worker run
 & $module ([scriptblock]::Create($Body)) $Item $Parameter
 '@
 
-    $jobs = New-Object System.Collections.Generic.List[object]
+    $jobs = [System.Collections.Generic.List[object]]::new()
     try {
         for ($i = 0; $i -lt $items.Count; $i++) {
             $shell = [System.Management.Automation.PowerShell]::Create()

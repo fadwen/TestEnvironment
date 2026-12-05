@@ -167,7 +167,7 @@ function New-OneLoginApp {
                 continue
             }
             if (-not $grantsByRoleId.ContainsKey([string]$role.id)) {
-                $grantsByRoleId[[string]$role.id] = [PSCustomObject]@{ Role = $role; AppIds = New-Object System.Collections.Generic.List[string] }
+                $grantsByRoleId[[string]$role.id] = [PSCustomObject]@{ Role = $role; AppIds = [System.Collections.Generic.List[string]]::new() }
             }
             $grantsByRoleId[[string]$role.id].AppIds.Add([string]$appId)
         }

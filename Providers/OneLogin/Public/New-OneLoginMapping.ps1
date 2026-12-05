@@ -86,7 +86,7 @@ function New-OneLoginMapping {
             continue
         }
 
-        $conditions = New-Object System.Collections.Generic.List[object]
+        $conditions = [System.Collections.Generic.List[object]]::new()
         $conditions.Add($gate)
         foreach ($entry in @(([string]$row.Conditions -split ';') | Where-Object { $_ })) {
             $parts = $entry -split '\|', 3
