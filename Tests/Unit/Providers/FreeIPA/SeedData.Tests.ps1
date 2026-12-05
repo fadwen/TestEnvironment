@@ -174,10 +174,10 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'never names an object FreeIPA created at install' {
-            $keys = @($script:Users.Username) + @($script:Groups.Name) + @($script:Hostgroups.Name) + @($script:Netgroups.Name) +
-            @($script:HbacRules.Name) + @($script:SudoRules.Name) + @($script:Roles.Name) + @($script:Privileges.Name) +
-            @($script:Permissions.Name) + @($script:IdViews.Name) + @($script:PasswordPolicies.Group) + @($script:Automount.Location) +
-            @($script:ServiceDelegation.Name) + @($script:AutomemberRules.Target) + @($script:CaAcls.Name)
+            $keys = (@($script:Users.Username) + @($script:Groups.Name) + @($script:Hostgroups.Name) + @($script:Netgroups.Name) +
+                @($script:HbacRules.Name) + @($script:SudoRules.Name) + @($script:Roles.Name) + @($script:Privileges.Name) +
+                @($script:Permissions.Name) + @($script:IdViews.Name) + @($script:PasswordPolicies.Group) + @($script:Automount.Location) +
+                @($script:ServiceDelegation.Name) + @($script:AutomemberRules.Target) + @($script:CaAcls.Name))
             @($keys | Where-Object { $script:StockNames -contains $_.ToLowerInvariant() }) | Should-BeCollection -Count 0
         }
 
