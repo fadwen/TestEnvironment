@@ -1,7 +1,7 @@
 function Get-PingOneEnvironmentReport {
     <#
     .SYNOPSIS
-        Reports what this module has seeded in a PingOne environment, and what shape it is in
+        Reports what this module has seeded in a PingOne environment, and its shape
 
     .DESCRIPTION
         Reached through Get-TestEnvironmentReport once a PingOne connection is active.

@@ -1,7 +1,7 @@
 function New-OneLoginEnvironment {
     <#
     .SYNOPSIS
-        Seeds a OneLogin account with custom fields, roles, groups, apps, mappings and people
+        Seeds a OneLogin account with fields, roles, groups, apps, mappings and people
 
     .DESCRIPTION
         Reached through New-TestEnvironment once a OneLogin connection is active. Runs every step

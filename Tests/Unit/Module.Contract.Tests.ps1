@@ -634,6 +634,32 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                 Where-Object { $_.FullName -notin $script:ExportedFile } |
                 Select-Object -ExpandProperty FullName
         )
+
+        # Every function in the module's code and its scripts, the helpers inside the seed
+        # generators and the build scripts among them, with the help Get-Help reads for it. Read
+        # through the parser, as Get-Help reads it, so a block in a place Get-Help does not look
+        # (between [CmdletBinding()] and param(), say) is no help at all. Walked once, here, for
+        # every test below that judges help.
+        $helpFolder = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
+            Join-Path $script:ModuleRoot $name
+        }
+        $script:FunctionHelp = @(
+            foreach ($file in (Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File)) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                $functions = $ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                    }, $true)
+                foreach ($function in $functions) {
+                    @{
+                        Function = $function
+                        Where = '{0} in {1}' -f $function.Name, $file.Name
+                        Help = $function.GetHelpContent()
+                    }
+                }
+            }
+        )
     }
 
     It 'names the MAML file with the capital H that Export-MamlCommandHelp produces' {
@@ -706,49 +732,59 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
     }
 
     It 'gives every function that is not exported the help sections DOC-01 asks for, and no version or date line' {
-        # Read through the parser, as Get-Help reads it, so a block in a place Get-Help does not
-        # look (between [CmdletBinding()] and param(), say) counts as missing. Every function is
-        # checked, the helpers inside the seed generators and the build scripts among them.
-        $folders = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
-            Join-Path $script:ModuleRoot $name
-        }
+        # A walk that found nothing would pass every check below.
+        $script:FunctionHelp.Count | Should-BeGreaterThan $script:Exported.Count
         $offending = @(
-            foreach ($file in (Get-ChildItem -LiteralPath $folders -Filter '*.ps1' -Recurse -File)) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
-                $functions = $ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                    }, $true)
-                foreach ($function in $functions) {
-                    $where = '{0} in {1}' -f $function.Name, $file.Name
-                    $help = $function.GetHelpContent()
-                    # An export's help is compiled, and the tests above hold it. Only a block Get-Help
-                    # reads as external help is skipped, not a function that mentions the keyword.
-                    if ($help -and $help.MamlHelpFile) { continue }
-                    if (-not $help) {
-                        "$where has no help Get-Help can find"
-                        continue
-                    }
-                    if (-not $help.Synopsis) { "$where has no .SYNOPSIS" }
-                    if (-not $help.Description) { "$where has no .DESCRIPTION" }
-                    if (@($help.Inputs).Count -eq 0) { "$where has no .INPUTS" }
-                    if (@($help.Outputs).Count -eq 0) { "$where has no .OUTPUTS" }
-                    if (@($help.Examples).Count -eq 0) { "$where has no .EXAMPLE" }
-                    $parameters = @()
-                    if ($function.Body.ParamBlock) {
-                        $parameters = @($function.Body.ParamBlock.Parameters)
-                    } elseif ($function.Parameters) {
-                        $parameters = @($function.Parameters)
-                    }
-                    $documented = @($help.Parameters.Keys | ForEach-Object { $_.ToUpperInvariant() })
-                    foreach ($parameter in $parameters) {
-                        $name = $parameter.Name.VariablePath.UserPath
-                        if ($documented -notcontains $name.ToUpperInvariant()) { "$where has no .PARAMETER $name" }
-                    }
-                    # DOC-07: a version or a date in help is stale from the next edit on.
-                    if (@($help.Notes) -join "`n" -match '(?im)^\s*(Version|Date|Last Updated)\s*:') {
-                        "$where has a version or date line in .NOTES"
-                    }
+            foreach ($entry in $script:FunctionHelp) {
+                $function = $entry.Function
+                $where = $entry.Where
+                $help = $entry.Help
+                # An export's help is compiled, and the tests above hold it. Only a block Get-Help
+                # reads as external help is skipped, not a function that mentions the keyword.
+                if ($help -and $help.MamlHelpFile) { continue }
+                if (-not $help) {
+                    "$where has no help Get-Help can find"
+                    continue
+                }
+                if (-not $help.Synopsis) { "$where has no .SYNOPSIS" }
+                if (-not $help.Description) { "$where has no .DESCRIPTION" }
+                if (@($help.Inputs).Count -eq 0) { "$where has no .INPUTS" }
+                if (@($help.Outputs).Count -eq 0) { "$where has no .OUTPUTS" }
+                if (@($help.Examples).Count -eq 0) { "$where has no .EXAMPLE" }
+                $parameters = @()
+                if ($function.Body.ParamBlock) {
+                    $parameters = @($function.Body.ParamBlock.Parameters)
+                } elseif ($function.Parameters) {
+                    $parameters = @($function.Parameters)
+                }
+                $documented = @($help.Parameters.Keys | ForEach-Object { $_.ToUpperInvariant() })
+                foreach ($parameter in $parameters) {
+                    $name = $parameter.Name.VariablePath.UserPath
+                    if ($documented -notcontains $name.ToUpperInvariant()) { "$where has no .PARAMETER $name" }
+                }
+                # DOC-07: a version or a date in help is stale from the next edit on.
+                if (@($help.Notes) -join "`n" -match '(?im)^\s*(Version|Date|Last Updated)\s*:') {
+                    "$where has a version or date line in .NOTES"
+                }
+            }
+        )
+        $offending | Should-BeCollection @()
+    }
+
+    It 'keeps the synopsis of every function that is not exported to one line of at most 80 characters' {
+        # DOC-10. Get-Help prints the synopsis as one line under NAME's command, and a longer one
+        # wraps there; a synopsis that needs more room is a description.
+        $script:FunctionHelp.Count | Should-BeGreaterThan $script:Exported.Count
+        $offending = @(
+            foreach ($entry in $script:FunctionHelp) {
+                $help = $entry.Help
+                if (-not $help -or $help.MamlHelpFile -or -not $help.Synopsis) { continue }
+                $lines = @($help.Synopsis.Trim() -split '\r?\n')
+                $length = $lines[0].Trim().Length
+                if ($lines.Count -gt 1) {
+                    '{0} has a synopsis on {1} lines' -f $entry.Where, $lines.Count
+                } elseif ($length -gt 80) {
+                    '{0} has a synopsis of {1} characters' -f $entry.Where, $length
                 }
             }
         )

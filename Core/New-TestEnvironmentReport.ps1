@@ -1,7 +1,7 @@
 function New-TestEnvironmentReport {
     <#
     .SYNOPSIS
-        Builds the report object every provider's Get-<Provider>EnvironmentReport returns
+        Builds the report object every Get-<Provider>EnvironmentReport returns
     .DESCRIPTION
         One shape for six providers: Provider, Target and GeneratedOn first, then whatever the
         provider adds about itself, then Counts, Sections, and one property per section holding

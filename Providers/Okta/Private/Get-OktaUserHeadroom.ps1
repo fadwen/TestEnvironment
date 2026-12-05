@@ -1,7 +1,7 @@
 ﻿function Get-OktaUserHeadroom {
     <#
     .SYNOPSIS
-        Reports how many more users the tenant will accept before it hits its licence ceiling
+        Reports how many more users the org accepts before it reaches its licence limit
 
     .DESCRIPTION
         The Okta Integrator Free Plan allows ten active users, and your own admin account is

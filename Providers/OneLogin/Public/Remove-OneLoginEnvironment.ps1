@@ -1,7 +1,7 @@
 function Remove-OneLoginEnvironment {
     <#
     .SYNOPSIS
-        Removes every object this module created in a OneLogin account, proving ownership first
+        Removes what this module created in a OneLogin account, after proving it
 
     .DESCRIPTION
         Reached through Remove-TestEnvironment once a OneLogin connection is active.

@@ -1,7 +1,7 @@
 function Select-ADTestServer {
     <#
     .SYNOPSIS
-        Picks a domain controller that is actually answering, rather than whichever one DNS names first
+        Picks a domain controller that answers, not whichever one DNS names first
 
     .DESCRIPTION
         A domain can have more than one domain controller registered and fewer than that

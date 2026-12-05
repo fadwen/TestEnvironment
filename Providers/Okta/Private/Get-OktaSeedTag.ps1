@@ -1,7 +1,7 @@
 function Get-OktaSeedTag {
     <#
     .SYNOPSIS
-        Returns the shared seed tag for a prefix, in either of the forms this provider holds
+        Returns the seed tag for a prefix, in either form this provider holds
 
     .DESCRIPTION
         The tag written into a seeded user's labSeedTag attribute and appended to a seeded

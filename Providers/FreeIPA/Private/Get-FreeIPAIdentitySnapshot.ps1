@@ -1,7 +1,7 @@
 function Get-FreeIPAIdentitySnapshot {
     <#
     .SYNOPSIS
-        Reads the seeded active users of the realm as identities Compare-TestEnvironment can match
+        Reads the realm's seeded active users as identities for Compare-TestEnvironment
     .DESCRIPTION
         The active users teardown would find, read with their detail so the display name and the
         lock state come back; staged and preserved users are left out, because neither can sign

@@ -1,7 +1,7 @@
 ﻿function Invoke-PingOneRequest {
     <#
     .SYNOPSIS
-        Calls one PingOne management API method, with pagination, token renewal and a readable error
+        Calls one PingOne management API method, with paging and token renewal
 
     .DESCRIPTION
         The single path every PingOne call takes, and the one function the unit suite mocks.

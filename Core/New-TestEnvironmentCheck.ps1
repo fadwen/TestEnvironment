@@ -1,7 +1,7 @@
 function New-TestEnvironmentCheck {
     <#
     .SYNOPSIS
-        Builds one verification check from what the seed data expects and what the directory holds
+        Builds one verification check from what the data expects and the directory holds
     .DESCRIPTION
         Every provider's Test-<Provider>Environment reduces to a list of these. A check compares
         two sets of identifiers, or two counts, or a list of value mismatches, and records what was

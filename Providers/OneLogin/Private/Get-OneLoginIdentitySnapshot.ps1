@@ -1,7 +1,7 @@
 function Get-OneLoginIdentitySnapshot {
     <#
     .SYNOPSIS
-        Reads the seeded users of the account as identities Compare-TestEnvironment can match
+        Reads the account's seeded users as identities for Compare-TestEnvironment
     .DESCRIPTION
         The users teardown would find. The key is the username with the seed prefix stripped, so
         zz-test-jnino is jnino, the shared login. OneLogin keeps a first and a last name and no

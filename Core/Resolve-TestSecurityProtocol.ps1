@@ -1,7 +1,7 @@
 function Resolve-TestSecurityProtocol {
     <#
     .SYNOPSIS
-    Resolves the TLS protocols a Windows PowerShell session needs to reach the providers.
+    Resolves the TLS protocols a Windows PowerShell session needs
 
     .DESCRIPTION
     Takes the current value of [System.Net.ServicePointManager]::SecurityProtocol and returns

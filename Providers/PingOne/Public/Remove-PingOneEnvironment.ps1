@@ -1,7 +1,7 @@
 function Remove-PingOneEnvironment {
     <#
     .SYNOPSIS
-        Removes every object this module created in a PingOne environment, proving ownership first
+        Removes what this module created in a PingOne environment, after proving it
 
     .DESCRIPTION
         Reached through Remove-TestEnvironment once a PingOne connection is active.

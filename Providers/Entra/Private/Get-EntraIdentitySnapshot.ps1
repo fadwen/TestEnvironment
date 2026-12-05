@@ -1,7 +1,7 @@
 function Get-EntraIdentitySnapshot {
     <#
     .SYNOPSIS
-        Reads the seeded members of the tenant as identities Compare-TestEnvironment can match
+        Reads the tenant's seeded members as identities for Compare-TestEnvironment
     .DESCRIPTION
         The users teardown would find, guests left out because an invited guest's login is
         minted by Entra and matches nothing anywhere else. The key is the UPN's local part with

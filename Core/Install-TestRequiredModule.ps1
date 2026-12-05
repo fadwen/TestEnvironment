@@ -1,7 +1,7 @@
 function Install-TestRequiredModule {
     <#
     .SYNOPSIS
-    Installs a module from the PowerShell Gallery with whichever installer the host has.
+    Installs a module from the PowerShell Gallery with the installer the host has
 
     .DESCRIPTION
     Installs one module with Install-PSResource where that command exists, and with

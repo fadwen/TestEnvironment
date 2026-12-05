@@ -1,7 +1,7 @@
 function Protect-TestSecret {
     <#
     .SYNOPSIS
-        Encrypts a secret for storage on disk where the platform can, and says so where it cannot
+        Encrypts a secret for disk where the platform can, and says so where it cannot
 
     .DESCRIPTION
         A provider's durable credential - a service account token, a service account password -

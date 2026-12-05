@@ -1,7 +1,7 @@
 function Get-PingOneIdentitySnapshot {
     <#
     .SYNOPSIS
-        Reads the seeded users of the environment as identities Compare-TestEnvironment can match
+        Reads the environment's seeded users as identities for Compare-TestEnvironment
     .DESCRIPTION
         The users teardown would find. The key is the username with the seed prefix stripped, so
         zz-test-jnino is jnino, the shared login. PingOne keeps a given name and a family name and

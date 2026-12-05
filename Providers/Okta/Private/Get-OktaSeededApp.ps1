@@ -1,7 +1,7 @@
 ﻿function Get-OktaSeededApp {
     <#
     .SYNOPSIS
-        Finds the app integrations this module created, separating lab apps from the service app
+        Finds the app integrations this module created, apart from the service app
 
     .DESCRIPTION
         Two markers are required, the same belt-and-braces rule the groups use: the label starts

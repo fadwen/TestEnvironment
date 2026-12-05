@@ -1,7 +1,7 @@
 function Invoke-TestParallel {
     <#
     .SYNOPSIS
-        Runs one script block over many items on a pool of runspaces that have this module loaded
+        Runs a script block over many items on runspaces that have this module loaded
     .DESCRIPTION
         For a provider whose API answers one request in about a second and offers no batch
         endpoint, the seed's time is spent waiting on the wire one object at a time, and the only

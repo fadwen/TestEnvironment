@@ -1,7 +1,7 @@
 ﻿function Connect-EntraEnvironment {
     <#
     .SYNOPSIS
-        Establishes the certificate-authenticated Graph connection every other function uses
+        Opens the certificate-authenticated Graph connection every other function uses
 
     .DESCRIPTION
         Authenticates app-only against Microsoft Graph using a certificate, and stores the

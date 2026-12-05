@@ -1,7 +1,7 @@
 function New-TestIdentity {
     <#
     .SYNOPSIS
-        Shapes one seeded person the way Compare-TestEnvironment reads them, whichever provider held them
+        Shapes one seeded person the way Compare-TestEnvironment reads them
     .DESCRIPTION
         Every Get-<Provider>IdentitySnapshot returns a list of these, so the comparison never has to
         know where a person came from. The Key is the login with whatever the provider added

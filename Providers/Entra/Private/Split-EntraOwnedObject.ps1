@@ -1,7 +1,7 @@
 function Split-EntraOwnedObject {
     <#
     .SYNOPSIS
-        Separates the applications or service principals an identity owns from those it does not
+        Separates the applications or service principals an identity owns from the rest
 
     .DESCRIPTION
         Application.ReadWrite.OwnedBy lets an identity delete only the applications and

@@ -1,7 +1,7 @@
 function Send-FreeIPAHttpRequest {
     <#
     .SYNOPSIS
-        Sends one HTTP request through a connection's client and returns status, headers and body
+        Sends one HTTP request through a connection's client and returns the reply
 
     .DESCRIPTION
         The only function that touches the network for the FreeIPA provider, which is what the

@@ -1,7 +1,7 @@
 function Get-EntraDelegatedScope {
     <#
     .SYNOPSIS
-        Derives the delegated scopes an interactive session needs from the service app's permission list
+        Derives the delegated scopes a session needs from the service app's permissions
 
     .DESCRIPTION
         The permissions the module needs are declared once, in Data\EntraServiceAppPermissions.csv,

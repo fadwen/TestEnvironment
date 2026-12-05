@@ -1,7 +1,7 @@
 ﻿function ConvertFrom-TestSecureString {
     <#
     .SYNOPSIS
-        Converts a SecureString to plain text without depending on edition-specific cmdlets
+        Converts a SecureString to plain text the same way on either edition
 
     .DESCRIPTION
         ConvertFrom-SecureString -AsPlainText only exists on PowerShell 7, and the
