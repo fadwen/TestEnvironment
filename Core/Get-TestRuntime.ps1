@@ -36,6 +36,11 @@ function Get-TestRuntime {
           and the response is always decoded from its raw bytes, because Windows PowerShell
           corrupts both silently and PowerShell 7 merely hides that; and the progress bar is
           suppressed around every call, which on Windows PowerShell costs more than the call.
+        - Capability.CsvTypeInformationOptIn: whether ConvertTo-Csv writes a #TYPE line only when
+          asked, which is so where it has -IncludeTypeInformation (PowerShell 7). Where it is
+          false (Windows PowerShell), -NoTypeInformation has to be passed to keep that line out;
+          where it is true, that switch does nothing and from 7.7 warns on every call.
+          Export-TestEnvironmentReport reads it.
         - Parallel: 'RunspacePool' on both. Invoke-TestParallel runs a block over many items on
           a pool of runspaces with the module loaded, which is the mechanism ForEach-Object
           -Parallel is built on and is available on Windows PowerShell 5.1.
@@ -95,11 +100,13 @@ function Get-TestRuntime {
 
     $webRequest = @((Get-Command -Name Invoke-WebRequest -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)
     $fromJson = @((Get-Command -Name ConvertFrom-Json -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)
+    $toCsv = @((Get-Command -Name ConvertTo-Csv -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)
 
     $capability = [PSCustomObject]@{
         SkipHttpErrorCheck = ($webRequest -contains 'SkipHttpErrorCheck')
         HttpTimeouts = ($webRequest -contains 'ConnectionTimeoutSeconds')
         JsonAsHashtable = ($fromJson -contains 'AsHashtable')
+        CsvTypeInformationOptIn = ($toCsv -contains 'IncludeTypeInformation')
         ModernTls = ($edition -eq 'Core')
         NativeUtf8 = ($edition -eq 'Core')
     }

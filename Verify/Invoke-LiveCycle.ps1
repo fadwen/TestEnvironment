@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Seeds, verifies, tears down and re-verifies one live provider through the exported commands
+    Seeds, verifies, removes and re-verifies one live provider
 .DESCRIPTION
     The full cycle against a real tenant, domain, org, instance, realm or environment, using only
     what the module exports: Connect-TestEnvironment with the parameters given, New-TestEnvironment,
@@ -34,6 +34,11 @@
     ./Verify/Invoke-LiveCycle.ps1 -Provider AD -ConnectParameter @{} -SkipSeed
 
     Verifies and removes whatever is seeded in the connected domain.
+.INPUTS
+    None.
+
+.OUTPUTS
+    None, or with -PassThru a PSCustomObject with Provider, Seeded, Removed and Failures.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -73,7 +78,7 @@ if (-not $SkipSeed) {
 
 & $step 'Verifying the seed'
 $seeded = Test-TestEnvironment
-$failures = New-Object System.Collections.Generic.List[string]
+$failures = [System.Collections.Generic.List[string]]::new()
 if (-not $seeded.Passed) {
     foreach ($check in @($seeded.Checks | Where-Object { $_.Passed -eq $false })) {
         $failures.Add(('after seeding, {0}: {1} missing, {2} unexpected' -f $check.Name, @($check.Missing).Count, @($check.Unexpected).Count))

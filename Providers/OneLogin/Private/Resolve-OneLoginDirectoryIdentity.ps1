@@ -100,7 +100,7 @@ function Resolve-OneLoginDirectoryIdentity {
     $department = if ($Row.Department) { [string]$Row.Department } else { 'Unassigned' }
     $dn = 'CN={0},OU={1},OU={2},{3}' -f (& $escape $display), (& $escape $department), (& $escape ('{0}Users' -f $prefix)), $domainComponents
 
-    $groupDns = New-Object System.Collections.Generic.List[string]
+    $groupDns = [System.Collections.Generic.List[string]]::new()
     $names = @(([string]$Row.Roles -split ';') | Where-Object { $_ } | ForEach-Object { $RoleNameByKey[$_] })
     if ($Row.Group) { $names += $GroupNameByKey[[string]$Row.Group] }
     foreach ($name in @($names | Where-Object { $_ })) {

@@ -76,7 +76,7 @@ function New-TestEnvironmentVerification {
                 continue
             }
 
-            $parts = New-Object System.Collections.Generic.List[string]
+            $parts = [System.Collections.Generic.List[string]]::new()
             switch ($item.Kind) {
                 'Value' { $parts.Add(('{0} of {1} differ' -f @($item.Missing).Count, $item.Expected)) }
                 'Count' { $parts.Add(('{0} found, {1} expected' -f $item.Found, $item.Expected)) }

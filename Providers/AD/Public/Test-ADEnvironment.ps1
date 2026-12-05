@@ -48,7 +48,7 @@ function Test-ADEnvironment {
     $marker = Get-ADTestSeedMarker
     $dataPath = Get-ADTestDataPath
     $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-    $checks = New-Object System.Collections.Generic.List[object]
+    $checks = [System.Collections.Generic.List[object]]::new()
 
     $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     $prefixed = { param($name) '{0}{1}' -f $marker.Prefix, $name }
@@ -116,9 +116,9 @@ function Test-ADEnvironment {
         $groupByName = @{}
         foreach ($group in $groups) { if ($group.Name) { $groupByName[([string]$group.Name).ToLowerInvariant()] = $group } }
 
-        $expectedPairs = New-Object System.Collections.Generic.List[string]
-        $foundPairs = New-Object System.Collections.Generic.List[string]
-        $read = New-Object 'System.Collections.Generic.HashSet[string]' -ArgumentList ([System.StringComparer]::OrdinalIgnoreCase)
+        $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        $foundPairs = [System.Collections.Generic.List[string]]::new()
+        $read = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         $collect = {
             param($GroupName)
             if (-not $read.Add($GroupName)) { return }

@@ -73,7 +73,7 @@
 
     $rsa = $null
     try {
-        $parameters = New-Object System.Security.Cryptography.RSAParameters
+        $parameters = [System.Security.Cryptography.RSAParameters]::new()
         $parameters.Modulus = ConvertFrom-TestBase64Url -Text $PrivateJwk.n
         $parameters.Exponent = ConvertFrom-TestBase64Url -Text $PrivateJwk.e
         $parameters.D = ConvertFrom-TestBase64Url -Text $PrivateJwk.d
@@ -87,7 +87,7 @@
             $rsa = [System.Security.Cryptography.RSA]::Create()
         } catch {
             Write-Verbose "RSA::Create() unavailable ($($_.Exception.Message)); using RSACryptoServiceProvider."
-            $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+            $rsa = [System.Security.Cryptography.RSACryptoServiceProvider]::new()
         }
         $rsa.ImportParameters($parameters)
 

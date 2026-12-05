@@ -48,7 +48,7 @@ function Test-AuthentikEnvironment {
     $connection = Get-AuthentikConnection
     $marker = Get-AuthentikSeedMarker -Connection $connection
     $dataPath = Get-AuthentikDataPath
-    $checks = New-Object System.Collections.Generic.List[object]
+    $checks = [System.Collections.Generic.List[object]]::new()
 
     $read = { param($file) @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     $prefixed = { param($name) '{0}{1}' -f $marker.Prefix, $name }
@@ -95,8 +95,8 @@ function Test-AuthentikEnvironment {
         $groupNameByPk = @{}
         foreach ($group in $groups) { $groupNameByPk[[string]$group.pk] = [string]$group.name }
 
-        $expectedPairs = New-Object System.Collections.Generic.List[string]
-        $foundPairs = New-Object System.Collections.Generic.List[string]
+        $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        $foundPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $userRows) {
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                 $groupName = if ($groupNameByKey.ContainsKey($key)) { $groupNameByKey[$key] } else { & $prefixed $key }

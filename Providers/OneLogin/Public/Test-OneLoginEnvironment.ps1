@@ -51,7 +51,7 @@ function Test-OneLoginEnvironment {
 
     $connection = Get-OneLoginConnection
     $dataPath = Get-OneLoginDataPath
-    $checks = New-Object System.Collections.Generic.List[object]
+    $checks = [System.Collections.Generic.List[object]]::new()
 
     $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     $displayOf = { param($key) Resolve-OneLoginSeedName -Key $key -Kind DisplayName -Connection $connection }
@@ -138,7 +138,7 @@ function Test-OneLoginEnvironment {
         MaximumInvalidLoginAttempts = 'maximum_invalid_login_attempts'; LockEffectiveMinutes = 'lock_effective_minutes'
     }
     $settingsCompared = 0
-    $settingMismatch = New-Object System.Collections.Generic.List[string]
+    $settingMismatch = [System.Collections.Generic.List[string]]::new()
     foreach ($row in $policyRows) {
         $policy = @($policies | Where-Object { [string]$_.name -eq (& $displayOf $row.Name) }) | Select-Object -First 1
         if (-not $policy) { continue }
@@ -153,12 +153,12 @@ function Test-OneLoginEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'Policy settings' -Compared $settingsCompared -Mismatch $settingMismatch.ToArray()))
 
     # --- API authorizations ------------------------------------------------------------------
-    $expectedScope = New-Object System.Collections.Generic.List[string]
-    $foundScope = New-Object System.Collections.Generic.List[string]
-    $expectedClaim = New-Object System.Collections.Generic.List[string]
-    $foundClaim = New-Object System.Collections.Generic.List[string]
-    $expectedClient = New-Object System.Collections.Generic.List[string]
-    $foundClient = New-Object System.Collections.Generic.List[string]
+    $expectedScope = [System.Collections.Generic.List[string]]::new()
+    $foundScope = [System.Collections.Generic.List[string]]::new()
+    $expectedClaim = [System.Collections.Generic.List[string]]::new()
+    $foundClaim = [System.Collections.Generic.List[string]]::new()
+    $expectedClient = [System.Collections.Generic.List[string]]::new()
+    $foundClient = [System.Collections.Generic.List[string]]::new()
     $listOf = { param([string]$Path) @(Invoke-OneLoginRequest -Method GET -Path $Path -Connection $connection | ForEach-Object { $_ } | Where-Object { $null -ne $_ }) }
     foreach ($row in $apiRows) {
         $serverName = & $displayOf $row.Name
@@ -196,18 +196,18 @@ function Test-OneLoginEnvironment {
     foreach ($group in $groups) { $groupNameById[[string]$group.id] = [string]$group.name }
 
     $compared = 0
-    $nameMismatch = New-Object System.Collections.Generic.List[string]
-    $lifecycleMismatch = New-Object System.Collections.Generic.List[string]
-    $managerMismatch = New-Object System.Collections.Generic.List[string]
+    $nameMismatch = [System.Collections.Generic.List[string]]::new()
+    $lifecycleMismatch = [System.Collections.Generic.List[string]]::new()
+    $managerMismatch = [System.Collections.Generic.List[string]]::new()
     $managersCompared = 0
-    $directoryMismatch = New-Object System.Collections.Generic.List[string]
+    $directoryMismatch = [System.Collections.Generic.List[string]]::new()
     $roleDataName = @{}
     foreach ($row in $roleRows) { $roleDataName[$row.Key] = $row.Name }
     $groupDataName = @{}
     foreach ($row in $groupRows) { $groupDataName[$row.Key] = $row.Name }
     $withFactor = 0
-    $expectedGroup = New-Object System.Collections.Generic.List[string]
-    $foundGroup = New-Object System.Collections.Generic.List[string]
+    $expectedGroup = [System.Collections.Generic.List[string]]::new()
+    $foundGroup = [System.Collections.Generic.List[string]]::new()
 
     foreach ($row in $userRows) {
         $login = & $usernameOf $row.Key
@@ -270,20 +270,20 @@ function Test-OneLoginEnvironment {
     if (-not $SkipMembership) {
         $roleNameByKey = @{}
         foreach ($row in $roleRows) { $roleNameByKey[$row.Key] = & $displayOf $row.Name }
-        $expectedRole = New-Object System.Collections.Generic.List[string]
+        $expectedRole = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $userRows) {
             foreach ($key in @(([string]$row.Roles -split ';') | Where-Object { $_ })) {
                 $expectedRole.Add(('{0} <- {1}' -f $roleNameByKey[$key], (& $usernameOf $row.Key)))
             }
         }
-        $foundRole = New-Object System.Collections.Generic.List[string]
-        $expectedGrant = New-Object System.Collections.Generic.List[string]
+        $foundRole = [System.Collections.Generic.List[string]]::new()
+        $expectedGrant = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $appRows) {
             foreach ($key in @(([string]$row.Roles -split ';') | Where-Object { $_ })) {
                 $expectedGrant.Add(('{0} <- {1}' -f $roleNameByKey[$key], (& $displayOf $row.Name)))
             }
         }
-        $foundGrant = New-Object System.Collections.Generic.List[string]
+        $foundGrant = [System.Collections.Generic.List[string]]::new()
         foreach ($role in $roles) {
             foreach ($id in @($role.users | Where-Object { $null -ne $_ })) {
                 if ($loginById.ContainsKey([string]$id)) { $foundRole.Add(('{0} <- {1}' -f $role.name, $loginById[[string]$id])) }

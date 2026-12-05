@@ -71,7 +71,7 @@ function New-TestEnvironmentReport {
     }
 
     $counts = [ordered]@{}
-    $names = New-Object System.Collections.Generic.List[string]
+    $names = [System.Collections.Generic.List[string]]::new()
     foreach ($entry in $Section.GetEnumerator()) {
         $name = [string]$entry.Key
         $rows = @($entry.Value | Where-Object { $null -ne $_ })
