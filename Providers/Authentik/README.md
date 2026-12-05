@@ -228,6 +228,6 @@ so a name cannot drift between providers. It is an authoring tool: the module ne
 The hand-designed core rows are written into the tool and preserved verbatim; only the bulk is
 generated. Everything derived, clearance level and risk score, comes from a stable SHA-256 hash of
 the object's own key rather than `Get-Random`, so regenerating produces **byte-identical files** and
-a diff shows real changes rather than churn. A test under `Tests\Unit\Providers\Authentik`
+a diff shows real changes rather than churn. `Tests\Unit\Core\SeedGeneratorHelper.Tests.ps1`
 regenerates the files into a temporary folder and fails if the committed ones differ, so a hand
 edit to the bulk, or a tool change committed without its output, is caught before it ships.

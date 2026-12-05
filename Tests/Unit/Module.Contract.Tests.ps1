@@ -755,3 +755,67 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 }
+
+
+Describe 'Scripts that run on Windows PowerShell' -Tag 'Unit', 'Contract' {
+
+    BeforeDiscovery {
+        # Every script in the repository that takes parameters and does not require PowerShell 6 or
+        # later: the seed generators, the test runner, the stub generator. A function file has no
+        # param block of its own, and a test file is run by Pester.
+        $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+        $script:DesktopScript = @(
+            foreach ($file in Get-ChildItem -LiteralPath $repositoryRoot -Filter '*.ps1' -Recurse -File) {
+                $relative = $file.FullName.Substring($repositoryRoot.Length).TrimStart('\', '/')
+                if ($relative -match '^(\.git|out)[\\/]' -or $file.Name -like '*.Tests.ps1') {
+                    continue
+                }
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $required = $null
+                if ($ast.ScriptRequirements) {
+                    $required = $ast.ScriptRequirements.RequiredPSVersion
+                }
+                if ($ast.ParamBlock -and ($null -eq $required -or $required.Major -lt 6)) {
+                    @{ Name = $relative; LiteralPath = $file.FullName }
+                }
+            }
+        )
+    }
+
+    BeforeAll {
+        # Windows PowerShell 5.1 leaves these empty while it binds the parameter defaults of a script
+        # run with -File, and gives no error: a default built from one points at the current folder
+        # or makes Join-Path refuse an empty path. They have their value in the script's body.
+        $script:FindLocationDefault = {
+            param([System.Management.Automation.Language.ScriptBlockAst]$Ast)
+
+            foreach ($parameter in $Ast.ParamBlock.Parameters) {
+                if (-not $parameter.DefaultValue) {
+                    continue
+                }
+                $names = @($parameter.DefaultValue.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                            $node.VariablePath.UserPath -in 'PSScriptRoot', 'PSCommandPath', 'MyInvocation'
+                        }, $true) | ForEach-Object { $_.VariablePath.UserPath })
+                if ($names.Count -gt 0) {
+                    '${0} defaults from ${1}' -f $parameter.Name.VariablePath.UserPath, $names[0]
+                }
+            }
+        }
+    }
+
+    It 'finds a default built from the script''s location, the shape this suite refuses' {
+        $source = "param([string]`$Data = (Join-Path `$PSScriptRoot 'Data'), [string]`$Name = 'x')"
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
+
+        @(& $script:FindLocationDefault -Ast $ast) | Should-BeCollection -Count 1
+    }
+
+    It '<Name> sets no parameter default from its own location' -ForEach $script:DesktopScript {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($LiteralPath, [ref]$null, [ref]$null)
+
+        $found = @(& $script:FindLocationDefault -Ast $ast)
+        $found | Should-BeCollection @()
+    }
+}

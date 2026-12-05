@@ -44,6 +44,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The seed data generators run as written on Windows PowerShell 5.1, and write the same files
+  there as on PowerShell 7.** Each `Providers\<Provider>\Tools\New-<Provider>TestSeedData.ps1`
+  built its default paths from `$PSScriptRoot` in its `param()` block, which 5.1 leaves empty for
+  a script run with `powershell.exe -File`, so every one stopped with a `Join-Path` error unless
+  both paths were passed. The defaults are now set in the body, and the same fix applies to
+  `Tests\Invoke-UnitTest.ps1` and `Tests\Stubs\Update-ADTestStub.ps1`. The OneLogin and PingOne
+  generators wrote with `Export-Csv -Encoding UTF8`, which adds a byte order mark on 5.1 only;
+  all five now write through one function, UTF-8 with a mark, as the other three already did, and
+  the seventeen OneLogin and PingOne data files carry the mark. (#130)
 - **Windows PowerShell no longer has its session pinned to TLS 1.2.** The module added `Tls12` to
   `[System.Net.ServicePointManager]::SecurityProtocol` whenever the bit was not set. On a current
   Windows the value is `SystemDefault`, which is 0 and means the operating system chooses, so the

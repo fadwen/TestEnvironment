@@ -1,4 +1,4 @@
-"Key","Name","Description","Parent","UserFilter","Population","Tier","Purpose"
+﻿"Key","Name","Description","Parent","UserFilter","Population","Tier","Purpose"
 "all-staff","All Staff","Every seeded employee","","","","Core","Top of a three-deep chain, so membership has to resolve transitively rather than one level down"
 "engineering","Engineering","Engineering department","all-staff","","","Core","Second level of the chain, and a department with a team beneath it"
 "platform","Team Platform","Platform engineering team","engineering","","","Core","Third level; membership here must resolve all the way up to All Staff"

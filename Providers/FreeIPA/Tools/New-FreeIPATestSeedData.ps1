@@ -79,22 +79,31 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter()]
-    [string]$AdDataPath = (Join-Path (Join-Path $PSScriptRoot '..\..\AD') 'Data'),
+    [string]$AdDataPath,
 
     [Parameter()]
-    [string]$OutputPath = (Join-Path $PSScriptRoot '..\Data')
+    [string]$OutputPath
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
+# with -File, so the defaults are set here, where it has its value, and not in the param block.
+if (-not $PSBoundParameters.ContainsKey('AdDataPath')) {
+    $AdDataPath = Join-Path (Join-Path $PSScriptRoot '..\..\AD') 'Data'
+}
+if (-not $PSBoundParameters.ContainsKey('OutputPath')) {
+    $OutputPath = Join-Path $PSScriptRoot '..\Data'
+}
 
 $AdDataPath = (Resolve-Path -LiteralPath $AdDataPath).ProviderPath
 $OutputPath = (Resolve-Path -LiteralPath $OutputPath).ProviderPath
 Write-Verbose "Reading AD data from $AdDataPath"
 Write-Verbose "Writing FreeIPA data to $OutputPath"
 
-# The login key, the stable hash and the sampling rule are shared with every other seed
-# generator, so a person has the same login in every lab and a row changed elsewhere in the data
-# moves no sampled membership.
+# The login key, the stable hash, the sampling rule and the file writer are shared with every
+# other seed generator, so a person has the same login in every lab, a row changed elsewhere in
+# the data moves no sampled membership, and every provider's files are written the same way.
 . (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
 # A host name is a DNS label, so the dashes in an AD computer name survive rather than being
@@ -642,13 +651,6 @@ $outputs = @(
 
 foreach ($output in $outputs) {
     $path = Join-Path $OutputPath "$($output.Name).csv"
-    if (-not $PSCmdlet.ShouldProcess($path, "Write $($output.Rows.Count) rows")) { continue }
-
-    # UTF-8 with a BOM. Several rows carry accented names deliberately, and Windows
-    # PowerShell reads a BOM-less file as ANSI and silently changes them.
-    $objects = @($output.Rows | ForEach-Object { [PSCustomObject]$_ })
-    $csv = ($objects | ConvertTo-Csv -NoTypeInformation) -join "`r`n"
-    [System.IO.File]::WriteAllText($path, $csv + "`r`n", [System.Text.UTF8Encoding]::new($true))
-
+    Write-SeedCsv -LiteralPath $path -Row @($output.Rows)
     Write-Output ("{0,-18} {1,5} rows -> {2}" -f $output.Name, $output.Rows.Count, $path)
 }

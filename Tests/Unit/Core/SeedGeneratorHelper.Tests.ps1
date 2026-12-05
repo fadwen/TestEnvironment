@@ -1,13 +1,15 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    Core/Tools/SeedGeneratorHelper.ps1 holds the one definition of the login key, the stable hash
-    and the sampling rule that every seed generator shares. A person keeps the same login in every
-    lab, and a row changed elsewhere moves no sampled membership, only while every generator uses
-    that one copy; each provider samples its own pool under its own group names, so the labs'
-    samples differ by design. These pin each helper's output for fixed inputs, so that a change to
-    a rule fails here, and refuse a generator that defines its own copy again. The proof against
-    the committed seed data is regenerating it and finding no diff.
+    Core/Tools/SeedGeneratorHelper.ps1 holds the one definition of the login key, the stable hash,
+    the sampling rule and the file writer that every seed generator shares. A person keeps the
+    same login in every lab, a row changed elsewhere moves no sampled membership, and a rebuild
+    writes the same bytes on either edition, only while every generator uses that one copy; each
+    provider samples its own pool under its own group names, so the labs' samples differ by
+    design. These pin each helper's output for fixed inputs, so that a change to a rule fails
+    here, refuse a generator that defines its own copy again or writes its files another way, and
+    regenerate every provider's data to compare it byte for byte with the committed files. The
+    suite runs on PowerShell 7 and on Windows PowerShell 5.1, so that comparison holds on both.
 #>
 
 BeforeDiscovery {
@@ -122,6 +124,47 @@ Describe 'Select-StableSample' -Tag 'Unit', 'Core' {
     }
 }
 
+Describe 'Write-SeedCsv' -Tag 'Unit', 'Core' {
+
+    BeforeEach {
+        $script:Target = Join-Path $TestDrive 'Seed.csv'
+        if (Test-Path -LiteralPath $script:Target) {
+            Remove-Item -LiteralPath $script:Target
+        }
+    }
+
+    It 'writes UTF-8 with a byte order mark, quoted fields and CRLF line endings' {
+        $rows = @(
+            [ordered]@{ Key = 'jose'; Name = "Jos$([char]0x00E9)" }
+            [ordered]@{ Key = 'ann'; Name = 'Ann, "A."' }
+        )
+
+        Write-SeedCsv -LiteralPath $script:Target -Row $rows
+
+        $bytes = [System.IO.File]::ReadAllBytes($script:Target)
+        $bytes[0..2] -join ',' | Should-Be '239,187,191'
+        $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
+        $expected = "`"Key`",`"Name`"`r`n`"jose`",`"Jos$([char]0x00E9)`"`r`n`"ann`",`"Ann, `"`"A.`"`"`"`r`n"
+        [string]::Equals($text, $expected, [System.StringComparison]::Ordinal) | Should-BeTrue
+    }
+
+    It 'writes the same bytes for hashtables and for objects' {
+        $other = Join-Path $TestDrive 'Other.csv'
+
+        Write-SeedCsv -LiteralPath $script:Target -Row @([ordered]@{ Key = 'a'; Name = 'A' })
+        Write-SeedCsv -LiteralPath $other -Row @([PSCustomObject]@{ Key = 'a'; Name = 'A' })
+
+        $first = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:Target))
+        $first | Should-Be ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($other)))
+    }
+
+    It 'writes nothing under -WhatIf' {
+        Write-SeedCsv -LiteralPath $script:Target -Row @([ordered]@{ Key = 'a' }) -WhatIf
+
+        Test-Path -LiteralPath $script:Target | Should-BeFalse
+    }
+}
+
 Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Generator {
 
     BeforeAll {
@@ -140,6 +183,13 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
                     $node -is [System.Management.Automation.Language.CommandAst] -and
                     $node.GetCommandName() -eq 'Get-StableHash' -and
                     $node.Extent.Text -match '\|'
+                }, $true) | ForEach-Object { '{0}: {1}' -f $_.Extent.StartLineNumber, $_.Extent.Text })
+        $script:OtherWriters = @($ast.FindAll({
+                    param($node)
+                    ($node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -in 'Export-Csv', 'Out-File', 'Set-Content', 'Add-Content') -or
+                    ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                        $node.Member.Extent.Text -match '^Write')
                 }, $true) | ForEach-Object { '{0}: {1}' -f $_.Extent.StartLineNumber, $_.Extent.Text })
     }
 
@@ -160,5 +210,33 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
         # A hash of a pair, "<group>|<person>", is the sampling rule; outside the shared helper it
         # is a second copy of it.
         @($script:PairHashes) | Should-BeCollection -Count 0
+    }
+
+    It 'writes its files through Write-SeedCsv and no other way' {
+        # Export-Csv -Encoding UTF8 writes a byte order mark on Windows PowerShell 5.1 and none on
+        # PowerShell 7, so a generator that used it wrote different bytes on each.
+        $script:OtherWriters | Should-BeCollection @()
+    }
+
+    It 'regenerates the committed data byte for byte' {
+        # The bulk is generated, and a hand edit to it is lost the next time the tool runs.
+        # Regenerating into a temporary folder catches both a hand edit and a tool change that was
+        # not committed with its output, and, run on both editions, a file one of them writes
+        # differently.
+        $dataPath = Join-Path (Split-Path -Parent (Split-Path -Parent $LiteralPath)) 'Data'
+        $temp = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $temp
+        $null = & $LiteralPath -OutputPath $temp
+
+        $written = @(Get-ChildItem -LiteralPath $temp -File)
+        $written.Count | Should-BeGreaterThan 0
+        $differing = @(foreach ($file in $written) {
+                $expected = [System.IO.File]::ReadAllBytes($file.FullName)
+                $actual = [System.IO.File]::ReadAllBytes((Join-Path $dataPath $file.Name))
+                if ([Convert]::ToBase64String($actual) -ne [Convert]::ToBase64String($expected)) {
+                    $file.Name
+                }
+            })
+        $differing | Should-BeCollection @()
     }
 }
