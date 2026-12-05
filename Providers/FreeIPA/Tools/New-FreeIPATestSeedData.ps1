@@ -2,7 +2,7 @@
 
 <#
     .SYNOPSIS
-        Regenerates the FreeIPA user, group, host and host group seed CSVs from the AD provider's
+        Regenerates the FreeIPA user, group, host and host group seed CSVs from AD data
 
     .DESCRIPTION
         This is an authoring tool, not part of the module. It runs by hand when the seed data
@@ -69,6 +69,12 @@
         DESCRIPTION: Regenerates the four generated seed files at AD parity
         OUTPUT: Row counts per file
         USE CASE: After changing the core rows, or after the AD provider's data changes
+
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        System.String. One line per file written, with its name, row count and path.
 
     .NOTES
         Author: Jeffrey Stuhr
