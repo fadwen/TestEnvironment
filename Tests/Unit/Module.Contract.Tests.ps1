@@ -809,8 +809,10 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                     }, $true)
                 $stub = $function.GetHelpContent().Synopsis.Trim()
                 $pageText = [System.IO.File]::ReadAllText((Join-Path $docs "$name.md"))
-                $page = [regex]::Match($pageText, '(?ms)^## SYNOPSIS[ \t]*\r?\n\s*(.*?)\s*\r?\n## ').Groups[1].Value
-                $entryPattern = '(?ms)^### \[' + [regex]::Escape($name) + '\]\([^)]*\)[ \t]*\r?\n\s*(.*?)\s*(?:\r?\n###? |\z)'
+                $synopsisPattern = '(?ms)^## SYNOPSIS[ \t]*\r?\n\s*(.*?)\s*\r?\n## '
+                $page = [regex]::Match($pageText, $synopsisPattern).Groups[1].Value
+                $entryPattern = '(?ms)^### \[' + [regex]::Escape($name) +
+                    '\]\([^)]*\)[ \t]*\r?\n\s*(.*?)\s*(?:\r?\n###? |\z)'
                 $entry = [regex]::Match($modulePage, $entryPattern).Groups[1].Value
                 if (-not [string]::Equals($page, $stub, [System.StringComparison]::Ordinal)) {
                     "$name page says '$page' where the stub says '$stub'"

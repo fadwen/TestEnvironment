@@ -13,7 +13,7 @@ title: New-FreeIPACertificate
 
 ## SYNOPSIS
 
-Has the realm's CA issue the seeded certificates, and revokes the revoked ones
+Has the realm's CA issue the seeded certificates and revoke those marked revoked
 
 ## SYNTAX
 
