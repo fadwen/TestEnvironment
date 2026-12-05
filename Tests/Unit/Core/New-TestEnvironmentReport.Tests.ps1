@@ -133,6 +133,27 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
         }
     }
 
+    It 'passes -NoTypeInformation exactly when the runtime has no type-information opt-in (opt-in <OptIn>)' -ForEach @(
+        @{ OptIn = $true; Expected = 0 }
+        @{ OptIn = $false; Expected = 2 }
+    ) {
+        # The decision, not its symptom: the obsolete-switch warning appears only on 7.7, and
+        # a #TYPE line only where the flag is wrong for the edition, so neither can show on the
+        # editions CI runs which way the writer decided. Two sections have rows.
+        InModuleScope TestEnvironment -Parameters @{ OptIn = $OptIn; Expected = $Expected } {
+            param($OptIn, $Expected)
+            Mock Get-TestRuntime {
+                [PSCustomObject]@{ Capability = [PSCustomObject]@{ CsvTypeInformationOptIn = $OptIn } }
+            }
+            Mock ConvertTo-Csv { '"Name"' }
+            $folder = Join-Path $TestDrive ('csv-decision-{0}' -f $OptIn)
+            Export-TestEnvironmentReport -Report $script:Report -OutputFormat CSV -OutputPath $folder
+
+            Should-Invoke ConvertTo-Csv -Times $Expected -Exactly -ParameterFilter { $NoTypeInformation }
+            Should-Invoke ConvertTo-Csv -Times (2 - $Expected) -Exactly -ParameterFilter { -not $NoTypeInformation }
+        }
+    }
+
     It 'writes one HTML page with a heading and count per section, encodes what it prints, and marks a warning' {
         InModuleScope TestEnvironment {
             $path = Join-Path $TestDrive 'report.html'

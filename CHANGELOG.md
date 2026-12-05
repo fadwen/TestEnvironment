@@ -53,8 +53,9 @@ All notable changes to this module are recorded here. Format follows
 - **A CSV report is the same file on Windows PowerShell 5.1 and PowerShell 7, and opens in Excel
   with its names intact.** Each section was written with `Export-Csv -Encoding UTF8`, which adds a
   byte order mark on 5.1 only, so a report from PowerShell 7 showed every accented and non-Latin
-  name as mojibake in Excel. Every CSV section now starts with a byte order mark and has CRLF
-  lines on both editions; JSON and HTML reports still have no mark. On PowerShell 7.7 a CSV report
+  name as mojibake in Excel. Every CSV section with rows now starts with a byte order mark and
+  has CRLF lines on both editions, and an empty section is still an empty file; JSON and HTML
+  reports still have no mark. On PowerShell 7.7 a CSV report
   no longer warns once per section that `-NoTypeInformation` is obsolete: the switch is passed
   only where `ConvertTo-Csv` needs it, which `Get-TestEnvironmentRuntime` now reports as
   `Capability.CsvTypeInformationOptIn`. (#139)

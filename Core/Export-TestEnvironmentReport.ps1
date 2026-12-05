@@ -109,10 +109,12 @@ function Export-TestEnvironmentReport {
         if ($directory -and -not (Test-Path -LiteralPath $directory)) {
             $null = New-Item -ItemType Directory -Path $directory -Force
         }
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
-        if ($ByteOrderMark) {
-            $bytes = [byte[]](@(0xEF, 0xBB, 0xBF) + $bytes)
-        }
+        $encoding = [System.Text.UTF8Encoding]::new([bool]$ByteOrderMark)
+        $preamble = $encoding.GetPreamble()
+        $body = $encoding.GetBytes($text)
+        $bytes = [byte[]]::new($preamble.Length + $body.Length)
+        [System.Array]::Copy($preamble, $bytes, $preamble.Length)
+        [System.Array]::Copy($body, 0, $bytes, $preamble.Length, $body.Length)
         [System.IO.File]::WriteAllBytes($path, $bytes)
     }
     $convertToCsv = @{}
