@@ -6,7 +6,8 @@
     Provider, Target, GeneratedOn, Counts, Sections and one property per section in the order
     given, with both type names; JSON is UTF-8 without a byte order mark and round-trips an
     accented name; CSV is one file per section, an empty file for an empty section, with lists
-    joined rather than written as a type name; HTML has one heading per section with its count,
+    joined rather than written as a type name, and starts with a byte order mark and CRLF lines
+    on both editions; HTML has one heading per section with its count,
     encodes what it prints, and marks a warning so the one number a reader must not miss is not
     stated in the same voice as everything else.
 #>
@@ -100,6 +101,35 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
             $users[0].Name | Should-Be $script:Accented
             $users[0].Groups | Should-Be 'a; b'
             $users[0].Attributes | Should-Be '{"Clearance":"Secret"}'
+        }
+    }
+
+    It 'starts a CSV section with a byte order mark and the header, with CRLF lines, on either edition' {
+        InModuleScope TestEnvironment {
+            $folder = Join-Path $TestDrive 'csv-bytes'
+            $warnings = $null
+            $exportArgs = @{
+                Report = $script:Report
+                OutputFormat = 'CSV'
+                OutputPath = $folder
+                FilePrefix = 'Lab'
+                WarningVariable = 'warnings'
+                WarningAction = 'SilentlyContinue'
+            }
+            Export-TestEnvironmentReport @exportArgs
+
+            $bytes = [System.IO.File]::ReadAllBytes((Join-Path $folder 'LabUsers.csv'))
+            $bytes[0..2] -join ',' | Should-Be '239,187,191'
+            $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
+            $lines = @($text -split "`r`n")
+            # The header, one row, and the empty string after the final line break.
+            $lines | Should-BeCollection -Count 3
+            $lines[0] | Should-Be '"Username","Name","Groups","Attributes"'
+            $lines[2] | Should-Be ''
+            $text.Replace("`r`n", '').Contains("`n") | Should-BeFalse
+            # No #TYPE line where -NoTypeInformation is needed, and no obsolete-switch warning
+            # where it is not.
+            @($warnings) | Should-BeCollection -Count 0
         }
     }
 

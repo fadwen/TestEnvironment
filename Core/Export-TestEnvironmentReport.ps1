@@ -7,7 +7,15 @@ function Export-TestEnvironmentReport {
         the same whichever directory it describes, and the encoding rules are kept in one place.
         Every file is UTF-8: the seeded names carry accents and other writing systems on purpose,
         and the defaults - ASCII from Export-Csv on Windows PowerShell, the code page from
-        Set-Content - would replace them with question marks and report success.
+        Set-Content - would replace them with question marks and report success. The bytes are
+        written here rather than by a cmdlet, because Export-Csv -Encoding UTF8 writes a byte
+        order mark on Windows PowerShell and none on PowerShell 7, so the same report came out
+        different on each.
+
+        A CSV file starts with a byte order mark on both editions, because Excel and other
+        programs that fall back to the ANSI code page show the seeded names as mojibake without
+        one. JSON and HTML have none: JSON must not carry one (RFC 8259), and the HTML page names
+        its charset itself. An empty section is an empty file, with nothing in it to misread.
 
         JSON is the whole object. CSV is a folder with one file per section, named by the prefix
         and the section, an empty file for an empty section, so the folder always holds one file
@@ -93,11 +101,23 @@ function Export-TestEnvironmentReport {
         }
         [PSCustomObject]$flat
     }
+    # The bytes are built here, mark included, so neither the edition nor File.WriteAllText's
+    # handling of an empty string decides what a file starts with.
     $writeUtf8 = {
-        param($path, $text)
+        param($path, $text, [switch]$ByteOrderMark)
         $directory = Split-Path -Path $path -Parent
-        if ($directory -and -not (Test-Path -LiteralPath $directory)) { $null = New-Item -ItemType Directory -Path $directory -Force }
-        [System.IO.File]::WriteAllBytes($path, [System.Text.Encoding]::UTF8.GetBytes($text))
+        if ($directory -and -not (Test-Path -LiteralPath $directory)) {
+            $null = New-Item -ItemType Directory -Path $directory -Force
+        }
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
+        if ($ByteOrderMark) {
+            $bytes = [byte[]](@(0xEF, 0xBB, 0xBF) + $bytes)
+        }
+        [System.IO.File]::WriteAllBytes($path, $bytes)
+    }
+    $convertToCsv = @{}
+    if (-not (Get-TestRuntime).Capability.CsvTypeInformationOptIn) {
+        $convertToCsv['NoTypeInformation'] = $true
     }
 
     switch ($OutputFormat) {
@@ -110,7 +130,9 @@ function Export-TestEnvironmentReport {
                 $file = Join-Path -Path $OutputPath -ChildPath ('{0}{1}.csv' -f $FilePrefix, $section)
                 $rows = @($Report.$section | ForEach-Object { & $flatten $_ })
                 if ($rows.Count -gt 0) {
-                    $rows | Export-Csv -LiteralPath $file -NoTypeInformation -Encoding UTF8
+                    # CRLF on every platform, as RFC 4180 has it and as Export-Csv writes on Windows.
+                    $csv = (@($rows | ConvertTo-Csv @convertToCsv) -join "`r`n") + "`r`n"
+                    & $writeUtf8 $file $csv -ByteOrderMark
                 } else {
                     & $writeUtf8 $file ''
                 }
