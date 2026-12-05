@@ -426,16 +426,16 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'resolves every binding target to a seeded application, entitlement or rule' {
-            $targets = @($script:Applications | ForEach-Object { "app:$($_.Slug)" }) +
-            @($script:Entitlements | ForEach-Object { "entitlement:$($_.Application)/$($_.Name)" }) +
-            @($script:Rules | ForEach-Object { "rule:$($_.Name)" })
+            $targets = (@($script:Applications | ForEach-Object { "app:$($_.Slug)" }) +
+                @($script:Entitlements | ForEach-Object { "entitlement:$($_.Application)/$($_.Name)" }) +
+                @($script:Rules | ForEach-Object { "rule:$($_.Name)" }))
             @($script:Bindings | Where-Object { $targets -notcontains $_.Target }) | Should-BeCollection -Count 0
         }
 
         It 'resolves every binding subject to a seeded group, user or policy' {
-            $subjects = @($script:Groups | ForEach-Object { "group:$($_.Name)" }) +
-            @($script:Users | ForEach-Object { "user:$($_.Username)" }) +
-            @($script:Policies | ForEach-Object { "policy:$($_.Name)" })
+            $subjects = (@($script:Groups | ForEach-Object { "group:$($_.Name)" }) +
+                @($script:Users | ForEach-Object { "user:$($_.Username)" }) +
+                @($script:Policies | ForEach-Object { "policy:$($_.Name)" }))
             @($script:Bindings | Where-Object { $subjects -notcontains $_.Subject }) | Should-BeCollection -Count 0
         }
 
