@@ -574,31 +574,48 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # another constructor than the one written, and it is the slower of the two on every
         # edition. Exceptions, error records and error details are still built with New-Object
         # at the throw sites that the error-handling work replaces, so those three are allowed
-        # until it does.
+        # until it does; #80 removes $allowed when it converts them. The scope is everything
+        # outside Tests that runs: the module source, the root module, and the Build and Verify
+        # scripts.
         $allowed = '^(System\.)?(Exception|Management\.Automation\.(ErrorRecord|ErrorDetails))$'
-        $files = @(
-            foreach ($folder in 'Core', 'Providers', 'Public') {
-                Get-ChildItem -Path (Join-Path $script:ModuleRoot $folder) -Filter *.ps1 -Recurse
+        $scripts = @(
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
+            foreach ($folder in 'Build', 'Verify') {
+                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
             }
         )
-        $files.Count | Should-BeGreaterThan 300
+        $scripts.Count | Should-BeGreaterThan 2
+        $sources = @(
+            $script:ModuleSource
+            foreach ($file in $scripts) {
+                [PSCustomObject]@{
+                    File = $file.Name
+                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                        $file.FullName, [ref]$null, [ref]$null)
+                }
+            }
+        )
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
 
         $offending = @(
-            foreach ($file in $files) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                    $file.FullName, [ref]$null, [ref]$null)
-                $calls = $ast.FindAll({
+            foreach ($source in $sources) {
+                $calls = $source.Ast.FindAll({
                         param($node)
                         $node -is [System.Management.Automation.Language.CommandAst] -and
                         $node.GetCommandName() -eq 'New-Object'
                     }, $true)
                 foreach ($call in $calls) {
-                    $type = @($call.CommandElements | Select-Object -Skip 1 | Where-Object {
-                            $_ -isnot [System.Management.Automation.Language.CommandParameterAst]
-                        } | Select-Object -First 1)
-                    $typeName = if ($type.Count -gt 0) { $type[0].Extent.Text.Trim("'", '"') } else { '' }
+                    # Bound as PowerShell binds it, so a named -ArgumentList ahead of the type
+                    # is not mistaken for the type, and a call with no type is still reported.
+                    $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand(
+                        $call, $true)
+                    $typeName = '(no -TypeName)'
+                    if ($binding.BoundParameters.ContainsKey('TypeName')) {
+                        $typeName = [string]$binding.BoundParameters['TypeName'].ConstantValue
+                    }
                     if ($typeName -notmatch $allowed) {
-                        '{0}:{1} New-Object {2}' -f $file.Name, $call.Extent.StartLineNumber, $typeName
+                        '{0}:{1} New-Object {2}' -f $source.File, $call.Extent.StartLineNumber, $typeName
                     }
                 }
             }

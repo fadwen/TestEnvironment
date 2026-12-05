@@ -178,8 +178,10 @@
                         $accessRule1 = [System.Security.AccessControl.FileSystemAccessRule]::new($currentUser, "FullControl", "Allow")
                         $accessRule2 = [System.Security.AccessControl.FileSystemAccessRule]::new($adminGroup, "FullControl", "Allow")
 
-                        $acl.RemoveAccessRuleAll(([System.Security.AccessControl.FileSystemAccessRule]::new("Everyone", "FullControl", "Allow")))
-                        $acl.RemoveAccessRuleAll(([System.Security.AccessControl.FileSystemAccessRule]::new("Users", "ReadAndExecute", "Allow")))
+                        $acl.RemoveAccessRuleAll([System.Security.AccessControl.FileSystemAccessRule]::new(
+                                "Everyone", "FullControl", "Allow"))
+                        $acl.RemoveAccessRuleAll([System.Security.AccessControl.FileSystemAccessRule]::new(
+                                "Users", "ReadAndExecute", "Allow"))
 
                         $acl.SetAccessRule($accessRule1)
                         $acl.SetAccessRule($accessRule2)

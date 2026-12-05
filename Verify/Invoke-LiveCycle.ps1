@@ -73,7 +73,7 @@ if (-not $SkipSeed) {
 
 & $step 'Verifying the seed'
 $seeded = Test-TestEnvironment
-$failures = New-Object System.Collections.Generic.List[string]
+$failures = [System.Collections.Generic.List[string]]::new()
 if (-not $seeded.Passed) {
     foreach ($check in @($seeded.Checks | Where-Object { $_.Passed -eq $false })) {
         $failures.Add(('after seeding, {0}: {1} missing, {2} unexpected' -f $check.Name, @($check.Missing).Count, @($check.Unexpected).Count))
