@@ -156,8 +156,9 @@ function Expand-DocumentedExampleSplat {
     The static parameter binder cannot see into a splatted variable, so a call written with
     @parameters would bind any key without complaint. An example that splats therefore has to
     define the hashtable itself, as a literal; this replaces each @name with -Key:$(value) for
-    every key of the literal last assigned to $name, so the binder checks the keys as parameters.
-    A splat of anything else, and a key that is not a plain name, is returned as a problem. Text
+    every key of the literal last assigned to $name before that splat, so the binder checks the
+    keys as parameters. A splat of anything else, a splat of a variable assigned only after it,
+    and a key that is not a plain parameter name, is returned as a problem. Text
     that does not parse is returned unchanged with no problem, because the caller reports that.
 
     .PARAMETER Text
@@ -188,7 +189,8 @@ function Expand-DocumentedExampleSplat {
         return @{ Text = $Text; Problem = @() }
     }
 
-    # The hashtable literal each variable was last given, or $null when its last value was not one.
+    # Every assignment to each variable, in the order the example makes them: the hashtable literal
+    # assigned, or $null when the value was not one, and where the assignment ends.
     $tables = @{}
     $assignments = $ast.FindAll({
             param($node)
@@ -210,7 +212,11 @@ function Expand-DocumentedExampleSplat {
         }
         $table = $null
         if ($expression -is [System.Management.Automation.Language.HashtableAst]) { $table = $expression }
-        $tables[$assignment.Left.VariablePath.UserPath] = $table
+        $variable = $assignment.Left.VariablePath.UserPath
+        if (-not $tables.ContainsKey($variable)) {
+            $tables[$variable] = [System.Collections.Generic.List[object]]::new()
+        }
+        $tables[$variable].Add(@{ End = $assignment.Extent.EndOffset; Table = $table })
     }
 
     $problems = [System.Collections.Generic.List[string]]::new()
@@ -222,21 +228,34 @@ function Expand-DocumentedExampleSplat {
     $expanded = $Text
     foreach ($splat in ($splats | Sort-Object -Property { $_.Extent.StartOffset } -Descending)) {
         $name = $splat.VariablePath.UserPath
+        $start = $splat.Extent.StartOffset
+        # The example runs top to bottom, so the value a splat passes is the one last assigned
+        # before it, not the last one anywhere in the text.
         $table = $null
-        if ($tables.ContainsKey($name)) { $table = $tables[$name] }
+        if ($tables.ContainsKey($name)) {
+            foreach ($assigned in $tables[$name]) {
+                if ($assigned.End -le $start) { $table = $assigned.Table }
+            }
+        }
         if ($null -eq $table) {
             $problems.Add(('Splats @{0}, which the example does not define as a hashtable literal' -f $name))
             continue
         }
         $parameters = foreach ($pair in $table.KeyValuePairs) {
-            if ($pair.Item1 -isnot [System.Management.Automation.Language.StringConstantExpressionAst]) {
-                $problems.Add(('Splats @{0}, whose key {1} is not a plain name' -f $name, $pair.Item1.Extent.Text))
+            $key = $pair.Item1
+            # A quoted key is a string constant too, and 'Display Name' would expand to a parameter
+            # and a stray positional argument, so the key's text is checked as well as its type.
+            $isPlainName = $key -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                $key.Value -match '^[A-Za-z_][A-Za-z0-9_]*$'
+            if (-not $isPlainName) {
+                $problems.Add(('Splats @{0}, whose key {1} is not a plain name' -f $name, $key.Extent.Text))
                 continue
             }
-            '-{0}:$({1})' -f $pair.Item1.Value, $pair.Item2.Extent.Text
+            '-{0}:$({1})' -f $key.Value, $pair.Item2.Extent.Text
         }
-        $start = $splat.Extent.StartOffset
-        $expanded = $expanded.Substring(0, $start) + (@($parameters) -join ' ') + $expanded.Substring($splat.Extent.EndOffset)
+        $before = $expanded.Substring(0, $start)
+        $after = $expanded.Substring($splat.Extent.EndOffset)
+        $expanded = $before + (@($parameters) -join ' ') + $after
     }
 
     @{ Text = $expanded; Problem = $problems.ToArray() }

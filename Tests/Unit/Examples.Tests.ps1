@@ -268,13 +268,42 @@ Describe 'Documented examples' -Tag 'Unit', 'Contract' {
             @{ Text = 'Get-Thing @fromElsewhere'; Name = 'fromElsewhere' }
             @{ Text = "`$p = Get-Settings`nGet-Thing @p"; Name = 'p' }
             @{ Text = "`$p = @{ A = 1 }`n`$p = `$other`nGet-Thing @p"; Name = 'p' }
+            # Assigned only after the splat, so at run time the splat passes nothing.
+            @{ Text = "Get-Thing @p`n`$p = @{ Name = 'a' }"; Name = 'p' }
         )
         $problems = @(foreach ($case in $cases) { (Expand-DocumentedExampleSplat -Text $case.Text).Problem })
 
-        $problems | Should-BeCollection -Count 3
+        $problems | Should-BeCollection -Count 4
         $problems[0] | Should-BeLikeString '*@fromElsewhere,*hashtable literal*'
         $problems[1] | Should-BeLikeString '*@p,*hashtable literal*'
         $problems[2] | Should-BeLikeString '*@p,*hashtable literal*'
+        $problems[3] | Should-BeLikeString '*@p,*hashtable literal*'
+    }
+
+    It 'expands each splat from the hashtable assigned before it, not the last in the example' {
+        $text = "`$p = @{ Name = 'a' }`nGet-Thing @p`n`$p = @{ Other = 'b' }`nGet-Thing @p"
+
+        $expansion = Expand-DocumentedExampleSplat -Text $text
+
+        $expansion.Problem | Should-BeCollection -Count 0
+        $lines = @($expansion.Text -split "`n")
+        $lines | Should-BeCollection -Count 4
+        $lines[1] | Should-Be "Get-Thing -Name:`$('a')"
+        $lines[3] | Should-Be "Get-Thing -Other:`$('b')"
+    }
+
+    It 'reports a key <Key> that is not a plain parameter name' -ForEach @(
+        @{ Key = "'Display Name'" }
+        @{ Key = "'Bad-Key'" }
+        @{ Key = '1' }
+    ) {
+        $text = "`$p = @{ $Key = 'a'; Name = 'b' }`nGet-Thing @p"
+
+        $expansion = Expand-DocumentedExampleSplat -Text $text
+
+        @($expansion.Problem) | Should-BeCollection -Count 1
+        $expansion.Problem[0] | Should-BeLikeString "*@p, whose key $Key is not a plain name*"
+        ($expansion.Text -split "`n")[1] | Should-Be "Get-Thing -Name:`$('b')"
     }
 
     It 'returns an about topic line with its prompt, and the prompt check refuses it' {

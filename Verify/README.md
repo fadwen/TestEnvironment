@@ -14,7 +14,7 @@ every membership the data lists or its rules define in place. It returns one obj
 provider, with the full lists of missing and unexpected names, and prints one line per check.
 
 ```powershell
-Connect-TestEnvironment -Provider PingOne -EnvironmentId $env -ClientId $client -UseStoredSecret
+Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId -ClientId $client -UseStoredSecret
 New-TestEnvironment
 Test-TestEnvironment            # every check should pass
 Remove-TestEnvironment -Force
@@ -30,7 +30,7 @@ the working tree beside it, so what runs is the branch being verified.
 ```powershell
 ./Verify/Invoke-LiveCycle.ps1 -Provider Authentik -ConnectParameter @{ BaseUrl = 'https://auth.example.com'; ServiceAccount = $true }
 ./Verify/Invoke-LiveCycle.ps1 -Provider FreeIPA   -ConnectParameter @{ BaseUrl = 'https://ipa.example.com'; ServiceAccount = $true }
-./Verify/Invoke-LiveCycle.ps1 -Provider PingOne   -ConnectParameter @{ EnvironmentId = $env; ClientId = $client; UseStoredSecret = $true }
+./Verify/Invoke-LiveCycle.ps1 -Provider PingOne   -ConnectParameter @{ EnvironmentId = $environmentId; ClientId = $client; UseStoredSecret = $true }
 ./Verify/Invoke-LiveCycle.ps1 -Provider OneLogin  -ConnectParameter @{ Subdomain = 'contoso'; UseStoredCredential = $true }
 ./Verify/Invoke-LiveCycle.ps1 -Provider Entra     -ConnectParameter @{ TenantId = $tenant; UseSecretStore = $true }
 ./Verify/Invoke-LiveCycle.ps1 -Provider AD        -ConnectParameter @{}

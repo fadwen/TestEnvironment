@@ -57,7 +57,7 @@ function Export-TestCredentialRecord {
             Record = [ordered]@{ schemaVersion = 1; baseUrl = $url; username = $name }
             Secret = $token
             SecretField = 'tokenProtected'
-            SecretName = "Lab-$host"
+            SecretName = "Lab-$hostName"
             VaultName = 'AuthentikEnvironment'
         }
         Export-TestCredentialRecord @export -Confirm:$false
