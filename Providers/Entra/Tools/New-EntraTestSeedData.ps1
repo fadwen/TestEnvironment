@@ -45,6 +45,12 @@
         OUTPUT: Row counts per file
         USE CASE: After changing the core rows, or after the AD provider's data changes
 
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        System.String. One line per file written, with its name, row count and path.
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net

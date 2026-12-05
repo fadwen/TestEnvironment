@@ -3,8 +3,7 @@
 
 <#
 .SYNOPSIS
-    Stages the shipping files into a clean folder and publishes them to a PSResource
-    repository.
+    Stages the shipping files into a clean folder and publishes them
 
 .DESCRIPTION
     Publish-PSResource packages the whole directory that contains the manifest. This
@@ -76,6 +75,12 @@
                  Register-PSResourceRepository
     OUTPUT: A .nupkg in the local repository folder
     USE CASE: Inspecting the real package contents without consuming a Gallery version
+
+.INPUTS
+    None.
+
+.OUTPUTS
+    None. What the script does is written to the information stream.
 
 .NOTES
     Author: Jeffrey Stuhr

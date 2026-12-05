@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Seeds, verifies, tears down and re-verifies one live provider through the exported commands
+    Seeds, verifies, removes and re-verifies one live provider
 .DESCRIPTION
     The full cycle against a real tenant, domain, org, instance, realm or environment, using only
     what the module exports: Connect-TestEnvironment with the parameters given, New-TestEnvironment,
@@ -34,6 +34,11 @@
     ./Verify/Invoke-LiveCycle.ps1 -Provider AD -ConnectParameter @{} -SkipSeed
 
     Verifies and removes whatever is seeded in the connected domain.
+.INPUTS
+    None.
+
+.OUTPUTS
+    None, or with -PassThru a PSCustomObject with Provider, Seeded, Removed and Failures.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(

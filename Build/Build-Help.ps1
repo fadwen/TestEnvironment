@@ -50,6 +50,12 @@
     OUTPUT: Nothing on success; a terminating error naming the first failure
     USE CASE: The pull request check, where the committed help must be proven current
 
+.INPUTS
+    None.
+
+.OUTPUTS
+    System.IO.FileInfo. The compiled help file in en-US.
+
 .NOTES
     Author: Jeffrey Stuhr
     Blog: https://www.techbyjeff.net

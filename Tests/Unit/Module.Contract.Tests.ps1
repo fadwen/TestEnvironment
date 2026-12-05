@@ -639,27 +639,46 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # generators and the build scripts among them, with the help Get-Help reads for it. Read
         # through the parser, as Get-Help reads it, so a block in a place Get-Help does not look
         # (between [CmdletBinding()] and param(), say) is no help at all. Walked once, here, for
-        # every test below that judges help.
+        # every test below that judges help. A file with a param() block of its own is a script,
+        # and its own help is recorded too; a file the module dot-sources, such as a provider's
+        # Initialize.ps1, has none and is no script.
         $helpFolder = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
             Join-Path $script:ModuleRoot $name
         }
-        $script:FunctionHelp = @(
-            foreach ($file in (Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File)) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                    $file.FullName, [ref]$null, [ref]$null)
-                $functions = $ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                    }, $true)
-                foreach ($function in $functions) {
-                    @{
-                        Function = $function
-                        Where = '{0} in {1}' -f $function.Name, $file.Name
-                        Help = $function.GetHelpContent()
-                    }
-                }
+        $functionHelp = [System.Collections.Generic.List[hashtable]]::new()
+        $scriptHelp = [System.Collections.Generic.List[hashtable]]::new()
+        foreach ($file in (Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File)) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $file.FullName, [ref]$null, [ref]$null)
+            if ($ast.ParamBlock) {
+                $scriptHelp.Add(@{
+                        Where = 'the script {0}' -f $file.Name
+                        Help = $ast.GetHelpContent()
+                        Parameters = @($ast.ParamBlock.Parameters)
+                    })
             }
-        )
+            $functions = $ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true)
+            foreach ($function in $functions) {
+                $parameters = @()
+                if ($function.Body.ParamBlock) {
+                    $parameters = @($function.Body.ParamBlock.Parameters)
+                } elseif ($function.Parameters) {
+                    $parameters = @($function.Parameters)
+                }
+                $functionHelp.Add(@{
+                        Function = $function
+                        Where = ('{0} in {1}' -f $function.Name, $file.Name)
+                        Help = $function.GetHelpContent()
+                        Parameters = $parameters
+                    })
+            }
+        }
+        $script:FunctionHelp = $functionHelp.ToArray()
+        $script:ScriptHelp = $scriptHelp.ToArray()
+        $script:Help = @($script:FunctionHelp) + @($script:ScriptHelp)
     }
 
     It 'names the MAML file with the capital H that Export-MamlCommandHelp produces' {
@@ -731,12 +750,23 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
-    It 'gives every function that is not exported the help sections DOC-01 asks for, and no version or date line' {
+    It 'finds the scripts as well as the functions' {
         # A walk that found nothing would pass every check below.
         $script:FunctionHelp.Count | Should-BeGreaterThan $script:Exported.Count
+        $scripts = @($script:ScriptHelp | ForEach-Object { $_.Where })
+        $expected = @(
+            'the script Build-Help.ps1'
+            'the script Publish-Module.ps1'
+            'the script Invoke-LiveCycle.ps1'
+            'the script New-EntraTestSeedData.ps1'
+        )
+        @($expected | Where-Object { $scripts -notcontains $_ }) | Should-BeCollection @()
+        $scripts -contains 'the script Initialize.ps1' | Should-BeFalse
+    }
+
+    It 'gives every script and unexported function the DOC-01 help sections, and no version or date' {
         $offending = @(
-            foreach ($entry in $script:FunctionHelp) {
-                $function = $entry.Function
+            foreach ($entry in $script:Help) {
                 $where = $entry.Where
                 $help = $entry.Help
                 # An export's help is compiled, and the tests above hold it. Only a block Get-Help
@@ -751,14 +781,8 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                 if (@($help.Inputs).Count -eq 0) { "$where has no .INPUTS" }
                 if (@($help.Outputs).Count -eq 0) { "$where has no .OUTPUTS" }
                 if (@($help.Examples).Count -eq 0) { "$where has no .EXAMPLE" }
-                $parameters = @()
-                if ($function.Body.ParamBlock) {
-                    $parameters = @($function.Body.ParamBlock.Parameters)
-                } elseif ($function.Parameters) {
-                    $parameters = @($function.Parameters)
-                }
                 $documented = @($help.Parameters.Keys | ForEach-Object { $_.ToUpperInvariant() })
-                foreach ($parameter in $parameters) {
+                foreach ($parameter in $entry.Parameters) {
                     $name = $parameter.Name.VariablePath.UserPath
                     if ($documented -notcontains $name.ToUpperInvariant()) { "$where has no .PARAMETER $name" }
                 }
@@ -771,13 +795,12 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
-    It 'keeps the synopsis of every function to one line of at most 80 characters' {
+    It 'keeps the synopsis of every function and every script to one line of at most 80 characters' {
         # DOC-10. Get-Help prints the synopsis as one line under NAME's command, and a longer one
         # wraps there; a synopsis that needs more room is a description. An export's synopsis is
         # read from its stub here, and the next test holds its Markdown to the same text.
-        $script:FunctionHelp.Count | Should-BeGreaterThan $script:Exported.Count
         $offending = @(
-            foreach ($entry in $script:FunctionHelp) {
+            foreach ($entry in $script:Help) {
                 $help = $entry.Help
                 if (-not $help -or -not $help.Synopsis) { continue }
                 $lines = @($help.Synopsis.Trim() -split '\r?\n')
