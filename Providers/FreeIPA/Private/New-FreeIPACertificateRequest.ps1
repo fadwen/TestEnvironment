@@ -35,7 +35,8 @@ function New-FreeIPACertificateRequest {
         System.String. The request as PEM, with the BEGIN and END lines.
 
     .EXAMPLE
-        New-FreeIPACertificateRequest -Subject 'CN=zz-test-web01.ipa.example.com,O=IPA.EXAMPLE.COM' -DnsName 'zz-test-web01.ipa.example.com'
+        $hostName = 'zz-test-web01.ipa.example.com'
+        New-FreeIPACertificateRequest -Subject "CN=$hostName,O=IPA.EXAMPLE.COM" -DnsName $hostName
 
         DESCRIPTION: Builds a request for a service certificate
         OUTPUT: The PEM text

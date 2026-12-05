@@ -15,7 +15,9 @@
       script path resolves beside the file the example came from or at the module root, so a
       renamed command fails, and so does a description written on the code side of an example;
     - every call to a function of the module or to one of its scripts binds against the real
-      command, so a renamed or removed parameter fails.
+      command, so a renamed or removed parameter fails;
+    - a splat names a hashtable the example writes out, and its keys bind as the parameters they
+      stand for, because the binder cannot see into a variable.
 
     The shared commands (New-TestEnvironment and the rest) declare the parameters of whichever
     provider is connected, so an example is bound once for each provider it could be meant for:
@@ -68,14 +70,25 @@ BeforeAll {
     # scope and not inside the module.
     $prompted = @($examples | Where-Object { Test-DocumentedExamplePrompt -Text $_.Text } |
             ForEach-Object { '{0}|{1}|{2}' -f $_.Source, $_.Line, $_.Name })
+    # A splat is written out as the parameters its hashtable names, so the binder below checks
+    # them; a splat it cannot write out is a problem of its own.
+    $splatProblem = @{}
+    $checked = foreach ($example in $examples) {
+        $expansion = Expand-DocumentedExampleSplat -Text $example.Text
+        if ($expansion.Problem.Count -gt 0) {
+            $splatProblem['{0}|{1}|{2}' -f $example.Source, $example.Line, $example.Name] = $expansion.Problem
+        }
+        @{ Source = $example.Source; Line = $example.Line; Name = $example.Name; Text = $expansion.Text }
+    }
     $checkArgs = @{
-        Example = $examples
+        Example = @($checked)
         ModuleRoot = $script:ModuleRoot
         External = @($external.Keys)
         Prompted = $prompted
+        SplatProblem = $splatProblem
     }
     $script:Result = InModuleScope TestEnvironment -Parameters $checkArgs {
-        param($Example, $ModuleRoot, $External, $Prompted)
+        param($Example, $ModuleRoot, $External, $Prompted, $SplatProblem)
 
         $providers = @((Get-Command -Name Connect-TestEnvironment).Parameters['Provider'].Attributes |
                 Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } |
@@ -91,6 +104,7 @@ BeforeAll {
             foreach ($item in $Example) {
                 $key = '{0}|{1}|{2}' -f $item.Source, $item.Line, $item.Name
                 $problems = [System.Collections.Generic.List[string]]::new()
+                if ($SplatProblem.ContainsKey($key)) { $problems.AddRange([string[]]$SplatProblem[$key]) }
                 if ($Prompted -contains $key) {
                     $result[$key] = @('Starts a line with a PS> prompt, which Get-Help adds itself (DOC-08)')
                     continue
@@ -225,6 +239,42 @@ Describe 'Documented examples' -Tag 'Unit', 'Contract' {
     It '<Source> line <Line> (<Name>) parses, names commands that exist, and binds' -ForEach $script:Example {
         $script:Result.ContainsKey($Key) | Should-BeTrue
         @($script:Result[$Key]) | Should-BeCollection -Count 0
+    }
+
+    It 'writes a splat out as the parameters of its hashtable, so a key that is no parameter fails to bind' {
+        $text = "`$query = [ordered]@{ Uri = 'https://a.example/x'; Bogus = 1 }`nTest-Thing -Reference `$r @query"
+
+        $expansion = Expand-DocumentedExampleSplat -Text $text
+
+        $expansion.Problem | Should-BeCollection -Count 0
+        $call = ($expansion.Text -split "`n")[1]
+        $call | Should-Be "Test-Thing -Reference `$r -Uri:`$('https://a.example/x') -Bogus:`$(1)"
+        InModuleScope TestEnvironment -Parameters @{ Call = $call } {
+            param($Call)
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput(
+                $Call.Replace('Test-Thing', 'Test-TestSameOrigin'), [ref]$null, [ref]$null)
+            $command = $ast.Find({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst]
+                }, $true)
+            $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($command, $true)
+            @($binding.BindingExceptions.Keys) | Should-BeCollection @('Bogus')
+            $binding.BoundParameters.ContainsKey('Uri') | Should-BeTrue
+        }
+    }
+
+    It 'reports a splat of anything but a hashtable the example writes out' {
+        $cases = @(
+            @{ Text = 'Get-Thing @fromElsewhere'; Name = 'fromElsewhere' }
+            @{ Text = "`$p = Get-Settings`nGet-Thing @p"; Name = 'p' }
+            @{ Text = "`$p = @{ A = 1 }`n`$p = `$other`nGet-Thing @p"; Name = 'p' }
+        )
+        $problems = @(foreach ($case in $cases) { (Expand-DocumentedExampleSplat -Text $case.Text).Problem })
+
+        $problems | Should-BeCollection -Count 3
+        $problems[0] | Should-BeLikeString '*@fromElsewhere,*hashtable literal*'
+        $problems[1] | Should-BeLikeString '*@p,*hashtable literal*'
+        $problems[2] | Should-BeLikeString '*@p,*hashtable literal*'
     }
 
     It 'returns an about topic line with its prompt, and the prompt check refuses it' {

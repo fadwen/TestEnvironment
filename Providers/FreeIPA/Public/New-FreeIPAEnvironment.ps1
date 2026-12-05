@@ -24,9 +24,9 @@ function New-FreeIPAEnvironment {
         user and host by name rather than saying only that a step would run.
 
     .PARAMETER Skip
-        Steps to leave out: Groups, IdentityProviders, Users, Hostgroups, Dns, Hosts, Netgroups, HbacRules, SudoRules,
-        Roles, PasswordPolicies, Services, IdViews, OtpTokens, AutomemberRules, Automount,
-        SelinuxUserMaps, CertMapRules, CaAcls, Certificates.
+        Steps to leave out: Groups, IdentityProviders, Users, Hostgroups, Dns, Hosts, Netgroups,
+        HbacRules, SudoRules, Roles, PasswordPolicies, Services, IdViews, OtpTokens,
+        AutomemberRules, Automount, SelinuxUserMaps, CertMapRules, CaAcls, Certificates.
 
     .PARAMETER AccountPassword
         A password to set on the seeded users whose row asks for one. Without it nobody can

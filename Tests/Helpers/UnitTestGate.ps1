@@ -335,7 +335,8 @@ function Get-UnitTestCoverageReport {
     The lowest coverage, in percent of commands, that passes.
 
     .EXAMPLE
-    Get-UnitTestCoverageReport -CodeCoverage $result.CodeCoverage -RepositoryRoot $repositoryRoot -MinimumCoverage 72
+    $coverage = $result.CodeCoverage
+    Get-UnitTestCoverageReport -CodeCoverage $coverage -RepositoryRoot $repositoryRoot -MinimumCoverage 72
 
     Returns the coverage of each area, the module's figure, and a failure message below 72 percent.
 

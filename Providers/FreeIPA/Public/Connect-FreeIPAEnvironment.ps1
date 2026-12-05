@@ -68,7 +68,8 @@ function Connect-FreeIPAEnvironment {
         PSCustomObject. The connection, when -PassThru is supplied.
 
     .EXAMPLE
-        Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential (Get-Credential admin) -CertificateAuthorityPath ./ca.crt
+        $realm = @{ BaseUrl = 'https://ipa.example.com'; CertificateAuthorityPath = './ca.crt' }
+        Connect-FreeIPAEnvironment @realm -Credential (Get-Credential admin)
 
         DESCRIPTION: Connects with an administrator's credential, trusting the realm's CA
         OUTPUT: Nothing, unless -PassThru is supplied

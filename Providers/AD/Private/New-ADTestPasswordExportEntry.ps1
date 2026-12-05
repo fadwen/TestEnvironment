@@ -26,12 +26,13 @@
         Optional password expiration date
 
     .EXAMPLE
-        $entry = New-ADTestPasswordExportEntry -ServiceAccountName "svc-app1" -Password "SecurePass123!"
+        $entry = New-ADTestPasswordExportEntry -ServiceAccountName 'svc-app1' -Password $password
 
-        Creates a basic password export entry
+        Creates a basic password export entry for a password generated earlier in the run
 
     .EXAMPLE
-        $entry = New-ADTestPasswordExportEntry -ServiceAccountName "svc-db1" -Password "DatabasePass456@" -Description "Database service account" -Department "IT"
+        $detail = @{ Description = 'Database service account'; Department = 'IT' }
+        $entry = New-ADTestPasswordExportEntry -ServiceAccountName 'svc-db1' -Password $password @detail
 
         Creates a detailed password export entry
 

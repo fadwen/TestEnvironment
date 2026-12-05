@@ -48,7 +48,8 @@
         PSCustomObject describing what was written.
 
     .EXAMPLE
-        Export-OktaAppCredential -Path $path -OrgUrl $org -ClientId $id -AppId $appId -Label 'OKTALAB Automation' -Scopes $scopes -PrivateJwk $jwk
+        $app = @{ OrgUrl = $org; ClientId = $id; AppId = $appId; Label = 'OKTALAB Automation' }
+        Export-OktaAppCredential -Path $path @app -Scopes $scopes -PrivateJwk $jwk
 
         DESCRIPTION: Writes the record with the key DPAPI-protected
         OUTPUT: Path, ClientId, AppId, Scopes and Protection

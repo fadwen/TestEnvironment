@@ -43,7 +43,8 @@ function Invoke-TestParallel {
     .EXAMPLE
         Invoke-TestParallel -InputObject $rows -Parameter @{ Connection = $connection } -ScriptBlock {
                 param($Item, $Parameter)
-                Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body $Item.Body -Connection $Parameter.Connection
+                $connection = $Parameter.Connection
+                Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body $Item.Body -Connection $connection
             }
 
         Creates the users four at a time and returns one result per row, in row order.

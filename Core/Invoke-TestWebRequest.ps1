@@ -59,7 +59,8 @@
         flattens anything nested further.
 
     .EXAMPLE
-        $response = Invoke-TestWebRequest -Uri 'https://api.example.com/users' -Method POST -Headers $auth -Body @{ name = 'José' }
+        $uri = 'https://api.example.com/users'
+        $response = Invoke-TestWebRequest -Uri $uri -Method POST -Headers $auth -Body @{ name = 'José' }
         $page = $response.Content | ConvertFrom-Json
 
         DESCRIPTION: Sends one JSON body and reads the answer
@@ -67,7 +68,12 @@
         USE CASE: Called by every provider's Invoke-<Provider>Request
 
     .EXAMPLE
-        try { Invoke-TestWebRequest -Uri $uri -Method GET -Headers $auth } catch { $_.Exception.Response.StatusCode; $_.ErrorDetails.Message }
+        try {
+            Invoke-TestWebRequest -Uri $uri -Method GET -Headers $auth
+        } catch {
+            $_.Exception.Response.StatusCode
+            $_.ErrorDetails.Message
+        }
 
         DESCRIPTION: Reads a failure the same way on either edition
         OUTPUT: The status and the body the server sent

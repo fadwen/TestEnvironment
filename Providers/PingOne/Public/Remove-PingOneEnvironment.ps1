@@ -25,8 +25,8 @@ function Remove-PingOneEnvironment {
 
         The confirmation is asked once, for the whole run, in the body of the function, and not in
         a begin{} block: a return inside begin{} ends that block and nothing else, so a refusal
-        there would not stop the deletion. A refusal here stops the function. A session that cannot answer the prompt is refused
-        too, so an automated teardown has to pass -Force.
+        there would not stop the deletion. A refusal here stops the function. A session that
+        cannot answer the prompt is refused too, so an automated teardown has to pass -Force.
 
         -WhatIf always wins over -Force. -Force lowers the confirmation preference and nothing
         else; every deletion still goes through ShouldProcess, so "-Force -WhatIf" deletes

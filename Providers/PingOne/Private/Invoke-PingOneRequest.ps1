@@ -35,11 +35,11 @@
           Anything else is thrown.
 
         Written for Windows PowerShell 5.1 as well as 7, following the HTTP encoding invariant in
-        CLAUDE.md: bodies go out as UTF-8 bytes, responses are decoded from their raw bytes as UTF-8 whatever charset they
-        declare, TLS 1.2 is added on the Desktop edition, and the progress bar is suppressed. The
-        Authorization header is built by hand rather than with -Authentication, and the error body
-        is read from the exception response stream where ErrorDetails is empty, which is where 5.1
-        leaves it.
+        CLAUDE.md: bodies go out as UTF-8 bytes, responses are decoded from their raw bytes as
+        UTF-8 whatever charset they declare, TLS 1.2 is added on the Desktop edition, and the
+        progress bar is suppressed. The Authorization header is built by hand rather than with
+        -Authentication, and the error body is read from the exception response stream where
+        ErrorDetails is empty, which is where 5.1 leaves it.
 
     .PARAMETER Method
         The HTTP method.

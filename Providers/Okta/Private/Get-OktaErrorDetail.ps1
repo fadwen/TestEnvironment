@@ -23,7 +23,11 @@
         String suitable for putting straight into an exception message
 
     .EXAMPLE
-        try { Invoke-OktaRequest -Method GET -Path '/api/v1/users' } catch { throw (Get-OktaErrorDetail -ErrorRecord $_) }
+        try {
+            Invoke-OktaRequest -Method GET -Path '/api/v1/users'
+        } catch {
+            throw (Get-OktaErrorDetail -ErrorRecord $_)
+        }
 
     .NOTES
         Author: Jeffrey Stuhr

@@ -40,7 +40,8 @@ function Export-AuthentikCredential {
         PSCustomObject with Path, Protection, VaultName and SecretName.
 
     .EXAMPLE
-        Export-AuthentikCredential -Path $path -BaseUrl $url -Username $name -UserPk $pk -Token $token -Confirm:$false
+        $record = @{ Path = $path; BaseUrl = $url; Username = $name; UserPk = $pk; Token = $token }
+        Export-AuthentikCredential @record -Confirm:$false
 
         DESCRIPTION: Writes the record with the token DPAPI-protected
         OUTPUT: Path and Protection 'DPAPI'

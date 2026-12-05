@@ -26,7 +26,8 @@ function Get-ADTestDomain {
         Get-ADTestDomain
 
         DESCRIPTION: Returns the connected domain, detecting one if nothing is connected
-        OUTPUT: @{ DNSName = 'ad.contoso.com'; DomainDN = 'DC=ad,DC=contoso,DC=com'; ForestDN = 'DC=ad,DC=contoso,DC=com' }
+        OUTPUT: @{ DNSName = 'ad.contoso.com'; DomainDN = 'DC=ad,DC=contoso,DC=com';
+        ForestDN = 'DC=ad,DC=contoso,DC=com' }
         USE CASE: Called by every function that builds a distinguished name
 
     .NOTES

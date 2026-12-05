@@ -32,7 +32,8 @@ function Get-FreeIPASeedZone {
         Get-FreeIPASeedZone
 
         DESCRIPTION: Reads the zones for the active connection
-        OUTPUT: Forward 'zz-test-lab.ipa.example.com', Reverse '213.10.in-addr.arpa.', Subnet '10.213.0.0/16', Contact 'hostmaster.zz-test-lab.ipa.example.com.'
+        OUTPUT: Forward 'zz-test-lab.ipa.example.com', Reverse '213.10.in-addr.arpa.', Subnet
+        '10.213.0.0/16', Contact 'hostmaster.zz-test-lab.ipa.example.com.'
         USE CASE: Naming a host, creating the zones, and proving a zone is ours at teardown
 
     .NOTES

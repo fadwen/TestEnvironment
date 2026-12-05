@@ -31,7 +31,8 @@
         Exports passwords to a timestamped file in the current directory
 
     .EXAMPLE
-        Export-ADTestPasswordDocumentation -PasswordData $passwordExports -OutputDirectory "C:\SecureLocation" -FilePrefix "Prod-ServiceAccounts"
+        $destination = @{ OutputDirectory = 'C:\SecureLocation'; FilePrefix = 'Prod-ServiceAccounts' }
+        Export-ADTestPasswordDocumentation -PasswordData $passwordExports @destination
 
         Exports passwords to a custom location with custom filename prefix
 

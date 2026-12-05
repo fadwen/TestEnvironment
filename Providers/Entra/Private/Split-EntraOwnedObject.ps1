@@ -34,7 +34,8 @@ function Split-EntraOwnedObject {
         PSCustomObject with Owned and Unowned, each an array of the input objects.
 
     .EXAMPLE
-        $split = Split-EntraOwnedObject -Object $applications -Type Applications -IdentityObjectId $capability.IdentityObjectId
+        $identity = $capability.IdentityObjectId
+        $split = Split-EntraOwnedObject -Object $applications -Type Applications -IdentityObjectId $identity
 
         DESCRIPTION: Splits the seeded applications by whether the service app owns them
         OUTPUT: Owned and Unowned arrays

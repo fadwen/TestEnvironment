@@ -282,7 +282,8 @@ function New-OneLoginUser {
     $pendingGrants = 0
     if ($grantedTo.Count -gt 0 -and -not $WhatIfPreference) {
         # Counted in attempts rather than against the clock, so it is the same time live and a
-        # deterministic loop under a test that mocks the sleep. Four minutes, because a live seed once waited more than two.
+        # deterministic loop under a test that mocks the sleep. Four minutes, because a live seed
+        # once waited more than two.
         $attempt = 0
         while ($true) {
             $attempt++

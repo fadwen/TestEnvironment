@@ -7,9 +7,10 @@
     username with no prefix, every invented name goes through Resolve-FreeIPASeedName, users split
     by lifecycle into active, staged and preserved, every attribute a list - and the verifier must
     pass against it. The first live run caught exactly this: a verifier that prefixed the uids
-    reported every one of 355 users missing and 355 unexpected against a realm seeded correctly. Then one user is removed, one display
-    name is swapped for its decomposed twin that -eq calls equal, one group is added that the data
-    never names, and one membership is dropped, and every one of those must be named in the result.
+    reported every one of 355 users missing and 355 unexpected against a realm seeded correctly.
+    Then one user is removed, one display name is swapped for its decomposed twin that -eq calls
+    equal, one group is added that the data never names, and one membership is dropped, and every
+    one of those must be named in the result.
 
     Everything is mocked. The realm is never reached.
 #>
