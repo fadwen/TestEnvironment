@@ -30,10 +30,16 @@
 param(
     [Parameter()]
     [ValidateNotNullOrEmpty()]
-    [string]$OutputPath = $PSScriptRoot
+    [string]$OutputPath
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
+# with -File, so the default is set here, where it has its value, and not in the param block.
+if (-not $PSBoundParameters.ContainsKey('OutputPath')) {
+    $OutputPath = $PSScriptRoot
+}
 
 # SecretManagement is commonly installed only under the Windows PowerShell user path, which
 # pwsh does not read. Add it so this script can be run from either edition.

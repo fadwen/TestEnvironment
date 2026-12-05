@@ -1,4 +1,4 @@
-"Key","GivenName","FamilyName","Population","Title","Department","Enabled","MfaEnabled","BadgeId","Contractor","Entitlements","Groups","Tier","Purpose"
+﻿"Key","GivenName","FamilyName","Population","Title","Department","Enabled","MfaEnabled","BadgeId","Contractor","Entitlements","Groups","Tier","Purpose"
 "awhitfield","Ada","Whitfield","staff","Chief Executive","Executive","TRUE","TRUE","B-1001","FALSE","vpn;wiki;expenses","all-staff;leadership","Core","Top of the chain, and the only member of Leadership"
 "jnino","José","Niño","staff","Principal Engineer","Engineering","TRUE","TRUE","B-1002","FALSE","vpn;wiki","all-staff;engineering;platform","Core","Accented name with an ASCII username, and three-deep group membership"
 "zmueller","Zoë","Müller","staff","Staff Engineer","Engineering","TRUE","FALSE","B-1003","FALSE","vpn","all-staff;engineering","Core","Accented name, and MFA off where most of the directory has it on"

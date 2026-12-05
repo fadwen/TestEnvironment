@@ -171,6 +171,15 @@ values, proves a new person moves at most one member of a group, and fails a gen
 its own copy or sorts on a hash of its own. The root module loads only the files directly under
 `Core`, so the helper never becomes module code.
 
+Every generator writes its files through `Write-SeedCsv` in the same file: UTF-8 with a byte order
+mark and CRLF, through `System.IO.File`. `Export-Csv -Encoding UTF8` writes a mark on Windows
+PowerShell 5.1 and none on 7, so two generators that used it wrote different bytes on each. The
+same suite regenerates every provider's data and compares it byte for byte with the committed
+files, and because the suite runs on both editions, so does that comparison. A generator's path
+defaults are set in its body, not its `param()` block: 5.1 leaves `$PSScriptRoot` empty while it
+binds the defaults of a script run with `-File`, and a contract test refuses such a default in
+any script that runs on 5.1.
+
 ### Some safety properties have no parameter, by design
 
 A seeded Conditional Access policy is report-only or disabled and the module cannot create

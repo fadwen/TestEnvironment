@@ -71,21 +71,31 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter()]
-    [string]$AdDataPath = (Join-Path (Join-Path $PSScriptRoot '..\..\AD') 'Data'),
+    [string]$AdDataPath,
 
     [Parameter()]
-    [string]$OutputPath = (Join-Path $PSScriptRoot '..\Data')
+    [string]$OutputPath
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
+# with -File, so the defaults are set here, where it has its value, and not in the param block.
+if (-not $PSBoundParameters.ContainsKey('AdDataPath')) {
+    $AdDataPath = Join-Path (Join-Path $PSScriptRoot '..\..\AD') 'Data'
+}
+if (-not $PSBoundParameters.ContainsKey('OutputPath')) {
+    $OutputPath = Join-Path $PSScriptRoot '..\Data'
+}
 
 $AdDataPath = (Resolve-Path -LiteralPath $AdDataPath).ProviderPath
 $OutputPath = (Resolve-Path -LiteralPath $OutputPath).ProviderPath
 Write-Verbose "Reading the AD people from $AdDataPath"
 Write-Verbose "Writing OneLogin data to $OutputPath"
 
-# The login key and the stable hash are shared with every other seed generator, so a person has
-# the same login in every lab and a rebuild writes identical files.
+# The login key, the stable hash and the file writer are shared with every other seed generator,
+# so a person has the same login in every lab and a rebuild writes identical files on either
+# edition of PowerShell.
 . (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
 # --------------------------------------------------------------------------------------
@@ -380,9 +390,6 @@ $outputs = @(
 
 foreach ($output in $outputs) {
     $path = Join-Path $OutputPath "$($output.Name).csv"
-    if ($PSCmdlet.ShouldProcess($path, 'Write seed data')) {
-        @($output.Rows) | ForEach-Object { [PSCustomObject]$_ } |
-            Export-Csv -LiteralPath $path -NoTypeInformation -Encoding UTF8
-    }
+    Write-SeedCsv -LiteralPath $path -Row @($output.Rows)
     Write-Output ('{0,-26} {1,5} rows -> {2}' -f $output.Name, @($output.Rows).Count, $path)
 }

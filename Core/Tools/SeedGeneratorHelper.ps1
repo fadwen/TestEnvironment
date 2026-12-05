@@ -13,9 +13,12 @@ the generators must agree on.
   provider samples its own pool under its own group names, so the labs' samples differ by
   design; what the shared rule guarantees is that a provider's samples stay put when a row
   elsewhere in the data changes, and that the rule cannot drift between providers.
+- Write-SeedCsv writes a data file, so every provider's files have the same encoding and line
+  endings and a rebuild on Windows PowerShell 5.1 writes the same bytes as one on PowerShell 7.
 
-SeedGeneratorHelper.Tests.ps1 pins their values and fails when a generator defines its own copy
-again or sorts by the hash inline.
+SeedGeneratorHelper.Tests.ps1 pins their values, fails when a generator defines its own copy
+again, sorts by the hash inline or writes a file another way, and regenerates every provider's
+data to compare it byte for byte with the committed files.
 
 This file is an authoring aid, not module code: the root module loads only the files directly
 under Core, never this folder.
@@ -23,7 +26,7 @@ under Core, never this folder.
 .EXAMPLE
 . (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
-Defines Get-StableHash, ConvertTo-Key and Select-StableSample in a generator under
+Defines Get-StableHash, ConvertTo-Key, Select-StableSample and Write-SeedCsv in a generator under
 Providers/<Provider>/Tools.
 
 .INPUTS
@@ -168,4 +171,65 @@ function Select-StableSample {
     $byHash = @{ Expression = { Get-StableHash -Text "$GroupKey|$_" } }
     $byName = @{ Expression = { $_ } }
     $Pool | Sort-Object -Property $byHash, $byName | Select-Object -First $take
+}
+
+
+function Write-SeedCsv {
+    <#
+    .SYNOPSIS
+    Writes seed data rows to a CSV file as UTF-8 with a byte order mark.
+
+    .DESCRIPTION
+    Converts each row to an object, writes a header and one quoted line per row, and ends every
+    line with CRLF. The file is UTF-8 with a byte order mark: several rows carry accented names
+    deliberately, and Windows PowerShell reads a file without one in the ANSI code page and
+    silently changes them.
+
+    The text is written with System.IO.File rather than Export-Csv, whose -Encoding UTF8 writes a
+    byte order mark on Windows PowerShell 5.1 and none on PowerShell 7. Written this way, a
+    rebuild gives the same bytes on both editions.
+
+    .PARAMETER LiteralPath
+    The full path of the file to write. An existing file is replaced.
+
+    .PARAMETER Row
+    The rows, as hashtables or objects. Every row has the same keys, in the order the columns
+    are to appear.
+
+    .EXAMPLE
+    Write-SeedCsv -LiteralPath $path -Row @($output.Rows)
+
+    Writes the rows to $path, or under -WhatIf reports that it would.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    None.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory)]
+        [string]$LiteralPath,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [object[]]$Row
+    )
+
+    if (-not $PSCmdlet.ShouldProcess($LiteralPath, "Write $($Row.Count) rows")) {
+        return
+    }
+
+    $objects = @(foreach ($item in $Row) {
+            [PSCustomObject]$item
+        })
+    $convert = @{}
+    if (-not (Get-Command -Name ConvertTo-Csv).Parameters.ContainsKey('IncludeTypeInformation')) {
+        # Windows PowerShell 5.1 writes a #TYPE line unless this switch is passed. PowerShell 7
+        # writes none, and from 7.7 warns that the switch is obsolete on every call.
+        $convert['NoTypeInformation'] = $true
+    }
+    $csv = ($objects | ConvertTo-Csv @convert) -join "`r`n"
+    [System.IO.File]::WriteAllText($LiteralPath, $csv + "`r`n", [System.Text.UTF8Encoding]::new($true))
 }

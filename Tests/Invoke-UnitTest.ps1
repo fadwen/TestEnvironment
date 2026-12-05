@@ -95,7 +95,7 @@ None by default. With -PassThru, the Pester result object, Pester.Run.
 [OutputType('Pester.Run')]
 param(
     [Parameter()]
-    [string]$Path = (Join-Path -Path $PSScriptRoot -ChildPath 'Unit'),
+    [string]$Path,
 
     [Parameter()]
     [version]$PesterVersion = '6.2.0',
@@ -130,6 +130,12 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 # Status lines are for the person or the log that runs the script, and are not its output.
 $InformationPreference = 'Continue'
+
+# Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
+# with -File, so the default is set here, where it has its value, and not in the param block.
+if (-not $PSBoundParameters.ContainsKey('Path')) {
+    $Path = Join-Path -Path $PSScriptRoot -ChildPath 'Unit'
+}
 
 $repositoryRoot = Split-Path -Path $PSScriptRoot -Parent
 $testPath = Convert-Path -LiteralPath $Path
