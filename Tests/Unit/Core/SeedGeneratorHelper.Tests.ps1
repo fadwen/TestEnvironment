@@ -1,12 +1,13 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    Core/Tools/SeedGeneratorHelper.ps1 holds the one definition of the key and hash helpers that
-    every seed generator shares. A person keeps the same login in every lab, and the bulk
-    memberships sample the same people in every provider, only while every generator derives them
-    the same way, so these pin each helper's output for fixed inputs, so that a change to a rule
-    fails here, and refuse a generator that defines its own copy again. The proof against the
-    committed seed data is regenerating it and finding no diff.
+    Core/Tools/SeedGeneratorHelper.ps1 holds the one definition of the login key, the stable hash
+    and the sampling rule that every seed generator shares. A person keeps the same login in every
+    lab, and a row changed elsewhere moves no sampled membership, only while every generator uses
+    that one copy; each provider samples its own pool under its own group names, so the labs'
+    samples differ by design. These pin each helper's output for fixed inputs, so that a change to
+    a rule fails here, and refuse a generator that defines its own copy again. The proof against
+    the committed seed data is regenerating it and finding no diff.
 #>
 
 BeforeDiscovery {
