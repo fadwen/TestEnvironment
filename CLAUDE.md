@@ -161,6 +161,16 @@ whose hash with the group sorts lowest, never an index into a pool: indexing mea
 person anywhere in the AD data moved every sampled membership in every provider, so a one-row change
 produced a five-hundred-line diff and a churned membership could hide a real one.
 
+The login key, the hash and the sampling rule are `ConvertTo-Key`, `Get-StableHash` and
+`Select-StableSample` in `Core/Tools/SeedGeneratorHelper.ps1`, which every generator dot-sources.
+Each provider samples its own pool under its own group names, so the labs' samples differ by design;
+what one rule guarantees is the property above. The helpers were once five copies and the rule three,
+and nothing kept them identical: a change to one copy would have given that provider other logins,
+or reshuffled its samples on the next one-row change. `SeedGeneratorHelper.Tests.ps1` pins their
+values, proves a new person moves at most one member of a group, and fails a generator that defines
+its own copy or sorts on a hash of its own. The root module loads only the files directly under
+`Core`, so the helper never becomes module code.
+
 ### Some safety properties have no parameter, by design
 
 A seeded Conditional Access policy is report-only or disabled and the module cannot create

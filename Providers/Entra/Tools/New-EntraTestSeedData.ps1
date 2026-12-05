@@ -67,66 +67,10 @@ $OutputPath = (Resolve-Path -LiteralPath $OutputPath).ProviderPath
 Write-Verbose "Reading AD data from $AdDataPath"
 Write-Verbose "Writing Entra data to $OutputPath"
 
-# A stable hash, so a rebuild produces identical files. Get-Random would reshuffle every
-# derived attribute on every run and make the diff useless.
-function Get-StableHash {
-    <#
-    .SYNOPSIS
-        Returns a number derived from text that is the same on every run.
-
-    .DESCRIPTION
-        Hashes the UTF-8 bytes of the text with SHA-256 and returns the first four bytes as an
-        unsigned integer, so the generated files come out identical each time they are rebuilt.
-
-    .PARAMETER Text
-        The text to hash.
-
-    .EXAMPLE
-        Get-StableHash -Text 'awhitfield|Engineering'
-
-        Returns the same number for that text on every run and every machine.
-
-    .INPUTS
-        None.
-
-    .OUTPUTS
-        System.UInt32.
-    #>
-    param([string]$Text)
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    try { $hash = $sha.ComputeHash($bytes) } finally { $sha.Dispose() }
-    return [BitConverter]::ToUInt32($hash, 0)
-}
-
-function ConvertTo-Key {
-    <#
-    .SYNOPSIS
-        Reduces a name to the lower-case key used as a login.
-
-    .DESCRIPTION
-        Removes every character that is not an ASCII letter or digit, lower-cases the rest and
-        keeps at most 40 characters.
-
-    .PARAMETER Text
-        The name to reduce.
-
-    .EXAMPLE
-        ConvertTo-Key -Text 'A.Whitfield'
-
-        Returns awhitfield.
-
-    .INPUTS
-        None.
-
-    .OUTPUTS
-        System.String.
-    #>
-    param([string]$Text)
-    $clean = ($Text -replace '[^A-Za-z0-9]', '').ToLowerInvariant()
-    if ($clean.Length -gt 40) { $clean = $clean.Substring(0, 40) }
-    return $clean
-}
+# The login key, the stable hash and the sampling rule are shared with every other seed
+# generator, so a person has the same login in every lab and a row changed elsewhere in the data
+# moves no sampled membership.
+. (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
 # --------------------------------------------------------------------------------------
 # The hand-designed core. Preserved verbatim; never generated.
@@ -302,13 +246,7 @@ foreach ($adGroup in $adGroups) {
     if ($usersByDepartment.ContainsKey($adGroup.Category)) {
         $members = @($usersByDepartment[$adGroup.Category] | Select-Object -First 12)
     } else {
-        $hash = Get-StableHash $key
-        $take = 3 + ($hash % 6)
-        # The members are the people whose hash with the group sorts lowest. Indexing into the pool
-        # by position, which this used to do, meant that adding one person anywhere in the AD data
-        # moved every sampled membership in every provider; this way a new person joins a group only
-        # where their own hash lands among its first few, and everyone else stays put.
-        $members = @($allUsers.Key | Sort-Object -Property @{ Expression = { Get-StableHash "$key|$_" } }, @{ Expression = { $_ } } | Select-Object -First $take)
+        $members = @(Select-StableSample -GroupKey $key -Pool @($allUsers.Key))
     }
 
     $bulkGroups.Add([ordered]@{
