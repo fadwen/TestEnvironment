@@ -224,6 +224,12 @@ function Write-SeedCsv {
     $objects = @(foreach ($item in $Row) {
             [PSCustomObject]$item
         })
-    $csv = ($objects | ConvertTo-Csv -NoTypeInformation) -join "`r`n"
+    $convert = @{}
+    if (-not (Get-Command -Name ConvertTo-Csv).Parameters.ContainsKey('IncludeTypeInformation')) {
+        # Windows PowerShell 5.1 writes a #TYPE line unless this switch is passed. PowerShell 7
+        # writes none, and from 7.7 warns that the switch is obsolete on every call.
+        $convert['NoTypeInformation'] = $true
+    }
+    $csv = ($objects | ConvertTo-Csv @convert) -join "`r`n"
     [System.IO.File]::WriteAllText($LiteralPath, $csv + "`r`n", [System.Text.UTF8Encoding]::new($true))
 }
