@@ -577,7 +577,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # it an array expression or an array literal, and an entry of a hashtable counts when
         # one is given that, so $index[$key] = @() and then $index[$key] += $value is found too.
         # += on a property, such as $result.Errors, is #147's.
-        $notYet = 'AD', 'Entra', 'Okta'
+        $notYet = 'AD', 'Entra'
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $language = 'System.Management.Automation.Language'
         $nameOf = {

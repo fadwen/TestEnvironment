@@ -138,8 +138,8 @@
                 Write-Verbose "Created app $label"
             }
 
-            $assignedGroups = @()
-            $assignedUsers = @()
+            $assignedGroups = [System.Collections.Generic.List[string]]::new()
+            $assignedUsers = [System.Collections.Generic.List[string]]::new()
 
             if (-not $SkipAssignment) {
                 foreach ($groupKey in @($row.Groups -split ';' | Where-Object { $_ })) {
@@ -157,7 +157,7 @@
                         Path = "/api/v1/apps/$($app.id)/groups/$($groupIdByKey[$groupKey])"
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                    $assignedGroups += $groupKey
+                    $assignedGroups.Add($groupKey)
                     $result.GroupsAssigned++
                 }
 
@@ -196,7 +196,7 @@
                         Body = @{ id = $userId; scope = 'USER' }
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                    $assignedUsers += $login
+                    $assignedUsers.Add($login)
                     $result.UsersAssigned++
                 }
             }
@@ -207,8 +207,8 @@
                     Label = $label
                     SignOnMode = $row.SignOnMode
                     Category = $row.Category
-                    Groups = $assignedGroups
-                    DirectUsers = $assignedUsers
+                    Groups = $assignedGroups.ToArray()
+                    DirectUsers = $assignedUsers.ToArray()
                 })
         } catch {
             $message = "Failed to create app '$label': $($_.Exception.Message)"

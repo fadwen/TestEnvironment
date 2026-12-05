@@ -64,12 +64,14 @@
 
     $byUserType = [ordered]@{}
     foreach ($typeKey in $typeKeys) {
-        $forThisType = @($shared)
-        if ($typeKey) {
-            $forThisType += @($definitions | Where-Object {
+        $forThisType = @(
+            $shared
+            if ($typeKey) {
+                $definitions | Where-Object {
                     $_.PSObject.Properties['UserType'] -and $_.UserType -eq $typeKey
-                })
-        }
+                }
+            }
+        )
         if ($forThisType.Count -gt 0) { $byUserType[$typeKey] = $forThisType }
     }
 

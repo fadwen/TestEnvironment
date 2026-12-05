@@ -89,7 +89,7 @@
                 Write-Verbose "Created group $oktaName"
             }
 
-            $assigned = @()
+            $assigned = [System.Collections.Generic.List[string]]::new()
 
             if (-not $SkipMemberAssignment) {
                 foreach ($memberPrefix in @($row.Members -split ';' | Where-Object { $_ })) {
@@ -109,7 +109,7 @@
                         Path = "/api/v1/groups/$($group.id)/users/$($userIdByLogin[$login])"
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                    $assigned += $login
+                    $assigned.Add($login)
                     $result.MembersAdded++
                 }
             }
@@ -120,7 +120,7 @@
                     Name = $oktaName
                     Category = $row.Category
                     Assignment = $row.Assignment
-                    Members = $assigned
+                    Members = $assigned.ToArray()
                 })
         } catch {
             $message = "Failed to create group '$oktaName': $($_.Exception.Message)"
