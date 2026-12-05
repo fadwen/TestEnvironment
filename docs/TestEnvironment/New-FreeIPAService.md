@@ -13,7 +13,7 @@ title: New-FreeIPAService
 
 ## SYNOPSIS
 
-Creates the seeded Kerberos services and delegation rules from Data\FreeIPAServices.csv and Data\FreeIPAServiceDelegation.csv
+Creates the seeded Kerberos services and delegation rules
 
 ## SYNTAX
 

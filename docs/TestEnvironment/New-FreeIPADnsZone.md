@@ -13,7 +13,7 @@ title: New-FreeIPADnsZone
 
 ## SYNOPSIS
 
-Creates the seed's own DNS zones and the records in them from Data\FreeIPADnsRecords.csv
+Creates the seed's own DNS zones and the records in them
 
 ## SYNTAX
 

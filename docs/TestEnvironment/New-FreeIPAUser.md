@@ -13,7 +13,7 @@ title: New-FreeIPAUser
 
 ## SYNOPSIS
 
-Creates the seeded FreeIPA users from Data\FreeIPAUsers.csv, in their groups and lifecycle states
+Creates the seeded FreeIPA users, in their groups and lifecycle states
 
 ## SYNTAX
 

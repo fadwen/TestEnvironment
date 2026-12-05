@@ -2,7 +2,7 @@ function New-AuthentikScopeMapping {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded OAuth2 scope mappings from Data\AuthentikScopeMappings.csv and attaches them to providers
+        Creates the seeded OAuth2 scope mappings and attaches them to providers
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

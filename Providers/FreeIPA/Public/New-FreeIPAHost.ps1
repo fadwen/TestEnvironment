@@ -2,7 +2,7 @@ function New-FreeIPAHost {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded FreeIPA hosts from Data\FreeIPAHosts.csv, in their host groups
+        Creates the seeded FreeIPA hosts, in their host groups
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

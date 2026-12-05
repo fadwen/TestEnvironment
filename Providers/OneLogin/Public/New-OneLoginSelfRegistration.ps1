@@ -2,7 +2,7 @@ function New-OneLoginSelfRegistration {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded self-registration profile, always disabled, moderated and open to the lab domain only
+        Creates the seeded self-registration profile: disabled, moderated, lab only
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

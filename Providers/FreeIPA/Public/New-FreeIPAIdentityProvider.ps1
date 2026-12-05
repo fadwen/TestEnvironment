@@ -2,7 +2,7 @@ function New-FreeIPAIdentityProvider {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded RADIUS proxies and external identity providers from Data\FreeIPAIdentityProviders.csv
+        Creates the seeded RADIUS proxies and external identity providers
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

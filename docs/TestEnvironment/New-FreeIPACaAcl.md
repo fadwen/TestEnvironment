@@ -13,7 +13,7 @@ title: New-FreeIPACaAcl
 
 ## SYNOPSIS
 
-Creates the seeded certificate authority access control rules from Data\FreeIPACaAcls.csv
+Creates the seeded certificate authority access control rules
 
 ## SYNTAX
 

@@ -2,7 +2,7 @@ function New-OneLoginApiAuthorization {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded API authorization servers with their scopes and claims, and lets seeded apps ask for them
+        Creates the seeded API authorization servers and lets seeded apps use them
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

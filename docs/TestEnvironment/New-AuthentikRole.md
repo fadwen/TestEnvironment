@@ -13,7 +13,7 @@ title: New-AuthentikRole
 
 ## SYNOPSIS
 
-Creates the seeded Authentik RBAC roles from Data\AuthentikRoles.csv and assigns them to groups
+Creates the seeded Authentik RBAC roles and assigns them to groups
 
 ## SYNTAX
 

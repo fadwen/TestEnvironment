@@ -13,7 +13,7 @@ title: New-FreeIPARole
 
 ## SYNOPSIS
 
-Creates the seeded permissions, privileges and roles from Data\FreeIPAPermissions.csv, Data\FreeIPAPrivileges.csv and Data\FreeIPARoles.csv
+Creates the seeded permissions, privileges and roles
 
 ## SYNTAX
 

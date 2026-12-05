@@ -2,7 +2,7 @@ function New-FreeIPACaAcl {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded certificate authority access control rules from Data\FreeIPACaAcls.csv
+        Creates the seeded certificate authority access control rules
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

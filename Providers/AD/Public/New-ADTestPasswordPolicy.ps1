@@ -2,7 +2,7 @@ function New-ADTestPasswordPolicy {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded fine-grained password policies from Data\ADPasswordPolicies.csv
+        Creates the seeded fine-grained password policies
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

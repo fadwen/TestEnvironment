@@ -2,7 +2,7 @@ function New-FreeIPAAutomemberRule {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded automember rules from Data\FreeIPAAutomemberRules.csv and rebuilds the seeded entries against them
+        Creates the seeded automember rules and rebuilds the seeded entries against them
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

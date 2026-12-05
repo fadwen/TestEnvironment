@@ -4,7 +4,7 @@
     <command:details>
       <command:name>Compare-TestEnvironment</command:name>
       <maml:description>
-        <maml:para>Compares the people two connected providers hold, the way a hybrid identity match would</maml:para>
+        <maml:para>Compares the people two connected providers hold, as a hybrid match would</maml:para>
       </maml:description>
       <command:verb>Compare</command:verb>
       <command:noun>TestEnvironment</command:noun>
@@ -188,7 +188,7 @@ the other one.</maml:para>
     <command:details>
       <command:name>Connect-TestEnvironment</command:name>
       <maml:description>
-        <maml:para>Connects to an identity provider, and fixes which provider the session works against</maml:para>
+        <maml:para>Connects to an identity provider and makes it the one the session works against</maml:para>
       </maml:description>
       <command:verb>Connect</command:verb>
       <command:noun>TestEnvironment</command:noun>
@@ -1352,7 +1352,7 @@ provider, so a script that checks it does not care which directory is connected.
     <command:details>
       <command:name>Get-TestEnvironmentRuntime</command:name>
       <maml:description>
-        <maml:para>Reports which PowerShell the module is running on and which methods it is using because of it.</maml:para>
+        <maml:para>Reports the PowerShell the module runs on and the methods it uses because of it</maml:para>
       </maml:description>
       <command:verb>Get</command:verb>
       <command:noun>TestEnvironmentRuntime</command:noun>
@@ -1783,7 +1783,7 @@ $results = New-ADTestDevice -PassThru -BatchSize 15
     <command:details>
       <command:name>New-ADTestDnsZone</command:name>
       <maml:description>
-        <maml:para>Creates the seed's own DNS zones and the records in them, so the seeded computers resolve</maml:para>
+        <maml:para>Creates the seed's own DNS zones and records, so the seeded computers resolve</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>ADTestDnsZone</command:noun>
@@ -2256,7 +2256,7 @@ New-ADTestEdgeCase -EdgeCase AclDelegation, OrphanedSid -PassThru
     <command:details>
       <command:name>New-ADTestGroupPolicy</command:name>
       <maml:description>
-        <maml:para>Creates the companion Group Policy object that denies logon to the test service accounts.</maml:para>
+        <maml:para>Creates the Group Policy object that denies logon to the test service accounts</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>ADTestGroupPolicy</command:noun>
@@ -2587,7 +2587,7 @@ $results = New-ADTestOUStructure -PassThru
     <command:details>
       <command:name>New-ADTestPasswordPolicy</command:name>
       <maml:description>
-        <maml:para>Creates the seeded fine-grained password policies from Data\ADPasswordPolicies.csv</maml:para>
+        <maml:para>Creates the seeded fine-grained password policies</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>ADTestPasswordPolicy</command:noun>
@@ -3705,7 +3705,7 @@ New-AuthentikApplication -SkipProvider -WhatIf
     <command:details>
       <command:name>New-AuthentikBinding</command:name>
       <maml:description>
-        <maml:para>Creates the seeded group, user and policy bindings from Data\AuthentikBindings.csv</maml:para>
+        <maml:para>Creates the seeded group, user and policy bindings</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>AuthentikBinding</command:noun>
@@ -4103,7 +4103,7 @@ New-AuthentikEntitlement -WhatIf
     <command:details>
       <command:name>New-AuthentikFlow</command:name>
       <maml:description>
-        <maml:para>Creates the seeded stages and flows from Data\AuthentikStages.csv and Data\AuthentikFlows.csv, and attaches the flows to seeded providers</maml:para>
+        <maml:para>Creates the seeded stages and flows and attaches the flows to seeded providers</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>AuthentikFlow</command:noun>
@@ -4322,7 +4322,7 @@ New-AuthentikFlow -SkipProvider -WhatIf
     <command:details>
       <command:name>New-AuthentikGroup</command:name>
       <maml:description>
-        <maml:para>Creates the seeded Authentik groups, nested as Data\AuthentikGroups.csv describes</maml:para>
+        <maml:para>Creates the seeded Authentik groups, nested as the seed data describes</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>AuthentikGroup</command:noun>
@@ -4939,7 +4939,7 @@ New-AuthentikNotificationRule -WhatIf
     <command:details>
       <command:name>New-AuthentikOutpost</command:name>
       <maml:description>
-        <maml:para>Creates the seeded outposts from Data\AuthentikOutposts.csv, carrying the seeded providers</maml:para>
+        <maml:para>Creates the seeded outposts, carrying the seeded providers</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>AuthentikOutpost</command:noun>
@@ -5129,7 +5129,7 @@ New-AuthentikOutpost -WhatIf
     <command:details>
       <command:name>New-AuthentikPolicy</command:name>
       <maml:description>
-        <maml:para>Creates the seeded Authentik policies from Data\AuthentikPolicies.csv and binds them to applications</maml:para>
+        <maml:para>Creates the seeded Authentik policies and binds them to applications</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>AuthentikPolicy</command:noun>
@@ -5345,7 +5345,7 @@ New-AuthentikPolicy -SkipBinding -WhatIf
     <command:details>
       <command:name>New-AuthentikRole</command:name>
       <maml:description>
-        <maml:para>Creates the seeded Authentik RBAC roles from Data\AuthentikRoles.csv and assigns them to groups</maml:para>
+        <maml:para>Creates the seeded Authentik RBAC roles and assigns them to groups</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>AuthentikRole</command:noun>
@@ -5553,7 +5553,7 @@ New-AuthentikRole -SkipGroups -WhatIf
     <command:details>
       <command:name>New-AuthentikScopeMapping</command:name>
       <maml:description>
-        <maml:para>Creates the seeded OAuth2 scope mappings from Data\AuthentikScopeMappings.csv and attaches them to providers</maml:para>
+        <maml:para>Creates the seeded OAuth2 scope mappings and attaches them to providers</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>AuthentikScopeMapping</command:noun>
@@ -6467,7 +6467,7 @@ New-EntraAdministrativeUnit -WhatIf
     <command:details>
       <command:name>New-EntraApplication</command:name>
       <maml:description>
-        <maml:para>Creates the seeded app registrations, their service principals and their assignments</maml:para>
+        <maml:para>Creates the seeded app registrations, service principals and assignments</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>EntraApplication</command:noun>
@@ -8546,7 +8546,7 @@ New-EntraNamedLocation -WhatIf
     <command:details>
       <command:name>New-EntraRoleEligibility</command:name>
       <maml:description>
-        <maml:para>Makes seeded principals *eligible* for the seeded custom roles, and never active in them</maml:para>
+        <maml:para>Makes seeded principals eligible for the seeded custom roles, never active</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>EntraRoleEligibility</command:noun>
@@ -9057,7 +9057,7 @@ New-EntraUser -UserKey awhitfield, jnino, zmueller -SkipManagers -PassThru
     <command:details>
       <command:name>New-FreeIPAAutomemberRule</command:name>
       <maml:description>
-        <maml:para>Creates the seeded automember rules from Data\FreeIPAAutomemberRules.csv and rebuilds the seeded entries against them</maml:para>
+        <maml:para>Creates the seeded automember rules and rebuilds the seeded entries against them</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAAutomemberRule</command:noun>
@@ -9265,7 +9265,7 @@ New-FreeIPAAutomemberRule -WhatIf
     <command:details>
       <command:name>New-FreeIPAAutomount</command:name>
       <maml:description>
-        <maml:para>Creates the seeded automount location, maps and keys from Data\FreeIPAAutomount.csv</maml:para>
+        <maml:para>Creates the seeded automount location, maps and keys</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAAutomount</command:noun>
@@ -9435,7 +9435,7 @@ New-FreeIPAAutomount -WhatIf
     <command:details>
       <command:name>New-FreeIPACaAcl</command:name>
       <maml:description>
-        <maml:para>Creates the seeded certificate authority access control rules from Data\FreeIPACaAcls.csv</maml:para>
+        <maml:para>Creates the seeded certificate authority access control rules</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPACaAcl</command:noun>
@@ -9626,7 +9626,7 @@ New-FreeIPACaAcl -WhatIf
     <command:details>
       <command:name>New-FreeIPACertificate</command:name>
       <maml:description>
-        <maml:para>Has the realm's CA issue the seeded certificates from Data\FreeIPACertificates.csv, and revokes the ones the data says are revoked</maml:para>
+        <maml:para>Has the realm's CA issue the seeded certificates, and revokes the revoked ones</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPACertificate</command:noun>
@@ -9822,7 +9822,7 @@ New-FreeIPACertificate -WhatIf
     <command:details>
       <command:name>New-FreeIPACertMapRule</command:name>
       <maml:description>
-        <maml:para>Creates the seeded certificate identity mapping rules from Data\FreeIPACertMapRules.csv</maml:para>
+        <maml:para>Creates the seeded certificate identity mapping rules</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPACertMapRule</command:noun>
@@ -10008,7 +10008,7 @@ New-FreeIPACertMapRule -WhatIf
     <command:details>
       <command:name>New-FreeIPADnsZone</command:name>
       <maml:description>
-        <maml:para>Creates the seed's own DNS zones and the records in them from Data\FreeIPADnsRecords.csv</maml:para>
+        <maml:para>Creates the seed's own DNS zones and the records in them</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPADnsZone</command:noun>
@@ -10454,7 +10454,7 @@ New-FreeIPAGroup -Tier Core
     <command:details>
       <command:name>New-FreeIPAHbacRule</command:name>
       <maml:description>
-        <maml:para>Creates the seeded HBAC services, service groups and rules from Data\FreeIPAHbacServices.csv and Data\FreeIPAHbacRules.csv</maml:para>
+        <maml:para>Creates the seeded HBAC services, service groups and rules</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAHbacRule</command:noun>
@@ -10649,7 +10649,7 @@ New-FreeIPAHbacRule -WhatIf
     <command:details>
       <command:name>New-FreeIPAHost</command:name>
       <maml:description>
-        <maml:para>Creates the seeded FreeIPA hosts from Data\FreeIPAHosts.csv, in their host groups</maml:para>
+        <maml:para>Creates the seeded FreeIPA hosts, in their host groups</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAHost</command:noun>
@@ -10896,7 +10896,7 @@ New-FreeIPAHost -HostName orphan01 -WhatIf
     <command:details>
       <command:name>New-FreeIPAHostgroup</command:name>
       <maml:description>
-        <maml:para>Creates the seeded FreeIPA host groups, nested as Data\FreeIPAHostgroups.csv describes</maml:para>
+        <maml:para>Creates the seeded FreeIPA host groups, nested as the seed data describes</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAHostgroup</command:noun>
@@ -11122,7 +11122,7 @@ New-FreeIPAHostgroup -WhatIf
     <command:details>
       <command:name>New-FreeIPAIdentityProvider</command:name>
       <maml:description>
-        <maml:para>Creates the seeded RADIUS proxies and external identity providers from Data\FreeIPAIdentityProviders.csv</maml:para>
+        <maml:para>Creates the seeded RADIUS proxies and external identity providers</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAIdentityProvider</command:noun>
@@ -11313,7 +11313,7 @@ New-FreeIPAIdentityProvider -WhatIf
     <command:details>
       <command:name>New-FreeIPAIdView</command:name>
       <maml:description>
-        <maml:para>Creates the seeded ID views and overrides from Data\FreeIPAIdViews.csv and Data\FreeIPAIdOverrides.csv, and applies them to hosts</maml:para>
+        <maml:para>Creates the seeded ID views and overrides, and applies them to hosts</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAIdView</command:noun>
@@ -11500,7 +11500,7 @@ New-FreeIPAIdView -WhatIf
     <command:details>
       <command:name>New-FreeIPANetgroup</command:name>
       <maml:description>
-        <maml:para>Creates the seeded FreeIPA netgroups from Data\FreeIPANetgroups.csv, with their members</maml:para>
+        <maml:para>Creates the seeded FreeIPA netgroups, with their members</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPANetgroup</command:noun>
@@ -11881,7 +11881,7 @@ New-FreeIPAOtpToken -WhatIf
     <command:details>
       <command:name>New-FreeIPAPasswordPolicy</command:name>
       <maml:description>
-        <maml:para>Creates the seeded password policies from Data\FreeIPAPasswordPolicies.csv, one per seeded group</maml:para>
+        <maml:para>Creates the seeded password policies, one for each seeded group</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAPasswordPolicy</command:noun>
@@ -12072,7 +12072,7 @@ New-FreeIPAPasswordPolicy -WhatIf
     <command:details>
       <command:name>New-FreeIPARole</command:name>
       <maml:description>
-        <maml:para>Creates the seeded permissions, privileges and roles from Data\FreeIPAPermissions.csv, Data\FreeIPAPrivileges.csv and Data\FreeIPARoles.csv</maml:para>
+        <maml:para>Creates the seeded permissions, privileges and roles</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPARole</command:noun>
@@ -12451,7 +12451,7 @@ New-FreeIPASelinuxUserMap -WhatIf
     <command:details>
       <command:name>New-FreeIPAService</command:name>
       <maml:description>
-        <maml:para>Creates the seeded Kerberos services and delegation rules from Data\FreeIPAServices.csv and Data\FreeIPAServiceDelegation.csv</maml:para>
+        <maml:para>Creates the seeded Kerberos services and delegation rules</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAService</command:noun>
@@ -12642,7 +12642,7 @@ New-FreeIPAService -WhatIf
     <command:details>
       <command:name>New-FreeIPASudoRule</command:name>
       <maml:description>
-        <maml:para>Creates the seeded sudo commands, command groups and rules from Data\FreeIPASudoCommands.csv and Data\FreeIPASudoRules.csv</maml:para>
+        <maml:para>Creates the seeded sudo commands, command groups and rules</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPASudoRule</command:noun>
@@ -12837,7 +12837,7 @@ New-FreeIPASudoRule -WhatIf
     <command:details>
       <command:name>New-FreeIPAUser</command:name>
       <maml:description>
-        <maml:para>Creates the seeded FreeIPA users from Data\FreeIPAUsers.csv, in their groups and lifecycle states</maml:para>
+        <maml:para>Creates the seeded FreeIPA users, in their groups and lifecycle states</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>FreeIPAUser</command:noun>
@@ -15352,7 +15352,7 @@ New-OktaUserType
     <command:details>
       <command:name>New-OneLoginApiAuthorization</command:name>
       <maml:description>
-        <maml:para>Creates the seeded API authorization servers with their scopes and claims, and lets seeded apps ask for them</maml:para>
+        <maml:para>Creates the seeded API authorization servers and lets seeded apps use them</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>OneLoginApiAuthorization</command:noun>
@@ -15789,7 +15789,7 @@ USE CASE: Checking the seed fits under the account's app limit before it runs</m
     <command:details>
       <command:name>New-OneLoginAppRule</command:name>
       <maml:description>
-        <maml:para>Creates the seeded app rules, which hand a seeded app's groups claim out by seeded role</maml:para>
+        <maml:para>Creates the seeded app rules, which give a seeded app's groups claim by role</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>OneLoginAppRule</command:noun>
@@ -16362,7 +16362,7 @@ USE CASE: Checking the seed will not collide with an existing group of the same 
     <command:details>
       <command:name>New-OneLoginMapping</command:name>
       <maml:description>
-        <maml:para>Creates the seeded user mappings, each gated so it can only ever act on seeded people</maml:para>
+        <maml:para>Creates the seeded user mappings, each gated to act on seeded people only</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>OneLoginMapping</command:noun>
@@ -16560,7 +16560,7 @@ USE CASE: Confirming every seeded mapping is gated</maml:para>
     <command:details>
       <command:name>New-OneLoginMfaFactor</command:name>
       <maml:description>
-        <maml:para>Pre-enrols the seeded people's MFA factors, where the account already offers the factor</maml:para>
+        <maml:para>Enrols the seeded people's MFA factors, where the account offers the factor</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>OneLoginMfaFactor</command:noun>
@@ -16755,7 +16755,7 @@ USE CASE: Testing a report against a single person with MFA</maml:para>
     <command:details>
       <command:name>New-OneLoginPolicy</command:name>
       <maml:description>
-        <maml:para>Creates the seeded user security policies and attaches each to seeded groups only</maml:para>
+        <maml:para>Creates the seeded user security policies and attaches them to seeded groups</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>OneLoginPolicy</command:noun>
@@ -17160,7 +17160,7 @@ USE CASE: Seeing why a Bulk-only seed has no roles</maml:para>
     <command:details>
       <command:name>New-OneLoginSelfRegistration</command:name>
       <maml:description>
-        <maml:para>Creates the seeded self-registration profile, always disabled, moderated and open to the lab domain only</maml:para>
+        <maml:para>Creates the seeded self-registration profile: disabled, moderated, lab only</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>OneLoginSelfRegistration</command:noun>
@@ -17537,7 +17537,7 @@ USE CASE: Checking whether the account already has a hook of that type</maml:par
     <command:details>
       <command:name>New-OneLoginUser</command:name>
       <maml:description>
-        <maml:para>Creates the seeded people with their lifecycle, group, manager and roles, and puts a reused one back as the data describes</maml:para>
+        <maml:para>Creates the seeded people with their lifecycle, groups, manager and roles</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>OneLoginUser</command:noun>
@@ -17762,7 +17762,7 @@ USE CASE: Repairing a seed after somebody edited those people in the portal</mam
     <command:details>
       <command:name>New-PingOneApplication</command:name>
       <maml:description>
-        <maml:para>Creates the seeded applications across every protocol and grants them their resource scopes</maml:para>
+        <maml:para>Creates the seeded applications and grants them their resource scopes</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>PingOneApplication</command:noun>
@@ -18165,7 +18165,7 @@ USE CASE: Testing how a report resolves transitive membership</maml:para>
     <command:details>
       <command:name>New-PingOnePopulation</command:name>
       <maml:description>
-        <maml:para>Creates the seeded populations, which are what teardown asks rather than guessing from names</maml:para>
+        <maml:para>Creates the seeded populations, which teardown asks for its people</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>PingOnePopulation</command:noun>
@@ -18352,7 +18352,7 @@ USE CASE: Checking the population names against an environment before seeding it
     <command:details>
       <command:name>New-PingOneProfileAttribute</command:name>
       <maml:description>
-        <maml:para>Creates the custom user schema attributes the seed needs, including its ownership marker</maml:para>
+        <maml:para>Creates the custom user attributes the seed needs, its ownership marker included</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>PingOneProfileAttribute</command:noun>
@@ -18738,7 +18738,7 @@ USE CASE: Checking the resource step before seeding</maml:para>
     <command:details>
       <command:name>New-PingOneUser</command:name>
       <maml:description>
-        <maml:para>Creates the seeded people in their populations, tags them, and applies their group memberships</maml:para>
+        <maml:para>Creates the seeded people in their populations, tagged and in their groups</maml:para>
       </maml:description>
       <command:verb>New</command:verb>
       <command:noun>PingOneUser</command:noun>
@@ -19479,7 +19479,7 @@ against. -Keep is mirrored from the Entra and Okta providers.</maml:para>
     <command:details>
       <command:name>Repair-TestEnvironment</command:name>
       <maml:description>
-        <maml:para>Puts back what verification found missing, by re-running only the seed steps that own it</maml:para>
+        <maml:para>Puts back what verification found missing, re-running only the steps that own it</maml:para>
       </maml:description>
       <command:verb>Repair</command:verb>
       <command:noun>TestEnvironment</command:noun>
@@ -19659,7 +19659,7 @@ on both sides and lists what a second look should be about.</maml:para>
     <command:details>
       <command:name>Set-EntraLicense</command:name>
       <maml:description>
-        <maml:para>Assigns licences by group and directly, so the assignment path is ambiguous on purpose</maml:para>
+        <maml:para>Assigns licences by group and directly, so the assignment path is ambiguous</maml:para>
       </maml:description>
       <command:verb>Set</command:verb>
       <command:noun>EntraLicense</command:noun>

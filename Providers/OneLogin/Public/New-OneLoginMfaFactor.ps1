@@ -2,7 +2,7 @@ function New-OneLoginMfaFactor {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Pre-enrols the seeded people's MFA factors, where the account already offers the factor
+        Enrols the seeded people's MFA factors, where the account offers the factor
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

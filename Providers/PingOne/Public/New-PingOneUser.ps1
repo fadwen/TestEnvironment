@@ -2,7 +2,7 @@ function New-PingOneUser {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded people in their populations, tags them, and applies their group memberships
+        Creates the seeded people in their populations, tagged and in their groups
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

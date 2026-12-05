@@ -2,7 +2,7 @@ function New-AuthentikGroup {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded Authentik groups, nested as Data\AuthentikGroups.csv describes
+        Creates the seeded Authentik groups, nested as the seed data describes
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

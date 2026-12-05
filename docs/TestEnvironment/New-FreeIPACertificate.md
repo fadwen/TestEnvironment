@@ -13,7 +13,7 @@ title: New-FreeIPACertificate
 
 ## SYNOPSIS
 
-Has the realm's CA issue the seeded certificates from Data\FreeIPACertificates.csv, and revokes the ones the data says are revoked
+Has the realm's CA issue the seeded certificates, and revokes the revoked ones
 
 ## SYNTAX
 

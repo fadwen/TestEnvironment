@@ -2,7 +2,7 @@
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Assigns licences by group and directly, so the assignment path is ambiguous on purpose
+        Assigns licences by group and directly, so the assignment path is ambiguous
     #>
 
     [CmdletBinding(SupportsShouldProcess)]

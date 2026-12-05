@@ -13,7 +13,7 @@ title: New-FreeIPAHostgroup
 
 ## SYNOPSIS
 
-Creates the seeded FreeIPA host groups, nested as Data\FreeIPAHostgroups.csv describes
+Creates the seeded FreeIPA host groups, nested as the seed data describes
 
 ## SYNTAX
 

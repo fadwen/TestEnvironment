@@ -13,7 +13,7 @@ title: New-PingOnePopulation
 
 ## SYNOPSIS
 
-Creates the seeded populations, which are what teardown asks rather than guessing from names
+Creates the seeded populations, which teardown asks for its people
 
 ## SYNTAX
 

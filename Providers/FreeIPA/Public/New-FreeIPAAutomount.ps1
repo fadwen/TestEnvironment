@@ -2,7 +2,7 @@ function New-FreeIPAAutomount {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded automount location, maps and keys from Data\FreeIPAAutomount.csv
+        Creates the seeded automount location, maps and keys
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

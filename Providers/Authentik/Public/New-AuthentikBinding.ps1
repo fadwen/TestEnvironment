@@ -2,7 +2,7 @@ function New-AuthentikBinding {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded group, user and policy bindings from Data\AuthentikBindings.csv
+        Creates the seeded group, user and policy bindings
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]

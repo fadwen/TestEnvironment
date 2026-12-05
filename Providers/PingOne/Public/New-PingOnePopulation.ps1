@@ -2,7 +2,7 @@ function New-PingOnePopulation {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded populations, which are what teardown asks rather than guessing from names
+        Creates the seeded populations, which teardown asks for its people
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

@@ -13,7 +13,7 @@ title: New-FreeIPAAutomemberRule
 
 ## SYNOPSIS
 
-Creates the seeded automember rules from Data\FreeIPAAutomemberRules.csv and rebuilds the seeded entries against them
+Creates the seeded automember rules and rebuilds the seeded entries against them
 
 ## SYNTAX
 

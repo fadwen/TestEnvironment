@@ -2,7 +2,7 @@ function Compare-TestEnvironment {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Compares the people two connected providers hold, the way a hybrid identity match would
+        Compares the people two connected providers hold, as a hybrid match would
     #>
 
     [CmdletBinding()]

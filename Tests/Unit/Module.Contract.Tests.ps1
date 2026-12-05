@@ -755,9 +755,10 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
-    It 'keeps the synopsis of every function that is not exported to one line of at most 80 characters' {
+    It 'keeps the synopsis of every function to one line of at most 80 characters' {
         # DOC-10. Get-Help prints the synopsis as one line under NAME's command, and a longer one
-        # wraps there; a synopsis that needs more room is a description.
+        # wraps there; a synopsis that needs more room is a description. An export's synopsis is
+        # read from its stub here, and the next test holds its Markdown to the same text.
         $folders = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
             Join-Path $script:ModuleRoot $name
         }
@@ -770,7 +771,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                     }, $true)
                 foreach ($function in $functions) {
                     $help = $function.GetHelpContent()
-                    if (-not $help -or $help.MamlHelpFile -or -not $help.Synopsis) { continue }
+                    if (-not $help -or -not $help.Synopsis) { continue }
                     $lines = @($help.Synopsis.Trim() -split '\r?\n')
                     $length = $lines[0].Trim().Length
                     if ($lines.Count -gt 1) {
@@ -778,6 +779,37 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                     } elseif ($length -gt 80) {
                         '{0} in {1} has a synopsis of {2} characters' -f $function.Name, $file.Name, $length
                     }
+                }
+            }
+        )
+        $offending | Should-BeCollection @()
+    }
+
+    It 'gives every export the same synopsis in its stub, its Markdown page and the module page' {
+        # The compiled help is built from the Markdown page, the module page lists the synopsis
+        # again, and the stub's is what a reader of the source sees. Nothing else ties the three
+        # together, so a synopsis shortened in one place would leave the others as they were.
+        $docs = Join-Path (Join-Path $script:ModuleRoot 'docs') 'TestEnvironment'
+        $modulePage = [System.IO.File]::ReadAllText((Join-Path $docs 'TestEnvironment.md'))
+        $offending = @(
+            foreach ($name in $script:Exported) {
+                $file = (Get-Command -Name $name -Module TestEnvironment).ScriptBlock.File
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
+                $function = $ast.Find({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -eq $name
+                    }, $true)
+                $stub = $function.GetHelpContent().Synopsis.Trim()
+                $pageText = [System.IO.File]::ReadAllText((Join-Path $docs "$name.md"))
+                $page = [regex]::Match($pageText, '(?ms)^## SYNOPSIS[ \t]*\r?\n\s*(.*?)\s*\r?\n## ').Groups[1].Value
+                $entryPattern = '(?ms)^### \[' + [regex]::Escape($name) + '\]\([^)]*\)[ \t]*\r?\n\s*(.*?)\s*(?:\r?\n###? |\z)'
+                $entry = [regex]::Match($modulePage, $entryPattern).Groups[1].Value
+                if (-not [string]::Equals($page, $stub, [System.StringComparison]::Ordinal)) {
+                    "$name page says '$page' where the stub says '$stub'"
+                }
+                if (-not [string]::Equals($entry, $stub, [System.StringComparison]::Ordinal)) {
+                    "$name module page says '$entry' where the stub says '$stub'"
                 }
             }
         )

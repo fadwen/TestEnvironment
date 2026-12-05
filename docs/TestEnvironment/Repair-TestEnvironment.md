@@ -13,7 +13,7 @@ title: Repair-TestEnvironment
 
 ## SYNOPSIS
 
-Puts back what verification found missing, by re-running only the seed steps that own it
+Puts back what verification found missing, re-running only the steps that own it
 
 ## SYNTAX
 

@@ -13,7 +13,7 @@ title: New-ADTestDnsZone
 
 ## SYNOPSIS
 
-Creates the seed's own DNS zones and the records in them, so the seeded computers resolve
+Creates the seed's own DNS zones and records, so the seeded computers resolve
 
 ## SYNTAX
 

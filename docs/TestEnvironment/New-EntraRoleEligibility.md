@@ -13,7 +13,7 @@ title: New-EntraRoleEligibility
 
 ## SYNOPSIS
 
-Makes seeded principals *eligible* for the seeded custom roles, and never active in them
+Makes seeded principals eligible for the seeded custom roles, never active
 
 ## SYNTAX
 
