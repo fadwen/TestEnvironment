@@ -798,16 +798,20 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # together, so a synopsis shortened in one place would leave the others as they were.
         $docs = Join-Path (Join-Path $script:ModuleRoot 'docs') 'TestEnvironment'
         $modulePage = [System.IO.File]::ReadAllText((Join-Path $docs 'TestEnvironment.md'))
+        # Each export's stub help, from the walk every help test shares. Every export has to be
+        # found there, or a missed one would pass without being compared.
+        $stubHelp = @{}
+        foreach ($walked in $script:FunctionHelp) {
+            $function = $walked.Function
+            if ($script:Exported -contains $function.Name -and
+                $script:ExportedFile -contains $function.Extent.File) {
+                $stubHelp[$function.Name] = $walked.Help
+            }
+        }
+        $stubHelp.Count | Should-Be $script:Exported.Count
         $offending = @(
             foreach ($name in $script:Exported) {
-                $file = (Get-Command -Name $name -Module TestEnvironment).ScriptBlock.File
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
-                $function = $ast.Find({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-                        $node.Name -eq $name
-                    }, $true)
-                $stub = $function.GetHelpContent().Synopsis.Trim()
+                $stub = $stubHelp[$name].Synopsis.Trim()
                 $pageText = [System.IO.File]::ReadAllText((Join-Path $docs "$name.md"))
                 $synopsisPattern = '(?ms)^## SYNOPSIS[ \t]*\r?\n\s*(.*?)\s*\r?\n## '
                 $page = [regex]::Match($pageText, $synopsisPattern).Groups[1].Value
