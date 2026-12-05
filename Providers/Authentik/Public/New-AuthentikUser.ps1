@@ -85,7 +85,7 @@ function New-AuthentikUser {
         if (-not $PSCmdlet.ShouldProcess("$($row.Name) <$email>", 'Create Authentik user')) { continue }
 
         try {
-            $groups = [System.Collections.Generic.List[object]]::new()
+            $groups = [System.Collections.Generic.List[string]]::new()
             if (-not $SkipGroups) {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if ($groupPkByKey.ContainsKey($key)) { $groups.Add($groupPkByKey[$key]) } else {

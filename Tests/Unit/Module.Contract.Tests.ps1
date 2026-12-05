@@ -573,42 +573,53 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # STY-40. Each += copies the whole array, which Windows PowerShell 5.1 does on every
         # pass. A collection is the output of the loop, or a List that is added to. The
         # providers named here have not been converted yet, and each conversion removes its
-        # name, so the list only shrinks.
+        # name, so the list only shrinks. A variable counts as an array when any assignment gives
+        # it an array expression or an array literal, and an entry of a hashtable counts when
+        # one is given that, so $index[$key] = @() and then $index[$key] += $value is found too.
+        # += on a property, such as $result.Errors, is #147's.
         $notYet = 'AD', 'Entra', 'Okta'
-        $files = @(
-            foreach ($folder in 'Core', 'Providers', 'Public') {
-                Get-ChildItem -Path (Join-Path $script:ModuleRoot $folder) -Filter *.ps1 -Recurse
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $language = 'System.Management.Automation.Language'
+        $nameOf = {
+            param($target)
+            if ($target -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                $target.VariablePath.UserPath
+            } elseif ($target -is [System.Management.Automation.Language.IndexExpressionAst] -and
+                $target.Target -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                '{0}[]' -f $target.Target.VariablePath.UserPath
             }
-        )
-        $files.Count | Should-BeGreaterThan 300
+        }
 
         $offending = @(
-            foreach ($file in $files) {
-                $inProvider = [regex]::Match($file.FullName, '[\\/]Providers[\\/]([^\\/]+)[\\/]')
+            foreach ($source in $script:ModuleSource) {
+                $inProvider = [regex]::Match($source.FullName, '[\\/]Providers[\\/]([^\\/]+)[\\/]')
                 if ($inProvider.Success -and $notYet -contains $inProvider.Groups[1].Value) { continue }
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                    $file.FullName, [ref]$null, [ref]$null)
-                $arrays = @($ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                            $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                            $node.Right.Extent.Text -match '^@\(\s*\)$'
-                        }, $true) | ForEach-Object { $_.Left.VariablePath.UserPath })
-                $grown = $ast.FindAll({
+                $assignments = $source.Ast.FindAll({
                         param($node)
-                        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                        $node.Operator -eq [System.Management.Automation.Language.TokenKind]::PlusEquals -and
-                        $node.Left -is [System.Management.Automation.Language.VariableExpressionAst]
+                        $node -is [System.Management.Automation.Language.AssignmentStatementAst]
                     }, $true)
-                foreach ($growth in $grown) {
-                    if ($arrays -notcontains $growth.Left.VariablePath.UserPath) { continue }
+                $arrays = @(
+                    foreach ($assignment in $assignments) {
+                        $value = $assignment.Right
+                        $isArray = $value -is "$language.CommandExpressionAst" -and (
+                            $value.Expression -is "$language.ArrayExpressionAst" -or
+                            $value.Expression -is "$language.ArrayLiteralAst")
+                        if ($isArray) { & $nameOf $assignment.Left }
+                    }
+                )
+                foreach ($growth in $assignments) {
+                    if ($growth.Operator -ne [System.Management.Automation.Language.TokenKind]::PlusEquals) {
+                        continue
+                    }
+                    $name = & $nameOf $growth.Left
+                    if (-not $name -or $arrays -notcontains $name) { continue }
                     $parent = $growth.Parent
                     while ($parent) {
                         $isLoop = $parent -is [System.Management.Automation.Language.LoopStatementAst] -or
                             ($parent -is [System.Management.Automation.Language.CommandAst] -and
                             $parent.GetCommandName() -eq 'ForEach-Object')
                         if ($isLoop) {
-                            '{0}:{1} {2}' -f $file.Name, $growth.Extent.StartLineNumber, $growth.Extent.Text
+                            '{0}:{1} {2}' -f $source.File, $growth.Extent.StartLineNumber, $growth.Extent.Text
                             break
                         }
                         $parent = $parent.Parent

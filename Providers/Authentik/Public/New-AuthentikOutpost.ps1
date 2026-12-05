@@ -59,7 +59,7 @@ function New-AuthentikOutpost {
         if (-not $PSCmdlet.ShouldProcess($name, "Create Authentik $($row.Type) outpost")) { continue }
 
         try {
-            $providers = [System.Collections.Generic.List[object]]::new()
+            $providers = [System.Collections.Generic.List[int]]::new()
             $carried = [System.Collections.Generic.List[string]]::new()
             foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
                 $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
