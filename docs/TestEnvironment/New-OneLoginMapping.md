@@ -13,7 +13,7 @@ title: New-OneLoginMapping
 
 ## SYNOPSIS
 
-Creates the seeded user mappings, each gated so it can only ever act on seeded people
+Creates the seeded user mappings, each gated to act on seeded people only
 
 ## SYNTAX
 

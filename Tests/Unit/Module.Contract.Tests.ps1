@@ -771,20 +771,58 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
-    It 'keeps the synopsis of every function that is not exported to one line of at most 80 characters' {
+    It 'keeps the synopsis of every function to one line of at most 80 characters' {
         # DOC-10. Get-Help prints the synopsis as one line under NAME's command, and a longer one
-        # wraps there; a synopsis that needs more room is a description.
+        # wraps there; a synopsis that needs more room is a description. An export's synopsis is
+        # read from its stub here, and the next test holds its Markdown to the same text.
         $script:FunctionHelp.Count | Should-BeGreaterThan $script:Exported.Count
         $offending = @(
             foreach ($entry in $script:FunctionHelp) {
                 $help = $entry.Help
-                if (-not $help -or $help.MamlHelpFile -or -not $help.Synopsis) { continue }
+                if (-not $help -or -not $help.Synopsis) { continue }
                 $lines = @($help.Synopsis.Trim() -split '\r?\n')
                 $length = $lines[0].Trim().Length
                 if ($lines.Count -gt 1) {
                     '{0} has a synopsis on {1} lines' -f $entry.Where, $lines.Count
                 } elseif ($length -gt 80) {
                     '{0} has a synopsis of {1} characters' -f $entry.Where, $length
+                }
+            }
+        )
+        $offending | Should-BeCollection @()
+    }
+
+    It 'gives every export the same synopsis in its stub, its Markdown page and the module page' {
+        # The compiled help is built from the Markdown page, the module page lists the synopsis
+        # again, and the stub's is what a reader of the source sees. Nothing else ties the three
+        # together, so a synopsis shortened in one place would leave the others as they were.
+        $docs = Join-Path (Join-Path $script:ModuleRoot 'docs') 'TestEnvironment'
+        $modulePage = [System.IO.File]::ReadAllText((Join-Path $docs 'TestEnvironment.md'))
+        # Each export's stub help, from the walk every help test shares. Every export has to be
+        # found there, or a missed one would pass without being compared.
+        $stubHelp = @{}
+        foreach ($walked in $script:FunctionHelp) {
+            $function = $walked.Function
+            if ($script:Exported -contains $function.Name -and
+                $script:ExportedFile -contains $function.Extent.File) {
+                $stubHelp[$function.Name] = $walked.Help
+            }
+        }
+        $stubHelp.Count | Should-Be $script:Exported.Count
+        $offending = @(
+            foreach ($name in $script:Exported) {
+                $stub = $stubHelp[$name].Synopsis.Trim()
+                $pageText = [System.IO.File]::ReadAllText((Join-Path $docs "$name.md"))
+                $synopsisPattern = '(?ms)^## SYNOPSIS[ \t]*\r?\n\s*(.*?)\s*\r?\n## '
+                $page = [regex]::Match($pageText, $synopsisPattern).Groups[1].Value
+                $entryPattern = '(?ms)^### \[' + [regex]::Escape($name) +
+                    '\]\([^)]*\)[ \t]*\r?\n\s*(.*?)\s*(?:\r?\n###? |\z)'
+                $entry = [regex]::Match($modulePage, $entryPattern).Groups[1].Value
+                if (-not [string]::Equals($page, $stub, [System.StringComparison]::Ordinal)) {
+                    "$name page says '$page' where the stub says '$stub'"
+                }
+                if (-not [string]::Equals($entry, $stub, [System.StringComparison]::Ordinal)) {
+                    "$name module page says '$entry' where the stub says '$stub'"
                 }
             }
         )

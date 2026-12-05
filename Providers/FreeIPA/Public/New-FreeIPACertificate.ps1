@@ -2,7 +2,7 @@ function New-FreeIPACertificate {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Has the realm's CA issue the seeded certificates from Data\FreeIPACertificates.csv, and revokes the ones the data says are revoked
+        Has the realm's CA issue the seeded certificates and revoke those marked revoked
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

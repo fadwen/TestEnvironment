@@ -13,7 +13,7 @@ title: New-FreeIPAAutomount
 
 ## SYNOPSIS
 
-Creates the seeded automount location, maps and keys from Data\FreeIPAAutomount.csv
+Creates the seeded automount location, maps and keys
 
 ## SYNTAX
 

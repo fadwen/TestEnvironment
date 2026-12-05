@@ -13,7 +13,7 @@ title: New-PingOneApplication
 
 ## SYNOPSIS
 
-Creates the seeded applications across every protocol and grants them their resource scopes
+Creates the seeded applications and grants them their resource scopes
 
 ## SYNTAX
 

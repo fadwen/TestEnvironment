@@ -13,7 +13,7 @@ title: Set-EntraLicense
 
 ## SYNOPSIS
 
-Assigns licences by group and directly, so the assignment path is ambiguous on purpose
+Assigns licences by group and directly, so the assignment path is ambiguous
 
 ## SYNTAX
 

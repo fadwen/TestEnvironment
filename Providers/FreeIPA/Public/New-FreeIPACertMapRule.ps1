@@ -2,7 +2,7 @@ function New-FreeIPACertMapRule {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded certificate identity mapping rules from Data\FreeIPACertMapRules.csv
+        Creates the seeded certificate identity mapping rules
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

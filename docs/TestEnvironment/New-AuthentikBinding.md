@@ -13,7 +13,7 @@ title: New-AuthentikBinding
 
 ## SYNOPSIS
 
-Creates the seeded group, user and policy bindings from Data\AuthentikBindings.csv
+Creates the seeded group, user and policy bindings
 
 ## SYNTAX
 

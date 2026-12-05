@@ -13,7 +13,7 @@ title: New-FreeIPAPasswordPolicy
 
 ## SYNOPSIS
 
-Creates the seeded password policies from Data\FreeIPAPasswordPolicies.csv, one per seeded group
+Creates the seeded password policies, one for each seeded group
 
 ## SYNTAX
 

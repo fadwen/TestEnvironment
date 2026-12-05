@@ -13,7 +13,7 @@ title: New-OneLoginPolicy
 
 ## SYNOPSIS
 
-Creates the seeded user security policies and attaches each to seeded groups only
+Creates the seeded user security policies and attaches them to seeded groups
 
 ## SYNTAX
 

@@ -20,11 +20,11 @@ Seeds and tears down realistic identity test environments across several provide
 
 ### [Compare-TestEnvironment](Compare-TestEnvironment.md)
 
-Compares the people two connected providers hold, the way a hybrid identity match would
+Compares the people two connected providers hold, as a hybrid match would
 
 ### [Connect-TestEnvironment](Connect-TestEnvironment.md)
 
-Connects to an identity provider, and fixes which provider the session works against
+Connects to an identity provider and makes it the one the session works against
 
 ### [Disconnect-TestEnvironment](Disconnect-TestEnvironment.md)
 
@@ -48,7 +48,7 @@ Reports what is currently seeded through the active provider
 
 ### [Get-TestEnvironmentRuntime](Get-TestEnvironmentRuntime.md)
 
-Reports which PowerShell the module is running on and which methods it is using because of it
+Reports the PowerShell the module runs on and the methods it uses because of it
 
 ### [Get-TestServiceApp](Get-TestServiceApp.md)
 
@@ -60,7 +60,7 @@ Creates Active Directory test device objects from CSV data
 
 ### [New-ADTestDnsZone](New-ADTestDnsZone.md)
 
-Creates the seed's own DNS zones and the records in them, so the seeded computers resolve
+Creates the seed's own DNS zones and records, so the seeded computers resolve
 
 ### [New-ADTestEdgeCase](New-ADTestEdgeCase.md)
 
@@ -68,7 +68,7 @@ Creates the awkward directory states that CSV-driven test data cannot express
 
 ### [New-ADTestGroupPolicy](New-ADTestGroupPolicy.md)
 
-Creates the companion Group Policy object that denies logon to the test service accounts.
+Creates the Group Policy object that denies logon to the test service accounts
 
 ### [New-ADTestOUStructure](New-ADTestOUStructure.md)
 
@@ -76,7 +76,7 @@ Creates the standardized organizational unit (OU) structure for AD test data.
 
 ### [New-ADTestPasswordPolicy](New-ADTestPasswordPolicy.md)
 
-Creates the seeded fine-grained password policies from Data\ADPasswordPolicies.csv
+Creates the seeded fine-grained password policies
 
 ### [New-ADTestSecurityGroups](New-ADTestSecurityGroups.md)
 
@@ -92,11 +92,11 @@ Creates Active Directory test user accounts from CSV data
 
 ### [New-AuthentikApplication](New-AuthentikApplication.md)
 
-Creates the seeded Authentik applications and the OAuth2, proxy, SAML, LDAP and RADIUS providers behind them
+Creates the seeded Authentik applications and the providers behind them
 
 ### [New-AuthentikBinding](New-AuthentikBinding.md)
 
-Creates the seeded group, user and policy bindings from Data\AuthentikBindings.csv
+Creates the seeded group, user and policy bindings
 
 ### [New-AuthentikEntitlement](New-AuthentikEntitlement.md)
 
@@ -104,11 +104,11 @@ Creates the seeded application entitlements from Data\AuthentikEntitlements.csv
 
 ### [New-AuthentikFlow](New-AuthentikFlow.md)
 
-Creates the seeded stages and flows from Data\AuthentikStages.csv and Data\AuthentikFlows.csv, and attaches the flows to seeded providers
+Creates the seeded stages and flows and attaches the flows to seeded providers
 
 ### [New-AuthentikGroup](New-AuthentikGroup.md)
 
-Creates the seeded Authentik groups, nested as Data\AuthentikGroups.csv describes
+Creates the seeded Authentik groups, nested as the seed data describes
 
 ### [New-AuthentikInvitation](New-AuthentikInvitation.md)
 
@@ -120,19 +120,19 @@ Creates the seeded notification rules and the webhook transports they deliver to
 
 ### [New-AuthentikOutpost](New-AuthentikOutpost.md)
 
-Creates the seeded outposts from Data\AuthentikOutposts.csv, carrying the seeded providers
+Creates the seeded outposts, carrying the seeded providers
 
 ### [New-AuthentikPolicy](New-AuthentikPolicy.md)
 
-Creates the seeded Authentik policies from Data\AuthentikPolicies.csv and binds them to applications
+Creates the seeded Authentik policies and binds them to applications
 
 ### [New-AuthentikRole](New-AuthentikRole.md)
 
-Creates the seeded Authentik RBAC roles from Data\AuthentikRoles.csv and assigns them to groups
+Creates the seeded Authentik RBAC roles and assigns them to groups
 
 ### [New-AuthentikScopeMapping](New-AuthentikScopeMapping.md)
 
-Creates the seeded OAuth2 scope mappings from Data\AuthentikScopeMappings.csv and attaches them to providers
+Creates the seeded OAuth2 scope mappings and attaches them to providers
 
 ### [New-AuthentikToken](New-AuthentikToken.md)
 
@@ -148,7 +148,7 @@ Creates the administrative units that contain the seeded environment
 
 ### [New-EntraApplication](New-EntraApplication.md)
 
-Creates the seeded app registrations, their service principals and their assignments
+Creates the seeded app registrations, service principals and assignments
 
 ### [New-EntraAuthenticationStrength](New-EntraAuthenticationStrength.md)
 
@@ -184,7 +184,7 @@ Creates the named locations Conditional Access policies condition on
 
 ### [New-EntraRoleEligibility](New-EntraRoleEligibility.md)
 
-Makes seeded principals *eligible* for the seeded custom roles, and never active in them
+Makes seeded principals eligible for the seeded custom roles, never active
 
 ### [New-EntraUser](New-EntraUser.md)
 
@@ -192,27 +192,27 @@ Creates the seeded users defined in Data\EntraUsers.csv
 
 ### [New-FreeIPAAutomemberRule](New-FreeIPAAutomemberRule.md)
 
-Creates the seeded automember rules from Data\FreeIPAAutomemberRules.csv and rebuilds the seeded entries against them
+Creates the seeded automember rules and rebuilds the seeded entries against them
 
 ### [New-FreeIPAAutomount](New-FreeIPAAutomount.md)
 
-Creates the seeded automount location, maps and keys from Data\FreeIPAAutomount.csv
+Creates the seeded automount location, maps and keys
 
 ### [New-FreeIPACaAcl](New-FreeIPACaAcl.md)
 
-Creates the seeded certificate authority access control rules from Data\FreeIPACaAcls.csv
+Creates the seeded certificate authority access control rules
 
 ### [New-FreeIPACertificate](New-FreeIPACertificate.md)
 
-Has the realm's CA issue the seeded certificates from Data\FreeIPACertificates.csv, and revokes the ones the data says are revoked
+Has the realm's CA issue the seeded certificates and revoke those marked revoked
 
 ### [New-FreeIPACertMapRule](New-FreeIPACertMapRule.md)
 
-Creates the seeded certificate identity mapping rules from Data\FreeIPACertMapRules.csv
+Creates the seeded certificate identity mapping rules
 
 ### [New-FreeIPADnsZone](New-FreeIPADnsZone.md)
 
-Creates the seed's own DNS zones and the records in them from Data\FreeIPADnsRecords.csv
+Creates the seed's own DNS zones and the records in them
 
 ### [New-FreeIPAGroup](New-FreeIPAGroup.md)
 
@@ -220,27 +220,27 @@ Creates the seeded FreeIPA groups, nested as Data\FreeIPAGroups.csv describes
 
 ### [New-FreeIPAHbacRule](New-FreeIPAHbacRule.md)
 
-Creates the seeded HBAC services, service groups and rules from Data\FreeIPAHbacServices.csv and Data\FreeIPAHbacRules.csv
+Creates the seeded HBAC services, service groups and rules
 
 ### [New-FreeIPAHost](New-FreeIPAHost.md)
 
-Creates the seeded FreeIPA hosts from Data\FreeIPAHosts.csv, in their host groups
+Creates the seeded FreeIPA hosts, in their host groups
 
 ### [New-FreeIPAHostgroup](New-FreeIPAHostgroup.md)
 
-Creates the seeded FreeIPA host groups, nested as Data\FreeIPAHostgroups.csv describes
+Creates the seeded FreeIPA host groups, nested as the seed data describes
 
 ### [New-FreeIPAIdentityProvider](New-FreeIPAIdentityProvider.md)
 
-Creates the seeded RADIUS proxies and external identity providers from Data\FreeIPAIdentityProviders.csv
+Creates the seeded RADIUS proxies and external identity providers
 
 ### [New-FreeIPAIdView](New-FreeIPAIdView.md)
 
-Creates the seeded ID views and overrides from Data\FreeIPAIdViews.csv and Data\FreeIPAIdOverrides.csv, and applies them to hosts
+Creates the seeded ID views and overrides, and applies them to hosts
 
 ### [New-FreeIPANetgroup](New-FreeIPANetgroup.md)
 
-Creates the seeded FreeIPA netgroups from Data\FreeIPANetgroups.csv, with their members
+Creates the seeded FreeIPA netgroups, with their members
 
 ### [New-FreeIPAOtpToken](New-FreeIPAOtpToken.md)
 
@@ -248,11 +248,11 @@ Creates the seeded OTP tokens from Data\FreeIPAOtpTokens.csv on their users
 
 ### [New-FreeIPAPasswordPolicy](New-FreeIPAPasswordPolicy.md)
 
-Creates the seeded password policies from Data\FreeIPAPasswordPolicies.csv, one per seeded group
+Creates the seeded password policies, one for each seeded group
 
 ### [New-FreeIPARole](New-FreeIPARole.md)
 
-Creates the seeded permissions, privileges and roles from Data\FreeIPAPermissions.csv, Data\FreeIPAPrivileges.csv and Data\FreeIPARoles.csv
+Creates the seeded permissions, privileges and roles
 
 ### [New-FreeIPASelinuxUserMap](New-FreeIPASelinuxUserMap.md)
 
@@ -260,15 +260,15 @@ Creates the seeded SELinux user maps from Data\FreeIPASelinuxUserMaps.csv
 
 ### [New-FreeIPAService](New-FreeIPAService.md)
 
-Creates the seeded Kerberos services and delegation rules from Data\FreeIPAServices.csv and Data\FreeIPAServiceDelegation.csv
+Creates the seeded Kerberos services and delegation rules
 
 ### [New-FreeIPASudoRule](New-FreeIPASudoRule.md)
 
-Creates the seeded sudo commands, command groups and rules from Data\FreeIPASudoCommands.csv and Data\FreeIPASudoRules.csv
+Creates the seeded sudo commands, command groups and rules
 
 ### [New-FreeIPAUser](New-FreeIPAUser.md)
 
-Creates the seeded FreeIPA users from Data\FreeIPAUsers.csv, in their groups and lifecycle states
+Creates the seeded FreeIPA users, in their groups and lifecycle states
 
 ### [New-OktaApp](New-OktaApp.md)
 
@@ -320,7 +320,7 @@ Returns the saved client id and secret of seeded OneLogin apps as credentials
 
 ### [New-OneLoginApiAuthorization](New-OneLoginApiAuthorization.md)
 
-Creates the seeded API authorization servers with their scopes and claims, and lets seeded apps ask for them
+Creates the seeded API authorization servers and lets seeded apps use them
 
 ### [New-OneLoginApp](New-OneLoginApp.md)
 
@@ -328,7 +328,7 @@ Creates the seeded OIDC and SAML apps and grants them to their roles
 
 ### [New-OneLoginAppRule](New-OneLoginAppRule.md)
 
-Creates the seeded app rules, which hand a seeded app's groups claim out by seeded role
+Creates the seeded app rules, which give a seeded app's groups claim by role
 
 ### [New-OneLoginCustomAttribute](New-OneLoginCustomAttribute.md)
 
@@ -340,15 +340,15 @@ Creates the seeded groups that the people being seeded will be placed in
 
 ### [New-OneLoginMapping](New-OneLoginMapping.md)
 
-Creates the seeded user mappings, each gated so it can only ever act on seeded people
+Creates the seeded user mappings, each gated to act on seeded people only
 
 ### [New-OneLoginMfaFactor](New-OneLoginMfaFactor.md)
 
-Pre-enrols the seeded people's MFA factors, where the account already offers the factor
+Enrols the seeded people's MFA factors, where the account offers the factor
 
 ### [New-OneLoginPolicy](New-OneLoginPolicy.md)
 
-Creates the seeded user security policies and attaches each to seeded groups only
+Creates the seeded user security policies and attaches them to seeded groups
 
 ### [New-OneLoginRole](New-OneLoginRole.md)
 
@@ -356,7 +356,7 @@ Creates the seeded roles that the people being seeded will hold
 
 ### [New-OneLoginSelfRegistration](New-OneLoginSelfRegistration.md)
 
-Creates the seeded self-registration profile, always disabled, moderated and open to the lab domain only
+Creates the seeded self-registration profile: disabled, moderated, lab only
 
 ### [New-OneLoginSmartHook](New-OneLoginSmartHook.md)
 
@@ -364,11 +364,11 @@ Creates the seeded Smart Hook, always disabled and gated on a seeded role
 
 ### [New-OneLoginUser](New-OneLoginUser.md)
 
-Creates the seeded people with their lifecycle, group, manager and roles, and puts a reused one back as the data describes
+Creates the seeded people with their lifecycle, groups, manager and roles
 
 ### [New-PingOneApplication](New-PingOneApplication.md)
 
-Creates the seeded applications across every protocol and grants them their resource scopes
+Creates the seeded applications and grants them their resource scopes
 
 ### [New-PingOneGroup](New-PingOneGroup.md)
 
@@ -376,11 +376,11 @@ Creates the seeded groups, nests them, and gives the dynamic ones their filters
 
 ### [New-PingOnePopulation](New-PingOnePopulation.md)
 
-Creates the seeded populations, which are what teardown asks rather than guessing from names
+Creates the seeded populations, which teardown asks for its people
 
 ### [New-PingOneProfileAttribute](New-PingOneProfileAttribute.md)
 
-Creates the custom user schema attributes the seed needs, including its ownership marker
+Creates the custom user attributes the seed needs, its ownership marker included
 
 ### [New-PingOneResource](New-PingOneResource.md)
 
@@ -388,7 +388,7 @@ Creates the seeded custom resources and the scopes on them
 
 ### [New-PingOneUser](New-PingOneUser.md)
 
-Creates the seeded people in their populations, tags them, and applies their group memberships
+Creates the seeded people in their populations, tagged and in their groups
 
 ### [New-TestEnvironment](New-TestEnvironment.md)
 
@@ -404,11 +404,11 @@ Removes everything the active provider created, and nothing else
 
 ### [Repair-TestEnvironment](Repair-TestEnvironment.md)
 
-Puts back what verification found missing, by re-running only the seed steps that own it
+Puts back what verification found missing, re-running only the steps that own it
 
 ### [Set-EntraLicense](Set-EntraLicense.md)
 
-Assigns licences by group and directly, so the assignment path is ambiguous on purpose
+Assigns licences by group and directly, so the assignment path is ambiguous
 
 ### [Test-TestEnvironment](Test-TestEnvironment.md)
 

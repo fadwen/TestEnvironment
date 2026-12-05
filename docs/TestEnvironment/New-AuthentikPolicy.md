@@ -13,7 +13,7 @@ title: New-AuthentikPolicy
 
 ## SYNOPSIS
 
-Creates the seeded Authentik policies from Data\AuthentikPolicies.csv and binds them to applications
+Creates the seeded Authentik policies and binds them to applications
 
 ## SYNTAX
 

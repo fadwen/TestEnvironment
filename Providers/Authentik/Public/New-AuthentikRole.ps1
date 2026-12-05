@@ -2,7 +2,7 @@ function New-AuthentikRole {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded Authentik RBAC roles from Data\AuthentikRoles.csv and assigns them to groups
+        Creates the seeded Authentik RBAC roles and assigns them to groups
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]

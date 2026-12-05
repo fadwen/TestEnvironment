@@ -2,7 +2,7 @@ function New-FreeIPAUser {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded FreeIPA users from Data\FreeIPAUsers.csv, in their groups and lifecycle states
+        Creates the seeded FreeIPA users, in their groups and lifecycle states
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

@@ -13,7 +13,7 @@ title: New-OneLoginUser
 
 ## SYNOPSIS
 
-Creates the seeded people with their lifecycle, group, manager and roles, and puts a reused one back as the data describes
+Creates the seeded people with their lifecycle, groups, manager and roles
 
 ## SYNTAX
 

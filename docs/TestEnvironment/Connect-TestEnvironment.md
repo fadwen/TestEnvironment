@@ -13,7 +13,7 @@ title: Connect-TestEnvironment
 
 ## SYNOPSIS
 
-Connects to an identity provider, and fixes which provider the session works against
+Connects to an identity provider and makes it the one the session works against
 
 ## SYNTAX
 

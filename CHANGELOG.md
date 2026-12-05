@@ -41,6 +41,12 @@ All notable changes to this module are recorded here. Format follows
   makes the suite much slower rather than every slowdown. A run that fails the budget or the
   coverage floor reports every figure it measured before it fails. `-DurationBudget` sets another
   budget, and 0 turns the check off. (#76)
+- **Every command's synopsis fits on one line of `Get-Help`.** Forty-five exported commands had a
+  synopsis longer than 80 characters, which wrapped under the command's name; each is shorter now,
+  and the detail it carried is in the description, where it already was. The module page listed
+  `New-AuthentikApplication` with a synopsis the command no longer had. A contract test holds
+  every function's synopsis to one line of 80 characters, and each export's command page and
+  module page entry to the same text as its source. (#85)
 
 ### Fixed
 

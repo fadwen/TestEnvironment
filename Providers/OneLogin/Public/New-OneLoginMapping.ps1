@@ -2,7 +2,7 @@ function New-OneLoginMapping {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded user mappings, each gated so it can only ever act on seeded people
+        Creates the seeded user mappings, each gated to act on seeded people only
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

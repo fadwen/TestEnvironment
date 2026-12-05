@@ -13,7 +13,7 @@ title: New-EntraApplication
 
 ## SYNOPSIS
 
-Creates the seeded app registrations, their service principals and their assignments
+Creates the seeded app registrations, service principals and assignments
 
 ## SYNTAX
 

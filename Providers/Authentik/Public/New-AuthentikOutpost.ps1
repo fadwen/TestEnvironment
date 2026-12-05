@@ -2,7 +2,7 @@ function New-AuthentikOutpost {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded outposts from Data\AuthentikOutposts.csv, carrying the seeded providers
+        Creates the seeded outposts, carrying the seeded providers
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

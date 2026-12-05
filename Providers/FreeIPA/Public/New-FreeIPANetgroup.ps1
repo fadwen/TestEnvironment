@@ -2,7 +2,7 @@ function New-FreeIPANetgroup {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded FreeIPA netgroups from Data\FreeIPANetgroups.csv, with their members
+        Creates the seeded FreeIPA netgroups, with their members
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

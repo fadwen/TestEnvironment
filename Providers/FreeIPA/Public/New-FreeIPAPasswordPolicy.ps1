@@ -2,7 +2,7 @@ function New-FreeIPAPasswordPolicy {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded password policies from Data\FreeIPAPasswordPolicies.csv, one per seeded group
+        Creates the seeded password policies, one for each seeded group
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

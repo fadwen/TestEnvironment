@@ -13,7 +13,7 @@ title: New-FreeIPAHbacRule
 
 ## SYNOPSIS
 
-Creates the seeded HBAC services, service groups and rules from Data\FreeIPAHbacServices.csv and Data\FreeIPAHbacRules.csv
+Creates the seeded HBAC services, service groups and rules
 
 ## SYNTAX
 

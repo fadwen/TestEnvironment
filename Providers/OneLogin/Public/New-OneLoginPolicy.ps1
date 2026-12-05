@@ -2,7 +2,7 @@ function New-OneLoginPolicy {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded user security policies and attaches each to seeded groups only
+        Creates the seeded user security policies and attaches them to seeded groups
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

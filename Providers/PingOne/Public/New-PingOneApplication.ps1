@@ -2,7 +2,7 @@ function New-PingOneApplication {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seeded applications across every protocol and grants them their resource scopes
+        Creates the seeded applications and grants them their resource scopes
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

@@ -13,7 +13,7 @@ title: New-AuthentikGroup
 
 ## SYNOPSIS
 
-Creates the seeded Authentik groups, nested as Data\AuthentikGroups.csv describes
+Creates the seeded Authentik groups, nested as the seed data describes
 
 ## SYNTAX
 

@@ -2,7 +2,7 @@
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the companion Group Policy object that denies logon to the test service accounts.
+        Creates the Group Policy object that denies logon to the test service accounts
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',

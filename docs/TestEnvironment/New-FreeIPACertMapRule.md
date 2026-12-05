@@ -13,7 +13,7 @@ title: New-FreeIPACertMapRule
 
 ## SYNOPSIS
 
-Creates the seeded certificate identity mapping rules from Data\FreeIPACertMapRules.csv
+Creates the seeded certificate identity mapping rules
 
 ## SYNTAX
 

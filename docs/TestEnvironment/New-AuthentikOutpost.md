@@ -13,7 +13,7 @@ title: New-AuthentikOutpost
 
 ## SYNOPSIS
 
-Creates the seeded outposts from Data\AuthentikOutposts.csv, carrying the seeded providers
+Creates the seeded outposts, carrying the seeded providers
 
 ## SYNTAX
 

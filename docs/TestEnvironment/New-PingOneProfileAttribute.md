@@ -13,7 +13,7 @@ title: New-PingOneProfileAttribute
 
 ## SYNOPSIS
 
-Creates the custom user schema attributes the seed needs, including its ownership marker
+Creates the custom user attributes the seed needs, its ownership marker included
 
 ## SYNTAX
 

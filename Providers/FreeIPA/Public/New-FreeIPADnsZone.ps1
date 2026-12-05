@@ -2,7 +2,7 @@ function New-FreeIPADnsZone {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Creates the seed's own DNS zones and the records in them from Data\FreeIPADnsRecords.csv
+        Creates the seed's own DNS zones and the records in them
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]

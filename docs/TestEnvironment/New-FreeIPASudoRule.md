@@ -13,7 +13,7 @@ title: New-FreeIPASudoRule
 
 ## SYNOPSIS
 
-Creates the seeded sudo commands, command groups and rules from Data\FreeIPASudoCommands.csv and Data\FreeIPASudoRules.csv
+Creates the seeded sudo commands, command groups and rules
 
 ## SYNTAX
 

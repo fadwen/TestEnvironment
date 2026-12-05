@@ -13,7 +13,7 @@ title: New-OneLoginAppRule
 
 ## SYNOPSIS
 
-Creates the seeded app rules, which hand a seeded app's groups claim out by seeded role
+Creates the seeded app rules, which give a seeded app's groups claim by role
 
 ## SYNTAX
 

@@ -2,7 +2,7 @@ function Get-TestEnvironmentRuntime {
     <#
     .EXTERNALHELP TestEnvironment-Help.xml
     .SYNOPSIS
-        Reports which PowerShell the module is running on and which methods it is using because of it
+        Reports the PowerShell the module runs on and the methods it uses because of it
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironmentRuntime')]
