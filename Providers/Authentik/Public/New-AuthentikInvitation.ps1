@@ -19,7 +19,7 @@ function New-AuthentikInvitation {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikInvitations.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($InvitationName) {
         $rows = @($rows | Where-Object { $InvitationName -contains $_.Name })
@@ -44,7 +44,8 @@ function New-AuthentikInvitation {
     # are resolved by the slug the flows file gives them, so the CSV never sees a UUID.
     $flowPkByKey = @{}
     if (@($rows | Where-Object { $_.Flow }).Count -gt 0) {
-        $flowRows = @(Import-Csv -Path (Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikFlows.csv') -Encoding UTF8)
+        $flowFile = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikFlows.csv'
+        $flowRows = @(Import-Csv -LiteralPath $flowFile -Encoding UTF8)
         $seededFlows = @(Get-AuthentikSeededObject -Type Flows -Connection $connection)
         foreach ($flowRow in $flowRows) {
             $slug = '{0}-{1}' -f $marker.SlugPrefix, $flowRow.Slug

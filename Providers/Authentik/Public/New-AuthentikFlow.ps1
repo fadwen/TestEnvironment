@@ -22,8 +22,10 @@ function New-AuthentikFlow {
     $marker = Get-AuthentikSeedMarker -Connection $connection
     $dataPath = Get-AuthentikDataPath
 
-    $flowRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'AuthentikFlows.csv') -Encoding UTF8)
-    $stageRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'AuthentikStages.csv') -Encoding UTF8)
+    $flowFile = Join-Path -Path $dataPath -ChildPath 'AuthentikFlows.csv'
+    $stageFile = Join-Path -Path $dataPath -ChildPath 'AuthentikStages.csv'
+    $flowRows = @(Import-Csv -LiteralPath $flowFile -Encoding UTF8)
+    $stageRows = @(Import-Csv -LiteralPath $stageFile -Encoding UTF8)
 
     if ($FlowName) {
         $flowRows = @($flowRows | Where-Object { $FlowName -contains $_.Name })
