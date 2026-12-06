@@ -19,9 +19,10 @@ function New-FreeIPASudoRule {
     $marker = Get-FreeIPASeedMarker -Connection $connection
     $dataPath = Get-FreeIPADataPath
 
-    $commandRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'FreeIPASudoCommands.csv') -Encoding UTF8)
+    $commandFile = Join-Path -Path $dataPath -ChildPath 'FreeIPASudoCommands.csv'
+    $commandRows = @(Import-Csv -LiteralPath $commandFile -Encoding UTF8)
     $rulePath = Join-Path -Path $dataPath -ChildPath 'FreeIPASudoRules.csv'
-    $ruleRows = @(Import-Csv -Path $rulePath -Encoding UTF8)
+    $ruleRows = @(Import-Csv -LiteralPath $rulePath -Encoding UTF8)
     if ($RuleName) {
         $ruleRows = @($ruleRows | Where-Object { $RuleName -contains $_.Name })
         $unknown = @($RuleName | Where-Object { $ruleRows.Name -notcontains $_ })

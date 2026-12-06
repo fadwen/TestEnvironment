@@ -20,8 +20,9 @@ function New-FreeIPAIdView {
     $dataPath = Get-FreeIPADataPath
 
     $viewPath = Join-Path -Path $dataPath -ChildPath 'FreeIPAIdViews.csv'
-    $viewRows = @(Import-Csv -Path $viewPath -Encoding UTF8)
-    $overrideRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'FreeIPAIdOverrides.csv') -Encoding UTF8)
+    $viewRows = @(Import-Csv -LiteralPath $viewPath -Encoding UTF8)
+    $overrideFile = Join-Path -Path $dataPath -ChildPath 'FreeIPAIdOverrides.csv'
+    $overrideRows = @(Import-Csv -LiteralPath $overrideFile -Encoding UTF8)
     if ($ViewName) {
         $viewRows = @($viewRows | Where-Object { $ViewName -contains $_.Name })
         $unknown = @($ViewName | Where-Object { $viewRows.Name -notcontains $_ })

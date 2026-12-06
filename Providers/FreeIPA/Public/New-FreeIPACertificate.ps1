@@ -19,7 +19,7 @@ function New-FreeIPACertificate {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPACertificates.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($CertificateKey) {
         $rows = @($rows | Where-Object { $CertificateKey -contains $_.Key })
         $unknown = @($CertificateKey | Where-Object { $rows.Key -notcontains $_ })
