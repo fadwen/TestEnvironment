@@ -102,7 +102,7 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
             $signingInput = [System.Text.Encoding]::ASCII.GetBytes("$($segments[0]).$($segments[1])")
             $signature = ConvertFrom-TestBase64Url -Text $segments[2]
 
-            $parameters = New-Object System.Security.Cryptography.RSAParameters
+            $parameters = [System.Security.Cryptography.RSAParameters]::new()
             $parameters.Modulus = ConvertFrom-TestBase64Url -Text $script:KeyPair.PublicJwk.n
             $parameters.Exponent = ConvertFrom-TestBase64Url -Text $script:KeyPair.PublicJwk.e
 

@@ -101,7 +101,7 @@ Describe 'New-TestEnvironmentVerification' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Lines = New-Object System.Collections.Generic.List[object]
+            $script:Lines = [System.Collections.Generic.List[object]]::new()
             Mock Write-TestMessage { $script:Lines.Add([PSCustomObject]@{ Message = $Message; Type = $Type }) }
             $script:Checks = @(
                 New-TestEnvironmentCheck -Name 'Users' -Expected 'a', 'b' -Found 'a', 'b'

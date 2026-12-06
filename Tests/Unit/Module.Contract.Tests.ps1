@@ -636,18 +636,19 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # another constructor than the one written, and it is the slower of the two on every
         # edition. Exceptions, error records and error details are still built with New-Object
         # at the throw sites that the error-handling work replaces, so those three are allowed
-        # until it does; #80 removes $allowed when it converts them. The scope is everything
-        # outside Tests that runs: the module source, the root module, and the Build and Verify
-        # scripts.
+        # until it does; #80 removes $allowed when it converts them, and the fakes of them in
+        # the test files with it. The scope is every script in the repository: the module
+        # source, the root module, the Build and Verify scripts, and the tests and their helpers.
         $allowed = '^(System\.)?(Exception|Management\.Automation\.(ErrorRecord|ErrorDetails))$'
         $scripts = @(
             Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
-            foreach ($folder in 'Build', 'Verify') {
+            foreach ($folder in 'Build', 'Verify', 'Tests') {
                 $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
                 Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
             }
         )
         $scripts.Count | Should-BeGreaterThan 2
+        @($scripts | Where-Object { $_.Name -like '*.Tests.ps1' }).Count | Should-BeGreaterThan 100
         $sources = @(
             $script:ModuleSource
             foreach ($file in $scripts) {
@@ -758,13 +759,17 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # (between [CmdletBinding()] and param(), say) is no help at all. Walked once, here, for
         # every test below that judges help. A file with a param() block of its own is a script,
         # and its own help is recorded too; a file the module dot-sources, such as a provider's
-        # Initialize.ps1, has none and is no script.
-        $helpFolder = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
+        # Initialize.ps1, has none and is no script. Tests is walked for its runner, its helpers
+        # and the stub scripts, which a maintainer runs or reads too; the test files themselves
+        # are Pester containers, not commands, and the generated stubs are .psm1 files.
+        $helpFolder = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify', 'Tests') {
             Join-Path $script:ModuleRoot $name
         }
+        $helpFiles = Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File |
+            Where-Object { $_.Name -notlike '*.Tests.ps1' }
         $functionHelp = [System.Collections.Generic.List[hashtable]]::new()
         $scriptHelp = [System.Collections.Generic.List[hashtable]]::new()
-        foreach ($file in (Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File)) {
+        foreach ($file in $helpFiles) {
             $ast = [System.Management.Automation.Language.Parser]::ParseFile(
                 $file.FullName, [ref]$null, [ref]$null)
             if ($ast.ParamBlock) {
@@ -876,6 +881,8 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
             'the script Publish-Module.ps1'
             'the script Invoke-LiveCycle.ps1'
             'the script New-EntraTestSeedData.ps1'
+            'the script Update-ADTestStub.ps1'
+            'the script Invoke-UnitTest.ps1'
         )
         @($expected | Where-Object { $scripts -notcontains $_ }) | Should-BeCollection @()
         $scripts -contains 'the script Initialize.ps1' | Should-BeFalse

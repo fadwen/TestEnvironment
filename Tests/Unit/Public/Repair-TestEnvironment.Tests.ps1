@@ -30,7 +30,7 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $script:ActiveProvider = 'PingOne'
             Mock Write-TestMessage { }
-            $script:Verdicts = New-Object System.Collections.Generic.List[object]
+            $script:Verdicts = [System.Collections.Generic.List[object]]::new()
             Mock Test-PingOneEnvironment { $script:Verdicts[0]; if ($script:Verdicts.Count -gt 1) { $script:Verdicts.RemoveAt(0) } }
             Mock New-PingOneEnvironment { [PSCustomObject]@{ PSTypeName = 'PingOneEnvironmentResult'; Skipped = @($Skip) } }
             $script:Failing = [PSCustomObject]@{ Passed = $false; Checks = @(
