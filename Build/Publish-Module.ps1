@@ -259,7 +259,7 @@ if (-not $WhatIfPreference) {
 # nothing and then fail on the empty folder - turning the rehearsal into a check of
 # nothing. Staging is not the destructive step and always runs for real; only the publish
 # at the end is gated by ShouldProcess.
-if (Test-Path $StagingPath) {
+if (Test-Path -LiteralPath $StagingPath) {
     Remove-Item -LiteralPath $StagingPath -Recurse -Force -WhatIf:$false
 }
 $stageModule = Join-Path $StagingPath $moduleName

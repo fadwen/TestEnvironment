@@ -39,7 +39,9 @@ $script:TestEnvironmentDefaultPrefix = 'ZZ-TEST-'
 # Initialize.ps1, then the shared dispatchers in Public, not Classes, Private, Public, because
 # providers call into Core and the dispatchers into the providers. Only the order is excused;
 # strict mode and failing the import when a file fails to load are not.
-foreach ($function in (Get-ChildItem -Path "$ModuleRoot\Core\*.ps1" -ErrorAction SilentlyContinue)) {
+$loadFolder = Join-Path $ModuleRoot 'Core'
+$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue
+foreach ($function in $loadFiles) {
     Write-Verbose "Loading core function: $($function.Name)"
     . $function.FullName
 }
@@ -55,12 +57,16 @@ $null = Get-TestRuntime
 # host with no RSAT is harmless right up until somebody connects to a domain.
 $script:TestEnvironmentProvider = @{}
 
-foreach ($providerFolder in (Get-ChildItem -Path "$ModuleRoot\Providers" -Directory -ErrorAction SilentlyContinue)) {
+$loadFolder = Join-Path $ModuleRoot 'Providers'
+$providerFolders = Get-ChildItem -LiteralPath $loadFolder -Directory -ErrorAction SilentlyContinue
+foreach ($providerFolder in $providerFolders) {
     $providerName = $providerFolder.Name
     Write-Verbose "Loading provider: $providerName"
 
     foreach ($subFolder in 'Private', 'Public') {
-        foreach ($function in (Get-ChildItem -Path "$($providerFolder.FullName)\$subFolder\*.ps1" -ErrorAction SilentlyContinue)) {
+        $loadFolder = Join-Path $providerFolder.FullName $subFolder
+        $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue
+        foreach ($function in $loadFiles) {
             . $function.FullName
         }
     }
@@ -84,7 +90,9 @@ foreach ($providerFolder in (Get-ChildItem -Path "$ModuleRoot\Providers" -Direct
 }
 
 # --- Shared dispatch --------------------------------------------------------------------
-foreach ($function in (Get-ChildItem -Path "$ModuleRoot\Public\*.ps1" -ErrorAction SilentlyContinue)) {
+$loadFolder = Join-Path $ModuleRoot 'Public'
+$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue
+foreach ($function in $loadFiles) {
     Write-Verbose "Loading public function: $($function.Name)"
     . $function.FullName
 }

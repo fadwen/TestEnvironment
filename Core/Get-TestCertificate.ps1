@@ -107,7 +107,7 @@
             }
 
             foreach ($storePath in 'Cert:\CurrentUser\My', 'Cert:\LocalMachine\My') {
-                $found = Get-ChildItem -Path $storePath -ErrorAction SilentlyContinue |
+                $found = Get-ChildItem -LiteralPath $storePath -ErrorAction SilentlyContinue |
                     Where-Object { $_.Thumbprint -eq $wanted } |
                     Select-Object -First 1
                 if ($found) {

@@ -211,3 +211,120 @@ function Get-TestCommandScriptBlock {
         Unread = $unread.ToArray()
     }
 }
+
+
+function Get-TestPathArgument {
+    <#
+    .SYNOPSIS
+    Finds paths given to -Path, which reads wildcards, where -LiteralPath fits.
+
+    .DESCRIPTION
+    STY-32 asks for -LiteralPath whenever a path names one item, because -Path reads [, ], * and
+    ? as wildcard characters, so a file named report[1].txt is not found and a folder name with
+    brackets matches the wrong item, with no error either way.
+
+    This reads every call in the source of an in-box cmdlet that has both parameters, from the
+    Management, Utility and Security modules, and emits each value it is given for -Path: written
+    with the parameter name, bound by position, or as a Path key of a table splatted into the call,
+    as Get-TestSplatTable resolves it. A splat whose table cannot be found is emitted too, because
+    the path it may carry has not been read. Split-Path is left out: without -Resolve it works on
+    the string alone, and its -LiteralPath cannot be combined with -Parent or -Leaf.
+
+    A value is not emitted when it is a wildcard pattern written out whole: a string in it holds
+    * or ? and no variable is read in it. A pattern built on a variable folder, such as
+    "$root\*.ps1", is emitted, because the folder's own [ or ] are read as wildcards too; list
+    the folder with -LiteralPath and match the names with -Filter instead.
+
+    .PARAMETER Ast
+    The parsed source to read, usually a whole file.
+
+    .EXAMPLE
+    Get-TestPathArgument -Ast $fileAst
+
+    Lists the -Path values in the file that name one item or build a pattern on a variable path.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.PathArgument. Line is the line of the call, Command the cmdlet, and
+    Argument the text of the value, or of the splat that could not be read.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.PathArgument')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $language = 'System.Management.Automation.Language'
+    $inBox = 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security'
+    $judged = @{}
+    $calls = $Ast.FindAll({
+            param($node) $node -is [System.Management.Automation.Language.CommandAst]
+        }, $true)
+    foreach ($call in $calls) {
+        $name = $call.GetCommandName()
+        if (-not $name) {
+            continue
+        }
+        if (-not $judged.ContainsKey($name)) {
+            $command = Get-Command -Name $name -CommandType Cmdlet -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+            $judged[$name] = $null -ne $command -and $name -ne 'Split-Path' -and
+                $inBox -contains $command.ModuleName -and $command.Parameters.ContainsKey('LiteralPath')
+        }
+        if (-not $judged[$name]) {
+            continue
+        }
+
+        $values = [System.Collections.Generic.List[object]]::new()
+        $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($call, $true)
+        if ($binding.BoundParameters.ContainsKey('Path')) {
+            # Windows PowerShell binds a splatted variable to the first positional parameter;
+            # PowerShell 7 binds it to nothing. Its table is read below on both.
+            $bound = $binding.BoundParameters['Path'].Value
+            $isSplat = $bound -is [System.Management.Automation.Language.VariableExpressionAst] -and $bound.Splatted
+            if (-not $isSplat) {
+                $values.Add($bound)
+            }
+        }
+        foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $Ast)) {
+            if ($null -eq $splat.Table) {
+                $values.Add('@{0} (table not found)' -f $splat.Name)
+                continue
+            }
+            foreach ($pair in $splat.Table.KeyValuePairs) {
+                if ($pair.Item1.Extent.Text.Trim("'", '"') -eq 'Path') {
+                    $values.Add($pair.Item2)
+                }
+            }
+        }
+
+        foreach ($value in $values) {
+            if ($value -is [System.Management.Automation.Language.Ast]) {
+                $pattern = $value.Find({
+                        param($node)
+                        ($node -is "$language.StringConstantExpressionAst" -or
+                            $node -is "$language.ExpandableStringExpressionAst") -and $node.Value -match '[*?]'
+                    }, $true)
+                $variable = $value.Find({
+                        param($node) $node -is [System.Management.Automation.Language.VariableExpressionAst]
+                    }, $true)
+                if ($null -ne $pattern -and $null -eq $variable) {
+                    continue
+                }
+                $text = $value.Extent.Text
+            } else {
+                $text = $value
+            }
+
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.PathArgument'
+                Line = $call.Extent.StartLineNumber
+                Command = $name
+                Argument = $text
+            }
+        }
+    }
+}

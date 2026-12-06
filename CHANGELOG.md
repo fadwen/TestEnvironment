@@ -50,6 +50,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The module loads from a folder whose path holds `[` or `]`.** The root module found its
+  function files with a wildcard pattern built on its own path, and `-Path` reads brackets as
+  wildcard characters, so such a copy loaded none of them and the import failed with "The term
+  'Get-TestRuntime' is not recognized", on Windows PowerShell 5.1 and PowerShell 7. The root
+  module, the shared Core and Public functions and the build scripts now pass a path that names
+  one item to `-LiteralPath`, and list a folder with `-LiteralPath` and `-Filter`. The providers
+  follow. (#84)
 - **The Entra report says the standing role assignment count is unknown when it could not read
   it, rather than printing a smaller number.** A seeded role whose assignments Graph refused to
   list was noted only under `-Verbose` and counted as none, so `RoleAssignments` could read 0, the

@@ -627,6 +627,74 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'passes a path that names one item to -LiteralPath, outside the providers still to be converted' {
+        # STY-32. -Path reads [, ], * and ? as wildcard characters, so a path holding brackets
+        # finds nothing or the wrong item, with no error. The scope is the module source, the root
+        # module and the Build and Verify scripts. The providers named here have not been
+        # converted yet, and each conversion removes its name, so the list only shrinks. A pattern
+        # built on a variable folder counts, since that folder's brackets are wildcards as well.
+        $notYet = @('AD', 'Authentik', 'FreeIPA', 'Okta')
+        $scripts = @(
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
+            foreach ($folder in 'Build', 'Verify') {
+                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
+            }
+        )
+        $scripts.Count | Should-BeGreaterThan 2
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $sources = @(
+            $script:ModuleSource
+            foreach ($file in $scripts) {
+                [PSCustomObject]@{
+                    File = $file.Name
+                    FullName = $file.FullName
+                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                        $file.FullName, [ref]$null, [ref]$null)
+                }
+            }
+        )
+
+        $offending = @(
+            foreach ($source in $sources) {
+                $inProvider = [regex]::Match($source.FullName, '[\\/]Providers[\\/]([^\\/]+)[\\/]')
+                if ($inProvider.Success -and $notYet -contains $inProvider.Groups[1].Value) { continue }
+                foreach ($found in @(Get-TestPathArgument -Ast $source.Ast)) {
+                    '{0}:{1} {2} -Path {3}' -f $source.File, $found.Line, $found.Command, $found.Argument
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'finds a path given to -Path by name, by position, through a splat and inside a pattern' {
+        $source = @'
+Get-Item -Path $one
+Test-Path $two
+$table = @{ Path = $three; ErrorAction = 'Stop' }
+Get-Content @table
+Remove-Item @unknown
+Get-ChildItem -Path "$root\*.ps1"
+Get-ChildItem -Path '*.md'
+Get-Item -LiteralPath $four
+Split-Path -Path $five -Parent
+Join-Path -Path $six -ChildPath 'x'
+'@
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestPathArgument -Ast $ast)
+
+        $found | Should-BeCollection -Count 5
+        $found[0].Argument | Should-Be '$one'
+        $found[0].Command | Should-Be 'Get-Item'
+        $found[1].Argument | Should-Be '$two'
+        $found[2].Argument | Should-Be '$three'
+        $found[2].Line | Should-Be 4
+        $found[3].Argument | Should-Be '@unknown (table not found)'
+        $found[4].Argument | Should-Be '"$root\*.ps1"'
+    }
+
     It 'constructs .NET objects with ::new(), not New-Object, outside the exception sites' {
         # STY-50. New-Object binds a parenthesised argument list as one array and can call
         # another constructor than the one written, and it is the slower of the two on every

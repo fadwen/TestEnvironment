@@ -86,17 +86,22 @@ $manifest = Join-Path $ModuleRoot "$moduleName.psd1"
 $mamlRoot = Join-Path $ModuleRoot 'maml'
 $cultureDir = Join-Path $ModuleRoot 'en-US'
 
-if (-not (Test-Path $docsPath)) {
+if (-not (Test-Path -LiteralPath $docsPath)) {
     throw "Help Markdown not found at '$docsPath'. Generate it with New-MarkdownCommandHelp -ModuleInfo (Get-Module $moduleName) -OutputFolder (Split-Path -Parent '$docsPath')."
 }
 
 Import-Module $manifest -Force
 Import-Module Microsoft.PowerShell.PlatyPS -MinimumVersion 1.0.3
 
-$markdown = Join-Path $docsPath '*.md'
+# The files are listed from the folder rather than matched by a pattern built on its path, so a
+# checkout under a folder whose name holds [ or ] still finds them (STY-32). They are sorted
+# because the order of the commands in the compiled help follows the order they are read in,
+# and the help job compares that file byte for byte on Linux with the one built on Windows.
+$markdownFiles = [string[]]@(Get-ChildItem -LiteralPath $docsPath -Filter '*.md' -File).FullName
+[System.Array]::Sort($markdownFiles, [System.StringComparer]::OrdinalIgnoreCase)
 
 # --- 1. Structure -----------------------------------------------------------------
-$structure = Measure-PlatyPSMarkdown -Path $markdown |
+$structure = Measure-PlatyPSMarkdown -LiteralPath $markdownFiles |
     Where-Object Filetype -match 'CommandHelp' |
     Test-MarkdownCommandHelp -Path { $_.FilePath } -DetailView
 
@@ -109,7 +114,7 @@ Write-Verbose "Structure: $(@($structure).Count) file(s) valid."
 
 # --- 2. Unfilled templates --------------------------------------------------------
 # PlatyPS writes templates, not content. A file still carrying a placeholder is not done.
-$unfilled = Select-String -Path $markdown -Pattern '\{\{\s*Fill in|\{\{Insert' -List
+$unfilled = Select-String -LiteralPath $markdownFiles -Pattern '\{\{\s*Fill in|\{\{Insert' -List
 if ($unfilled) {
     $names = ($unfilled.Path | Split-Path -Leaf) -join ', '
     throw "Help Markdown still contains placeholders: $names"
@@ -121,14 +126,14 @@ if ($unfilled) {
 #
 # The |\) in the lookahead permits a bare topic name, which PlatyPS writes as [Get-Thing]().
 # Without it the check rejects every cross-reference between this module's own commands.
-$relative = Select-String -Path $markdown -Pattern '^\s*-?\s*\[.+\]\((?!https?://|\))'
+$relative = Select-String -LiteralPath $markdownFiles -Pattern '^\s*-?\s*\[.+\]\((?!https?://|\))'
 if ($relative) {
     $first = $relative | Select-Object -First 1
     throw "Relative link in RELATED LINKS at $($first.Filename):$($first.LineNumber) - use an absolute URL or a bare topic name."
 }
 
 # --- 4. Drift against the exported command list -----------------------------------
-$documented = (Get-ChildItem (Join-Path $docsPath '*.md')).BaseName |
+$documented = $markdownFiles | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) } |
     Where-Object { $_ -ne $moduleName }
 $exported = @((Get-Module $moduleName).ExportedFunctions.Keys)
 
@@ -168,20 +173,20 @@ if ($ValidateOnly) {
 }
 
 # --- Compile ----------------------------------------------------------------------
-Measure-PlatyPSMarkdown -Path $markdown |
+Measure-PlatyPSMarkdown -LiteralPath $markdownFiles |
     Where-Object Filetype -match 'CommandHelp' |
     Import-MarkdownCommandHelp -Path { $_.FilePath } |
     Export-MamlCommandHelp -OutputFolder $mamlRoot -Force | Out-Null
 
 $built = Join-Path $mamlRoot $moduleName $helpFileName
-if (-not (Test-Path $built)) {
+if (-not (Test-Path -LiteralPath $built)) {
     # The output folder may not exist at all - on a fresh checkout maml/ is git-ignored and
     # absent, and it also stays absent if Export-MamlCommandHelp was suppressed. Listing it
     # unguarded throws 'Cannot find path' and buries the actual failure under a message
     # about the diagnostic.
     $outputDir = Join-Path $mamlRoot $moduleName
-    $produced = if (Test-Path $outputDir) {
-        (Get-ChildItem $outputDir -File).Name -join ', '
+    $produced = if (Test-Path -LiteralPath $outputDir) {
+        (Get-ChildItem -LiteralPath $outputDir -File).Name -join ', '
     } else {
         '(nothing - the output folder was never created)'
     }

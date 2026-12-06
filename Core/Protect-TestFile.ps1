@@ -40,7 +40,7 @@ function Protect-TestFile {
         [string]$Path
     )
 
-    if (-not (Test-Path -Path $Path)) {
+    if (-not (Test-Path -LiteralPath $Path)) {
         Write-Warning "Cannot restrict permissions on '$Path' because it does not exist."
         return $false
     }
@@ -84,7 +84,7 @@ function Protect-TestFile {
                 Write-Warning "chmod was not found, so '$Path' keeps its inherited permissions."
                 return $false
             }
-            $mode = if (Test-Path -Path $Path -PathType Container) { '700' } else { '600' }
+            $mode = if (Test-Path -LiteralPath $Path -PathType Container) { '700' } else { '600' }
             & $chmod[0].Source $mode $Path
             if ($LASTEXITCODE -ne 0) { throw "chmod $mode exited with $LASTEXITCODE" }
         }
