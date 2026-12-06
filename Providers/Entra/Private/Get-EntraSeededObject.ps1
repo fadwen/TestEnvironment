@@ -180,18 +180,19 @@
         'Users' {
             # Two queries unioned: the UPN one is the reliable marker, the displayName one
             # catches a user whose UPN was changed but whose name still carries the prefix.
-            $candidates = @()
-            foreach ($property in 'userPrincipalName', 'displayName') {
-                $requestArgs = @{
-                    Method = 'GET'
-                    Path = '/users'
-                    Connection = $Connection
-                    Paginate = $true
-                    ConsistencyLevel = $true
-                    Query = @{ '$filter' = "startswith($property,'$prefix')"; '$select' = $shape.Users.Select }
+            $candidates = @(
+                foreach ($property in 'userPrincipalName', 'displayName') {
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = '/users'
+                        Connection = $Connection
+                        Paginate = $true
+                        ConsistencyLevel = $true
+                        Query = @{ '$filter' = "startswith($property,'$prefix')"; '$select' = $shape.Users.Select }
+                    }
+                    Invoke-EntraRequest @requestArgs
                 }
-                $candidates += @(Invoke-EntraRequest @requestArgs)
-            }
+            )
 
             foreach ($candidate in $candidates) {
                 $prefixed = $candidate.userPrincipalName -and
