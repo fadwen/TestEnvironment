@@ -8,7 +8,9 @@
 #>
 
 BeforeAll {
-    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    # Tests\Unit\Providers\AD is four levels below the module root.
+    $moduleRoot = $PSScriptRoot
+    foreach ($level in 1..4) { $moduleRoot = Split-Path -Path $moduleRoot -Parent }
     . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
     if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
     $script:ModuleRoot = $moduleRoot

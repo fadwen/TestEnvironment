@@ -101,8 +101,6 @@
                             $null = $script:ProcessingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
-                            # Every finished job is read through one function, so a failed state, a job that returned
-                            # nothing and the errors a batch reported are counted alike.
                             $batchErrorArgs = @{
                                 Kind = 'Device'
                                 JobName = $job.Name
@@ -315,8 +313,6 @@
                         $null = $script:ProcessingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
-                        # Every finished job is read through one function, so a failed state, a job that returned
-                        # nothing and the errors a batch reported are counted alike.
                         $batchErrorArgs = @{
                             Kind = 'Device'
                             JobName = $job.Name

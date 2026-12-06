@@ -130,8 +130,6 @@
                             $null = $script:ProcessingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
-                            # Every finished job is read through one function, so a failed state, a job that returned
-                            # nothing and the errors a batch reported are counted alike.
                             $batchErrorArgs = @{
                                 Kind = 'User'
                                 JobName = $job.Name
@@ -320,8 +318,6 @@
                         $null = $script:ProcessingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
-                        # Every finished job is read through one function, so a failed state, a job that returned
-                        # nothing and the errors a batch reported are counted alike.
                         $batchErrorArgs = @{
                             Kind = 'User'
                             JobName = $job.Name
@@ -392,8 +388,6 @@
                                     $null = $script:ManagerJobs.Remove($job)
                                     Remove-Job -Job $job -Force
 
-                                    # Every finished job is read through one function, so a failed state, a job that returned
-                                    # nothing and the errors a batch reported are counted alike.
                                     $batchErrorArgs = @{
                                         Kind = 'Manager'
                                         JobName = $job.Name
@@ -485,8 +479,6 @@
                                 $null = $script:ManagerJobs.Remove($job)
                                 Remove-Job -Job $job -Force
 
-                                # Every finished job is read through one function, so a failed state, a job that returned
-                                # nothing and the errors a batch reported are counted alike.
                                 $batchErrorArgs = @{
                                     Kind = 'Manager'
                                     JobName = $job.Name

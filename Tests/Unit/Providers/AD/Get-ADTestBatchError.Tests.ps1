@@ -9,7 +9,9 @@
 #>
 
 BeforeAll {
-    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    # Tests\Unit\Providers\AD is four levels below the module root.
+    $moduleRoot = $PSScriptRoot
+    foreach ($level in 1..4) { $moduleRoot = Split-Path -Path $moduleRoot -Parent }
     . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
     if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
     $script:ModuleRoot = $moduleRoot
@@ -35,7 +37,8 @@ Describe 'Get-ADTestBatchError' -Tag 'Unit', 'Private' {
 
         It 'reports a job that completed and returned nothing, rather than counting it clean' {
             InModuleScope TestEnvironment {
-                $messages = @(Get-ADTestBatchError -Kind Device -JobName 'DeviceBatch_1' -State Completed -Result $null)
+                $call = @{ Kind = 'Device'; JobName = 'DeviceBatch_1'; State = 'Completed'; Result = $null }
+                $messages = @(Get-ADTestBatchError @call)
 
                 $messages | Should-BeCollection -Count 1
                 $messages[0] | Should-Be 'Device batch DeviceBatch_1 completed but returned no result'
@@ -46,7 +49,11 @@ Describe 'Get-ADTestBatchError' -Tag 'Unit', 'Private' {
             @{ Description = 'nothing'; Errors = @(); Expected = 0 }
             @{ Description = 'one error'; Errors = @('Failed to create ZZ-TEST-jdoe: denied'); Expected = 1 }
             @{ Description = 'two errors'; Errors = @('first', 'second'); Expected = 2 }
-            @{ Description = 'a null and an empty entry beside one error'; Errors = @($null, '', 'real'); Expected = 1 }
+            @{
+                Description = 'a null and an empty entry beside one error'
+                Errors = @($null, '', 'real')
+                Expected = 1
+            }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Errors = $Errors; Expected = $Expected } {
                 param($Errors, $Expected)
@@ -56,7 +63,10 @@ Describe 'Get-ADTestBatchError' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Created = 1; Skipped = 0; Errors = $Errors }
                 )
                 foreach ($result in $shapes) {
-                    $messages = @(Get-ADTestBatchError -Kind Manager -JobName 'ManagerBatch_1' -State Completed -Result $result)
+                    $call = @{
+                        Kind = 'Manager'; JobName = 'ManagerBatch_1'; State = 'Completed'; Result = $result
+                    }
+                    $messages = @(Get-ADTestBatchError @call)
 
                     $messages | Should-BeCollection -Count $Expected
                     $expectedText = @($Errors | Where-Object { -not [string]::IsNullOrEmpty($_) }) -join '|'
@@ -67,7 +77,8 @@ Describe 'Get-ADTestBatchError' -Tag 'Unit', 'Private' {
 
         It 'emits nothing for a completed result that carries no Errors at all' {
             InModuleScope TestEnvironment {
-                @(Get-ADTestBatchError -Kind User -JobName 'UserBatch_1' -State Completed -Result @{ Created = 1 }) |
+                $call = @{ Kind = 'User'; JobName = 'UserBatch_1'; State = 'Completed'; Result = @{ Created = 1 } }
+                @(Get-ADTestBatchError @call) |
                     Should-BeCollection -Count 0
             }
         }
