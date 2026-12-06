@@ -758,13 +758,17 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # (between [CmdletBinding()] and param(), say) is no help at all. Walked once, here, for
         # every test below that judges help. A file with a param() block of its own is a script,
         # and its own help is recorded too; a file the module dot-sources, such as a provider's
-        # Initialize.ps1, has none and is no script.
-        $helpFolder = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify') {
+        # Initialize.ps1, has none and is no script. Tests is walked for its runner, its helpers
+        # and the stub scripts, which a maintainer runs or reads too; the test files themselves
+        # are Pester containers, not commands, and the generated stubs are .psm1 files.
+        $helpFolder = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify', 'Tests') {
             Join-Path $script:ModuleRoot $name
         }
+        $helpFiles = Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File |
+            Where-Object { $_.Name -notlike '*.Tests.ps1' }
         $functionHelp = [System.Collections.Generic.List[hashtable]]::new()
         $scriptHelp = [System.Collections.Generic.List[hashtable]]::new()
-        foreach ($file in (Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File)) {
+        foreach ($file in $helpFiles) {
             $ast = [System.Management.Automation.Language.Parser]::ParseFile(
                 $file.FullName, [ref]$null, [ref]$null)
             if ($ast.ParamBlock) {
@@ -876,6 +880,8 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
             'the script Publish-Module.ps1'
             'the script Invoke-LiveCycle.ps1'
             'the script New-EntraTestSeedData.ps1'
+            'the script Update-ADTestStub.ps1'
+            'the script Invoke-UnitTest.ps1'
         )
         @($expected | Where-Object { $scripts -notcontains $_ }) | Should-BeCollection @()
         $scripts -contains 'the script Initialize.ps1' | Should-BeFalse

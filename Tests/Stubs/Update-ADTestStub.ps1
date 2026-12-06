@@ -20,6 +20,13 @@
 
     Regenerates the stubs in place.
 
+.INPUTS
+    None.
+
+.OUTPUTS
+    None. The script writes one <ModuleName>\<ModuleName>.psm1 file under OutputPath for each
+    stubbed module, and nothing to the pipeline. -WhatIf names each folder it would write.
+
 .NOTES
     Author: Jeffrey Stuhr
     Blog: https://www.techbyjeff.net
