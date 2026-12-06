@@ -12,8 +12,8 @@ AD provider imports RSAT only when it connects.
 `Add-ADTestStubPath.ps1` **appends** this directory to `PSModulePath`. Appending rather than
 prepending is deliberate: a host that has the real module keeps using it and the suite
 exercises the true binding surface, while a host without it falls back to the stub. The
-GitHub `windows-latest` runner has neither module, so it takes the stub path; a domain
-controller with RSAT does not.
+GitHub runners have none of these modules, so they take the stub path; a domain controller
+with RSAT does not.
 
 The stubs do not weaken the suites. Every command a test relies on is still mocked; the
 stub only makes the command exist so the mock can be attached.

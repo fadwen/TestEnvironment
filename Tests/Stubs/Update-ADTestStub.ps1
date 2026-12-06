@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Regenerates the ADTestEnvironment test stub modules from the real cmdlets.
+    Regenerates the test stub modules from the real cmdlets they stand in for.
 
 .DESCRIPTION
-    Reads the parameter surface of the real ActiveDirectory, DnsServer, SecretManagement and
-    SecretStore cmdlets and writes an empty-bodied stub function for each. Run this on a
-    host that actually has those modules - a domain controller with RSAT - then commit the
-    result. See README.md beside this script for why the stubs exist.
+    Reads the parameter surface of the real ActiveDirectory, GroupPolicy, DnsServer,
+    SecretManagement and SecretStore cmdlets and writes an empty-bodied stub function for
+    each. Run this on a host that actually has those modules - a domain controller with
+    RSAT - then commit the result. See README.md beside this script for why the stubs exist.
 
     Parameter types are carried over only where the type ships with PowerShell itself. The
     AD types live in assemblies a CI runner has no way to load, so those parameters are
@@ -105,8 +105,8 @@ $safeType = @(
 $header = @(
     '# GENERATED FILE - do not edit by hand. See Tests/Stubs/README.md.'
     '#'
-    '# A stand-in for a module the CI runner does not have, so the suite can import'
-    '# ADTestEnvironment and Pester can mock commands that would otherwise not exist.'
+    '# A stand-in for a module the CI runner does not have, so the suites can run and'
+    '# Pester can mock commands that would otherwise not exist.'
     '# Every function is empty: it exists only to reproduce the real binding surface,'
     '# so a call the real cmdlet would reject fails here too. Parameter types are'
     '# carried over wherever the type ships with PowerShell itself.'
