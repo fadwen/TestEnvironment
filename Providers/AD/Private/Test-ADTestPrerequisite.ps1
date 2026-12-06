@@ -35,14 +35,14 @@
         [switch]$CheckDataFiles
     )
 
-    $issues = @()
+    $issues = [System.Collections.Generic.List[string]]::new()
 
     # Check AD module
     try {
         Import-Module ActiveDirectory -ErrorAction Stop -Verbose:$false
         Write-Verbose "Active Directory module loaded successfully"
     } catch {
-        $issues += "Active Directory PowerShell module not available: $($_.Exception.Message)"
+        $issues.Add("Active Directory PowerShell module not available: $($_.Exception.Message)")
     }
 
     # Check domain connectivity
@@ -50,7 +50,7 @@
         $domain = Get-ADTestDomain
         Write-Verbose "Domain connectivity verified: $($domain.DNSName)"
     } catch {
-        $issues += "Domain connectivity failed: $($_.Exception.Message)"
+        $issues.Add("Domain connectivity failed: $($_.Exception.Message)")
     }
 
     # Check data files if requested
@@ -62,11 +62,11 @@
             foreach ($file in $requiredFiles) {
                 $filePath = Join-Path $dataPath $file
                 if (-not (Test-Path $filePath)) {
-                    $issues += "Required data file missing: $filePath"
+                    $issues.Add("Required data file missing: $filePath")
                 }
             }
         } catch {
-            $issues += "Data path validation failed: $($_.Exception.Message)"
+            $issues.Add("Data path validation failed: $($_.Exception.Message)")
         }
     }
 

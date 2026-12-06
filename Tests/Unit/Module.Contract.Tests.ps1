@@ -569,15 +569,13 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($offending -join '; ') | Should-Be ''
     }
 
-    It 'grows no array with += inside a loop, outside the providers still to be converted' {
+    It 'grows no array with += inside a loop' {
         # STY-40. Each += copies the whole array, which Windows PowerShell 5.1 does on every
-        # pass. A collection is the output of the loop, or a List that is added to. The
-        # providers named here have not been converted yet, and each conversion removes its
-        # name, so the list only shrinks. A variable counts as an array when any assignment gives
-        # it an array expression or an array literal, and an entry of a hashtable counts when
-        # one is given that, so $index[$key] = @() and then $index[$key] += $value is found too.
+        # pass. A collection is the output of the loop, or a List that is added to. A variable
+        # counts as an array when any assignment gives it an array expression or an array literal,
+        # and an entry of a hashtable counts when one is given that, so $index[$key] = @() and
+        # then $index[$key] += $value is found too.
         # += on a property, such as $result.Errors, is #147's.
-        $notYet = @('AD')
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $language = 'System.Management.Automation.Language'
         $nameOf = {
@@ -592,8 +590,6 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
-                $inProvider = [regex]::Match($source.FullName, '[\\/]Providers[\\/]([^\\/]+)[\\/]')
-                if ($inProvider.Success -and $notYet -contains $inProvider.Groups[1].Value) { continue }
                 $assignments = $source.Ast.FindAll({
                         param($node)
                         $node -is [System.Management.Automation.Language.AssignmentStatementAst]

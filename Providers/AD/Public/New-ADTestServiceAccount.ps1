@@ -46,8 +46,8 @@
         # Counters
         $script:ServiceAccountsCreated = 0
         $script:ServiceAccountsSkipped = 0
-        $script:Errors = @()
-        $script:PasswordExports = @()
+        $script:Errors = [System.Collections.Generic.List[string]]::new()
+        $script:PasswordExports = [System.Collections.Generic.List[object]]::new()
     }
 
     process {
@@ -134,7 +134,7 @@
                     # the output stream instead, so -PassThru returned twenty-five of them
                     # followed by the results object. The caller then read .PasswordData off
                     # an array, got a null per entry, and the export refused the collection.
-                    $script:PasswordExports += New-ADTestPasswordExportEntry @newPasswordExportEntryArgs1
+                    $script:PasswordExports.Add((New-ADTestPasswordExportEntry @newPasswordExportEntryArgs1))
 
                     # Get manager if specified
                     $manager = $null
@@ -277,8 +277,8 @@
                 } catch {
                     Write-Error ("Failed to create service account $($serviceAccount.SamAccountName): " +
                         "$($_.Exception.Message)")
-                    $script:Errors += ("Service account creation error for $($serviceAccount.SamAccountName): " +
-                        "$($_.Exception.Message)")
+                    $script:Errors.Add(("Service account creation error for $($serviceAccount.SamAccountName): " +
+                        "$($_.Exception.Message)"))
 
                     # A New-ADUser that is refused on the password still creates the object.
                     # Verified against a live domain: the account exists afterwards with no
@@ -305,8 +305,8 @@
                                 Write-Verbose ("Removed the half-created account " +
                                     "$($serviceAccount.SamAccountName) so the next run can retry it")
                             } catch {
-                                $script:Errors += ("Could not remove the half-created account " +
-                                    "$($serviceAccount.SamAccountName): $($_.Exception.Message)")
+                                $script:Errors.Add(("Could not remove the half-created account " +
+                                    "$($serviceAccount.SamAccountName): $($_.Exception.Message)"))
                             }
                         }
                     }
@@ -325,7 +325,7 @@
                 if ($UseSecretStore) {
                     try {
                         $orchestrationParams = @{
-                            PasswordData = $script:PasswordExports
+                            PasswordData = $script:PasswordExports.ToArray()
                             VaultName = $VaultName
                             GlobalVault = $GlobalVault
                             CorrelationId = $correlationId
@@ -342,7 +342,7 @@
                                 "$($secretStoreResult.Errors -join '; ')")
                             # Fall back to file export
                             $exportPasswordDocumentationArgs2 = @{
-                                PasswordData = $script:PasswordExports
+                                PasswordData = $script:PasswordExports.ToArray()
                                 FilePrefix = "ServiceAccountPW"
                             }
                             $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs2
@@ -355,7 +355,7 @@
                         Write-Warning "SecretStore orchestration failed: $($_.Exception.Message)"
                         # Fall back to file export
                         $exportPasswordDocumentationArgs3 = @{
-                            PasswordData = $script:PasswordExports
+                            PasswordData = $script:PasswordExports.ToArray()
                             FilePrefix = "ServiceAccountPW"
                         }
                         $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs3
@@ -364,7 +364,7 @@
                 } else {
                     # Export to file when not using SecretStore
                     $exportPasswordDocumentationArgs4 = @{
-                        PasswordData = $script:PasswordExports
+                        PasswordData = $script:PasswordExports.ToArray()
                         FilePrefix = "ServiceAccountPW"
                     }
                     $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs4
@@ -378,12 +378,12 @@
                 TotalAccounts = $totalAccounts
                 CreatedAccounts = $script:ServiceAccountsCreated
                 SkippedAccounts = $script:ServiceAccountsSkipped
-                PasswordData = $script:PasswordExports
+                PasswordData = $script:PasswordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
                 UseSecretStore = $UseSecretStore
                 VaultName = if ($UseSecretStore) { $VaultName } else { $null }
-                Errors = $script:Errors
+                Errors = $script:Errors.ToArray()
             }
 
             # Display summary or return results

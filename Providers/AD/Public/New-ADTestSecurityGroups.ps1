@@ -44,7 +44,7 @@
         $script:GroupsSkipped = 0
         $script:MembersAdded = 0
         $script:GroupsNested = 0
-        $script:Errors = @()
+        $script:Errors = [System.Collections.Generic.List[string]]::new()
 
         # Job tracking for batch processing
     }
@@ -186,7 +186,7 @@
                     }
                 } catch {
                     Write-Error "Failed to create group $($group.GroupName): $($_.Exception.Message)"
-                    $script:Errors += "Group creation error for $($group.GroupName): $($_.Exception.Message)"
+                    $script:Errors.Add("Group creation error for $($group.GroupName): $($_.Exception.Message)")
                 }
             }
 
@@ -218,7 +218,7 @@
                         $child = Get-ADGroup -Filter $childFilter -SearchBase $seedRoot -ErrorAction SilentlyContinue
 
                         if (-not $child) {
-                            $script:Errors += "Nesting skipped: child '$($row.GroupName)' not found"
+                            $script:Errors.Add("Nesting skipped: child '$($row.GroupName)' not found")
                             continue
                         }
 
@@ -233,8 +233,8 @@
                             $parent = Get-ADGroup -Filter $parentFilter -SearchBase $seedRoot -ErrorAction SilentlyContinue
 
                             if (-not $parent) {
-                                $script:Errors += "Nesting skipped: parent '$parentName' " +
-                                "not found for '$($row.GroupName)'"
+                                $script:Errors.Add("Nesting skipped: parent '$parentName' " +
+                                "not found for '$($row.GroupName)'")
                                 continue
                             }
 
@@ -248,8 +248,8 @@
                                 $script:GroupsNested++
                             } catch {
                                 if ($_.Exception.Message -notlike '*already a member*') {
-                                    $script:Errors += "Nesting error: '$($row.GroupName)' " +
-                                    "into '$parentName': $($_.Exception.Message)"
+                                    $script:Errors.Add("Nesting error: '$($row.GroupName)' " +
+                                    "into '$parentName': $($_.Exception.Message)")
                                 }
                             }
                         }
@@ -290,7 +290,7 @@
                             }
                             $adGroup = Get-ADGroup @groupArgs
                             if (-not $adGroup) {
-                                $script:Errors += "Group not found: $($group.GroupName)"
+                                $script:Errors.Add("Group not found: $($group.GroupName)")
                                 continue
                             }
 
@@ -311,13 +311,13 @@
                                         $script:MembersAdded++
                                     } catch {
                                         if ($_.Exception.Message -notlike '*already a member*') {
-                                            $script:Errors += "Failed to add $($member.SamAccountName) to $($group.GroupName): $($_.Exception.Message)"
+                                            $script:Errors.Add("Failed to add $($member.SamAccountName) to $($group.GroupName): $($_.Exception.Message)")
                                         }
                                     }
                                 }
                             }
                         } catch {
-                            $script:Errors += "Membership error for $($group.GroupName): $($_.Exception.Message)"
+                            $script:Errors.Add("Membership error for $($group.GroupName): $($_.Exception.Message)")
                         }
                     }
 
@@ -335,7 +335,7 @@
                 SkippedGroups = $script:GroupsSkipped
                 MembersAdded = if ($SkipMemberAssignment) { 0 } else { $script:MembersAdded }
                 GroupsNested = if ($SkipMemberAssignment) { 0 } else { $script:GroupsNested }
-                Errors = $script:Errors
+                Errors = $script:Errors.ToArray()
             }
 
             # Display summary

@@ -48,7 +48,7 @@
         # Counters
         $script:DevicesCreated = 0
         $script:DevicesSkipped = 0
-        $script:Errors = @()
+        $script:Errors = [System.Collections.Generic.List[string]]::new()
         $script:ProcessingJobs = [System.Collections.Generic.List[System.Management.Automation.Job]]::new()
 
         Write-Verbose "Batch processing configuration: BatchSize=$BatchSize, ThrottleLimit=$ThrottleLimit"
@@ -60,18 +60,14 @@
             Write-TestMessage -Message "Loading device data from CSV..." -Type Info
 
             # Import device data
-            $devices = Import-Csv $devicesCSV
+            $devices = @(Import-Csv -LiteralPath $devicesCSV)
             Write-Verbose "Loaded $($devices.Count) devices from CSV"
 
             $totalDevices = $devices.Count
             Write-TestMessage -Message "Processing $totalDevices devices in batches of $BatchSize..." -Type Info
 
             # Group devices into batches
-            $deviceBatches = @()
-            for ($i = 0; $i -lt $totalDevices; $i += $BatchSize) {
-                $batchEnd = [Math]::Min($i + $BatchSize - 1, $totalDevices - 1)
-                $deviceBatches += , @($devices[$i..$batchEnd])
-            }
+            $deviceBatches = @(Split-ADTestBatch -InputObject $devices -Size $BatchSize)
 
             Write-Verbose "Created $($deviceBatches.Count) batches for processing"
 
@@ -105,15 +101,20 @@
                             $null = $script:ProcessingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
+                            $batchErrorArgs = @{
+                                Kind = 'Device'
+                                JobName = $job.Name
+                                State = $job.State
+                                Result = $result
+                            }
+                            $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                             if ($job.State -ne 'Completed') {
-                                $script:Errors += "Device batch $($job.Name) ended in state $($job.State)"
                                 continue
                             }
 
                             # Aggregate results
                             $script:DevicesCreated += $result.Created
                             $script:DevicesSkipped += $result.Skipped
-                            $script:Errors += $result.Errors
 
                             $completedBatches++
                         }
@@ -223,19 +224,20 @@
                                     -not [string]::IsNullOrWhiteSpace($device.Manufacturer) -or
                                     -not [string]::IsNullOrWhiteSpace($device.Model)) {
 
-                                    $additionalInfo = @()
-                                    if (-not [string]::IsNullOrWhiteSpace($device.SerialNumber)) {
-                                        $additionalInfo += "SN:$($device.SerialNumber)"
-                                    }
-                                    if (-not [string]::IsNullOrWhiteSpace($device.AssetTag)) {
-                                        $additionalInfo += "Asset:$($device.AssetTag)"
-                                    }
-                                    if (-not [string]::IsNullOrWhiteSpace($device.Manufacturer)) {
-                                        $additionalInfo += "Make:$($device.Manufacturer)"
-                                    }
-                                    if (-not [string]::IsNullOrWhiteSpace($device.Model)) {
-                                        $additionalInfo += "Model:$($device.Model)"
-                                    }
+                                    $additionalInfo = @(
+                                        if (-not [string]::IsNullOrWhiteSpace($device.SerialNumber)) {
+                                            "SN:$($device.SerialNumber)"
+                                        }
+                                        if (-not [string]::IsNullOrWhiteSpace($device.AssetTag)) {
+                                            "Asset:$($device.AssetTag)"
+                                        }
+                                        if (-not [string]::IsNullOrWhiteSpace($device.Manufacturer)) {
+                                            "Make:$($device.Manufacturer)"
+                                        }
+                                        if (-not [string]::IsNullOrWhiteSpace($device.Model)) {
+                                            "Model:$($device.Model)"
+                                        }
+                                    )
 
                                     # Append to existing description
                                     $enhancedDescription = ("$($device.Description) | " +
@@ -311,15 +313,20 @@
                         $null = $script:ProcessingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
+                        $batchErrorArgs = @{
+                            Kind = 'Device'
+                            JobName = $job.Name
+                            State = $job.State
+                            Result = $result
+                        }
+                        $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                         if ($job.State -ne 'Completed') {
-                            $script:Errors += "Device batch $($job.Name) ended in state $($job.State)"
                             continue
                         }
 
                         # Aggregate results
                         $script:DevicesCreated += $result.Created
                         $script:DevicesSkipped += $result.Skipped
-                        $script:Errors += $result.Errors
 
                         $completedBatches++
                     }
@@ -334,9 +341,9 @@
             Write-Progress -Activity "Creating Device Batches" -Status "Complete" -PercentComplete 100 -Completed
 
             # Retry transient errors
-            $transientErrors = @()
-            $permanentErrors = @()
-            $retriedDevices = @()
+            $transientErrors = [System.Collections.Generic.List[hashtable]]::new()
+            $permanentErrors = [System.Collections.Generic.List[string]]::new()
+            $retriedDevices = [System.Collections.Generic.List[string]]::new()
 
             # Identify transient connection errors.
             #
@@ -352,13 +359,13 @@
                     # Extract device name from error message
                     if ($deviceError -match "Device creation error for ([^:]+):") {
                         $deviceName = $matches[1]
-                        $transientErrors += @{
-                            DeviceName = $deviceName
-                            OriginalError = $deviceError
-                        }
+                        $transientErrors.Add(@{
+                                DeviceName = $deviceName
+                                OriginalError = $deviceError
+                            })
                     }
                 } else {
-                    $permanentErrors += $deviceError
+                    $permanentErrors.Add($deviceError)
                 }
             }
 
@@ -384,7 +391,7 @@
                                 "'$($seedMarker.Prefix)$deviceName'") -ErrorAction SilentlyContinue
                             if ($existingDevice) {
                                 Write-Verbose "Device $deviceName now exists, removing from error list"
-                                $retriedDevices += $deviceName
+                                $retriedDevices.Add($deviceName)
                                 $script:DevicesCreated++
                                 continue
                             }
@@ -476,19 +483,19 @@
                                     }
                                 }
 
-                                $retriedDevices += $deviceName
+                                $retriedDevices.Add($deviceName)
                                 $script:DevicesCreated++
                                 Write-Verbose "Successfully retried device creation for: $deviceName"
                             } else {
                                 Write-Verbose "Would retry creating device: $deviceName in $ouPath"
-                                $retriedDevices += $deviceName
+                                $retriedDevices.Add($deviceName)
                                 $script:DevicesCreated++
                             }
                         } catch {
                             Write-Verbose "Retry failed for device $deviceName : $($_.Exception.Message)"
                             # Keep original error but mark as retry failed
-                            $permanentErrors += ("Retry failed for $deviceName : $($_.Exception.Message) " +
-                                "(Original: $($transientError.OriginalError))")
+                            $permanentErrors.Add(("Retry failed for $deviceName : $($_.Exception.Message) " +
+                                    "(Original: $($transientError.OriginalError))"))
                         }
                     }
                 }
@@ -511,7 +518,7 @@
                 BatchesProcessed = $deviceBatches.Count
                 BatchSize = $BatchSize
                 ThrottleLimit = $ThrottleLimit
-                Errors = $script:Errors
+                Errors = $script:Errors.ToArray()
             }
 
             # Display summary

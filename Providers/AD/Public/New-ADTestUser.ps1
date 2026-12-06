@@ -74,7 +74,7 @@
         $script:UsersSkipped = 0
         $script:PhotosAdded = 0
         $script:ManagersSet = 0
-        $script:Errors = @()
+        $script:Errors = [System.Collections.Generic.List[string]]::new()
         # Untyped, so a suite can stand a recorded object in for a job.
         $script:ProcessingJobs = [System.Collections.Generic.List[object]]::new()
 
@@ -96,11 +96,7 @@
             Write-TestMessage -Message "Processing $totalUsers users in batches of $BatchSize..." -Type Info
 
             # Group users into batches
-            $userBatches = @()
-            for ($i = 0; $i -lt $totalUsers; $i += $BatchSize) {
-                $batchEnd = [Math]::Min($i + $BatchSize - 1, $totalUsers - 1)
-                $userBatches += , @($sortedUsers[$i..$batchEnd])
-            }
+            $userBatches = @(Split-ADTestBatch -InputObject $sortedUsers -Size $BatchSize)
 
             Write-Verbose "Created $($userBatches.Count) batches for processing"
 
@@ -134,8 +130,14 @@
                             $null = $script:ProcessingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
+                            $batchErrorArgs = @{
+                                Kind = 'User'
+                                JobName = $job.Name
+                                State = $job.State
+                                Result = $result
+                            }
+                            $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                             if ($job.State -ne 'Completed') {
-                                $script:Errors += "User batch $($job.Name) ended in state $($job.State)"
                                 continue
                             }
 
@@ -143,7 +145,6 @@
                             $script:UsersCreated += $result.Created
                             $script:UsersSkipped += $result.Skipped
                             $script:PhotosAdded += $result.PhotosAdded
-                            $script:Errors += $result.Errors
 
                             $completedBatches++
                         }
@@ -317,8 +318,14 @@
                         $null = $script:ProcessingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
+                        $batchErrorArgs = @{
+                            Kind = 'User'
+                            JobName = $job.Name
+                            State = $job.State
+                            Result = $result
+                        }
+                        $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                         if ($job.State -ne 'Completed') {
-                            $script:Errors += "User batch $($job.Name) ended in state $($job.State)"
                             continue
                         }
 
@@ -326,7 +333,6 @@
                         $script:UsersCreated += $result.Created
                         $script:UsersSkipped += $result.Skipped
                         $script:PhotosAdded += $result.PhotosAdded
-                        $script:Errors += $result.Errors
 
                         $completedBatches++
                     }
@@ -351,13 +357,9 @@
                     Write-Verbose "Processing manager assignments for $($usersWithManagers.Count) users"
 
                     # Group manager assignments into batches
-                    $managerBatches = @()
                     $managerBatchSize = [Math]::Min($BatchSize, 20)  # Smaller batches for manager operations
 
-                    for ($i = 0; $i -lt $usersWithManagers.Count; $i += $managerBatchSize) {
-                        $batchEnd = [Math]::Min($i + $managerBatchSize - 1, $usersWithManagers.Count - 1)
-                        $managerBatches += , @($usersWithManagers[$i..$batchEnd])
-                    }
+                    $managerBatches = @(Split-ADTestBatch -InputObject $usersWithManagers -Size $managerBatchSize)
 
                     Write-Verbose ("Created $($managerBatches.Count) manager assignment batches of size " +
                         "$managerBatchSize")
@@ -386,14 +388,19 @@
                                     $null = $script:ManagerJobs.Remove($job)
                                     Remove-Job -Job $job -Force
 
+                                    $batchErrorArgs = @{
+                                        Kind = 'Manager'
+                                        JobName = $job.Name
+                                        State = $job.State
+                                        Result = $result
+                                    }
+                                    $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                                     if ($job.State -ne 'Completed') {
-                                        $script:Errors += "Manager batch $($job.Name) ended in state $($job.State)"
                                         continue
                                     }
 
                                     # Aggregate results
                                     $script:ManagersSet += $result.ManagersSet
-                                    $script:Errors += $result.Errors
 
                                     $completedManagerBatches++
                                 }
@@ -472,14 +479,19 @@
                                 $null = $script:ManagerJobs.Remove($job)
                                 Remove-Job -Job $job -Force
 
+                                $batchErrorArgs = @{
+                                    Kind = 'Manager'
+                                    JobName = $job.Name
+                                    State = $job.State
+                                    Result = $result
+                                }
+                                $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                                 if ($job.State -ne 'Completed') {
-                                    $script:Errors += "Manager batch $($job.Name) ended in state $($job.State)"
                                     continue
                                 }
 
                                 # Aggregate results
                                 $script:ManagersSet += $result.ManagersSet
-                                $script:Errors += $result.Errors
 
                                 $completedManagerBatches++
                             }
@@ -511,7 +523,7 @@
                 ThrottleLimit = $ThrottleLimit
                 PhotosAdded = if ($IncludePhotos) { $script:PhotosAdded } else { 0 }
                 ManagersSet = $script:ManagersSet
-                Errors = $script:Errors
+                Errors = $script:Errors.ToArray()
             }
 
             # Display summary

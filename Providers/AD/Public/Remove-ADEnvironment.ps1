@@ -172,7 +172,7 @@
         $script:DnsZonesRemoved = 0
         $script:VaultsRemoved = 0
         $script:SecretsRemoved = 0
-        $script:Errors = @()
+        $script:Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     process {
@@ -248,7 +248,7 @@
                                 $script:UsersRemoved++
                             } catch {
                                 Write-Warning "Failed to remove user $($user.Name): $($_.Exception.Message)"
-                                $script:Errors += "User removal error: $($user.Name)"
+                                $script:Errors.Add("User removal error: $($user.Name)")
                             }
                         }
                     }
@@ -258,7 +258,7 @@
                     } else {
                         Write-Warning "Error searching for test users: $($_.Exception.Message)"
                     }
-                    $script:Errors += "User search error: $($_.Exception.Message)"
+                    $script:Errors.Add("User search error: $($_.Exception.Message)")
                 }
             }
 
@@ -279,7 +279,7 @@
                                 $script:DevicesRemoved++
                             } catch {
                                 Write-Warning "Failed to remove device $($device.Name): $($_.Exception.Message)"
-                                $script:Errors += "Device removal error: $($device.Name)"
+                                $script:Errors.Add("Device removal error: $($device.Name)")
                             }
                         }
                     }
@@ -289,7 +289,7 @@
                     } else {
                         Write-Warning "Error searching for test devices: $($_.Exception.Message)"
                     }
-                    $script:Errors += "Device search error: $($_.Exception.Message)"
+                    $script:Errors.Add("Device search error: $($_.Exception.Message)")
                 }
             }
 
@@ -315,7 +315,7 @@
                             } catch {
                                 Write-Warning ("Failed to remove service account $($serviceAccount.Name): " +
                                     "$($_.Exception.Message)")
-                                $script:Errors += "Service account removal error: $($serviceAccount.Name)"
+                                $script:Errors.Add("Service account removal error: $($serviceAccount.Name)")
                             }
                         }
                     }
@@ -325,7 +325,7 @@
                     } else {
                         Write-Warning "Error searching for test service accounts: $($_.Exception.Message)"
                     }
-                    $script:Errors += "Service account search error: $($_.Exception.Message)"
+                    $script:Errors.Add("Service account search error: $($_.Exception.Message)")
                 }
             }
 
@@ -351,7 +351,7 @@
                                 $script:GroupsRemoved++
                             } catch {
                                 Write-Warning "Failed to remove group $($group.Name): $($_.Exception.Message)"
-                                $script:Errors += "Group removal error: $($group.Name)"
+                                $script:Errors.Add("Group removal error: $($group.Name)")
                             }
                         }
                     }
@@ -361,7 +361,7 @@
                     } else {
                         Write-Warning "Error searching for test groups: $($_.Exception.Message)"
                     }
-                    $script:Errors += "Group search error: $($_.Exception.Message)"
+                    $script:Errors.Add("Group search error: $($_.Exception.Message)")
                 }
             }
 
@@ -406,7 +406,7 @@
                             } catch {
                                 Write-Warning ("Failed to remove password policy $($policy.Name): " +
                                     "$($_.Exception.Message)")
-                                $script:Errors += "Password policy removal error: $($policy.Name)"
+                                $script:Errors.Add("Password policy removal error: $($policy.Name)")
                             }
                         }
                     }
@@ -437,7 +437,7 @@
                         $skipMsg = "A GPO named '$($policy.Name)' exists but does not carry " +
                         'this module marker, so it was left alone'
                         Write-Warning $skipMsg
-                        $script:Errors += $skipMsg
+                        $script:Errors.Add($skipMsg)
                     } elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Remove Group Policy object')) {
                         # Unlink first where the target still exists. Remove-GPO drops the links
                         # too, but doing it explicitly keeps the intent readable and survives a
@@ -458,7 +458,7 @@
                     Write-Verbose "GroupPolicy module not available - skipping policy removal"
                 } catch {
                     Write-Warning "Failed to remove test Group Policy: $($_.Exception.Message)"
-                    $script:Errors += "Group Policy removal error: $($_.Exception.Message)"
+                    $script:Errors.Add("Group Policy removal error: $($_.Exception.Message)")
                 }
 
             }
@@ -527,7 +527,7 @@
                                 }
                             } catch {
                                 Write-Warning "Failed to remove DNS zone ${zoneName}: $($_.Exception.Message)"
-                                $script:Errors += "DNS zone removal error: $zoneName"
+                                $script:Errors.Add("DNS zone removal error: $zoneName")
                             }
                         }
                     }
@@ -672,7 +672,7 @@
                                     # Only warn for actual failures, not missing OUs
                                     if ($_.Exception.Message -notmatch "Directory object not found") {
                                         Write-Warning "Failed to remove OU $ouPath : $($_.Exception.Message)"
-                                        $script:Errors += "OU removal error: $ouPath"
+                                        $script:Errors.Add("OU removal error: $ouPath")
                                     } else {
                                         Write-Verbose "OU not found (already removed): $ouPath"
                                     }
@@ -683,7 +683,7 @@
                         # Only warn for actual failures, not missing search bases
                         if ($_.Exception.Message -notmatch "Directory object not found") {
                             Write-Warning "Error during OU removal: $($_.Exception.Message)"
-                            $script:Errors += "OU removal process error: $($_.Exception.Message)"
+                            $script:Errors.Add("OU removal process error: $($_.Exception.Message)")
                         } else {
                             Write-Verbose "OU structure not found (already clean): $($_.Exception.Message)"
                         }
@@ -723,13 +723,13 @@
                     if ($vaultResult.Errors.Count -gt 0) {
                         $vaultResult.Errors | ForEach-Object {
                             Write-Warning "Vault removal error: $_"
-                            $script:Errors += "Vault removal: $_"
+                            $script:Errors.Add("Vault removal: $_")
                         }
                     }
                 }
             } catch {
                 Write-Warning "Error during vault removal: $($_.Exception.Message)"
-                $script:Errors += "Vault removal process error: $($_.Exception.Message)"
+                $script:Errors.Add("Vault removal process error: $($_.Exception.Message)")
             }
 
             # Create summary
@@ -748,7 +748,7 @@
                 VaultsRemoved = $script:VaultsRemoved
                 SecretsRemoved = $script:SecretsRemoved
                 OUsRequested = $RemoveOUs
-                Errors = $script:Errors
+                Errors = $script:Errors.ToArray()
                 # Every removed object that the summary lists above it. The password settings
                 # objects, DNS zones and Group Policy object were once left out, so a full
                 # teardown printed a total six lower than its own lines added up to.
