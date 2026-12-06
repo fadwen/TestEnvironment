@@ -50,6 +50,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta console report counts a section that holds one item.** On Windows PowerShell 5.1
+  `Get-TestEnvironmentReport` connected to Okta printed `Groups ():` when the org held one seeded
+  group, and the same for seeded users and group rules, because a section built from a single
+  object had no count. Every section is now held as an array, so the heading reads `Groups (1):`
+  on both editions. PowerShell 7 was not affected. (#145)
 - **A CSV report is the same file on Windows PowerShell 5.1 and PowerShell 7, and opens in Excel
   with its names intact.** Each section was written with `Export-Csv -Encoding UTF8`, which adds a
   byte order mark on 5.1 only, so a report from PowerShell 7 showed every accented and non-Latin
