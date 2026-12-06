@@ -40,7 +40,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                     StatusCode = 200
                     Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
                     Headers = $all
-                    RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
+                    RawContentStream = [System.IO.MemoryStream]::new($bytes)
                 }
             }
             # A failed response, the way PowerShell 7 hands one over under -SkipHttpErrorCheck.
@@ -51,7 +51,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                     StatusCode = $Status
                     Content = $Json
                     Headers = $Headers
-                    RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
+                    RawContentStream = [System.IO.MemoryStream]::new($bytes)
                 }
             }
         }

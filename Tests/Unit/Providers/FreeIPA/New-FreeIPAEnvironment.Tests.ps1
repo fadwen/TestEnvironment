@@ -76,7 +76,7 @@ Describe 'New-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
 
     It 'forwards the account password and progress switch to the users step only' {
         InModuleScope TestEnvironment {
-            $password = New-Object System.Security.SecureString
+            $password = [System.Security.SecureString]::new()
             $null = New-FreeIPAEnvironment -AccountPassword $password -ShowProgress -Confirm:$false
             Should-Invoke New-FreeIPAUser -Times 1 -Exactly -ParameterFilter { $null -ne $AccountPassword -and $ShowProgress }
             Should-Invoke New-FreeIPAGroup -Times 1 -Exactly -ParameterFilter { $ShowProgress }

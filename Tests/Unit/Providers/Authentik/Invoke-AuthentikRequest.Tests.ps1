@@ -81,7 +81,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                 $accented = 'Jos' + [string][char]0xE9
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes('{"name":"' + $accented + '"}')
                 Mock Invoke-WebRequest {
-                    $stream = New-Object System.IO.MemoryStream(, $bytes)
+                    $stream = [System.IO.MemoryStream]::new($bytes)
                     # 28591 is ISO-8859-1, spelled by number because .NET Framework has no Latin1 property.
                     [PSCustomObject]@{ Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes); Headers = @{}; RawContentStream = $stream }
                 }
@@ -228,7 +228,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                 $script:Attempts = 0
                 Mock Invoke-WebRequest {
                     $script:Attempts++
-                    if ($script:Attempts -eq 1) { throw (New-Object System.IO.IOException('Unable to read data from the transport connection.')) }
+                    if ($script:Attempts -eq 1) { throw ([System.IO.IOException]::new('Unable to read data from the transport connection.')) }
                     [PSCustomObject]@{ Content = '{"ok":true}'; Headers = @{}; RawContentStream = $null }
                 }
 
@@ -259,7 +259,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
 
         It 'never retries a POST that failed without a status, because the object may exist' {
             InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { throw (New-Object System.IO.IOException('Unable to read data from the transport connection.')) }
+                Mock Invoke-WebRequest { throw ([System.IO.IOException]::new('Unable to read data from the transport connection.')) }
 
                 try { $null = Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body @{ username = 'x' } -Connection $script:Connection } catch { $null = $_ }
 

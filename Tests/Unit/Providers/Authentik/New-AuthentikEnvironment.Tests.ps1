@@ -93,7 +93,7 @@ Describe 'New-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
     It 'passes the account password through to the users step only' {
         InModuleScope TestEnvironment {
-            $password = New-Object System.Security.SecureString
+            $password = [System.Security.SecureString]::new()
             foreach ($c in 'Lab-Pass-1'.ToCharArray()) { $password.AppendChar($c) }
 
             $null = New-AuthentikEnvironment -AccountPassword $password -Confirm:$false
