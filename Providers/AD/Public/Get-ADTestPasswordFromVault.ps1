@@ -58,7 +58,7 @@
                 # List all secrets in the vault
                 Write-Verbose "Listing all secrets in vault: $VaultName"
                 $secrets = Get-SecretInfo -Vault $VaultName
-                $secretList = @()
+                $secretList = [System.Collections.Generic.List[object]]::new()
 
                 foreach ($secret in $secrets) {
                     $secretInfo = [PSCustomObject]@{
@@ -90,11 +90,11 @@
                         continue
                     }
 
-                    $secretList += $secretInfo
+                    $secretList.Add($secretInfo)
                 }
 
                 Write-Verbose "Found $($secretList.Count) secrets in vault"
-                return $secretList
+                return $secretList.ToArray()
             } elseif ($PSCmdlet.ParameterSetName -eq 'ByServiceAccount') {
                 # Find secrets for the specified service account
                 Write-Verbose "Searching for secrets for service account: $ServiceAccountName"

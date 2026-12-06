@@ -95,31 +95,31 @@
             Write-Verbose "Creating password documentation file: $filePath"
 
             # Build export content
-            $exportContent = @()
+            $exportContent = [System.Collections.Generic.List[string]]::new()
 
             # Add header with metadata
-            $exportContent += "# $FilePrefix Password Documentation"
-            $exportContent += "# Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
-            $exportContent += "# Total Accounts: $($PasswordData.Count)"
-            $exportContent += "# Correlation ID: $correlationId"
+            $exportContent.Add("# $FilePrefix Password Documentation")
+            $exportContent.Add("# Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
+            $exportContent.Add("# Total Accounts: $($PasswordData.Count)")
+            $exportContent.Add("# Correlation ID: $correlationId")
 
             if (-not $ExcludeWarnings) {
-                $exportContent += ""
-                $exportContent += "# =========================================="
-                $exportContent += "# SECURITY WARNING"
-                $exportContent += "# =========================================="
-                $exportContent += "# This file contains sensitive password information"
-                $exportContent += "# - Store securely with restricted access permissions"
-                $exportContent += "# - Delete after passwords are distributed/changed"
-                $exportContent += "# - Do not transmit via unsecured channels"
-                $exportContent += "# - Log access and distribution for audit purposes"
-                $exportContent += "# =========================================="
+                $exportContent.Add("")
+                $exportContent.Add("# ==========================================")
+                $exportContent.Add("# SECURITY WARNING")
+                $exportContent.Add("# ==========================================")
+                $exportContent.Add("# This file contains sensitive password information")
+                $exportContent.Add("# - Store securely with restricted access permissions")
+                $exportContent.Add("# - Delete after passwords are distributed/changed")
+                $exportContent.Add("# - Do not transmit via unsecured channels")
+                $exportContent.Add("# - Log access and distribution for audit purposes")
+                $exportContent.Add("# ==========================================")
             }
 
-            $exportContent += ""
-            $exportContent += "# Password Information"
-            $exportContent += "# Format: Account | Password | Created Date"
-            $exportContent += ""
+            $exportContent.Add("")
+            $exportContent.Add("# Password Information")
+            $exportContent.Add("# Format: Account | Password | Created Date")
+            $exportContent.Add("")
 
             # Process each password entry
             foreach ($entry in $PasswordData) {
@@ -141,22 +141,22 @@
                 }
 
                 # Add account information
-                $exportContent += "Account: $($entry.ServiceAccountName)"
-                $exportContent += "Password: $($entry.Password)"
-                $exportContent += "Created: $($createdDate.ToString('yyyy-MM-dd HH:mm:ss'))"
+                $exportContent.Add("Account: $($entry.ServiceAccountName)")
+                $exportContent.Add("Password: $($entry.Password)")
+                $exportContent.Add("Created: $($createdDate.ToString('yyyy-MM-dd HH:mm:ss'))")
 
                 # Add additional properties if available
                 if ($entry.Description) {
-                    $exportContent += "Description: $($entry.Description)"
+                    $exportContent.Add("Description: $($entry.Description)")
                 }
                 if ($entry.Department) {
-                    $exportContent += "Department: $($entry.Department)"
+                    $exportContent.Add("Department: $($entry.Department)")
                 }
                 if ($entry.ExpirationDate) {
-                    $exportContent += "Expires: $($entry.ExpirationDate.ToString('yyyy-MM-dd HH:mm:ss'))"
+                    $exportContent.Add("Expires: $($entry.ExpirationDate.ToString('yyyy-MM-dd HH:mm:ss'))")
                 }
 
-                $exportContent += ""  # Blank line between entries
+                $exportContent.Add("")  # Blank line between entries
             }
 
             # Write content to file

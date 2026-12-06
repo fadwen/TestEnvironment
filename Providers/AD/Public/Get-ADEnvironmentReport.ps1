@@ -172,7 +172,7 @@
                 $testGroups = Get-ADGroup -Filter '*' -SearchBase $searchBase -Properties Description
 
                 # Always collect group members and add member counts
-                $groupMembers = @()
+                $groupMembers = [System.Collections.Generic.List[object]]::new()
                 foreach ($group in $testGroups) {
                     try {
                         $getADGroupMemberArgs1 = @{
@@ -201,21 +201,21 @@
 
                         # Create individual member records for the GroupMembers collection
                         foreach ($member in $members) {
-                            $groupMembers += [PSCustomObject]@{
+                            $groupMembers.Add([PSCustomObject]@{
                                 GroupName = $group.Name
                                 GroupDistinguishedName = $group.DistinguishedName
                                 MemberName = $member.Name
                                 MemberType = $member.objectClass
                                 MemberDistinguishedName = $member.DistinguishedName
                                 MemberSamAccountName = $member.SamAccountName
-                            }
+                            })
                         }
                     } catch {
                         $group | Add-Member -MemberType NoteProperty -Name 'MemberCount' -Value 0 -Force
                         $group | Add-Member -MemberType NoteProperty -Name 'Members' -Value @() -Force
                     }
                 }
-                $reportData.GroupMembers = $groupMembers
+                $reportData.GroupMembers = $groupMembers.ToArray()
 
                 $reportData.TestGroups = $testGroups
             } catch {
