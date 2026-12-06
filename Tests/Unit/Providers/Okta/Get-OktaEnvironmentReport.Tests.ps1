@@ -223,6 +223,30 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'counts a section holding one item as one in the console headings' {
+        # The mocks return one user, one group, one rule and one app. A section built by a bare
+        # foreach holds a lone object then, whose Count is empty on Windows PowerShell 5.1 and
+        # printed "Groups ():", so this test fails there when a section is not an array.
+        InModuleScope TestEnvironment {
+            $script:hostLines = [System.Collections.Generic.List[string]]::new()
+            Mock Write-Host { $script:hostLines.Add([string]$Object) }
+
+            $null = Get-OktaEnvironmentReport -OutputFormat Console
+            $console = $script:hostLines -join "`n"
+
+            $headings = @(
+                'Seeded users (1):'
+                'Groups (1):'
+                'Group rules (1):'
+                'Custom attributes (2 across all schemas):'
+                'Apps (1):'
+            )
+            $missing = @($headings | Where-Object { -not $console.Contains($_) })
+
+            $missing | Should-BeCollection @()
+        }
+    }
+
     It 'writes JSON that parses back with every section' {
         InModuleScope TestEnvironment {
             $path = Join-Path $script:Scratch 'r.json'
