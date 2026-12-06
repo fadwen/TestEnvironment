@@ -121,22 +121,26 @@
     # returns nothing for these roles while three principals can activate into them, and a
     # report that printed a hardcoded zero next to that claim would be asserting it rather than
     # showing it. If this is ever non-zero, somebody made a standing assignment by hand.
-    $activeAssignments = @()
     $seededRoleIds = @(@(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection).id)
-    foreach ($roleId in $seededRoleIds) {
-        try {
-            $requestArgs = @{
-                Method = 'GET'
-                Connection = $connection
-                Paginate = $true
-                Path = '/roleManagement/directory/roleAssignments'
-                Query = @{ '$filter' = "roleDefinitionId eq '$roleId'"; '$select' = 'id,principalId,directoryScopeId' }
+    $activeAssignments = @(
+        foreach ($roleId in $seededRoleIds) {
+            # One role that cannot be read costs its own count, not the others'.
+            $assignments = @()
+            try {
+                $requestArgs = @{
+                    Method = 'GET'
+                    Connection = $connection
+                    Paginate = $true
+                    Path = '/roleManagement/directory/roleAssignments'
+                    Query = @{ '$filter' = "roleDefinitionId eq '$roleId'"; '$select' = 'id,principalId,directoryScopeId' }
+                }
+                $assignments = @(Invoke-EntraRequest @requestArgs)
+            } catch {
+                Write-Verbose "Could not read active assignments for role $roleId : $($_.Exception.Message)"
             }
-            $activeAssignments += @(Invoke-EntraRequest @requestArgs)
-        } catch {
-            Write-Verbose "Could not read active assignments for role $roleId : $($_.Exception.Message)"
+            $assignments
         }
-    }
+    )
 
     # Resolved once so licence paths can name the group rather than hand back a GUID.
     $groupNameById = @{}

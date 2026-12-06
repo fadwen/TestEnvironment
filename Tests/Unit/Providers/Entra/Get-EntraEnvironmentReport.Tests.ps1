@@ -93,6 +93,39 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'counts the standing assignments of every seeded role, and a role it cannot read costs only its own' {
+        # One request per role. The first role's read is refused, the second has two standing
+        # assignments and the third one, so the count is three and the refusal is not fatal.
+        InModuleScope TestEnvironment {
+            $script:Fixture['DirectoryRoles'] = @(
+                [PSCustomObject]@{ id = 'role-denied' }
+                [PSCustomObject]@{ id = 'role-two' }
+                [PSCustomObject]@{ id = 'role-one' }
+            )
+            Mock Invoke-EntraRequest {
+                if ($Path -eq '/subscribedSkus') { return [PSCustomObject]@{ value = @() } }
+                if ($Path -ne '/roleManagement/directory/roleAssignments') { return @() }
+                switch ($Query['$filter']) {
+                    "roleDefinitionId eq 'role-denied'" { throw 'Authorization_RequestDenied' }
+                    "roleDefinitionId eq 'role-two'" {
+                        [PSCustomObject]@{ id = 'ra1'; principalId = 'p1'; directoryScopeId = '/' }
+                        [PSCustomObject]@{ id = 'ra2'; principalId = 'p2'; directoryScopeId = '/' }
+                    }
+                    "roleDefinitionId eq 'role-one'" {
+                        [PSCustomObject]@{ id = 'ra3'; principalId = 'p3'; directoryScopeId = '/' }
+                    }
+                }
+            }
+
+            $report = Get-EntraEnvironmentReport -PassThru -WarningAction SilentlyContinue
+
+            $report.RoleAssignments | Should-Be 3
+            Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter {
+                $Path -eq '/roleManagement/directory/roleAssignments'
+            }
+        }
+    }
+
     It 'still binds the names it had before the surface was unified' {
         InModuleScope TestEnvironment {
             $path = Join-Path $TestDrive 'alias.json'
