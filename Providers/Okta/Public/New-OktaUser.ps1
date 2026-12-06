@@ -41,7 +41,7 @@
     $plainPassword = ConvertFrom-TestSecureString -SecureString $AccountPassword
 
     $csvPath = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaUsers.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8 |
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8 |
             Where-Object { -not $Tier -or $Tier -contains $_.Tier } |
             Select-Object -First $UserCount)
 
@@ -55,7 +55,7 @@
 
     # Manager is a display name and managerId a login, so the whole file has to be in hand
     # before the first user is built, not just the first $UserCount rows.
-    $allRows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $allRows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     $displayNameByLogin = @{}
     foreach ($row in $allRows) { $displayNameByLogin[$row.LoginPrefix] = $row.DisplayName }
 
