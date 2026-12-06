@@ -235,6 +235,10 @@ function Get-TestPathArgument {
     "$root\*.ps1", is emitted, because the folder's own [ or ] are read as wildcards too; list
     the folder with -LiteralPath and match the names with -Filter instead.
 
+    A path on the AD: drive is not emitted either. The ActiveDirectory provider takes no
+    -LiteralPath: Get-Acl -LiteralPath on a distinguished name there fails with "Cannot find
+    path '//RootDSE/...'" where -Path reads the same object.
+
     .PARAMETER Ast
     The parsed source to read, usually a whole file.
 
@@ -311,7 +315,10 @@ function Get-TestPathArgument {
                 $variable = $value.Find({
                         param($node) $node -is [System.Management.Automation.Language.VariableExpressionAst]
                     }, $true)
-                if ($null -ne $pattern -and $null -eq $variable) {
+                $onAdDrive = ($value -is "$language.StringConstantExpressionAst" -or
+                    $value -is "$language.ExpandableStringExpressionAst") -and
+                    $value.Value.StartsWith('AD:', [System.StringComparison]::OrdinalIgnoreCase)
+                if (($null -ne $pattern -and $null -eq $variable) -or $onAdDrive) {
                     continue
                 }
                 $text = $value.Extent.Text

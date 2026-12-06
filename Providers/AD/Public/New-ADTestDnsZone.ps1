@@ -100,7 +100,7 @@ function New-ADTestDnsZone {
     # --- a record for every addressed device ---------------------------------------------
     if (-not $SkipDeviceRecords -and $ready.ContainsKey('Forward')) {
         $devicePath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDevices.csv'
-        $devices = @(Import-Csv -Path $devicePath -Encoding UTF8 | Where-Object { $_.IPAddress })
+        $devices = @(Import-Csv -LiteralPath $devicePath -Encoding UTF8 | Where-Object { $_.IPAddress })
         $index = 0
         foreach ($device in $devices) {
             $index++
@@ -138,7 +138,7 @@ function New-ADTestDnsZone {
 
     # --- the records that are not a device ------------------------------------------------
     $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
-    foreach ($row in @(Import-Csv -Path $recordPath -Encoding UTF8)) {
+    foreach ($row in @(Import-Csv -LiteralPath $recordPath -Encoding UTF8)) {
         if (-not $ready.ContainsKey($row.Zone)) { continue }
         $zoneName = $ready[$row.Zone]
         # {prefix} and {zone} become the session's prefix and the forward zone, so an alias
