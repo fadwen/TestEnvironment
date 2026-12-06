@@ -47,7 +47,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{
                     Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
                     Headers = @{ 'Content-Type' = 'application/json' }
-                    RawContentStream = New-Object System.IO.MemoryStream(, $bytes)
+                    RawContentStream = [System.IO.MemoryStream]::new($bytes)
                 }
             }
         }

@@ -1,7 +1,7 @@
 function Invoke-UnitTestUnderStop {
     <#
     .SYNOPSIS
-    Runs a script block with the global error preference held at Stop, and puts it back after.
+    Runs a script block with the global error preference held at Stop.
 
     .DESCRIPTION
     A module's functions read the global $ErrorActionPreference, which is Stop in a workflow step
@@ -109,7 +109,7 @@ function Get-UnitTestRunFailure {
 function Resolve-UnitTestCoveragePath {
     <#
     .SYNOPSIS
-    Turns the coverage patterns into full paths, and fails on one that matches no file.
+    Turns coverage patterns into full paths, failing on one that matches no file.
 
     .DESCRIPTION
     Pester reports a coverage pattern that matches nothing as zero commands in zero files, and

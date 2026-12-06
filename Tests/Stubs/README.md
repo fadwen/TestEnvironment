@@ -2,19 +2,18 @@
 
 ## Overview & Purpose
 
-Stand-ins for modules the CI runner does not have, so the ADTestEnvironment suites can run
-anywhere. They exist to solve two problems that block the suites on a host without RSAT:
-
-1. `ADTestEnvironment.psd1` declares `RequiredModules = @('ActiveDirectory')` and the root
-   module carries `#Requires -Module ActiveDirectory`, so `Import-Module` fails outright.
-2. Pester cannot mock a command that does not exist, so every `Get-SecretVault` mock fails
-   where SecretManagement is absent.
+Stand-ins for modules the CI runner does not have, so the suites can run anywhere. Pester
+cannot mock a command that does not exist, and the AD provider calls the RSAT
+`ActiveDirectory`, `GroupPolicy` and `DnsServer` cmdlets while the credential code calls
+SecretManagement and SecretStore. On a host without those modules every mock of them would
+fail. `TestEnvironment` itself imports without them: it declares no `RequiredModules`, and the
+AD provider imports RSAT only when it connects.
 
 `Add-ADTestStubPath.ps1` **appends** this directory to `PSModulePath`. Appending rather than
 prepending is deliberate: a host that has the real module keeps using it and the suite
 exercises the true binding surface, while a host without it falls back to the stub. The
-GitHub `windows-latest` runner has neither module, so it takes the stub path; a domain
-controller with RSAT does not.
+GitHub runners have none of these modules, so they take the stub path; a domain controller
+with RSAT does not.
 
 The stubs do not weaken the suites. Every command a test relies on is still mocked; the
 stub only makes the command exist so the mock can be attached.

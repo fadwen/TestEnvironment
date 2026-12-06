@@ -77,7 +77,7 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             foreach ($row in ($groupRows | Where-Object { $_.MemberOfGroup })) {
                 foreach ($parentName in @($row.MemberOfGroup -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
                     $parentDn = "CN=ZZ-TEST-$parentName,OU=Groups,$seedRoot"
-                    if (-not $script:MembersByDn.ContainsKey($parentDn)) { $script:MembersByDn[$parentDn] = New-Object System.Collections.Generic.List[object] }
+                    if (-not $script:MembersByDn.ContainsKey($parentDn)) { $script:MembersByDn[$parentDn] = [System.Collections.Generic.List[object]]::new() }
                     $script:MembersByDn[$parentDn].Add([PSCustomObject]@{ DistinguishedName = "CN=ZZ-TEST-$($row.GroupName),OU=Groups,$seedRoot" })
                 }
             }

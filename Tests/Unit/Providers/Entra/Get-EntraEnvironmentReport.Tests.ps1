@@ -93,6 +93,80 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
+    Context 'Standing role assignments' {
+        BeforeEach {
+            # One request per role: the second role has two standing assignments and the third
+            # one. The first is refused only when $script:DenyFirstRole is set.
+            InModuleScope TestEnvironment {
+                $script:Fixture['DirectoryRoles'] = @(
+                    [PSCustomObject]@{ id = 'role-first' }
+                    [PSCustomObject]@{ id = 'role-two' }
+                    [PSCustomObject]@{ id = 'role-one' }
+                )
+                $script:DenyFirstRole = $false
+                Mock Invoke-EntraRequest {
+                    if ($Path -eq '/subscribedSkus') { return [PSCustomObject]@{ value = @() } }
+                    if ($Path -ne '/roleManagement/directory/roleAssignments') { return @() }
+                    switch ($Query['$filter']) {
+                        "roleDefinitionId eq 'role-first'" {
+                            if ($script:DenyFirstRole) { throw 'Authorization_RequestDenied' }
+                        }
+                        "roleDefinitionId eq 'role-two'" {
+                            [PSCustomObject]@{ id = 'ra1'; principalId = 'p1'; directoryScopeId = '/' }
+                            [PSCustomObject]@{ id = 'ra2'; principalId = 'p2'; directoryScopeId = '/' }
+                        }
+                        "roleDefinitionId eq 'role-one'" {
+                            [PSCustomObject]@{ id = 'ra3'; principalId = 'p3'; directoryScopeId = '/' }
+                        }
+                    }
+                }
+            }
+        }
+
+        It 'counts the standing assignments of every seeded role' {
+            InModuleScope TestEnvironment {
+                $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $report.RoleAssignments | Should-Be 3
+                @($warnings | Where-Object { "$_" -like '*standing assignments*' }) | Should-BeCollection -Count 0
+                Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter {
+                    $Path -eq '/roleManagement/directory/roleAssignments'
+                }
+            }
+        }
+
+        It 'reports the count as unknown, not as the roles it could read, when one role is refused' {
+            # A partial count of 3 would read as the whole answer; the refusal is not fatal, and
+            # every role is still asked so each refused one is named.
+            InModuleScope TestEnvironment {
+                $script:DenyFirstRole = $true
+                $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $report.RoleAssignments | Should-BeNull
+                $roleWarnings = @($warnings | Where-Object { "$_" -like '*standing assignments*' })
+                $roleWarnings | Should-BeCollection -Count 1
+                "$($roleWarnings[0])" | Should-BeLikeString '*role-first*Authorization_RequestDenied*'
+                Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter {
+                    $Path -eq '/roleManagement/directory/roleAssignments'
+                }
+            }
+        }
+
+        It 'prints an unknown assignment count as unknown on the console' {
+            InModuleScope TestEnvironment {
+                $script:DenyFirstRole = $true
+                $script:HostLines = [System.Collections.Generic.List[string]]::new()
+                Mock Write-Host { $script:HostLines.Add([string]$Object) }
+
+                Get-EntraEnvironmentReport -WarningAction SilentlyContinue
+
+                $line = @($script:HostLines | Where-Object { $_ -like '*RoleAssignments*' })
+                $line | Should-BeCollection -Count 1
+                $line[0] | Should-BeLikeString '*RoleAssignments*unknown'
+            }
+        }
+    }
+
     It 'still binds the names it had before the surface was unified' {
         InModuleScope TestEnvironment {
             $path = Join-Path $TestDrive 'alias.json'

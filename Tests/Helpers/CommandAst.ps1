@@ -140,7 +140,7 @@ function Get-TestSplatTable {
 function Get-TestCommandScriptBlock {
     <#
     .SYNOPSIS
-    Finds the script blocks a command call is given, and the splats it could not read.
+    Finds the script blocks a command call is given and the splats it cannot read.
 
     .DESCRIPTION
     Collects every script block written on the call itself, whatever parameter it is bound to,
