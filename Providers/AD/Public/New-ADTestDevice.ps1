@@ -60,20 +60,14 @@
             Write-TestMessage -Message "Loading device data from CSV..." -Type Info
 
             # Import device data
-            $devices = Import-Csv $devicesCSV
+            $devices = @(Import-Csv -LiteralPath $devicesCSV)
             Write-Verbose "Loaded $($devices.Count) devices from CSV"
 
             $totalDevices = $devices.Count
             Write-TestMessage -Message "Processing $totalDevices devices in batches of $BatchSize..." -Type Info
 
             # Group devices into batches
-            # The leading comma keeps each batch one element of the list rather than unrolling it.
-            $deviceBatches = @(
-                for ($i = 0; $i -lt $totalDevices; $i += $BatchSize) {
-                    $batchEnd = [Math]::Min($i + $BatchSize - 1, $totalDevices - 1)
-                    , @($devices[$i..$batchEnd])
-                }
-            )
+            $deviceBatches = @(Split-ADTestBatch -InputObject $devices -Size $BatchSize)
 
             Write-Verbose "Created $($deviceBatches.Count) batches for processing"
 
@@ -107,15 +101,22 @@
                             $null = $script:ProcessingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
+                            # Every finished job is read through one function, so a failed state, a job that returned
+                            # nothing and the errors a batch reported are counted alike.
+                            $batchErrorArgs = @{
+                                Kind = 'Device'
+                                JobName = $job.Name
+                                State = $job.State
+                                Result = $result
+                            }
+                            $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                             if ($job.State -ne 'Completed') {
-                                $script:Errors.Add("Device batch $($job.Name) ended in state $($job.State)")
                                 continue
                             }
 
                             # Aggregate results
                             $script:DevicesCreated += $result.Created
                             $script:DevicesSkipped += $result.Skipped
-                            $script:Errors.AddRange([string[]]@($result.Errors | Where-Object { $_ }))
 
                             $completedBatches++
                         }
@@ -314,15 +315,22 @@
                         $null = $script:ProcessingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
+                        # Every finished job is read through one function, so a failed state, a job that returned
+                        # nothing and the errors a batch reported are counted alike.
+                        $batchErrorArgs = @{
+                            Kind = 'Device'
+                            JobName = $job.Name
+                            State = $job.State
+                            Result = $result
+                        }
+                        $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                         if ($job.State -ne 'Completed') {
-                            $script:Errors.Add("Device batch $($job.Name) ended in state $($job.State)")
                             continue
                         }
 
                         # Aggregate results
                         $script:DevicesCreated += $result.Created
                         $script:DevicesSkipped += $result.Skipped
-                        $script:Errors.AddRange([string[]]@($result.Errors | Where-Object { $_ }))
 
                         $completedBatches++
                     }

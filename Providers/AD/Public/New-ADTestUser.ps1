@@ -95,14 +95,8 @@
             $totalUsers = $sortedUsers.Count
             Write-TestMessage -Message "Processing $totalUsers users in batches of $BatchSize..." -Type Info
 
-            # Group users into batches. The leading comma keeps each batch one element of the
-            # list rather than unrolling it.
-            $userBatches = @(
-                for ($i = 0; $i -lt $totalUsers; $i += $BatchSize) {
-                    $batchEnd = [Math]::Min($i + $BatchSize - 1, $totalUsers - 1)
-                    , @($sortedUsers[$i..$batchEnd])
-                }
-            )
+            # Group users into batches
+            $userBatches = @(Split-ADTestBatch -InputObject $sortedUsers -Size $BatchSize)
 
             Write-Verbose "Created $($userBatches.Count) batches for processing"
 
@@ -136,8 +130,16 @@
                             $null = $script:ProcessingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
+                            # Every finished job is read through one function, so a failed state, a job that returned
+                            # nothing and the errors a batch reported are counted alike.
+                            $batchErrorArgs = @{
+                                Kind = 'User'
+                                JobName = $job.Name
+                                State = $job.State
+                                Result = $result
+                            }
+                            $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                             if ($job.State -ne 'Completed') {
-                                $script:Errors.Add("User batch $($job.Name) ended in state $($job.State)")
                                 continue
                             }
 
@@ -145,7 +147,6 @@
                             $script:UsersCreated += $result.Created
                             $script:UsersSkipped += $result.Skipped
                             $script:PhotosAdded += $result.PhotosAdded
-                            $script:Errors.AddRange([string[]]@($result.Errors | Where-Object { $_ }))
 
                             $completedBatches++
                         }
@@ -319,8 +320,16 @@
                         $null = $script:ProcessingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
+                        # Every finished job is read through one function, so a failed state, a job that returned
+                        # nothing and the errors a batch reported are counted alike.
+                        $batchErrorArgs = @{
+                            Kind = 'User'
+                            JobName = $job.Name
+                            State = $job.State
+                            Result = $result
+                        }
+                        $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                         if ($job.State -ne 'Completed') {
-                            $script:Errors.Add("User batch $($job.Name) ended in state $($job.State)")
                             continue
                         }
 
@@ -328,7 +337,6 @@
                         $script:UsersCreated += $result.Created
                         $script:UsersSkipped += $result.Skipped
                         $script:PhotosAdded += $result.PhotosAdded
-                        $script:Errors.AddRange([string[]]@($result.Errors | Where-Object { $_ }))
 
                         $completedBatches++
                     }
@@ -355,12 +363,7 @@
                     # Group manager assignments into batches
                     $managerBatchSize = [Math]::Min($BatchSize, 20)  # Smaller batches for manager operations
 
-                    $managerBatches = @(
-                        for ($i = 0; $i -lt $usersWithManagers.Count; $i += $managerBatchSize) {
-                            $batchEnd = [Math]::Min($i + $managerBatchSize - 1, $usersWithManagers.Count - 1)
-                            , @($usersWithManagers[$i..$batchEnd])
-                        }
-                    )
+                    $managerBatches = @(Split-ADTestBatch -InputObject $usersWithManagers -Size $managerBatchSize)
 
                     Write-Verbose ("Created $($managerBatches.Count) manager assignment batches of size " +
                         "$managerBatchSize")
@@ -389,14 +392,21 @@
                                     $null = $script:ManagerJobs.Remove($job)
                                     Remove-Job -Job $job -Force
 
+                                    # Every finished job is read through one function, so a failed state, a job that returned
+                                    # nothing and the errors a batch reported are counted alike.
+                                    $batchErrorArgs = @{
+                                        Kind = 'Manager'
+                                        JobName = $job.Name
+                                        State = $job.State
+                                        Result = $result
+                                    }
+                                    $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                                     if ($job.State -ne 'Completed') {
-                                        $script:Errors.Add("Manager batch $($job.Name) ended in state $($job.State)")
                                         continue
                                     }
 
                                     # Aggregate results
                                     $script:ManagersSet += $result.ManagersSet
-                                    $script:Errors.AddRange([string[]]@($result.Errors | Where-Object { $_ }))
 
                                     $completedManagerBatches++
                                 }
@@ -475,14 +485,21 @@
                                 $null = $script:ManagerJobs.Remove($job)
                                 Remove-Job -Job $job -Force
 
+                                # Every finished job is read through one function, so a failed state, a job that returned
+                                # nothing and the errors a batch reported are counted alike.
+                                $batchErrorArgs = @{
+                                    Kind = 'Manager'
+                                    JobName = $job.Name
+                                    State = $job.State
+                                    Result = $result
+                                }
+                                $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                                 if ($job.State -ne 'Completed') {
-                                    $script:Errors.Add("Manager batch $($job.Name) ended in state $($job.State)")
                                     continue
                                 }
 
                                 # Aggregate results
                                 $script:ManagersSet += $result.ManagersSet
-                                $script:Errors.AddRange([string[]]@($result.Errors | Where-Object { $_ }))
 
                                 $completedManagerBatches++
                             }
