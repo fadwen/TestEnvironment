@@ -120,11 +120,15 @@
     # Measured, not assumed. The whole point of the eligibility layer is that roleAssignments
     # returns nothing for these roles while three principals can activate into them, and a
     # report that printed a hardcoded zero next to that claim would be asserting it rather than
-    # showing it. If this is ever non-zero, somebody made a standing assignment by hand.
+    # showing it. If this is ever non-zero, somebody made a standing assignment by hand. For the
+    # same reason a role whose assignments cannot be read makes the count unknown, as an unreadable
+    # eligibility read does: a partial count would print as a smaller number, often zero, which
+    # reads as "none".
     $seededRoleIds = @(@(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection).id)
+    $unreadableRoleCount = 0
     $activeAssignments = @(
         foreach ($roleId in $seededRoleIds) {
-            # One role that cannot be read costs its own count, not the others'.
+            # Every role is still asked, so each one that cannot be read is named in a warning.
             $assignments = @()
             try {
                 $requestArgs = @{
@@ -136,7 +140,9 @@
                 }
                 $assignments = @(Invoke-EntraRequest @requestArgs)
             } catch {
-                Write-Verbose "Could not read active assignments for role $roleId : $($_.Exception.Message)"
+                $unreadableRoleCount++
+                Write-Warning ("Could not read the standing assignments of role $roleId, so the count is " +
+                    "reported as unknown: $($_.Exception.Message)")
             }
             $assignments
         }
@@ -358,7 +364,8 @@
             GuestsPendingAcceptance = $externalPending.Count
             # $null when the tenant refused the read, which is "unknown" and not zero.
             RoleEligibilityCount = $eligibilityCount
-            RoleAssignments = $activeAssignments.Count
+            # $null when any seeded role's assignments could not be read: unknown, not zero.
+            RoleAssignments = if ($unreadableRoleCount -gt 0) { $null } else { $activeAssignments.Count }
         }
     }
     $report = New-TestEnvironmentReport @reportArgs
@@ -370,9 +377,11 @@
         foreach ($property in $report.Counts.PSObject.Properties) {
             Write-Host ('  {0,-26} {1}' -f $property.Name, $property.Value)
         }
-        foreach ($name in 'ServicePrincipals', 'GuestsByUserType', 'GuestsByExternalUpn', 'GuestsPendingAcceptance', 'RoleAssignments') {
+        foreach ($name in 'ServicePrincipals', 'GuestsByUserType', 'GuestsByExternalUpn', 'GuestsPendingAcceptance') {
             Write-Host ('  {0,-26} {1}' -f $name, $report.$name)
         }
+        $assigned = if ($null -eq $report.RoleAssignments) { 'unknown' } else { $report.RoleAssignments }
+        Write-Host ('  {0,-26} {1}' -f 'RoleAssignments', $assigned)
         $eligible = if ($null -eq $report.RoleEligibilityCount) { 'unknown' } else { $report.RoleEligibilityCount }
         Write-Host ('  {0,-26} {1}' -f 'RoleEligibilities', $eligible)
         Write-Host ''

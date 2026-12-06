@@ -50,6 +50,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Entra report says the standing role assignment count is unknown when it could not read
+  it, rather than printing a smaller number.** A seeded role whose assignments Graph refused to
+  list was noted only under `-Verbose` and counted as none, so `RoleAssignments` could read 0, the
+  value that means nobody holds a standing assignment. Each refused role now gets a warning
+  naming it, and the count is `$null` (`unknown` on the console), as an unreadable
+  `RoleEligibilities` count already was.
 - **A CSV report is the same file on Windows PowerShell 5.1 and PowerShell 7, and opens in Excel
   with its names intact.** Each section was written with `Export-Csv -Encoding UTF8`, which adds a
   byte order mark on 5.1 only, so a report from PowerShell 7 showed every accented and non-Latin
