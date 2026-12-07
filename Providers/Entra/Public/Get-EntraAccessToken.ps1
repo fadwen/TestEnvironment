@@ -134,7 +134,9 @@
 
         $Connection.AccessToken = $payload.access_token
         $Connection.TokenExpiresOn = [DateTimeOffset]::UtcNow.AddSeconds([int]$payload.expires_in)
-        $Connection.TokenRoles = @(Get-EntraTokenRole -AccessToken $payload.access_token)
+        $Connection.TokenRoles = @(
+            Get-EntraTokenRole -AccessToken (ConvertTo-TestSecureString -PlainText $payload.access_token)
+        )
 
         # Entra rotates the refresh token on every use, so the old one stops working the
         # moment this succeeds. Keeping the previous value would make the session survive

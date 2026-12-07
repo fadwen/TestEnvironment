@@ -71,6 +71,16 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'holds each generated password as a SecureString in the result, never as text' {
+        InModuleScope TestEnvironment {
+            $result = New-ADTestServiceAccount -PassThru -Confirm:$false
+
+            $passwords = @($result.PasswordData | ForEach-Object { $_.Password })
+            $passwords | Should-BeCollection -Count 25
+            $passwords | Should-All { $_ -is [System.Security.SecureString] -and $_.Length -eq 16 }
+        }
+    }
+
     It 'gives the password documentation something to write, which it never had before' {
         InModuleScope TestEnvironment {
             $null = New-ADTestServiceAccount -Confirm:$false

@@ -18,7 +18,7 @@
         never granted looks like.
 
     .PARAMETER AccessToken
-        The raw JWT
+        The raw JWT, as a SecureString. Its claims segment is decoded here and nowhere else.
 
     .INPUTS
         None.
@@ -43,10 +43,10 @@
     [OutputType([string[]])]
     param(
         [Parameter(Mandatory = $true)]
-        [string]$AccessToken
+        [System.Security.SecureString]$AccessToken
     )
 
-    $segments = $AccessToken.Split('.')
+    $segments = (ConvertFrom-TestSecureString -SecureString $AccessToken).Split('.')
     if ($segments.Count -lt 2) {
         Write-Verbose "Access token is not a three-part JWT; cannot read its roles."
         return @()

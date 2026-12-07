@@ -9,7 +9,7 @@
 
     .PARAMETER PasswordData
         Array of objects containing password information to store.
-        Each object should have: ServiceAccountName, Password, CreatedDate
+        Each object should have: ServiceAccountName, Password (a SecureString), CreatedDate
 
     .PARAMETER VaultName
         Name of the secret vault to store passwords in. Defaults to "ADTestEnvironment"
@@ -25,7 +25,7 @@
 
     .EXAMPLE
         $passwordData = @(
-            @{ ServiceAccountName = 'svc-app1'; Password = 'SecurePass123!'; CreatedDate = Get-Date }
+            @{ ServiceAccountName = 'svc-app1'; Password = $appPassword; CreatedDate = Get-Date }
         )
         Set-ADTestPasswordSecret -PasswordData $passwordData
 
@@ -131,7 +131,7 @@
                         continue
                     }
 
-                    if (-not $entry.Password) {
+                    if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
                         $secretResult.ServiceAccount = $entry.ServiceAccountName
                         $secretResult.SkipReason = "Missing Password"
                         $secretResult.Skipped = $true
@@ -190,13 +190,9 @@
                         $metadata.ExpirationDate = $entry.ExpirationDate.ToString('yyyy-MM-dd HH:mm:ss')
                     }
 
-                    # Convert password to SecureString without binding the plain value to a
-                    # cmdlet parameter, where a transcript would capture it.
-                    $securePassword = ConvertTo-TestSecureString -PlainText $entry.Password
-
                     # Store the secret
                     Write-Verbose "Storing secret: $secretName"
-                    Set-Secret -Name $secretName -Secret $securePassword -Vault $VaultName -Metadata $metadata -ErrorAction Stop
+                    Set-Secret -Name $secretName -Secret $entry.Password -Vault $VaultName -Metadata $metadata -ErrorAction Stop
 
                     $secretResult.Success = $true
                     $result.StoredSecrets += [PSCustomObject]@{

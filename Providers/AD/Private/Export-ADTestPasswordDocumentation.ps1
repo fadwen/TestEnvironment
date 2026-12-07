@@ -10,7 +10,7 @@
 
     .PARAMETER PasswordData
         Array of objects containing password information to export.
-        Each object should have: ServiceAccountName, Password, CreatedDate
+        Each object should have: ServiceAccountName, Password (a SecureString), CreatedDate
 
     .PARAMETER OutputDirectory
         Directory where the password file should be created. Defaults to current location.
@@ -23,8 +23,8 @@
 
     .EXAMPLE
         $passwordData = @(
-            @{ ServiceAccountName = 'svc-app1'; Password = 'SecurePass123!'; CreatedDate = Get-Date }
-            @{ ServiceAccountName = 'svc-db1'; Password = 'AnotherPass456@'; CreatedDate = Get-Date }
+            @{ ServiceAccountName = 'svc-app1'; Password = $appPassword; CreatedDate = Get-Date }
+            @{ ServiceAccountName = 'svc-db1'; Password = $dbPassword; CreatedDate = Get-Date }
         )
         Export-ADTestPasswordDocumentation -PasswordData $passwordData
 
@@ -128,8 +128,8 @@
                     Write-Warning "Skipping entry with missing ServiceAccountName"
                     continue
                 }
-                if (-not $entry.Password) {
-                    Write-Warning "Skipping entry with missing Password for account: $($entry.ServiceAccountName)"
+                if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
+                    Write-Warning "Skipping entry with no SecureString Password for account: $($entry.ServiceAccountName)"
                     continue
                 }
 
@@ -142,7 +142,7 @@
 
                 # Add account information
                 $exportContent.Add("Account: $($entry.ServiceAccountName)")
-                $exportContent.Add("Password: $($entry.Password)")
+                $exportContent.Add("Password: $(ConvertFrom-TestSecureString -SecureString $entry.Password)")
                 $exportContent.Add("Created: $($createdDate.ToString('yyyy-MM-dd HH:mm:ss'))")
 
                 # Add additional properties if available

@@ -25,10 +25,10 @@ function Set-FreeIPAPassword {
         The login whose password changes.
 
     .PARAMETER OldPassword
-        The current password.
+        The current password, as a SecureString.
 
     .PARAMETER NewPassword
-        The new password.
+        The new password, as a SecureString.
 
     .INPUTS
         None.
@@ -50,10 +50,6 @@ function Set-FreeIPAPassword {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'OldPassword',
-        Justification = 'Already in memory as text from the record or the API; sent to the server as a form field.')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'NewPassword',
-        Justification = 'Generated or decrypted in memory moments earlier; sent to the server as a form field.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingUsernameAndPasswordParams', '',
         Justification = 'The endpoint takes a login, the old password and the new one as form fields; there is no credential object to pass.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
@@ -67,12 +63,12 @@ function Set-FreeIPAPassword {
         [string]$Username,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$OldPassword,
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$OldPassword,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$NewPassword
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$NewPassword
     )
 
     if (-not $PSCmdlet.ShouldProcess($Username, 'Change the password')) { return }
@@ -80,7 +76,12 @@ function Set-FreeIPAPassword {
     $requestArgs = @{
         Connection = $Connection
         Path = '/ipa/session/change_password'
-        Form = @{ user = $Username; old_password = $OldPassword; new_password = $NewPassword }
+        # The endpoint takes both passwords as form fields, so this is the call that needs them plain.
+        Form = @{
+            user = $Username
+            old_password = ConvertFrom-TestSecureString -SecureString $OldPassword
+            new_password = ConvertFrom-TestSecureString -SecureString $NewPassword
+        }
         Accept = 'text/plain'
     }
     $response = Send-FreeIPAHttpRequest @requestArgs

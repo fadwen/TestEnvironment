@@ -125,7 +125,7 @@
                     # Store password for export
                     $newPasswordExportEntryArgs1 = @{
                         ServiceAccountName = $serviceAccount.SamAccountName
-                        Password = $password
+                        Password = $securePassword
                         Description = $serviceAccount.Description
                     }
                     # Collected, not discarded. This used to call the builder and throw the
