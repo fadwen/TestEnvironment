@@ -7,8 +7,8 @@ under `Core\`, provider-specific ones under `Providers\<name>\`, and the module-
 the root. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
 PingOne request and OneLogin request is mocked, so the suite reaches no tenant, no domain, no org, no realm and no
 environment, creates nothing, and is
-safe to run on a workstation. On a GitHub-hosted runner it takes between 140 and 310 seconds
-under PowerShell 7.6 with coverage, and between 200 and 500 seconds under Windows PowerShell 5.1,
+safe to run on a workstation. On a GitHub-hosted runner it takes between 185 and 420 seconds
+under PowerShell 7.6 with coverage, and between 218 and 631 seconds under Windows PowerShell 5.1,
 depending on the runner.
 
 `Helpers\` holds code the test run shares and that does not ship: what more than one suite needs to
@@ -46,8 +46,11 @@ that failed discovery fails no test, so a count of failed tests would let both t
 these checks has a test in `Unit\UnitTestGate.Tests.ps1`, because a check that broke would let CI
 pass a run it should fail, and nothing else would notice.
 
-It also fails when the tests take more than a quarter longer than their time budget: 300 seconds on
-PowerShell 7 and 500 on Windows PowerShell, about the slowest runs measured on CI. The time on a
+It also fails when the tests take more than a quarter longer than their time budget: 0.1 seconds for
+each test that ran on PowerShell 7 and 0.15 on Windows PowerShell, about the slowest runs measured
+on CI, so the budget grows with the suite. A run of part of the suite, by `-Path` or `-TagFilter`,
+has no budget unless `-DurationBudget` gives one, because discovery of the whole suite and the
+import would fall on the few tests that ran. The time on a
 runner varies by more than two to one with the runner a job lands on, so the budget catches a large
 slowdown rather than every one. On a workstation slower than the runners, pass `-DurationBudget 0`.
 
