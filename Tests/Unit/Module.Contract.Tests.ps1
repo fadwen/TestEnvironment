@@ -665,6 +665,60 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'adds the stub path in every test file that mocks a stubbed command' {
+        # TST-02, TST-31. Pester cannot mock a command that does not exist, and the CI runner has
+        # none of the modules under Tests/Stubs. A file that mocks one of their commands and does
+        # not add the stub path passes only when a file that does has run before it in the same
+        # session, so it fails when the shuffle runs it first.
+        $language = 'System.Management.Automation.Language'
+        $stubRoot = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests') -ChildPath 'Stubs'
+        $stubbed = @(
+            foreach ($file in Get-ChildItem -LiteralPath $stubRoot -Filter *.psm1 -Recurse) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                foreach ($function in $ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $false)) {
+                    $function.Name
+                }
+            }
+        )
+        $stubbed.Count | Should-BeGreaterThan 50
+
+        $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        $testFiles = @(Get-ChildItem -LiteralPath $testRoot -Filter *.Tests.ps1 -Recurse)
+        $testFiles.Count | Should-BeGreaterThan 150
+        $offending = @(
+            foreach ($file in $testFiles) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                $mocks = $ast.FindAll({
+                        param($node) $node -is "$language.CommandAst" -and $node.GetCommandName() -eq 'Mock'
+                    }, $true)
+                $mocked = @(
+                    foreach ($mock in $mocks) {
+                        foreach ($element in $mock.CommandElements | Select-Object -Skip 1) {
+                            if ($element -is "$language.StringConstantExpressionAst" -and
+                                $stubbed -contains $element.Value) {
+                                $element.Value
+                            }
+                        }
+                    }
+                ) | Sort-Object -Unique
+                if (@($mocked).Count -eq 0) { continue }
+
+                $addsStubs = $ast.Find({
+                        param($node)
+                        $node -is "$language.StringConstantExpressionAst" -and
+                            $node.Value -like '*Add-ADTestStubPath.ps1'
+                    }, $true)
+                if ($null -eq $addsStubs) {
+                    '{0} mocks {1}' -f $file.Name, (@($mocked) -join ', ')
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'finds a path given to -Path or -FilePath by name, by position, through a splat and in a pattern' {
         $source = @'
 Get-Item -Path $one
