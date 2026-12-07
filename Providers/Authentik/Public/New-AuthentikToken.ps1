@@ -19,7 +19,7 @@ function New-AuthentikToken {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikTokens.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($Identifier) {
         $rows = @($rows | Where-Object { $Identifier -contains $_.Identifier })
