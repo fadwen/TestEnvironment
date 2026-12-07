@@ -405,7 +405,7 @@
             if ($RemoveCredentialFile) {
                 $credentialPath = Get-OktaCredentialPath -OrgUrl $connection.OrgUrl
 
-                if (Test-Path -Path $credentialPath) {
+                if (Test-Path -LiteralPath $credentialPath) {
                     # Read the pointer before deleting it. If the key lives in a vault, the file
                     # is the only record of which vault and which secret, so deleting the file
                     # first would orphan the secret with no way left to find it.
@@ -433,7 +433,7 @@
 
                     $deleteAction = 'Delete the service app credential file'
                     if ($PSCmdlet.ShouldProcess($credentialPath, $deleteAction)) {
-                        Remove-Item -Path $credentialPath -Force
+                        Remove-Item -LiteralPath $credentialPath -Force
                         $results.ServiceApp.Removed += $credentialPath
                     }
                 }
@@ -450,7 +450,8 @@
     if ('LinkedObjects' -notin $Keep) {
         Write-TestMessage -Message 'Removing linked object definitions' -Type Info
         try {
-            $linkRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv') -Encoding UTF8)
+            $linkFile = Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv'
+            $linkRows = @(Import-Csv -LiteralPath $linkFile -Encoding UTF8)
             $defined = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
             $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
             $owned = @($defined | Where-Object { Test-OktaSeededLinkedObject -Definition $_ @proofArgs })
@@ -516,7 +517,8 @@
     if ('UserTypes' -notin $Keep) {
         Write-TestMessage -Message 'Removing the second user type' -Type Info
         try {
-            $typeRows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaUserTypes.csv') -Encoding UTF8)
+            $typeFile = Join-Path (Get-OktaDataPath) 'OktaUserTypes.csv'
+            $typeRows = @(Import-Csv -LiteralPath $typeFile -Encoding UTF8)
             $liveTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
 
             foreach ($typeRow in $typeRows) {

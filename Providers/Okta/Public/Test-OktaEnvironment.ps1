@@ -51,7 +51,7 @@ function Test-OktaEnvironment {
     $dataPath = Get-OktaDataPath
     $checks = [System.Collections.Generic.List[object]]::new()
 
-    $read = { param($file) @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
+    $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     $loginOf = { param($loginPrefix) '{0}@{1}' -f $loginPrefix, $connection.EmailDomain }
     $named = { param($name) '{0}-{1}' -f $connection.Prefix, $name }
 

@@ -263,6 +263,24 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Should-NotInvoke Remove-Item
             }
         }
+
+        It 'deletes the credential file when asked, from a folder whose name holds brackets too' {
+            # -Path would read [1] as a wildcard that matches the folder creds1, so the file in
+            # creds[1] would be reported missing and kept, with no error.
+            InModuleScope TestEnvironment -Parameters @{ Folder = Join-Path $TestDrive 'creds[1]' } {
+                param($Folder)
+                $null = [System.IO.Directory]::CreateDirectory($Folder)
+                $script:CredentialFile = [System.IO.Path]::Combine($Folder, 'okta.json')
+                [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
+                Mock Get-OktaCredentialPath { $script:CredentialFile }
+                Mock Import-OktaAppCredential { [PSCustomObject]@{ vaultName = $null; secretName = $null } }
+
+                $result = Remove-OktaEnvironment -Force -RemoveCredentialFile -PassThru
+
+                [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
+                @($result.ServiceApp.Removed) | Should-ContainCollection $script:CredentialFile
+            }
+        }
     }
 
     Context 'The sweeps added for policies, zones, hooks, origins, types and links' {

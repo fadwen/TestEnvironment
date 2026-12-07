@@ -21,7 +21,7 @@
     $connection = Get-OktaConnection
 
     $definitionPath = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaProfileAttributes.csv'
-    $definitions = @(Import-Csv -Path $definitionPath -Encoding UTF8)
+    $definitions = @(Import-Csv -LiteralPath $definitionPath -Encoding UTF8)
 
     if ($Attribute) {
         $definitions = @($definitions | Where-Object { $Attribute -contains $_.Name })
@@ -57,8 +57,8 @@
     # own, so the list comes from the user type data rather than from what happens to be tagged.
     $typeKeys = @('')
     $typeFile = Join-Path (Get-OktaDataPath) 'OktaUserTypes.csv'
-    if (Test-Path -Path $typeFile) {
-        $typeKeys += @((Import-Csv -Path $typeFile -Encoding UTF8).Name)
+    if (Test-Path -LiteralPath $typeFile) {
+        $typeKeys += @((Import-Csv -LiteralPath $typeFile -Encoding UTF8).Name)
     }
     $typeKeys = @($typeKeys + $namedTypes | Sort-Object -Unique)
 
