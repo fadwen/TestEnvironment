@@ -164,8 +164,10 @@ function Get-UnitTestDurationBudget {
 
     .DESCRIPTION
     A budget passed with -DurationBudget is used as it is, 0 among them, which turns the check
-    off. Otherwise the budget is the one measured on CI for the edition: 300 seconds on
-    PowerShell 7 and 500 on Windows PowerShell. Invoke-UnitTest.ps1 says how those were measured.
+    off. Otherwise the budget is the number of tests that ran times the time one test may take
+    on the edition, rounded up to a whole second: 100 milliseconds on PowerShell 7 and 150 on
+    Windows PowerShell. Invoke-UnitTest.ps1 says how those were measured. The budget follows the
+    number of tests so that a suite that gains tests does not need a new figure.
 
     .PARAMETER DurationBudget
     The budget in seconds, when the caller chose one. Leave it out to take the edition's.
@@ -173,10 +175,13 @@ function Get-UnitTestDurationBudget {
     .PARAMETER Edition
     The edition of the running PowerShell, Core or Desktop, as $PSVersionTable.PSEdition says.
 
-    .EXAMPLE
-    Get-UnitTestDurationBudget -Edition 'Desktop'
+    .PARAMETER TestCount
+    The number of tests that ran. It is not read when -DurationBudget is passed.
 
-    Returns 500.
+    .EXAMPLE
+    Get-UnitTestDurationBudget -Edition 'Desktop' -TestCount 4000
+
+    Returns 600.
 
     .INPUTS
     None.
@@ -192,13 +197,21 @@ function Get-UnitTestDurationBudget {
 
         [Parameter(Mandatory)]
         [ValidateSet('Core', 'Desktop')]
-        [string]$Edition
+        [string]$Edition,
+
+        [Parameter(Mandatory)]
+        [ValidateRange(0, [int]::MaxValue)]
+        [int]$TestCount
     )
 
     if ($PSBoundParameters.ContainsKey('DurationBudget')) {
         return $DurationBudget
     }
-    @{ Core = 300; Desktop = 500 }[$Edition]
+
+    # Whole milliseconds, so the product is exact before it is rounded up: 3000 * 0.1 is a
+    # little more than 300 as a double and would round to 301.
+    $millisecondsPerTest = @{ Core = 100; Desktop = 150 }[$Edition]
+    [int][math]::Ceiling(([long]$TestCount * $millisecondsPerTest) / 1000)
 }
 
 

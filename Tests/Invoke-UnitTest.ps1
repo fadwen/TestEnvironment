@@ -25,11 +25,13 @@ file that failed discovery fails no test.
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
-The run also has a time budget. It warns when the tests take longer than -DurationBudget, and
-fails when they take more than a quarter longer than that. The time on a CI runner varies by
-more than two to one with the runner a job lands on, and the budget is set above the slowest,
-so it catches a large slowdown when it lands rather than every slowdown. A failed budget or
-coverage floor is reported after all the figures the run measured.
+The run also has a time budget. It warns when the tests take longer than the budget, and fails
+when they take more than a quarter longer than that. The budget is a time for each test that
+ran, so it grows with the suite. A run of part of the suite, with -Path, has no budget unless
+-DurationBudget gives one. The time on a CI runner varies by more than two to one with
+the runner a job lands on, and the budget is set above the slowest, so it catches a large
+slowdown when it lands rather than every slowdown. A failed budget or coverage floor is
+reported after all the figures the run measured.
 
 With -Coverage the script measures command coverage of the shipped code and fails when it is
 below -MinimumCoverage. It lists the coverage of each area, because one figure for the module
@@ -59,10 +61,12 @@ workflow enforces. It is ignored without -Coverage.
 
 .PARAMETER DurationBudget
 The time budget of the run in seconds. A run that takes longer writes a warning, and one that
-takes more than a quarter longer fails. The default is the budget measured on CI for the running
-edition of PowerShell, 300 seconds on PowerShell 7 and 500 on Windows PowerShell. The time is
+takes more than a quarter longer fails. The default is the number of tests that ran times the
+time measured on CI for the running edition of PowerShell, 0.1 seconds a test on PowerShell 7
+and 0.15 on Windows PowerShell, which is 425 and 638 seconds for 4,248 tests. The time is
 Pester's own duration, the one the summary line prints. 0 turns the check off, for a
-workstation that is slower than the CI runners.
+workstation that is slower than the CI runners. With -Path the default is 0, because the time
+for a test was measured on the whole suite.
 
 .PARAMETER Verbosity
 How much Pester writes while it runs: None, Normal, Detailed or Diagnostic.
@@ -201,24 +205,38 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
 # both are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
-# The standards give a unit suite 30 seconds (TST-47). This suite has about 3,800 tests and runs
+# The standards give a unit suite 30 seconds (TST-47). This suite has about 4,200 tests and runs
 # for minutes, so the budget is measured on CI instead. The figure is Pester's own duration, the
 # "in S seconds" line this script prints; the step time the Actions page shows is larger, by the
 # import and, with -Coverage, by building the coverage report, so it is not the figure to measure.
-# 50 successful quality-gate runs from 2026-11-30 to 2026-12-02 took 142 to 305 seconds, median
-# 223, in the PowerShell 7.6 job, which also measures coverage, and 200 to 494, median 349.5, in
-# the Windows PowerShell 5.1 job. The 5.1 times fall in three clusters, about 200 to 230, 265 to
-# 390 and 443 to 494, set by the runner a job lands on and not by the suite: the same suite took
-# 220 and 494 seconds on one day. Each budget is about the slowest run, and the run fails a
-# quarter over it, so a budget failure is a suite slower than the slowest runner has ever made
-# it. That never fails for the runner, and the price is that it catches a large slowdown, not
-# every one: on a fast runner the suite can become more than twice as slow before a run fails.
+# The quality-gate runs from 2026-12-05 to 2026-12-07 in which no test failed, with 4,110 to
+# 4,249 tests, took 185 to 420 seconds, median 292, in 97 PowerShell 7.6 jobs, which also
+# measure coverage, and 218 to 631, median 378, in 96 Windows PowerShell 5.1 jobs. That is
+# 0.044 to 0.099 seconds a test on 7.6 and 0.053 to 0.149 on 5.1. The spread is the runner a job
+# lands on and not the suite: on 2026-12-07 it took 206 to 420 seconds on 7.6 while it grew by
+# 81 tests, two in a hundred. The
+# budget is a time for each test, 0.1 seconds on 7.6 and 0.15 on 5.1, about the slowest run,
+# times the tests that ran, and the run fails a quarter over it. It was a fixed 300 and 500
+# seconds, measured when the suite had about 3,800 tests, and with 4,200 it failed 7.6 jobs in
+# which every test passed. A budget for each test does not need measuring again when tests are
+# added, and still means what it did: a budget failure is a suite slower than the slowest
+# runner has made it. The price is that it catches a large slowdown, not every one: on a fast
+# runner the suite can become more than twice as slow before a run fails.
 # The edition is read here and not through Get-TestRuntime, which the module invariant names as
 # the one place that reads it, because this script does not ship and the module is not imported
 # until Pester runs. The contract test for that invariant covers shipped code only.
-$budgetParameters = @{ Edition = $PSVersionTable.PSEdition }
+$budgetParameters = @{
+    Edition = $PSVersionTable.PSEdition
+    TestCount = $result.TotalCount - $result.NotRunCount
+}
 if ($PSBoundParameters.ContainsKey('DurationBudget')) {
     $budgetParameters['DurationBudget'] = $DurationBudget
+} elseif ($PSBoundParameters.ContainsKey('Path')) {
+    # The time for a test was measured on the whole suite. A run of one file is mostly the
+    # import and discovery, which that time spreads over thousands of tests, so it would fail
+    # a budget of its own size. A part of the suite is judged only against a budget the caller
+    # passes.
+    $budgetParameters['DurationBudget'] = 0
 }
 $budget = Get-UnitTestDurationBudget @budgetParameters
 $verdict = Get-UnitTestDurationVerdict -Seconds ([math]::Round($result.Duration.TotalSeconds)) -Budget $budget

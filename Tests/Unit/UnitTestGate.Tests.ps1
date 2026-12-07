@@ -92,11 +92,25 @@ Describe 'Resolve-UnitTestCoveragePath' -Tag 'Unit', 'Gate' {
 
 Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
 
-    It 'gives <Expected> seconds on the <Edition> edition when no budget is passed' -ForEach @(
-        @{ Edition = 'Core'; Expected = 300 }
-        @{ Edition = 'Desktop'; Expected = 500 }
+    It 'gives <Expected> seconds for <TestCount> tests on <Edition> when no budget is passed' -ForEach @(
+        @{ Edition = 'Core'; TestCount = 4248; Expected = 425 }
+        @{ Edition = 'Desktop'; TestCount = 4248; Expected = 638 }
+        # Exact products are not rounded up a second: 3000 * 0.1 as a double is over 300.
+        @{ Edition = 'Core'; TestCount = 3000; Expected = 300 }
+        @{ Edition = 'Desktop'; TestCount = 3000; Expected = 450 }
+        # A part of a second counts as a whole one, so a run of one test still has a budget.
+        @{ Edition = 'Core'; TestCount = 1; Expected = 1 }
+        @{ Edition = 'Desktop'; TestCount = 7; Expected = 2 }
     ) {
-        Get-UnitTestDurationBudget -Edition $Edition | Should-Be $Expected
+        Get-UnitTestDurationBudget -Edition $Edition -TestCount $TestCount | Should-Be $Expected
+    }
+
+    It 'gives a larger budget to a larger suite' {
+        $smaller = Get-UnitTestDurationBudget -Edition 'Core' -TestCount 4000
+        $larger = Get-UnitTestDurationBudget -Edition 'Core' -TestCount 5000
+
+        $smaller | Should-Be 400
+        $larger | Should-Be 500
     }
 
     It 'uses a passed budget of <Budget> over the edition''s' -ForEach @(
@@ -104,8 +118,10 @@ Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
         @{ Budget = 0 }
         @{ Budget = 42 }
     ) {
-        Get-UnitTestDurationBudget -DurationBudget $Budget -Edition 'Core' | Should-Be $Budget
-        Get-UnitTestDurationBudget -DurationBudget $Budget -Edition 'Desktop' | Should-Be $Budget
+        foreach ($edition in 'Core', 'Desktop') {
+            Get-UnitTestDurationBudget -DurationBudget $Budget -Edition $edition -TestCount 4248 |
+                Should-Be $Budget
+        }
     }
 }
 

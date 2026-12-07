@@ -57,12 +57,14 @@ All notable changes to this module are recorded here. Format follows
   PSScriptAnalyzer to 1.25.0 in every job, and a pull request now rehearses the release with
   `./Build/Publish-Module.ps1 -WhatIf`. (#76)
 - **The unit run has a time budget.** `Tests/Invoke-UnitTest.ps1` warns when the tests take longer
-  than 300 seconds on PowerShell 7 or 500 on Windows PowerShell, about the slowest runs measured
-  on CI, and fails a quarter over that. The time on a runner varies by more than two to one with
+  than 0.1 seconds for each test that ran on PowerShell 7 or 0.15 on Windows PowerShell, about the
+  slowest runs measured on CI, and fails a quarter over that. The budget grows with the suite: a
+  fixed 300 and 500 seconds failed runs in which every test passed once the suite had grown from
+  3,800 to 4,200 tests. The time on a runner varies by more than two to one with
   the runner a job lands on, and the budget sits above the slowest, so it catches a change that
   makes the suite much slower rather than every slowdown. A run that fails the budget or the
   coverage floor reports every figure it measured before it fails. `-DurationBudget` sets another
-  budget, and 0 turns the check off. (#76)
+  budget, and 0 turns the check off. (#76, #172)
 - **Every command's synopsis fits on one line of `Get-Help`.** Forty-five exported commands had a
   synopsis longer than 80 characters, which wrapped under the command's name; each is shorter now,
   and the detail it carried is in the description, where it already was. The module page listed

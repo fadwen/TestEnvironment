@@ -46,8 +46,9 @@ that failed discovery fails no test, so a count of failed tests would let both t
 these checks has a test in `Unit\UnitTestGate.Tests.ps1`, because a check that broke would let CI
 pass a run it should fail, and nothing else would notice.
 
-It also fails when the tests take more than a quarter longer than their time budget: 300 seconds on
-PowerShell 7 and 500 on Windows PowerShell, about the slowest runs measured on CI. The time on a
+It also fails when the tests take more than a quarter longer than their time budget: 0.1 seconds for
+each test that ran on PowerShell 7 and 0.15 on Windows PowerShell, about the slowest runs measured
+on CI, so the budget grows with the suite. The time on a
 runner varies by more than two to one with the runner a job lands on, so the budget catches a large
 slowdown rather than every one. On a workstation slower than the runners, pass `-DurationBudget 0`.
 

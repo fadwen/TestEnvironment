@@ -210,7 +210,7 @@ depending on the runner.
 
 That script is what CI runs: it shuffles the order, prints the seed, and fails unless Pester's
 result is `Passed`. It also fails when the tests take more than a quarter longer than their time
-budget, 300 seconds on PowerShell 7 and 500 on Windows PowerShell; pass `-DurationBudget 0` on a
+budget, 0.1 seconds for each test on PowerShell 7 and 0.15 on Windows PowerShell; pass `-DurationBudget 0` on a
 workstation slower than the runners. Add `-Coverage` for the coverage of each area and the floor CI
 enforces.
 
