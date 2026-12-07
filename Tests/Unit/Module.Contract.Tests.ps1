@@ -627,13 +627,11 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
-    It 'passes a path that names one item to -LiteralPath, outside the providers still to be converted' {
+    It 'passes a path that names one item to -LiteralPath' {
         # STY-32. -Path reads [, ], * and ? as wildcard characters, so a path holding brackets
         # finds nothing or the wrong item, with no error. The scope is the module source, the root
-        # module and the Build and Verify scripts. The providers named here have not been
-        # converted yet, and each conversion removes its name, so the list only shrinks. A pattern
-        # built on a variable folder counts, since that folder's brackets are wildcards as well.
-        $notYet = @()
+        # module and the Build and Verify scripts. A pattern built on a variable folder counts,
+        # since that folder's brackets are wildcards as well.
         $scripts = @(
             Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
             foreach ($folder in 'Build', 'Verify') {
@@ -657,8 +655,6 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $offending = @(
             foreach ($source in $sources) {
-                $inProvider = [regex]::Match($source.FullName, '[\\/]Providers[\\/]([^\\/]+)[\\/]')
-                if ($inProvider.Success -and $notYet -contains $inProvider.Groups[1].Value) { continue }
                 foreach ($found in @(Get-TestPathArgument -Ast $source.Ast)) {
                     $where = '{0}:{1} {2}' -f $source.File, $found.Line, $found.Command
                     '{0} -{1} {2}' -f $where, $found.Parameter, $found.Argument
