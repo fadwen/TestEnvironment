@@ -19,7 +19,7 @@ function New-AuthentikNotificationRule {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikNotificationRules.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($RuleName) {
         $rows = @($rows | Where-Object { $RuleName -contains $_.Name })

@@ -34,7 +34,7 @@
         $devicesCSV = Join-Path $dataPath "ADDevices.csv"
 
         # Verify prerequisites
-        if (-not (Test-Path $devicesCSV)) {
+        if (-not (Test-Path -LiteralPath $devicesCSV)) {
             throw "ADDevices.csv not found at: $devicesCSV"
         }
 

@@ -19,9 +19,10 @@ function New-FreeIPAHbacRule {
     $marker = Get-FreeIPASeedMarker -Connection $connection
     $dataPath = Get-FreeIPADataPath
 
-    $serviceRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'FreeIPAHbacServices.csv') -Encoding UTF8)
+    $serviceFile = Join-Path -Path $dataPath -ChildPath 'FreeIPAHbacServices.csv'
+    $serviceRows = @(Import-Csv -LiteralPath $serviceFile -Encoding UTF8)
     $rulePath = Join-Path -Path $dataPath -ChildPath 'FreeIPAHbacRules.csv'
-    $ruleRows = @(Import-Csv -Path $rulePath -Encoding UTF8)
+    $ruleRows = @(Import-Csv -LiteralPath $rulePath -Encoding UTF8)
     if ($RuleName) {
         $ruleRows = @($ruleRows | Where-Object { $RuleName -contains $_.Name })
         $unknown = @($RuleName | Where-Object { $ruleRows.Name -notcontains $_ })

@@ -20,7 +20,7 @@ function New-FreeIPADnsZone {
     $zone = Get-FreeIPASeedZone -Marker $marker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPADnsRecords.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     $result = [PSCustomObject]@{
         DnsEnabled = $true

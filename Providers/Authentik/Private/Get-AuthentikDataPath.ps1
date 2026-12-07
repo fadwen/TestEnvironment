@@ -17,7 +17,7 @@ function Get-AuthentikDataPath {
         System.String. The full path of the Data folder.
 
     .EXAMPLE
-        Import-Csv -Path (Join-Path (Get-AuthentikDataPath) 'AuthentikUsers.csv') -Encoding UTF8
+        Import-Csv -LiteralPath (Join-Path (Get-AuthentikDataPath) 'AuthentikUsers.csv') -Encoding UTF8
 
         DESCRIPTION: Reads a seed file
         OUTPUT: The rows of the CSV

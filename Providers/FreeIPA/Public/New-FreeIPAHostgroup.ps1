@@ -26,7 +26,7 @@ function New-FreeIPAHostgroup {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAHostgroups.csv'
-    $allRows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $allRows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     $rows = $allRows
 
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }

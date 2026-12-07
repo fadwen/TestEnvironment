@@ -26,7 +26,7 @@ function New-AuthentikGroup {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikGroups.csv'
-    $allRows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $allRows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     $rows = $allRows
 
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }

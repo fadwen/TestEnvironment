@@ -19,7 +19,7 @@ function New-FreeIPAPasswordPolicy {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAPasswordPolicies.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($GroupName) {
         $rows = @($rows | Where-Object { $GroupName -contains $_.Group })
         $unknown = @($GroupName | Where-Object { $rows.Group -notcontains $_ })

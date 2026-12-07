@@ -36,7 +36,7 @@
         $serviceAccountsCSV = Join-Path $dataPath "ADServiceAccounts.csv"
 
         # Verify prerequisites
-        if (-not (Test-Path $serviceAccountsCSV)) {
+        if (-not (Test-Path -LiteralPath $serviceAccountsCSV)) {
             throw "ADServiceAccounts.csv not found at: $dataPath"
         }
 
@@ -64,7 +64,7 @@
             Write-TestMessage -Message "Loading service account data from CSV..." -Type Info
 
             # Import service account data
-            $serviceAccounts = Import-Csv $serviceAccountsCSV
+            $serviceAccounts = Import-Csv -LiteralPath $serviceAccountsCSV
             Write-Verbose "Loaded $($serviceAccounts.Count) service accounts from CSV"
 
             $totalAccounts = $serviceAccounts.Count

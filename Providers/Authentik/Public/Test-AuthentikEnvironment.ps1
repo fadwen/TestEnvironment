@@ -50,7 +50,7 @@ function Test-AuthentikEnvironment {
     $dataPath = Get-AuthentikDataPath
     $checks = [System.Collections.Generic.List[object]]::new()
 
-    $read = { param($file) @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
+    $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     $prefixed = { param($name) '{0}{1}' -f $marker.Prefix, $name }
 
     # --- Users -----------------------------------------------------------------------------
