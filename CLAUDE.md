@@ -599,7 +599,9 @@ A version number is consumed permanently on first publish. Bump `ModuleVersion`,
 
 The API key is the `PSGALLERY_API_KEY` repository secret, passed as an environment variable
 rather than `-ApiKey`. Locally the script resolves `-ApiKey`, then `$env:PSGALLERY_API_KEY`,
-then a SecretManagement secret named `PSGallery-ApiKey`.
+then a SecretManagement secret named `PSGallery-ApiKey` in the vault `-VaultName` names, or the
+default vault. The vault is always named on the call and the key stays a `SecureString` until
+`Publish-PSResource`, which takes it as text.
 
 ## Targeting
 
