@@ -660,7 +660,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 $inProvider = [regex]::Match($source.FullName, '[\\/]Providers[\\/]([^\\/]+)[\\/]')
                 if ($inProvider.Success -and $notYet -contains $inProvider.Groups[1].Value) { continue }
                 foreach ($found in @(Get-TestPathArgument -Ast $source.Ast)) {
-                    '{0}:{1} {2} -Path {3}' -f $source.File, $found.Line, $found.Command, $found.Argument
+                    $where = '{0}:{1} {2}' -f $source.File, $found.Line, $found.Command
+                    '{0} -{1} {2}' -f $where, $found.Parameter, $found.Argument
                 }
             }
         )
@@ -668,7 +669,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
-    It 'finds a path given to -Path by name, by position, through a splat and inside a pattern' {
+    It 'finds a path given to -Path or -FilePath by name, by position, through a splat and in a pattern' {
         $source = @'
 Get-Item -Path $one
 Test-Path $two
@@ -680,14 +681,23 @@ Get-ChildItem -Path '*.md'
 Get-Item -LiteralPath $four
 Split-Path -Path $five -Parent
 Join-Path -Path $six -ChildPath 'x'
+'text' | Out-File -FilePath $seven
+'text' | Tee-Object $eight
+'text' | Out-File -LiteralPath $nine
 '@
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
 
         $found = @(Get-TestPathArgument -Ast $ast)
 
-        $found | Should-BeCollection -Count 5
+        $found | Should-BeCollection -Count 7
+        $found[5].Argument | Should-Be '$seven'
+        $found[5].Command | Should-Be 'Out-File'
+        $found[5].Parameter | Should-Be 'FilePath'
+        $found[6].Argument | Should-Be '$eight'
+        $found[6].Parameter | Should-Be 'FilePath'
         $found[0].Argument | Should-Be '$one'
         $found[0].Command | Should-Be 'Get-Item'
+        $found[0].Parameter | Should-Be 'Path'
         $found[1].Argument | Should-Be '$two'
         $found[2].Argument | Should-Be '$three'
         $found[2].Line | Should-Be 4
