@@ -32,7 +32,7 @@ Everything specific to this module is in `CLAUDE.md`. The ones most often trippe
 
 ```powershell
 ./Tests/Invoke-UnitTest.ps1                                 # the unit suite as CI runs it, no directory needed
-Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning
+./Tests/Invoke-ScriptAnalysis.ps1                           # the analyzer as CI runs it
 ./Build/Build-Help.ps1                                      # after editing docs/
 ./Build/Publish-Module.ps1 -WhatIf                          # the full release rehearsal
 ```

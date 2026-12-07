@@ -79,17 +79,20 @@ jobs:
           $PSVersionTable | ConvertTo-Json -Depth 3
 
       - name: PSScriptAnalyzer
+        id: analyze
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $issues = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning
-          if ($issues) {
-              $issues | Format-Table RuleName, Severity, ScriptName, Line -AutoSize | Out-String | Write-Host
-              throw "PSScriptAnalyzer reported $($issues.Count) issue(s)."
-          }
-          Write-Host 'PSScriptAnalyzer clean.'
+          # The script fails on a finding, and says so. PSScriptAnalyzer can also end with an
+          # error of its own and no finding; the script runs it again then, and when it fails
+          # every time the message says that the analyzer failed, not the code.
+          ./Tests/Invoke-ScriptAnalysis.ps1
 
+      # The tests run when the analyzer step failed too, so a pull request whose analyzer step
+      # is red still shows whether its tests pass. They do not run when an earlier step failed:
+      # the analyzer step is then skipped, not failed.
       - name: Pester
+        if: ${{ success() || steps.analyze.outcome == 'failure' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

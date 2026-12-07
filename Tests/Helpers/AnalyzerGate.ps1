@@ -1,0 +1,131 @@
+function Invoke-AnalyzerWithRetry {
+    <#
+    .SYNOPSIS
+    Runs the analyzer, and runs it again when the analyzer itself fails.
+
+    .DESCRIPTION
+    PSScriptAnalyzer can end with an error of its own and no finding: one CI run stopped on "You
+    cannot have more than one dynamic module in each dynamic assembly" for a commit that has no
+    finding. That is a failure of the tool, not of the code, and the same command passed on the
+    next run.
+
+    The script block is run up to -MaximumAttempts times. A run that returns, with findings or
+    without, ends the loop: findings are never a reason to run again, so code that has a finding
+    fails on the first pass. Only a run that throws is tried again. The result says which of the
+    two happened, so the caller can tell a reader whether to look at the code or at the tool.
+
+    .PARAMETER Analyze
+    The call to Invoke-ScriptAnalyzer. It must throw when the analyzer fails, so pass
+    -ErrorAction Stop inside it. What it writes is taken as the findings.
+
+    .PARAMETER MaximumAttempts
+    How many times to run the script block before giving up. The default is 3.
+
+    .EXAMPLE
+    Invoke-AnalyzerWithRetry -Analyze { Invoke-ScriptAnalyzer -Path . -Recurse -ErrorAction Stop }
+
+    Analyzes the current folder, and runs the analyzer again, twice at most, if it throws.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.AnalyzerRun. Findings, the findings of the run that returned; Attempts,
+    how many runs were made; AnalyzerErrors, the message of each run that threw; and Completed,
+    whether a run returned at all.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.AnalyzerRun')]
+    param(
+        [Parameter(Mandatory)]
+        [scriptblock]$Analyze,
+
+        [Parameter()]
+        [ValidateRange(1, 10)]
+        [int]$MaximumAttempts = 3
+    )
+
+    $analyzerErrors = [System.Collections.Generic.List[string]]::new()
+    $findings = @()
+    $completed = $false
+    $attempts = 0
+    while (-not $completed -and $attempts -lt $MaximumAttempts) {
+        $attempts++
+        try {
+            $findings = @(& $Analyze)
+            $completed = $true
+        } catch {
+            # Whatever the analyzer threw is the reason to run it again, so nothing narrower
+            # than every error can be caught here. The message is kept and reported.
+            $analyzerErrors.Add($_.Exception.Message)
+        }
+    }
+
+    [PSCustomObject]@{
+        PSTypeName = 'TestEnvironment.Tests.AnalyzerRun'
+        Findings = $findings
+        Attempts = $attempts
+        AnalyzerErrors = $analyzerErrors.ToArray()
+        Completed = $completed
+    }
+}
+
+
+function Get-AnalyzerRunVerdict {
+    <#
+    .SYNOPSIS
+    Judges a run of the analyzer: whether it fails the gate, and why.
+
+    .DESCRIPTION
+    A run with findings fails, and the failure counts them. A run in which the analyzer threw on
+    every attempt fails too, and the failure says that the analyzer failed and reported no
+    finding, so that nobody looks for a finding in the code. A run that returned no finding
+    passes; when an earlier attempt threw, a warning says so, because an analyzer that fails
+    often is worth knowing about even while the gate passes.
+
+    .PARAMETER Run
+    The result of Invoke-AnalyzerWithRetry.
+
+    .EXAMPLE
+    Get-AnalyzerRunVerdict -Run (Invoke-AnalyzerWithRetry -Analyze $analyze)
+
+    Returns the failure and the warning of the run, either of which can be empty.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.AnalyzerVerdict. Failure and Warning, each a message or $null.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.AnalyzerVerdict')]
+    param(
+        [Parameter(Mandatory)]
+        [PSTypeName('TestEnvironment.Tests.AnalyzerRun')]
+        [object]$Run
+    )
+
+    $failure = $null
+    $warning = $null
+    $errorCount = @($Run.AnalyzerErrors).Count
+    if (-not $Run.Completed) {
+        $failure = ('PSScriptAnalyzer itself failed on each of {0} attempt(s) and reported no finding. ' +
+            'This is an error inside the analyzer, not a finding in the code. The last error: {1}') -f
+            $Run.Attempts, @($Run.AnalyzerErrors)[-1]
+    } else {
+        $findingCount = @($Run.Findings).Count
+        if ($findingCount -gt 0) {
+            $failure = "PSScriptAnalyzer reported $findingCount finding(s)."
+        }
+        if ($errorCount -gt 0) {
+            $warning = ('PSScriptAnalyzer itself failed on {0} attempt(s) before it completed on attempt {1}. ' +
+                'The first error: {2}') -f $errorCount, $Run.Attempts, @($Run.AnalyzerErrors)[0]
+        }
+    }
+
+    [PSCustomObject]@{
+        PSTypeName = 'TestEnvironment.Tests.AnalyzerVerdict'
+        Failure = $failure
+        Warning = $warning
+    }
+}
