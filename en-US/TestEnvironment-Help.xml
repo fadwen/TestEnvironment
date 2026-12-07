@@ -3134,7 +3134,7 @@ specified, triggers SecretStore orchestration after account creation.</maml:para
           <maml:name>System.Management.Automation.PSObject</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation results and statistics. Unless -UseSecretStore diverted them to the vault, the generated passwords are included, so treat the object accordingly.</maml:para>
+          <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each generated password, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there with or without -UseSecretStore, so treat the object accordingly.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

@@ -1,12 +1,14 @@
 ﻿function Set-TestVaultSecret {
     <#
     .SYNOPSIS
-        Stores the service app's private key in a SecretStore vault
+        Stores a secret in a SecretStore vault
 
     .DESCRIPTION
-        The secret this holds is the certificate's PFX, base64 encoded - the private key that
-        signs every client assertion. It is the one genuinely sensitive thing the module
-        produces, and it is why the vault path exists at all.
+        The one place the module writes to a vault. Every provider's credential record sends
+        its token, password or client secret here through Export-TestCredentialRecord, and
+        New-EntraServiceApp sends two secrets of its own: the certificate's PFX, base64
+        encoded, which is the private key that signs every client assertion, and the password
+        that unwraps it.
 
         Stored as a SecureString rather than a plain secret. On Windows that means SecretStore
         encrypts it with the vault key rather than holding it as recoverable text, and it keeps
@@ -30,7 +32,7 @@
     .EXAMPLE
         Set-TestVaultSecret -VaultName TestEnvironment -SecretName $name -Secret $pfx
 
-        DESCRIPTION: Stores the private key
+        DESCRIPTION: Stores the base64-encoded PFX under the given name
         OUTPUT: True
         USE CASE: Called by New-TestServiceApp -UseSecretStore
 
@@ -56,7 +58,7 @@
         [System.Security.SecureString]$Secret
     )
 
-    if (-not $PSCmdlet.ShouldProcess("$VaultName\$SecretName", "Store the service app's private key")) {
+    if (-not $PSCmdlet.ShouldProcess("$VaultName\$SecretName", 'Store a secret')) {
         return $false
     }
 
