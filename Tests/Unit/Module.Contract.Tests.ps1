@@ -627,6 +627,65 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'takes no secret as a string parameter' {
+        # SEC-03. A parameter named for a password, a secret, a token or an API key is a
+        # SecureString, or a PSCredential, so the plain value exists only in the function that
+        # sends or protects it. The names listed here end the same way and hold no secret.
+        $notSecrets = @{
+            # The name or id of an SSWS token to revoke, not the token.
+            RevokeApiToken = 'New-OktaEnvironment.ps1', 'New-OktaServiceApp.ps1'
+        }
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                foreach ($found in @(Get-TestSecretParameter -Ast $source.Ast)) {
+                    $files = @()
+                    if ($notSecrets.ContainsKey($found.Name)) { $files = $notSecrets[$found.Name] }
+                    if ($files -contains $source.File) { continue }
+                    '{0}:{1} [{2}]${3}' -f $source.File, $found.Line, $found.Type, $found.Name
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'finds a string parameter named for a secret, and no other' {
+        $source = @'
+function Set-Example {
+    param(
+        [string]$Password,
+        [Parameter(Mandatory)]
+        [string]$ClientSecret,
+        [string[]]$AccessToken,
+        [string]$OldPassword,
+        [string]$GalleryApiKey,
+        [securestring]$NewPassword,
+        [pscredential]$Credential,
+        [switch]$UseDefaultPassword,
+        [array]$PasswordData,
+        [string]$SecretName,
+        [string]$TokenId,
+        [string]$Name
+    )
+    Start-Job -ScriptBlock { param($AccountPassword) }
+}
+'@
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestSecretParameter -Ast $ast)
+
+        $found | Should-BeCollection -Count 5
+        $found[0].Name | Should-Be 'Password'
+        $found[1].Name | Should-Be 'ClientSecret'
+        $found[2].Name | Should-Be 'AccessToken'
+        $found[2].Type | Should-Be 'String[]'
+        $found[3].Name | Should-Be 'OldPassword'
+        $found[4].Name | Should-Be 'GalleryApiKey'
+        $found[4].Line | Should-Be 8
+    }
+
     It 'passes a path that names one item to -LiteralPath' {
         # STY-32. -Path reads [, ], * and ? as wildcard characters, so a path holding brackets
         # finds nothing or the wrong item, with no error. The scope is the module source, the root

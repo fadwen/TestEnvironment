@@ -350,3 +350,67 @@ function Get-TestPathArgument {
         }
     }
 }
+
+function Get-TestSecretParameter {
+    <#
+    .SYNOPSIS
+    Finds parameters that are named for a secret and typed as a string.
+
+    .DESCRIPTION
+    SEC-03 asks for a secret to be taken as a SecureString, or as a PSCredential where a user name
+    travels with it, and never as a string. This reads every parameter in the source, of a
+    function, a script or a script block, and emits the ones whose name says they hold a secret
+    and whose declared type is [string] or [string[]].
+
+    A name says so when it contains Password, or ends in Secret, Token or ApiKey. SecretName,
+    TokenId and other names that only refer to a secret do not end that way and are not emitted.
+    A name that ends that way and holds no secret is for the caller to leave out, by name.
+
+    A parameter with no declared type is not emitted: what it holds cannot be read from the
+    source. The parameters of a Start-Job block are written that way.
+
+    .PARAMETER Ast
+    The parsed source to read, usually a whole file.
+
+    .EXAMPLE
+    Get-TestSecretParameter -Ast $fileAst
+
+    Lists the string parameters in the file that are named for a secret.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.SecretParameter. Line is the line of the parameter, Name its name and
+    Type its declared type.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.SecretParameter')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $parameters = $Ast.FindAll({
+            param($node) $node -is [System.Management.Automation.Language.ParameterAst]
+        }, $true)
+    foreach ($parameter in $parameters) {
+        $name = $parameter.Name.VariablePath.UserPath
+        if ($name -notmatch 'Password|(Secret|Token|ApiKey)$') {
+            continue
+        }
+
+        $declared = @($parameter.Attributes |
+                Where-Object { $_ -is [System.Management.Automation.Language.TypeConstraintAst] })
+        if ($declared.Count -eq 0 -or $parameter.StaticType -notin [string], [string[]]) {
+            continue
+        }
+
+        [PSCustomObject]@{
+            PSTypeName = 'TestEnvironment.Tests.SecretParameter'
+            Line = $parameter.Extent.StartLineNumber
+            Name = $name
+            Type = $parameter.StaticType.Name
+        }
+    }
+}
