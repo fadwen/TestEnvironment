@@ -20,8 +20,9 @@ function New-FreeIPAService {
     $dataPath = Get-FreeIPADataPath
 
     $servicePath = Join-Path -Path $dataPath -ChildPath 'FreeIPAServices.csv'
-    $serviceRows = @(Import-Csv -Path $servicePath -Encoding UTF8)
-    $delegationRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'FreeIPAServiceDelegation.csv') -Encoding UTF8)
+    $serviceRows = @(Import-Csv -LiteralPath $servicePath -Encoding UTF8)
+    $delegationFile = Join-Path -Path $dataPath -ChildPath 'FreeIPAServiceDelegation.csv'
+    $delegationRows = @(Import-Csv -LiteralPath $delegationFile -Encoding UTF8)
     if ($Principal) {
         $serviceRows = @($serviceRows | Where-Object { $Principal -contains $_.Principal })
         $unknown = @($Principal | Where-Object { $serviceRows.Principal -notcontains $_ })

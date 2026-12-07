@@ -633,7 +633,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # module and the Build and Verify scripts. The providers named here have not been
         # converted yet, and each conversion removes its name, so the list only shrinks. A pattern
         # built on a variable folder counts, since that folder's brackets are wildcards as well.
-        $notYet = @('FreeIPA', 'Okta')
+        $notYet = @('Okta')
         $scripts = @(
             Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
             foreach ($folder in 'Build', 'Verify') {

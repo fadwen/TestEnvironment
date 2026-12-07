@@ -19,7 +19,7 @@ function New-FreeIPACertMapRule {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPACertMapRules.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($RuleName) {
         $rows = @($rows | Where-Object { $RuleName -contains $_.Name })
         $unknown = @($RuleName | Where-Object { $rows.Name -notcontains $_ })

@@ -32,7 +32,7 @@ function New-FreeIPAUser {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAUsers.csv'
-    $allRows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $allRows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     $rows = $allRows
 
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }
@@ -309,7 +309,8 @@ function New-FreeIPAUser {
     # users this run processed; a manager outside the selection is left for a fuller run.
     if (-not $SkipGroups) {
         $processed = @($users | ForEach-Object { $_.Username })
-        $groupRows = @(Import-Csv -Path (Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAGroups.csv') -Encoding UTF8)
+        $groupFile = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAGroups.csv'
+        $groupRows = @(Import-Csv -LiteralPath $groupFile -Encoding UTF8)
         foreach ($groupRow in ($groupRows | Where-Object { $_.ManagerUsers })) {
             $managers = @(& $split $groupRow.ManagerUsers | Where-Object { $processed -contains $_ })
             if ($managers.Count -eq 0) { continue }

@@ -19,7 +19,7 @@ function New-FreeIPANetgroup {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPANetgroups.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($NetgroupName) {
         $rows = @($rows | Where-Object { $NetgroupName -contains $_.Name })
         $unknown = @($NetgroupName | Where-Object { $rows.Name -notcontains $_ })
