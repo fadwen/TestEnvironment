@@ -166,6 +166,7 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
     $vaultError = $null
     $vaultMayBeLocked = $false
     $secretNotFound = $false
+    $vaultNotRegistered = $false
 
     if ($env:PSGALLERY_API_KEY) {
         $ApiKey = $env:PSGALLERY_API_KEY
@@ -195,8 +196,13 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
         } catch {
             $secretNotFound = $_.Exception -is [System.Management.Automation.ItemNotFoundException] -or
                 $_.FullyQualifiedErrorId -like 'GetSecretNotFound*'
-            $vaultMayBeLocked = -not $secretNotFound
-            if ($vault) {
+            # A vault name that is not registered, which is what a mistyped -VaultName gives.
+            # There is no such vault to unlock.
+            $vaultNotRegistered = $_.FullyQualifiedErrorId -like 'GetSecretVaultNotFound*'
+            $vaultMayBeLocked = -not $secretNotFound -and -not $vaultNotRegistered
+            if ($vaultNotRegistered) {
+                $vaultError = "No vault named '$vault' is registered. Get-SecretVault lists the registered vaults."
+            } elseif ($vault) {
                 $vaultError = "The secret '$SecretName' could not be read from vault '$vault': " +
                     $_.Exception.Message
             } else {
