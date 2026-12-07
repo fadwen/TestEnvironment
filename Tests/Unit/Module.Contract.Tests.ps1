@@ -757,6 +757,111 @@ function Set-Other($OtherSecret, $Other) { }
         $offending | Should-BeCollection @()
     }
 
+    It 'adds the stub path in every test file that mocks a stubbed command' {
+        # TST-02, TST-31. Pester cannot mock a command that does not exist, and the CI runner has
+        # none of the modules under Tests/Stubs. A file that mocks one of their commands and does
+        # not add the stub path passes only when a file that does has run before it in the same
+        # session, so it fails when the shuffle runs it first.
+        $language = 'System.Management.Automation.Language'
+        $stubRoot = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests') -ChildPath 'Stubs'
+        $stubbed = @(
+            foreach ($file in Get-ChildItem -LiteralPath $stubRoot -Filter *.psm1 -Recurse) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                foreach ($function in $ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $false)) {
+                    $function.Name
+                }
+            }
+        )
+        $stubbed.Count | Should-BeGreaterThan 50
+
+        $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        $testFiles = @(Get-ChildItem -LiteralPath $testRoot -Filter *.Tests.ps1 -Recurse)
+        $testFiles.Count | Should-BeGreaterThan 150
+        $offending = @(
+            foreach ($file in $testFiles) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                $mocked = @(Get-TestStubbedMock -Ast $ast -StubbedName $stubbed)
+                if ($mocked.Count -eq 0) { continue }
+
+                if (-not (Test-TestStubPathLoaded -Ast $ast)) {
+                    '{0} mocks {1}' -f $file.Name, ($mocked -join ', ')
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'finds a stubbed command that is mocked <Case>' -ForEach @(
+        @{ Case = 'by position'; Source = 'Mock Get-ADUser { }'; Expected = @('Get-ADUser') }
+        @{ Case = 'by name'; Source = 'Mock -CommandName Set-Secret -MockWith { }'; Expected = @('Set-Secret') }
+        @{
+            Case = 'after another parameter'
+            Source = 'Mock -ModuleName TestEnvironment Get-ADUser { }'
+            Expected = @('Get-ADUser')
+        }
+        @{
+            Case = 'through a variable, from the list the loop runs over'
+            Source = 'foreach ($cmdlet in ''New-ADUser'', ''Start-Job'', ''Get-ADGroup'') { Mock $cmdlet { } }'
+            Expected = @('Get-ADGroup', 'New-ADUser')
+        }
+        @{ Case = 'nowhere, when only module functions are mocked'; Source = 'Mock Get-Thing { }'; Expected = @() }
+        @{
+            Case = 'nowhere, when a stubbed name is only a string beside literal mocks'
+            Source = 'Mock Get-Thing { ''Get-ADUser'' }'
+            Expected = @()
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+        $stubbedNames = 'Get-ADUser', 'Get-ADGroup', 'New-ADUser', 'Set-Secret'
+
+        $found = @(Get-TestStubbedMock -Ast $ast -StubbedName $stubbedNames)
+
+        $found | Should-BeCollection -Count $Expected.Count
+        for ($index = 0; $index -lt $Expected.Count; $index++) {
+            $found[$index] | Should-Be $Expected[$index]
+        }
+    }
+
+    It 'counts the stub path as added only when it is dot-sourced in a top-level BeforeAll: <Case>' -ForEach @(
+        @{
+            Case = 'a literal path'
+            Source = 'BeforeAll { . (Join-Path $moduleRoot ''Tests\Stubs\Add-ADTestStubPath.ps1'') }'
+            Expected = $true
+        }
+        @{
+            Case = 'an expandable path'
+            Source = 'BeforeAll { . "$moduleRoot\Tests\Stubs\Add-ADTestStubPath.ps1" }'
+            Expected = $true
+        }
+        @{
+            Case = 'a string that only names the script'
+            Source = 'BeforeAll { $unused = ''Tests\Stubs\Add-ADTestStubPath.ps1'' }'
+            Expected = $false
+        }
+        @{
+            Case = 'a call that does not dot-source'
+            Source = 'BeforeAll { & (Join-Path $moduleRoot ''Tests\Stubs\Add-ADTestStubPath.ps1'') }'
+            Expected = $false
+        }
+        @{
+            Case = 'a dot-source outside any BeforeAll'
+            Source = '. (Join-Path $moduleRoot ''Tests\Stubs\Add-ADTestStubPath.ps1'')'
+            Expected = $false
+        }
+        @{
+            Case = 'a dot-source in the BeforeAll of a Describe'
+            Source = 'Describe ''x'' { BeforeAll { . (Join-Path $moduleRoot ''Tests\Stubs\Add-ADTestStubPath.ps1'') } }'
+            Expected = $false
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        Test-TestStubPathLoaded -Ast $ast | Should-Be $Expected
+    }
+
     It 'finds a path given to -Path or -FilePath by name, by position, through a splat and in a pattern' {
         $source = @'
 Get-Item -Path $one

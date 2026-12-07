@@ -18,16 +18,13 @@
     Verified against a live machine where OktaTestEnvironment had configured the store first.
 #>
 
-BeforeDiscovery {
-    # Pester can only mock a command it can resolve, so the SecretStore cmdlets have to exist in
-    # the session before the mocks are defined. They are a real dependency of the vault path and
-    # of nothing else, so where they are absent this Describe skips rather than failing - which
-    # keeps the suite's promise that it runs on a bare host with no gallery modules.
-    $script:HasSecretStore = [bool](Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretStore)
-}
-
 BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
+    # Pester can only mock a command it can resolve, and the CI runner has neither SecretStore nor
+    # SecretManagement. The stubs supply the commands there, and this file adds them itself so
+    # that it does not depend on a file that ran before it. See Tests/Stubs/README.md.
+    . (Join-Path $script:ModuleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -78,7 +75,7 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
     }
 }
 
-Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' -Skip:(-not $script:HasSecretStore) {
+Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
