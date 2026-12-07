@@ -19,10 +19,12 @@ function New-FreeIPARole {
     $marker = Get-FreeIPASeedMarker -Connection $connection
     $dataPath = Get-FreeIPADataPath
 
-    $permissionRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'FreeIPAPermissions.csv') -Encoding UTF8)
-    $privilegeRows = @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath 'FreeIPAPrivileges.csv') -Encoding UTF8)
+    $permissionFile = Join-Path -Path $dataPath -ChildPath 'FreeIPAPermissions.csv'
+    $permissionRows = @(Import-Csv -LiteralPath $permissionFile -Encoding UTF8)
+    $privilegeFile = Join-Path -Path $dataPath -ChildPath 'FreeIPAPrivileges.csv'
+    $privilegeRows = @(Import-Csv -LiteralPath $privilegeFile -Encoding UTF8)
     $rolePath = Join-Path -Path $dataPath -ChildPath 'FreeIPARoles.csv'
-    $roleRows = @(Import-Csv -Path $rolePath -Encoding UTF8)
+    $roleRows = @(Import-Csv -LiteralPath $rolePath -Encoding UTF8)
     if ($RoleName) {
         $roleRows = @($roleRows | Where-Object { $RoleName -contains $_.Name })
         $unknown = @($RoleName | Where-Object { $roleRows.Name -notcontains $_ })

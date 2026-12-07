@@ -21,7 +21,7 @@
     $connection = Get-OktaConnection
 
     $csvPath = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaGroups.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($GroupName) {
         $rows = @($rows | Where-Object { $GroupName -contains $_.Name })

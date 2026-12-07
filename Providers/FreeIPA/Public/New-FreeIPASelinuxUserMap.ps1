@@ -19,7 +19,7 @@ function New-FreeIPASelinuxUserMap {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPASelinuxUserMaps.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($MapName) {
         $rows = @($rows | Where-Object { $MapName -contains $_.Name })
         $unknown = @($MapName | Where-Object { $rows.Name -notcontains $_ })

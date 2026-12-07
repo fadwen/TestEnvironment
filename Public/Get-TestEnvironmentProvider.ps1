@@ -17,7 +17,7 @@ function Get-TestEnvironmentProvider {
             Name = $name
             Active = ($script:ActiveProvider -eq $name)
             DataPath = $provider.DataPath
-            SeedFiles = @(Get-ChildItem -Path $provider.DataPath -Filter *.csv -ErrorAction SilentlyContinue).Count
+            SeedFiles = @(Get-ChildItem -LiteralPath $provider.DataPath -Filter *.csv -ErrorAction SilentlyContinue).Count
         }
     }
 }

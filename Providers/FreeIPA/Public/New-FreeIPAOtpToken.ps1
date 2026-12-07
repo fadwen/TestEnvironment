@@ -19,7 +19,7 @@ function New-FreeIPAOtpToken {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAOtpTokens.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($TokenId) {
         $rows = @($rows | Where-Object { $TokenId -contains $_.Id })
         $unknown = @($TokenId | Where-Object { $rows.Id -notcontains $_ })

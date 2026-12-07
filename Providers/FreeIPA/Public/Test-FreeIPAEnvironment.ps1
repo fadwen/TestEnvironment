@@ -53,7 +53,7 @@ function Test-FreeIPAEnvironment {
     $dataPath = Get-FreeIPADataPath
     $checks = [System.Collections.Generic.List[object]]::new()
 
-    $read = { param($file) @(Import-Csv -Path (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
+    $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath $file) -Encoding UTF8) }
     # FreeIPA returns every attribute as a list, even a single-valued one.
     $first = {
         param($value)

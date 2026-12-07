@@ -20,7 +20,7 @@ function New-FreeIPAIdentityProvider {
     $zone = Get-FreeIPASeedZone -Marker $marker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAIdentityProviders.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($ProviderName) {
         $rows = @($rows | Where-Object { $ProviderName -contains $_.Name })
         $unknown = @($ProviderName | Where-Object { $rows.Name -notcontains $_ })

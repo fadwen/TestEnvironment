@@ -22,7 +22,7 @@ function New-AuthentikScopeMapping {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikScopeMappings.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($MappingName) {
         $rows = @($rows | Where-Object { $MappingName -contains $_.Name })

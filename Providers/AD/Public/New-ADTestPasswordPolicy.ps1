@@ -20,7 +20,7 @@ function New-ADTestPasswordPolicy {
     $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
 
     $csvPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADPasswordPolicies.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($PolicyName) {
         $rows = @($rows | Where-Object { $PolicyName -contains $_.Name })
         $unknown = @($PolicyName | Where-Object { $rows.Name -notcontains $_ })

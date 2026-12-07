@@ -17,7 +17,7 @@
 
     $connection = Get-OktaConnection
 
-    $rows = @(Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaNetworkZones.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-OktaDataPath) 'OktaNetworkZones.csv') -Encoding UTF8)
     if ($ZoneName) {
         $rows = @($rows | Where-Object { $ZoneName -contains $_.Name })
         $unknown = @($ZoneName | Where-Object { $rows.Name -notcontains $_ })

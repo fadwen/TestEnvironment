@@ -19,7 +19,7 @@ function New-AuthentikOutpost {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikOutposts.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($OutpostName) {
         $rows = @($rows | Where-Object { $OutpostName -contains $_.Name })

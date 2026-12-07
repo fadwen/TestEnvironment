@@ -19,7 +19,7 @@ function New-AuthentikEntitlement {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikEntitlements.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     $keyOf = { param($row) '{0}/{1}' -f $row.Application, $row.Name }
 
     if ($EntitlementName) {

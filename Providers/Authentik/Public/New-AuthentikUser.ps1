@@ -32,7 +32,7 @@ function New-AuthentikUser {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikUsers.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }
     if ($UserName) {

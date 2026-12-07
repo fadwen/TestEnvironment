@@ -18,8 +18,8 @@
     $connection = Get-OktaConnection
 
     $dataPath = Get-OktaDataPath
-    $rows = @(Import-Csv -Path (Join-Path $dataPath 'OktaPolicies.csv') -Encoding UTF8)
-    $groupRows = @(Import-Csv -Path (Join-Path $dataPath 'OktaGroups.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'OktaPolicies.csv') -Encoding UTF8)
+    $groupRows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'OktaGroups.csv') -Encoding UTF8)
 
     if ($PolicyName) {
         $rows = @($rows | Where-Object { $PolicyName -contains $_.Name })

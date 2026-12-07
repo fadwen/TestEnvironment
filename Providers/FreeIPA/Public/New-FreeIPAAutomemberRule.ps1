@@ -22,7 +22,7 @@ function New-FreeIPAAutomemberRule {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAAutomemberRules.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
     if ($Target) {
         $rows = @($rows | Where-Object { $Target -contains $_.Target })
         $unknown = @($Target | Where-Object { $rows.Target -notcontains $_ })

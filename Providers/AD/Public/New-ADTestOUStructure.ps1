@@ -129,8 +129,8 @@
             $csvPath = Join-Path $dataPath "ADUsers.csv"
             $departments = @()
 
-            if (Test-Path $csvPath) {
-                $departments = Import-csv $csvPath |
+            if (Test-Path -LiteralPath $csvPath) {
+                $departments = Import-Csv -LiteralPath $csvPath |
                     Select-Object -ExpandProperty Department |
                     Sort-Object -Unique |
                     Where-Object { ![string]::IsNullOrWhiteSpace($_) }
