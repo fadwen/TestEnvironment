@@ -53,7 +53,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                     AppKey = 'expenses'
                     AppName = 'ZZ-TEST-Expenses Web'
                     ClientId = 'client-4001'
-                    ClientSecret = $secret
+                    ClientSecret = ConvertTo-TestSecureString -PlainText $secret
                     Confirm = $false
                     WarningAction = 'SilentlyContinue'
                 }
@@ -87,7 +87,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                         AppKey = $entry.Key
                         AppName = "ZZ-TEST-$($entry.Key)"
                         ClientId = "c$($entry.Id)"
-                        ClientSecret = "s$($entry.Id)"
+                        ClientSecret = ConvertTo-TestSecureString -PlainText "s$($entry.Id)"
                         Confirm = $false
                         WarningAction = 'SilentlyContinue'
                     }
@@ -106,7 +106,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                     AppKey = 'expenses'
                     AppName = 'ZZ-TEST-Expenses Web'
                     ClientId = 'c'
-                    ClientSecret = 's'
+                    ClientSecret = ConvertTo-TestSecureString -PlainText 's'
                     Confirm = $false
                     WarningAction = 'SilentlyContinue'
                 }
@@ -124,7 +124,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                     AppKey = 'expenses'
                     AppName = 'ZZ-TEST-Expenses Web'
                     ClientId = 'c'
-                    ClientSecret = 's'
+                    ClientSecret = ConvertTo-TestSecureString -PlainText 's'
                     Confirm = $false
                     WarningAction = 'SilentlyContinue'
                 }
@@ -155,7 +155,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                         AppKey = 'expenses'
                         AppName = 'ZZ-TEST-Expenses Web'
                         ClientId = 'c'
-                        ClientSecret = 's'
+                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
                         Confirm = $false
                         WarningAction = 'SilentlyContinue'
                     }
@@ -190,7 +190,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                     $script:NextApp++
                     [PSCustomObject]@{ id = $script:NextApp; name = $Body.name; sso = [PSCustomObject]@{ client_id = "cid-$script:NextApp"; client_secret = "secret-$script:NextApp" } }
                 }
-                Mock Export-OneLoginAppSecret { $script:Sent.Add([PSCustomObject]@{ AppKey = $AppKey; ClientId = $ClientId; ClientSecret = $ClientSecret; UseSecretStore = [bool]$UseSecretStore }) }
+                Mock Export-OneLoginAppSecret { $script:Sent.Add([PSCustomObject]@{ AppKey = $AppKey; ClientId = $ClientId; ClientSecret = (ConvertFrom-TestSecureString -SecureString $ClientSecret); UseSecretStore = [bool]$UseSecretStore }) }
             }
         }
 
@@ -279,7 +279,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                         AppKey = 'expenses'
                         AppName = "app $($entry.Id)"
                         ClientId = 'c'
-                        ClientSecret = 's'
+                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
                         Confirm = $false
                         WarningAction = 'SilentlyContinue'
                     }

@@ -171,7 +171,7 @@ function New-FreeIPAServiceApp {
         Path = $recordPath
         BaseUrl = $connection.BaseUrl
         Username = $username
-        Password = $password
+        Password = ConvertTo-TestSecureString -PlainText $password
         CaCertificate = $connection.CaCertificate
         UseSecretStore = $UseSecretStore
         VaultName = $VaultName

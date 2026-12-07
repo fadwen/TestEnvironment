@@ -93,7 +93,7 @@
     $recordArgs = @{
         Path = $Path
         Record = $record
-        Secret = ($PrivateJwk | ConvertTo-Json -Depth 10 -Compress)
+        Secret = ConvertTo-TestSecureString -PlainText ($PrivateJwk | ConvertTo-Json -Depth 10 -Compress)
         SecretField = 'privateJwkProtected'
         SecretName = ('OktaEnvironment-{0}-{1}' -f ([uri]$OrgUrl).Host, $ClientId)
         UseSecretStore = $UseSecretStore

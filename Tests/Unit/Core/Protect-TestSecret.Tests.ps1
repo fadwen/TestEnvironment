@@ -39,7 +39,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
     It 'does not leave the plaintext recoverable by inspection' {
         InModuleScope TestEnvironment {
             $secret = 'kty-RSA-d-VERYSECRETKEYMATERIAL'
-            $protected = Protect-TestSecret -PlainText $secret
+            $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret)
 
             $protected.Value | Should-NotBe $secret
             $protected.Value.Contains('VERYSECRET') | Should-BeFalse
@@ -50,7 +50,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
     It 'round-trips exactly, including JSON punctuation and non-ASCII' {
         InModuleScope TestEnvironment {
             $secret = '{"kty":"RSA","note":"a `$dollar, a ''quote'' and Z' + [string][char]0xFC + 'rich"}'
-            $protected = Protect-TestSecret -PlainText $secret
+            $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret)
 
             Unprotect-TestSecret -Method $protected.Method -Value $protected.Value |
                 Should-Be $secret
@@ -62,7 +62,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
         # wrong value here is unrecoverable rather than merely inaccurate.
         InModuleScope TestEnvironment {
             if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
-                (Protect-TestSecret -PlainText 'x').Method | Should-Be 'DPAPI'
+                (Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'x')).Method | Should-Be 'DPAPI'
             }
         }
     }
@@ -78,7 +78,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
         # if the Method says DPAPI, the value must not be a hex encoding of the plaintext.
         InModuleScope TestEnvironment {
             $secret = 'SECRETKEYMATERIAL'
-            $protected = Protect-TestSecret -PlainText $secret -WarningAction SilentlyContinue
+            $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret) -WarningAction SilentlyContinue
 
             if ($protected.Method -eq 'DPAPI') {
                 $isHex = ($protected.Value -match '^[0-9a-fA-F]+$' -and
@@ -100,9 +100,32 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
             $isWin32 = $PSVersionTable['Platform'] -eq 'Win32NT'
             $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $isWin32 -or ($env:OS -eq 'Windows_NT')
 
-            $method = (Protect-TestSecret -PlainText 'x' -WarningAction SilentlyContinue).Method
+            $method = (Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'x') -WarningAction SilentlyContinue).Method
 
             if ($onWindows) { $method | Should-Be 'DPAPI' } else { $method | Should-Be 'None' }
+        }
+    }
+
+    It 'takes the secret as a SecureString and refuses an empty one' {
+        InModuleScope TestEnvironment {
+            (Get-Command -Name Protect-TestSecret).Parameters['Secret'].ParameterType |
+                Should-Be ([System.Security.SecureString])
+
+            { Protect-TestSecret -Secret ([System.Security.SecureString]::new()) } |
+                Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Protect-TestSecret'
+        }
+    }
+
+    It 'returns the plain value with Method None where the platform has no DPAPI' {
+        InModuleScope TestEnvironment {
+            Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+            $secret = 'tok-' + [string][char]0xE9 + '-42'
+
+            $secure = ConvertTo-TestSecureString -PlainText $secret
+            $protected = Protect-TestSecret -Secret $secure -WarningAction SilentlyContinue
+
+            $protected.Method | Should-Be 'None'
+            [string]::Equals($protected.Value, $secret, [StringComparison]::Ordinal) | Should-BeTrue
         }
     }
 

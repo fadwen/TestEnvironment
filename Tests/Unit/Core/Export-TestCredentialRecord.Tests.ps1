@@ -33,7 +33,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
             $script:Vault = @{}
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = $PlainText }
+            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:Vault[$SecretName] }
             $script:WriteRecord = {
                 param([string]$Json)
@@ -48,7 +48,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
             $recordArgs = @{
                 Path = $script:Record
                 Record = $script:Fields
-                Secret = 'tok-Zoë-秘密'
+                Secret = ConvertTo-TestSecureString -PlainText 'tok-Zoë-秘密'
                 SecretField = 'tokenProtected'
                 SecretName = 'Lab-x'
                 Confirm = $false
@@ -78,7 +78,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
             $recordArgs = @{
                 Path = $script:Record
                 Record = $script:Fields
-                Secret = 'tok'
+                Secret = ConvertTo-TestSecureString -PlainText 'tok'
                 SecretField = 'tokenProtected'
                 SecretName = 'Lab-x'
                 UseSecretStore = $true
@@ -100,11 +100,32 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
         }
     }
 
+    It 'takes the secret as a SecureString on the way in and on the way to the vault, and refuses an empty one' {
+        InModuleScope TestEnvironment {
+            foreach ($command in 'Export-TestCredentialRecord', 'Set-TestVaultSecret') {
+                (Get-Command -Name $command).Parameters['Secret'].ParameterType |
+                    Should-Be ([System.Security.SecureString])
+            }
+
+            $exportArgs = @{
+                Path = $script:Record
+                Record = $script:Fields
+                Secret = [System.Security.SecureString]::new()
+                SecretField = 'tokenProtected'
+                SecretName = 'Lab-x'
+                Confirm = $false
+            }
+            { Export-TestCredentialRecord @exportArgs } |
+                Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Export-TestCredentialRecord'
+            Test-Path -LiteralPath $script:Record | Should-BeFalse
+        }
+    }
+
     It 'refuses to write anything when the vault is not usable, so no record ever names a secret that was not stored' {
         InModuleScope TestEnvironment {
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
 
-            { Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret 'tok' -SecretField tokenProtected -SecretName 'Lab-x' -UseSecretStore -VaultName 'LabVault' -Confirm:$false } |
+            { Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret (ConvertTo-TestSecureString -PlainText 'tok') -SecretField tokenProtected -SecretName 'Lab-x' -UseSecretStore -VaultName 'LabVault' -Confirm:$false } |
                 Should-Throw -ExceptionMessage '*not usable*'
             Test-Path -LiteralPath $script:Record | Should-BeFalse
             Should-NotInvoke Set-TestVaultSecret
@@ -113,14 +134,14 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
 
     It 'writes nothing under -WhatIf' {
         InModuleScope TestEnvironment {
-            $null = Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret 'tok' -SecretField tokenProtected -SecretName 'Lab-x' -WhatIf
+            $null = Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret (ConvertTo-TestSecureString -PlainText 'tok') -SecretField tokenProtected -SecretName 'Lab-x' -WhatIf
             Test-Path -LiteralPath $script:Record | Should-BeFalse
         }
     }
 
     It 'restricts the record and its folder to the current user' -Skip:(-not $script:OnWindows) {
         InModuleScope TestEnvironment {
-            $null = Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret 'tok' -SecretField tokenProtected -SecretName 'Lab-x' -Confirm:$false
+            $null = Export-TestCredentialRecord -Path $script:Record -Record $script:Fields -Secret (ConvertTo-TestSecureString -PlainText 'tok') -SecretField tokenProtected -SecretName 'Lab-x' -Confirm:$false
 
             $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
             foreach ($target in $script:Record, (Split-Path $script:Record -Parent)) {

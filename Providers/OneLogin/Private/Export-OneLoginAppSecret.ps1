@@ -34,7 +34,7 @@ function Export-OneLoginAppSecret {
         The app's client id.
 
     .PARAMETER ClientSecret
-        The app's client secret.
+        The app's client secret, as a SecureString.
 
     .PARAMETER UseSecretStore
         Keep the secret in a SecretStore vault rather than in the record.
@@ -65,8 +65,6 @@ function Export-OneLoginAppSecret {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'ClientSecret',
-        Justification = 'The secret arrives as text in the API response and is protected before it touches disk.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType([PSCustomObject])]
     param(
@@ -91,8 +89,8 @@ function Export-OneLoginAppSecret {
         [string]$ClientId,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$ClientSecret,
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$ClientSecret,
 
         [Parameter()]
         [switch]$UseSecretStore,

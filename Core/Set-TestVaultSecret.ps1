@@ -18,8 +18,8 @@
     .PARAMETER SecretName
         Name of the secret, which is derived from the tenant so several tenants can coexist
 
-    .PARAMETER PlainText
-        The base64-encoded PFX to store
+    .PARAMETER Secret
+        The secret to store, such as the base64-encoded PFX. An empty one is refused.
 
     .INPUTS
         None.
@@ -28,7 +28,7 @@
         System.Boolean, true when the secret was written.
 
     .EXAMPLE
-        Set-TestVaultSecret -VaultName TestEnvironment -SecretName $name -PlainText $pfx
+        Set-TestVaultSecret -VaultName TestEnvironment -SecretName $name -Secret $pfx
 
         DESCRIPTION: Stores the private key
         OUTPUT: True
@@ -40,8 +40,6 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-        Justification = 'The PFX is already in memory as a base64 string - it has to be, to have been exported. Converting it to a SecureString is what puts it into the vault encrypted rather than as recoverable text.')]
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     [OutputType([bool])]
     param(
@@ -54,16 +52,15 @@
         [string]$SecretName,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$PlainText
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$Secret
     )
 
     if (-not $PSCmdlet.ShouldProcess("$VaultName\$SecretName", "Store the service app's private key")) {
         return $false
     }
 
-    $secure = ConvertTo-SecureString -String $PlainText -AsPlainText -Force
-    Set-Secret -Name $SecretName -SecureStringSecret $secure -Vault $VaultName -ErrorAction Stop
+    Set-Secret -Name $SecretName -SecureStringSecret $Secret -Vault $VaultName -ErrorAction Stop
 
     Write-Verbose "Stored '$SecretName' in vault '$VaultName'"
     return $true

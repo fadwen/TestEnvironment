@@ -123,7 +123,8 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
 
             Should-Invoke New-FreeIPAHttpClient -Times 1 -Exactly -ParameterFilter { $CaCertificate -like '-----BEGIN CERTIFICATE-----*' }
             Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and $OldPassword -eq 'old-pw' }
-            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Path -eq 'C:\record.json' -and $Password -ne 'old-pw' -and $CaCertificate -like '-----BEGIN*' }
+            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Path -eq 'C:\record.json' -and
+                    (ConvertFrom-TestSecureString -SecureString $Password) -ne 'old-pw' -and $CaCertificate -like '-----BEGIN*' }
             $script:FreeIPAConnection.AuthType | Should-Be 'ServiceAccount'
             $script:FreeIPAConnection.Identity | Should-Be 'zz-test-automation'
             $script:FreeIPAConnection.CredentialPath | Should-Be 'C:\record.json'
