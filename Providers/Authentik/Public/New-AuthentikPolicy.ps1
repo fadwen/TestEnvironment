@@ -22,7 +22,7 @@ function New-AuthentikPolicy {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $csvPath = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikPolicies.csv'
-    $rows = @(Import-Csv -Path $csvPath -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     if ($PolicyName) {
         $rows = @($rows | Where-Object { $PolicyName -contains $_.Name })
