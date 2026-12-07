@@ -213,6 +213,162 @@ function Get-TestCommandScriptBlock {
 }
 
 
+function Get-TestStubbedMock {
+    <#
+    .SYNOPSIS
+    Lists the stubbed commands that a test file mocks.
+
+    .DESCRIPTION
+    Pester cannot mock a command that does not exist, so a test file that mocks a command from
+    Tests/Stubs has to add the stub path itself. This reads the Mock calls in a parsed test file
+    and emits the name of each mocked command that is one of the stubbed ones.
+
+    The name is read from -CommandName or from the first positional argument. When it is a
+    literal, that is the mocked command. When it is not, as in a loop that mocks each name of a
+    list through a variable, what is mocked cannot be read from the call, so every string
+    constant in the file that is a stubbed name counts as mocked.
+
+    .PARAMETER Ast
+    The parsed test file.
+
+    .PARAMETER StubbedName
+    The names of the commands the stub modules define.
+
+    .EXAMPLE
+    Get-TestStubbedMock -Ast $fileAst -StubbedName 'Get-ADUser', 'Set-Secret'
+
+    Lists which of the two commands the file mocks.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The name of each stubbed command the file mocks, once, sorted.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast,
+
+        [Parameter(Mandatory)]
+        [string[]]$StubbedName
+    )
+
+    $mocks = $Ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Mock'
+        }, $true)
+
+    $nameUnknown = $false
+    $names = @(
+        foreach ($mock in $mocks) {
+            # The command name is the value of -CommandName, or the first argument that is not
+            # the value of another parameter. Verifiable is the one switch Mock has.
+            $nameElement = $null
+            $elements = @($mock.CommandElements)
+            for ($index = 1; $index -lt $elements.Count; $index++) {
+                $element = $elements[$index]
+                if ($element -is [System.Management.Automation.Language.CommandParameterAst]) {
+                    $isName = 'CommandName' -like "$($element.ParameterName)*"
+                    if ($isName -and $null -ne $element.Argument) {
+                        $nameElement = $element.Argument
+                        break
+                    }
+                    if ($isName -and $index + 1 -lt $elements.Count) {
+                        $nameElement = $elements[$index + 1]
+                        break
+                    }
+                    if ($null -eq $element.Argument -and 'Verifiable' -notlike "$($element.ParameterName)*") {
+                        $index++
+                    }
+                    continue
+                }
+
+                $nameElement = $element
+                break
+            }
+
+            if ($nameElement -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                $nameElement.Value
+            } else {
+                $nameUnknown = $true
+            }
+        }
+
+        if ($nameUnknown) {
+            $constants = $Ast.FindAll({
+                    param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst]
+                }, $true)
+            foreach ($constant in $constants) {
+                $constant.Value
+            }
+        }
+    )
+
+    $names | Where-Object { $StubbedName -contains $_ } | Sort-Object -Unique
+}
+
+
+function Test-TestStubPathLoaded {
+    <#
+    .SYNOPSIS
+    Tests whether a test file dot-sources the stub path script before its tests run.
+
+    .DESCRIPTION
+    A test file adds the stubs by dot-sourcing Tests/Stubs/Add-ADTestStubPath.ps1. This is true
+    when the parsed file holds that dot-source inside a BeforeAll block that is not nested in a
+    Describe or a Context, which is the one place that runs before every mock in the file.
+
+    A string that only names the script is not a dot-source and does not count. The path may be
+    a literal, an expandable string or a Join-Path call: the text of the dot-source statement
+    has to name the script.
+
+    .PARAMETER Ast
+    The parsed test file.
+
+    .EXAMPLE
+    Test-TestStubPathLoaded -Ast $fileAst
+
+    Returns True when the file's top-level BeforeAll dot-sources Add-ADTestStubPath.ps1.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $dotSources = $Ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot -and
+            $node.Extent.Text -like '*Add-ADTestStubPath.ps1*'
+        }, $true)
+
+    foreach ($dotSource in $dotSources) {
+        $blocks = @(
+            for ($parent = $dotSource.Parent; $null -ne $parent; $parent = $parent.Parent) {
+                if ($parent -is [System.Management.Automation.Language.CommandAst]) {
+                    $parent.GetCommandName()
+                }
+            }
+        )
+        if ($blocks -contains 'BeforeAll' -and $blocks -notcontains 'Describe' -and $blocks -notcontains 'Context') {
+            return $true
+        }
+    }
+
+    $false
+}
+
+
 function Get-TestPathArgument {
     <#
     .SYNOPSIS
