@@ -38,6 +38,8 @@
 
         Set-Secret -Name PSGallery-ApiKey -Vault <vault> -Secret '<key>'
 
+    and, unless <vault> is the default vault, pass -VaultName <vault> on each run.
+
 .PARAMETER VaultName
     The SecretManagement vault that holds the secret. Defaults to the vault that is registered
     as the default. The secret is read from this vault only, and stays a SecureString until the
@@ -156,7 +158,14 @@ if (-not $StagingPath) {
 # and the parameter as the override.
 $storedKey = $null
 if (-not $WhatIfPreference -and -not $ApiKey) {
+    # Why the vault gave no key, and which advice fits it. A store that may be locked and a
+    # secret that is not in the vault that was read need different advice, and a reason this
+    # script found for itself (no default vault, a secret of the wrong kind, an empty one)
+    # needs neither.
+    $vault = $VaultName
     $vaultError = $null
+    $vaultMayBeLocked = $false
+    $secretNotFound = $false
 
     if ($env:PSGALLERY_API_KEY) {
         $ApiKey = $env:PSGALLERY_API_KEY
@@ -172,22 +181,43 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
         #
         # The vault is named, so the key is read from one place and not from whichever registered
         # vault answers first, and it stays a SecureString until the publish call (SEC-50, SEC-07).
+        $stored = $null
         try {
-            $vault = $VaultName
             if (-not $vault) {
                 $default = @(Get-SecretVault -ErrorAction Stop | Where-Object -Property IsDefault -EQ -Value $true)
-                if ($default.Count -eq 0) {
-                    throw 'No vault is registered as the default. Pass -VaultName.'
+                if ($default.Count -gt 0) {
+                    $vault = $default[0].Name
                 }
-                $vault = $default[0].Name
             }
-            $stored = Get-Secret -Name $SecretName -Vault $vault -ErrorAction Stop
-            if ($stored -isnot [System.Security.SecureString]) {
-                throw "The secret '$SecretName' in vault '$vault' is not a string secret."
+            if ($vault) {
+                $stored = Get-Secret -Name $SecretName -Vault $vault -ErrorAction Stop
             }
-            $storedKey = $stored
         } catch {
-            $vaultError = $_.Exception.Message
+            $secretNotFound = $_.Exception -is [System.Management.Automation.ItemNotFoundException] -or
+                $_.FullyQualifiedErrorId -like 'GetSecretNotFound*'
+            $vaultMayBeLocked = -not $secretNotFound
+            if ($vault) {
+                $vaultError = "The secret '$SecretName' could not be read from vault '$vault': " +
+                    $_.Exception.Message
+            } else {
+                $vaultError = "The registered vaults could not be listed: $($_.Exception.Message)"
+            }
+        }
+
+        if (-not $vaultError) {
+            if (-not $vault) {
+                $vaultError = 'No vault is registered as the default. Pass -VaultName <vault> to name the one ' +
+                    'that holds the key.'
+            } elseif ($stored -isnot [System.Security.SecureString]) {
+                $vaultError = "The secret '$SecretName' in vault '$vault' is not a string secret, so it is " +
+                    'not an API key.'
+            } elseif ($stored.Length -eq 0) {
+                # An empty SecureString is an object, so it would count as a key, pass every
+                # check below and fail only at the publish call.
+                $vaultError = "The secret '$SecretName' in vault '$vault' is empty."
+            } else {
+                $storedKey = $stored
+            }
         }
 
         if ($storedKey) {
@@ -200,12 +230,19 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
             'No PowerShell Gallery API key found.'
         )
         if ($vaultError) {
-            $lines += "The secret vault could not be read: $vaultError"
-            $lines += 'If the key is already stored there, run Unlock-SecretStore and try again.'
+            $lines += $vaultError
+            if ($vaultMayBeLocked) {
+                $lines += 'If the key is already stored there, run Unlock-SecretStore and try again.'
+            }
+            if ($secretNotFound -and -not $VaultName) {
+                $lines += 'Only the default vault was read. If the key is in another vault, pass ' +
+                    '-VaultName <vault>.'
+            }
             $lines += ''
         }
         $lines += 'Create a key at https://www.powershellgallery.com/account/apikeys, then supply it by any of:'
-        $lines += "  Set-Secret -Name $SecretName -Vault <vault> -Secret '<key>'   (stored once, recommended)"
+        $lines += "  Set-Secret -Name $SecretName -Vault <vault> -Secret '<key>'   (stored once, recommended;"
+        $lines += '      then pass -VaultName <vault> on each run, unless <vault> is the default vault)'
         $lines += '  $env:PSGALLERY_API_KEY = ''<key>''            (this session only)'
         $lines += "  ./Build/Publish-Module.ps1 -ApiKey '<key>'    (one-off)"
 
