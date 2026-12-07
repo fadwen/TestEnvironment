@@ -587,3 +587,71 @@ function Get-TestSecretParameter {
         }
     }
 }
+
+function Get-TestPositionalJoinPath {
+    <#
+    .SYNOPSIS
+    Finds calls of Join-Path that pass a path by position.
+
+    .DESCRIPTION
+    STY-14 asks for named parameters, and allows one leading positional argument only where it
+    cannot be misread. Join-Path takes two paths, so a call that leaves either unnamed has to be
+    read against the order of its parameters, and the module once wrote the same call both ways.
+
+    This reads every call of Join-Path in the source and emits each one in which an argument is
+    given without its parameter name. The values of -Path, -ChildPath, -AdditionalChildPath and
+    -Credential are skipped as the values they are, also when the name is abbreviated; -Resolve
+    takes no value. An argument that is splatted is not a positional one.
+
+    .PARAMETER Ast
+    The parsed source to read.
+
+    .EXAMPLE
+    Get-TestPositionalJoinPath -Ast $ast
+
+    Emits one object for each call of Join-Path in $ast that has a positional argument.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.PositionalJoinPath. Line, the line of the call, and Text, the call.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.PositionalJoinPath')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $language = 'System.Management.Automation.Language'
+    $valueParameters = 'Path', 'ChildPath', 'AdditionalChildPath', 'Credential'
+    $calls = $Ast.FindAll({
+            param($node)
+            $node -is "$language.CommandAst" -and $node.GetCommandName() -eq 'Join-Path'
+        }, $true)
+
+    foreach ($call in $calls) {
+        $positionalCount = 0
+        $expectsValue = $false
+        foreach ($element in @($call.CommandElements | Select-Object -Skip 1)) {
+            if ($element -is "$language.CommandParameterAst") {
+                # A parameter written -Name:value carries its value in Argument.
+                $takesValue = @($valueParameters | Where-Object { $_ -like "$($element.ParameterName)*" }).Count -gt 0
+                $expectsValue = $takesValue -and $null -eq $element.Argument
+            } elseif ($expectsValue) {
+                $expectsValue = $false
+            } elseif (-not ($element -is "$language.VariableExpressionAst" -and $element.Splatted)) {
+                $positionalCount++
+            }
+        }
+
+        if ($positionalCount -gt 0) {
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.PositionalJoinPath'
+                Line = $call.Extent.StartLineNumber
+                Text = $call.Extent.Text
+            }
+        }
+    }
+}

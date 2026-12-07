@@ -23,7 +23,7 @@
 
         # Get data paths
         $dataPath = Get-ADTestDataPath
-        $groupsCSV = Join-Path $dataPath "ADSecurityGroups.csv"
+        $groupsCSV = Join-Path -Path $dataPath -ChildPath "ADSecurityGroups.csv"
 
         # Verify prerequisites
         if (-not (Test-Path -LiteralPath $groupsCSV)) {

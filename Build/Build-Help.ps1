@@ -81,10 +81,10 @@ Set-StrictMode -Version Latest
 
 $moduleName = 'TestEnvironment'
 $helpFileName = "$moduleName-Help.xml"
-$docsPath = Join-Path $ModuleRoot 'docs' $moduleName
-$manifest = Join-Path $ModuleRoot "$moduleName.psd1"
-$mamlRoot = Join-Path $ModuleRoot 'maml'
-$cultureDir = Join-Path $ModuleRoot 'en-US'
+$docsPath = Join-Path -Path $ModuleRoot -ChildPath 'docs' -AdditionalChildPath $moduleName
+$manifest = Join-Path -Path $ModuleRoot -ChildPath "$moduleName.psd1"
+$mamlRoot = Join-Path -Path $ModuleRoot -ChildPath 'maml'
+$cultureDir = Join-Path -Path $ModuleRoot -ChildPath 'en-US'
 
 if (-not (Test-Path -LiteralPath $docsPath)) {
     throw "Help Markdown not found at '$docsPath'. Generate it with New-MarkdownCommandHelp -ModuleInfo (Get-Module $moduleName) -OutputFolder (Split-Path -Parent '$docsPath')."
@@ -189,13 +189,13 @@ $commandFiles |
     Import-MarkdownCommandHelp -LiteralPath { $_.FilePath } |
     Export-MamlCommandHelp -OutputFolder $mamlRoot -Force | Out-Null
 
-$built = Join-Path $mamlRoot $moduleName $helpFileName
+$built = Join-Path -Path $mamlRoot -ChildPath $moduleName -AdditionalChildPath $helpFileName
 if (-not (Test-Path -LiteralPath $built)) {
     # The output folder may not exist at all - on a fresh checkout maml/ is git-ignored and
     # absent, and it also stays absent if Export-MamlCommandHelp was suppressed. Listing it
     # unguarded throws 'Cannot find path' and buries the actual failure under a message
     # about the diagnostic.
-    $outputDir = Join-Path $mamlRoot $moduleName
+    $outputDir = Join-Path -Path $mamlRoot -ChildPath $moduleName
     $produced = if (Test-Path -LiteralPath $outputDir) {
         (Get-ChildItem -LiteralPath $outputDir -File).Name -join ', '
     } else {
@@ -207,6 +207,6 @@ if (-not (Test-Path -LiteralPath $built)) {
 New-Item -Path $cultureDir -ItemType Directory -Force | Out-Null
 Copy-Item -LiteralPath $built -Destination $cultureDir -Force
 
-$final = Join-Path $cultureDir $helpFileName
+$final = Join-Path -Path $cultureDir -ChildPath $helpFileName
 Write-Information "Compiled help: $final" -InformationAction Continue
 Get-Item -LiteralPath $final

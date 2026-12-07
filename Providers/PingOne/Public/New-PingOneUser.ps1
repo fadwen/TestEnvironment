@@ -26,14 +26,14 @@ function New-PingOneUser {
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
     $attributeName = $script:PingOneSeedAttributeName
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOneUsers.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneUsers.csv') -Encoding UTF8)
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }
     if ($Username) { $rows = @($rows | Where-Object { $Username -contains $_.Key }) }
 
     # A population's display name comes from the populations file rather than from its key,
     # because 'empty-hold' is 'Offboarding Hold' and no casing rule turns one into the other.
     $populationNameByKey = @{}
-    foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOnePopulations.csv') -Encoding UTF8)) {
+    foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv') -Encoding UTF8)) {
         $nameArgs = @{
             Key = $populationRow.Name
             Kind = 'DisplayName'
@@ -49,7 +49,7 @@ function New-PingOneUser {
     }
 
     $groupRows = @{}
-    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOneGroups.csv') -Encoding UTF8)) {
+    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv') -Encoding UTF8)) {
         $groupRows[$groupRow.Key] = $groupRow
     }
     $groupByName = @{}

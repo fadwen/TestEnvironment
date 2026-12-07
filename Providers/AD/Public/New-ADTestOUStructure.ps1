@@ -126,7 +126,7 @@
             # Create department-based user OUs
             Write-TestMessage -Message "Analyzing departments from ADUsers.csv..." -Type Info
             $dataPath = Get-ADTestDataPath
-            $csvPath = Join-Path $dataPath "ADUsers.csv"
+            $csvPath = Join-Path -Path $dataPath -ChildPath "ADUsers.csv"
             $departments = @()
 
             if (Test-Path -LiteralPath $csvPath) {

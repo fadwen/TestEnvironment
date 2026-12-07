@@ -23,11 +23,11 @@ function New-OneLoginPolicy {
     $scope = if ($Tier) { Get-OneLoginSeedScope -Tier $Tier } else { Get-OneLoginSeedScope }
     $dataPath = Get-OneLoginDataPath
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginPolicies.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginPolicies.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $groupNameByKey = @{}
-    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginGroups.csv') -Encoding UTF8)) {
+    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginGroups.csv') -Encoding UTF8)) {
         $groupNameByKey[$groupRow.Key] = Resolve-OneLoginSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
     }
 

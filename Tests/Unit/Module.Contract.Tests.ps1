@@ -757,6 +757,77 @@ function Set-Other($OtherSecret, $Other) { }
         $offending | Should-BeCollection @()
     }
 
+    It 'names the parameters of every Join-Path call' {
+        # STY-14. Join-Path takes two paths, and the module wrote the call both ways: with
+        # -Path and -ChildPath, and with two positional arguments. The scope is the one the
+        # -LiteralPath test reads: the module source, the root module and the Build and Verify
+        # scripts.
+        $scripts = @(
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
+            foreach ($folder in 'Build', 'Verify') {
+                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
+            }
+        )
+        $scripts.Count | Should-BeGreaterThan 2
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $sources = @(
+            $script:ModuleSource
+            foreach ($file in $scripts) {
+                [PSCustomObject]@{
+                    File = $file.Name
+                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                        $file.FullName, [ref]$null, [ref]$null)
+                }
+            }
+        )
+
+        $offending = @(
+            foreach ($source in $sources) {
+                foreach ($found in @(Get-TestPositionalJoinPath -Ast $source.Ast)) {
+                    '{0}:{1} {2}' -f $source.File, $found.Line, $found.Text
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'finds a Join-Path call with a positional argument: <Case>' -ForEach @(
+        @{ Case = 'two positional paths'; Source = 'Join-Path $root ''Data'''; Expected = 1 }
+        @{ Case = 'a positional path before -ChildPath'; Source = 'Join-Path $root -ChildPath ''Data'''; Expected = 1 }
+        @{ Case = 'a positional child after -Path'; Source = 'Join-Path -Path $root ''Data'''; Expected = 1 }
+        @{ Case = 'a positional path given as a call'; Source = 'Join-Path (Get-Root) ''Data'''; Expected = 1 }
+        @{
+            Case = 'a nested call, each with positional paths'
+            Source = 'Join-Path (Join-Path $root ''a'') ''b'''
+            Expected = 2
+        }
+        @{ Case = 'three positional paths'; Source = 'Join-Path $root ''a'' ''b'''; Expected = 1 }
+        @{ Case = 'both named'; Source = 'Join-Path -Path $root -ChildPath ''Data'''; Expected = 0 }
+        @{ Case = 'both named, in the other order'; Source = 'Join-Path -ChildPath ''Data'' -Path $root'; Expected = 0 }
+        @{ Case = 'named and abbreviated'; Source = 'Join-Path -Pa $root -Ch ''Data'''; Expected = 0 }
+        @{ Case = 'named with a colon'; Source = 'Join-Path -Path:$root -ChildPath:''Data'''; Expected = 0 }
+        @{ Case = 'named, with -Resolve between'; Source = 'Join-Path -Path $root -Resolve -ChildPath ''Data'''; Expected = 0 }
+        @{
+            Case = 'three named'
+            Source = 'Join-Path -Path $root -ChildPath ''a'' -AdditionalChildPath ''b'''
+            Expected = 0
+        }
+        @{ Case = 'a splatted table'; Source = 'Join-Path @joinParameters'; Expected = 0 }
+        @{ Case = 'another command'; Source = 'Split-Path $root -Parent'; Expected = 0 }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestPositionalJoinPath -Ast $ast)
+
+        $found | Should-BeCollection -Count $Expected
+        if ($Expected -gt 0) {
+            $found[0] | Should-HaveType 'TestEnvironment.Tests.PositionalJoinPath'
+            $found[0].Line | Should-Be 1
+        }
+    }
+
     It 'adds the stub path in every test file that mocks a stubbed command' {
         # TST-02, TST-31. Pester cannot mock a command that does not exist, and the CI runner has
         # none of the modules under Tests/Stubs. A file that mocks one of their commands and does

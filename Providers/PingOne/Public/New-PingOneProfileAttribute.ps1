@@ -17,7 +17,7 @@ function New-PingOneProfileAttribute {
 
     $connection = Get-PingOneConnection
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOneProfileAttributes.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneProfileAttributes.csv') -Encoding UTF8)
     if ($Name) { $rows = @($rows | Where-Object { $Name -contains $_.Name }) }
 
     $schema = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $connection |

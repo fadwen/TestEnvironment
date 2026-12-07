@@ -21,7 +21,7 @@ function New-OneLoginMfaFactor {
 
     $connection = Get-OneLoginConnection
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-OneLoginDataPath) 'OneLoginUsers.csv') -Encoding UTF8 | Where-Object { $_.Mfa })
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginUsers.csv') -Encoding UTF8 | Where-Object { $_.Mfa })
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }
     if ($Username) { $rows = @($rows | Where-Object { $Username -contains $_.Key }) }
 

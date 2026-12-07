@@ -69,8 +69,8 @@
     $props = 'gPCFileSysPath', 'gPCMachineExtensionNames', 'versionNumber'
     $gpoObject = Get-ADObject -Identity $adPath -Properties $props -ErrorAction Stop
 
-    $secEdit = Join-Path $gpoObject.gPCFileSysPath 'Machine\Microsoft\Windows NT\SecEdit'
-    $template = Join-Path $secEdit 'GptTmpl.inf'
+    $secEdit = Join-Path -Path $gpoObject.gPCFileSysPath -ChildPath 'Machine\Microsoft\Windows NT\SecEdit'
+    $template = Join-Path -Path $secEdit -ChildPath 'GptTmpl.inf'
 
     if (-not $PSCmdlet.ShouldProcess($template, 'Write user rights')) {
         return
@@ -111,7 +111,7 @@
     $newVersion = [int]$gpoObject.versionNumber + 1
     Set-ADObject -Identity $adPath -Replace @{ versionNumber = $newVersion } -ErrorAction Stop
 
-    $gptIni = Join-Path $gpoObject.gPCFileSysPath 'GPT.INI'
+    $gptIni = Join-Path -Path $gpoObject.gPCFileSysPath -ChildPath 'GPT.INI'
     if (Test-Path -LiteralPath $gptIni) {
         $ini = Get-Content -LiteralPath $gptIni
         $ini = $ini | ForEach-Object {

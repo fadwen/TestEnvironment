@@ -54,8 +54,8 @@
 
         # Get data paths
         $dataPath = Get-ADTestDataPath
-        $usersCSV = Join-Path $dataPath "ADUsers.csv"
-        $imageFolder = Join-Path $dataPath "UserImages"
+        $usersCSV = Join-Path -Path $dataPath -ChildPath "ADUsers.csv"
+        $imageFolder = Join-Path -Path $dataPath -ChildPath "UserImages"
 
         # Verify prerequisites
         if (-not (Test-Path -LiteralPath $usersCSV)) {
@@ -270,7 +270,7 @@
 
                                 # Add photo if requested and available
                                 if ($IncludePhotos) {
-                                    $photoPath = Join-Path $imageFolder "$($user.Name).jpg"
+                                    $photoPath = Join-Path -Path $imageFolder -ChildPath "$($user.Name).jpg"
                                     if (Test-Path -LiteralPath $photoPath) {
                                         try {
                                             $photo = [System.IO.File]::ReadAllBytes($photoPath)

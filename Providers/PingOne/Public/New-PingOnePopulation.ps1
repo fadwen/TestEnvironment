@@ -18,7 +18,7 @@ function New-PingOnePopulation {
     $connection = Get-PingOneConnection
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOnePopulations.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $existing = @{}

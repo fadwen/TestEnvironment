@@ -164,7 +164,7 @@ function Get-PingOneSeededObject {
         }
 
         'Attributes' {
-            $declared = @(Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOneProfileAttributes.csv') -Encoding UTF8).Name
+            $declared = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneProfileAttributes.csv') -Encoding UTF8).Name
 
             $schemas = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $Connection)
             $result = [System.Collections.Generic.List[object]]::new()

@@ -44,7 +44,7 @@ function Get-TestCredentialRoot {
         throw 'Could not determine the user profile folder. Pass -CredentialPath explicitly.'
     }
 
-    $root = Join-Path $profileFolder '.testenvironment'
+    $root = Join-Path -Path $profileFolder -ChildPath '.testenvironment'
     if (-not (Test-Path -LiteralPath $root)) {
         $null = New-Item -Path $root -ItemType Directory -Force
         # A folder that exists with loose permissions and a loud warning is more useful than one

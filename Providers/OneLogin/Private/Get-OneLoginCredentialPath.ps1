@@ -41,5 +41,5 @@ function Get-OneLoginCredentialPath {
         [string]$Subdomain
     )
 
-    return (Join-Path (Get-TestCredentialRoot) ('{0}.onelogin.json' -f $Subdomain.ToLowerInvariant()))
+    return (Join-Path -Path (Get-TestCredentialRoot) -ChildPath ('{0}.onelogin.json' -f $Subdomain.ToLowerInvariant()))
 }

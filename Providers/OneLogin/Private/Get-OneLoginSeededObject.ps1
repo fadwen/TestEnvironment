@@ -212,7 +212,7 @@ function Get-OneLoginSeededObject {
 
     switch ($Type) {
         'Attributes' {
-            $declared = @(Import-Csv -LiteralPath (Join-Path (Get-OneLoginDataPath) 'OneLoginCustomAttributes.csv') -Encoding UTF8 |
+            $declared = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginCustomAttributes.csv') -Encoding UTF8 |
                     ForEach-Object { [string]$_.Shortname })
             return @(& $list 'users/custom_attributes' | Where-Object {
                     $_.id -and $declared -ccontains [string]$_.shortname -and

@@ -60,7 +60,7 @@
             $requiredFiles = @("ADUsers.csv", "ADDevices.csv", "ADSecurityGroups.csv")
 
             foreach ($file in $requiredFiles) {
-                $filePath = Join-Path $dataPath $file
+                $filePath = Join-Path -Path $dataPath -ChildPath $file
                 if (-not (Test-Path -LiteralPath $filePath)) {
                     $issues.Add("Required data file missing: $filePath")
                 }

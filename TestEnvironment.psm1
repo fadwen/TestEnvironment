@@ -43,7 +43,7 @@ $script:TestEnvironmentDefaultPrefix = 'ZZ-TEST-'
 # Each listing below keeps only the files whose extension is exactly .ps1. On Windows PowerShell
 # the file system matches -Filter '*.ps1' against a longer extension too, so a .ps1xml file in
 # one of these folders would be dot-sourced there and not on PowerShell 7.
-$loadFolder = Join-Path $ModuleRoot 'Core'
+$loadFolder = Join-Path -Path $ModuleRoot -ChildPath 'Core'
 $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Extension -eq '.ps1' }
 foreach ($function in $loadFiles) {
@@ -62,14 +62,14 @@ $null = Get-TestRuntime
 # host with no RSAT is harmless right up until somebody connects to a domain.
 $script:TestEnvironmentProvider = @{}
 
-$loadFolder = Join-Path $ModuleRoot 'Providers'
+$loadFolder = Join-Path -Path $ModuleRoot -ChildPath 'Providers'
 $providerFolders = Get-ChildItem -LiteralPath $loadFolder -Directory -ErrorAction SilentlyContinue
 foreach ($providerFolder in $providerFolders) {
     $providerName = $providerFolder.Name
     Write-Verbose "Loading provider: $providerName"
 
     foreach ($subFolder in 'Private', 'Public') {
-        $loadFolder = Join-Path $providerFolder.FullName $subFolder
+        $loadFolder = Join-Path -Path $providerFolder.FullName -ChildPath $subFolder
         $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
             Where-Object { $_.Extension -eq '.ps1' }
         foreach ($function in $loadFiles) {
@@ -82,7 +82,7 @@ foreach ($providerFolder in $providerFolders) {
     # old root module and was lost in the move - nothing failed at import, and the -replace that
     # used it silently matched an empty pattern instead. A contract test now proves every
     # script-scope variable a provider reads is assigned somewhere.
-    $providerInit = Join-Path $providerFolder.FullName 'Initialize.ps1'
+    $providerInit = Join-Path -Path $providerFolder.FullName -ChildPath 'Initialize.ps1'
     if (Test-Path -LiteralPath $providerInit) {
         Write-Verbose "Loading provider constants: $providerName"
         . $providerInit
@@ -91,12 +91,12 @@ foreach ($providerFolder in $providerFolders) {
     $script:TestEnvironmentProvider[$providerName] = @{
         Name = $providerName
         Root = $providerFolder.FullName
-        DataPath = Join-Path $providerFolder.FullName 'Data'
+        DataPath = Join-Path -Path $providerFolder.FullName -ChildPath 'Data'
     }
 }
 
 # --- Shared dispatch --------------------------------------------------------------------
-$loadFolder = Join-Path $ModuleRoot 'Public'
+$loadFolder = Join-Path -Path $ModuleRoot -ChildPath 'Public'
 $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Extension -eq '.ps1' }
 foreach ($function in $loadFiles) {
