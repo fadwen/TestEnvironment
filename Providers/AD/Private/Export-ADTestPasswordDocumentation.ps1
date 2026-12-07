@@ -96,13 +96,30 @@
 
             Write-Verbose "Creating password documentation file: $filePath"
 
+            # Decided before the header is written, so the count in it is the number of
+            # accounts the file holds and not the number of entries that were handed in.
+            $writable = @(
+                foreach ($entry in $PasswordData) {
+                    if (-not $entry.ServiceAccountName) {
+                        Write-Warning "Skipping entry with missing ServiceAccountName"
+                        continue
+                    }
+                    if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
+                        Write-Warning ('Skipping entry whose Password is not a non-empty SecureString ' +
+                            "for account: $($entry.ServiceAccountName)")
+                        continue
+                    }
+                    $entry
+                }
+            )
+
             # Build export content
             $exportContent = [System.Collections.Generic.List[string]]::new()
 
             # Add header with metadata
             $exportContent.Add("# $FilePrefix Password Documentation")
             $exportContent.Add("# Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
-            $exportContent.Add("# Total Accounts: $($PasswordData.Count)")
+            $exportContent.Add("# Total Accounts: $($writable.Count)")
             $exportContent.Add("# Correlation ID: $correlationId")
 
             if (-not $ExcludeWarnings) {
@@ -124,17 +141,7 @@
             $exportContent.Add("")
 
             # Process each password entry
-            foreach ($entry in $PasswordData) {
-                # Validate required properties
-                if (-not $entry.ServiceAccountName) {
-                    Write-Warning "Skipping entry with missing ServiceAccountName"
-                    continue
-                }
-                if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
-                    Write-Warning "Skipping entry with no SecureString Password for account: $($entry.ServiceAccountName)"
-                    continue
-                }
-
+            foreach ($entry in $writable) {
                 # Set default created date if not provided
                 $createdDate = if ($entry.CreatedDate) {
                     $entry.CreatedDate

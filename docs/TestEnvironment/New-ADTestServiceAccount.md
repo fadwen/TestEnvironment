@@ -265,7 +265,7 @@ This command does not accept pipeline input.
 
 ### System.Management.Automation.PSObject
 
-Only when -PassThru is supplied: creation results and statistics. The generated passwords are included, each as a SecureString, whether or not they also went to the vault or the file, so treat the object accordingly.
+Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each generated password, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly.
 
 ## NOTES
 
