@@ -109,6 +109,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                 Should-NotInvoke Export-ADTestPasswordDocumentation
                 $result.SecretStoreResult.TotalStored | Should-Be 2
                 $result.PasswordFile | Should-BeNull
+                $result.Stored | Should-BeTrue
                 $result.Kept | Should-BeTrue
                 @($warnings) | Should-BeCollection -Count 0
             }
@@ -179,6 +180,20 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
                 Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly
                 $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+                $result.Kept | Should-BeTrue
+                # Kept through the file alone: the vault did not take them.
+                $result.Stored | Should-BeFalse
+            }
+        }
+
+        It 'reports the vault as not having stored the passwords when it returns errors, though it returned a result' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 0; Errors = @('denied') } }
+
+                $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -ExportPasswordFile -WarningAction SilentlyContinue
+
+                $result.SecretStoreResult | Should-NotBeNull
+                $result.Stored | Should-BeFalse
                 $result.Kept | Should-BeTrue
             }
         }

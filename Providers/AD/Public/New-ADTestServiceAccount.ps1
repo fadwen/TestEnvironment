@@ -369,7 +369,7 @@
                     # Where they went, and nothing about a result object: this branch returns
                     # none. The warning from Save-ADTestServiceAccountPassword says what to do
                     # when they went nowhere.
-                    if ($secretStoreResult -and $kept.Kept) {
+                    if ($kept.Stored) {
                         Write-Host "  Passwords Stored In Vault: $VaultName" -ForegroundColor Green
                     }
                     if ($passwordFile) {

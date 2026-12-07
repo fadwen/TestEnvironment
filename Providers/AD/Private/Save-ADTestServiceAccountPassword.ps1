@@ -50,8 +50,10 @@ function Save-ADTestServiceAccountPassword {
         None.
 
     .OUTPUTS
-        TestEnvironment.ADServiceAccountPasswordResult. SecretStoreResult, PasswordFile and Kept,
-        which is whether the passwords went to the vault or to the file.
+        TestEnvironment.ADServiceAccountPasswordResult. SecretStoreResult is what the vault
+        step returned, also when it returned errors. Stored is whether the vault took the
+        passwords, PasswordFile is the path of the file that was written, and Kept is whether
+        the passwords went to the vault or to the file.
 
     .EXAMPLE
         $kept = Save-ADTestServiceAccountPassword -PasswordData $entries -ExportPasswordFile
@@ -171,6 +173,7 @@ function Save-ADTestServiceAccountPassword {
         PSTypeName = 'TestEnvironment.ADServiceAccountPasswordResult'
         SecretStoreResult = $secretStoreResult
         PasswordFile = $passwordFile
+        Stored = $stored
         Kept = ($stored -or [bool]$passwordFile)
     }
 }

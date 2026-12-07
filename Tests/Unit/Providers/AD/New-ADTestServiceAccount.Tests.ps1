@@ -106,6 +106,25 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'does not say the passwords are in a vault that refused them, when the file was written' {
+        InModuleScope TestEnvironment {
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 0; Errors = @('denied') } }
+
+            $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -ExportPasswordFile -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
+                "$Object" -like '*Password File (plain text): C:\out\ServiceAccountPW.txt'
+            }
+            Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Stored In Vault*' }
+            Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+
+            # And says so when the vault took them.
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 25; Errors = @() } }
+            $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab' }
+        }
+    }
+
     It 'keeps no password for an account that was not created' {
         # The list of passwords is the one input to the vault, the file, the result and the
         # count in the warning. An account skipped for a missing OU, and one whose creation
