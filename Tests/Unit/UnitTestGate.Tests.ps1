@@ -113,6 +113,29 @@ Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
         $larger | Should-Be 500
     }
 
+    It 'gives a run of part of the suite no budget on <Edition>' -ForEach @(
+        @{ Edition = 'Core' }
+        @{ Edition = 'Desktop' }
+    ) {
+        # 405 tests in 85 seconds is what a tag-filtered run measured: discovery of the whole
+        # suite falls on a tenth of its tests, and a budget of its own size would be 41.
+        Get-UnitTestDurationBudget -Edition $Edition -TestCount 405 -Partial | Should-Be 0
+    }
+
+    It 'judges a run of part of the suite against a passed budget of <Budget>' -ForEach @(
+        @{ Budget = 0 }
+        @{ Budget = 42 }
+    ) {
+        foreach ($edition in 'Core', 'Desktop') {
+            Get-UnitTestDurationBudget -DurationBudget $Budget -Edition $edition -TestCount 405 -Partial |
+                Should-Be $Budget
+        }
+    }
+
+    It 'gives the whole suite its budget when -Partial is passed as false' {
+        Get-UnitTestDurationBudget -Edition 'Core' -TestCount 4248 -Partial:$false | Should-Be 425
+    }
+
     It 'uses a passed budget of <Budget> over the edition''s' -ForEach @(
         # 0 turns the check off, so it must not fall back to the edition's budget.
         @{ Budget = 0 }

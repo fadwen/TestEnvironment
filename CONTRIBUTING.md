@@ -39,7 +39,7 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning
 
 The unit run fails when it takes more than a quarter longer than its time budget, 0.1 seconds for
 each test that ran on PowerShell 7 and 0.15 on Windows PowerShell, about the slowest runs measured
-on CI. On a
+on CI. A run of part of the suite, by `-Path` or `-TagFilter`, has no budget. On a
 workstation slower than the runners, pass `-DurationBudget 0`. `CLAUDE.md` under Checks records
 how the budget was measured.
 

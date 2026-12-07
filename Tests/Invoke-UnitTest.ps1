@@ -27,8 +27,8 @@ start and repeated in the failure message. Pass it back with -ShuffleSeed to rep
 
 The run also has a time budget. It warns when the tests take longer than the budget, and fails
 when they take more than a quarter longer than that. The budget is a time for each test that
-ran, so it grows with the suite. A run of part of the suite, with -Path, has no budget unless
--DurationBudget gives one. The time on a CI runner varies by more than two to one with
+ran, so it grows with the suite. A run of part of the suite, with -Path or -TagFilter, has no
+budget unless -DurationBudget gives one. The time on a CI runner varies by more than two to one with
 the runner a job lands on, and the budget is set above the slowest, so it catches a large
 slowdown when it lands rather than every slowdown. A failed budget or coverage floor is
 reported after all the figures the run measured.
@@ -65,8 +65,8 @@ takes more than a quarter longer fails. The default is the number of tests that 
 time measured on CI for the running edition of PowerShell, 0.1 seconds a test on PowerShell 7
 and 0.15 on Windows PowerShell, which is 425 and 638 seconds for 4,248 tests. The time is
 Pester's own duration, the one the summary line prints. 0 turns the check off, for a
-workstation that is slower than the CI runners. With -Path the default is 0, because the time
-for a test was measured on the whole suite.
+workstation that is slower than the CI runners. With -Path or -TagFilter the default is 0,
+because the time for a test was measured on the whole suite.
 
 .PARAMETER Verbosity
 How much Pester writes while it runs: None, Normal, Detailed or Diagnostic.
@@ -225,18 +225,16 @@ $failures = [System.Collections.Generic.List[string]]::new()
 # The edition is read here and not through Get-TestRuntime, which the module invariant names as
 # the one place that reads it, because this script does not ship and the module is not imported
 # until Pester runs. The contract test for that invariant covers shipped code only.
+# The tests that ran are the passed and the failed ones, counted from their outcomes as
+# Get-UnitTestRunFailure counts them: a skipped test takes no time and earns no budget. What a
+# run of part of the suite means for the budget is decided in Get-UnitTestDurationBudget.
 $budgetParameters = @{
     Edition = $PSVersionTable.PSEdition
-    TestCount = $result.TotalCount - $result.NotRunCount
+    TestCount = $result.PassedCount + $result.FailedCount
+    Partial = $PSBoundParameters.ContainsKey('Path') -or $PSBoundParameters.ContainsKey('TagFilter')
 }
 if ($PSBoundParameters.ContainsKey('DurationBudget')) {
     $budgetParameters['DurationBudget'] = $DurationBudget
-} elseif ($PSBoundParameters.ContainsKey('Path')) {
-    # The time for a test was measured on the whole suite. A run of one file is mostly the
-    # import and discovery, which that time spreads over thousands of tests, so it would fail
-    # a budget of its own size. A part of the suite is judged only against a budget the caller
-    # passes.
-    $budgetParameters['DurationBudget'] = 0
 }
 $budget = Get-UnitTestDurationBudget @budgetParameters
 $verdict = Get-UnitTestDurationVerdict -Seconds ([math]::Round($result.Duration.TotalSeconds)) -Budget $budget

@@ -164,10 +164,16 @@ function Get-UnitTestDurationBudget {
 
     .DESCRIPTION
     A budget passed with -DurationBudget is used as it is, 0 among them, which turns the check
-    off. Otherwise the budget is the number of tests that ran times the time one test may take
-    on the edition, rounded up to a whole second: 100 milliseconds on PowerShell 7 and 150 on
-    Windows PowerShell. Invoke-UnitTest.ps1 says how those were measured. The budget follows the
-    number of tests so that a suite that gains tests does not need a new figure.
+    off. Otherwise a run of part of the suite has no budget, 0, and a run of the whole suite has
+    the number of tests that ran times the time one test may take on the edition, rounded up to
+    a whole second: 100 milliseconds on PowerShell 7 and 150 on Windows PowerShell.
+    Invoke-UnitTest.ps1 says how those were measured. The budget follows the number of tests so
+    that a suite that gains tests does not need a new figure.
+
+    A part of the suite has no budget of its own because the time for a test was measured on
+    the whole suite. Pester discovers every file before a tag filter removes anything, and a
+    run of one file is mostly the import, so the fixed cost that the whole suite spreads over
+    thousands of tests falls on a few and the run would fail a budget of its own size.
 
     .PARAMETER DurationBudget
     The budget in seconds, when the caller chose one. Leave it out to take the edition's.
@@ -176,12 +182,22 @@ function Get-UnitTestDurationBudget {
     The edition of the running PowerShell, Core or Desktop, as $PSVersionTable.PSEdition says.
 
     .PARAMETER TestCount
-    The number of tests that ran. It is not read when -DurationBudget is passed.
+    The number of tests that ran, which is the passed and the failed ones: a skipped test takes
+    no time. It is not read when -DurationBudget is passed or -Partial is set.
+
+    .PARAMETER Partial
+    The run is of part of the suite, chosen by a path or by tags. It has no budget unless
+    -DurationBudget gives one.
 
     .EXAMPLE
     Get-UnitTestDurationBudget -Edition 'Desktop' -TestCount 4000
 
     Returns 600.
+
+    .EXAMPLE
+    Get-UnitTestDurationBudget -Edition 'Core' -TestCount 405 -Partial
+
+    Returns 0: a run of part of the suite is not judged.
 
     .INPUTS
     None.
@@ -201,11 +217,17 @@ function Get-UnitTestDurationBudget {
 
         [Parameter(Mandatory)]
         [ValidateRange(0, [int]::MaxValue)]
-        [int]$TestCount
+        [int]$TestCount,
+
+        [Parameter()]
+        [switch]$Partial
     )
 
     if ($PSBoundParameters.ContainsKey('DurationBudget')) {
         return $DurationBudget
+    }
+    if ($Partial) {
+        return 0
     }
 
     # Whole milliseconds, so the product is exact before it is rounded up: 3000 * 0.1 is a

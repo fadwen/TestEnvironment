@@ -631,7 +631,8 @@ PowerShell, which is 425 and 638 seconds for 4,248 tests. That is about the slow
 runs from 2026-12-05 to 2026-12-07 in which no test failed, with 4,110 to 4,249 tests (97 jobs on
 7.6 with coverage: 185 to 420 seconds, median 292, 0.044 to 0.099 seconds a test; 96 on 5.1: 218
 to 631, median 378, 0.053 to 0.149). `Invoke-UnitTest.ps1` warns over the budget and fails a
-quarter over it; `-DurationBudget 0` turns that off on a slower workstation. The budget was a
+quarter over it; `-DurationBudget 0` turns that off on a slower workstation, and a run of part of
+the suite, by `-Path` or `-TagFilter`, has no budget unless one is passed. The budget was a
 fixed 300 and 500 seconds, measured at about 3,800 tests, and at 4,200 it failed 7.6 jobs in which
 every test passed; a time for each test grows with the suite, so adding tests needs no new figure.
 The time a job takes varies by more than two to one with the runner it lands on - on one day the
