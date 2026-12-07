@@ -2989,8 +2989,11 @@ New-ADTestSecurityGroups -SkipMemberAssignment
       <maml:para>Creates service accounts in Active Directory based on data from ADServiceAccounts.csv. Service
 accounts are created with secure passwords, configured for non-interactive use.
 
-Passwords are generated and returned in the results object for external handling (e.g., file export
-or SecretStore storage by calling functions).</maml:para>
+A password is generated for each account. Nothing is written to disk unless you ask for it: the
+passwords go to a SecretStore vault under -UseSecretStore, to a plain-text file under
+-ExportPasswordFile, and to both when both are given. With neither switch they exist only in the
+result that -PassThru returns, and the command warns that they were not kept. A vault that refuses
+the passwords is reported with a warning; no file is written in its place.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -3033,6 +3036,13 @@ or SecretStore storage by calling functions).</maml:para>
           </dev:type>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ExportPasswordFile</maml:name>
+          <maml:description />
+          <dev:type>
+            <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+          </dev:type>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>WhatIf</maml:name>
           <maml:description />
           <dev:type>
@@ -3053,6 +3063,18 @@ or SecretStore storage by calling functions).</maml:para>
         <maml:name>Confirm</maml:name>
         <maml:description>
           <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+        </maml:description>
+        <dev:type>
+          <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+        </dev:type>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <maml:name>ExportPasswordFile</maml:name>
+        <maml:description>
+          <maml:para>Write the generated passwords as plain text to a file in the current location, named
+ServiceAccountPW-&lt;timestamp&gt;.txt and restricted to the current user. Anyone who can open the file
+can read every password in it. Without this switch nothing is written to disk. A file that cannot
+be restricted to the current user is not written.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -3134,7 +3156,7 @@ specified, triggers SecretStore orchestration after account creation.</maml:para
           <maml:name>System.Management.Automation.PSObject</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation results and statistics. Unless -UseSecretStore diverted them to the vault, the generated passwords are included, so treat the object accordingly.</maml:para>
+          <maml:para>Only when -PassThru is supplied: creation results and statistics. The generated passwords are included, each as a SecureString, whether or not they also went to the vault or the file, so treat the object accordingly.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3143,7 +3165,7 @@ specified, triggers SecretStore orchestration after account creation.</maml:para
         <maml:para>Author: Jeffrey Stuhr
 
 SecretStore Features:
-- Use -UseSecretStore to store passwords in an encrypted vault instead of plain text files
+- Use -UseSecretStore to store passwords in an encrypted vault
 - Automatically installs required SecretManagement/SecretStore modules if not present
 - Creates computer-level vault for shared access (when run as administrator)
 - Retrieve passwords later using Get-ADTestPasswordFromVault function</maml:para>
@@ -3186,6 +3208,19 @@ New-ADTestServiceAccount -UseSecretStore -GlobalVault
           <maml:para>```powershell
 $results = New-ADTestServiceAccount -PassThru
 ```</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
+      <command:example>
+        <maml:title>--------- Example 5: Creates service accounts and writes their passwords to a plain-text file ---------</maml:title>
+        <maml:introduction>
+          <maml:para>```powershell
+New-ADTestServiceAccount -ExportPasswordFile
+```</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>The file is ServiceAccountPW-&lt;timestamp&gt;.txt in the current location, restricted to the current
+user. A warning names its path.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

@@ -41,7 +41,8 @@
 
     .PARAMETER UseSecretStore
         Use PowerShell SecretManagement/SecretStore modules to store service account passwords
-        in a secure vault instead of exporting to a plain text file. Will install required modules if not present.
+        in a secure vault. Will install required modules if not present. A vault that refuses
+        the passwords is reported with a warning; no file is written in its place.
 
     .PARAMETER VaultName
         Name of the secret vault to use when UseSecretStore is specified. Defaults to "ADTestEnvironment"
@@ -53,6 +54,13 @@
     .PARAMETER GlobalVault
         Create SecretStore vault at AllUsers scope instead of CurrentUser scope.
         Requires administrative privileges. Only applies when UseSecretStore is specified.
+
+    .PARAMETER ExportPasswordFile
+        Write the generated service account passwords as plain text to a file in the current
+        location, named ServiceAccountPW-<timestamp>.txt and restricted to the current user.
+        Anyone who can open the file can read every password in it. Without this switch nothing
+        is written to disk: the passwords go to the vault under -UseSecretStore, and otherwise
+        exist only in the result that -PassThru returns.
 
     .PARAMETER Tier
         Seed only the Core users (the eleven people every provider holds) or only the Bulk users
@@ -80,6 +88,11 @@
         New-ADEnvironment -UseSecretStore -GlobalVault
 
         Creates the environment with service account passwords in a global vault (requires admin privileges)
+
+    .EXAMPLE
+        New-ADEnvironment -ExportPasswordFile
+
+        Creates the environment and writes the service account passwords to a plain-text file
 
     .EXAMPLE
         New-ADEnvironment -WhatIf
@@ -164,6 +177,9 @@
         [switch]$GlobalVault,
 
         [Parameter()]
+        [switch]$ExportPasswordFile,
+
+        [Parameter()]
         [ValidateSet('Core', 'Bulk')]
         [string[]]$Tier,
 
@@ -231,60 +247,21 @@
                 return $true
             }
 
-            # The vault the service account passwords go to, bound here rather than read inside
-            # the step's script block, so the parameters are visibly used.
-            $vault = @{
+            # What the service account step does with the passwords it generates, bound here
+            # rather than read inside the step's script block, so the parameters are visibly
+            # used. The step keeps them itself, in the vault or the file the caller asked for,
+            # and writes nothing to disk unless -ExportPasswordFile was given.
+            $serviceAccountArguments = @{
+                PassThru = $true
                 UseSecretStore = [bool]$UseSecretStore
                 VaultName = $VaultName
                 GlobalVault = [bool]$GlobalVault
-                VaultPassword = $VaultPassword
+                ExportPasswordFile = [bool]$ExportPasswordFile
             }
+            if ($VaultPassword) { $serviceAccountArguments['VaultPassword'] = $VaultPassword }
             $edgeCasesWanted = [bool]$IncludeEdgeCase
             $userArguments = @{ PassThru = $true }
             if ($Tier) { $userArguments['Tier'] = $Tier }
-
-            # The service accounts are the one step with an epilogue: their passwords go to the
-            # vault when asked, and to a file otherwise or when the vault would not take them.
-            # Kept beside the step table rather than in it so the table stays one screen.
-            $keepServiceAccountPassword = {
-                param($serviceAccountResults)
-
-                if ($vault.UseSecretStore -and $serviceAccountResults.PasswordData.Count -gt 0) {
-                    try {
-                        $orchestrationParams = @{
-                            PasswordData = $serviceAccountResults.PasswordData
-                            VaultName = $vault.VaultName
-                            GlobalVault = $vault.GlobalVault
-                            CorrelationId = $correlationId
-                        }
-                        if ($vault.VaultPassword) {
-                            $orchestrationParams.VaultPassword = $vault.VaultPassword
-                        }
-
-                        $secretStoreResult = Invoke-ADTestSecretStoreOrchestration @orchestrationParams
-
-                        $serviceAccountResults | Add-Member -NotePropertyName 'SecretStoreResult' -NotePropertyValue $secretStoreResult -Force
-                        $serviceAccountResults | Add-Member -NotePropertyName 'UseSecretStore' -NotePropertyValue $true -Force
-                        $serviceAccountResults | Add-Member -NotePropertyName 'VaultName' -NotePropertyValue $vault.VaultName -Force
-
-                        if ($secretStoreResult.Errors.Count -gt 0) {
-                            Write-Warning ("SecretStore orchestration completed with errors: " +
-                                "$($secretStoreResult.Errors -join '; ')")
-                            $passwordFile = Export-ADTestPasswordDocumentation -PasswordData $serviceAccountResults.PasswordData -FilePrefix 'ServiceAccountPW'
-                            Write-Warning "Passwords exported to file as fallback: $passwordFile"
-                            $serviceAccountResults | Add-Member -NotePropertyName 'PasswordFile' -NotePropertyValue $passwordFile -Force
-                        }
-                    } catch {
-                        Write-Warning "SecretStore orchestration failed: $($_.Exception.Message)"
-                        $passwordFile = Export-ADTestPasswordDocumentation -PasswordData $serviceAccountResults.PasswordData -FilePrefix 'ServiceAccountPW'
-                        Write-Warning "Passwords exported to file as fallback: $passwordFile"
-                        $serviceAccountResults | Add-Member -NotePropertyName 'PasswordFile' -NotePropertyValue $passwordFile -Force
-                    }
-                } elseif ($serviceAccountResults.PasswordData.Count -gt 0) {
-                    $passwordFile = Export-ADTestPasswordDocumentation -PasswordData $serviceAccountResults.PasswordData -FilePrefix 'ServiceAccountPW'
-                    $serviceAccountResults | Add-Member -NotePropertyName 'PasswordFile' -NotePropertyValue $passwordFile -Force
-                }
-            }
 
             # The companion policy carries the deny-logon rights the service accounts are
             # documented to have and that New-ADUser cannot express. It only makes sense once
@@ -354,20 +331,19 @@
                     Key = 'ServiceAccounts'; Title = 'Step 4: Creating Service Accounts'; Skipped = 'Service Accounts'
                     Target = 'Service Accounts'; Action = 'Create AD Test Service Accounts'
                     Run = {
-                        $serviceAccountResults = New-ADTestServiceAccount -PassThru
+                        $serviceAccountResults = New-ADTestServiceAccount @serviceAccountArguments
                         # This step collects its failures rather than throwing, so a directory
                         # that went away during it is only visible by asking.
                         if (-not (Test-ADTestDirectoryReachable)) { $null = & $abortIfDirectoryLost 'the service accounts' }
                         $serviceAccountResults
                     }
                     Failed = 'Service account creation'; Lost = 'the service accounts'
-                    Then = { param($r) & $keepServiceAccountPassword $r }
                     After = { & $denyLogonPolicy }
                     Report = { param($r)
                         "Processed $($r.TotalAccounts) service accounts"
                         "Created $($r.CreatedAccounts) new service accounts"
-                        if ($vault.UseSecretStore -and $r.SecretStoreResult) {
-                            "Stored $($r.SecretStoreResult.TotalStored) passwords in vault: $($vault.VaultName)"
+                        if ($r.UseSecretStore -and $r.SecretStoreResult) {
+                            "Stored $($r.SecretStoreResult.TotalStored) passwords in vault: $($r.VaultName)"
                         } elseif ($r.PasswordFile) {
                             "Password file created: $($r.PasswordFile)"
                         }

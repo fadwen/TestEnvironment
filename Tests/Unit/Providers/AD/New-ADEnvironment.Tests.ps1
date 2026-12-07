@@ -206,39 +206,53 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'writes the service account passwords to a file by default, and to the vault when asked' {
+    It 'asks the service account step for no password file unless -ExportPasswordFile is given' {
         InModuleScope TestEnvironment {
-            Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); Errors = @() } }
-            Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.csv' }
+            Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); PasswordFile = $null; Errors = @() } }
+            Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.txt' }
             Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 2; Errors = @() } }
 
             $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -PassThru -Confirm:$false
-            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.csv'
-            Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
 
-            $password = ConvertTo-TestSecureString -PlainText 'VaultPass123!'
-            $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -VaultPassword $password -GlobalVault -PassThru -Confirm:$false
-            Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly -ParameterFilter { $VaultName -eq 'Lab' -and $GlobalVault -and $null -ne $VaultPassword -and @($PasswordData).Count -eq 2 }
-            $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
-            $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'
-            $r.Operations.ServiceAccounts.Results.SecretStoreResult.TotalStored | Should-Be 2
-            Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly
+            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
+                $PassThru -and -not $ExportPasswordFile -and -not $UseSecretStore
+            }
+            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
+            # The step keeps the passwords. The orchestrator once did it a second time itself.
+            Should-NotInvoke Export-ADTestPasswordDocumentation
+            Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
         }
     }
 
-    It 'falls back to the file when the vault refuses the passwords, and the step still counts as done' {
+    It 'passes -ExportPasswordFile and the vault choices to the service account step, and reports what it kept' {
         InModuleScope TestEnvironment {
-            Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }); Errors = @() } }
-            Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.csv' }
-            Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
+            Mock New-ADTestServiceAccount {
+                $script:StepOrder.Add('ServiceAccounts')
+                [PSCustomObject]@{
+                    TotalAccounts = 2
+                    CreatedAccounts = 2
+                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                    PasswordFile = if ($ExportPasswordFile) { 'C:\pw\ServiceAccountPW.txt' } else { $null }
+                    SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ TotalStored = 2; Errors = @() } } else { $null }
+                    UseSecretStore = [bool]$UseSecretStore
+                    VaultName = if ($UseSecretStore) { $VaultName } else { $null }
+                    Errors = @()
+                }
+            }
 
-            $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+            $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -ExportPasswordFile -PassThru -Confirm:$false
+            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $ExportPasswordFile -and -not $UseSecretStore }
+            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.txt'
 
-            $r.Operations.ServiceAccounts.Success | Should-BeTrue
-            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.csv'
-            @($warnings | Where-Object { "$_" -like 'SecretStore orchestration failed: vault locked' }).Count | Should-Be 1
-            # The policy still names accounts that exist.
-            Should-Invoke New-ADTestGroupPolicy -Times 1 -Exactly
+            $password = ConvertTo-TestSecureString -PlainText 'VaultPass123!'
+            $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -VaultPassword $password -GlobalVault -PassThru -Confirm:$false
+            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
+                $UseSecretStore -and $VaultName -eq 'Lab' -and $GlobalVault -and $null -ne $VaultPassword -and -not $ExportPasswordFile
+            }
+            $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
+            $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'
+            $r.Operations.ServiceAccounts.Results.SecretStoreResult.TotalStored | Should-Be 2
+            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
         }
     }
 }

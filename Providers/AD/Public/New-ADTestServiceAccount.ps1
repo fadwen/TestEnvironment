@@ -24,7 +24,10 @@
         [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
-        [switch]$GlobalVault
+        [switch]$GlobalVault,
+
+        [Parameter()]
+        [switch]$ExportPasswordFile
     )
 
     begin {
@@ -315,62 +318,22 @@
 
             Write-Progress -Activity "Creating Service Accounts" -Status "Complete" -PercentComplete 100 -Completed
 
-            # Export passwords to file or SecretStore if accounts were created
-            $passwordFile = $null
-            $secretStoreResult = $null
-            if ($script:PasswordExports.Count -gt 0 -and -not $WhatIfPreference) {
-                Write-Verbose "Generated passwords for $($script:PasswordExports.Count) service accounts"
-
-                # Handle SecretStore orchestration if requested
-                if ($UseSecretStore) {
-                    try {
-                        $orchestrationParams = @{
-                            PasswordData = $script:PasswordExports.ToArray()
-                            VaultName = $VaultName
-                            GlobalVault = $GlobalVault
-                            CorrelationId = $correlationId
-                        }
-
-                        if ($VaultPassword) {
-                            $orchestrationParams.VaultPassword = $VaultPassword
-                        }
-
-                        $secretStoreResult = Invoke-ADTestSecretStoreOrchestration @orchestrationParams
-
-                        if ($secretStoreResult.Errors.Count -gt 0) {
-                            Write-Warning ("SecretStore orchestration completed with errors: " +
-                                "$($secretStoreResult.Errors -join '; ')")
-                            # Fall back to file export
-                            $exportPasswordDocumentationArgs2 = @{
-                                PasswordData = $script:PasswordExports.ToArray()
-                                FilePrefix = "ServiceAccountPW"
-                            }
-                            $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs2
-                            Write-Warning "Passwords exported to file as fallback: $passwordFile"
-                        } else {
-                            Write-Verbose ("Successfully stored $($secretStoreResult.PasswordsStored) passwords " +
-                                "in SecretStore vault: $VaultName")
-                        }
-                    } catch {
-                        Write-Warning "SecretStore orchestration failed: $($_.Exception.Message)"
-                        # Fall back to file export
-                        $exportPasswordDocumentationArgs3 = @{
-                            PasswordData = $script:PasswordExports.ToArray()
-                            FilePrefix = "ServiceAccountPW"
-                        }
-                        $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs3
-                        Write-Warning "Passwords exported to file as fallback: $passwordFile"
-                    }
-                } else {
-                    # Export to file when not using SecretStore
-                    $exportPasswordDocumentationArgs4 = @{
-                        PasswordData = $script:PasswordExports.ToArray()
-                        FilePrefix = "ServiceAccountPW"
-                    }
-                    $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs4
-                    Write-Verbose "Service account passwords exported to: $passwordFile"
-                }
+            # Keep the passwords where the caller asked: a vault, a file, or neither. Nothing is
+            # written to disk unless -ExportPasswordFile was given.
+            $keepParams = @{
+                PasswordData = $script:PasswordExports.ToArray()
+                UseSecretStore = $UseSecretStore
+                VaultName = $VaultName
+                GlobalVault = $GlobalVault
+                ExportPasswordFile = $ExportPasswordFile
+                CorrelationId = $correlationId
             }
+            if ($VaultPassword) {
+                $keepParams.VaultPassword = $VaultPassword
+            }
+            $kept = Save-ADTestServiceAccountPassword @keepParams
+            $passwordFile = $kept.PasswordFile
+            $secretStoreResult = $kept.SecretStoreResult
 
             # Create summary
             $results = @{

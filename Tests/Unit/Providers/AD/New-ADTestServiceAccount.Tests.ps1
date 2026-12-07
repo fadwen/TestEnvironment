@@ -81,12 +81,45 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'gives the password documentation something to write, which it never had before' {
+    It 'writes no password file unless -ExportPasswordFile is given, and says the passwords were not kept' {
         InModuleScope TestEnvironment {
-            $null = New-ADTestServiceAccount -Confirm:$false
+            $null = New-ADTestServiceAccount -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+
+            Should-NotInvoke Export-ADTestPasswordDocumentation
+            @($warnings | Where-Object { "$_" -like '*25 generated service account passwords were not kept*' }) |
+                Should-BeCollection -Count 1
+        }
+    }
+
+    It 'gives the password file every generated password when -ExportPasswordFile asks for it' {
+        InModuleScope TestEnvironment {
+            $result = New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
             Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                 @($PasswordData).Count -eq 25
             }
+            $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+        }
+    }
+
+    It 'stores the passwords in the vault under -UseSecretStore and writes no file, also when the vault refuses them' {
+        InModuleScope TestEnvironment {
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 25; Errors = @() } }
+            $result = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
+
+            Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly -ParameterFilter {
+                $VaultName -eq 'Lab' -and @($PasswordData).Count -eq 25
+            }
+            $result.SecretStoreResult.TotalStored | Should-Be 25
+            $result.VaultName | Should-Be 'Lab'
+            $result.PasswordFile | Should-BeNull
+
+            Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
+            $result = New-ADTestServiceAccount -UseSecretStore -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+            $result.PasswordFile | Should-BeNull
+            @($result.PasswordData).Count | Should-Be 25
+            Should-NotInvoke Export-ADTestPasswordDocumentation
         }
     }
 
