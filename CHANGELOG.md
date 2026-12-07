@@ -9,8 +9,8 @@ All notable changes to this module are recorded here. Format follows
 ### Changed
 
 - **The AD seed writes the service account passwords to a file only when asked.**
-  `New-TestEnvironment -Provider AD` and `New-ADTestServiceAccount` wrote every generated password
-  as plain text to `ServiceAccountPW-<timestamp>.txt` in the current folder by default, and again
+  `New-TestEnvironment`, with AD the connected provider, and `New-ADTestServiceAccount` wrote
+  every generated password as plain text to `ServiceAccountPW-<timestamp>.txt` in the current folder by default, and again
   when a vault under `-UseSecretStore` refused them. Both now take `-ExportPasswordFile`, and
   without it nothing is written to disk: the passwords go to the vault under `-UseSecretStore`,
   and otherwise exist only in the result that `-PassThru` returns, which a warning says. A vault
@@ -78,8 +78,10 @@ All notable changes to this module are recorded here. Format follows
 - **`Get-ADTestPasswordFromVault` names the commands that fill the vault.** When the vault was
   missing, its error told the caller to create it with `Export-ADTestPasswordDocumentation
   -UseSecretStore`, a private function that has no such parameter and writes the plain-text file.
-  The error and the help now name `New-ADTestServiceAccount -UseSecretStore` and
-  `New-TestEnvironment -Provider AD -UseSecretStore`. (#169)
+  The error and the help now name `New-ADTestServiceAccount -UseSecretStore`, and
+  `New-TestEnvironment -UseSecretStore` after `Connect-TestEnvironment -Provider AD`, and say that
+  only the run that creates the accounts fills the vault: against accounts that already exist,
+  remove the seed and seed again with the switch, or reset the passwords. (#169)
 - **The module loads from a folder whose path holds `[` or `]`.** The root module found its
   function files with a wildcard pattern built on its own path, and `-Path` reads brackets as
   wildcard characters, so such a copy loaded none of them and the import failed with "The term

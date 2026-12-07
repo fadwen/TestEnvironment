@@ -38,7 +38,11 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public' {
 
                 $message = $failure.Exception.Message
                 $message | Should-BeLikeString '*New-ADTestServiceAccount -UseSecretStore*'
-                $message | Should-BeLikeString '*New-TestEnvironment -Provider AD -UseSecretStore*'
+                $message | Should-BeLikeString (
+                    '*New-TestEnvironment -UseSecretStore after Connect-TestEnvironment -Provider AD*')
+                # Most readers have the accounts already, and the named commands then store nothing.
+                $message | Should-BeLikeString '*accounts that already exist stores nothing*'
+                $message | Should-BeLikeString '*Remove-TestEnvironment*'
                 # A private function that writes the plain-text file and never touches a vault.
                 $message | Should-NotBeLikeString '*Export-ADTestPasswordDocumentation*'
                 Should-Invoke Get-SecretInfo -Times 0 -Exactly
@@ -46,7 +50,7 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'names only commands the module exports' {
+        It 'names only commands the module exports, with parameters they have' {
             # Read here and not in the module, where Get-Module is mocked.
             $exported = @((Get-Module TestEnvironment).ExportedFunctions.Keys)
 
@@ -57,13 +61,34 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public' {
 
                 $failure = { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' } | Should-Throw
 
-                $named = @([regex]::Matches($failure.Exception.Message, '\b[A-Z][a-z]+-[A-Za-z]+\b') |
-                        ForEach-Object { $_.Value })
-                $named | Should-BeCollection -Count 2
+                # A command, then the parameters the message gives it. AD is the one value.
+                $pattern = '\b(?<command>[A-Z][a-z]+-[A-Za-z]+)\b(?<rest>(?: -[A-Za-z]+| AD\b)*)'
+                $calls = @([regex]::Matches($failure.Exception.Message, $pattern))
+                $named = @($calls | ForEach-Object { $_.Groups['command'].Value })
+                ($named -join ', ') | Should-Be (
+                    'New-ADTestServiceAccount, New-TestEnvironment, Connect-TestEnvironment, Remove-TestEnvironment')
                 $notExported = foreach ($name in $named) {
                     if ($name -notin $Exported) { $name }
                 }
                 @($notExported) -join ', ' | Should-Be ''
+
+                # New-TestEnvironment declares no parameter of its own: it takes those of the
+                # connected provider's command, which for AD is New-ADEnvironment.
+                $source = @{ 'New-TestEnvironment' = 'New-ADEnvironment' }
+                $checked = 0
+                $unknown = foreach ($call in $calls) {
+                    $command = $call.Groups['command'].Value
+                    if ($source.ContainsKey($command)) { $command = $source[$command] }
+                    $parameters = (Get-Command -Name $command).Parameters
+                    foreach ($parameter in [regex]::Matches($call.Groups['rest'].Value, '-([A-Za-z]+)')) {
+                        $checked++
+                        if (-not $parameters.ContainsKey($parameter.Groups[1].Value)) {
+                            '{0} {1}' -f $call.Groups['command'].Value, $parameter.Value
+                        }
+                    }
+                }
+                $checked | Should-Be 3
+                @($unknown) -join ', ' | Should-Be ''
             }
         }
     }
