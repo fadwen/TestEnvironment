@@ -39,8 +39,9 @@ Get-ADTestPasswordFromVault [-VaultName <string>] [-AsPlainText] [-ListSecrets] 
 
 ## DESCRIPTION
 
-Helper function to retrieve passwords that were stored using Export-ADTestPasswordDocumentation with
-the -UseSecretStore parameter. Can retrieve by service account name or secret name.
+Retrieves the service account passwords that New-ADTestServiceAccount -UseSecretStore, or
+New-TestEnvironment -Provider AD -UseSecretStore, stored in a SecretStore vault when it created the
+accounts. Can retrieve by service account name or secret name.
 
 ## EXAMPLES
 

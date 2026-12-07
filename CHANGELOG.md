@@ -75,6 +75,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Get-ADTestPasswordFromVault` names the commands that fill the vault.** When the vault was
+  missing, its error told the caller to create it with `Export-ADTestPasswordDocumentation
+  -UseSecretStore`, a private function that has no such parameter and writes the plain-text file.
+  The error and the help now name `New-ADTestServiceAccount -UseSecretStore` and
+  `New-TestEnvironment -Provider AD -UseSecretStore`. (#169)
 - **The module loads from a folder whose path holds `[` or `]`.** The root module found its
   function files with a wildcard pattern built on its own path, and `-Path` reads brackets as
   wildcard characters, so such a copy loaded none of them and the import failed with "The term

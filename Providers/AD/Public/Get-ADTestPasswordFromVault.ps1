@@ -51,7 +51,10 @@
             # Check if vault exists
             $vault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
             if (-not $vault) {
-                throw "SecretStore vault '$VaultName' not found. Create it first using Export-ADTestPasswordDocumentation with -UseSecretStore parameter."
+                # The vault is filled by the run that creates the service accounts, and by
+                # nothing else: a later run skips the accounts that exist and stores nothing.
+                throw ("SecretStore vault '$VaultName' not found. It is created when the service accounts are, " +
+                    'by New-ADTestServiceAccount -UseSecretStore or New-TestEnvironment -Provider AD -UseSecretStore.')
             }
 
             if ($ListSecrets) {
