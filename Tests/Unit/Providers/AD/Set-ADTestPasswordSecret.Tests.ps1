@@ -56,12 +56,26 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
                 @{ ServiceAccountName = 'svc-good'; Password = (ConvertTo-TestSecureString -PlainText 'example-value') }
             )
 
-            $result = Set-ADTestPasswordSecret -PasswordData $entries -Confirm:$false -WarningAction SilentlyContinue
+            $skipArgs = @{
+                PasswordData = $entries
+                Confirm = $false
+                WarningVariable = 'warnings'
+                WarningAction = 'SilentlyContinue'
+            }
+            $result = Set-ADTestPasswordSecret @skipArgs
 
             $script:Stored | Should-BeCollection -Count 1
             $script:Stored[0].Name | Should-BeLikeString 'ADTestEnvironment-svc-good-*'
             @($result.SkippedSecrets) | Should-BeCollection -Count 1
             $result.SkippedSecrets[0].ServiceAccount | Should-Be 'svc-bad'
+
+            # One reason for all three, and it names the cause: a text password is present,
+            # so calling it missing sends the reader looking for a value that is there.
+            $expected = 'Skipping entry whose Password is not a non-empty SecureString for account: svc-bad'
+            $result.SkippedSecrets[0].SkipReason | Should-Be 'Password is not a non-empty SecureString'
+            @($result.Warnings) | Should-BeCollection -Count 1
+            $result.Warnings[0] | Should-Be $expected
+            @($warnings | Where-Object { "$_" -eq $expected }) | Should-BeCollection -Count 1
         }
     }
 }

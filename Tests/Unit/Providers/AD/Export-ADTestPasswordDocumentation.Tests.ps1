@@ -58,14 +58,23 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private' {
                 PasswordData = $entries
                 OutputDirectory = $Folder
                 ErrorAction = 'Stop'
+                WarningVariable = 'warnings'
                 WarningAction = 'SilentlyContinue'
             }
             Export-ADTestPasswordDocumentation @exportArgs
+            $script:ExportWarnings = @($warnings | ForEach-Object { "$_" })
         }
+        $warned = InModuleScope TestEnvironment { $script:ExportWarnings }
 
         $written = @($written)
         $written | Should-BeCollection -Count 1
+        @($warned) | Should-BeCollection -Count 1
+        @($warned)[0] |
+            Should-Be 'Skipping entry whose Password is not a non-empty SecureString for account: ZZ-TEST-svc-text'
         $text = [System.IO.File]::ReadAllText($written[0])
+        # The header counts the accounts the file holds, not the entries handed in.
+        $text.Contains('# Total Accounts: 1') | Should-BeTrue
+        $text.Contains('# Total Accounts: 2') | Should-BeFalse
         $text.Contains('Account: ZZ-TEST-svc-secure') | Should-BeTrue
         $text.Contains('Password: example-value') | Should-BeTrue
         $text.Contains('ZZ-TEST-svc-text') | Should-BeFalse

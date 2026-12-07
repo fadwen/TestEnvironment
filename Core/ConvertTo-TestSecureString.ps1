@@ -19,8 +19,9 @@
         the rule easy to ignore in this module.
 
         The right long-term answer is for password generation to hand back a SecureString and
-        never materialise the plain form at all. New-TestPassword cannot do that yet,
-        because the vault export documentation needs the readable value.
+        never materialise the plain form at all. New-TestPassword cannot do that yet:
+        several callers send the plain value in a request body, and the certificate export
+        takes it as text.
 
     .PARAMETER PlainText
         The value to copy. Set to $null by the caller afterwards where practical.

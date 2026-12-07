@@ -133,11 +133,16 @@
 
                     if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
                         $secretResult.ServiceAccount = $entry.ServiceAccountName
-                        $secretResult.SkipReason = "Missing Password"
+                        # One wording for an absent password, an empty one and one that is text,
+                        # the same as Export-ADTestPasswordDocumentation gives: a caller that
+                        # still passes text should not be sent looking for a missing value.
+                        $skipMessage = 'Skipping entry whose Password is not a non-empty SecureString ' +
+                            "for account: $($entry.ServiceAccountName)"
+                        $secretResult.SkipReason = 'Password is not a non-empty SecureString'
                         $secretResult.Skipped = $true
                         $result.SkippedSecrets += [PSCustomObject]$secretResult
-                        $result.Warnings += "Skipping entry with missing Password for account: $($entry.ServiceAccountName)"
-                        Write-Warning "Skipping entry with missing Password for account: $($entry.ServiceAccountName)"
+                        $result.Warnings += $skipMessage
+                        Write-Warning $skipMessage
                         continue
                     }
 
