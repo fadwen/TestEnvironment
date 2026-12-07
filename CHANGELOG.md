@@ -8,9 +8,27 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The AD seed writes the service account passwords to a file only when asked.**
+  `New-TestEnvironment -Provider AD` and `New-ADTestServiceAccount` wrote every generated password
+  as plain text to `ServiceAccountPW-<timestamp>.txt` in the current folder by default, and again
+  when a vault under `-UseSecretStore` refused them. Both now take `-ExportPasswordFile`, and
+  without it nothing is written to disk: the passwords go to the vault under `-UseSecretStore`,
+  and otherwise exist only in the result that `-PassThru` returns, which a warning says. A vault
+  that refuses the passwords is reported and no longer replaced by a file. To keep the old
+  behaviour, add `-ExportPasswordFile`. The switch has to be on the run that creates the
+  accounts: a later run skips the accounts that exist and generates no password, so adding the
+  switch then writes nothing. When a seed ran without it and the result was not kept, remove
+  the seed with `Remove-TestEnvironment` and seed again with `-ExportPasswordFile` or
+  `-UseSecretStore`, or reset the passwords of the accounts; the warning says the same. Only
+  the accounts that were created have a password to keep: an account skipped for a missing OU,
+  or one whose creation failed, used to be listed in the vault, the file and the result as
+  well. The file is now restricted to the current user alone,
+  before a password is written to it, and is not written when that fails; it used to grant the
+  Administrators group as well. A seed through `New-TestEnvironment` also wrote the file twice,
+  once from the service account step and once from the orchestrator; it is written once. (#83)
 - **`New-ADTestServiceAccount -PassThru` returns each generated password as a `SecureString`.**
-  The `Password` of every entry in the result's `PasswordData` was text. The password file the
-  command writes is unchanged; to read one password from the result, use
+  The `Password` of every entry in the result's `PasswordData` was text. To read one password
+  from the result, use
   `[pscredential]::new('x', $entry.Password).GetNetworkCredential().Password`. (#83)
 - The README's Gallery downloads badge sums the per-version download counts instead of reading
   the Gallery's total, which is broken (PowerShell/PowerShellGallery#347 and #350: it reads 0 for

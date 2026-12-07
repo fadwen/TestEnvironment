@@ -24,7 +24,10 @@
         [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
-        [switch]$GlobalVault
+        [switch]$GlobalVault,
+
+        [Parameter()]
+        [switch]$ExportPasswordFile
     )
 
     begin {
@@ -122,19 +125,23 @@
                     $password = New-TestPassword -Length 16 -NotContaining $forbidden
                     $securePassword = ConvertTo-TestSecureString -PlainText $password
 
-                    # Store password for export
+                    # The entry for the export. Built here and added to the list only once the
+                    # account exists, further down: an account skipped for a missing OU, or one
+                    # whose creation failed and was removed again, has no password to keep, and
+                    # the vault, the file and the count in the warning all read that list.
+                    #
+                    # Kept in a variable, not discarded. This used to call the builder and
+                    # throw the result away, which did two things: the password documentation
+                    # had nothing to write, so it never wrote any; and the entry object went to
+                    # the output stream instead, so -PassThru returned twenty-five of them
+                    # followed by the results object. The caller then read .PasswordData off
+                    # an array, got a null per entry, and the export refused the collection.
                     $newPasswordExportEntryArgs1 = @{
                         ServiceAccountName = $serviceAccount.SamAccountName
                         Password = $securePassword
                         Description = $serviceAccount.Description
                     }
-                    # Collected, not discarded. This used to call the builder and throw the
-                    # result away, which did two things: the password documentation had
-                    # nothing to write, so it never wrote any; and the entry object went to
-                    # the output stream instead, so -PassThru returned twenty-five of them
-                    # followed by the results object. The caller then read .PasswordData off
-                    # an array, got a null per entry, and the export refused the collection.
-                    $script:PasswordExports.Add((New-ADTestPasswordExportEntry @newPasswordExportEntryArgs1))
+                    $passwordExportEntry = New-ADTestPasswordExportEntry @newPasswordExportEntryArgs1
 
                     # Get manager if specified
                     $manager = $null
@@ -269,6 +276,7 @@
                         }
 
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) created successfully"
+                        $script:PasswordExports.Add($passwordExportEntry)
                         $script:ServiceAccountsCreated++
                     } else {
                         Write-Host ("Would create service account: " +
@@ -315,62 +323,23 @@
 
             Write-Progress -Activity "Creating Service Accounts" -Status "Complete" -PercentComplete 100 -Completed
 
-            # Export passwords to file or SecretStore if accounts were created
-            $passwordFile = $null
-            $secretStoreResult = $null
-            if ($script:PasswordExports.Count -gt 0 -and -not $WhatIfPreference) {
-                Write-Verbose "Generated passwords for $($script:PasswordExports.Count) service accounts"
-
-                # Handle SecretStore orchestration if requested
-                if ($UseSecretStore) {
-                    try {
-                        $orchestrationParams = @{
-                            PasswordData = $script:PasswordExports.ToArray()
-                            VaultName = $VaultName
-                            GlobalVault = $GlobalVault
-                            CorrelationId = $correlationId
-                        }
-
-                        if ($VaultPassword) {
-                            $orchestrationParams.VaultPassword = $VaultPassword
-                        }
-
-                        $secretStoreResult = Invoke-ADTestSecretStoreOrchestration @orchestrationParams
-
-                        if ($secretStoreResult.Errors.Count -gt 0) {
-                            Write-Warning ("SecretStore orchestration completed with errors: " +
-                                "$($secretStoreResult.Errors -join '; ')")
-                            # Fall back to file export
-                            $exportPasswordDocumentationArgs2 = @{
-                                PasswordData = $script:PasswordExports.ToArray()
-                                FilePrefix = "ServiceAccountPW"
-                            }
-                            $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs2
-                            Write-Warning "Passwords exported to file as fallback: $passwordFile"
-                        } else {
-                            Write-Verbose ("Successfully stored $($secretStoreResult.PasswordsStored) passwords " +
-                                "in SecretStore vault: $VaultName")
-                        }
-                    } catch {
-                        Write-Warning "SecretStore orchestration failed: $($_.Exception.Message)"
-                        # Fall back to file export
-                        $exportPasswordDocumentationArgs3 = @{
-                            PasswordData = $script:PasswordExports.ToArray()
-                            FilePrefix = "ServiceAccountPW"
-                        }
-                        $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs3
-                        Write-Warning "Passwords exported to file as fallback: $passwordFile"
-                    }
-                } else {
-                    # Export to file when not using SecretStore
-                    $exportPasswordDocumentationArgs4 = @{
-                        PasswordData = $script:PasswordExports.ToArray()
-                        FilePrefix = "ServiceAccountPW"
-                    }
-                    $passwordFile = Export-ADTestPasswordDocumentation @exportPasswordDocumentationArgs4
-                    Write-Verbose "Service account passwords exported to: $passwordFile"
-                }
+            # Keep the passwords where the caller asked: a vault, a file, or neither. Nothing is
+            # written to disk unless -ExportPasswordFile was given.
+            $keepParams = @{
+                PasswordData = $script:PasswordExports.ToArray()
+                UseSecretStore = $UseSecretStore
+                VaultName = $VaultName
+                GlobalVault = $GlobalVault
+                ExportPasswordFile = $ExportPasswordFile
+                ResultReturned = $PassThru
+                CorrelationId = $correlationId
             }
+            if ($VaultPassword) {
+                $keepParams.VaultPassword = $VaultPassword
+            }
+            $kept = Save-ADTestServiceAccountPassword @keepParams
+            $passwordFile = $kept.PasswordFile
+            $secretStoreResult = $kept.SecretStoreResult
 
             # Create summary
             $results = @{
@@ -381,6 +350,7 @@
                 PasswordData = $script:PasswordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
+                PasswordsKept = $kept.Kept
                 UseSecretStore = $UseSecretStore
                 VaultName = if ($UseSecretStore) { $VaultName } else { $null }
                 Errors = $script:Errors.ToArray()
@@ -396,8 +366,18 @@
 
                 if ($results.PasswordData.Count -gt 0) {
                     Write-Host "  Passwords Generated: $($results.PasswordData.Count)" -ForegroundColor Cyan
-                    Write-Host ("  INFO: Password data available in results object for external " +
-                        "handling") -ForegroundColor Green
+                    # Where they went, and nothing about a result object: this branch returns
+                    # none. The warning from Save-ADTestServiceAccountPassword says what to do
+                    # when they went nowhere.
+                    if ($kept.Stored) {
+                        Write-Host "  Passwords Stored In Vault: $VaultName" -ForegroundColor Green
+                    }
+                    if ($passwordFile) {
+                        Write-Host "  Password File (plain text): $passwordFile" -ForegroundColor Yellow
+                    }
+                    if (-not $kept.Kept) {
+                        Write-Host '  Passwords Kept: none' -ForegroundColor Yellow
+                    }
                 }
 
                 if ($results.Errors.Count -gt 0) {

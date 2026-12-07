@@ -81,12 +81,141 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'gives the password documentation something to write, which it never had before' {
+    It 'writes no password file unless -ExportPasswordFile is given, and says the passwords were not kept' {
         InModuleScope TestEnvironment {
-            $null = New-ADTestServiceAccount -Confirm:$false
+            $null = New-ADTestServiceAccount -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+
+            Should-NotInvoke Export-ADTestPasswordDocumentation
+            $notKept = @($warnings | Where-Object { "$_" -like '*25 generated service account passwords were not kept*' })
+            $notKept | Should-BeCollection -Count 1
+            # No result was returned, so the warning may not send the reader to one.
+            "$($notKept[0])" | Should-BeLikeString '*not returned either, because -PassThru was not given*cannot be recovered*'
+            Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*results object*' }
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+        }
+    }
+
+    It 'says the passwords are in the result when -PassThru returned it' {
+        InModuleScope TestEnvironment {
+            $result = New-ADTestServiceAccount -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+
+            $result.PasswordsKept | Should-BeFalse
+            $notKept = @($warnings | Where-Object { "$_" -like '*25 generated service account passwords were not kept*' })
+            $notKept | Should-BeCollection -Count 1
+            "$($notKept[0])" | Should-BeLikeString '*in the PasswordData of the result this command returned*'
+        }
+    }
+
+    It 'does not say the passwords are in a vault that refused them, when the file was written' {
+        InModuleScope TestEnvironment {
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 0; Errors = @('denied') } }
+
+            $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -ExportPasswordFile -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
+                "$Object" -like '*Password File (plain text): C:\out\ServiceAccountPW.txt'
+            }
+            Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Stored In Vault*' }
+            Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+
+            # And says so when the vault took them.
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 25; Errors = @() } }
+            $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab' }
+        }
+    }
+
+    It 'keeps no password for an account that was not created' {
+        # The list of passwords is the one input to the vault, the file, the result and the
+        # count in the warning. An account skipped for a missing OU, and one whose creation
+        # failed, used to stay in it.
+        InModuleScope TestEnvironment {
+            $script:OuChecks = 0
+            Mock Get-ADOrganizationalUnit {
+                $script:OuChecks++
+                if ($script:OuChecks -eq 2) { throw 'Directory object not found' }
+                [PSCustomObject]@{ DistinguishedName = 'OU=ServiceAccounts,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+            }
+            Mock New-ADUser {
+                if ($SamAccountName -eq 'svc-sqlengine') { throw 'The password does not meet the requirements of the domain' }
+                $script:Created.Add(@{ Name = $Name; Sam = $SamAccountName; Spns = $ServicePrincipalNames })
+                [PSCustomObject]@{ DistinguishedName = "CN=$Name,OU=ServiceAccounts,DC=contoso,DC=com"; SamAccountName = $SamAccountName }
+            }
+
+            $accountArgs = @{
+                ExportPasswordFile = $true
+                PassThru = $true
+                Confirm = $false
+                ErrorAction = 'SilentlyContinue'
+                WarningAction = 'SilentlyContinue'
+            }
+            $result = New-ADTestServiceAccount @accountArgs
+
+            $result.CreatedAccounts | Should-Be 23
+            $script:Created | Should-BeCollection -Count 23
+            $kept = @($result.PasswordData | ForEach-Object { $_.ServiceAccountName } | Sort-Object)
+            $made = @($script:Created | ForEach-Object { $_.Sam } | Sort-Object)
+            $kept | Should-BeCollection -Count 23
+            ($kept -join ',') | Should-Be ($made -join ',')
+            $kept | Should-NotContainCollection @('svc-sqlengine')
+            Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
+                @($PasswordData).Count -eq 23 -and
+                @($PasswordData | Where-Object { $_.ServiceAccountName -eq 'svc-sqlengine' }).Count -eq 0
+            }
+
+            # The count in the warning is the same list.
+            $script:OuChecks = 0
+            $script:Created.Clear()
+            $warnArgs = @{
+                Confirm = $false
+                ErrorAction = 'SilentlyContinue'
+                WarningVariable = 'warnings'
+                WarningAction = 'SilentlyContinue'
+            }
+            $null = New-ADTestServiceAccount @warnArgs
+            @($warnings | Where-Object { "$_" -like 'The 23 generated service account passwords were not kept*' }) |
+                Should-BeCollection -Count 1
+        }
+    }
+
+    It 'generates no password to keep under -WhatIf' {
+        InModuleScope TestEnvironment {
+            $result = New-ADTestServiceAccount -WhatIf -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+            @($result.PasswordData) | Should-BeCollection -Count 0
+            @($warnings | Where-Object { "$_" -like '*were not kept*' }) | Should-BeCollection -Count 0
+        }
+    }
+
+    It 'gives the password file every generated password when -ExportPasswordFile asks for it' {
+        InModuleScope TestEnvironment {
+            $result = New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
             Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                 @($PasswordData).Count -eq 25
             }
+            $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+        }
+    }
+
+    It 'stores the passwords in the vault under -UseSecretStore and writes no file, also when the vault refuses them' {
+        InModuleScope TestEnvironment {
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 25; Errors = @() } }
+            $result = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
+
+            Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly -ParameterFilter {
+                $VaultName -eq 'Lab' -and @($PasswordData).Count -eq 25
+            }
+            $result.SecretStoreResult.TotalStored | Should-Be 25
+            $result.VaultName | Should-Be 'Lab'
+            $result.PasswordFile | Should-BeNull
+
+            Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
+            $result = New-ADTestServiceAccount -UseSecretStore -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+            $result.PasswordFile | Should-BeNull
+            @($result.PasswordData).Count | Should-Be 25
+            Should-NotInvoke Export-ADTestPasswordDocumentation
         }
     }
 
