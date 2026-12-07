@@ -44,7 +44,7 @@ function New-FreeIPAHost {
         UpdatedHosts = 0
         MembershipsApplied = 0
         Hosts = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -116,7 +116,7 @@ function New-FreeIPAHost {
             $plans.Add($plan)
         } catch {
             $message = "Failed to create host '$fqdn': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -130,7 +130,7 @@ function New-FreeIPAHost {
             if ($answer.Success) { continue }
             $failed[[string]$answer.Command.Tag] = $true
             $message = "Failed to create host '$($answer.Command.Tag)': $($answer.ErrorMessage)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -177,12 +177,12 @@ function New-FreeIPAHost {
                 foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                     if ($failure -like '*already a member*') { continue }
                     $message = "Could not add to host group '$groupName': $failure"
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Error $message
                 }
             } catch {
                 $message = "Failed to add members to host group '$groupName': $($_.Exception.Message)"
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Error $message
             }
         }
@@ -207,12 +207,12 @@ function New-FreeIPAHost {
             foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                 if ($failure -like '*already a member*') { continue }
                 $message = "Could not set the manager of '$fqdn': $failure"
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Error $message
             }
         } catch {
             $message = "Failed to set the manager of '$fqdn': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

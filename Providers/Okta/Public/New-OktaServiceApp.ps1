@@ -218,13 +218,13 @@
         ClientId = $null
         AppId = $null
         Label = $Label
-        Scopes = @()
-        AdminRoles = @()
+        Scopes = [System.Collections.Generic.List[string]]::new()
+        AdminRoles = [System.Collections.Generic.List[string]]::new()
         CredentialPath = $resolvedCredentialPath
         Protection = $null
         VaultName = $null
         ApiTokenRevoked = $null
-        Warnings = @()
+        Warnings = [System.Collections.Generic.List[string]]::new()
     }
 
     $requestArgs = @{
@@ -307,11 +307,11 @@
                 scopeId = $scopeId
                 issuer = $connection.OrgUrl
             }
-            $result.Scopes += $scopeId
+            $result.Scopes.Add($scopeId)
             Write-Verbose "Granted $scopeId"
         } catch {
             $message = "Could not grant '$scopeId': $($_.Exception.Message)"
-            $result.Warnings += $message
+            $result.Warnings.Add($message)
             Write-Warning $message
         }
     }
@@ -324,13 +324,13 @@
                 Body = @{ type = $role }
             }
             $null = Invoke-OktaRequest @requestArgs
-            $result.AdminRoles += $role
+            $result.AdminRoles.Add($role)
             Write-Verbose "Assigned the $role role"
         } catch {
             $message = ("Could not assign the $role role: $($_.Exception.Message). The app has " +
                 'scopes but no permissions, so every management call will return 403 until a ' +
                 'role is assigned in the admin console.')
-            $result.Warnings += $message
+            $result.Warnings.Add($message)
             Write-Warning $message
         }
     }
@@ -356,14 +356,14 @@
     $result.VaultName = $export.VaultName
 
     if ($export -and -not $export.FileProtected) {
-        $result.Warnings += ("The credential file at '$resolvedCredentialPath' could not be " +
+        $result.Warnings.Add("The credential file at '$resolvedCredentialPath' could not be " +
             'locked to your account. Restrict it by hand before leaving it there.')
     }
 
     # Worth saying out loud rather than only recording in the file. An unprotected key is a
     # state the user can fix, but only if they know they are in it.
     if ($export.Protection -eq 'None') {
-        $result.Warnings += ("The private key is stored UNENCRYPTED at " +
+        $result.Warnings.Add("The private key is stored UNENCRYPTED at " +
             "'$resolvedCredentialPath', protected only by file permissions. Re-run with " +
             '-UseSecretStore for encrypted storage on this platform.')
     }
@@ -381,7 +381,7 @@
         $message = ("The app was created but a test token could not be issued yet: " +
             "$($_.Exception.Message). Grants can take a minute to propagate; retry with " +
             'Get-OktaAccessToken.')
-        $result.Warnings += $message
+        $result.Warnings.Add($message)
         Write-Warning $message
     }
 
@@ -400,7 +400,7 @@
             $message = ("Not revoking '$RevokeApiToken': the service app could not issue a " +
                 'token, so the credential replacing it is unproven. Re-run Get-OktaAccessToken ' +
                 'and revoke the API token by hand once it succeeds.')
-            $result.Warnings += $message
+            $result.Warnings.Add($message)
             Write-Warning $message
         } else {
             try {
@@ -413,7 +413,7 @@
                 }
             } catch {
                 $message = "Could not revoke API token '$RevokeApiToken': $($_.Exception.Message)"
-                $result.Warnings += $message
+                $result.Warnings.Add($message)
                 Write-Warning $message
             }
         }

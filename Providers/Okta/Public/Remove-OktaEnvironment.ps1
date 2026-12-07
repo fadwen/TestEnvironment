@@ -119,18 +119,18 @@
         Prefix = $connection.Prefix
         StartTime = Get-Date
         EndTime = $null
-        GroupRules = @{ Removed = @(); Errors = @() }
-        Users = @{ Removed = @(); Errors = @() }
-        Groups = @{ Removed = @(); Errors = @() }
-        Apps = @{ Removed = @(); Errors = @() }
-        LinkedObjects = @{ Removed = @(); Errors = @() }
-        NetworkZones = @{ Removed = @(); Errors = @() }
-        Policies = @{ Removed = @(); Errors = @() }
-        TrustedOrigins = @{ Removed = @(); Errors = @() }
-        EventHooks = @{ Removed = @(); Errors = @() }
-        UserTypes = @{ Removed = @(); Errors = @() }
-        ServiceApp = @{ Removed = @(); Errors = @() }
-        Schema = @{ Removed = @(); Errors = @() }
+        GroupRules = New-TestRemovalResult
+        Users = New-TestRemovalResult
+        Groups = New-TestRemovalResult
+        Apps = New-TestRemovalResult
+        LinkedObjects = New-TestRemovalResult
+        NetworkZones = New-TestRemovalResult
+        Policies = New-TestRemovalResult
+        TrustedOrigins = New-TestRemovalResult
+        EventHooks = New-TestRemovalResult
+        UserTypes = New-TestRemovalResult
+        ServiceApp = New-TestRemovalResult
+        Schema = New-TestRemovalResult
     }
 
     Write-TestMessage -Message "Okta Test Environment Teardown ($($connection.OrgUrl))" -Type Header
@@ -222,14 +222,14 @@
                         }
                     }
                     $null = Invoke-OktaRequest -Method DELETE -Path "$($sweep.Path)/$($item.id)"
-                    $results.($sweep.Key).Removed += $item.name
+                    $results.($sweep.Key).Removed.Add($item.name)
                 } catch {
-                    $results.($sweep.Key).Errors += "$($item.name): $($_.Exception.Message)"
+                    $results.($sweep.Key).Errors.Add("$($item.name): $($_.Exception.Message)")
                     Write-Error "Failed to delete '$($item.name)': $($_.Exception.Message)"
                 }
             }
         } catch {
-            $results.($sweep.Key).Errors += $_.Exception.Message
+            $results.($sweep.Key).Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate $($sweep.Label): $($_.Exception.Message)"
         }
     }
@@ -263,14 +263,14 @@
                         Write-Verbose "Rule $($rule.name) was already inactive."
                     }
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/groups/rules/$($rule.id)"
-                    $results.GroupRules.Removed += $rule.name
+                    $results.GroupRules.Removed.Add($rule.name)
                 } catch {
-                    $results.GroupRules.Errors += "$($rule.name): $($_.Exception.Message)"
+                    $results.GroupRules.Errors.Add("$($rule.name): $($_.Exception.Message)")
                     Write-Error "Failed to delete rule '$($rule.name)': $($_.Exception.Message)"
                 }
             }
         } catch {
-            $results.GroupRules.Errors += $_.Exception.Message
+            $results.GroupRules.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate group rules: $($_.Exception.Message)"
         }
     }
@@ -297,14 +297,14 @@
                         $null = Invoke-OktaRequest @requestArgs
                     }
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/users/$($user.id)"
-                    $results.Users.Removed += $login
+                    $results.Users.Removed.Add($login)
                 } catch {
-                    $results.Users.Errors += "$login`: $($_.Exception.Message)"
+                    $results.Users.Errors.Add("$login`: $($_.Exception.Message)")
                     Write-Error "Failed to delete user '$login': $($_.Exception.Message)"
                 }
             }
         } catch {
-            $results.Users.Errors += $_.Exception.Message
+            $results.Users.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate seeded users: $($_.Exception.Message)"
         }
     }
@@ -321,14 +321,14 @@
 
                 try {
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/groups/$($group.id)"
-                    $results.Groups.Removed += $name
+                    $results.Groups.Removed.Add($name)
                 } catch {
-                    $results.Groups.Errors += "$name`: $($_.Exception.Message)"
+                    $results.Groups.Errors.Add("$name`: $($_.Exception.Message)")
                     Write-Error "Failed to delete group '$name': $($_.Exception.Message)"
                 }
             }
         } catch {
-            $results.Groups.Errors += $_.Exception.Message
+            $results.Groups.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate seeded groups: $($_.Exception.Message)"
         }
     }
@@ -355,14 +355,14 @@
                         Write-Verbose "App $($app.label) was already inactive."
                     }
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
-                    $results.Apps.Removed += $app.label
+                    $results.Apps.Removed.Add($app.label)
                 } catch {
-                    $results.Apps.Errors += "$($app.label): $($_.Exception.Message)"
+                    $results.Apps.Errors.Add("$($app.label): $($_.Exception.Message)")
                     Write-Error "Failed to delete app '$($app.label)': $($_.Exception.Message)"
                 }
             }
         } catch {
-            $results.Apps.Errors += $_.Exception.Message
+            $results.Apps.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate app integrations: $($_.Exception.Message)"
         }
     }
@@ -395,9 +395,9 @@
                         Write-Verbose "App $($app.label) was already inactive."
                     }
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
-                    $results.ServiceApp.Removed += $app.label
+                    $results.ServiceApp.Removed.Add($app.label)
                 } catch {
-                    $results.ServiceApp.Errors += "$($app.label): $($_.Exception.Message)"
+                    $results.ServiceApp.Errors.Add("$($app.label): $($_.Exception.Message)")
                     Write-Error "Failed to delete app '$($app.label)': $($_.Exception.Message)"
                 }
             }
@@ -423,10 +423,10 @@
                     if ($vaultName -and $secretName) {
                         try {
                             if (Remove-TestVaultSecret -VaultName $vaultName -SecretName $secretName) {
-                                $results.ServiceApp.Removed += "$vaultName\$secretName"
+                                $results.ServiceApp.Removed.Add("$vaultName\$secretName")
                             }
                         } catch {
-                            $results.ServiceApp.Errors += "vault secret: $($_.Exception.Message)"
+                            $results.ServiceApp.Errors.Add("vault secret: $($_.Exception.Message)")
                             Write-Error "Failed to remove the vault secret: $($_.Exception.Message)"
                         }
                     }
@@ -434,12 +434,12 @@
                     $deleteAction = 'Delete the service app credential file'
                     if ($PSCmdlet.ShouldProcess($credentialPath, $deleteAction)) {
                         Remove-Item -LiteralPath $credentialPath -Force
-                        $results.ServiceApp.Removed += $credentialPath
+                        $results.ServiceApp.Removed.Add($credentialPath)
                     }
                 }
             }
         } catch {
-            $results.ServiceApp.Errors += $_.Exception.Message
+            $results.ServiceApp.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate apps: $($_.Exception.Message)"
         }
     }
@@ -483,14 +483,14 @@
                         Path = "/api/v1/meta/schemas/user/linkedObjects/$primaryName"
                     }
                     $null = Invoke-OktaRequest @requestArgs
-                    $results.LinkedObjects.Removed += $primaryName
+                    $results.LinkedObjects.Removed.Add($primaryName)
                 } catch {
-                    $results.LinkedObjects.Errors += "${primaryName}: $($_.Exception.Message)"
+                    $results.LinkedObjects.Errors.Add("${primaryName}: $($_.Exception.Message)")
                     Write-Error "Failed to delete linked object '$primaryName': $($_.Exception.Message)"
                 }
             }
         } catch {
-            $results.LinkedObjects.Errors += $_.Exception.Message
+            $results.LinkedObjects.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate linked objects: $($_.Exception.Message)"
         }
     }
@@ -505,7 +505,7 @@
             $results.Schema.Removed = @($schemaResult.Removed)
             $results.Schema.Errors = @($schemaResult.Errors)
         } catch {
-            $results.Schema.Errors += $_.Exception.Message
+            $results.Schema.Errors.Add($_.Exception.Message)
             Write-Error "Could not remove custom profile attributes: $($_.Exception.Message)"
         }
     }
@@ -540,10 +540,10 @@
                     }
                 }
 
-                if ($deleted) { $results.UserTypes.Removed += $typeName }
+                if ($deleted) { $results.UserTypes.Removed.Add($typeName) }
             }
         } catch {
-            $results.UserTypes.Errors += $_.Exception.Message
+            $results.UserTypes.Errors.Add($_.Exception.Message)
             Write-Error "Could not remove the user type: $($_.Exception.Message)"
         }
     }

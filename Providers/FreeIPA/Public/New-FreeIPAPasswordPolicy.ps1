@@ -31,7 +31,7 @@ function New-FreeIPAPasswordPolicy {
         CreatedPolicies = 0
         UpdatedPolicies = 0
         Policies = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -72,7 +72,7 @@ function New-FreeIPAPasswordPolicy {
             $policies.Add([PSCustomObject]@{ Key = $row.Group; Group = $groupNameInRealm; Priority = $row.Priority })
         } catch {
             $message = "Failed to create the password policy for '$groupNameInRealm': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

@@ -29,7 +29,7 @@
         CreatedZones = 0
         ExistingZones = 0
         Zones = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingZones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' -Query @{ limit = 200 } -Paginate)
@@ -77,7 +77,7 @@
                 })
         } catch {
             $message = "Failed to create network zone '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

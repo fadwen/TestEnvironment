@@ -32,7 +32,7 @@ function New-AuthentikToken {
         CreatedTokens = 0
         UpdatedTokens = 0
         Tokens = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $userByName = @{}
@@ -55,7 +55,7 @@ function New-AuthentikToken {
         try {
             if (-not $userByName.ContainsKey($row.User)) {
                 $message = "Token '$tokenIdentifier' belongs to user '$($row.User)', which does not exist. Skipped."
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Warning $message
                 continue
             }
@@ -100,7 +100,7 @@ function New-AuthentikToken {
                 })
         } catch {
             $message = "Failed to create token '$tokenIdentifier': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

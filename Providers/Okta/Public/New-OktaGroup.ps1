@@ -35,7 +35,7 @@
         UpdatedGroups = 0
         MembersAdded = 0
         Groups = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # One listing up front rather than a lookup per member. Membership is expressed as logins
@@ -97,7 +97,7 @@
 
                     if (-not $userIdByLogin.ContainsKey($login)) {
                         $message = "Group '$oktaName' lists '$login', which does not exist. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -124,7 +124,7 @@
                 })
         } catch {
             $message = "Failed to create group '$oktaName': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

@@ -32,10 +32,10 @@
     }
 
     $result = [PSCustomObject]@{
-        Applied = @()
-        Removed = @()
-        Skipped = @()
-        Errors = @()
+        Applied = [System.Collections.Generic.List[string]]::new()
+        Removed = [System.Collections.Generic.List[string]]::new()
+        Skipped = [System.Collections.Generic.List[string]]::new()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # A user type's schema is INDEPENDENT, not an extension of the default one. So an attribute
@@ -86,7 +86,7 @@
                 Write-Verbose "Skipping schema for '$userTypeKey': $($_.Exception.Message)"
                 continue
             }
-            $result.Errors += $_.Exception.Message
+            $result.Errors.Add($_.Exception.Message)
             Write-Error $_.Exception.Message
             continue
         }
@@ -142,7 +142,7 @@
         $target = "$typeLabel ($($properties.Keys -join ', '))"
 
         if (-not $PSCmdlet.ShouldProcess($target, $action)) {
-            $result.Skipped += @($properties.Keys)
+            $result.Skipped.AddRange([string[]]@($properties.Keys))
             continue
         }
 
@@ -164,15 +164,15 @@
             $null = Invoke-OktaPendingCleanupRequest -Method POST -Path $schemaPath -Body $body
 
             if ($Remove) {
-                $result.Removed += @($properties.Keys)
+                $result.Removed.AddRange([string[]]@($properties.Keys))
                 Write-Verbose "Removed $($properties.Count) attributes from $schemaPath"
             } else {
-                $result.Applied += @($properties.Keys)
+                $result.Applied.AddRange([string[]]@($properties.Keys))
                 Write-Verbose "Applied $($properties.Count) attributes to $schemaPath"
             }
         } catch {
             $message = "Schema update failed for $typeLabel : $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

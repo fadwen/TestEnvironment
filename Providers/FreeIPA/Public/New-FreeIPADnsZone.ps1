@@ -29,7 +29,7 @@ function New-FreeIPADnsZone {
         RecordsCreated = 0
         RecordsUpdated = 0
         Zones = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $enabled = Invoke-FreeIPARequest -Method 'dns_is_enabled' -Connection $connection
@@ -67,7 +67,7 @@ function New-FreeIPADnsZone {
             $zones.Add([PSCustomObject]@{ Name = $entry.Name; Kind = $entry.Kind })
         } catch {
             $message = "Failed to create DNS zone '$($entry.Name)': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -97,7 +97,7 @@ function New-FreeIPADnsZone {
                 if (-not $answer.Success) {
                     $state[$record.Index] = 'failed'
                     $message = "Failed to create DNS record $($record.Label): $($answer.ErrorMessage)"
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Error $message
                     continue
                 }
@@ -115,7 +115,7 @@ function New-FreeIPADnsZone {
                 $record = $approved[$answer.Command.Tag]
                 if (-not $answer.Success) {
                     $message = "Failed to create DNS record $($record.Label): $($answer.ErrorMessage)"
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Error $message
                     continue
                 }

@@ -57,7 +57,7 @@ function New-FreeIPAHostgroup {
         NestingsApplied = 0
         ManagersApplied = 0
         Hostgroups = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -117,7 +117,7 @@ function New-FreeIPAHostgroup {
                 })
         } catch {
             $message = "Failed to create host group '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -152,12 +152,12 @@ function New-FreeIPAHostgroup {
             foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                 if ($failure -like '*already a member*') { continue }
                 $message = "Could not nest under '$parentName': $failure"
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Error $message
             }
         } catch {
             $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -177,7 +177,7 @@ function New-FreeIPAHostgroup {
         $added = Add-FreeIPAMember -Method 'hostgroup_add_member_manager' -Name $name -Members $managers -Connection $connection
         $result.ManagersApplied += $added.Completed
         foreach ($problem in $added.Errors) {
-            $result.Errors += "Host group '$name': $problem"
+            $result.Errors.Add("Host group '$name': $problem")
             Write-Error "Host group '$name': $problem"
         }
     }

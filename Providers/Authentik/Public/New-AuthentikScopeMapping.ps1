@@ -36,7 +36,7 @@ function New-AuthentikScopeMapping {
         UpdatedMappings = 0
         ProvidersUpdated = 0
         Mappings = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingByName = @{}
@@ -83,7 +83,7 @@ function New-AuthentikScopeMapping {
                     $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
                     if (-not $providerBySlug.ContainsKey($slug)) {
                         $message = "Scope mapping '$name' names application '$slug', which does not exist or has no provider. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -96,7 +96,7 @@ function New-AuthentikScopeMapping {
                         $provider = Invoke-AuthentikRequest -Method GET -Path "/providers/oauth2/$providerPk/" -Connection $connection
                     } catch {
                         $message = "Scope mapping '$name' names application '$slug', whose provider is not OAuth2. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -125,7 +125,7 @@ function New-AuthentikScopeMapping {
                 })
         } catch {
             $message = "Failed to create scope mapping '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

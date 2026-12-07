@@ -35,9 +35,9 @@
 
             # Initialize results
             $results = @{
-                Created = @()
-                Skipped = @()
-                Failed = @()
+                Created = [System.Collections.Generic.List[string]]::new()
+                Skipped = [System.Collections.Generic.List[string]]::new()
+                Failed = [System.Collections.Generic.List[string]]::new()
             }
 
             # Get domain information
@@ -49,9 +49,9 @@
             $result = New-ADTestOU -Name $script:ADTestRootName -Path $domain.DomainDN -Description ("Root OU for all test " +
                 "data objects")
             switch ($result.Action) {
-                'Created' { $results.Created += $script:ADTestRootName }
-                'Skipped' { $results.Skipped += $script:ADTestRootName }
-                'Failed' { $results.Failed += ("{0}: {1}" -f $script:ADTestRootName, $result.Message) }
+                'Created' { $results.Created.Add($script:ADTestRootName) }
+                'Skipped' { $results.Skipped.Add($script:ADTestRootName) }
+                'Failed' { $results.Failed.Add("{0}: {1}" -f $script:ADTestRootName, $result.Message) }
             }
 
             $testDataOU = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
@@ -60,9 +60,9 @@
             $result = New-ADTestOU -Name "Users" -Path $testDataOU -Description ("Test user accounts organized " +
                 "by department")
             switch ($result.Action) {
-                'Created' { $results.Created += "Users" }
-                'Skipped' { $results.Skipped += "Users" }
-                'Failed' { $results.Failed += "Users: $($result.Message)" }
+                'Created' { $results.Created.Add("Users") }
+                'Skipped' { $results.Skipped.Add("Users") }
+                'Failed' { $results.Failed.Add("Users: $($result.Message)") }
             }
 
             $usersOU = "OU=Users,$testDataOU"
@@ -75,9 +75,9 @@
             $result = New-ADTestOU -Name "Groups" -Path $testDataOU -Description ("Security groups organized by " +
                 "category")
             switch ($result.Action) {
-                'Created' { $results.Created += "Groups" }
-                'Skipped' { $results.Skipped += "Groups" }
-                'Failed' { $results.Failed += "Groups: $($result.Message)" }
+                'Created' { $results.Created.Add("Groups") }
+                'Skipped' { $results.Skipped.Add("Groups") }
+                'Failed' { $results.Failed.Add("Groups: $($result.Message)") }
             }
 
             $groupCategories = @("Department", "Role", "Location", "Device", "Resource", "Administrative")
@@ -85,9 +85,9 @@
                 $result = New-ADTestOU -Name $category -Path $groupsOU -Description ("$category-based security " +
                     "groups")
                 switch ($result.Action) {
-                    'Created' { $results.Created += "Groups\$category" }
-                    'Skipped' { $results.Skipped += "Groups\$category" }
-                    'Failed' { $results.Failed += "Groups\$category`: $($result.Message)" }
+                    'Created' { $results.Created.Add("Groups\$category") }
+                    'Skipped' { $results.Skipped.Add("Groups\$category") }
+                    'Failed' { $results.Failed.Add("Groups\$category`: $($result.Message)") }
                 }
             }
 
@@ -99,18 +99,18 @@
             $result = New-ADTestOU -Name "Devices" -Path $testDataOU -Description ("Computer and device objects " +
                 "organized by type")
             switch ($result.Action) {
-                'Created' { $results.Created += "Devices" }
-                'Skipped' { $results.Skipped += "Devices" }
-                'Failed' { $results.Failed += "Devices: $($result.Message)" }
+                'Created' { $results.Created.Add("Devices") }
+                'Skipped' { $results.Skipped.Add("Devices") }
+                'Failed' { $results.Failed.Add("Devices: $($result.Message)") }
             }
 
             $deviceTypes = @("Workstations", "Servers", "Printers", "Mobile")
             foreach ($deviceType in $deviceTypes) {
                 $result = New-ADTestOU -Name $deviceType -Path $devicesOU -Description "$deviceType devices"
                 switch ($result.Action) {
-                    'Created' { $results.Created += "Devices\$deviceType" }
-                    'Skipped' { $results.Skipped += "Devices\$deviceType" }
-                    'Failed' { $results.Failed += "Devices\$deviceType`: $($result.Message)" }
+                    'Created' { $results.Created.Add("Devices\$deviceType") }
+                    'Skipped' { $results.Skipped.Add("Devices\$deviceType") }
+                    'Failed' { $results.Failed.Add("Devices\$deviceType`: $($result.Message)") }
                 }
             }
 
@@ -118,9 +118,9 @@
             $result = New-ADTestOU -Name "ServiceAccounts" -Path $testDataOU -Description ("Service account " +
                 "objects for applications and services")
             switch ($result.Action) {
-                'Created' { $results.Created += "ServiceAccounts" }
-                'Skipped' { $results.Skipped += "ServiceAccounts" }
-                'Failed' { $results.Failed += "ServiceAccounts: $($result.Message)" }
+                'Created' { $results.Created.Add("ServiceAccounts") }
+                'Skipped' { $results.Skipped.Add("ServiceAccounts") }
+                'Failed' { $results.Failed.Add("ServiceAccounts: $($result.Message)") }
             }
 
             # Create department-based user OUs
@@ -145,9 +145,9 @@
                         $result = New-ADTestOU -Name $cleanDept -Path $usersOU -Description ("Users in the " +
                             "$dept department")
                         switch ($result.Action) {
-                            'Created' { $results.Created += "Users\$cleanDept" }
-                            'Skipped' { $results.Skipped += "Users\$cleanDept" }
-                            'Failed' { $results.Failed += "Users\$cleanDept`: $($result.Message)" }
+                            'Created' { $results.Created.Add("Users\$cleanDept") }
+                            'Skipped' { $results.Skipped.Add("Users\$cleanDept") }
+                            'Failed' { $results.Failed.Add("Users\$cleanDept`: $($result.Message)") }
                         }
                     }
                 }

@@ -34,7 +34,7 @@ function New-FreeIPAIdentityProvider {
         CreatedIdps = 0
         UpdatedIdps = 0
         Providers = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # {prefix} and {zone} in a server or client name become the session's prefix and the
@@ -100,7 +100,7 @@ function New-FreeIPAIdentityProvider {
             $providers.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Kind = $row.Kind })
         } catch {
             $message = "Failed to create $kind '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

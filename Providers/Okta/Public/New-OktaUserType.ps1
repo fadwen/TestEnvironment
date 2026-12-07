@@ -29,7 +29,7 @@
         CreatedTypes = 0
         ExistingTypes = 0
         Types = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
@@ -111,7 +111,7 @@
                 'attributes and the two users that need it, reusing everything already there.'
             }
 
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

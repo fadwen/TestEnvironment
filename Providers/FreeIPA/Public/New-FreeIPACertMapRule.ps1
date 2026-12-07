@@ -31,7 +31,7 @@ function New-FreeIPACertMapRule {
         CreatedRules = 0
         UpdatedRules = 0
         Rules = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -75,7 +75,7 @@ function New-FreeIPACertMapRule {
             $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE'); Priority = $row.Priority })
         } catch {
             $message = "Failed to create certificate mapping rule '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

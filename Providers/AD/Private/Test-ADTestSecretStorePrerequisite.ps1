@@ -78,11 +78,11 @@
 
         $results = @{
             CorrelationId = $correlationId
-            RequiredModules = @()
+            RequiredModules = [System.Collections.Generic.List[object]]::new()
             AllModulesAvailable = $true
-            ModulesInstalled = @()
-            ModulesImported = @()
-            Errors = @()
+            ModulesInstalled = [System.Collections.Generic.List[string]]::new()
+            ModulesImported = [System.Collections.Generic.List[string]]::new()
+            Errors = [System.Collections.Generic.List[string]]::new()
         }
     }
 
@@ -117,7 +117,7 @@
                             try {
                                 # First attempt - normal installation
                                 Install-TestRequiredModule -Name $moduleName -Scope $Scope -Confirm:$false -ErrorAction Stop
-                                $results.ModulesInstalled += $moduleName
+                                $results.ModulesInstalled.Add($moduleName)
                                 $moduleResult.Installed = $true
                                 $moduleResult.Available = $true
 
@@ -150,7 +150,7 @@
 
                                             # Retry installation
                                             Install-TestRequiredModule -Name $moduleName -Scope $Scope -SkipPublisherCheck -Confirm:$false -ErrorAction Stop
-                                            $results.ModulesInstalled += $moduleName
+                                            $results.ModulesInstalled.Add($moduleName)
                                             $moduleResult.Installed = $true
                                             $moduleResult.Available = $true
                                             $retrySuccess = $true
@@ -172,12 +172,12 @@
                                                     $moduleResult.Available = $true
                                                     $moduleResult.Version = $retryCheck.Version.ToString()
                                                     $moduleResult.Error = "Installation completed with warnings after $retryAttempt retries: $($_.Exception.Message)"
-                                                    $results.Errors += "Installation warning for '$moduleName': $($_.Exception.Message)"
+                                                    $results.Errors.Add("Installation warning for '$moduleName': $($_.Exception.Message)")
                                                     $retrySuccess = $true
                                                 } else {
                                                     $errorMsg = "Failed to install module '$moduleName' after $MaxRetries retries: $($_.Exception.Message)"
                                                     $moduleResult.Error = $errorMsg
-                                                    $results.Errors += $errorMsg
+                                                    $results.Errors.Add($errorMsg)
                                                     Write-Error $errorMsg
                                                 }
                                             }
@@ -186,7 +186,7 @@
                                 } else {
                                     $errorMsg = "Failed to install module '$moduleName': $($_.Exception.Message)"
                                     $moduleResult.Error = $errorMsg
-                                    $results.Errors += $errorMsg
+                                    $results.Errors.Add($errorMsg)
                                     Write-Error $errorMsg
                                     continue
                                 }
@@ -199,7 +199,7 @@
                         try {
                             Import-Module -Name $moduleName -Force -ErrorAction Stop
                             $moduleResult.Imported = $true
-                            $results.ModulesImported += $moduleName
+                            $results.ModulesImported.Add($moduleName)
                             Write-Verbose "Successfully imported module: $moduleName"
                         } catch {
                             # Check if it's a conflict issue and try alternative approach
@@ -219,7 +219,7 @@
                                         Start-Sleep -Seconds $RetryDelaySeconds
                                         Import-Module -Name $moduleName -Force -Global -ErrorAction Stop
                                         $moduleResult.Imported = $true
-                                        $results.ModulesImported += $moduleName
+                                        $results.ModulesImported.Add($moduleName)
                                         $importSuccess = $true
                                         Write-Verbose "Successfully imported module on retry $importRetryAttempt : $moduleName"
                                     } catch {
@@ -229,13 +229,13 @@
                                             if (Get-Command -Module $moduleName -ErrorAction SilentlyContinue) {
                                                 Write-Verbose "Module $moduleName functions are available despite import error"
                                                 $moduleResult.Imported = $true
-                                                $results.ModulesImported += $moduleName
+                                                $results.ModulesImported.Add($moduleName)
                                                 $moduleResult.Error = "Import completed with warnings after $importRetryAttempt retries: $($_.Exception.Message)"
                                                 $importSuccess = $true
                                             } else {
                                                 $errorMsg = "Failed to import module '$moduleName' after $MaxRetries retries: $($_.Exception.Message)"
                                                 $moduleResult.Error = $errorMsg
-                                                $results.Errors += $errorMsg
+                                                $results.Errors.Add($errorMsg)
                                                 Write-Warning $errorMsg
                                             }
                                         }
@@ -244,7 +244,7 @@
                             } else {
                                 $errorMsg = "Failed to import module '$moduleName': $($_.Exception.Message)"
                                 $moduleResult.Error = $errorMsg
-                                $results.Errors += $errorMsg
+                                $results.Errors.Add($errorMsg)
                                 Write-Warning $errorMsg
                             }
                         }
@@ -252,11 +252,11 @@
                 } catch {
                     $errorMsg = "Error processing module '$moduleName': $($_.Exception.Message)"
                     $moduleResult.Error = $errorMsg
-                    $results.Errors += $errorMsg
+                    $results.Errors.Add($errorMsg)
                     Write-Error $errorMsg
                 }
 
-                $results.RequiredModules += [PSCustomObject]$moduleResult
+                $results.RequiredModules.Add([PSCustomObject]$moduleResult)
             }
 
             # Final validation
@@ -274,7 +274,7 @@
 
         } catch {
             $errorMsg = "Failed to check SecretStore prerequisites: $($_.Exception.Message)"
-            $results.Errors += $errorMsg
+            $results.Errors.Add($errorMsg)
             Write-Error $errorMsg -ErrorAction Stop
         }
     }

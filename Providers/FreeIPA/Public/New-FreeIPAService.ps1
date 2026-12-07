@@ -37,11 +37,11 @@ function New-FreeIPAService {
         DelegationTargetsCreated = 0
         MembershipsApplied = 0
         Services = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
-    $record = { param($problem) $result.Errors += $problem; Write-Error $problem }
+    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     # 'HTTP/web01' -> 'HTTP/zz-test-web01.zz-test-lab.ipa.example.com', and with the realm for membership.
     $principalOf = {

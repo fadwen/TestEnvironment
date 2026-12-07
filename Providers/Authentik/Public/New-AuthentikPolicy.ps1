@@ -54,7 +54,7 @@ function New-AuthentikPolicy {
         UpdatedPolicies = 0
         BindingsCreated = 0
         Policies = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingByName = @{}
@@ -77,7 +77,7 @@ function New-AuthentikPolicy {
 
         if (-not $typePath.ContainsKey($type)) {
             $message = "Policy '$name' has type '$type', which the seed cannot create. Skipped."
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Warning $message
             continue
         }
@@ -114,7 +114,7 @@ function New-AuthentikPolicy {
                 $targetSlug = '{0}-{1}' -f $marker.SlugPrefix, $row.Target
                 if (-not $targetBySlug.ContainsKey($targetSlug)) {
                     $message = "Policy '$name' targets application '$targetSlug', which does not exist. Created unbound."
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Warning $message
                 } else {
                     $target = $targetBySlug[$targetSlug]
@@ -153,7 +153,7 @@ function New-AuthentikPolicy {
                 })
         } catch {
             $message = "Failed to create policy '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

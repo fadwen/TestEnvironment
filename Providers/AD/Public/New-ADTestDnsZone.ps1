@@ -30,8 +30,8 @@ function New-ADTestDnsZone {
         ZonesExisting = 0
         DeviceRecords = 0
         ExtraRecords = 0
-        Zones = @()
-        Errors = @()
+        Zones = [System.Collections.Generic.List[object]]::new()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     try {
@@ -89,10 +89,10 @@ function New-ADTestDnsZone {
                 }
             }
             $ready[$entry.Kind] = $entry.Name
-            $result.Zones += [PSCustomObject]@{ Name = $entry.Name; Kind = $entry.Kind }
+            $result.Zones.Add([PSCustomObject]@{ Name = $entry.Name; Kind = $entry.Kind })
         } catch {
             $message = "DNS zone '$($entry.Name)': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -129,7 +129,7 @@ function New-ADTestDnsZone {
                 $result.DeviceRecords++
             } catch {
                 $message = "DNS record '$recordName': $($_.Exception.Message)"
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Error $message
             }
         }
@@ -162,7 +162,7 @@ function New-ADTestDnsZone {
             }
         } catch {
             $message = "DNS record '$($row.Name)' ($($row.Type)) in ${zoneName}: $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

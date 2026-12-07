@@ -79,7 +79,7 @@ function New-AuthentikFlow {
         BindingsCreated = 0
         ProvidersUpdated = 0
         Flows = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingStageByName = @{}
@@ -103,7 +103,7 @@ function New-AuthentikFlow {
         $name = '{0}{1}' -f $marker.Prefix, $row.DisplayName
         if (-not $stagePath.ContainsKey($row.Type)) {
             $message = "Stage '$name' has type '$($row.Type)', which the seed cannot create. Skipped."
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Warning $message
             continue
         }
@@ -139,7 +139,7 @@ function New-AuthentikFlow {
             $stagePkByKey[$row.Name] = [string]$stage.pk
         } catch {
             $message = "Failed to create stage '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -194,7 +194,7 @@ function New-AuthentikFlow {
                 $order = $index * 10
                 if (-not $stagePkByKey.ContainsKey($stageKey)) {
                     $message = "Flow '$slug' binds stage '$stageKey', which does not exist. Skipped."
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Warning $message
                     continue
                 }
@@ -231,7 +231,7 @@ function New-AuthentikFlow {
                     $component = if ($application -and $application.provider_obj) { [string]$application.provider_obj.component } else { '' }
                     if (-not $application -or -not $application.provider -or -not $providerPathByComponent.ContainsKey($component)) {
                         $message = "Flow '$slug' names application '$applicationSlug', which does not exist or has no provider the seed can edit. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -255,7 +255,7 @@ function New-AuthentikFlow {
                 }
             } elseif (-not $SkipProvider -and $row.Applications) {
                 $message = "Flow '$slug' is a $($row.Designation) flow, which no provider holds a field for. Not attached."
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Warning $message
             }
 
@@ -270,7 +270,7 @@ function New-AuthentikFlow {
                 })
         } catch {
             $message = "Failed to create flow '$slug': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

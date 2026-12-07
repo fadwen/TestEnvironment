@@ -32,7 +32,7 @@ function New-AuthentikInvitation {
         CreatedInvitations = 0
         UpdatedInvitations = 0
         Invitations = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingByName = @{}
@@ -79,7 +79,7 @@ function New-AuthentikInvitation {
                     $flowSlug = $row.Flow
                 } else {
                     $message = "Invitation '$name' is tied to flow '$($row.Flow)', which does not exist. Created for any flow."
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Warning $message
                 }
             }
@@ -105,7 +105,7 @@ function New-AuthentikInvitation {
                 })
         } catch {
             $message = "Failed to create invitation '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

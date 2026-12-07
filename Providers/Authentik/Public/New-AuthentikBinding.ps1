@@ -32,7 +32,7 @@ function New-AuthentikBinding {
         CreatedBindings = 0
         ExistingBindings = 0
         Bindings = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # Every target and subject the CSV can name, resolved once. Each map is keyed the way the
@@ -72,13 +72,13 @@ function New-AuthentikBinding {
         try {
             if (-not $targets.ContainsKey($row.Target)) {
                 $message = "Binding '$label' names target '$($row.Target)', which does not exist. Skipped."
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Warning $message
                 continue
             }
             if (-not $subjects.ContainsKey($row.Subject)) {
                 $message = "Binding '$label' names subject '$($row.Subject)', which does not exist. Skipped."
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Warning $message
                 continue
             }
@@ -129,7 +129,7 @@ function New-AuthentikBinding {
                 })
         } catch {
             $message = "Failed to create binding '$label': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

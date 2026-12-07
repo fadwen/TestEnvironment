@@ -574,8 +574,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # pass. A collection is the output of the loop, or a List that is added to. A variable
         # counts as an array when any assignment gives it an array expression or an array literal,
         # and an entry of a hashtable counts when one is given that, so $index[$key] = @() and
-        # then $index[$key] += $value is found too.
-        # += on a property, such as $result.Errors, is #147's.
+        # then $index[$key] += $value is found too. A property counts when the file gives a
+        # property of that name an array, in a hashtable literal or by assignment, so
+        # Errors = @() and then $result.Errors += $message is found. A result's lists are
+        # List[string] or List[object] and are added to with Add().
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $language = 'System.Management.Automation.Language'
         $nameOf = {
@@ -585,7 +587,15 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             } elseif ($target -is [System.Management.Automation.Language.IndexExpressionAst] -and
                 $target.Target -is [System.Management.Automation.Language.VariableExpressionAst]) {
                 '{0}[]' -f $target.Target.VariablePath.UserPath
+            } elseif ($target -is [System.Management.Automation.Language.MemberExpressionAst]) {
+                '.{0}' -f $target.Member.Extent.Text
             }
+        }
+        $isArrayValue = {
+            param($value)
+            $value -is "$language.CommandExpressionAst" -and (
+                $value.Expression -is "$language.ArrayExpressionAst" -or
+                $value.Expression -is "$language.ArrayLiteralAst")
         }
 
         $offending = @(
@@ -596,11 +606,19 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                     }, $true)
                 $arrays = @(
                     foreach ($assignment in $assignments) {
-                        $value = $assignment.Right
-                        $isArray = $value -is "$language.CommandExpressionAst" -and (
-                            $value.Expression -is "$language.ArrayExpressionAst" -or
-                            $value.Expression -is "$language.ArrayLiteralAst")
-                        if ($isArray) { & $nameOf $assignment.Left }
+                        if (& $isArrayValue $assignment.Right) { & $nameOf $assignment.Left }
+                    }
+                    foreach ($table in $source.Ast.FindAll({
+                                param($node)
+                                $node -is [System.Management.Automation.Language.HashtableAst]
+                            }, $true)) {
+                        foreach ($pair in $table.KeyValuePairs) {
+                            $value = $pair.Item2
+                            if ($value -is "$language.PipelineAst" -and $value.PipelineElements.Count -eq 1 -and
+                                (& $isArrayValue $value.PipelineElements[0])) {
+                                '.{0}' -f $pair.Item1.Extent.Text.Trim("'", '"')
+                            }
+                        }
                     }
                 )
                 foreach ($growth in $assignments) {

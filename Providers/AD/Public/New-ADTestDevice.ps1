@@ -140,7 +140,7 @@
                     $batchResults = @{
                         Created = 0
                         Skipped = 0
-                        Errors = @()
+                        Errors = [System.Collections.Generic.List[string]]::new()
                     }
 
                     foreach ($device in $DeviceBatch) {
@@ -180,7 +180,7 @@
                             try {
                                 Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
                             } catch {
-                                $batchResults.Errors += "OU not found for $($device.DeviceName): $ouPath"
+                                $batchResults.Errors.Add("OU not found for $($device.DeviceName): $ouPath")
                                 $batchResults.Skipped++
                                 continue
                             }
@@ -273,11 +273,11 @@
                                             Write-Verbose ("Set managed by for $($device.DeviceName): " +
                                                 "$($device.AssignedUser)")
                                         } else {
-                                            $batchResults.Errors += ("Assigned user not found for " +
+                                            $batchResults.Errors.Add("Assigned user not found for " +
                                                 "$($device.DeviceName): $($device.AssignedUser)")
                                         }
                                     } catch {
-                                        $batchResults.Errors += ("Managed by error for $($device.DeviceName): " +
+                                        $batchResults.Errors.Add("Managed by error for $($device.DeviceName): " +
                                             "$($_.Exception.Message)")
                                     }
                                 }
@@ -288,7 +288,7 @@
                                 $batchResults.Created++
                             }
                         } catch {
-                            $batchResults.Errors += ("Device creation error for $($device.DeviceName): " +
+                            $batchResults.Errors.Add("Device creation error for $($device.DeviceName): " +
                                 "$($_.Exception.Message)")
                         }
                     }

@@ -37,7 +37,7 @@ function New-AuthentikRole {
         PermissionsAssigned = 0
         GroupsAssigned = 0
         Roles = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingByName = @{}
@@ -89,7 +89,7 @@ function New-AuthentikRole {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if (-not $groupByKey.ContainsKey($key)) {
                         $message = "Role '$name' names group '$key', which does not exist. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -119,7 +119,7 @@ function New-AuthentikRole {
                 })
         } catch {
             $message = "Failed to create role '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }

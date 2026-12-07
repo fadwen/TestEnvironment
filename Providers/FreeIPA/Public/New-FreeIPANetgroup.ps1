@@ -32,7 +32,7 @@ function New-FreeIPANetgroup {
         UpdatedNetgroups = 0
         MembershipsApplied = 0
         Netgroups = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -65,7 +65,7 @@ function New-FreeIPANetgroup {
             $netgroups.Add([PSCustomObject]@{ Key = $row.Name; Name = $name })
         } catch {
             $message = "Failed to create netgroup '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -87,10 +87,10 @@ function New-FreeIPANetgroup {
         try {
             $outcome = Add-FreeIPAMember -Method 'netgroup_add_member' -Name $name -Members $members -Connection $connection
             $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { $result.Errors += $problem; Write-Error $problem }
+            foreach ($problem in $outcome.Errors) { $result.Errors.Add($problem); Write-Error $problem }
         } catch {
             $message = "Failed to add members to netgroup '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
