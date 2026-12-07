@@ -26,21 +26,21 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:DataPath = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))) 'Providers\Authentik\Data'
-    $script:Groups = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikGroups.csv') -Encoding UTF8)
-    $script:Users = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikUsers.csv') -Encoding UTF8)
-    $script:Applications = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikApplications.csv') -Encoding UTF8)
-    $script:Policies = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikPolicies.csv') -Encoding UTF8)
-    $script:Rules = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikNotificationRules.csv') -Encoding UTF8)
-    $script:Roles = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikRoles.csv') -Encoding UTF8)
-    $script:Entitlements = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikEntitlements.csv') -Encoding UTF8)
-    $script:Mappings = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikScopeMappings.csv') -Encoding UTF8)
-    $script:Bindings = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikBindings.csv') -Encoding UTF8)
-    $script:Tokens = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikTokens.csv') -Encoding UTF8)
-    $script:Invitations = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikInvitations.csv') -Encoding UTF8)
-    $script:Outposts = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikOutposts.csv') -Encoding UTF8)
-    $script:Flows = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikFlows.csv') -Encoding UTF8)
-    $script:Stages = @(Import-Csv -Path (Join-Path $script:DataPath 'AuthentikStages.csv') -Encoding UTF8)
+    $script:DataPath = Join-Path -Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))) -ChildPath 'Providers\Authentik\Data'
+    $script:Groups = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikGroups.csv') -Encoding UTF8)
+    $script:Users = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikUsers.csv') -Encoding UTF8)
+    $script:Applications = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikApplications.csv') -Encoding UTF8)
+    $script:Policies = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikPolicies.csv') -Encoding UTF8)
+    $script:Rules = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikNotificationRules.csv') -Encoding UTF8)
+    $script:Roles = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikRoles.csv') -Encoding UTF8)
+    $script:Entitlements = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikEntitlements.csv') -Encoding UTF8)
+    $script:Mappings = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikScopeMappings.csv') -Encoding UTF8)
+    $script:Bindings = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikBindings.csv') -Encoding UTF8)
+    $script:Tokens = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikTokens.csv') -Encoding UTF8)
+    $script:Invitations = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikInvitations.csv') -Encoding UTF8)
+    $script:Outposts = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikOutposts.csv') -Encoding UTF8)
+    $script:Flows = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikFlows.csv') -Encoding UTF8)
+    $script:Stages = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikStages.csv') -Encoding UTF8)
 }
 
 # Exception to TST-01: this suite tests every seed data file under Providers/Authentik/Data together,

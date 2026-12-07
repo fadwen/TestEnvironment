@@ -24,11 +24,11 @@ BeforeDiscovery {
     # rather than listed, so a provider added later is covered by these assertions the moment
     # its folder exists rather than whenever somebody remembers to name it here.
     $script:FunctionFolder = @(
-        (Join-Path $script:ModuleRoot 'Core')
-        (Join-Path $script:ModuleRoot 'Public')
-        foreach ($provider in (Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers') -Directory -ErrorAction SilentlyContinue)) {
-            (Join-Path $provider.FullName 'Private')
-            (Join-Path $provider.FullName 'Public')
+        (Join-Path -Path $script:ModuleRoot -ChildPath 'Core')
+        (Join-Path -Path $script:ModuleRoot -ChildPath 'Public')
+        foreach ($provider in (Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -Directory -ErrorAction SilentlyContinue)) {
+            (Join-Path -Path $provider.FullName -ChildPath 'Private')
+            (Join-Path -Path $provider.FullName -ChildPath 'Public')
         }
     ) | Where-Object { Test-Path -LiteralPath $_ }
 
@@ -50,7 +50,7 @@ BeforeDiscovery {
 
 BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-    $script:Manifest = Join-Path $script:ModuleRoot 'TestEnvironment.psd1'
+    $script:Manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
 
     Import-Module $script:Manifest -Force
 
@@ -202,7 +202,7 @@ Describe 'Module manifest' -Tag 'Unit', 'Contract' {
         # verbose message cannot be mistaken for an export.
         $fromManifest = @((Import-PowerShellDataFile -Path $script:Manifest).FunctionsToExport) | Sort-Object
 
-        $rootModulePath = Join-Path $script:ModuleRoot 'TestEnvironment.psm1'
+        $rootModulePath = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1'
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($rootModulePath, [ref]$null, [ref]$null)
         $exportCall = @($ast.FindAll({
                     param($node)
@@ -250,7 +250,7 @@ Describe 'Provider discovery' -Tag 'Unit', 'Contract' {
     It 'discovers every provider folder on disk' {
         # Providers are found by looking rather than by a list in code, so this proves the
         # looking works rather than that somebody kept a list current.
-        $onDisk = @((Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers') -Directory).Name) | Sort-Object
+        $onDisk = @((Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -Directory).Name) | Sort-Object
         $discovered = @((Get-TestEnvironmentProvider).Name) | Sort-Object
 
         # Joined rather than compared as collections. Piping one item unrolls it to a scalar
@@ -366,10 +366,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # assertion pass while checking nothing at all. That is exactly how it behaved when
         # first written, and only re-running it against the real defect showed it up.
         $files = @(
-            Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Core') -Filter *.ps1 -ErrorAction SilentlyContinue
-            Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Public') -Filter *.ps1 -ErrorAction SilentlyContinue
-            Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Providers') -Filter *.ps1 -Recurse -ErrorAction SilentlyContinue
-            Get-Item -Path (Join-Path $script:ModuleRoot 'TestEnvironment.psm1')
+            Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Core') -Filter *.ps1 -ErrorAction SilentlyContinue
+            Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Public') -Filter *.ps1 -ErrorAction SilentlyContinue
+            Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -Filter *.ps1 -Recurse -ErrorAction SilentlyContinue
+            Get-Item -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
         )
 
         # A guard on the guard: if the enumeration ever comes back empty again, fail loudly
@@ -545,9 +545,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # two of those files asked whether this is Windows.
         $automatic = 'PSVersionTable', 'PSEdition', 'IsWindows', 'IsLinux', 'IsMacOS', 'IsCoreCLR', 'env:OS'
         $files = @(
-            Get-Item -LiteralPath (Join-Path $script:ModuleRoot 'TestEnvironment.psm1')
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
             foreach ($folder in 'Core', 'Providers', 'Public') {
-                Get-ChildItem -Path (Join-Path $script:ModuleRoot $folder) -Filter *.ps1 -Recurse
+                Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath $folder) -Filter *.ps1 -Recurse
             }
         )
         $files.Count | Should-BeGreaterThan 300
@@ -759,17 +759,17 @@ function Set-Other($OtherSecret, $Other) { }
 
     It 'names the parameters of every Join-Path call' {
         # STY-14. Join-Path takes two paths, and the module wrote the call both ways: with
-        # -Path and -ChildPath, and with two positional arguments. The scope is the one the
-        # -LiteralPath test reads: the module source, the root module and the Build and Verify
-        # scripts.
+        # -Path and -ChildPath, and with two positional arguments. The scope is the module
+        # source, the root module and every script under Build, Verify and Tests: a new test
+        # file copies the header of an existing one, so the positional form spread from there.
         $scripts = @(
             Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
-            foreach ($folder in 'Build', 'Verify') {
+            foreach ($folder in 'Build', 'Verify', 'Tests') {
                 $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
                 Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
             }
         )
-        $scripts.Count | Should-BeGreaterThan 2
+        $scripts.Count | Should-BeGreaterThan 150
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $sources = @(
             $script:ModuleSource
@@ -1031,7 +1031,7 @@ Get-Acl -Path "AD:\$distinguishedName"
         # one, the next provider inherits a dependency on a directory it has never heard of and
         # the split has quietly stopped meaning anything.
         $offending = @(
-            foreach ($file in (Get-ChildItem -Path (Join-Path $script:ModuleRoot 'Core') -Filter *.ps1)) {
+            foreach ($file in (Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Core') -Filter *.ps1)) {
                 $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
 
                 # Invocations only. A provider named in help or a comment is documentation, not
@@ -1070,7 +1070,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
 
     BeforeAll {
         $script:ModuleRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-        Import-Module -Name (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') -Force
+        Import-Module -Name (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1') -Force
 
         $script:HelpFile = 'TestEnvironment-Help.xml'
         $script:Exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
@@ -1082,9 +1082,9 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # Two-argument Join-Path throughout: the three-argument form is PowerShell 6+ and
         # this suite also runs under Windows PowerShell 5.1.
         $otherFolder = @(
-            (Join-Path $script:ModuleRoot 'Core')
-            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Private')
-            (Join-Path (Join-Path $script:ModuleRoot 'Providers') '*\Public')
+            (Join-Path -Path $script:ModuleRoot -ChildPath 'Core')
+            (Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -ChildPath '*\Private')
+            (Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -ChildPath '*\Public')
         )
         $script:OtherFile = @(
             Get-ChildItem -Path $otherFolder -Filter *.ps1 |
@@ -1102,7 +1102,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # and the stub scripts, which a maintainer runs or reads too; the test files themselves
         # are Pester containers, not commands, and the generated stubs are .psm1 files.
         $helpFolder = foreach ($name in 'Core', 'Providers', 'Public', 'Build', 'Verify', 'Tests') {
-            Join-Path $script:ModuleRoot $name
+            Join-Path -Path $script:ModuleRoot -ChildPath $name
         }
         $helpFiles = Get-ChildItem -LiteralPath $helpFolder -Filter '*.ps1' -Recurse -File |
             Where-Object { $_.Name -notlike '*.Tests.ps1' }
@@ -1145,15 +1145,15 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
     It 'names the MAML file with the capital H that Export-MamlCommandHelp produces' {
         # Most documentation writes -help.xml. On Windows the difference is invisible; on a
         # case-sensitive filesystem Get-Help finds nothing and every command loses its help.
-        Test-Path -LiteralPath (Join-Path (Join-Path $script:ModuleRoot 'en-US') $script:HelpFile) | Should-BeTrue
+        Test-Path -LiteralPath (Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'en-US') -ChildPath $script:HelpFile) | Should-BeTrue
     }
 
     It 'ships an about topic beside the MAML' {
-        Test-Path -LiteralPath (Join-Path (Join-Path $script:ModuleRoot 'en-US') 'about_TestEnvironment.help.txt') | Should-BeTrue
+        Test-Path -LiteralPath (Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'en-US') -ChildPath 'about_TestEnvironment.help.txt') | Should-BeTrue
     }
 
     It 'has a Markdown page for every export and none for anything else' {
-        $documented = @((Get-ChildItem -Path (Join-Path (Join-Path $script:ModuleRoot 'docs') 'TestEnvironment') -Filter *.md).BaseName |
+        $documented = @((Get-ChildItem -Path (Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'docs') -ChildPath 'TestEnvironment') -Filter *.md).BaseName |
                 Where-Object { $_ -ne 'TestEnvironment' } | Sort-Object)
         $documented | Should-BeCollection ($script:Exported | Sort-Object)
     }
@@ -1282,8 +1282,8 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # The compiled help is built from the Markdown page, the module page lists the synopsis
         # again, and the stub's is what a reader of the source sees. Nothing else ties the three
         # together, so a synopsis shortened in one place would leave the others as they were.
-        $docs = Join-Path (Join-Path $script:ModuleRoot 'docs') 'TestEnvironment'
-        $modulePage = [System.IO.File]::ReadAllText((Join-Path $docs 'TestEnvironment.md'))
+        $docs = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'docs') -ChildPath 'TestEnvironment'
+        $modulePage = [System.IO.File]::ReadAllText((Join-Path -Path $docs -ChildPath 'TestEnvironment.md'))
         # Each export's stub help, from the walk every help test shares. Every export has to be
         # found there, or a missed one would pass without being compared.
         $stubHelp = @{}
@@ -1298,7 +1298,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending = @(
             foreach ($name in $script:Exported) {
                 $stub = $stubHelp[$name].Synopsis.Trim()
-                $pageText = [System.IO.File]::ReadAllText((Join-Path $docs "$name.md"))
+                $pageText = [System.IO.File]::ReadAllText((Join-Path -Path $docs -ChildPath "$name.md"))
                 $synopsisPattern = '(?ms)^## SYNOPSIS[ \t]*\r?\n\s*(.*?)\s*\r?\n## '
                 $page = [regex]::Match($pageText, $synopsisPattern).Groups[1].Value
                 $entryPattern = '(?ms)^### \[' + [regex]::Escape($name) +

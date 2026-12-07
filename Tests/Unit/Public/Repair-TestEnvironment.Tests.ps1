@@ -12,17 +12,19 @@
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent)
-    . (Join-Path $script:ModuleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
 
     BeforeDiscovery {
-        $script:Provider = @(Get-ChildItem -Path (Join-Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) 'Providers') -Directory |
+        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
                 ForEach-Object { @{ Name = $_.Name } })
     }
 
@@ -114,7 +116,7 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
 
             # Every judged check the verifier builds: a New-TestEnvironmentCheck call with a
             # literal -Name that is not an observational count (-FoundCount with no -ExpectedCount).
-            $file = Join-Path $ModuleRoot ('Providers\{0}\Public\Test-{0}Environment.ps1' -f $Provider)
+            $file = Join-Path -Path $ModuleRoot -ChildPath ('Providers\{0}\Public\Test-{0}Environment.ps1' -f $Provider)
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
             $judged = foreach ($call in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'New-TestEnvironmentCheck' }, $true)) {
                 $parameters = @($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } | ForEach-Object { $_.ParameterName })

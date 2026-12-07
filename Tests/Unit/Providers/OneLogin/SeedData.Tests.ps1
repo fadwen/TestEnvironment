@@ -30,9 +30,9 @@ BeforeDiscovery {
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    $script:DataPath = Join-Path $script:ModuleRoot 'Providers\OneLogin\Data'
+    $script:DataPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\OneLogin\Data'
 
-    $read = { param($name) @(Import-Csv -LiteralPath (Join-Path $script:DataPath "$name.csv") -Encoding UTF8) }
+    $read = { param($name) @(Import-Csv -LiteralPath (Join-Path -Path $script:DataPath -ChildPath "$name.csv") -Encoding UTF8) }
     $script:Attributes = @(& $read 'OneLoginCustomAttributes')
     $script:Roles = @(& $read 'OneLoginRoles')
     $script:Groups = @(& $read 'OneLoginGroups')

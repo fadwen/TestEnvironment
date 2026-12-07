@@ -14,12 +14,14 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
-    $script:DataPath = Join-Path $moduleRoot 'Providers\Okta\Data'
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\Okta\Data'
 }
 
 Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
@@ -32,9 +34,9 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'; EmailDomain = 'oktalab.example.com'; SeedMarker = '[ZZ-TEST-seed]'; SeedTag = 'ZZ-TEST-seed' }
             }
 
-            $userRows = @(Import-Csv -Path (Join-Path $DataPath 'OktaUsers.csv') -Encoding UTF8)
-            $groupRows = @(Import-Csv -Path (Join-Path $DataPath 'OktaGroups.csv') -Encoding UTF8)
-            $appRows = @(Import-Csv -Path (Join-Path $DataPath 'OktaApps.csv') -Encoding UTF8)
+            $userRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'OktaUsers.csv') -Encoding UTF8)
+            $groupRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'OktaGroups.csv') -Encoding UTF8)
+            $appRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'OktaApps.csv') -Encoding UTF8)
 
             # The org as the seed builds it.
             $script:Users = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {

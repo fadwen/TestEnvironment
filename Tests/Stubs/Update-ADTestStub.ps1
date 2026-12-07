@@ -50,7 +50,7 @@ if (-not $PSBoundParameters.ContainsKey('OutputPath')) {
 
 # SecretManagement is commonly installed only under the Windows PowerShell user path, which
 # pwsh does not read. Add it so this script can be run from either edition.
-$winPSModules = Join-Path $HOME 'Documents\WindowsPowerShell\Modules'
+$winPSModules = Join-Path -Path $HOME -ChildPath 'Documents\WindowsPowerShell\Modules'
 if (Test-Path -LiteralPath $winPSModules) {
     $env:PSModulePath = $winPSModules + [IO.Path]::PathSeparator + $env:PSModulePath
 }
@@ -178,10 +178,10 @@ foreach ($moduleName in $sets.Keys) {
     $lines.Add((($sets[$moduleName] | ForEach-Object { "    '$_'" }) -join ",`n"))
     $lines.Add(')')
 
-    $outDir = Join-Path $OutputPath $moduleName
+    $outDir = Join-Path -Path $OutputPath -ChildPath $moduleName
     if ($PSCmdlet.ShouldProcess($outDir, 'Write stub module')) {
         $null = New-Item -ItemType Directory -Force -Path $outDir
-        $target = Join-Path $outDir "$moduleName.psm1"
+        $target = Join-Path -Path $outDir -ChildPath "$moduleName.psm1"
         Set-Content -LiteralPath $target -Value ($lines -join "`n") -Encoding UTF8
         Write-Verbose "Wrote $target"
     }

@@ -36,7 +36,7 @@ BeforeAll {
     # provider's code rather than at the module root, which is the point of the provider
     # folders: an AD CSV is shared with nothing.
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
-    $script:DataRoot = Join-Path $script:ModuleRoot 'Providers\AD\Data'
+    $script:DataRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\AD\Data'
 }
 
 # Exception to TST-01: this suite tests every seed data file under Providers/AD/Data together,
@@ -52,7 +52,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name>.csv exists and parses' -ForEach $script:SeedFile {
-        $path = Join-Path $script:DataRoot "$Name.csv"
+        $path = Join-Path -Path $script:DataRoot -ChildPath "$Name.csv"
         Test-Path -LiteralPath $path | Should-BeTrue
 
         $rows = @(Import-Csv -LiteralPath $path -Encoding UTF8)
@@ -62,7 +62,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     It '<Name>.csv carries every required column on every row' -ForEach $script:SeedFile {
         # A CSV row missing its trailing field shifts every column after it, and Import-Csv
         # reports nothing at all.
-        $rows = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot "$Name.csv") -Encoding UTF8)
+        $rows = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath "$Name.csv") -Encoding UTF8)
         $columns = @($rows[0].PSObject.Properties.Name)
 
         foreach ($required in $Required) {
@@ -74,14 +74,14 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name>.csv has unique keys' -ForEach $script:SeedFile {
-        $rows = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot "$Name.csv") -Encoding UTF8)
+        $rows = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath "$Name.csv") -Encoding UTF8)
         $keys = @($rows.$Key)
         @($keys | Sort-Object -Unique).Count | Should-Be $keys.Count
     }
 
     It 'marks the shared people Core and everyone else Bulk, so -Tier Core is the same people on every provider' {
-        $rows = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
-        $shared = @(Import-Csv -LiteralPath (Join-Path $script:ModuleRoot 'Core\Data\SeedPeople.csv') -Encoding UTF8)
+        $rows = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
+        $shared = @(Import-Csv -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Core\Data\SeedPeople.csv') -Encoding UTF8)
 
         @($rows | Where-Object { $_.Tier -notin 'Core', 'Bulk' }).Count | Should-Be 0
         $core = @($rows | Where-Object { $_.Tier -eq 'Core' } | ForEach-Object { $_.Name } | Sort-Object)
@@ -95,8 +95,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # account when it is exceeded - partway through a seeding run, naming a length rather
         # than the row that caused it.
         $accounts = @(
-            Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8
-            Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADServiceAccounts.csv') -Encoding UTF8
+            Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8
+            Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADServiceAccounts.csv') -Encoding UTF8
         )
 
         $tooLong = @($accounts | Where-Object { $_.SamAccountName.Length -gt 20 } | ForEach-Object { $_.SamAccountName })
@@ -109,7 +109,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # so the data does not have to name a domain it cannot know. When a value IS present
         # it is treated as the local part and the domain is appended to it - so an address
         # here would come out as 'user@contoso.com@ad.contoso.com'.
-        $accounts = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $accounts = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
 
         $bad = @($accounts | Where-Object { $_.UserPrincipalName -match '@' } |
                 ForEach-Object { "$($_.SamAccountName)=$($_.UserPrincipalName)" })
@@ -119,7 +119,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     It 'names only managers that exist' {
         # A dangling manager is not an error at creation time - the attribute is simply left
         # unset - so the org chart comes out quietly shallower than the data describes.
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         $names = @($users.Name)
 
         # Manager is stored as 'CN=<Name>' rather than a bare name or a full distinguished
@@ -134,12 +134,12 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It 'includes a user with no manager, because the chain has to terminate' {
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         @($users | Where-Object { -not $_.Manager }).Count | Should-BeGreaterThan 0
     }
 
     It 'includes a disabled account, because offboarding is never finished' {
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         @($users | Where-Object { $_.Enabled -eq 'FALSE' }).Count | Should-BeGreaterThan 0
     }
 
@@ -147,7 +147,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # Each block below is the only coverage this module has for one way that string
         # handling goes wrong. Folding any of these rows back to ASCII removes the case
         # without failing anything else, which is how the coverage was missing before.
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         $blocks = [ordered]@{
             Han = '\p{IsCJKUnifiedIdeographs}'
             Cyrillic = '\p{IsCyrillic}'
@@ -169,7 +169,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # The check is on the codepoint rather than on -eq, and that is the point of the row:
         # PowerShell compares strings linguistically, so -eq calls these two equal while an
         # ordinal comparison, a Length, and every directory that stores them do not.
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         $decomposed = ($users | Where-Object SamAccountName -eq 'josem').Name
         $precomposed = ($users | Where-Object SamAccountName -eq 'josen').Name
 
@@ -181,7 +181,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     It 'carries a name from outside the basic multilingual plane, where one character is two units' {
         # The surname is a single character that String.Length reports as two, so every
         # length check and every truncation in the module has something that can split it.
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         $astral = @($users | Where-Object {
                 @($_.Name.ToCharArray() | Where-Object { [char]::IsHighSurrogate($_) }).Count -gt 0
             })
@@ -197,7 +197,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     It 'separates the Han name with an ideographic space, which a split on a space does not find' {
         # U+3000 reads as a space and is not one, so a display name split on U+0020 comes
         # back as a single token and the given and family names are never separated.
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         $han = [string]($users | Where-Object SamAccountName -eq 'junyuj').Name
 
         $han | Should-MatchString ([string][char]0x3000)
@@ -208,14 +208,14 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # A sAMAccountName is what a logon uses and what the module builds a
         # userPrincipalName from, so the seed transliterates it - which is what a real
         # directory does with a name it cannot spell in its logon namespace.
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
         @($users | Where-Object { $_.SamAccountName -notmatch '^[a-z0-9._-]+$' }).Count | Should-Be 0
     }
 
     It 'declares only group scopes and types AD can actually create' {
         # Get-ADGroup reports these exact spellings and New-ADGroup accepts no others, so a
         # typo here fails one group partway through a run.
-        $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADSecurityGroups.csv') -Encoding UTF8)
+        $groups = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADSecurityGroups.csv') -Encoding UTF8)
 
         $badScope = @($groups | Where-Object { $_.GroupScope -notin @('DomainLocal', 'Global', 'Universal') } |
                 ForEach-Object { "$($_.GroupName)=$($_.GroupScope)" })
@@ -230,7 +230,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # The rules were once a regex switch on group names in the code. A row whose name matched
         # no branch was silently empty; now a row that asks for members and names no rule is a
         # data defect caught here.
-        $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADSecurityGroups.csv') -Encoding UTF8)
+        $groups = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADSecurityGroups.csv') -Encoding UTF8)
 
         $ruleless = @($groups | Where-Object { $_.AutoAssignment -eq 'True' -and [string]::IsNullOrWhiteSpace($_.MemberFilter) } | ForEach-Object GroupName)
         ($ruleless -join ', ') | Should-Be ''
@@ -249,8 +249,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # A filter is parsed by the server, so a typo fails one group partway through a live run
         # and nothing else. The attribute names are checked against the user file's columns and the
         # computed Enabled property, and the operators against the ones Get-ADUser -Filter accepts.
-        $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADSecurityGroups.csv') -Encoding UTF8)
-        $userColumns = @((Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)[0].PSObject.Properties.Name) + 'Enabled'
+        $groups = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADSecurityGroups.csv') -Encoding UTF8)
+        $userColumns = @((Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)[0].PSObject.Properties.Name) + 'Enabled'
 
         $bad = foreach ($group in ($groups | Where-Object MemberFilter)) {
             $filter = $group.MemberFilter
@@ -266,7 +266,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It 'names only groups that exist, from the group nesting' {
-        $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADSecurityGroups.csv') -Encoding UTF8)
+        $groups = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADSecurityGroups.csv') -Encoding UTF8)
         $names = @($groups.GroupName)
 
         # MemberOfGroup is a semicolon-separated list, not a single name - a group can nest
@@ -290,7 +290,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # verified against a live domain controller, New-ADComputer creates an 18-character
         # name with a 19-character sAMAccountName without complaint. Fifteen only governs
         # pre-Windows 2000 clients, and costs a warning rather than the object.
-        $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDevices.csv') -Encoding UTF8)
+        $devices = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDevices.csv') -Encoding UTF8)
 
         $tooLong = @($devices | Where-Object { ($_.DeviceName.Length + 1) -gt 20 } |
                 ForEach-Object { "$($_.DeviceName) ($($_.DeviceName.Length + 1))" })
@@ -298,8 +298,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It 'assigns devices only to users that exist' {
-        $users = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
-        $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDevices.csv') -Encoding UTF8)
+        $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
+        $devices = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDevices.csv') -Encoding UTF8)
         $names = @($users.Name)
 
         $dangling = @($devices | Where-Object { $_.AssignedUser -and $names -notcontains $_.AssignedUser } |
@@ -310,7 +310,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     It 'covers more than one device type and operating system' {
         # A lab of 688 identical workstations proves nothing about a report that groups by
         # either field.
-        $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDevices.csv') -Encoding UTF8)
+        $devices = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDevices.csv') -Encoding UTF8)
 
         @($devices.DeviceType | Sort-Object -Unique).Count | Should-BeGreaterThan 1
         @($devices.OperatingSystem | Sort-Object -Unique).Count | Should-BeGreaterThan 1
@@ -320,8 +320,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # The Entra seed users were mapped from these, and matching on-premises and cloud
         # accounts is the whole point of having both providers in one module. If the two data
         # sets drift apart, nothing else notices.
-        $adUsers = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADUsers.csv') -Encoding UTF8)
-        $entraPath = Join-Path $script:ModuleRoot 'Providers\Entra\Data\EntraUsers.csv'
+        $adUsers = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
+        $entraPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Entra\Data\EntraUsers.csv'
         $entraUsers = @(Import-Csv -LiteralPath $entraPath -Encoding UTF8)
 
         $adNames = @($adUsers.Name)
@@ -335,7 +335,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # address outside it would have no PTR and a duplicate would collide on one. What was
         # in this column before was neither: 269 of the 688 were blank and only 305 of the
         # rest were unique, which is why nothing could be written to DNS from it.
-        $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDevices.csv') -Encoding UTF8)
+        $devices = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDevices.csv') -Encoding UTF8)
 
         @($devices | Where-Object { -not $_.IPAddress }) | Should-BeCollection -Count 0
         @($devices | Where-Object { $_.IPAddress -notmatch '^10\.214\.\d{1,3}\.\d{1,3}$' }) | Should-BeCollection -Count 0
@@ -347,8 +347,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     It 'holds a service principal name on some accounts and not most, each naming a seeded server' {
         # Eight of twenty-five, which is the proportion a real domain has: a review that
         # assumes every service account holds one, or that none does, is wrong either way.
-        $accounts = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADServiceAccounts.csv') -Encoding UTF8)
-        $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDevices.csv') -Encoding UTF8)
+        $accounts = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADServiceAccounts.csv') -Encoding UTF8)
+        $devices = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDevices.csv') -Encoding UTF8)
         $withSpn = @($accounts | Where-Object ServicePrincipalNames)
 
         $withSpn.Count | Should-Be 8
@@ -372,7 +372,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     It 'delegates only where an account holds a principal name, only to one that exists, and never without constraint' {
         # Unconstrained delegation is a live weakness rather than inert test data, so the seed
         # has none and there is no column that could ask for it.
-        $accounts = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADServiceAccounts.csv') -Encoding UTF8)
+        $accounts = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADServiceAccounts.csv') -Encoding UTF8)
         $allSpns = @($accounts | ForEach-Object { $_.ServicePrincipalNames -split ';' } | Where-Object { $_ })
         $delegating = @($accounts | Where-Object DelegateTo)
 
@@ -388,8 +388,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It 'names a seeded group on every password policy, at a precedence of its own' {
-        $policies = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADPasswordPolicies.csv') -Encoding UTF8)
-        $groups = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADSecurityGroups.csv') -Encoding UTF8)
+        $policies = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADPasswordPolicies.csv') -Encoding UTF8)
+        $groups = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADSecurityGroups.csv') -Encoding UTF8)
 
         $policies.Count | Should-Be 3
         @($policies.Precedence | Sort-Object -Unique).Count | Should-Be $policies.Count
@@ -409,8 +409,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
     }
 
     It 'writes DNS records only into the seed zones, naming seeded servers or deliberately nothing' {
-        $records = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDnsRecords.csv') -Encoding UTF8)
-        $devices = @(Import-Csv -LiteralPath (Join-Path $script:DataRoot 'ADDevices.csv') -Encoding UTF8)
+        $records = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDnsRecords.csv') -Encoding UTF8)
+        $devices = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDevices.csv') -Encoding UTF8)
         $deviceNames = @($devices.DeviceName | ForEach-Object { $_.ToLowerInvariant() })
 
         @($records).Count | Should-BeGreaterThan 0

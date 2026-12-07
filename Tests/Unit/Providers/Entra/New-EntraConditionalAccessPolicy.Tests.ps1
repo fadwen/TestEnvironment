@@ -20,7 +20,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -108,7 +110,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             # A passthrough default, so the function's other seed lookups still return the real
             # data and this test fails on the state alone rather than on a missing mock.
             Mock Get-EntraSeedData {
-                Import-Csv -LiteralPath (Join-Path $script:TestEnvironmentProvider['Entra'].DataPath "$Name.csv") -Encoding UTF8
+                Import-Csv -LiteralPath (Join-Path -Path $script:TestEnvironmentProvider['Entra'].DataPath -ChildPath "$Name.csv") -Encoding UTF8
             }
 
             Mock Get-EntraSeedData {

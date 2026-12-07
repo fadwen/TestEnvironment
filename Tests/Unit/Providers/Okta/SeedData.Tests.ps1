@@ -247,7 +247,7 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
     It '<File> carries no prefix, because the step applies it' -ForEach $script:DataFile {
         # The prefix comes from the connection at creation time. A literal in the data would be
         # doubled on create and survive a prefix change, so teardown would stop matching it.
-        $text = [System.IO.File]::ReadAllText((Join-Path $script:DataPath $File))
+        $text = [System.IO.File]::ReadAllText((Join-Path -Path $script:DataPath -ChildPath $File))
         $text | Should-NotMatchString '(?i)zz-test'
     }
 

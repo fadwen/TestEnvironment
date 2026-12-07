@@ -20,7 +20,9 @@
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 # Exception to TST-01: this suite tests the four files that save, read and remove an app secret
@@ -28,7 +30,7 @@ BeforeAll {
 Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
 
     BeforeEach {
-        $root = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        $root = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $root
         InModuleScope TestEnvironment -Parameters @{ Root = $root } {
             param($Root)
@@ -59,7 +61,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 }
                 $null = Export-OneLoginAppSecret @secretArgs
 
-                $path = Join-Path $script:CredentialRoot 'contoso.onelogin-app.4001.json'
+                $path = Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.4001.json'
                 Test-Path -LiteralPath $path | Should-BeTrue
                 if ($env:OS -eq 'Windows_NT') {
                     [IO.File]::ReadAllText($path).Contains($secret) | Should-BeFalse -Because 'on Windows the secret is DPAPI-protected'
@@ -111,7 +113,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                     WarningAction = 'SilentlyContinue'
                 }
                 $null = Export-OneLoginAppSecret @secretArgs
-                Rename-Item -LiteralPath (Join-Path $script:CredentialRoot 'contoso.onelogin-app.7.json') -NewName 'contoso.onelogin-app.8.json'
+                Rename-Item -LiteralPath (Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.7.json') -NewName 'contoso.onelogin-app.8.json'
                 @(Get-OneLoginAppSecretRecord -Subdomain contoso -WarningAction SilentlyContinue) | Should-BeCollection -Count 0
             }
         }

@@ -30,7 +30,7 @@
 
 BeforeDiscovery {
     $moduleRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-    . (Join-Path $PSScriptRoot 'Get-DocumentedExample.ps1')
+    . (Join-Path -Path $PSScriptRoot -ChildPath 'Get-DocumentedExample.ps1')
     $script:Example = @(
         foreach ($example in (Get-DocumentedExample -ModuleRoot $moduleRoot)) {
             @{
@@ -48,8 +48,10 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
-    . (Join-Path $PSScriptRoot 'Get-DocumentedExample.ps1')
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    . (Join-Path -Path $PSScriptRoot -ChildPath 'Get-DocumentedExample.ps1')
     $examples = @(Get-DocumentedExample -ModuleRoot $script:ModuleRoot)
     $script:ExampleCount = $examples.Count
     $script:KeyCount = @($examples | ForEach-Object { '{0}|{1}|{2}' -f $_.Source, $_.Line, $_.Name } | Sort-Object -Unique).Count
@@ -117,7 +119,7 @@ BeforeAll {
                     continue
                 }
 
-                $sourcePath = Join-Path $ModuleRoot $item.Source
+                $sourcePath = Join-Path -Path $ModuleRoot -ChildPath $item.Source
                 $sourceFolder = Split-Path -Path $sourcePath -Parent
                 if (-not $definedIn.ContainsKey($item.Source)) {
                     $definedIn[$item.Source] = @()
@@ -141,7 +143,7 @@ BeforeAll {
                     if ($name -match '[\\/]' -or $name -like '*.ps1') {
                         $base = $null
                         foreach ($folder in $sourceFolder, $ModuleRoot) {
-                            if (Test-Path -LiteralPath (Join-Path $folder $name) -PathType Leaf) {
+                            if (Test-Path -LiteralPath (Join-Path -Path $folder -ChildPath $name) -PathType Leaf) {
                                 $base = $folder
                                 break
                             }
@@ -220,7 +222,7 @@ Describe 'Documented examples' -Tag 'Unit', 'Contract' {
     It 'puts the command of every help page example in a fenced block under a titled heading' {
         # The suite reads only fenced blocks from the Markdown, so an example written as bare
         # text is never checked, and PlatyPS compiles it as a paragraph (PLT-05).
-        $docs = Join-Path $script:ModuleRoot 'docs'
+        $docs = Join-Path -Path $script:ModuleRoot -ChildPath 'docs'
         $unfenced = foreach ($file in (Get-ChildItem -LiteralPath $docs -Filter '*.md' -Recurse -File)) {
             $text = [System.IO.File]::ReadAllText($file.FullName).Replace("`r`n", "`n")
             $sections = [regex]::Split($text, '(?m)^(?=#{2,3} )')
@@ -307,14 +309,14 @@ Describe 'Documented examples' -Tag 'Unit', 'Contract' {
     }
 
     It 'returns an about topic line with its prompt, and the prompt check refuses it' {
-        $root = Join-Path $TestDrive 'PromptedAbout'
+        $root = Join-Path -Path $TestDrive -ChildPath 'PromptedAbout'
         foreach ($folder in 'docs', 'Core', 'Providers', 'Public', 'Build', 'Verify', 'Tests', 'en-US') {
-            $null = New-Item -Path (Join-Path $root $folder) -ItemType Directory -Force
+            $null = New-Item -Path (Join-Path -Path $root -ChildPath $folder) -ItemType Directory -Force
         }
-        Set-Content -LiteralPath (Join-Path $root 'TestEnvironment.psd1') -Encoding ascii -Value @(
+        Set-Content -LiteralPath (Join-Path -Path $root -ChildPath 'TestEnvironment.psd1') -Encoding ascii -Value @(
             "@{ FunctionsToExport = @('Connect-TestEnvironment') }"
         )
-        Set-Content -LiteralPath (Join-Path $root 'en-US/about_Prompted.help.txt') -Encoding ascii -Value @(
+        Set-Content -LiteralPath (Join-Path -Path $root -ChildPath 'en-US/about_Prompted.help.txt') -Encoding ascii -Value @(
             'TOPIC'
             '    about_Prompted'
             ''

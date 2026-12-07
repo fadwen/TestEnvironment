@@ -14,11 +14,13 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 Describe 'New-TestEnvironmentReport' -Tag 'Unit', 'Private' {
@@ -78,7 +80,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
 
     It 'writes JSON as UTF-8 without a byte order mark, and it round-trips the accented name' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $TestDrive 'nested\report.json'
+            $path = Join-Path -Path $TestDrive -ChildPath 'nested\report.json'
             Export-TestEnvironmentReport -Report $script:Report -OutputFormat JSON -OutputPath $path
 
             $bytes = [System.IO.File]::ReadAllBytes($path)
@@ -92,12 +94,12 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
 
     It 'writes one CSV per section with the prefix, an empty file for an empty section, lists joined and objects as JSON' {
         InModuleScope TestEnvironment {
-            $folder = Join-Path $TestDrive 'csv'
+            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
             Export-TestEnvironmentReport -Report $script:Report -OutputFormat CSV -OutputPath $folder -FilePrefix 'AuthentikLab'
 
             @(Get-ChildItem -Path $folder -Filter *.csv).Name | Sort-Object | Should-BeCollection @('AuthentikLabApps.csv', 'AuthentikLabGroups.csv', 'AuthentikLabUsers.csv')
-            (Get-Item (Join-Path $folder 'AuthentikLabGroups.csv')).Length | Should-Be 0
-            $users = @(Import-Csv -Path (Join-Path $folder 'AuthentikLabUsers.csv') -Encoding UTF8)
+            (Get-Item (Join-Path -Path $folder -ChildPath 'AuthentikLabGroups.csv')).Length | Should-Be 0
+            $users = @(Import-Csv -Path (Join-Path -Path $folder -ChildPath 'AuthentikLabUsers.csv') -Encoding UTF8)
             $users[0].Name | Should-Be $script:Accented
             $users[0].Groups | Should-Be 'a; b'
             $users[0].Attributes | Should-Be '{"Clearance":"Secret"}'
@@ -106,7 +108,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
 
     It 'starts a CSV section with a byte order mark and the header, with CRLF lines, on either edition' {
         InModuleScope TestEnvironment {
-            $folder = Join-Path $TestDrive 'csv-bytes'
+            $folder = Join-Path -Path $TestDrive -ChildPath 'csv-bytes'
             $warnings = $null
             $exportArgs = @{
                 Report = $script:Report
@@ -118,7 +120,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
             }
             Export-TestEnvironmentReport @exportArgs
 
-            $bytes = [System.IO.File]::ReadAllBytes((Join-Path $folder 'LabUsers.csv'))
+            $bytes = [System.IO.File]::ReadAllBytes((Join-Path -Path $folder -ChildPath 'LabUsers.csv'))
             $bytes[0..2] -join ',' | Should-Be '239,187,191'
             $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
             $lines = @($text -split "`r`n")
@@ -146,7 +148,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ Capability = [PSCustomObject]@{ CsvTypeInformationOptIn = $OptIn } }
             }
             Mock ConvertTo-Csv { '"Name"' }
-            $folder = Join-Path $TestDrive ('csv-decision-{0}' -f $OptIn)
+            $folder = Join-Path -Path $TestDrive -ChildPath ('csv-decision-{0}' -f $OptIn)
             Export-TestEnvironmentReport -Report $script:Report -OutputFormat CSV -OutputPath $folder
 
             Should-Invoke ConvertTo-Csv -Times $Expected -Exactly -ParameterFilter { $NoTypeInformation }
@@ -156,7 +158,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
 
     It 'writes one HTML page with a heading and count per section, encodes what it prints, and marks a warning' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $TestDrive 'report.html'
+            $path = Join-Path -Path $TestDrive -ChildPath 'report.html'
             Export-TestEnvironmentReport -Report $script:Report -OutputFormat HTML -OutputPath $path -Title 'Authentik Lab' -Note 'A & B' -Warning 'Out of licences'
 
             $html = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
@@ -179,7 +181,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
 
     It 'defaults the title to the provider' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $TestDrive 'default.html'
+            $path = Join-Path -Path $TestDrive -ChildPath 'default.html'
             Export-TestEnvironmentReport -Report $script:Report -OutputFormat HTML -OutputPath $path
             [System.IO.File]::ReadAllText($path) | Should-MatchString '<h1>Authentik Test Environment Report</h1>'
         }

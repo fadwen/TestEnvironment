@@ -19,8 +19,10 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
-    $script:DataPath = Join-Path $moduleRoot 'Providers\OneLogin\Data'
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\OneLogin\Data'
 }
 
 Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
@@ -43,7 +45,7 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
             }
 
             $data = $DataPath
-            $read = { param($file) @(Import-Csv -LiteralPath (Join-Path $data $file) -Encoding UTF8) }
+            $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath $file) -Encoding UTF8) }
             $userRows = @(& $read 'OneLoginUsers.csv')
             $roleRows = @(& $read 'OneLoginRoles.csv')
             $groupRows = @(& $read 'OneLoginGroups.csv')

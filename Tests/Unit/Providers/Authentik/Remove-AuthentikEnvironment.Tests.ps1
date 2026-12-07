@@ -16,7 +16,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -220,7 +222,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
         It 'reads the vault pointer out of the record before deleting the file' {
             InModuleScope TestEnvironment {
-                $record = Join-Path $TestDrive 'auth.example.com.serviceaccount.json'
+                $record = Join-Path -Path $TestDrive -ChildPath 'auth.example.com.serviceaccount.json'
                 '{"baseUrl":"https://auth.example.com","username":"zz-test-automation","userPk":99,"protection":"SecretStore","vaultName":"AuthentikEnvironment","secretName":"AuthentikEnvironment-auth.example.com-zz-test-automation"}' |
                     Set-Content -LiteralPath $record
                 Mock Get-AuthentikCredentialPath { $record }

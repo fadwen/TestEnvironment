@@ -13,7 +13,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -58,7 +60,7 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Record = Join-Path $TestDrive 'ipa.example.com.freeipa.json'
+            $script:Record = Join-Path -Path $TestDrive -ChildPath 'ipa.example.com.freeipa.json'
             [System.IO.File]::WriteAllText($script:Record, '{}')
             Mock Get-FreeIPACredentialPath { $script:Record }
             Mock Import-FreeIPACredential {

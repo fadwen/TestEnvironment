@@ -19,7 +19,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -160,7 +162,7 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
     It 'rejects a prefix with no trailing separator and a CA file that is not PEM' {
         InModuleScope TestEnvironment {
             { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-FreeIPAEnvironment'
-            $notPem = Join-Path $TestDrive 'ca.txt'
+            $notPem = Join-Path -Path $TestDrive -ChildPath 'ca.txt'
             [System.IO.File]::WriteAllText($notPem, 'not a certificate')
             { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -CertificateAuthorityPath $notPem } | Should-Throw -ExceptionMessage '*PEM*'
         }

@@ -164,7 +164,7 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
     }
 
     It 'passes the seed root OU into the manager job' {
-        $text = Get-Content -LiteralPath (Join-Path $script:ModuleRoot 'Providers\AD\Public\New-ADTestUser.ps1') -Raw
+        $text = Get-Content -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\AD\Public\New-ADTestUser.ps1') -Raw
         $text | Should-MatchString 'param\([^)]*\$SeedRoot\)'
         $text | Should-MatchString '"OU=\$\(\$script:ADTestRootName\),\$\(\$domain\.DomainDN\)"'
     }
@@ -174,7 +174,7 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
         # distinguished name instead. Without the check a device managed by a real account would
         # put that account in a seeded group. Resolve-ADTestGroupMember.Tests.ps1 runs the case;
         # this pins that the check is still in the source.
-        $text = Get-Content -LiteralPath (Join-Path $script:ModuleRoot 'Providers\AD\Private\Resolve-ADTestGroupMember.ps1') -Raw
+        $text = Get-Content -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\AD\Private\Resolve-ADTestGroupMember.ps1') -Raw
         $text | Should-MatchString 'if \(\$owner -notlike "\*,\$SeedRoot"\) \{ continue \}'
     }
 }

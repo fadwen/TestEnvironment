@@ -12,15 +12,17 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
-    $script:ProviderRoot = Join-Path $script:ModuleRoot 'Providers\Authentik'
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    $script:ProviderRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Authentik'
 }
 
 
 Describe 'Test-AuthentikPrerequisite' -Tag 'Unit', 'Private', 'Contract' {
 
     It 'checks every seed file a command reads, and no file that nothing reads' {
-        $read = @(Get-ChildItem (Join-Path $script:ProviderRoot 'Public'), (Join-Path $script:ProviderRoot 'Private') -Filter *.ps1 |
+        $read = @(Get-ChildItem (Join-Path -Path $script:ProviderRoot -ChildPath 'Public'), (Join-Path -Path $script:ProviderRoot -ChildPath 'Private') -Filter *.ps1 |
                 Select-String -Pattern "'(Authentik[A-Za-z]+\.csv)'" -AllMatches |
                 ForEach-Object { $_.Matches | ForEach-Object { $_.Groups[1].Value } } |
                 Sort-Object -Unique)

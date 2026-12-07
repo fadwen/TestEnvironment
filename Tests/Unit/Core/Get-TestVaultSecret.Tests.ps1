@@ -25,12 +25,14 @@ BeforeAll {
     # Pester can only mock a command it can resolve, and the CI runner has neither SecretStore nor
     # SecretManagement. The stubs supply the commands there, and this file adds them itself so
     # that it does not depend on a file that ran before it. See Tests/Stubs/README.md.
-    . (Join-Path $script:ModuleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
 
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 
     if (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretStore) {
         if (-not (Get-Module -Name Microsoft.PowerShell.SecretManagement)) { Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction SilentlyContinue }
