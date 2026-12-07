@@ -627,6 +627,98 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'takes no secret as a string parameter' {
+        # SEC-03. A parameter named for a password, a secret, a token or an API key is a
+        # SecureString, or a PSCredential, so the plain value exists only in the function that
+        # sends or protects it. The names listed here end the same way and hold no secret.
+        $notSecrets = @{
+            # The name or id of an SSWS token to revoke, not the token.
+            RevokeApiToken = 'New-OktaEnvironment.ps1', 'New-OktaServiceApp.ps1'
+        }
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                foreach ($found in @(Get-TestSecretParameter -Ast $source.Ast)) {
+                    $files = @()
+                    if ($notSecrets.ContainsKey($found.Name)) { $files = $notSecrets[$found.Name] }
+                    if ($files -contains $source.File) { continue }
+                    '{0}:{1} [{2}]${3}' -f $source.File, $found.Line, $found.Type, $found.Name
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'finds a string parameter named for a secret, and no other' {
+        $source = @'
+function Set-Example {
+    param(
+        [string]$Password,
+        [Parameter(Mandatory)]
+        [string]$ClientSecret,
+        [string[]]$AccessToken,
+        [string]$OldPassword,
+        [string]$GalleryApiKey,
+        [securestring]$NewPassword,
+        [pscredential]$Credential,
+        [switch]$UseDefaultPassword,
+        [array]$PasswordData,
+        [string]$SecretName,
+        [string]$TokenId,
+        [string]$Name,
+        [string[]]$Tokens,
+        [string[]]$ClientSecrets,
+        [string]$ApiKeyValue,
+        $VaultPassword,
+        [object]$SessionToken,
+        [object]$Tokenizer
+    )
+    Start-Job -ScriptBlock { param($AccountPassword, [string]$JobPassword) }
+}
+function Set-Other($OtherSecret, $Other) { }
+'@
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestSecretParameter -Ast $ast)
+
+        $found | Should-BeCollection -Count 12
+        $found[0].Name | Should-Be 'Password'
+        $found[1].Name | Should-Be 'ClientSecret'
+        $found[2].Name | Should-Be 'AccessToken'
+        $found[2].Type | Should-Be 'String[]'
+        $found[3].Name | Should-Be 'OldPassword'
+        $found[4].Name | Should-Be 'GalleryApiKey'
+        $found[4].Line | Should-Be 8
+        # A plural, which is the name a [string[]] parameter would have, and ApiKey anywhere
+        # in the name.
+        $found[5].Name | Should-Be 'Tokens'
+        $found[6].Name | Should-Be 'ClientSecrets'
+        $found[7].Name | Should-Be 'ApiKeyValue'
+        # No declared type, or [object], lets a string in. In a function that is found; in the
+        # block given to Start-Job only a declared type is, because the untyped one receives
+        # its value through -ArgumentList.
+        $found[8].Name | Should-Be 'VaultPassword'
+        $found[8].Type | Should-Be '<none>'
+        $found[9].Name | Should-Be 'SessionToken'
+        $found[9].Type | Should-Be 'Object'
+        $found[10].Name | Should-Be 'JobPassword'
+        $found[11].Name | Should-Be 'OtherSecret'
+        $found[11].Type | Should-Be '<none>'
+    }
+
+    It 'finds an untyped parameter named for a secret in a script, which has no function around it' {
+        $source = 'param($ApiKey, [securestring]$Password)'
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestSecretParameter -Ast $ast)
+
+        $found | Should-BeCollection -Count 1
+        $found[0].Name | Should-Be 'ApiKey'
+        $found[0].Type | Should-Be '<none>'
+    }
+
     It 'passes a path that names one item to -LiteralPath' {
         # STY-32. -Path reads [, ], * and ? as wildcard characters, so a path holding brackets
         # finds nothing or the wrong item, with no error. The scope is the module source, the root

@@ -17,8 +17,12 @@ function Protect-TestSecret {
 
         Shared by every provider that keeps a credential record, so the check lives once.
 
-    .PARAMETER PlainText
-        The secret to protect.
+        The secret arrives as a SecureString and DPAPI takes it as one, so on Windows the plain
+        value exists here only for that check. Where there is no DPAPI the plain value is what
+        the record holds, and it is read out for the return value alone.
+
+    .PARAMETER Secret
+        The secret to protect. An empty one is refused.
 
     .INPUTS
         None.
@@ -27,7 +31,7 @@ function Protect-TestSecret {
         PSCustomObject with Method (DPAPI or None) and Value.
 
     .EXAMPLE
-        $protected = Protect-TestSecret -PlainText $token
+        $protected = Protect-TestSecret -Secret $token
 
         DESCRIPTION: Protects a secret for a credential record
         OUTPUT: Method 'DPAPI' and an opaque value on Windows
@@ -39,14 +43,12 @@ function Protect-TestSecret {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-        Justification = 'The plaintext is the value being protected; the SecureString is the route to DPAPI.')]
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$PlainText
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$Secret
     )
 
     try {
@@ -55,10 +57,10 @@ function Protect-TestSecret {
             throw 'DPAPI is only available on Windows.'
         }
 
-        $secure = ConvertTo-SecureString -String $PlainText -AsPlainText -Force
-        $protected = ConvertFrom-SecureString -SecureString $secure -ErrorAction Stop
+        $protected = ConvertFrom-SecureString -SecureString $Secret -ErrorAction Stop
+        $plainText = ConvertFrom-TestSecureString -SecureString $Secret
 
-        if ([string]::IsNullOrWhiteSpace($protected) -or $protected -eq $PlainText) {
+        if ([string]::IsNullOrWhiteSpace($protected) -or $protected -eq $plainText) {
             throw 'ConvertFrom-SecureString did not return a protected value.'
         }
 
@@ -68,7 +70,7 @@ function Protect-TestSecret {
                 for ($i = 0; $i -lt $raw.Length; $i++) {
                     $raw[$i] = [Convert]::ToByte($protected.Substring($i * 2, 2), 16)
                 }
-                if ([System.Text.Encoding]::Unicode.GetString($raw).Contains($PlainText)) {
+                if ([System.Text.Encoding]::Unicode.GetString($raw).Contains($plainText)) {
                     throw 'the protected value still contains the plaintext.'
                 }
             } catch [System.FormatException] {
@@ -81,6 +83,9 @@ function Protect-TestSecret {
         Write-Warning ("This platform cannot encrypt the credential at rest with DPAPI " +
             "($($_.Exception.Message)). The secret will be written UNPROTECTED, guarded only by " +
             'file permissions. Pass -UseSecretStore for encrypted storage here.')
-        return [PSCustomObject]@{ Method = 'None'; Value = $PlainText }
+        return [PSCustomObject]@{
+            Method = 'None'
+            Value = (ConvertFrom-TestSecureString -SecureString $Secret)
+        }
     }
 }

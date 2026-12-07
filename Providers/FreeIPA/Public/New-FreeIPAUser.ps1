@@ -223,7 +223,14 @@ function New-FreeIPAUser {
     foreach ($plan in @($done | Where-Object { $_.Method -eq 'user_add' -and $_.Options.ContainsKey('userpassword') })) {
         try {
             if ($plan.Temporary) {
-                Set-FreeIPAPassword -Connection $connection -Username $plan.Login -OldPassword $plan.Temporary -NewPassword $plainPassword -Confirm:$false
+                $changeArgs = @{
+                    Connection = $connection
+                    Username = $plan.Login
+                    OldPassword = ConvertTo-TestSecureString -PlainText $plan.Temporary
+                    NewPassword = $AccountPassword
+                    Confirm = $false
+                }
+                Set-FreeIPAPassword @changeArgs
             }
             $result.PasswordsSet++
         } catch {

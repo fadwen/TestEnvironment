@@ -44,14 +44,14 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
             # Module scope, because an InModuleScope block cannot see the test file's variables.
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = $PlainText }
+            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:Vault[$SecretName] }
         }
     }
 
     It 'never writes the token as plaintext where the platform can protect it, and reads it back unchanged' {
         InModuleScope TestEnvironment {
-            $written = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token 'SECRET-TOKEN-VALUE' -Confirm:$false -WarningAction SilentlyContinue
+            $written = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -Confirm:$false -WarningAction SilentlyContinue
 
             $text = [System.IO.File]::ReadAllText($script:Record)
             if ($script:OnWindows) {
@@ -73,14 +73,16 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
     It 'stores only a vault pointer under -UseSecretStore and reads the token from the vault' {
         InModuleScope TestEnvironment {
             $password = ConvertTo-SecureString -String 'vault-pass' -AsPlainText -Force
-            $written = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token 'SECRET-TOKEN-VALUE' -UseSecretStore -VaultPassword $password -Confirm:$false
+            $written = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -UseSecretStore -VaultPassword $password -Confirm:$false
 
             $written.Protection | Should-Be 'SecretStore'
             $written.SecretName | Should-Be 'AuthentikEnvironment-auth.example.com-zz-test-automation'
             $text = [System.IO.File]::ReadAllText($script:Record)
             $text | Should-NotMatchString 'SECRET-TOKEN-VALUE'
             $text | Should-MatchString 'AuthentikEnvironment-auth.example.com-zz-test-automation'
-            Should-Invoke Set-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $PlainText -eq 'SECRET-TOKEN-VALUE' }
+            Should-Invoke Set-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
+                (ConvertFrom-TestSecureString -SecureString $Secret) -eq 'SECRET-TOKEN-VALUE'
+            }
 
             $back = Import-AuthentikCredential -Path $script:Record -VaultPassword $password
             $back.Token | Should-Be 'SECRET-TOKEN-VALUE'
@@ -92,7 +94,7 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
     It 'refuses to write anything when the vault is not usable' {
         InModuleScope TestEnvironment {
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
-            { Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token 't' -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
+            { Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token (ConvertTo-TestSecureString -PlainText 't') -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
             Test-Path $script:Record | Should-BeFalse
             Should-NotInvoke Set-TestVaultSecret
         }
@@ -100,7 +102,7 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
 
     It 'restricts the record and its folder to the current user' -Skip:(-not $script:OnWindows) {
         InModuleScope TestEnvironment {
-            $null = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token 't' -Confirm:$false -WarningAction SilentlyContinue
+            $null = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token (ConvertTo-TestSecureString -PlainText 't') -Confirm:$false -WarningAction SilentlyContinue
 
             $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
             foreach ($target in $script:Record, (Split-Path $script:Record -Parent)) {

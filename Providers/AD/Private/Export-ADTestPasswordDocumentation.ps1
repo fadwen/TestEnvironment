@@ -4,13 +4,15 @@
         Exports password documentation to a timestamped file for service accounts
 
     .DESCRIPTION
-        Creates a secure password documentation file with timestamped filename containing
-        service account names and their generated passwords. This is used for secure
-        password distribution and documentation purposes.
+        Writes a file with a timestamped name that holds each service account's name and its
+        generated password as plain text. Anyone who can open the file can read every password
+        in it, so it is written only when the caller of the seed asked for it with
+        -ExportPasswordFile, and it is restricted to the current user before a password is
+        written to it. A file that cannot be restricted is removed and the export fails.
 
     .PARAMETER PasswordData
         Array of objects containing password information to export.
-        Each object should have: ServiceAccountName, Password, CreatedDate
+        Each object should have: ServiceAccountName, Password (a SecureString), CreatedDate
 
     .PARAMETER OutputDirectory
         Directory where the password file should be created. Defaults to current location.
@@ -23,8 +25,8 @@
 
     .EXAMPLE
         $passwordData = @(
-            @{ ServiceAccountName = 'svc-app1'; Password = 'SecurePass123!'; CreatedDate = Get-Date }
-            @{ ServiceAccountName = 'svc-db1'; Password = 'AnotherPass456@'; CreatedDate = Get-Date }
+            @{ ServiceAccountName = 'svc-app1'; Password = $appPassword; CreatedDate = Get-Date }
+            @{ ServiceAccountName = 'svc-db1'; Password = $dbPassword; CreatedDate = Get-Date }
         )
         Export-ADTestPasswordDocumentation -PasswordData $passwordData
 
@@ -46,9 +48,9 @@
         Author: Jeffrey Stuhr
 
         SECURITY CONSIDERATIONS:
-        - Password files should be stored securely and deleted after distribution
-        - File permissions should be restricted to authorized personnel only
-        - Consider using encrypted storage or secure file transfer methods
+        - The file holds the passwords as plain text; delete it once they are recorded elsewhere
+        - Only the current user has access to the file
+        - The SecretStore vault is the encrypted alternative
     #>
 
     [CmdletBinding()]
@@ -94,13 +96,30 @@
 
             Write-Verbose "Creating password documentation file: $filePath"
 
+            # Decided before the header is written, so the count in it is the number of
+            # accounts the file holds and not the number of entries that were handed in.
+            $writable = @(
+                foreach ($entry in $PasswordData) {
+                    if (-not $entry.ServiceAccountName) {
+                        Write-Warning "Skipping entry with missing ServiceAccountName"
+                        continue
+                    }
+                    if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
+                        Write-Warning ('Skipping entry whose Password is not a non-empty SecureString ' +
+                            "for account: $($entry.ServiceAccountName)")
+                        continue
+                    }
+                    $entry
+                }
+            )
+
             # Build export content
             $exportContent = [System.Collections.Generic.List[string]]::new()
 
             # Add header with metadata
             $exportContent.Add("# $FilePrefix Password Documentation")
             $exportContent.Add("# Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
-            $exportContent.Add("# Total Accounts: $($PasswordData.Count)")
+            $exportContent.Add("# Total Accounts: $($writable.Count)")
             $exportContent.Add("# Correlation ID: $correlationId")
 
             if (-not $ExcludeWarnings) {
@@ -122,17 +141,7 @@
             $exportContent.Add("")
 
             # Process each password entry
-            foreach ($entry in $PasswordData) {
-                # Validate required properties
-                if (-not $entry.ServiceAccountName) {
-                    Write-Warning "Skipping entry with missing ServiceAccountName"
-                    continue
-                }
-                if (-not $entry.Password) {
-                    Write-Warning "Skipping entry with missing Password for account: $($entry.ServiceAccountName)"
-                    continue
-                }
-
+            foreach ($entry in $writable) {
                 # Set default created date if not provided
                 $createdDate = if ($entry.CreatedDate) {
                     $entry.CreatedDate
@@ -142,7 +151,7 @@
 
                 # Add account information
                 $exportContent.Add("Account: $($entry.ServiceAccountName)")
-                $exportContent.Add("Password: $($entry.Password)")
+                $exportContent.Add("Password: $(ConvertFrom-TestSecureString -SecureString $entry.Password)")
                 $exportContent.Add("Created: $($createdDate.ToString('yyyy-MM-dd HH:mm:ss'))")
 
                 # Add additional properties if available
@@ -159,39 +168,25 @@
                 $exportContent.Add("")  # Blank line between entries
             }
 
-            # Write content to file
+            # The file is created empty and restricted to the current user before a password is
+            # written to it, so it never holds one while it still has the folder's inherited
+            # permissions. A file that cannot be restricted is removed and nothing is written.
             try {
-                $exportContent | Out-File -LiteralPath $filePath -Encoding UTF8 -ErrorAction Stop
-                Write-Verbose "Password documentation written to: $filePath"
-
-                # Set restrictive file permissions (Windows)
-                if ((Get-TestRuntime).Platform -eq 'Windows') {
-                    try {
-                        # Remove inheritance and set restricted permissions
-                        $acl = Get-Acl -LiteralPath $filePath
-                        $acl.SetAccessRuleProtection($true, $false)  # Disable inheritance, don't copy existing
-
-                        # Add only current user and administrators
-                        $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-                        $adminGroup = "BUILTIN\Administrators"
-
-                        $accessRule1 = [System.Security.AccessControl.FileSystemAccessRule]::new($currentUser, "FullControl", "Allow")
-                        $accessRule2 = [System.Security.AccessControl.FileSystemAccessRule]::new($adminGroup, "FullControl", "Allow")
-
-                        $acl.RemoveAccessRuleAll([System.Security.AccessControl.FileSystemAccessRule]::new(
-                                "Everyone", "FullControl", "Allow"))
-                        $acl.RemoveAccessRuleAll([System.Security.AccessControl.FileSystemAccessRule]::new(
-                                "Users", "ReadAndExecute", "Allow"))
-
-                        $acl.SetAccessRule($accessRule1)
-                        $acl.SetAccessRule($accessRule2)
-
-                        Set-Acl -LiteralPath $filePath -AclObject $acl
-                        Write-Verbose "Restrictive file permissions applied to: $filePath"
-                    } catch {
-                        Write-Warning "Failed to set restrictive permissions on password file: $($_.Exception.Message)"
-                    }
+                $null = New-Item -Path $filePath -ItemType File -Force -ErrorAction Stop
+                if (-not (Protect-TestFile -Path $filePath -Confirm:$false -WhatIf:$false)) {
+                    Remove-Item -LiteralPath $filePath -Force -ErrorAction SilentlyContinue
+                    throw 'the file could not be restricted to the current user.'
                 }
+
+                try {
+                    $exportContent | Out-File -LiteralPath $filePath -Encoding UTF8 -ErrorAction Stop
+                } catch {
+                    # A write that fails after the file was created would leave an empty file
+                    # behind while the caller is told that none was written.
+                    Remove-Item -LiteralPath $filePath -Force -ErrorAction SilentlyContinue
+                    throw
+                }
+                Write-Verbose "Password documentation written to: $filePath"
 
                 # Return the file path
                 return $filePath

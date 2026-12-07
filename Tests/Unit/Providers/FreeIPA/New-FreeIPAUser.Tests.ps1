@@ -108,7 +108,11 @@ Describe 'New-FreeIPAUser' -Tag 'Unit', 'Public', 'Safety' {
             # Current: a temporary one, then changed as the user to the real one.
             $ada = ($script:Calls | Where-Object { $_.Method -eq 'user_add' -and $_.Arguments[0] -eq 'awhitfield' }).Options
             $ada.userpassword | Should-NotBe 'Lab-Password-2026!xyzQ'
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter { $Username -eq 'awhitfield' -and $OldPassword -eq $ada.userpassword -and $NewPassword -eq 'Lab-Password-2026!xyzQ' }
+            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                $Username -eq 'awhitfield' -and
+                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq $ada.userpassword -and
+                    (ConvertFrom-TestSecureString -SecureString $NewPassword) -eq 'Lab-Password-2026!xyzQ'
+            }
             # None: nothing.
             ($script:Calls | Where-Object { $_.Method -eq 'user_add' -and $_.Arguments[0] -eq 'nsorensen' }).Options.ContainsKey('userpassword') | Should-BeFalse
         }

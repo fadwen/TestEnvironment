@@ -42,14 +42,14 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
             $script:Vault = @{}
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = $PlainText }
+            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:Vault[$SecretName] }
         }
     }
 
     It 'never writes the password as plaintext where the platform can protect it, and reads it and the CA back unchanged' {
         InModuleScope TestEnvironment {
-            $written = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password 'SECRET-PASSWORD' -CaCertificate "-----BEGIN CERTIFICATE-----`nabc`n-----END CERTIFICATE-----" -Confirm:$false -WarningAction SilentlyContinue
+            $written = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -CaCertificate "-----BEGIN CERTIFICATE-----`nabc`n-----END CERTIFICATE-----" -Confirm:$false -WarningAction SilentlyContinue
 
             $text = [System.IO.File]::ReadAllText($script:Record)
             if ($script:OnWindows) {
@@ -71,13 +71,15 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
     It 'stores only a vault pointer under -UseSecretStore and reads the password from the vault' {
         InModuleScope TestEnvironment {
             $password = ConvertTo-SecureString -String 'vault-pass' -AsPlainText -Force
-            $written = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password 'SECRET-PASSWORD' -UseSecretStore -VaultPassword $password -Confirm:$false
+            $written = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -UseSecretStore -VaultPassword $password -Confirm:$false
 
             $written.Protection | Should-Be 'SecretStore'
             $written.SecretName | Should-Be 'FreeIPAEnvironment-ipa.example.com-zz-test-automation'
             $text = [System.IO.File]::ReadAllText($script:Record)
             $text | Should-NotMatchString 'SECRET-PASSWORD'
-            Should-Invoke Set-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $PlainText -eq 'SECRET-PASSWORD' }
+            Should-Invoke Set-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
+                (ConvertFrom-TestSecureString -SecureString $Secret) -eq 'SECRET-PASSWORD'
+            }
 
             $back = Import-FreeIPACredential -Path $script:Record -VaultPassword $password
             $back.Password | Should-Be 'SECRET-PASSWORD'
@@ -89,7 +91,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
     It 'refuses to write anything when the vault is not usable' {
         InModuleScope TestEnvironment {
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
-            { Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'u' -Password 'p' -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
+            { Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'u' -Password (ConvertTo-TestSecureString -PlainText 'p') -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
             Test-Path $script:Record | Should-BeFalse
             Should-NotInvoke Set-TestVaultSecret
         }
@@ -97,7 +99,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
 
     It 'restricts the record and its folder to the current user' -Skip:(-not $script:OnWindows) {
         InModuleScope TestEnvironment {
-            $null = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'u' -Password 'p' -Confirm:$false -WarningAction SilentlyContinue
+            $null = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'u' -Password (ConvertTo-TestSecureString -PlainText 'p') -Confirm:$false -WarningAction SilentlyContinue
 
             $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
             foreach ($target in $script:Record, (Split-Path $script:Record -Parent)) {

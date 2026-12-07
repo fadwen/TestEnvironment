@@ -21,7 +21,7 @@ Creates Active Directory test service accounts from CSV data
 
 ```
 New-ADTestServiceAccount [[-VaultName] <string>] [[-VaultPassword] <securestring>] [-PassThru]
- [-UseSecretStore] [-GlobalVault] [-WhatIf] [-Confirm]
+ [-UseSecretStore] [-GlobalVault] [-ExportPasswordFile] [-WhatIf] [-Confirm]
 ```
 
 ## DESCRIPTION
@@ -29,8 +29,16 @@ New-ADTestServiceAccount [[-VaultName] <string>] [[-VaultPassword] <securestring
 Creates service accounts in Active Directory based on data from ADServiceAccounts.csv. Service
 accounts are created with secure passwords, configured for non-interactive use.
 
-Passwords are generated and returned in the results object for external handling (e.g., file export
-or SecretStore storage by calling functions).
+A password is generated for each account that is created. Nothing is written to disk unless you
+ask for it: the passwords go to a SecretStore vault under -UseSecretStore, to a plain-text file
+under -ExportPasswordFile, and to both when both are given. With neither switch they exist only in
+the result that -PassThru returns, and the command warns that they were not kept. A vault that
+refuses the passwords is reported with a warning; no file is written in its place.
+
+Both switches work only on the run that creates the accounts. A later run skips the accounts that
+exist and generates no password, so adding a switch then stores and writes nothing. When the
+passwords of a run were kept nowhere, remove the seed with Remove-TestEnvironment and seed again
+with one of the switches, or reset the passwords of the accounts.
 
 ## EXAMPLES
 
@@ -58,6 +66,15 @@ New-ADTestServiceAccount -UseSecretStore -GlobalVault
 $results = New-ADTestServiceAccount -PassThru
 ```
 
+### Example 5: Creates service accounts and writes their passwords to a plain-text file
+
+```powershell
+New-ADTestServiceAccount -ExportPasswordFile
+```
+
+The file is ServiceAccountPW-<timestamp>.txt in the current location, restricted to the current
+user. A warning names its path.
+
 ## PARAMETERS
 
 ### -Confirm
@@ -70,6 +87,31 @@ DefaultValue: ''
 SupportsWildcards: false
 Aliases:
 - cf
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -ExportPasswordFile
+
+Write the generated passwords as plain text to a file in the current location, named
+ServiceAccountPW-<timestamp>.txt and restricted to the current user. Anyone who can open the file
+can read every password in it. Without this switch nothing is written to disk. A file that cannot
+be restricted to the current user is not written. The switch has an effect only on the run that
+creates the accounts, because an account that already exists is skipped and gets no new password.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: False
+SupportsWildcards: false
+Aliases: []
 ParameterSets:
 - Name: (All)
   Position: Named
@@ -229,14 +271,14 @@ This command does not accept pipeline input.
 
 ### System.Management.Automation.PSObject
 
-Only when -PassThru is supplied: creation results and statistics. Unless -UseSecretStore diverted them to the vault, the generated passwords are included, so treat the object accordingly.
+Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept says whether they went to either.
 
 ## NOTES
 
 Author: Jeffrey Stuhr
 
 SecretStore Features:
-- Use -UseSecretStore to store passwords in an encrypted vault instead of plain text files
+- Use -UseSecretStore to store passwords in an encrypted vault
 - Automatically installs required SecretManagement/SecretStore modules if not present
 - Creates computer-level vault for shared access (when run as administrator)
 - Retrieve passwords later using Get-ADTestPasswordFromVault function
