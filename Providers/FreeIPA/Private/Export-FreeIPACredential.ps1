@@ -23,7 +23,7 @@ function Export-FreeIPACredential {
         The service account's login.
 
     .PARAMETER Password
-        The password to store.
+        The password to store, as a SecureString.
 
     .PARAMETER CaCertificate
         The PEM of the pinned certificate authority, if any.
@@ -56,8 +56,6 @@ function Export-FreeIPACredential {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password',
-        Justification = 'The password is in memory as text from the API or a rotation and is protected before it touches disk.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingUsernameAndPasswordParams', '',
         Justification = 'The record stores exactly a login and its password; a PSCredential here would be unwrapped on the next line.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
@@ -76,8 +74,8 @@ function Export-FreeIPACredential {
         [string]$Username,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$Password,
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$Password,
 
         [Parameter()]
         [string]$CaCertificate,

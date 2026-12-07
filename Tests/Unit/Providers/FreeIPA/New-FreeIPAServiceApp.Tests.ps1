@@ -72,7 +72,8 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
     It 'writes the record with the rotated password and the pinned CA, and never puts the password in the output' {
         InModuleScope TestEnvironment {
             $r = New-FreeIPAServiceApp -PassThru -Confirm:$false
-            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and $Password -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -eq 'C:\record.json' }
+            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and
+                    (ConvertFrom-TestSecureString -SecureString $Password) -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -eq 'C:\record.json' }
             ($r | ConvertTo-Json -Depth 3) | Should-NotMatchString 'RANDOM-FROM-SERVER'
             $r.PSObject.Properties.Name | Should-NotContainCollection @('Password')
         }

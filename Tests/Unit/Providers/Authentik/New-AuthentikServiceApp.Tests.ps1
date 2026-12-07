@@ -75,7 +75,7 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             $script:Calls.IndexOf('POST /core/users/service_account/') | Should-BeLessThan $script:Calls.IndexOf('PATCH /core/users/42/')
             $script:Calls.IndexOf('PATCH /core/users/42/') | Should-BeLessThan $script:Calls.IndexOf('POST /core/groups/admins/add_user/')
             Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Body.path -eq 'zz-test' -and $Body.attributes.labSeedTag -eq 'ZZ-TEST-seed' }
-            Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { $Token -eq 'new-token' -and $UserPk -eq 42 }
+            Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { (ConvertFrom-TestSecureString -SecureString $Token) -eq 'new-token' -and $UserPk -eq 42 }
         }
     }
 
@@ -99,8 +99,12 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
                 $Method -eq 'POST' -and $Path -eq '/core/tokens/' -and $Body.intent -eq 'api' -and $Body.expiring -eq $false -and $Body.user -eq 42
             }
-            Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { $Token -eq 'new-token' }
-            Should-NotInvoke Export-AuthentikCredential -ParameterFilter { $Token -eq 'app-password-token' }
+            Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { (ConvertFrom-TestSecureString -SecureString $Token) -eq 'new-token' }
+            # Decrypted before it is compared: a SecureString is never equal to text, so a
+            # comparison of the two could not fail whichever token was stored.
+            Should-NotInvoke Export-AuthentikCredential -ParameterFilter {
+                (ConvertFrom-TestSecureString -SecureString $Token) -eq 'app-password-token'
+            }
         }
     }
 

@@ -116,6 +116,49 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
         }
     }
 
+    Context 'The private key in a vault' {
+
+        # The one caller that hands Set-TestVaultSecret its secrets directly. A wrong value in
+        # either is an application whose private key cannot be recovered.
+        It 'stores the PFX and the password that unwraps it as two different SecureStrings under -UseSecretStore' {
+            InModuleScope TestEnvironment {
+                Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
+                $script:VaultWrites = [System.Collections.Generic.List[object]]::new()
+                Mock Set-TestVaultSecret {
+                    $script:VaultWrites.Add([PSCustomObject]@{ VaultName = $VaultName; SecretName = $SecretName; Secret = $Secret })
+                    $true
+                }
+
+                $null = New-EntraServiceApp -UseSecretStore -VaultName 'Lab' -Confirm:$false 6>$null
+
+                Should-Invoke Set-TestVaultSecret -Times 2 -Exactly
+                Should-NotInvoke Save-TestCertificate
+                $script:VaultWrites | Should-BeCollection -Count 2
+                $script:VaultWrites | Should-All { $_.VaultName -eq 'Lab' -and $_.Secret -is [System.Security.SecureString] }
+
+                $tenant = '00000000-0000-0000-0000-000000000001'
+                $script:VaultWrites[0].SecretName | Should-Be "EntraEnvironment-$tenant"
+                $script:VaultWrites[1].SecretName | Should-Be "EntraEnvironment-$tenant-password"
+
+                $pfxText = ConvertFrom-TestSecureString -SecureString $script:VaultWrites[0].Secret
+                $transitPassword = ConvertFrom-TestSecureString -SecureString $script:VaultWrites[1].Secret
+                $transitPassword.Length | Should-Be 48
+                [string]::Equals($pfxText, $transitPassword, [System.StringComparison]::Ordinal) | Should-BeFalse
+
+                # The stored pair has to open: the first decodes from base64 to a PFX that the
+                # second unwraps, and what comes out holds the private key.
+                $pfxBytes = [Convert]::FromBase64String($pfxText)
+                $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+                $opened = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfxBytes, $transitPassword, $flags)
+                try {
+                    $opened.HasPrivateKey | Should-BeTrue
+                } finally {
+                    $opened.Dispose()
+                }
+            }
+        }
+    }
+
     Context 'Consent' {
 
         It 'grants consent as appRoleAssignments on the Graph service principal' {

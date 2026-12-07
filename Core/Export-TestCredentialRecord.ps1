@@ -27,7 +27,8 @@ function Export-TestCredentialRecord {
         to the caller; the protection fields are added here.
 
     .PARAMETER Secret
-        The secret to protect.
+        The secret to protect, as a SecureString. It is handed on as one to the vault or to the
+        platform's protection, and this function never reads its plain value.
 
     .PARAMETER SecretField
         The record field the protected secret is written to when it stays in the record, such as
@@ -55,7 +56,7 @@ function Export-TestCredentialRecord {
         $export = @{
             Path = $path
             Record = [ordered]@{ schemaVersion = 1; baseUrl = $url; username = $name }
-            Secret = $token
+            Secret = $secureToken
             SecretField = 'tokenProtected'
             SecretName = "Lab-$hostName"
             VaultName = 'AuthentikEnvironment'
@@ -72,8 +73,6 @@ function Export-TestCredentialRecord {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Secret',
-        Justification = 'The secret arrives in memory as text from an API or a rotation and is protected here before it touches disk.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType([PSCustomObject])]
     param(
@@ -86,8 +85,8 @@ function Export-TestCredentialRecord {
         [System.Collections.IDictionary]$Record,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$Secret,
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$Secret,
 
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
@@ -127,12 +126,12 @@ function Export-TestCredentialRecord {
         if (-not $vault -or -not $vault.Available) {
             throw "Vault '$VaultName' is not usable, so the secret was not stored."
         }
-        $null = Set-TestVaultSecret -VaultName $VaultName -SecretName $SecretName -PlainText $Secret -Confirm:$false
+        $null = Set-TestVaultSecret -VaultName $VaultName -SecretName $SecretName -Secret $Secret -Confirm:$false
         $payload['protection'] = 'SecretStore'
         $payload['vaultName'] = $VaultName
         $payload['secretName'] = $SecretName
     } else {
-        $protected = Protect-TestSecret -PlainText $Secret
+        $protected = Protect-TestSecret -Secret $Secret
         $payload['protection'] = $protected.Method
         $payload[$SecretField] = $protected.Value
     }

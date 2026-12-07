@@ -1,12 +1,14 @@
 ﻿function Set-TestVaultSecret {
     <#
     .SYNOPSIS
-        Stores the service app's private key in a SecretStore vault
+        Stores a secret in a SecretStore vault
 
     .DESCRIPTION
-        The secret this holds is the certificate's PFX, base64 encoded - the private key that
-        signs every client assertion. It is the one genuinely sensitive thing the module
-        produces, and it is why the vault path exists at all.
+        The one place the module writes to a vault. Every provider's credential record sends
+        its token, password or client secret here through Export-TestCredentialRecord, and
+        New-EntraServiceApp sends two secrets of its own: the certificate's PFX, base64
+        encoded, which is the private key that signs every client assertion, and the password
+        that unwraps it.
 
         Stored as a SecureString rather than a plain secret. On Windows that means SecretStore
         encrypts it with the vault key rather than holding it as recoverable text, and it keeps
@@ -18,8 +20,8 @@
     .PARAMETER SecretName
         Name of the secret, which is derived from the tenant so several tenants can coexist
 
-    .PARAMETER PlainText
-        The base64-encoded PFX to store
+    .PARAMETER Secret
+        The secret to store, such as the base64-encoded PFX. An empty one is refused.
 
     .INPUTS
         None.
@@ -28,9 +30,9 @@
         System.Boolean, true when the secret was written.
 
     .EXAMPLE
-        Set-TestVaultSecret -VaultName TestEnvironment -SecretName $name -PlainText $pfx
+        Set-TestVaultSecret -VaultName TestEnvironment -SecretName $name -Secret $pfx
 
-        DESCRIPTION: Stores the private key
+        DESCRIPTION: Stores the base64-encoded PFX under the given name
         OUTPUT: True
         USE CASE: Called by New-TestServiceApp -UseSecretStore
 
@@ -40,8 +42,6 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-        Justification = 'The PFX is already in memory as a base64 string - it has to be, to have been exported. Converting it to a SecureString is what puts it into the vault encrypted rather than as recoverable text.')]
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     [OutputType([bool])]
     param(
@@ -54,16 +54,15 @@
         [string]$SecretName,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$PlainText
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$Secret
     )
 
-    if (-not $PSCmdlet.ShouldProcess("$VaultName\$SecretName", "Store the service app's private key")) {
+    if (-not $PSCmdlet.ShouldProcess("$VaultName\$SecretName", 'Store a secret')) {
         return $false
     }
 
-    $secure = ConvertTo-SecureString -String $PlainText -AsPlainText -Force
-    Set-Secret -Name $SecretName -SecureStringSecret $secure -Vault $VaultName -ErrorAction Stop
+    Set-Secret -Name $SecretName -SecureStringSecret $Secret -Vault $VaultName -ErrorAction Stop
 
     Write-Verbose "Stored '$SecretName' in vault '$VaultName'"
     return $true

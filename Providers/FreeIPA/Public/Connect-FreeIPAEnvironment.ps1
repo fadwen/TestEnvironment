@@ -198,7 +198,7 @@ function Connect-FreeIPAEnvironment {
                     Path = $resolvedCredentialPath
                     BaseUrl = $normalisedUrl
                     Username = $username
-                    Password = $fresh
+                    Password = ConvertTo-TestSecureString -PlainText $fresh
                     CaCertificate = $caCertificate
                     Confirm = $false
                 }

@@ -136,7 +136,7 @@ function New-OneLoginApp {
                                 AppKey = $row.Key
                                 AppName = $name
                                 ClientId = ([string]$sso.client_id)
-                                ClientSecret = ([string]$sso.client_secret)
+                                ClientSecret = ConvertTo-TestSecureString -PlainText ([string]$sso.client_secret)
                                 UseSecretStore = $UseSecretStore
                                 VaultPassword = $VaultPassword
                                 Confirm = $false
