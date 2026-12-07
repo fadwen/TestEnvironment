@@ -161,7 +161,7 @@
 
             # Write content to file
             try {
-                $exportContent | Out-File -FilePath $filePath -Encoding UTF8 -ErrorAction Stop
+                $exportContent | Out-File -LiteralPath $filePath -Encoding UTF8 -ErrorAction Stop
                 Write-Verbose "Password documentation written to: $filePath"
 
                 # Set restrictive file permissions (Windows)
