@@ -56,8 +56,10 @@ All notable changes to this module are recorded here. Format follows
   'Get-TestRuntime' is not recognized", on Windows PowerShell 5.1 and PowerShell 7. The module now
   passes every path that names one item to `-LiteralPath`, and lists a folder with `-LiteralPath`
   and `-Filter`, so the seed steps of the AD, Authentik, FreeIPA and Okta providers read their
-  data from such a folder too, and `Remove-OktaEnvironment -RemoveCredentialFile` deletes a
-  credential file there instead of reporting it missing and keeping it. (#84)
+  data from such a folder too, `Remove-OktaEnvironment -RemoveCredentialFile` deletes a
+  credential file there instead of reporting it missing and keeping it, and the AD provider writes
+  the file of generated service account passwords into an output folder with such a name, where
+  the accounts were created and the write failed. (#84)
 - **The Entra report says the standing role assignment count is unknown when it could not read
   it, rather than printing a smaller number.** A seeded role whose assignments Graph refused to
   list was noted only under `-Verbose` and counted as none, so `RoleAssignments` could read 0, the
