@@ -117,4 +117,24 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private' {
 
         @(Get-ChildItem -LiteralPath $folder) | Should-BeCollection -Count 0
     }
+
+    It 'leaves no empty file behind when the write fails after the file was created' {
+        $folder = Join-Path -Path $TestDrive -ChildPath 'write-fails'
+        $null = [System.IO.Directory]::CreateDirectory($folder)
+
+        InModuleScope TestEnvironment -Parameters @{ Folder = $folder } {
+            Mock Protect-TestFile { $true }
+            Mock Out-File { throw 'There is not enough space on the disk.' }
+            $entry = @{
+                ServiceAccountName = 'ZZ-TEST-svc-example'
+                Password = ConvertTo-TestSecureString -PlainText 'example-value'
+            }
+
+            { Export-ADTestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop } |
+                Should-Throw -ExceptionMessage '*not enough space on the disk*'
+            Should-Invoke Out-File -Times 1 -Exactly
+        }
+
+        @(Get-ChildItem -LiteralPath $folder) | Should-BeCollection -Count 0
+    }
 }

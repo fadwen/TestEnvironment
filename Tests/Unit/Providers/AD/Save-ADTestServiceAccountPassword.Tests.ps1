@@ -49,6 +49,33 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'says the passwords are lost when the caller was not given the result, and what to do about it' {
+            InModuleScope TestEnvironment {
+                $null = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @($warnings) | Should-BeCollection -Count 1
+                $text = "$($warnings[0])"
+                $text | Should-BeLikeString 'The 2 generated service account passwords were not kept in a vault or a file. They were not returned either, because -PassThru was not given, so they cannot be recovered.*'
+                # Nothing that reads as if they could still be picked up.
+                $text.Contains('result this command returned') | Should-BeFalse
+                # The switch does nothing on a second run, so the way out is named.
+                $text | Should-BeLikeString '*work only on the run that creates the accounts*skips the accounts that exist*'
+                $text | Should-BeLikeString '*Remove-TestEnvironment*seed again*or reset the passwords*'
+            }
+        }
+
+        It 'says where the passwords are when the caller was given the result' {
+            InModuleScope TestEnvironment {
+                $null = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -ResultReturned -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @($warnings) | Should-BeCollection -Count 1
+                $text = "$($warnings[0])"
+                $text | Should-BeLikeString 'The 2 generated service account passwords were not kept in a vault or a file. They are in the PasswordData of the result this command returned, and nowhere else; if that result was not kept in a variable they cannot be recovered.*'
+                $text.Contains('-PassThru was not given') | Should-BeFalse
+                $text | Should-BeLikeString '*work only on the run that creates the accounts*Remove-TestEnvironment*'
+            }
+        }
+
         It 'writes the file when -ExportPasswordFile is given, and warns where the plain text went' {
             InModuleScope TestEnvironment {
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -ExportPasswordFile -WarningVariable warnings -WarningAction SilentlyContinue

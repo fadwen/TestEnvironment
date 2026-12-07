@@ -255,4 +255,76 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
         }
     }
+
+    It 'reports the password file as well as the vault when both were asked for' {
+        InModuleScope TestEnvironment {
+            Mock Write-Verbose { }
+            Mock New-ADTestServiceAccount {
+                $script:StepOrder.Add('ServiceAccounts')
+                [PSCustomObject]@{
+                    TotalAccounts = 2
+                    CreatedAccounts = 2
+                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                    PasswordFile = 'C:\pw\ServiceAccountPW.txt'
+                    SecretStoreResult = [PSCustomObject]@{ TotalStored = 2; Errors = @() }
+                    PasswordsKept = $true
+                    UseSecretStore = $true
+                    VaultName = $VaultName
+                    Errors = @()
+                }
+            }
+
+            $bothArgs = @{
+                Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
+                UseSecretStore = $true
+                VaultName = 'Lab'
+                ExportPasswordFile = $true
+                ShowProgress = $true
+                Confirm = $false
+                WarningVariable = 'warnings'
+                WarningAction = 'SilentlyContinue'
+            }
+            $null = New-ADEnvironment @bothArgs
+
+            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $UseSecretStore -and $ExportPasswordFile }
+            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 2 passwords in vault: Lab' }
+            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter {
+                $Message -eq 'Password file created: C:\pw\ServiceAccountPW.txt'
+            }
+            # Kept, so nothing is said about lost passwords.
+            @($warnings | Where-Object { "$_" -like '*cannot be recovered*' }) | Should-BeCollection -Count 0
+        }
+    }
+
+    It 'says the passwords are lost when they were kept nowhere and the run was not given -PassThru' {
+        InModuleScope TestEnvironment {
+            Mock New-ADTestServiceAccount {
+                $script:StepOrder.Add('ServiceAccounts')
+                [PSCustomObject]@{
+                    TotalAccounts = 2
+                    CreatedAccounts = 2
+                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                    PasswordFile = $null
+                    SecretStoreResult = $null
+                    PasswordsKept = $false
+                    Errors = @()
+                }
+            }
+            $lostArgs = @{
+                Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
+                Confirm = $false
+                WarningVariable = 'warnings'
+                WarningAction = 'SilentlyContinue'
+            }
+
+            $null = New-ADEnvironment @lostArgs
+            $lost = @($warnings | Where-Object { "$_" -like '*not given -PassThru*2 service account passwords*cannot be recovered*' })
+            $lost | Should-BeCollection -Count 1
+            "$($lost[0])" | Should-BeLikeString '*Operations.ServiceAccounts.Results.PasswordData*'
+
+            # With -PassThru the result reaches the caller, and the step's own warning covers it.
+            $null = New-ADEnvironment @lostArgs -PassThru
+            @($warnings | Where-Object { "$_" -like '*not given -PassThru*' }) | Should-BeCollection -Count 0
+        }
+    }
 }

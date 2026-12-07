@@ -178,7 +178,14 @@
                     throw 'the file could not be restricted to the current user.'
                 }
 
-                $exportContent | Out-File -LiteralPath $filePath -Encoding UTF8 -ErrorAction Stop
+                try {
+                    $exportContent | Out-File -LiteralPath $filePath -Encoding UTF8 -ErrorAction Stop
+                } catch {
+                    # A write that fails after the file was created would leave an empty file
+                    # behind while the caller is told that none was written.
+                    Remove-Item -LiteralPath $filePath -Force -ErrorAction SilentlyContinue
+                    throw
+                }
                 Write-Verbose "Password documentation written to: $filePath"
 
                 # Return the file path

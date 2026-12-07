@@ -15,7 +15,14 @@ All notable changes to this module are recorded here. Format follows
   without it nothing is written to disk: the passwords go to the vault under `-UseSecretStore`,
   and otherwise exist only in the result that `-PassThru` returns, which a warning says. A vault
   that refuses the passwords is reported and no longer replaced by a file. To keep the old
-  behaviour, add `-ExportPasswordFile`. The file is now restricted to the current user alone,
+  behaviour, add `-ExportPasswordFile`. The switch has to be on the run that creates the
+  accounts: a later run skips the accounts that exist and generates no password, so adding the
+  switch then writes nothing. When a seed ran without it and the result was not kept, remove
+  the seed with `Remove-TestEnvironment` and seed again with `-ExportPasswordFile` or
+  `-UseSecretStore`, or reset the passwords of the accounts; the warning says the same. Only
+  the accounts that were created have a password to keep: an account skipped for a missing OU,
+  or one whose creation failed, used to be listed in the vault, the file and the result as
+  well. The file is now restricted to the current user alone,
   before a password is written to it, and is not written when that fails; it used to grant the
   Administrators group as well. A seed through `New-TestEnvironment` also wrote the file twice,
   once from the service account step and once from the orchestrator; it is written once. (#83)

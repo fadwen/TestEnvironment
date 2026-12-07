@@ -11,8 +11,10 @@ function Save-ADTestServiceAccountPassword {
 
         Nothing is written to disk unless -ExportPasswordFile is given. A vault that refuses the
         passwords is reported with a warning and is not replaced by a file the caller did not
-        ask for. When the passwords were kept nowhere, a warning says so and names the switches,
-        because the passwords then exist only in the result object of the calling command.
+        ask for. When the passwords were kept nowhere, a warning says so and says where they
+        still are: in the result of the calling command under -ResultReturned, and nowhere
+        without it. It also says what to do about it, because passing a switch on a second run
+        does nothing: the accounts exist by then, so no password is generated.
 
     .PARAMETER PasswordData
         The entries New-ADTestPasswordExportEntry built, each holding its password as a
@@ -35,6 +37,11 @@ function Save-ADTestServiceAccountPassword {
     .PARAMETER ExportPasswordFile
         Write the passwords as plain text to a file in the current location, restricted to the
         current user. The file holds every generated password readable by whoever can open it.
+
+    .PARAMETER ResultReturned
+        The calling command returns its result, which holds the passwords in PasswordData, to
+        its own caller. New-ADTestServiceAccount passes its -PassThru. Only the wording of the
+        warning about passwords that were kept nowhere depends on it.
 
     .PARAMETER CorrelationId
         The correlation identifier of the calling command, passed on to the vault step.
@@ -90,6 +97,9 @@ function Save-ADTestServiceAccountPassword {
         [switch]$ExportPasswordFile,
 
         [Parameter()]
+        [switch]$ResultReturned,
+
+        [Parameter()]
         [System.Guid]$CorrelationId = [System.Guid]::NewGuid()
     )
 
@@ -138,10 +148,22 @@ function Save-ADTestServiceAccountPassword {
         }
 
         if (-not $stored -and -not $passwordFile -and -not $WhatIfPreference) {
-            Write-Warning ("The $($PasswordData.Count) generated service account passwords were not kept. " +
-                'They are in the PasswordData of the result that -PassThru returns, and nowhere else. ' +
-                'Pass -UseSecretStore to store them in a vault, or -ExportPasswordFile to write them ' +
-                'as plain text to a file.')
+            # Two wordings, because the caller that was not given the result has lost the
+            # passwords and must not be told they can still be picked up. Both end with the way
+            # out, since the obvious one, running again with a switch, skips every account
+            # that now exists and generates nothing.
+            $where = 'They were not returned either, because -PassThru was not given, so they cannot ' +
+                'be recovered. '
+            if ($ResultReturned) {
+                $where = 'They are in the PasswordData of the result this command returned, and nowhere ' +
+                    'else; if that result was not kept in a variable they cannot be recovered. '
+            }
+            Write-Warning ("The $($PasswordData.Count) generated service account passwords were not kept " +
+                "in a vault or a file. $where" +
+                '-UseSecretStore and -ExportPasswordFile work only on the run that creates the accounts: ' +
+                'a later run skips the accounts that exist and generates no password. To have the ' +
+                'passwords kept, remove the seed with Remove-TestEnvironment and seed again with one ' +
+                'of the two switches, or reset the passwords of the accounts.')
         }
     }
 

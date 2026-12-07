@@ -60,7 +60,10 @@
         location, named ServiceAccountPW-<timestamp>.txt and restricted to the current user.
         Anyone who can open the file can read every password in it. Without this switch nothing
         is written to disk: the passwords go to the vault under -UseSecretStore, and otherwise
-        exist only in the result that -PassThru returns.
+        exist only in the result that -PassThru returns, under
+        Operations.ServiceAccounts.Results.PasswordData. The switch has to be on the run that
+        creates the accounts: a later run skips the accounts that exist and generates no
+        password. A run that kept the passwords nowhere warns, and says what to do.
 
     .PARAMETER Tier
         Seed only the Core users (the eleven people every provider holds) or only the Bulk users
@@ -335,6 +338,21 @@
                         # This step collects its failures rather than throwing, so a directory
                         # that went away during it is only visible by asking.
                         if (-not (Test-ADTestDirectoryReachable)) { $null = & $abortIfDirectoryLost 'the service accounts' }
+
+                        # The step is always asked for its result, so its own warning says the
+                        # passwords are in that result. Without -PassThru here the result goes
+                        # no further than this function, and the passwords with it.
+                        $generated = 0
+                        if ($serviceAccountResults.PasswordData) {
+                            $generated = @($serviceAccountResults.PasswordData).Count
+                        }
+                        if ($generated -gt 0 -and -not $serviceAccountResults.PasswordsKept -and
+                            -not $PassThru -and -not $WhatIfPreference) {
+                            Write-Warning ("This run was not given -PassThru, so the result holding the " +
+                                "$generated service account passwords was not returned and they cannot be " +
+                                'recovered. With -PassThru they are in ' +
+                                'Operations.ServiceAccounts.Results.PasswordData of the result.')
+                        }
                         $serviceAccountResults
                     }
                     Failed = 'Service account creation'; Lost = 'the service accounts'
@@ -344,7 +362,10 @@
                         "Created $($r.CreatedAccounts) new service accounts"
                         if ($r.UseSecretStore -and $r.SecretStoreResult) {
                             "Stored $($r.SecretStoreResult.TotalStored) passwords in vault: $($r.VaultName)"
-                        } elseif ($r.PasswordFile) {
+                        }
+                        # Its own statement, so the path of a plain-text file is reported when
+                        # the vault was used as well.
+                        if ($r.PasswordFile) {
                             "Password file created: $($r.PasswordFile)"
                         }
                     }
