@@ -259,7 +259,9 @@
         $candidate.AccessToken = $session.AccessToken
         $candidate.RefreshToken = $session.RefreshToken
         $candidate.TokenExpiresOn = $session.ExpiresOn
-        $candidate.TokenRoles = @(Get-EntraTokenRole -AccessToken $session.AccessToken)
+        $candidate.TokenRoles = @(
+            Get-EntraTokenRole -AccessToken (ConvertTo-TestSecureString -PlainText $session.AccessToken)
+        )
     } else {
         Write-Verbose "Authenticating as $resolvedClientId against tenant $TenantId"
         $null = Get-EntraAccessToken -Connection $candidate

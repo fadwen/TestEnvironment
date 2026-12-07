@@ -11,7 +11,8 @@
         Name of the service account
 
     .PARAMETER Password
-        Generated password for the account
+        Generated password for the account, as a SecureString. The entry holds it as one; the
+        documentation writer is what reads the plain value.
 
     .PARAMETER CreatedDate
         Date when the account/password was created. Defaults to current date.
@@ -50,16 +51,14 @@
     [OutputType([PSCustomObject])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds and returns an object. Nothing is created, written or changed, so there is nothing for ShouldProcess to guard.')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password',
-        Justification = 'This function exists to put the generated service account passwords into the CSV and HTML documentation a person reads afterwards. A SecureString here would be converted straight back one line later, which hides the handling without changing it.')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
         [string]$ServiceAccountName,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$Password,
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$Password,
 
         [Parameter()]
         [DateTime]$CreatedDate = (Get-Date),

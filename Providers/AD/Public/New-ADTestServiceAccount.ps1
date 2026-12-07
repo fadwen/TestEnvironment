@@ -99,9 +99,9 @@
                     $seed = Get-ADTestSeedMarker
                     $prefixedName = '{0}{1}' -f $seed.Prefix, $serviceAccount.Name
 
-                    # Generate cryptographically secure password. The plain form is kept
-                    # only long enough to record it in the export below, which is the whole
-                    # point of the export - an operator has to be able to read these back.
+                    # Generate cryptographically secure password. The plain form exists only
+                    # to build the SecureString below; the export entry holds the SecureString,
+                    # and the documentation writer is what reads it back for an operator.
                     #
                     # The password may not contain any three-letter-or-longer token of the
                     # account's own display name, nor its sAMAccountName: Windows complexity
@@ -125,7 +125,7 @@
                     # Store password for export
                     $newPasswordExportEntryArgs1 = @{
                         ServiceAccountName = $serviceAccount.SamAccountName
-                        Password = $password
+                        Password = $securePassword
                         Description = $serviceAccount.Description
                     }
                     # Collected, not discarded. This used to call the builder and throw the

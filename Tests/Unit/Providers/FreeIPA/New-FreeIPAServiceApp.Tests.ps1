@@ -58,7 +58,11 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             $add.Options.userclass | Should-BeCollection @('ZZ-TEST-seed')
             $add.Options.loginshell | Should-Be '/sbin/nologin'
             $add.Options.random | Should-BeTrue
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and $OldPassword -eq 'RANDOM-FROM-SERVER' -and $NewPassword -ne 'RANDOM-FROM-SERVER' }
+            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                $Username -eq 'zz-test-automation' -and
+                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'RANDOM-FROM-SERVER' -and
+                    (ConvertFrom-TestSecureString -SecureString $NewPassword) -ne 'RANDOM-FROM-SERVER'
+            }
             $mod = ($script:Calls | Where-Object { $_.Method -eq 'user_mod' })
             (ConvertFrom-FreeIPADateTime -Value $mod.Options.krbpasswordexpiration) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddYears(9))
             $membership = ($script:Calls | Where-Object { $_.Method -eq 'group_add_member' })

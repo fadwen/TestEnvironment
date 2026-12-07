@@ -10,7 +10,7 @@
 
     .PARAMETER PasswordData
         Array of objects containing password information to export.
-        Each object should have: ServiceAccountName, Password, CreatedDate
+        Each object should have: ServiceAccountName, Password (a SecureString), CreatedDate
 
     .PARAMETER OutputDirectory
         Directory where the password file should be created. Defaults to current location.
@@ -23,8 +23,8 @@
 
     .EXAMPLE
         $passwordData = @(
-            @{ ServiceAccountName = 'svc-app1'; Password = 'SecurePass123!'; CreatedDate = Get-Date }
-            @{ ServiceAccountName = 'svc-db1'; Password = 'AnotherPass456@'; CreatedDate = Get-Date }
+            @{ ServiceAccountName = 'svc-app1'; Password = $appPassword; CreatedDate = Get-Date }
+            @{ ServiceAccountName = 'svc-db1'; Password = $dbPassword; CreatedDate = Get-Date }
         )
         Export-ADTestPasswordDocumentation -PasswordData $passwordData
 
@@ -94,13 +94,30 @@
 
             Write-Verbose "Creating password documentation file: $filePath"
 
+            # Decided before the header is written, so the count in it is the number of
+            # accounts the file holds and not the number of entries that were handed in.
+            $writable = @(
+                foreach ($entry in $PasswordData) {
+                    if (-not $entry.ServiceAccountName) {
+                        Write-Warning "Skipping entry with missing ServiceAccountName"
+                        continue
+                    }
+                    if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
+                        Write-Warning ('Skipping entry whose Password is not a non-empty SecureString ' +
+                            "for account: $($entry.ServiceAccountName)")
+                        continue
+                    }
+                    $entry
+                }
+            )
+
             # Build export content
             $exportContent = [System.Collections.Generic.List[string]]::new()
 
             # Add header with metadata
             $exportContent.Add("# $FilePrefix Password Documentation")
             $exportContent.Add("# Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
-            $exportContent.Add("# Total Accounts: $($PasswordData.Count)")
+            $exportContent.Add("# Total Accounts: $($writable.Count)")
             $exportContent.Add("# Correlation ID: $correlationId")
 
             if (-not $ExcludeWarnings) {
@@ -122,17 +139,7 @@
             $exportContent.Add("")
 
             # Process each password entry
-            foreach ($entry in $PasswordData) {
-                # Validate required properties
-                if (-not $entry.ServiceAccountName) {
-                    Write-Warning "Skipping entry with missing ServiceAccountName"
-                    continue
-                }
-                if (-not $entry.Password) {
-                    Write-Warning "Skipping entry with missing Password for account: $($entry.ServiceAccountName)"
-                    continue
-                }
-
+            foreach ($entry in $writable) {
                 # Set default created date if not provided
                 $createdDate = if ($entry.CreatedDate) {
                     $entry.CreatedDate
@@ -142,7 +149,7 @@
 
                 # Add account information
                 $exportContent.Add("Account: $($entry.ServiceAccountName)")
-                $exportContent.Add("Password: $($entry.Password)")
+                $exportContent.Add("Password: $(ConvertFrom-TestSecureString -SecureString $entry.Password)")
                 $exportContent.Add("Created: $($createdDate.ToString('yyyy-MM-dd HH:mm:ss'))")
 
                 # Add additional properties if available

@@ -192,13 +192,20 @@ function Connect-FreeIPAEnvironment {
                 # account is the module's own and the record is the only place the password
                 # lives; the record is rewritten with the same protection it had.
                 $fresh = New-TestPassword -Length 32
-                Set-FreeIPAPassword -Connection $candidate -Username $username -OldPassword $password -NewPassword $fresh -Confirm:$false
+                $changeArgs = @{
+                    Connection = $candidate
+                    Username = $username
+                    OldPassword = ConvertTo-TestSecureString -PlainText $password
+                    NewPassword = ConvertTo-TestSecureString -PlainText $fresh
+                    Confirm = $false
+                }
+                Set-FreeIPAPassword @changeArgs
                 $candidate.Password = $fresh
                 $exportArgs = @{
                     Path = $resolvedCredentialPath
                     BaseUrl = $normalisedUrl
                     Username = $username
-                    Password = ConvertTo-TestSecureString -PlainText $fresh
+                    Password = $changeArgs['NewPassword']
                     CaCertificate = $caCertificate
                     Confirm = $false
                 }
@@ -212,7 +219,14 @@ function Connect-FreeIPAEnvironment {
                 $login = Connect-FreeIPASession -Connection $candidate
             } elseif ($NewPassword) {
                 $plainNew = ConvertFrom-TestSecureString -SecureString $NewPassword
-                Set-FreeIPAPassword -Connection $candidate -Username $username -OldPassword $password -NewPassword $plainNew -Confirm:$false
+                $changeArgs = @{
+                    Connection = $candidate
+                    Username = $username
+                    OldPassword = ConvertTo-TestSecureString -PlainText $password
+                    NewPassword = $NewPassword
+                    Confirm = $false
+                }
+                Set-FreeIPAPassword @changeArgs
                 $candidate.Password = $plainNew
                 Write-Verbose "Changed the expired password of $username before connecting."
                 $login = Connect-FreeIPASession -Connection $candidate

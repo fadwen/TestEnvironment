@@ -8,6 +8,10 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`New-ADTestServiceAccount -PassThru` returns each generated password as a `SecureString`.**
+  The `Password` of every entry in the result's `PasswordData` was text. The password file the
+  command writes is unchanged; to read one password from the result, use
+  `[pscredential]::new('x', $entry.Password).GetNetworkCredential().Password`. (#83)
 - The README's Gallery downloads badge sums the per-version download counts instead of reading
   the Gallery's total, which is broken (PowerShell/PowerShellGallery#347 and #350: it reads 0 for
   this module). `.github/workflows/gallery-downloads.yml` calls the reusable workflow in
