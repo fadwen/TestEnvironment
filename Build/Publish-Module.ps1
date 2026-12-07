@@ -36,7 +36,12 @@
     Name of the SecretManagement secret holding the Gallery API key. Defaults to
     'PSGallery-ApiKey'. Store it once with:
 
-        Set-Secret -Name PSGallery-ApiKey -Secret '<key>'
+        Set-Secret -Name PSGallery-ApiKey -Vault <vault> -Secret '<key>'
+
+.PARAMETER VaultName
+    The SecretManagement vault that holds the secret. Defaults to the vault that is registered
+    as the default. The secret is read from this vault only, and stays a SecureString until the
+    publish call.
 
 .PARAMETER Repository
     Target repository name. Defaults to PSGallery.
@@ -98,6 +103,10 @@ param(
 
     [Parameter()]
     [ValidateNotNullOrEmpty()]
+    [string]$VaultName,
+
+    [Parameter()]
+    [ValidateNotNullOrEmpty()]
     [string]$Repository = 'PSGallery',
 
     [Parameter()]
@@ -145,6 +154,7 @@ if (-not $StagingPath) {
 # ConsoleHost_history.txt - but that is a property of one interactive host and does
 # nothing for a scripted call, a transcript, or a different shell. Hence the vault first
 # and the parameter as the override.
+$storedKey = $null
 if (-not $WhatIfPreference -and -not $ApiKey) {
     $vaultError = $null
 
@@ -159,20 +169,33 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
         # cmdlet aborts the release with 'A valid password is required' and none of the
         # guidance below. Worse, silently treating a locked vault as an absent key would
         # tell someone to store a key they have already stored.
+        #
+        # The vault is named, so the key is read from one place and not from whichever registered
+        # vault answers first, and it stays a SecureString until the publish call (SEC-50, SEC-07).
         try {
-            $stored = Get-Secret -Name $SecretName -AsPlainText -ErrorAction Stop
+            $vault = $VaultName
+            if (-not $vault) {
+                $default = @(Get-SecretVault -ErrorAction Stop | Where-Object -Property IsDefault -EQ -Value $true)
+                if ($default.Count -eq 0) {
+                    throw 'No vault is registered as the default. Pass -VaultName.'
+                }
+                $vault = $default[0].Name
+            }
+            $stored = Get-Secret -Name $SecretName -Vault $vault -ErrorAction Stop
+            if ($stored -isnot [System.Security.SecureString]) {
+                throw "The secret '$SecretName' in vault '$vault' is not a string secret."
+            }
+            $storedKey = $stored
         } catch {
             $vaultError = $_.Exception.Message
-            $stored = $null
         }
 
-        if ($stored) {
-            $ApiKey = $stored
-            Write-Information "API key: the '$SecretName' secret." -InformationAction Continue
+        if ($storedKey) {
+            Write-Information "API key: the '$SecretName' secret in vault '$vault'." -InformationAction Continue
         }
     }
 
-    if (-not $ApiKey) {
+    if (-not $ApiKey -and -not $storedKey) {
         $lines = @(
             'No PowerShell Gallery API key found.'
         )
@@ -182,7 +205,7 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
             $lines += ''
         }
         $lines += 'Create a key at https://www.powershellgallery.com/account/apikeys, then supply it by any of:'
-        $lines += "  Set-Secret -Name $SecretName -Secret '<key>'   (stored once, recommended)"
+        $lines += "  Set-Secret -Name $SecretName -Vault <vault> -Secret '<key>'   (stored once, recommended)"
         $lines += '  $env:PSGALLERY_API_KEY = ''<key>''            (this session only)'
         $lines += "  ./Build/Publish-Module.ps1 -ApiKey '<key>'    (one-off)"
 
@@ -337,7 +360,18 @@ if (-not $PSCmdlet.ShouldProcess("$moduleName $version -> $Repository", 'Publish
     return
 }
 
-Publish-PSResource -Path $stageModule -Repository $Repository -ApiKey $ApiKey -SkipDependenciesCheck
+$publishArgs = @{
+    Path = $stageModule
+    Repository = $Repository
+    SkipDependenciesCheck = $true
+}
+if ($storedKey) {
+    # Publish-PSResource takes the key as text, so this is the call it is decrypted for.
+    $publishArgs['ApiKey'] = ConvertFrom-SecureString -SecureString $storedKey -AsPlainText
+} else {
+    $publishArgs['ApiKey'] = $ApiKey
+}
+Publish-PSResource @publishArgs
 
 Write-Information "Published $moduleName $version to $Repository." -InformationAction Continue
 Write-Information "Indexing takes a few minutes, then: Install-PSResource -Name $moduleName" -InformationAction Continue
