@@ -142,7 +142,15 @@ function New-FreeIPAServiceApp {
     $initial = [string]$created.result.randompassword
 
     $password = New-TestPassword -Length 32
-    Set-FreeIPAPassword -Connection $connection -Username $username -OldPassword $initial -NewPassword $password -Confirm:$false
+    $securePassword = ConvertTo-TestSecureString -PlainText $password
+    $changeArgs = @{
+        Connection = $connection
+        Username = $username
+        OldPassword = ConvertTo-TestSecureString -PlainText $initial
+        NewPassword = $securePassword
+        Confirm = $false
+    }
+    Set-FreeIPAPassword @changeArgs
 
     # Far enough out that the realm's policy never expires it underneath a run. Connect still
     # rotates on 'password-expired' should an administrator shorten it by hand.
@@ -171,7 +179,7 @@ function New-FreeIPAServiceApp {
         Path = $recordPath
         BaseUrl = $connection.BaseUrl
         Username = $username
-        Password = $password
+        Password = $securePassword
         CaCertificate = $connection.CaCertificate
         UseSecretStore = $UseSecretStore
         VaultName = $VaultName

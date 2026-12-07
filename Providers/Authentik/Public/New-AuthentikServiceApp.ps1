@@ -217,7 +217,7 @@ function New-AuthentikServiceApp {
         BaseUrl = $connection.BaseUrl
         Username = $username
         UserPk = $userPk
-        Token = $token
+        Token = ConvertTo-TestSecureString -PlainText $token
         UseSecretStore = $UseSecretStore
         VaultName = $VaultName
         Confirm = $false

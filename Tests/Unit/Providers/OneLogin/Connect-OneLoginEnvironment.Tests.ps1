@@ -67,7 +67,8 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $null = Connect-OneLoginEnvironment -Subdomain contoso -ClientId 'abc123' -ClientSecret $script:Secret -SaveSecret
             Should-Invoke Export-OneLoginCredential -Times 1 -Exactly -ParameterFilter {
-                $Subdomain -eq 'contoso' -and $ClientId -eq 'abc123' -and $ClientSecret -eq 'not-a-real-secret' -and $Path -like '*contoso.onelogin.json'
+                $Subdomain -eq 'contoso' -and $ClientId -eq 'abc123' -and
+                    (ConvertFrom-TestSecureString -SecureString $ClientSecret) -eq 'not-a-real-secret' -and $Path -like '*contoso.onelogin.json'
             }
         }
     }

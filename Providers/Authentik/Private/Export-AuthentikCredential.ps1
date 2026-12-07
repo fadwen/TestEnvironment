@@ -22,7 +22,7 @@ function Export-AuthentikCredential {
         The service account's primary key.
 
     .PARAMETER Token
-        The API token to store.
+        The API token to store, as a SecureString.
 
     .PARAMETER UseSecretStore
         Keep the token in a SecretStore vault rather than in the record.
@@ -53,8 +53,6 @@ function Export-AuthentikCredential {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Token',
-        Justification = 'The token arrives from the API as a string and is protected before it touches disk.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType([PSCustomObject])]
     param(
@@ -74,8 +72,8 @@ function Export-AuthentikCredential {
         [int]$UserPk,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
-        [string]$Token,
+        [ValidateScript({ $_.Length -gt 0 })]
+        [System.Security.SecureString]$Token,
 
         [Parameter()]
         [switch]$UseSecretStore,

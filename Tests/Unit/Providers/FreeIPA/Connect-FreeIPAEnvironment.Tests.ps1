@@ -101,7 +101,11 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
 
             $script:Logins = 0
             Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -NewPassword (ConvertTo-SecureString -String 'fresh-pw' -AsPlainText -Force)
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter { $Username -eq 'admin' -and $OldPassword -eq 'admin-pw' -and $NewPassword -eq 'fresh-pw' }
+            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                $Username -eq 'admin' -and
+                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'admin-pw' -and
+                    (ConvertFrom-TestSecureString -SecureString $NewPassword) -eq 'fresh-pw'
+            }
             $script:FreeIPAConnection.Password | Should-Be 'fresh-pw'
         }
     }
@@ -122,8 +126,12 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -ServiceAccount -WarningAction SilentlyContinue
 
             Should-Invoke New-FreeIPAHttpClient -Times 1 -Exactly -ParameterFilter { $CaCertificate -like '-----BEGIN CERTIFICATE-----*' }
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and $OldPassword -eq 'old-pw' }
-            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Path -eq 'C:\record.json' -and $Password -ne 'old-pw' -and $CaCertificate -like '-----BEGIN*' }
+            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                $Username -eq 'zz-test-automation' -and
+                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'old-pw'
+            }
+            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Path -eq 'C:\record.json' -and
+                    (ConvertFrom-TestSecureString -SecureString $Password) -ne 'old-pw' -and $CaCertificate -like '-----BEGIN*' }
             $script:FreeIPAConnection.AuthType | Should-Be 'ServiceAccount'
             $script:FreeIPAConnection.Identity | Should-Be 'zz-test-automation'
             $script:FreeIPAConnection.CredentialPath | Should-Be 'C:\record.json'

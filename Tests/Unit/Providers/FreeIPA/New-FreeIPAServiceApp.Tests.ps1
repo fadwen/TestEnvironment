@@ -58,7 +58,11 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             $add.Options.userclass | Should-BeCollection @('ZZ-TEST-seed')
             $add.Options.loginshell | Should-Be '/sbin/nologin'
             $add.Options.random | Should-BeTrue
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and $OldPassword -eq 'RANDOM-FROM-SERVER' -and $NewPassword -ne 'RANDOM-FROM-SERVER' }
+            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                $Username -eq 'zz-test-automation' -and
+                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'RANDOM-FROM-SERVER' -and
+                    (ConvertFrom-TestSecureString -SecureString $NewPassword) -ne 'RANDOM-FROM-SERVER'
+            }
             $mod = ($script:Calls | Where-Object { $_.Method -eq 'user_mod' })
             (ConvertFrom-FreeIPADateTime -Value $mod.Options.krbpasswordexpiration) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddYears(9))
             $membership = ($script:Calls | Where-Object { $_.Method -eq 'group_add_member' })
@@ -72,7 +76,8 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
     It 'writes the record with the rotated password and the pinned CA, and never puts the password in the output' {
         InModuleScope TestEnvironment {
             $r = New-FreeIPAServiceApp -PassThru -Confirm:$false
-            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and $Password -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -eq 'C:\record.json' }
+            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and
+                    (ConvertFrom-TestSecureString -SecureString $Password) -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -eq 'C:\record.json' }
             ($r | ConvertTo-Json -Depth 3) | Should-NotMatchString 'RANDOM-FROM-SERVER'
             $r.PSObject.Properties.Name | Should-NotContainCollection @('Password')
         }

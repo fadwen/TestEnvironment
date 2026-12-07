@@ -382,14 +382,14 @@
             $secretArgs = @{
                 VaultName = $VaultName
                 SecretName = $secretName
-                PlainText = ([Convert]::ToBase64String($pfx))
+                Secret = ConvertTo-TestSecureString -PlainText ([Convert]::ToBase64String($pfx))
                 Confirm = $false
             }
             $null = Set-TestVaultSecret @secretArgs
             $secretArgs = @{
                 VaultName = $VaultName
                 SecretName = "$secretName-password"
-                PlainText = $transitPassword
+                Secret = ConvertTo-TestSecureString -PlainText $transitPassword
                 Confirm = $false
             }
             $null = Set-TestVaultSecret @secretArgs

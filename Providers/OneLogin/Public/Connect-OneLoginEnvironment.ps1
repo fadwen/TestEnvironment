@@ -178,21 +178,16 @@ function Connect-OneLoginEnvironment {
     $script:OneLoginConnection = $candidate
 
     if ($SaveSecret) {
-        $plain = ConvertFrom-TestSecureString -SecureString $secret
-        try {
-            $credentialArgs = @{
-                Path = (Get-OneLoginCredentialPath -Subdomain $name)
-                Subdomain = $name
-                ClientId = $clientIdentifier
-                ClientSecret = $plain
-                UseSecretStore = $UseSecretStore
-                VaultPassword = $VaultPassword
-                Confirm = $false
-            }
-            $null = Export-OneLoginCredential @credentialArgs
-        } finally {
-            $plain = $null
+        $credentialArgs = @{
+            Path = (Get-OneLoginCredentialPath -Subdomain $name)
+            Subdomain = $name
+            ClientId = $clientIdentifier
+            ClientSecret = $secret
+            UseSecretStore = $UseSecretStore
+            VaultPassword = $VaultPassword
+            Confirm = $false
         }
+        $null = Export-OneLoginCredential @credentialArgs
         Write-Verbose "Wrote the OneLogin credential record for $name"
     }
 
