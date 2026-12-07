@@ -667,16 +667,23 @@ function Set-Example {
         [array]$PasswordData,
         [string]$SecretName,
         [string]$TokenId,
-        [string]$Name
+        [string]$Name,
+        [string[]]$Tokens,
+        [string[]]$ClientSecrets,
+        [string]$ApiKeyValue,
+        $VaultPassword,
+        [object]$SessionToken,
+        [object]$Tokenizer
     )
-    Start-Job -ScriptBlock { param($AccountPassword) }
+    Start-Job -ScriptBlock { param($AccountPassword, [string]$JobPassword) }
 }
+function Set-Other($OtherSecret, $Other) { }
 '@
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
 
         $found = @(Get-TestSecretParameter -Ast $ast)
 
-        $found | Should-BeCollection -Count 5
+        $found | Should-BeCollection -Count 12
         $found[0].Name | Should-Be 'Password'
         $found[1].Name | Should-Be 'ClientSecret'
         $found[2].Name | Should-Be 'AccessToken'
@@ -684,6 +691,32 @@ function Set-Example {
         $found[3].Name | Should-Be 'OldPassword'
         $found[4].Name | Should-Be 'GalleryApiKey'
         $found[4].Line | Should-Be 8
+        # A plural, which is the name a [string[]] parameter would have, and ApiKey anywhere
+        # in the name.
+        $found[5].Name | Should-Be 'Tokens'
+        $found[6].Name | Should-Be 'ClientSecrets'
+        $found[7].Name | Should-Be 'ApiKeyValue'
+        # No declared type, or [object], lets a string in. In a function that is found; in the
+        # block given to Start-Job only a declared type is, because the untyped one receives
+        # its value through -ArgumentList.
+        $found[8].Name | Should-Be 'VaultPassword'
+        $found[8].Type | Should-Be '<none>'
+        $found[9].Name | Should-Be 'SessionToken'
+        $found[9].Type | Should-Be 'Object'
+        $found[10].Name | Should-Be 'JobPassword'
+        $found[11].Name | Should-Be 'OtherSecret'
+        $found[11].Type | Should-Be '<none>'
+    }
+
+    It 'finds an untyped parameter named for a secret in a script, which has no function around it' {
+        $source = 'param($ApiKey, [securestring]$Password)'
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestSecretParameter -Ast $ast)
+
+        $found | Should-BeCollection -Count 1
+        $found[0].Name | Should-Be 'ApiKey'
+        $found[0].Type | Should-Be '<none>'
     }
 
     It 'passes a path that names one item to -LiteralPath' {

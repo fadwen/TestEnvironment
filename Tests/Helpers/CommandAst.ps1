@@ -360,14 +360,18 @@ function Get-TestSecretParameter {
     SEC-03 asks for a secret to be taken as a SecureString, or as a PSCredential where a user name
     travels with it, and never as a string. This reads every parameter in the source, of a
     function, a script or a script block, and emits the ones whose name says they hold a secret
-    and whose declared type is [string] or [string[]].
+    and whose type lets a string in: [string], [string[]], [object], or no declared type at all.
 
-    A name says so when it contains Password, or ends in Secret, Token or ApiKey. SecretName,
-    TokenId and other names that only refer to a secret do not end that way and are not emitted.
-    A name that ends that way and holds no secret is for the caller to leave out, by name.
+    A name says so when it contains Password or ApiKey, or ends in Secret or Token, or in the
+    plural of either, which is the name a [string[]] parameter would have. SecretName, TokenId
+    and other names that only refer to a secret do not end that way and are not emitted. A name
+    that is matched and holds no secret is for the caller to leave out, by name.
 
-    A parameter with no declared type is not emitted: what it holds cannot be read from the
-    source. The parameters of a Start-Job block are written that way.
+    A parameter with no declared type is emitted when it belongs to a function or to a script,
+    with <none> as its type: that parameter is the boundary SEC-03 is about, and leaving the type
+    off would otherwise be the way past this check. It is not emitted when it belongs to a script
+    block written as an expression, such as the block given to Start-Job. Such a block gets its
+    values through -ArgumentList, and what they are cannot be read from the source.
 
     .PARAMETER Ast
     The parsed source to read, usually a whole file.
@@ -396,13 +400,26 @@ function Get-TestSecretParameter {
         }, $true)
     foreach ($parameter in $parameters) {
         $name = $parameter.Name.VariablePath.UserPath
-        if ($name -notmatch 'Password|(Secret|Token|ApiKey)$') {
+        if ($name -notmatch 'Password|ApiKey|(Secret|Token)s?$') {
             continue
         }
 
         $declared = @($parameter.Attributes |
                 Where-Object { $_ -is [System.Management.Automation.Language.TypeConstraintAst] })
-        if ($declared.Count -eq 0 -or $parameter.StaticType -notin [string], [string[]]) {
+        if ($declared.Count -eq 0) {
+            # function f($x) holds its parameters itself; a param() block sits in the script
+            # block of a function, of a script (no parent) or of a script block expression.
+            $owner = $parameter.Parent
+            if ($owner -is [System.Management.Automation.Language.ParamBlockAst]) {
+                $owner = $owner.Parent.Parent
+            }
+            if ($owner -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) {
+                continue
+            }
+            $typeName = '<none>'
+        } elseif ($parameter.StaticType -in [string], [string[]], [object]) {
+            $typeName = $parameter.StaticType.Name
+        } else {
             continue
         }
 
@@ -410,7 +427,7 @@ function Get-TestSecretParameter {
             PSTypeName = 'TestEnvironment.Tests.SecretParameter'
             Line = $parameter.Extent.StartLineNumber
             Name = $name
-            Type = $parameter.StaticType.Name
+            Type = $typeName
         }
     }
 }
