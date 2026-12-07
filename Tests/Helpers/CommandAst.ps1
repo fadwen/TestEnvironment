@@ -226,14 +226,22 @@ function Get-TestPathArgument {
     This reads every call in the source of an in-box cmdlet that has both parameters, from the
     Management, Utility and Security modules, and emits each value it is given for -Path: written
     with the parameter name, bound by position, or as a Path key of a table splatted into the call,
-    as Get-TestSplatTable resolves it. A splat whose table cannot be found is emitted too, because
+    as Get-TestSplatTable resolves it. Out-File and Tee-Object name the same parameter -FilePath,
+    and it is read the same way. A splat whose table cannot be found is emitted too, because
     the path it may carry has not been read. Split-Path is left out: without -Resolve it works on
     the string alone, and its -LiteralPath cannot be combined with -Parent or -Leaf.
+
+    A path that is piped to the command as a string, as in $path | Get-Content, binds to -Path as
+    well and is not found: the type of what a pipeline carries cannot be read from the source.
 
     A value is not emitted when it is a wildcard pattern written out whole: a string in it holds
     * or ? and no variable is read in it. A pattern built on a variable folder, such as
     "$root\*.ps1", is emitted, because the folder's own [ or ] are read as wildcards too; list
     the folder with -LiteralPath and match the names with -Filter instead.
+
+    A path on the AD: drive is not emitted either. The ActiveDirectory provider takes no
+    -LiteralPath: Get-Acl -LiteralPath on a distinguished name there fails with "Cannot find
+    path '//RootDSE/...'" where -Path reads the same object.
 
     .PARAMETER Ast
     The parsed source to read, usually a whole file.
@@ -247,8 +255,9 @@ function Get-TestPathArgument {
     None.
 
     .OUTPUTS
-    TestEnvironment.Tests.PathArgument. Line is the line of the call, Command the cmdlet, and
-    Argument the text of the value, or of the splat that could not be read.
+    TestEnvironment.Tests.PathArgument. Line is the line of the call, Command the cmdlet,
+    Parameter the name of its wildcard-reading parameter, Path or FilePath, and Argument the text
+    of the value, or of the splat that could not be read.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.PathArgument')]
@@ -271,19 +280,28 @@ function Get-TestPathArgument {
         if (-not $judged.ContainsKey($name)) {
             $command = Get-Command -Name $name -CommandType Cmdlet -ErrorAction SilentlyContinue |
                 Select-Object -First 1
-            $judged[$name] = $null -ne $command -and $name -ne 'Split-Path' -and
+            # The name of the parameter that reads wildcards, or nothing when the command is
+            # not judged. Out-File and Tee-Object call theirs FilePath.
+            $judged[$name] = $null
+            $isJudged = $null -ne $command -and $name -ne 'Split-Path' -and
                 $inBox -contains $command.ModuleName -and $command.Parameters.ContainsKey('LiteralPath')
+            if ($isJudged) {
+                $judged[$name] = 'Path', 'FilePath' |
+                    Where-Object { $command.Parameters.ContainsKey($_) } |
+                    Select-Object -First 1
+            }
         }
-        if (-not $judged[$name]) {
+        $wildcardName = $judged[$name]
+        if (-not $wildcardName) {
             continue
         }
 
         $values = [System.Collections.Generic.List[object]]::new()
         $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($call, $true)
-        if ($binding.BoundParameters.ContainsKey('Path')) {
+        if ($binding.BoundParameters.ContainsKey($wildcardName)) {
             # Windows PowerShell binds a splatted variable to the first positional parameter;
             # PowerShell 7 binds it to nothing. Its table is read below on both.
-            $bound = $binding.BoundParameters['Path'].Value
+            $bound = $binding.BoundParameters[$wildcardName].Value
             $isSplat = $bound -is [System.Management.Automation.Language.VariableExpressionAst] -and $bound.Splatted
             if (-not $isSplat) {
                 $values.Add($bound)
@@ -295,7 +313,7 @@ function Get-TestPathArgument {
                 continue
             }
             foreach ($pair in $splat.Table.KeyValuePairs) {
-                if ($pair.Item1.Extent.Text.Trim("'", '"') -eq 'Path') {
+                if ($pair.Item1.Extent.Text.Trim("'", '"') -eq $wildcardName) {
                     $values.Add($pair.Item2)
                 }
             }
@@ -311,7 +329,10 @@ function Get-TestPathArgument {
                 $variable = $value.Find({
                         param($node) $node -is [System.Management.Automation.Language.VariableExpressionAst]
                     }, $true)
-                if ($null -ne $pattern -and $null -eq $variable) {
+                $onAdDrive = ($value -is "$language.StringConstantExpressionAst" -or
+                    $value -is "$language.ExpandableStringExpressionAst") -and
+                    $value.Value.StartsWith('AD:', [System.StringComparison]::OrdinalIgnoreCase)
+                if (($null -ne $pattern -and $null -eq $variable) -or $onAdDrive) {
                     continue
                 }
                 $text = $value.Extent.Text
@@ -323,6 +344,7 @@ function Get-TestPathArgument {
                 PSTypeName = 'TestEnvironment.Tests.PathArgument'
                 Line = $call.Extent.StartLineNumber
                 Command = $name
+                Parameter = $wildcardName
                 Argument = $text
             }
         }

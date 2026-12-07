@@ -26,7 +26,7 @@
         $groupsCSV = Join-Path $dataPath "ADSecurityGroups.csv"
 
         # Verify prerequisites
-        if (-not (Test-Path $groupsCSV)) {
+        if (-not (Test-Path -LiteralPath $groupsCSV)) {
             throw "ADSecurityGroups.csv not found at: $groupsCSV"
         }
 
@@ -55,7 +55,7 @@
             Write-TestMessage -Message "Loading security group data from CSV..." -Type Info
 
             # Import group data
-            $groups = Import-Csv $groupsCSV
+            $groups = Import-Csv -LiteralPath $groupsCSV
             Write-Verbose "Loaded $($groups.Count) groups from CSV"
 
             $totalGroups = $groups.Count

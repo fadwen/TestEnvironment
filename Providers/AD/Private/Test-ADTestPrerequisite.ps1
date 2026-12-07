@@ -61,7 +61,7 @@
 
             foreach ($file in $requiredFiles) {
                 $filePath = Join-Path $dataPath $file
-                if (-not (Test-Path $filePath)) {
+                if (-not (Test-Path -LiteralPath $filePath)) {
                     $issues.Add("Required data file missing: $filePath")
                 }
             }

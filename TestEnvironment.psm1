@@ -39,8 +39,13 @@ $script:TestEnvironmentDefaultPrefix = 'ZZ-TEST-'
 # Initialize.ps1, then the shared dispatchers in Public, not Classes, Private, Public, because
 # providers call into Core and the dispatchers into the providers. Only the order is excused;
 # strict mode and failing the import when a file fails to load are not.
+#
+# Each listing below keeps only the files whose extension is exactly .ps1. On Windows PowerShell
+# the file system matches -Filter '*.ps1' against a longer extension too, so a .ps1xml file in
+# one of these folders would be dot-sourced there and not on PowerShell 7.
 $loadFolder = Join-Path $ModuleRoot 'Core'
-$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue
+$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Extension -eq '.ps1' }
 foreach ($function in $loadFiles) {
     Write-Verbose "Loading core function: $($function.Name)"
     . $function.FullName
@@ -65,7 +70,8 @@ foreach ($providerFolder in $providerFolders) {
 
     foreach ($subFolder in 'Private', 'Public') {
         $loadFolder = Join-Path $providerFolder.FullName $subFolder
-        $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue
+        $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -eq '.ps1' }
         foreach ($function in $loadFiles) {
             . $function.FullName
         }
@@ -91,7 +97,8 @@ foreach ($providerFolder in $providerFolders) {
 
 # --- Shared dispatch --------------------------------------------------------------------
 $loadFolder = Join-Path $ModuleRoot 'Public'
-$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue
+$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Extension -eq '.ps1' }
 foreach ($function in $loadFiles) {
     Write-Verbose "Loading public function: $($function.Name)"
     . $function.FullName

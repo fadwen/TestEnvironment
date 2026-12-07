@@ -58,7 +58,7 @@
         $imageFolder = Join-Path $dataPath "UserImages"
 
         # Verify prerequisites
-        if (-not (Test-Path $usersCSV)) {
+        if (-not (Test-Path -LiteralPath $usersCSV)) {
             throw "ADUsers.csv not found at: $usersCSV"
         }
 
@@ -271,7 +271,7 @@
                                 # Add photo if requested and available
                                 if ($IncludePhotos) {
                                     $photoPath = Join-Path $imageFolder "$($user.Name).jpg"
-                                    if (Test-Path $photoPath) {
+                                    if (Test-Path -LiteralPath $photoPath) {
                                         try {
                                             $photo = [System.IO.File]::ReadAllBytes($photoPath)
                                             Set-ADUser -Identity $user.SamAccountName -Replace @{

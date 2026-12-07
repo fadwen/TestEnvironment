@@ -75,7 +75,7 @@
         Write-Verbose "Starting Export-ADTestPasswordDocumentation - CorrelationId: $correlationId"
 
         # Validate output directory
-        if (-not (Test-Path $OutputDirectory)) {
+        if (-not (Test-Path -LiteralPath $OutputDirectory)) {
             try {
                 New-Item -Path $OutputDirectory -ItemType Directory -Force | Out-Null
                 Write-Verbose "Created output directory: $OutputDirectory"
@@ -161,14 +161,14 @@
 
             # Write content to file
             try {
-                $exportContent | Out-File -FilePath $filePath -Encoding UTF8 -ErrorAction Stop
+                $exportContent | Out-File -LiteralPath $filePath -Encoding UTF8 -ErrorAction Stop
                 Write-Verbose "Password documentation written to: $filePath"
 
                 # Set restrictive file permissions (Windows)
                 if ((Get-TestRuntime).Platform -eq 'Windows') {
                     try {
                         # Remove inheritance and set restricted permissions
-                        $acl = Get-Acl $filePath
+                        $acl = Get-Acl -LiteralPath $filePath
                         $acl.SetAccessRuleProtection($true, $false)  # Disable inheritance, don't copy existing
 
                         # Add only current user and administrators
@@ -186,7 +186,7 @@
                         $acl.SetAccessRule($accessRule1)
                         $acl.SetAccessRule($accessRule2)
 
-                        Set-Acl -Path $filePath -AclObject $acl
+                        Set-Acl -LiteralPath $filePath -AclObject $acl
                         Write-Verbose "Restrictive file permissions applied to: $filePath"
                     } catch {
                         Write-Warning "Failed to set restrictive permissions on password file: $($_.Exception.Message)"
