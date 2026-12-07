@@ -94,16 +94,28 @@ Import-Module $manifest -Force
 Import-Module Microsoft.PowerShell.PlatyPS -MinimumVersion 1.0.3
 
 # The files are listed from the folder rather than matched by a pattern built on its path, so a
-# checkout under a folder whose name holds [ or ] still finds them (STY-32). They are sorted
+# checkout under a folder whose name holds [ or ] still finds them (STY-32), and this script
+# validates and compiles the help there. The release rehearsal that calls it does not get that
+# far in such a folder: Test-ModuleManifest has no -LiteralPath and refuses the manifest even
+# with its path escaped, so Publish-Module.ps1 stops there. They are sorted
 # because the order of the commands in the compiled help follows the order they are read in,
 # and the help job compares that file byte for byte on Linux with the one built on Windows.
 $markdownFiles = [string[]]@(Get-ChildItem -LiteralPath $docsPath -Filter '*.md' -File).FullName
 [System.Array]::Sort($markdownFiles, [System.StringComparer]::OrdinalIgnoreCase)
 
 # --- 1. Structure -----------------------------------------------------------------
-$structure = Measure-PlatyPSMarkdown -LiteralPath $markdownFiles |
-    Where-Object Filetype -match 'CommandHelp' |
-    Test-MarkdownCommandHelp -Path { $_.FilePath } -DetailView
+$commandFiles = @(Measure-PlatyPSMarkdown -LiteralPath $markdownFiles |
+        Where-Object Filetype -match 'CommandHelp')
+# Test-MarkdownCommandHelp -LiteralPath returns nothing in PlatyPS 1.0.3, in any folder, so the
+# path goes to -Path with its wildcard characters escaped.
+$structure = @($commandFiles |
+        Test-MarkdownCommandHelp -Path { [WildcardPattern]::Escape($_.FilePath) } -DetailView)
+
+# A file the cmdlet did not find gives no result and no error, so a count that falls short
+# means the gate judged less than it was given.
+if ($structure.Count -ne $commandFiles.Count) {
+    throw "Structure validation judged $($structure.Count) of $($commandFiles.Count) help Markdown files."
+}
 
 $invalid = @($structure | Where-Object { -not $_.IsValid })
 if ($invalid) {
@@ -173,9 +185,8 @@ if ($ValidateOnly) {
 }
 
 # --- Compile ----------------------------------------------------------------------
-Measure-PlatyPSMarkdown -LiteralPath $markdownFiles |
-    Where-Object Filetype -match 'CommandHelp' |
-    Import-MarkdownCommandHelp -Path { $_.FilePath } |
+$commandFiles |
+    Import-MarkdownCommandHelp -LiteralPath { $_.FilePath } |
     Export-MamlCommandHelp -OutputFolder $mamlRoot -Force | Out-Null
 
 $built = Join-Path $mamlRoot $moduleName $helpFileName
