@@ -50,5 +50,5 @@ function Get-OneLoginAppSecretPath {
     )
 
     $leaf = if ($AppId) { '{0}.onelogin-app.{1}.json' -f $Subdomain.ToLowerInvariant(), $AppId } else { '{0}.onelogin-app.*.json' -f $Subdomain.ToLowerInvariant() }
-    return (Join-Path (Get-TestCredentialRoot) $leaf)
+    return (Join-Path -Path (Get-TestCredentialRoot) -ChildPath $leaf)
 }

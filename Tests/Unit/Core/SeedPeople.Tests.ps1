@@ -14,7 +14,7 @@
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
-    $script:People = @(Import-Csv -LiteralPath (Join-Path $script:ModuleRoot 'Core\Data\SeedPeople.csv') -Encoding UTF8)
+    $script:People = @(Import-Csv -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Core\Data\SeedPeople.csv') -Encoding UTF8)
     $script:ByKey = @{}
     foreach ($person in $script:People) { $script:ByKey[$person.Key] = $person }
 }
@@ -57,7 +57,7 @@ Describe 'The shared people' -Tag 'Unit', 'Contract' {
     }
 
     It 'is read by every seed generator, and none builds a name of its own for a shared person' {
-        $providers = Join-Path $script:ModuleRoot 'Providers'
+        $providers = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers'
         $tools = @(Get-ChildItem -Path $providers -Filter 'New-*TestSeedData.ps1' -Recurse)
         $tools.Count | Should-BeGreaterThan 0
         foreach ($tool in $tools) {
@@ -82,7 +82,7 @@ Describe 'Every provider seeds the shared people under the shared names' -Tag 'U
     }
 
     It '<Provider> carries every shared person it seeds with exactly the shared names' -ForEach $script:ProviderFile {
-        $rows = @(Import-Csv -LiteralPath (Join-Path $script:ModuleRoot "Providers\$Provider\Data\$File") -Encoding UTF8)
+        $rows = @(Import-Csv -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath "Providers\$Provider\Data\$File") -Encoding UTF8)
         $seeded = @($rows | Where-Object { $script:ByKey.ContainsKey($_.$Key) })
         # Every provider seeds the nine cohort people and the core people in common.
         $seeded.Count | Should-BeGreaterThanOrEqual 15

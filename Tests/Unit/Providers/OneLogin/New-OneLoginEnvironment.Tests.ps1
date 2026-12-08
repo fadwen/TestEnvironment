@@ -13,7 +13,9 @@
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
@@ -124,8 +126,8 @@ Describe 'Get-OneLoginSeedScope' -Tag 'Unit', 'Private' {
         # so a Bulk-only seed creates no role at all rather than creating one it could never prove.
         InModuleScope TestEnvironment {
             $data = Get-OneLoginDataPath
-            $roles = @(Import-Csv -LiteralPath (Join-Path $data 'OneLoginRoles.csv') -Encoding UTF8).Key
-            $groups = @(Import-Csv -LiteralPath (Join-Path $data 'OneLoginGroups.csv') -Encoding UTF8).Key
+            $roles = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginRoles.csv') -Encoding UTF8).Key
+            $groups = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginGroups.csv') -Encoding UTF8).Key
 
             $all = Get-OneLoginSeedScope
             @($roles | Where-Object { -not $all.Roles.Contains($_) }) | Should-BeCollection -Count 0

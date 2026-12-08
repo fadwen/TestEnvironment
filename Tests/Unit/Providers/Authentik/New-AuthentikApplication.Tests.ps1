@@ -13,7 +13,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -159,7 +161,7 @@ Describe 'New-AuthentikApplication' -Tag 'Unit', 'Public' {
             $radius.client_networks | Should-Be '10.0.0.0/8,192.168.0.0/16'
             $radius.mfa_support | Should-BeTrue
             $radius.shared_secret.Length | Should-BeGreaterThan 15
-            (Get-Content (Join-Path (Get-AuthentikDataPath) 'AuthentikApplications.csv') -Raw) | Should-NotMatchString 'shared_secret'
+            (Get-Content (Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikApplications.csv') -Raw) | Should-NotMatchString 'shared_secret'
         }
     }
 

@@ -16,12 +16,14 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
-    $script:DataPath = Join-Path $moduleRoot 'Providers\PingOne\Data'
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\PingOne\Data'
 }
 
 Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
@@ -41,7 +43,7 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
             }
 
             $data = $DataPath
-            $read = { param($file) @(Import-Csv -LiteralPath (Join-Path $data $file) -Encoding UTF8) }
+            $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath $file) -Encoding UTF8) }
             $populationRows = & $read 'PingOnePopulations.csv'
             $userRows = & $read 'PingOneUsers.csv'
             $groupRows = & $read 'PingOneGroups.csv'

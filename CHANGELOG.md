@@ -9,8 +9,8 @@ All notable changes to this module are recorded here. Format follows
 ### Changed
 
 - **The AD seed writes the service account passwords to a file only when asked.**
-  `New-TestEnvironment -Provider AD` and `New-ADTestServiceAccount` wrote every generated password
-  as plain text to `ServiceAccountPW-<timestamp>.txt` in the current folder by default, and again
+  `New-TestEnvironment`, with AD the connected provider, and `New-ADTestServiceAccount` wrote
+  every generated password as plain text to `ServiceAccountPW-<timestamp>.txt` in the current folder by default, and again
   when a vault under `-UseSecretStore` refused them. Both now take `-ExportPasswordFile`, and
   without it nothing is written to disk: the passwords go to the vault under `-UseSecretStore`,
   and otherwise exist only in the result that `-PassThru` returns, which a warning says. A vault
@@ -66,6 +66,14 @@ All notable changes to this module are recorded here. Format follows
   makes the suite much slower rather than every slowdown. A run that fails the budget or the
   coverage floor reports every figure it measured before it fails. `-DurationBudget` sets another
   budget, and 0 turns the check off. (#76, #172)
+- **The analyzer step tells a finding from the analyzer failing.** PSScriptAnalyzer once ended a
+  CI run with an error of its own and no finding. `Tests/Invoke-ScriptAnalysis.ps1`, which the
+  workflow now calls, runs the analyzer again when that happens, three times at most, and never
+  for a finding; its failure says which of the two it was. A run that needed a second attempt
+  passes with a warning annotation on the run. The script imports PSScriptAnalyzer at the version
+  the workflow installs, so a local run uses the same rules, and it also fails on a file that
+  does not parse, which the step's `-Severity Error, Warning` let through. The tests run when the
+  analyzer step fails, so a red analyzer step no longer hides whether the tests pass. (#161)
 - **Every command's synopsis fits on one line of `Get-Help`.** Forty-five exported commands had a
   synopsis longer than 80 characters, which wrapped under the command's name; each is shorter now,
   and the detail it carried is in the description, where it already was. The module page listed
@@ -85,6 +93,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Get-ADTestPasswordFromVault` names the commands that fill the vault.** When the vault was
+  missing, its error told the caller to create it with `Export-ADTestPasswordDocumentation
+  -UseSecretStore`, a private function that has no such parameter and writes the plain-text file.
+  The error and the help now name `New-ADTestServiceAccount -UseSecretStore`, and
+  `New-TestEnvironment -UseSecretStore` after `Connect-TestEnvironment -Provider AD`, and say that
+  only the run that creates the accounts fills the vault: against accounts that already exist,
+  remove the seed and seed again with the switch, or reset the passwords. (#169)
 - **The module loads from a folder whose path holds `[` or `]`.** The root module found its
   function files with a wildcard pattern built on its own path, and `-Path` reads brackets as
   wildcard characters, so such a copy loaded none of them and the import failed with "The term

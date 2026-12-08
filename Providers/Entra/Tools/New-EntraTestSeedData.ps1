@@ -71,10 +71,10 @@ $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
 # with -File, so the defaults are set here, where it has its value, and not in the param block.
 if (-not $PSBoundParameters.ContainsKey('AdDataPath')) {
-    $AdDataPath = Join-Path (Join-Path $PSScriptRoot '..\..\AD') 'Data'
+    $AdDataPath = Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath '..\..\AD') -ChildPath 'Data'
 }
 if (-not $PSBoundParameters.ContainsKey('OutputPath')) {
-    $OutputPath = Join-Path $PSScriptRoot '..\Data'
+    $OutputPath = Join-Path -Path $PSScriptRoot -ChildPath '..\Data'
 }
 
 $AdDataPath = (Resolve-Path -LiteralPath $AdDataPath).ProviderPath
@@ -85,7 +85,7 @@ Write-Verbose "Writing Entra data to $OutputPath"
 # The login key, the stable hash, the sampling rule and the file writer are shared with every
 # other seed generator, so a person has the same login in every lab, a row changed elsewhere in
 # the data moves no sampled membership, and every provider's files are written the same way.
-. (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
+. (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
 # --------------------------------------------------------------------------------------
 # The hand-designed core. Preserved verbatim; never generated.
@@ -97,7 +97,7 @@ Write-Verbose "Writing Entra data to $OutputPath"
 # codepoints, because an editor that normalised a file on save would erase the case without
 # changing a visible character.
 $P = @{}
-foreach ($sharedPerson in (Import-Csv -LiteralPath (Join-Path $PSScriptRoot '..\..\..\Core\Data\SeedPeople.csv') -Encoding UTF8)) {
+foreach ($sharedPerson in (Import-Csv -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\Core\Data\SeedPeople.csv') -Encoding UTF8)) {
     $P[$sharedPerson.Key] = $sharedPerson
 }
 # The AD data logs the shared people in under logins of its own - josen for jnino - and every
@@ -166,7 +166,7 @@ $coreDevices = @(
 # Bulk users, mapped from ADTestEnvironment
 # --------------------------------------------------------------------------------------
 
-$adUsers = @(Import-Csv -LiteralPath (Join-Path $AdDataPath 'ADUsers.csv') -Encoding UTF8)
+$adUsers = @(Import-Csv -LiteralPath (Join-Path -Path $AdDataPath -ChildPath 'ADUsers.csv') -Encoding UTF8)
 Write-Verbose "Read $($adUsers.Count) AD users"
 
 $coreKeys = [System.Collections.Generic.HashSet[string]]::new([string[]]@($coreUsers.Key))
@@ -232,7 +232,7 @@ Write-Verbose "Users: $($coreUsers.Count) core + $($bulkUsers.Count) bulk = $($a
 # Bulk groups, mapped from ADTestEnvironment, with real membership
 # --------------------------------------------------------------------------------------
 
-$adGroups = @(Import-Csv -LiteralPath (Join-Path $AdDataPath 'ADSecurityGroups.csv') -Encoding UTF8)
+$adGroups = @(Import-Csv -LiteralPath (Join-Path -Path $AdDataPath -ChildPath 'ADSecurityGroups.csv') -Encoding UTF8)
 Write-Verbose "Read $($adGroups.Count) AD groups"
 
 $coreGroupKeys = [System.Collections.Generic.HashSet[string]]::new([string[]]@($coreGroups.Key))
@@ -304,7 +304,7 @@ Write-Verbose "Groups: $($coreGroups.Count) core + $($bulkGroups.Count) bulk = $
 # Bulk devices, mapped from ADTestEnvironment
 # --------------------------------------------------------------------------------------
 
-$adDevices = @(Import-Csv -LiteralPath (Join-Path $AdDataPath 'ADDevices.csv') -Encoding UTF8)
+$adDevices = @(Import-Csv -LiteralPath (Join-Path -Path $AdDataPath -ChildPath 'ADDevices.csv') -Encoding UTF8)
 Write-Verbose "Read $($adDevices.Count) AD devices"
 
 $coreDeviceKeys = [System.Collections.Generic.HashSet[string]]::new([string[]]@($coreDevices.Key))
@@ -365,7 +365,7 @@ $outputs = @(
 )
 
 foreach ($output in $outputs) {
-    $path = Join-Path $OutputPath "$($output.Name).csv"
+    $path = Join-Path -Path $OutputPath -ChildPath "$($output.Name).csv"
     Write-SeedCsv -LiteralPath $path -Row @($output.Rows)
     Write-Output ("{0,-16} {1,5} rows -> {2}" -f $output.Name, $output.Rows.Count, $path)
 }

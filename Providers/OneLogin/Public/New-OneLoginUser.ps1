@@ -27,22 +27,22 @@ function New-OneLoginUser {
     $dataPath = Get-OneLoginDataPath
     $attribute = $script:OneLoginSeedAttribute
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginUsers.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginUsers.csv') -Encoding UTF8)
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }
     if ($Username) { $rows = @($rows | Where-Object { $Username -contains $_.Key }) }
 
     $groupNameByKey = @{}
-    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginGroups.csv') -Encoding UTF8)) {
+    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginGroups.csv') -Encoding UTF8)) {
         $groupNameByKey[$groupRow.Key] = Resolve-OneLoginSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
     }
     $roleNameByKey = @{}
     $roleDataName = @{}
-    foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginRoles.csv') -Encoding UTF8)) {
+    foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)) {
         $roleNameByKey[$roleRow.Key] = Resolve-OneLoginSeedName -Key $roleRow.Name -Kind DisplayName -Connection $connection
         $roleDataName[$roleRow.Key] = $roleRow.Name
     }
     $groupDataName = @{}
-    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginGroups.csv') -Encoding UTF8)) { $groupDataName[$groupRow.Key] = $groupRow.Name }
+    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginGroups.csv') -Encoding UTF8)) { $groupDataName[$groupRow.Key] = $groupRow.Name }
 
     # The people already seeded, by username, and the roles and groups the seed may put people in:
     # its own, or empty ones of its names. Nobody is ever added to a role or group holding someone

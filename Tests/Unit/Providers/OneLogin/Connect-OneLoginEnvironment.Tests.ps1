@@ -17,7 +17,9 @@
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
@@ -153,10 +155,10 @@ Describe 'Get-OneLoginEnvironmentReport and the identity snapshot' -Tag 'Unit', 
     It 'writes a file format as UTF-8 through the shared writer and requires a path for one' {
         InModuleScope TestEnvironment {
             { Get-OneLoginEnvironmentReport -OutputFormat CSV } | Should-Throw -ExceptionMessage '*-OutputPath*'
-            $folder = Join-Path $TestDrive 'csv'
+            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
             Get-OneLoginEnvironmentReport -OutputFormat CSV -OutputPath $folder
             @(Get-ChildItem $folder -Filter 'OneLoginLab*.csv').Count | Should-Be 11
-            $read = (Import-Csv (Join-Path $folder 'OneLoginLabUsers.csv') -Encoding UTF8 | Where-Object Username -eq 'zz-test-jnino').FirstName
+            $read = (Import-Csv (Join-Path -Path $folder -ChildPath 'OneLoginLabUsers.csv') -Encoding UTF8 | Where-Object Username -eq 'zz-test-jnino').FirstName
             [string]::Equals($read, ('Jos' + [string][char]0xE9), [StringComparison]::Ordinal) | Should-BeTrue
         }
     }

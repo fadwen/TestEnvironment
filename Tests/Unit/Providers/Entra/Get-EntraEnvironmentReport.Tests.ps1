@@ -13,11 +13,13 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
@@ -169,7 +171,7 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
 
     It 'still binds the names it had before the surface was unified' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $TestDrive 'alias.json'
+            $path = Join-Path -Path $TestDrive -ChildPath 'alias.json'
             $null = Get-EntraEnvironmentReport -Format JSON -Path $path -WarningAction SilentlyContinue
             Test-Path -LiteralPath $path | Should-BeTrue
             { Get-EntraEnvironmentReport -Format Object } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Get-EntraEnvironmentReport'
@@ -181,17 +183,17 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
             { Get-EntraEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
 
             $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
-            $json = Join-Path $TestDrive 'r.json'
+            $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
             $out = Get-EntraEnvironmentReport -OutputFormat JSON -OutputPath $json -WarningAction SilentlyContinue
             $out | Should-BeNull
             [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
 
-            $folder = Join-Path $TestDrive 'csv'
+            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
             Get-EntraEnvironmentReport -OutputFormat CSV -OutputPath $folder -WarningAction SilentlyContinue
             @(Get-ChildItem $folder -Filter 'EntraLab*.csv').Count | Should-Be 7
-            (Import-Csv (Join-Path $folder 'EntraLabUsers.csv') -Encoding UTF8)[0].DisplayName | Should-Be $accented
+            (Import-Csv (Join-Path -Path $folder -ChildPath 'EntraLabUsers.csv') -Encoding UTF8)[0].DisplayName | Should-Be $accented
 
-            $html = Join-Path $TestDrive 'r.html'
+            $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
             Get-EntraEnvironmentReport -OutputFormat HTML -OutputPath $html -WarningAction SilentlyContinue
             $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
             $page | Should-MatchString '<h2>Users \(2\)</h2>'

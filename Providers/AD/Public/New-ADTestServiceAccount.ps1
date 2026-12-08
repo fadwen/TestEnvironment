@@ -36,7 +36,7 @@
 
         # Get data paths
         $dataPath = Get-ADTestDataPath
-        $serviceAccountsCSV = Join-Path $dataPath "ADServiceAccounts.csv"
+        $serviceAccountsCSV = Join-Path -Path $dataPath -ChildPath "ADServiceAccounts.csv"
 
         # Verify prerequisites
         if (-not (Test-Path -LiteralPath $serviceAccountsCSV)) {

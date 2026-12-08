@@ -18,11 +18,11 @@ function New-PingOneGroup {
     $connection = Get-PingOneConnection
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOneGroups.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $populationNameByKey = @{}
-    foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOnePopulations.csv') -Encoding UTF8)) {
+    foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv') -Encoding UTF8)) {
         $nameArgs = @{
             Key = $populationRow.Name
             Kind = 'DisplayName'
@@ -109,7 +109,7 @@ function New-PingOneGroup {
         $childId = $idByKey[$row.Key]
         $parentId = $idByKey[$row.Parent]
         if (-not $parentId) {
-            $parentRow = @(Import-Csv -LiteralPath (Join-Path (Get-PingOneDataPath) 'PingOneGroups.csv') -Encoding UTF8 |
+            $parentRow = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv') -Encoding UTF8 |
                     Where-Object Key -eq $row.Parent)
             if ($parentRow) {
                 $parentName = Resolve-PingOneSeedName -Key $parentRow[0].Name -Kind DisplayName -Connection $connection

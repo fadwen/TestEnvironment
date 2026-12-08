@@ -72,16 +72,16 @@ Describe 'Get-UnitTestRunFailure' -Tag 'Unit', 'Gate' {
 Describe 'Resolve-UnitTestCoveragePath' -Tag 'Unit', 'Gate' {
 
     BeforeAll {
-        $script:Root = Join-Path $TestDrive 'repo'
-        $null = New-Item -Path (Join-Path $script:Root 'Core') -ItemType Directory -Force
-        Set-Content -LiteralPath (Join-Path $script:Root 'Core/A.ps1') -Value '1' -Encoding ascii
+        $script:Root = Join-Path -Path $TestDrive -ChildPath 'repo'
+        $null = New-Item -Path (Join-Path -Path $script:Root -ChildPath 'Core') -ItemType Directory -Force
+        Set-Content -LiteralPath (Join-Path -Path $script:Root -ChildPath 'Core/A.ps1') -Value '1' -Encoding ascii
     }
 
     It 'returns each pattern joined to the root when it matches a file' {
         $paths = @(Resolve-UnitTestCoveragePath -RepositoryRoot $script:Root -Pattern 'Core/*.ps1')
 
         $paths | Should-BeCollection -Count 1
-        $paths[0] | Should-Be (Join-Path $script:Root 'Core/*.ps1')
+        $paths[0] | Should-Be (Join-Path -Path $script:Root -ChildPath 'Core/*.ps1')
     }
 
     It 'fails on a pattern that matches no file, and names it' {

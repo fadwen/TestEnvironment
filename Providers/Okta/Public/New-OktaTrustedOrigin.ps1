@@ -17,7 +17,7 @@
 
     $connection = Get-OktaConnection
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-OktaDataPath) 'OktaTrustedOrigins.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaTrustedOrigins.csv') -Encoding UTF8)
     if ($OriginName) {
         $rows = @($rows | Where-Object { $OriginName -contains $_.Name })
         $unknown = @($OriginName | Where-Object { $rows.Name -notcontains $_ })

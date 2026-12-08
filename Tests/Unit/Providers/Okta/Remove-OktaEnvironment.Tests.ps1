@@ -17,7 +17,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -38,6 +40,8 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 }
             }
             Mock Write-TestMessage { }
+            # The console lines are not what these tests read, and they bury a failure in the log.
+            Mock Write-Host { }
             Mock New-OktaProfileAttribute { [PSCustomObject]@{ Removed = @('labSeedTag'); Errors = @() } }
 
             Mock Get-OktaSeededUser {
@@ -292,7 +296,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'deletes the credential file when asked, from a folder whose name holds brackets too' {
             # -Path would read [1] as a wildcard that matches the folder creds1, so the file in
             # creds[1] would be reported missing and kept, with no error.
-            InModuleScope TestEnvironment -Parameters @{ Folder = Join-Path $TestDrive 'creds[1]' } {
+            InModuleScope TestEnvironment -Parameters @{ Folder = Join-Path -Path $TestDrive -ChildPath 'creds[1]' } {
                 param($Folder)
                 $null = [System.IO.Directory]::CreateDirectory($Folder)
                 $script:CredentialFile = [System.IO.Path]::Combine($Folder, 'okta.json')

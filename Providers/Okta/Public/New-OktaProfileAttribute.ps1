@@ -56,7 +56,7 @@
     # Every type defined by the module gets the shared set even if it has no attributes of its
     # own, so the list comes from the user type data rather than from what happens to be tagged.
     $typeKeys = @('')
-    $typeFile = Join-Path (Get-OktaDataPath) 'OktaUserTypes.csv'
+    $typeFile = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaUserTypes.csv'
     if (Test-Path -LiteralPath $typeFile) {
         $typeKeys += @((Import-Csv -LiteralPath $typeFile -Encoding UTF8).Name)
     }

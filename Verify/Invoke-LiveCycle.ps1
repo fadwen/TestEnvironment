@@ -63,7 +63,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path (Split-Path -Path $PSScriptRoot -Parent) 'TestEnvironment.psd1') -Force
+Import-Module (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'TestEnvironment.psd1') -Force
 
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $step = { param($text) Write-Information ('[{0:mm\:ss}] {1}' -f $stopwatch.Elapsed, $text) -InformationAction Continue }

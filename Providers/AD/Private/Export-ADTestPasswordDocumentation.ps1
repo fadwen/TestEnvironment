@@ -92,7 +92,7 @@
             # Create timestamped filename
             $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
             $fileName = "$FilePrefix-$timestamp.txt"
-            $filePath = Join-Path $OutputDirectory $fileName
+            $filePath = Join-Path -Path $OutputDirectory -ChildPath $fileName
 
             Write-Verbose "Creating password documentation file: $filePath"
 

@@ -18,7 +18,7 @@ function New-OneLoginSelfRegistration {
     $connection = Get-OneLoginConnection
     $marker = Get-OneLoginSeedMarker -Prefix $connection.Prefix
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-OneLoginDataPath) 'OneLoginSelfRegistrations.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginSelfRegistrations.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $listed = Invoke-OneLoginRequest -Method GET -Path 'self_registration_profiles' -Connection $connection

@@ -69,7 +69,7 @@ function Get-DocumentedExample {
     $markdown = @(
         Get-ChildItem -LiteralPath $ModuleRoot -Filter 'README.md' -Recurse -File |
             Where-Object { $_.FullName -notmatch $excluded }
-        Get-ChildItem -LiteralPath (Join-Path $ModuleRoot 'docs') -Filter '*.md' -Recurse -File
+        Get-ChildItem -LiteralPath (Join-Path -Path $ModuleRoot -ChildPath 'docs') -Filter '*.md' -Recurse -File
     )
     foreach ($file in $markdown) {
         $lines = [System.IO.File]::ReadAllLines($file.FullName)
@@ -95,7 +95,7 @@ function Get-DocumentedExample {
 
     # The .EXAMPLE sections of comment-based help, of functions and of whole scripts.
     $scriptFolder = foreach ($folder in 'Core', 'Providers', 'Public', 'Build', 'Verify', 'Tests') {
-        Join-Path $ModuleRoot $folder
+        Join-Path -Path $ModuleRoot -ChildPath $folder
     }
     foreach ($file in (Get-ChildItem -LiteralPath $scriptFolder -Filter '*.ps1' -Recurse -File)) {
         if ($file.Name -like '*.Tests.ps1') { continue }
@@ -134,9 +134,9 @@ function Get-DocumentedExample {
     # so each line indented eight or more that starts with an exported command is an example. A
     # prompt in front of the command does not hide it: the line is returned as written, so the
     # suite refuses the prompt rather than never seeing the example.
-    $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $ModuleRoot 'TestEnvironment.psd1')
+    $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path -Path $ModuleRoot -ChildPath 'TestEnvironment.psd1')
     $exported = @($manifest.FunctionsToExport)
-    foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $ModuleRoot 'en-US') -Filter 'about_*.help.txt' -File)) {
+    foreach ($file in (Get-ChildItem -LiteralPath (Join-Path -Path $ModuleRoot -ChildPath 'en-US') -Filter 'about_*.help.txt' -File)) {
         $lines = [System.IO.File]::ReadAllLines($file.FullName)
         for ($index = 0; $index -lt $lines.Count; $index++) {
             if ($lines[$index] -notmatch '^ {8}') { continue }
