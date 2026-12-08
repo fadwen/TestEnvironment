@@ -42,6 +42,8 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
+            # The console lines are not what these tests read, and they bury a failure in the log.
+            Mock Write-Host { }
             Mock Get-OktaConnection {
                 @{
                     OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'

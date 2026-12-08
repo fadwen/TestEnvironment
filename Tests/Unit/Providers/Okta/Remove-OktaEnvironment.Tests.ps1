@@ -40,6 +40,8 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 }
             }
             Mock Write-TestMessage { }
+            # The console lines are not what these tests read, and they bury a failure in the log.
+            Mock Write-Host { }
             Mock New-OktaProfileAttribute { [PSCustomObject]@{ Removed = @('labSeedTag'); Errors = @() } }
 
             Mock Get-OktaSeededUser {
