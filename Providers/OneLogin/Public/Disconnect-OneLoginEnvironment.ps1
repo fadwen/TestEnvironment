@@ -76,10 +76,7 @@ function Disconnect-OneLoginEnvironment {
         }
     }
 
-    $connection.AccessToken = $null
-    if ($connection.ClientSecret -is [System.Security.SecureString]) { $connection.ClientSecret.Dispose() }
-
-    Remove-Variable -Name OneLoginConnection -Scope Script -ErrorAction SilentlyContinue
+    Clear-OneLoginConnection
 
     Write-Verbose "Disconnected from OneLogin account $subdomain"
 }

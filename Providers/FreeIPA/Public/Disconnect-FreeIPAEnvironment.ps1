@@ -47,10 +47,7 @@ function Disconnect-FreeIPAEnvironment {
     }
 
     if ($PSCmdlet.ShouldProcess($connection.BaseUrl, 'Clear the stored credential')) {
-        $script:FreeIPAConnection = $null
-        if ($connection.Client) {
-            try { $connection.Client.Dispose() } catch { Write-Verbose "The HTTP client did not dispose cleanly: $($_.Exception.Message)" }
-        }
+        Clear-FreeIPAConnection
         Write-Verbose "Disconnected from $($connection.BaseUrl)"
 
         if ($PassThru) {

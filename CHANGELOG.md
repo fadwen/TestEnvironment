@@ -107,6 +107,19 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
+  did not parse was reported and skipped, and `Import-Module` returned a module without that
+  file's function; Windows PowerShell already failed the import. The loader now stops at the
+  first file that fails, on both, with an error that names the file, and a folder it cannot
+  read is an error and not an empty folder. (#79)
+- **Removing the module releases what each connection holds and clears the module's state.**
+  `Remove-Module TestEnvironment` cleared six connections and left the FreeIPA one, whose HTTP
+  client keeps its sockets until it is disposed, along with the runtime and every provider's
+  constants. It now does what each provider's disconnect does on this machine: the FreeIPA
+  client is disposed, the PingOne and OneLogin client secrets are zeroed, and the domain
+  controller pin of an AD connection is removed. Then it clears every variable the module added
+  to its scope. It makes no request, so a OneLogin access token is not revoked; use
+  `Disconnect-TestEnvironment` for that. (#79)
 - **A message that tells you to run a command names one you can run.** Seventeen errors, warnings
   and console lines named a command the module does not export. The Okta and PingOne "not
   connected" errors said to run `Connect-OktaEnvironment` and `Connect-PingOneEnvironment`; they

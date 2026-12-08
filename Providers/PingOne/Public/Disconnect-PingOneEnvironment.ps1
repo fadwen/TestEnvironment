@@ -47,12 +47,7 @@ function Disconnect-PingOneEnvironment {
 
     $environmentId = $script:PingOneConnection.EnvironmentId
 
-    if ($script:PingOneConnection.ClientSecret -is [System.Security.SecureString]) {
-        $script:PingOneConnection.ClientSecret.Dispose()
-    }
-    $script:PingOneConnection.AccessToken = $null
-
-    Remove-Variable -Name PingOneConnection -Scope Script -ErrorAction SilentlyContinue
+    Clear-PingOneConnection
 
     Write-Verbose "Disconnected from PingOne environment $environmentId"
 }

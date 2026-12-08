@@ -277,6 +277,154 @@ Describe 'Module manifest' -Tag 'Unit', 'Contract' {
     }
 }
 
+Describe 'Root module' -Tag 'Unit', 'Contract' {
+    # Both tests import the module in a new process of the edition that runs the suite: one
+    # needs an import that fails, the other removes the module, and neither may touch the copy
+    # every other test file is using.
+    BeforeAll {
+        $script:HostPath = (Get-Process -Id $PID).Path
+        $script:HostArguments = @('-NoProfile', '-NonInteractive')
+        if ($PSVersionTable.PSEdition -eq 'Desktop') {
+            $script:HostArguments += @('-ExecutionPolicy', 'Bypass')
+        }
+    }
+
+    It 'fails the import when a <Folder> file does not parse, and names the file' -ForEach @(
+        @{ Folder = 'Core'; RelativePath = 'Core' }
+        @{ Folder = 'provider'; RelativePath = 'Providers/Okta/Private' }
+        @{ Folder = 'dispatcher'; RelativePath = 'Public' }
+    ) {
+        # MOD-05. PowerShell 7 reports a dot-sourced file that does not parse and carries on, so
+        # without the loader's try the module imports with that file's function missing.
+        $copy = Join-Path -Path $TestDrive -ChildPath "broken-$Folder"
+        $null = New-Item -Path $copy -ItemType Directory
+        foreach ($item in 'TestEnvironment.psd1', 'TestEnvironment.psm1', 'Core', 'Public', 'Providers') {
+            $source = Join-Path -Path $script:ModuleRoot -ChildPath $item
+            Copy-Item -LiteralPath $source -Destination $copy -Recurse
+        }
+        $brokenFolder = Join-Path -Path $copy -ChildPath $RelativePath
+        $brokenFile = Join-Path -Path $brokenFolder -ChildPath 'Get-TestBrokenFile.ps1'
+        Set-Content -LiteralPath $brokenFile -Value 'function Get-TestBrokenFile { if ( }' -Encoding ascii
+
+        $manifest = Join-Path -Path $copy -ChildPath 'TestEnvironment.psd1'
+        # The import runs as a caller's would, with no error preference and no try around it:
+        # that is the case in which PowerShell 7 carried on, and a try in the caller would make
+        # the old loader fail too. The script goes on after the failed import and says whether
+        # the module is there.
+        $scriptPath = Join-Path -Path $copy -ChildPath 'Import.ps1'
+        $command = @'
+param($Manifest)
+Import-Module -Name $Manifest
+'loaded=' + [bool](Get-Module -Name TestEnvironment)
+'@
+        Set-Content -LiteralPath $scriptPath -Value $command -Encoding ascii
+        # Windows PowerShell turns each line a native command writes to its error stream into
+        # an error record, which under the test run's Stop preference ends the test at the call.
+        $ErrorActionPreference = 'Continue'
+        $output = & $script:HostPath @script:HostArguments -File $scriptPath $manifest 2>&1
+        $lines = @($output | ForEach-Object { "$_" })
+        $text = $lines -join "`n"
+
+        ($lines -contains 'loaded=False') | Should-BeTrue -Because $text
+        # The console wraps a long path and colours the error, so the message is compared
+        # without its white space and its escape sequences.
+        $plain = $text -replace '\x1b\[[0-9;]*m', '' -replace '[\s|]', ''
+        $plain | Should-BeLikeString '*TestEnvironmentcouldnotload*Get-TestBrokenFile.ps1*'
+    }
+
+    It 'releases what every provider holds and clears every variable when the module is removed' {
+        # MOD-22. The handler named six connections and not the FreeIPA one, whose HttpClient
+        # holds sockets until it is disposed, nor the runtime or any provider's constants. The
+        # names are not listed here: whatever the module has assigned by the time it is removed
+        # has to be gone. Three things are not variables of the module's own and are checked
+        # by what they are: the client, the two client secrets, and the AD server pin, which
+        # sits in a table the scope had before the module assigned anything.
+        $command = @'
+param($Manifest)
+$ErrorActionPreference = 'Stop'
+Import-Module -Name $Manifest
+$module = Get-Module -Name TestEnvironment
+$state = & $module { $ExecutionContext.SessionState }
+Add-Type -AssemblyName System.Net.Http
+$client = [System.Net.Http.HttpClient]::new()
+$pingOneSecret = [System.Security.SecureString]::new()
+$oneLoginSecret = [System.Security.SecureString]::new()
+foreach ($character in 'example'.ToCharArray()) {
+    $pingOneSecret.AppendChar($character)
+    $oneLoginSecret.AppendChar($character)
+}
+& $module {
+    param($Client, $PingOneSecret, $OneLoginSecret)
+    $script:FreeIPAConnection = @{ BaseUrl = 'https://ipa.example.test'; Client = $Client }
+    $script:OktaConnection = @{ OrgUrl = 'https://example.okta.test' }
+    $script:PingOneConnection = @{ EnvironmentId = 'example'; ClientSecret = $PingOneSecret; AccessToken = 'example' }
+    $script:OneLoginConnection = @{ Subdomain = 'example'; ClientSecret = $OneLoginSecret; AccessToken = 'example' }
+    $script:ActiveProvider = 'Okta'
+    Set-ADTestServerPin -Server 'dc01.example.test'
+} $client $pingOneSecret $oneLoginSecret
+$planted = 'FreeIPAConnection', 'OktaConnection', 'PingOneConnection', 'OneLoginConnection', 'ActiveProvider',
+    'TestEnvironmentRuntime', 'OktaRepairStep', 'TestEnvironmentProvider', 'TestEnvironmentDefaultPrefix'
+$before = foreach ($name in $planted) {
+    if ($null -eq $state.PSVariable.Get($name)) { $name }
+}
+$initial = @($state.PSVariable.GetValue('TestEnvironmentInitialVariable'))
+# $foreach is the enumerator of whichever foreach statement is running, PowerShell's and not
+# the module's.
+$assigned = @(& $module { (Get-Variable -Scope Script).Name } |
+        Where-Object { $initial -notcontains $_ -and $_ -ne 'foreach' })
+$defaults = $state.PSVariable.GetValue('PSDefaultParameterValues')
+$pinKeys = '*-AD*:Server', '*-DnsServer*:ComputerName'
+$pinnedBefore = @($pinKeys | Where-Object { $defaults.ContainsKey($_) }).Count
+Remove-Module -Name TestEnvironment
+$left = foreach ($name in $assigned) {
+    if ($null -ne $state.PSVariable.Get($name)) { $name }
+}
+$pinLeft = @($pinKeys | Where-Object { $defaults.ContainsKey($_) })
+$disposed = $false
+try {
+    $null = $client.GetAsync('http://127.0.0.1:9/')
+} catch {
+    $disposed = $_.Exception.GetBaseException() -is [System.ObjectDisposedException]
+}
+$secretDisposed = foreach ($secret in $pingOneSecret, $oneLoginSecret) {
+    try {
+        # A property read on a disposed SecureString comes back empty in PowerShell; a method
+        # call throws.
+        $secret.AppendChar('x')
+        $false
+    } catch {
+        $_.Exception.GetBaseException() -is [System.ObjectDisposedException]
+    }
+}
+'missing-before=' + (@($before) -join ',')
+'assigned-enough=' + ($assigned.Count -ge $planted.Count)
+'pinned-before=' + $pinnedBefore
+'left-after=' + (@($left) -join ',')
+'pin-left=' + ($pinLeft -join ',')
+'disposed=' + $disposed
+'secrets-disposed=' + ($secretDisposed -join ',')
+'@
+        $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+        $scriptPath = Join-Path -Path $TestDrive -ChildPath 'Remove.ps1'
+        Set-Content -LiteralPath $scriptPath -Value $command -Encoding ascii
+        # Windows PowerShell turns each line a native command writes to its error stream into
+        # an error record, which under the test run's Stop preference ends the test at the call.
+        $ErrorActionPreference = 'Continue'
+        $output = & $script:HostPath @script:HostArguments -File $scriptPath $manifest 2>&1
+        $exitCode = $LASTEXITCODE
+        $lines = @($output | ForEach-Object { "$_" })
+
+        $exitCode | Should-Be 0 -Because ($lines -join "`n")
+        ($lines -contains 'missing-before=') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'left-after=') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'disposed=True') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'assigned-enough=True') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'pinned-before=2') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'pin-left=') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'secrets-disposed=True,True') | Should-BeTrue -Because ($lines -join "`n")
+    }
+}
+
 Describe 'Provider discovery' -Tag 'Unit', 'Contract' {
 
     It 'discovers every provider folder on disk' {
