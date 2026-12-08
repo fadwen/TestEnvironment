@@ -24,7 +24,7 @@ function New-OneLoginRole {
     # once skipped every one of these steps.
     $scope = if ($Tier) { Get-OneLoginSeedScope -Tier $Tier } else { Get-OneLoginSeedScope }
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-OneLoginDataPath) 'OneLoginRoles.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     # Every role in the account carrying a name the seed would use, and separately the ones the

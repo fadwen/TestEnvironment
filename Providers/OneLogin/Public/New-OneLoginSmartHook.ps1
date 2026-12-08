@@ -24,11 +24,11 @@ function New-OneLoginSmartHook {
     $scope = if ($Tier) { Get-OneLoginSeedScope -Tier $Tier } else { Get-OneLoginSeedScope }
     $dataPath = Get-OneLoginDataPath
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginHooks.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginHooks.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $roleNameByKey = @{}
-    foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginRoles.csv') -Encoding UTF8)) {
+    foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)) {
         $roleNameByKey[$roleRow.Key] = Resolve-OneLoginSeedName -Key $roleRow.Name -Kind DisplayName -Connection $connection
     }
     $roleByName = @{}

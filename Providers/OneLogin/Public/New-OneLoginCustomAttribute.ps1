@@ -17,7 +17,7 @@ function New-OneLoginCustomAttribute {
 
     $connection = Get-OneLoginConnection
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-OneLoginDataPath) 'OneLoginCustomAttributes.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginCustomAttributes.csv') -Encoding UTF8)
     if ($Shortname) { $rows = @($rows | Where-Object { $Shortname -contains $_.Shortname }) }
 
     $existing = @{}

@@ -48,7 +48,7 @@ function Get-OneLoginSeedScope {
         [string[]]$Tier
     )
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path (Get-OneLoginDataPath) 'OneLoginUsers.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginUsers.csv') -Encoding UTF8)
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }
 
     $roles = [System.Collections.Generic.HashSet[string]]::new()

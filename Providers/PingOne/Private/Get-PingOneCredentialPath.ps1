@@ -45,5 +45,5 @@ function Get-PingOneCredentialPath {
         [string]$EnvironmentId
     )
 
-    return (Join-Path (Get-TestCredentialRoot) ('{0}.pingone.secret' -f $EnvironmentId))
+    return (Join-Path -Path (Get-TestCredentialRoot) -ChildPath ('{0}.pingone.secret' -f $EnvironmentId))
 }

@@ -19,12 +19,12 @@ function New-PingOneApplication {
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
     $dataPath = Get-PingOneDataPath
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'PingOneApplications.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'PingOneApplications.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     # Groups and resources, by the name the seed gave them.
     $groupNameByKey = @{}
-    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'PingOneGroups.csv') -Encoding UTF8)) {
+    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'PingOneGroups.csv') -Encoding UTF8)) {
         $groupNameByKey[$groupRow.Key] = Resolve-PingOneSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
     }
     $groupByName = @{}
@@ -33,7 +33,7 @@ function New-PingOneApplication {
     }
 
     $resourceNameByKey = @{}
-    foreach ($resourceRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'PingOneResources.csv') -Encoding UTF8)) {
+    foreach ($resourceRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'PingOneResources.csv') -Encoding UTF8)) {
         $resourceNameByKey[$resourceRow.Key] = Resolve-PingOneSeedName -Key $resourceRow.Name -Kind DisplayName -Connection $connection
     }
     $resourceByName = @{}

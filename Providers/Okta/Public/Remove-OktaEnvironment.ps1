@@ -450,7 +450,7 @@
     if ('LinkedObjects' -notin $Keep) {
         Write-TestMessage -Message 'Removing linked object definitions' -Type Info
         try {
-            $linkFile = Join-Path (Get-OktaDataPath) 'OktaLinkedObjects.csv'
+            $linkFile = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaLinkedObjects.csv'
             $linkRows = @(Import-Csv -LiteralPath $linkFile -Encoding UTF8)
             $defined = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
             $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
@@ -517,7 +517,7 @@
     if ('UserTypes' -notin $Keep) {
         Write-TestMessage -Message 'Removing the second user type' -Type Info
         try {
-            $typeFile = Join-Path (Get-OktaDataPath) 'OktaUserTypes.csv'
+            $typeFile = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaUserTypes.csv'
             $typeRows = @(Import-Csv -LiteralPath $typeFile -Encoding UTF8)
             $liveTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
 

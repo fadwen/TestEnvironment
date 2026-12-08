@@ -144,7 +144,7 @@ $shipFolders = @(
 )
 
 if (-not $StagingPath) {
-    $StagingPath = Join-Path $ModuleRoot 'out'
+    $StagingPath = Join-Path -Path $ModuleRoot -ChildPath 'out'
 }
 
 # --- 0. Resolve the API key -------------------------------------------------------
@@ -271,7 +271,7 @@ if (-not $SkipHelpBuild) {
     $priorWhatIf = $WhatIfPreference
     $WhatIfPreference = $false
     try {
-        & (Join-Path $PSScriptRoot 'Build-Help.ps1') -ModuleRoot $ModuleRoot | Out-Null
+        & (Join-Path -Path $PSScriptRoot -ChildPath 'Build-Help.ps1') -ModuleRoot $ModuleRoot | Out-Null
     } finally {
         $WhatIfPreference = $priorWhatIf
     }
@@ -279,7 +279,7 @@ if (-not $SkipHelpBuild) {
 }
 
 # --- 2. Manifest ------------------------------------------------------------------
-$manifestPath = Join-Path $ModuleRoot "$moduleName.psd1"
+$manifestPath = Join-Path -Path $ModuleRoot -ChildPath "$moduleName.psd1"
 $manifest = Test-ModuleManifest -Path $manifestPath
 $version = $manifest.Version
 
@@ -328,11 +328,11 @@ if (-not $WhatIfPreference) {
 if (Test-Path -LiteralPath $StagingPath) {
     Remove-Item -LiteralPath $StagingPath -Recurse -Force -WhatIf:$false
 }
-$stageModule = Join-Path $StagingPath $moduleName
+$stageModule = Join-Path -Path $StagingPath -ChildPath $moduleName
 New-Item -Path $stageModule -ItemType Directory -Force -WhatIf:$false | Out-Null
 
 foreach ($file in $shipFiles) {
-    $source = Join-Path $ModuleRoot $file
+    $source = Join-Path -Path $ModuleRoot -ChildPath $file
     if (-not (Test-Path -LiteralPath $source)) {
         throw "Shipping file '$file' is missing from the repository root."
     }
@@ -340,7 +340,7 @@ foreach ($file in $shipFiles) {
 }
 
 foreach ($folder in $shipFolders) {
-    $source = Join-Path $ModuleRoot $folder
+    $source = Join-Path -Path $ModuleRoot -ChildPath $folder
     if (-not (Test-Path -LiteralPath $source)) {
         throw "Shipping folder '$folder' is missing from the repository root."
     }
@@ -363,9 +363,9 @@ $staged |
 # seed data, and every command must serve the compiled help: with .EXTERNALHELP on each
 # export there is no comment block to fall back on, so a missing or misnamed
 # TestEnvironment-Help.xml shows up as a command with no description.
-$stagedManifest = Join-Path $stageModule "$moduleName.psd1"
+$stagedManifest = Join-Path -Path $stageModule -ChildPath "$moduleName.psd1"
 $expectedCount = @($manifest.ExportedFunctions.Keys).Count
-$expectedProviders = @(Get-ChildItem -LiteralPath (Join-Path $ModuleRoot 'Providers') -Directory).Count
+$expectedProviders = @(Get-ChildItem -LiteralPath (Join-Path -Path $ModuleRoot -ChildPath 'Providers') -Directory).Count
 
 $check = @"
 `$ErrorActionPreference = 'Stop'

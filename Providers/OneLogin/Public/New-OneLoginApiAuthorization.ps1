@@ -19,13 +19,13 @@ function New-OneLoginApiAuthorization {
     $marker = Get-OneLoginSeedMarker -Prefix $connection.Prefix
     $dataPath = Get-OneLoginDataPath
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginApiAuthorizations.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginApiAuthorizations.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     # Client links go to proved seeded apps only: linking somebody else's app would let it ask for a
     # seeded API's tokens, and let a seeded API issue tokens to it.
     $appNameByKey = @{}
-    foreach ($appRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginApps.csv') -Encoding UTF8)) {
+    foreach ($appRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginApps.csv') -Encoding UTF8)) {
         $appNameByKey[$appRow.Key] = Resolve-OneLoginSeedName -Key $appRow.Name -Kind DisplayName -Connection $connection
     }
     $appByName = @{}

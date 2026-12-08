@@ -23,15 +23,15 @@ function New-OneLoginAppRule {
     $scope = if ($Tier) { Get-OneLoginSeedScope -Tier $Tier } else { Get-OneLoginSeedScope }
     $dataPath = Get-OneLoginDataPath
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginAppRules.csv') -Encoding UTF8)
+    $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginAppRules.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $appNameByKey = @{}
-    foreach ($appRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginApps.csv') -Encoding UTF8)) {
+    foreach ($appRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginApps.csv') -Encoding UTF8)) {
         $appNameByKey[$appRow.Key] = Resolve-OneLoginSeedName -Key $appRow.Name -Kind DisplayName -Connection $connection
     }
     $roleNameByKey = @{}
-    foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path $dataPath 'OneLoginRoles.csv') -Encoding UTF8)) {
+    foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)) {
         $roleNameByKey[$roleRow.Key] = Resolve-OneLoginSeedName -Key $roleRow.Name -Kind DisplayName -Connection $connection
     }
 

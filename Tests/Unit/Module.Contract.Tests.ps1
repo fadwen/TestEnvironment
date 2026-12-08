@@ -56,17 +56,40 @@ BeforeAll {
 
     . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/CommandAst.ps1')
 
+    # One parsed script, in the one shape every list of source below holds. File is the name,
+    # which the tests that allow a named file compare with; Path is the path from the repository
+    # root, which tells apart the files that share a name, such as each provider's Initialize.ps1.
+    $script:ReadSource = {
+        param($File)
+        [PSCustomObject]@{
+            File = $File.Name
+            Path = $File.FullName.Substring($script:ModuleRoot.Length + 1)
+            FullName = $File.FullName
+            Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $File.FullName, [ref]$null, [ref]$null)
+        }
+    }
+
     # The module's source, parsed once for the tests that read it as source.
     $script:ModuleSource = @(
         foreach ($folder in 'Core', 'Public', 'Providers') {
             $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
             foreach ($file in Get-ChildItem -Path $folderPath -Filter *.ps1 -Recurse) {
-                [PSCustomObject]@{
-                    File = $file.Name
-                    FullName = $file.FullName
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
-                }
+                & $script:ReadSource $file
+            }
+        }
+    )
+
+    # The scripts that ship or build the module and are not its source: the root module and the
+    # Build and Verify scripts. The tests whose scope is "every script but the tests" read this
+    # with $script:ModuleSource.
+    $script:ScriptSource = @(
+        & $script:ReadSource (
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1'))
+        foreach ($folder in 'Build', 'Verify') {
+            $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+            foreach ($file in Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse) {
+                & $script:ReadSource $file
             }
         }
     )
@@ -724,37 +747,108 @@ function Set-Other($OtherSecret, $Other) { }
         # finds nothing or the wrong item, with no error. The scope is the module source, the root
         # module and the Build and Verify scripts. A pattern built on a variable folder counts,
         # since that folder's brackets are wildcards as well.
-        $scripts = @(
-            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
-            foreach ($folder in 'Build', 'Verify') {
-                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
-                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
-            }
-        )
-        $scripts.Count | Should-BeGreaterThan 2
+        $script:ScriptSource.Count | Should-BeGreaterThan 2
         $script:ModuleSource.Count | Should-BeGreaterThan 300
-        $sources = @(
-            $script:ModuleSource
-            foreach ($file in $scripts) {
-                [PSCustomObject]@{
-                    File = $file.Name
-                    FullName = $file.FullName
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
-                }
-            }
-        )
+        $sources = @($script:ModuleSource) + @($script:ScriptSource)
 
         $offending = @(
             foreach ($source in $sources) {
                 foreach ($found in @(Get-TestPathArgument -Ast $source.Ast)) {
-                    $where = '{0}:{1} {2}' -f $source.File, $found.Line, $found.Command
+                    $where = '{0}:{1} {2}' -f $source.Path, $found.Line, $found.Command
                     '{0} -{1} {2}' -f $where, $found.Parameter, $found.Argument
                 }
             }
         )
 
         $offending | Should-BeCollection @()
+    }
+
+    It 'names the parameters of every Join-Path call' {
+        # STY-14. Join-Path takes two paths, and the module wrote the call both ways: with
+        # -Path and -ChildPath, and with two positional arguments. The scope is the module
+        # source, the root module and the Build and Verify scripts.
+        $script:ScriptSource.Count | Should-BeGreaterThan 2
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $sources = @($script:ModuleSource) + @($script:ScriptSource)
+
+        $offending = @(
+            foreach ($source in $sources) {
+                foreach ($found in @(Get-TestPositionalJoinPath -Ast $source.Ast)) {
+                    '{0}:{1} {2}' -f $source.Path, $found.Line, $found.Text
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'finds a Join-Path call with a positional argument: <Case>' -ForEach @(
+        @{ Case = 'two positional paths'; Source = 'Join-Path $root ''Data'''; Expected = 1 }
+        @{
+            Case = 'a positional path before -ChildPath'
+            Source = 'Join-Path $root -ChildPath ''Data'''
+            Expected = 1
+        }
+        @{ Case = 'a positional child after -Path'; Source = 'Join-Path -Path $root ''Data'''; Expected = 1 }
+        @{ Case = 'a positional path given as a call'; Source = 'Join-Path (Get-Root) ''Data'''; Expected = 1 }
+        @{
+            Case = 'a nested call, each with positional paths'
+            Source = 'Join-Path (Join-Path $root ''a'') ''b'''
+            Expected = 2
+        }
+        @{ Case = 'three positional paths'; Source = 'Join-Path $root ''a'' ''b'''; Expected = 1 }
+        @{
+            Case = 'two positional paths behind the module name'
+            Source = 'Microsoft.PowerShell.Management\Join-Path $root ''Data'''
+            Expected = 1
+        }
+        @{ Case = 'both named'; Source = 'Join-Path -Path $root -ChildPath ''Data'''; Expected = 0 }
+        @{
+            Case = 'both named, in the other order'
+            Source = 'Join-Path -ChildPath ''Data'' -Path $root'
+            Expected = 0
+        }
+        @{ Case = 'named and abbreviated'; Source = 'Join-Path -Pa $root -Ch ''Data'''; Expected = 0 }
+        @{ Case = 'named with a colon'; Source = 'Join-Path -Path:$root -ChildPath:''Data'''; Expected = 0 }
+        @{
+            Case = 'named, with -Resolve between'
+            Source = 'Join-Path -Path $root -Resolve -ChildPath ''Data'''
+            Expected = 0
+        }
+        @{
+            Case = 'named, with a common parameter and its value'
+            Source = 'Join-Path -Path $root -ChildPath ''Data'' -ErrorAction Stop'
+            Expected = 0
+        }
+        @{
+            Case = 'named, with a common parameter by its alias'
+            Source = 'Join-Path -Path $root -ChildPath ''Data'' -ea Stop'
+            Expected = 0
+        }
+        @{ Case = 'named by an alias'; Source = 'Join-Path -PSPath $root -ChildPath ''Data'''; Expected = 0 }
+        @{
+            Case = 'both named behind the module name'
+            Source = 'Microsoft.PowerShell.Management\Join-Path -Path $root -ChildPath ''Data'''
+            Expected = 0
+        }
+        @{ Case = 'a call through a variable'; Source = '& $joiner $root ''Data'''; Expected = 0 }
+        @{
+            Case = 'three named'
+            Source = 'Join-Path -Path $root -ChildPath ''a'' -AdditionalChildPath ''b'''
+            Expected = 0
+        }
+        @{ Case = 'a splatted table'; Source = 'Join-Path @joinParameters'; Expected = 0 }
+        @{ Case = 'another command'; Source = 'Split-Path $root -Parent'; Expected = 0 }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestPositionalJoinPath -Ast $ast)
+
+        $found | Should-BeCollection -Count $Expected
+        if ($Expected -gt 0) {
+            $found[0] | Should-HaveType 'TestEnvironment.Tests.PositionalJoinPath'
+            $found[0].Line | Should-Be 1
+        }
     }
 
     It 'adds the stub path in every test file that mocks a stubbed command' {
@@ -908,26 +1002,16 @@ Get-Acl -Path "AD:\$distinguishedName"
         # the test files with it. The scope is every script in the repository: the module
         # source, the root module, the Build and Verify scripts, and the tests and their helpers.
         $allowed = '^(System\.)?(Exception|Management\.Automation\.(ErrorRecord|ErrorDetails))$'
-        $scripts = @(
-            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
-            foreach ($folder in 'Build', 'Verify', 'Tests') {
-                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
-                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
+        $testFolder = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        $testSource = @(
+            foreach ($file in Get-ChildItem -LiteralPath $testFolder -Filter *.ps1 -Recurse) {
+                & $script:ReadSource $file
             }
         )
-        $scripts.Count | Should-BeGreaterThan 2
-        @($scripts | Where-Object { $_.Name -like '*.Tests.ps1' }).Count | Should-BeGreaterThan 100
-        $sources = @(
-            $script:ModuleSource
-            foreach ($file in $scripts) {
-                [PSCustomObject]@{
-                    File = $file.Name
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
-                }
-            }
-        )
+        @($testSource | Where-Object { $_.File -like '*.Tests.ps1' }).Count | Should-BeGreaterThan 100
+        $script:ScriptSource.Count | Should-BeGreaterThan 2
         $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $sources = @($script:ModuleSource) + @($script:ScriptSource) + $testSource
 
         $offending = @(
             foreach ($source in $sources) {
@@ -946,7 +1030,7 @@ Get-Acl -Path "AD:\$distinguishedName"
                         $typeName = [string]$binding.BoundParameters['TypeName'].ConstantValue
                     }
                     if ($typeName -notmatch $allowed) {
-                        '{0}:{1} New-Object {2}' -f $source.File, $call.Extent.StartLineNumber, $typeName
+                        '{0}:{1} New-Object {2}' -f $source.Path, $call.Extent.StartLineNumber, $typeName
                     }
                 }
             }
