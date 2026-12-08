@@ -84,6 +84,31 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
             @($result.StoredSecrets) | Should-BeCollection -Count 0
             @($result.SkippedSecrets) | Should-BeCollection -Count 1
             $result.SkippedSecrets[0].SkipReason | Should-Be 'The write was not confirmed'
+            $result.SkippedSecrets[0].Skipped | Should-BeTrue
+            @($result.Warnings) | Should-BeCollection -Count 1
+        }
+    }
+
+    It 'records a write the caller declined as skipped, with a warning' {
+        # -WhatIf does not reach this: a confirmation that is refused makes the writer return
+        # false with no what-if line, so the warning is the only thing the caller is told.
+        InModuleScope TestEnvironment {
+            Mock Set-TestVaultSecret { $false }
+            $password = ConvertTo-TestSecureString -PlainText 'example-value'
+            $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+            $output = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false 3>&1
+            $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+            $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+            @($result.StoredSecrets) | Should-BeCollection -Count 0
+            @($result.SkippedSecrets) | Should-BeCollection -Count 1
+            $result.SkippedSecrets[0].Skipped | Should-BeTrue
+            $result.SkippedSecrets[0].SkipReason | Should-Be 'The write was not confirmed'
+            @($result.Warnings) | Should-BeCollection -Count 1
+            $result.Warnings[0] | Should-BeLikeString '*svc-example*was not stored*'
+            $warnings | Should-BeCollection -Count 1
+            $warnings[0].Message | Should-Be $result.Warnings[0]
         }
     }
 

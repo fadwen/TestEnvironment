@@ -13,7 +13,8 @@ function Get-PingOneCredentialPath {
         that holds it.
 
         -Legacy names the file an earlier version wrote instead, which held the protected secret
-        and nothing else. It is read when there is no record, and never written.
+        and nothing else. It is read when there is no record, never written, and removed by the
+        connect command once a record replaces it.
 
     .PARAMETER EnvironmentId
         Environment the secret belongs to. Included in the file name so several environments can

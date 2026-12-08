@@ -9,8 +9,10 @@ function Import-PingOneCredential {
 
         Before the record existed, -SaveSecret wrote the protected secret alone to a
         .pingone.secret file. When there is no record and that file is there, the secret is read
-        from it, so a secret stored by an earlier version keeps working. The file is only ever
-        read: the next -SaveSecret writes the record, and the record is preferred from then on.
+        from it, so a secret stored by an earlier version keeps working, and a warning says how
+        to replace it: that file was never restricted to the current user, and off Windows its
+        content is the secret encoded, not encrypted. This function only reads the file. The
+        next -SaveSecret writes the record, and the connect command then removes the file.
 
         The secret comes back as a SecureString, because that is how the connection holds it and
         a plaintext copy would outlive the call that needed it.
@@ -54,7 +56,10 @@ function Import-PingOneCredential {
 
     $hasRecord = Test-Path -LiteralPath $Path -PathType Leaf
     if (-not $hasRecord -and $LegacyPath -and (Test-Path -LiteralPath $LegacyPath -PathType Leaf)) {
-        Write-Verbose "Reading the worker secret from the older file at $LegacyPath"
+        Write-Warning ("The worker secret was read from $LegacyPath, a file an earlier version wrote. " +
+            'It is not restricted to the current user, and off Windows it holds the secret encoded, ' +
+            'not encrypted. Connect once with -ClientSecret and -SaveSecret to replace it with the ' +
+            'credential record; that removes this file.')
         try {
             $protected = (Get-Content -LiteralPath $LegacyPath -Raw -ErrorAction Stop).Trim()
             $secret = ConvertTo-SecureString -String $protected -ErrorAction Stop

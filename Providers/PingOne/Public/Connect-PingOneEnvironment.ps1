@@ -246,8 +246,24 @@ function Connect-PingOneEnvironment {
             VaultPassword = $VaultPassword
             Confirm = $false
         }
-        $null = Export-PingOneCredential @credentialArgs
+        $written = Export-PingOneCredential @credentialArgs
         Write-Verbose "Wrote the worker credential record to $($credentialArgs.Path)"
+
+        # The record supersedes the file an earlier version wrote, which is never read again
+        # once a record exists. Left behind, it would keep a copy of the secret with none of
+        # the record's protection: not restricted to the current user, and encoded, not
+        # encrypted, off Windows.
+        $legacyPath = Get-PingOneCredentialPath -EnvironmentId $EnvironmentId -Legacy
+        if ($null -ne $written -and (Test-Path -LiteralPath $legacyPath -PathType Leaf)) {
+            try {
+                Remove-Item -LiteralPath $legacyPath -Force -ErrorAction Stop
+                Write-Verbose "Removed the older secret file at $legacyPath"
+            } catch {
+                Write-Warning ("The credential record was written, but the older secret file at " +
+                    "$legacyPath could not be removed: $($_.Exception.Message) Delete it by hand; " +
+                    'it still holds a copy of the secret.')
+            }
+        }
     }
 
     Write-Verbose ("Connected to PingOne environment '{0}' ({1}) in {2}" -f

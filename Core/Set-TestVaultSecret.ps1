@@ -5,10 +5,10 @@
 
     .DESCRIPTION
         The one place the module writes to a vault. Every provider's credential record sends
-        its token, password or client secret here through Export-TestCredentialRecord,
+        its token, password or client secret here through Export-TestCredentialRecord.
         New-EntraServiceApp sends two secrets of its own: the certificate's PFX, base64
         encoded, which is the private key that signs every client assertion, and the password
-        that unwraps it, and the AD provider sends each service account password it generates,
+        that unwraps it. The AD provider sends each service account password it generates,
         with metadata that says which account it belongs to.
 
         Stored as a SecureString rather than a plain secret. On Windows that means SecretStore

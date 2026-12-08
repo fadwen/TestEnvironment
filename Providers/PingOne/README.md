@@ -92,7 +92,9 @@ the connection has been proved, and `-UseStoredSecret` reads it back on later ru
 restricted to the current user and holds the secret protected with DPAPI on Windows; add
 `-UseSecretStore` to keep the secret in a SecretStore vault, which is the only encrypted option
 off Windows. A `<environment>.pingone.secret` file written by an earlier version is still read
-when there is no record.
+when there is no record, with a warning: that file is not restricted to the current user, and off
+Windows it holds the secret only encoded. Connecting once with `-ClientSecret -SaveSecret` writes
+the record and removes the older file.
 
 ## 🛡️ Ownership
 

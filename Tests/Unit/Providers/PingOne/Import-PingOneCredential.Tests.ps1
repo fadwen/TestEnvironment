@@ -104,8 +104,16 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
             [System.IO.File]::WriteAllText($script:LegacyPath, $protected + "`r`n")
             $before = [System.IO.File]::ReadAllBytes($script:LegacyPath)
 
-            $read = Import-PingOneCredential -Path $script:RecordPath -LegacyPath $script:LegacyPath
+            $importArgs = @{
+                Path = $script:RecordPath
+                LegacyPath = $script:LegacyPath
+                WarningVariable = 'legacyWarning'
+                WarningAction = 'SilentlyContinue'
+            }
+            $read = Import-PingOneCredential @importArgs
 
+            @($legacyWarning) | Should-BeCollection -Count 1
+            [string]$legacyWarning[0] | Should-BeLikeString '*-ClientSecret and -SaveSecret*'
             ConvertFrom-TestSecureString -SecureString $read.ClientSecret | Should-Be 'older-worker-value'
             $read.Protection | Should-Be 'Legacy'
             $read.ClientId | Should-Be ''

@@ -15,11 +15,12 @@ All notable changes to this module are recorded here. Format follows
   connect refuses a stored secret that was saved for another client id. `-UseSecretStore` keeps the
   secret in a SecretStore vault and leaves only a pointer in the record, and `-VaultPassword`
   opens that vault unattended. A `.pingone.secret` file saved by an earlier version is still read
-  when no record exists; saving again writes the record (#170).
+  when no record exists, with a warning that says how to replace it. Saving again writes the
+  record and removes that file, which was not restricted to the current user and off Windows
+  held the secret only encoded (#170).
 - **The AD seed stores each password through the one vault writer.** `New-ADTestServiceAccount
   -UseSecretStore` called `Set-Secret` itself while every other provider went through
-  `Set-TestVaultSecret`. It now uses that writer, which takes the metadata the AD entries carry,
-  and an entry whose write was not confirmed is reported as skipped instead of counted as stored
+  `Set-TestVaultSecret`. It now uses that writer, which takes the metadata the AD entries carry
   (#170).
 - **The AD seed writes the service account passwords to a file only when asked.**
   `New-TestEnvironment`, with AD the connected provider, and `New-ADTestServiceAccount` wrote

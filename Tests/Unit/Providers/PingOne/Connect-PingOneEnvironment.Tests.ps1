@@ -132,6 +132,44 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 [object]::ReferenceEquals($script:PingOneConnection.ClientSecret, $script:Secret) | Should-BeTrue
             }
         }
+
+        It 'removes the older secret file once the record that replaces it is written' {
+            InModuleScope TestEnvironment {
+                $olderPath = Join-Path -Path $TestDrive -ChildPath 'replaced.pingone.secret'
+                [System.IO.File]::WriteAllText($olderPath, 'older content')
+                Mock Get-PingOneCredentialPath {
+                    if ($Legacy) { Join-Path -Path $TestDrive -ChildPath 'replaced.pingone.secret' } else { 'C:\records\environment.pingone.json' }
+                }
+                Mock Export-PingOneCredential { [PSCustomObject]@{ Path = $Path } }
+                $target = $script:Target
+
+                Connect-PingOneEnvironment @target -ClientSecret $script:Secret -SaveSecret
+
+                Should-Invoke -CommandName Export-PingOneCredential -Times 1 -Exactly
+                Test-Path -LiteralPath $olderPath | Should-BeFalse
+            }
+        }
+
+        It 'leaves the older secret file alone when <Case>' -ForEach @(
+            @{ Case = '-SaveSecret is not given'; Save = $false; Written = $true }
+            @{ Case = 'no record was written'; Save = $true; Written = $false }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Save = $Save; Written = $Written } {
+                $olderPath = Join-Path -Path $TestDrive -ChildPath 'kept.pingone.secret'
+                [System.IO.File]::WriteAllText($olderPath, 'older content')
+                Mock Get-PingOneCredentialPath {
+                    if ($Legacy) { Join-Path -Path $TestDrive -ChildPath 'kept.pingone.secret' } else { 'C:\records\environment.pingone.json' }
+                }
+                if ($Written) {
+                    Mock Export-PingOneCredential { [PSCustomObject]@{ Path = $Path } }
+                }
+                $target = $script:Target
+
+                Connect-PingOneEnvironment @target -ClientSecret $script:Secret -SaveSecret:$Save
+
+                Test-Path -LiteralPath $olderPath | Should-BeTrue
+            }
+        }
     }
 
     Context 'Error Handling' {
@@ -144,6 +182,7 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
                     Should-Throw -ExceptionMessage '*Could not read environment*invalid_client*'
 
                 Should-Invoke -CommandName Export-PingOneCredential -Times 0 -Exactly
+                Should-Invoke -CommandName Get-PingOneCredentialPath -Times 0 -Exactly -ParameterFilter { $Legacy }
                 $null -eq $script:PingOneConnection | Should-BeTrue
             }
         }
