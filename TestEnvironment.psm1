@@ -13,6 +13,10 @@
 # rather than declaring them - otherwise a Windows-only, RSAT-only dependency would be imposed
 # on somebody who only wanted to seed an Okta org from a Linux container.
 
+# What the scope held before the module put anything in it. OnRemove clears every variable that
+# is not in this list, so state a provider adds later is cleared without being named there.
+$script:TestEnvironmentInitialVariable = @((Get-Variable -Scope Script).Name) + 'TestEnvironmentInitialVariable'
+
 $ModuleRoot = $PSScriptRoot
 # Kept in module scope for Invoke-TestParallel, whose worker runspaces import the module by this path.
 $script:TestEnvironmentModuleRoot = $PSScriptRoot
@@ -43,12 +47,22 @@ $script:TestEnvironmentDefaultPrefix = 'ZZ-TEST-'
 # Each listing below keeps only the files whose extension is exactly .ps1. On Windows PowerShell
 # the file system matches -Filter '*.ps1' against a longer extension too, so a .ps1xml file in
 # one of these folders would be dot-sourced there and not on PowerShell 7.
+#
+# A file that fails to load fails the import. Without the try, PowerShell 7 reports a file that
+# does not parse and carries on, and the module imports with that file's function missing; the
+# listings stop on an error for the same reason, so a folder that cannot be read is not an
+# empty one. The error names the file, which the parser's own message does not always do.
 $loadFolder = Join-Path -Path $ModuleRoot -ChildPath 'Core'
-$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
+$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction Stop |
     Where-Object { $_.Extension -eq '.ps1' }
 foreach ($function in $loadFiles) {
     Write-Verbose "Loading core function: $($function.Name)"
-    . $function.FullName
+    try {
+        . $function.FullName
+    } catch {
+        throw [System.InvalidOperationException]::new(
+            "TestEnvironment could not load '$($function.FullName)': $($_.Exception.Message)", $_.Exception)
+    }
 }
 
 # Which PowerShell this is and what the module will do about it, decided once. Every HTTP call
@@ -63,17 +77,24 @@ $null = Get-TestRuntime
 $script:TestEnvironmentProvider = @{}
 
 $loadFolder = Join-Path -Path $ModuleRoot -ChildPath 'Providers'
-$providerFolders = Get-ChildItem -LiteralPath $loadFolder -Directory -ErrorAction SilentlyContinue
+$providerFolders = Get-ChildItem -LiteralPath $loadFolder -Directory -ErrorAction Stop
 foreach ($providerFolder in $providerFolders) {
     $providerName = $providerFolder.Name
     Write-Verbose "Loading provider: $providerName"
 
     foreach ($subFolder in 'Private', 'Public') {
+        # A provider need not have both folders, so a missing one is skipped and not an error.
         $loadFolder = Join-Path -Path $providerFolder.FullName -ChildPath $subFolder
-        $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
+        if (-not (Test-Path -LiteralPath $loadFolder -PathType Container)) { continue }
+        $loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction Stop |
             Where-Object { $_.Extension -eq '.ps1' }
         foreach ($function in $loadFiles) {
-            . $function.FullName
+            try {
+                . $function.FullName
+            } catch {
+                throw [System.InvalidOperationException]::new(
+                    "TestEnvironment could not load '$($function.FullName)': $($_.Exception.Message)", $_.Exception)
+            }
         }
     }
 
@@ -85,7 +106,12 @@ foreach ($providerFolder in $providerFolders) {
     $providerInit = Join-Path -Path $providerFolder.FullName -ChildPath 'Initialize.ps1'
     if (Test-Path -LiteralPath $providerInit) {
         Write-Verbose "Loading provider constants: $providerName"
-        . $providerInit
+        try {
+            . $providerInit
+        } catch {
+            throw [System.InvalidOperationException]::new(
+                "TestEnvironment could not load '$providerInit': $($_.Exception.Message)", $_.Exception)
+        }
     }
 
     $script:TestEnvironmentProvider[$providerName] = @{
@@ -97,11 +123,16 @@ foreach ($providerFolder in $providerFolders) {
 
 # --- Shared dispatch --------------------------------------------------------------------
 $loadFolder = Join-Path -Path $ModuleRoot -ChildPath 'Public'
-$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction SilentlyContinue |
+$loadFiles = Get-ChildItem -LiteralPath $loadFolder -Filter '*.ps1' -File -ErrorAction Stop |
     Where-Object { $_.Extension -eq '.ps1' }
 foreach ($function in $loadFiles) {
     Write-Verbose "Loading public function: $($function.Name)"
-    . $function.FullName
+    try {
+        . $function.FullName
+    } catch {
+        throw [System.InvalidOperationException]::new(
+            "TestEnvironment could not load '$($function.FullName)': $($_.Exception.Message)", $_.Exception)
+    }
 }
 
 # --- Module state -----------------------------------------------------------------------
@@ -239,13 +270,24 @@ Export-ModuleMember -Function @(
 )
 
 $ExecutionContext.SessionState.Module.OnRemove = {
-    Write-Verbose "Cleaning up TestEnvironment module"
-    Remove-Variable -Name EntraConnection -Scope Script -ErrorAction SilentlyContinue
-    Remove-Variable -Name ADConnection -Scope Script -ErrorAction SilentlyContinue
-    Remove-Variable -Name OktaConnection -Scope Script -ErrorAction SilentlyContinue
-    Remove-Variable -Name AuthentikConnection -Scope Script -ErrorAction SilentlyContinue
-    Remove-Variable -Name PingOneConnection -Scope Script -ErrorAction SilentlyContinue
-    Remove-Variable -Name OneLoginConnection -Scope Script -ErrorAction SilentlyContinue
-    Remove-Variable -Name ActiveProvider -Scope Script -ErrorAction SilentlyContinue
-    Remove-Variable -Name TestEnvironmentProvider -Scope Script -ErrorAction SilentlyContinue
+    Write-Verbose 'Cleaning up TestEnvironment module'
+
+    # The FreeIPA connection holds an HttpClient, which keeps its sockets until it is disposed.
+    # Disconnect-TestEnvironment disposes it; removing the module while connected has to as well.
+    $freeIpaConnection = Get-Variable -Name FreeIPAConnection -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    if ($freeIpaConnection -and $freeIpaConnection.Client) {
+        try {
+            $freeIpaConnection.Client.Dispose()
+        } catch {
+            Write-Verbose "The FreeIPA HTTP client did not dispose cleanly: $($_.Exception.Message)"
+        }
+    }
+
+    # Every connection, with the tokens and secrets it holds, the runtime, and each provider's
+    # constants: whatever the module added to its scope since it was imported.
+    $initial = $script:TestEnvironmentInitialVariable
+    foreach ($variable in @(Get-Variable -Scope Script)) {
+        if ($initial -contains $variable.Name) { continue }
+        Remove-Variable -Name $variable.Name -Scope Script -Force -ErrorAction SilentlyContinue
+    }
 }

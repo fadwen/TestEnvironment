@@ -93,6 +93,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
+  did not parse was reported and skipped, and `Import-Module` returned a module without that
+  file's function; Windows PowerShell already failed the import. The loader now stops at the
+  first file that fails, on both, with an error that names the file, and a folder it cannot
+  read is an error and not an empty folder. (#79)
+- **Removing the module disposes the FreeIPA connection and clears everything the module held.**
+  `Remove-Module TestEnvironment` cleared six connections and left the FreeIPA one, whose HTTP
+  client keeps its sockets until it is disposed, along with the runtime and every provider's
+  constants. It now disposes that client and clears every variable the module added to its
+  scope, the tokens and secrets of each connection among them. (#79)
 - **`Get-ADTestPasswordFromVault` names the commands that fill the vault.** When the vault was
   missing, its error told the caller to create it with `Export-ADTestPasswordDocumentation
   -UseSecretStore`, a private function that has no such parameter and writes the plain-text file.
