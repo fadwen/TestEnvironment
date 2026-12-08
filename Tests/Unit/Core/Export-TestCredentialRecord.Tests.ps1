@@ -13,11 +13,13 @@ $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq '
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -27,7 +29,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
         InModuleScope TestEnvironment -Parameters @{ Drive = $TestDrive } {
             param($Drive)
             # Every test starts from a profile with no record folder, whichever ran before it.
-            $script:Record = Join-Path (Join-Path $Drive 'creds') 'example.record.json'
+            $script:Record = Join-Path -Path (Join-Path -Path $Drive -ChildPath 'creds') -ChildPath 'example.record.json'
             Remove-Item -LiteralPath (Split-Path $script:Record -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:Fields = [ordered]@{ schemaVersion = 1; baseUrl = 'https://x.example.com'; username = 'svc' }
             $script:Vault = @{}
@@ -226,12 +228,12 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private' {
     It 'names the folder under the user profile, and every provider path helper builds on it' {
         InModuleScope TestEnvironment {
             $root = Get-TestCredentialRoot
-            $root | Should-Be (Join-Path $HOME '.testenvironment')
+            $root | Should-Be (Join-Path -Path $HOME -ChildPath '.testenvironment')
 
-            Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com' | Should-Be (Join-Path $root 'auth.example.com.serviceaccount.json')
-            Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' | Should-Be (Join-Path $root 'ipa.example.com.freeipa.json')
-            Get-PingOneCredentialPath -EnvironmentId 'env-1' | Should-Be (Join-Path $root 'env-1.pingone.secret')
-            Get-TestCredentialPath -TenantId 'tenant-1' | Should-Be (Join-Path $root 'tenant-1.serviceapp.json')
+            Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com' | Should-Be (Join-Path -Path $root -ChildPath 'auth.example.com.serviceaccount.json')
+            Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' | Should-Be (Join-Path -Path $root -ChildPath 'ipa.example.com.freeipa.json')
+            Get-PingOneCredentialPath -EnvironmentId 'env-1' | Should-Be (Join-Path -Path $root -ChildPath 'env-1.pingone.secret')
+            Get-TestCredentialPath -TenantId 'tenant-1' | Should-Be (Join-Path -Path $root -ChildPath 'tenant-1.serviceapp.json')
         }
     }
 

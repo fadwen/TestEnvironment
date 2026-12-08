@@ -16,7 +16,9 @@
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {

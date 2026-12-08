@@ -15,12 +15,14 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
-    $script:DataPath = Join-Path $moduleRoot 'Providers\Authentik\Data'
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\Authentik\Data'
 }
 
 Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
@@ -34,9 +36,9 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
                 [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; SlugPrefix = 'zz-test-'; UserPath = 'zz-test'; Tag = 'ZZ-TEST-seed'; Marker = '[ZZ-TEST-seed]'; Attribute = 'labSeedTag' }
             }
 
-            $userRows = @(Import-Csv -Path (Join-Path $DataPath 'AuthentikUsers.csv') -Encoding UTF8)
-            $groupRows = @(Import-Csv -Path (Join-Path $DataPath 'AuthentikGroups.csv') -Encoding UTF8)
-            $applicationRows = @(Import-Csv -Path (Join-Path $DataPath 'AuthentikApplications.csv') -Encoding UTF8)
+            $userRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'AuthentikUsers.csv') -Encoding UTF8)
+            $groupRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'AuthentikGroups.csv') -Encoding UTF8)
+            $applicationRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'AuthentikApplications.csv') -Encoding UTF8)
 
             # The instance as the seed builds it: a group's primary key is its row key here, which
             # is what a user row names in its Groups column.

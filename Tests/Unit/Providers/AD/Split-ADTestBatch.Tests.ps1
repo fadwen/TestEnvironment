@@ -11,8 +11,10 @@ BeforeAll {
     # Tests\Unit\Providers\AD is four levels below the module root.
     $moduleRoot = $PSScriptRoot
     foreach ($level in 1..4) { $moduleRoot = Split-Path -Path $moduleRoot -Parent }
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
     $script:ModuleRoot = $moduleRoot
 }
 
@@ -77,7 +79,7 @@ Describe 'Split-ADTestBatch' -Tag 'Unit', 'Private' {
             @{ Name = 'New-ADTestUser'; Expected = 2 }
             @{ Name = 'New-ADTestDevice'; Expected = 1 }
         ) {
-            $path = Join-Path $script:ModuleRoot "Providers\AD\Public\$Name.ps1"
+            $path = Join-Path -Path $script:ModuleRoot -ChildPath "Providers\AD\Public\$Name.ps1"
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
             $calls = @($ast.FindAll({
                         param($node)

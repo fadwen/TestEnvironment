@@ -14,7 +14,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -124,13 +126,13 @@ Describe 'Test-FreeIPAPrerequisite' -Tag 'Unit', 'Private' {
             # Derived from the source, so a step added with a new file cannot pass the check
             # and fail halfway through a seed.
             $root = $script:TestEnvironmentProvider['FreeIPA'].Root
-            $referenced = @(Get-ChildItem -Path (Join-Path $root 'Public'), (Join-Path $root 'Private') -Filter *.ps1 |
+            $referenced = @(Get-ChildItem -Path (Join-Path -Path $root -ChildPath 'Public'), (Join-Path -Path $root -ChildPath 'Private') -Filter *.ps1 |
                     Where-Object { $_.Name -ne 'Test-FreeIPAPrerequisite.ps1' } |
                     ForEach-Object { [regex]::Matches((Get-Content -LiteralPath $_.FullName -Raw), "'(FreeIPA[A-Za-z]+\.csv)'") | ForEach-Object { $_.Groups[1].Value } } |
                     Sort-Object -Unique)
             $referenced.Count | Should-BeGreaterThan 0
 
-            $listed = @([regex]::Matches((Get-Content -LiteralPath (Join-Path $root 'Private\Test-FreeIPAPrerequisite.ps1') -Raw), "'(FreeIPA[A-Za-z]+\.csv)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+            $listed = @([regex]::Matches((Get-Content -LiteralPath (Join-Path -Path $root -ChildPath 'Private\Test-FreeIPAPrerequisite.ps1') -Raw), "'(FreeIPA[A-Za-z]+\.csv)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
             $listed | Should-BeCollection $referenced
         }
     }

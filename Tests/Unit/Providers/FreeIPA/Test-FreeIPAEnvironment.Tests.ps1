@@ -17,12 +17,14 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
-    $script:DataPath = Join-Path $moduleRoot 'Providers\FreeIPA\Data'
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\FreeIPA\Data'
 }
 
 Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
@@ -41,9 +43,9 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 'zz-test-{0}' -f $Key.ToLowerInvariant()
             }
 
-            $userRows = @(Import-Csv -Path (Join-Path $DataPath 'FreeIPAUsers.csv') -Encoding UTF8)
-            $groupRows = @(Import-Csv -Path (Join-Path $DataPath 'FreeIPAGroups.csv') -Encoding UTF8)
-            $hostRows = @(Import-Csv -Path (Join-Path $DataPath 'FreeIPAHosts.csv') -Encoding UTF8)
+            $userRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAUsers.csv') -Encoding UTF8)
+            $groupRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAGroups.csv') -Encoding UTF8)
+            $hostRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAHosts.csv') -Encoding UTF8)
             $user = {
                 param($row)
                 [PSCustomObject]@{

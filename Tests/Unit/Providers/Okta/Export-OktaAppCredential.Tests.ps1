@@ -13,9 +13,11 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 
-    $script:Scratch = Join-Path ([System.IO.Path]::GetTempPath()) "okta-cred-$([Guid]::NewGuid())"
+    $script:Scratch = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath "okta-cred-$([Guid]::NewGuid())"
     New-Item -ItemType Directory -Path $script:Scratch -Force | Out-Null
 
     # Inside InModuleScope, $script: resolves to the MODULE's scope rather than this file's, so
@@ -47,7 +49,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         # The whole point of the change. Anyone who can read the file must not be able to read
         # the key out of it.
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'default.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'default.json'
             $credentialArgs = @{
                 Path = $path
                 OrgUrl = 'https://trial-1.okta.com'
@@ -68,7 +70,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
 
     It 'records the protection method it actually used' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'method.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'method.json'
             $credentialArgs = @{
                 Path = $path
                 OrgUrl = 'https://trial-1.okta.com'
@@ -89,7 +91,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
 
     It 'round-trips the key through the file unchanged' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'roundtrip.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'roundtrip.json'
             $credentialArgs = @{
                 Path = $path
                 OrgUrl = 'https://trial-1.okta.com'
@@ -116,7 +118,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
         # test above and fail only against Okta, with a 401 that explains nothing.
         InModuleScope TestEnvironment {
             $keyPair = New-OktaRsaKeyPair -KeySize 2048
-            $path = Join-Path $script:Scratch 'signing.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'signing.json'
 
             $credentialArgs = @{
                 Path = $path
@@ -144,7 +146,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
 
     It 'still reads a schema version 1 file, and says it should be replaced' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'legacy.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'legacy.json'
             $legacy = [ordered]@{
                 schemaVersion = 1
                 orgUrl = 'https://trial-1.okta.com'
@@ -167,7 +169,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
 
     It 'refuses a file whose protection method and payload disagree' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'mismatch.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'mismatch.json'
             Set-Content -Path $path -Value (@{
                     schemaVersion = 2
                     orgUrl = 'https://trial-1.okta.com'
@@ -182,7 +184,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
 
     It 'refuses a SecretStore pointer that names no vault' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'novault.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'novault.json'
             Set-Content -Path $path -Value (@{
                     schemaVersion = 2
                     orgUrl = 'https://trial-1.okta.com'
@@ -199,7 +201,7 @@ Describe 'Credential file storage' -Tag 'Unit', 'Private' {
     It 'restricts the credential file to the current user' {
         InModuleScope TestEnvironment {
             if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
-                $path = Join-Path $script:Scratch 'acl.json'
+                $path = Join-Path -Path $script:Scratch -ChildPath 'acl.json'
                 $credentialArgs = @{
                     Path = $path
                     OrgUrl = 'https://trial-1.okta.com'

@@ -10,10 +10,12 @@
 
 BeforeAll {
     $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
-    $script:UsersCsv = Join-Path $moduleRoot 'Providers\AD\Data\ADUsers.csv'
-    $script:SharedNames = @(Import-Csv -LiteralPath (Join-Path $moduleRoot 'Core\Data\SeedPeople.csv') -Encoding UTF8 | ForEach-Object { $_.DisplayName })
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+    $script:UsersCsv = Join-Path -Path $moduleRoot -ChildPath 'Providers\AD\Data\ADUsers.csv'
+    $script:SharedNames = @(Import-Csv -LiteralPath (Join-Path -Path $moduleRoot -ChildPath 'Core\Data\SeedPeople.csv') -Encoding UTF8 | ForEach-Object { $_.DisplayName })
 }
 
 Describe 'Select-ADTestSeedUser' -Tag 'Unit', 'Private' {

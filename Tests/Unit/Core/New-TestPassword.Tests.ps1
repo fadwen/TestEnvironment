@@ -15,12 +15,14 @@ BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent)
     # RSAT and SecretManagement are absent on the CI runner, which blocks the import
     # outright and leaves Pester with no command to mock. See Tests/Stubs/README.md.
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
 
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 
     $script:Sample = @(
         InModuleScope TestEnvironment { 1..120 | ForEach-Object { New-TestPassword -Length 16 } }
@@ -232,7 +234,7 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
             # type was replaced and therefore names it; matching raw text would fail on the
             # explanation rather than on a use.
             $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent)
-            $path = Join-Path $moduleRoot 'Core\New-TestPassword.ps1'
+            $path = Join-Path -Path $moduleRoot -ChildPath 'Core\New-TestPassword.ps1'
 
             # Asserted before parsing, because a path that no longer resolves produces no
             # tokens, and a search for a forbidden string through no tokens passes. This test

@@ -14,7 +14,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -148,16 +150,16 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
 
-            $json = Join-Path $TestDrive 'report.json'
+            $json = Join-Path -Path $TestDrive -ChildPath 'report.json'
             $null = Get-AuthentikEnvironmentReport -OutputFormat JSON -OutputPath $json
             [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
 
-            $csv = Join-Path $TestDrive 'csv'
+            $csv = Join-Path -Path $TestDrive -ChildPath 'csv'
             $null = Get-AuthentikEnvironmentReport -OutputFormat CSV -OutputPath $csv
             @(Get-ChildItem $csv -Filter 'AuthentikLab*.csv').Count | Should-Be $script:AuthentikReportSections.Count
-            [System.IO.File]::ReadAllText((Join-Path $csv 'AuthentikLabUsers.csv'), [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
+            [System.IO.File]::ReadAllText((Join-Path -Path $csv -ChildPath 'AuthentikLabUsers.csv'), [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
 
-            $html = Join-Path $TestDrive 'report.html'
+            $html = Join-Path -Path $TestDrive -ChildPath 'report.html'
             $null = Get-AuthentikEnvironmentReport -OutputFormat HTML -OutputPath $html
             $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
             @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0

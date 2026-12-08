@@ -22,9 +22,9 @@ BeforeDiscovery {
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    $script:DataPath = Join-Path $script:ModuleRoot 'Providers\PingOne\Data'
+    $script:DataPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\PingOne\Data'
 
-    $read = { param($name) @(Import-Csv -LiteralPath (Join-Path $script:DataPath "$name.csv") -Encoding UTF8) }
+    $read = { param($name) @(Import-Csv -LiteralPath (Join-Path -Path $script:DataPath -ChildPath "$name.csv") -Encoding UTF8) }
     $script:Attributes = & $read 'PingOneProfileAttributes'
     $script:Populations = & $read 'PingOnePopulations'
     $script:Users = & $read 'PingOneUsers'

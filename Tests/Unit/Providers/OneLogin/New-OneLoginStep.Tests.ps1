@@ -20,7 +20,9 @@
 
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 # Exception to TST-01: this suite tests the OneLogin seed steps together and the safety properties
@@ -91,9 +93,9 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public' {
                 # One person already seeded, exactly as the data describes her; nothing else in the
                 # account is ours.
                 $data = Get-OneLoginDataPath
-                $roleNames = @{}; foreach ($row in (Import-Csv (Join-Path $data 'OneLoginRoles.csv') -Encoding UTF8)) { $roleNames[$row.Key] = $row.Name }
-                $groupNames = @{}; foreach ($row in (Import-Csv (Join-Path $data 'OneLoginGroups.csv') -Encoding UTF8)) { $groupNames[$row.Key] = $row.Name }
-                $adaRow = Import-Csv (Join-Path $data 'OneLoginUsers.csv') -Encoding UTF8 | Where-Object Key -eq 'awhitfield'
+                $roleNames = @{}; foreach ($row in (Import-Csv (Join-Path -Path $data -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)) { $roleNames[$row.Key] = $row.Name }
+                $groupNames = @{}; foreach ($row in (Import-Csv (Join-Path -Path $data -ChildPath 'OneLoginGroups.csv') -Encoding UTF8)) { $groupNames[$row.Key] = $row.Name }
+                $adaRow = Import-Csv (Join-Path -Path $data -ChildPath 'OneLoginUsers.csv') -Encoding UTF8 | Where-Object Key -eq 'awhitfield'
                 $identityArgs = @{
                     Row = $adaRow
                     RoleNameByKey = $roleNames

@@ -18,9 +18,11 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 
-    $script:Scratch = Join-Path ([System.IO.Path]::GetTempPath()) "okta-report-$([Guid]::NewGuid())"
+    $script:Scratch = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath "okta-report-$([Guid]::NewGuid())"
     New-Item -ItemType Directory -Path $script:Scratch -Force | Out-Null
 
     # Inside InModuleScope, $script: is the MODULE's scope, not this file's, so the path has to
@@ -251,7 +253,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
 
     It 'writes JSON that parses back with every section' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'r.json'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'r.json'
             $null = Get-OktaEnvironmentReport -OutputFormat JSON -OutputPath $path
 
             $parsed = Get-Content -Path $path -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -281,7 +283,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
 
     It 'writes one CSV per object type, creating the directory if it is missing' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'csv-out'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'csv-out'
 
             $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
 
@@ -307,10 +309,10 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                     })
             }
 
-            $path = Join-Path $script:Scratch 'csv-utf8'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'csv-utf8'
             $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
 
-            $users = Import-Csv -Path (Join-Path $path 'OktaLabUsers.csv') -Encoding UTF8
+            $users = Import-Csv -Path (Join-Path -Path $path -ChildPath 'OktaLabUsers.csv') -Encoding UTF8
             @($users.Name) | Should-ContainCollection 'Zoé Müller'
         }
     }
@@ -319,10 +321,10 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
         # A joined list is the whole reason these columns are projected. Left alone they
         # export as "System.Object[]", which looks like data and is not.
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'csv-flat'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'csv-flat'
             $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
 
-            $groups = Import-Csv -Path (Join-Path $path 'OktaLabGroups.csv') -Encoding UTF8
+            $groups = Import-Csv -Path (Join-Path -Path $path -ChildPath 'OktaLabGroups.csv') -Encoding UTF8
             @($groups.Members | Where-Object { $_ -like '*System.Object*' }) |
                 Should-BeCollection -Count 0
         }
@@ -330,7 +332,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
 
     It 'writes an HTML report with a section for every object type' {
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'r.html'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'r.html'
             $null = Get-OktaEnvironmentReport -OutputFormat HTML -OutputPath $path
 
             $html = Get-Content -Path $path -Raw -Encoding UTF8
@@ -348,7 +350,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
         # states it in the same voice as everything else buries the one number that blocks a
         # re-seed. The mocked headroom here has nothing free.
         InModuleScope TestEnvironment {
-            $path = Join-Path $script:Scratch 'r-warn.html'
+            $path = Join-Path -Path $script:Scratch -ChildPath 'r-warn.html'
             $null = Get-OktaEnvironmentReport -OutputFormat HTML -OutputPath $path
 
             $html = Get-Content -Path $path -Raw -Encoding UTF8

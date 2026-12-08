@@ -15,7 +15,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -37,7 +39,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
 
             # Every seeded group, named the way New-OktaGroup would have named it.
             Mock Get-OktaSeededGroup {
-                $groupRows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaGroups.csv') -Encoding UTF8
+                $groupRows = Import-Csv -Path (Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaGroups.csv') -Encoding UTF8
                 @($groupRows | ForEach-Object {
                         [PSCustomObject]@{
                             id = "00g$($_.Name)"
@@ -51,7 +53,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             }
 
             Mock Get-OktaSeededUser {
-                $userRows = Import-Csv -Path (Join-Path (Get-OktaDataPath) 'OktaUsers.csv') -Encoding UTF8
+                $userRows = Import-Csv -Path (Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaUsers.csv') -Encoding UTF8
                 @($userRows | ForEach-Object {
                         [PSCustomObject]@{
                             id = "00u$($_.LoginPrefix)"

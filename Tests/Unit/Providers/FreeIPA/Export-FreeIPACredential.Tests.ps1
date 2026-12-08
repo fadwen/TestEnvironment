@@ -21,7 +21,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -32,7 +34,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
             # The whole folder goes, not just the record, so every test starts from a profile
             # with no record folder, whichever ran before it: the ACL test has to see the export
             # create the folder, and the tests that write a record by hand create it themselves.
-            $script:Record = Join-Path (Join-Path $TestDrive 'creds') 'ipa.example.com.freeipa.json'
+            $script:Record = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'ipa.example.com.freeipa.json'
             Remove-Item -LiteralPath (Split-Path $script:Record -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:WriteRecord = {
                 param([string]$Json)
@@ -121,7 +123,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
 
     It 'refuses a record with a required field missing, and a missing record with the command to run' {
         InModuleScope TestEnvironment {
-            { Import-FreeIPACredential -Path (Join-Path $TestDrive 'nowhere.json') } | Should-Throw -ExceptionMessage '*New-TestServiceApp*'
+            { Import-FreeIPACredential -Path (Join-Path -Path $TestDrive -ChildPath 'nowhere.json') } | Should-Throw -ExceptionMessage '*New-TestServiceApp*'
 
             & $script:WriteRecord (@{ baseUrl = 'https://ipa.example.com' } | ConvertTo-Json)
             { Import-FreeIPACredential -Path $script:Record } | Should-Throw -ExceptionMessage "*'username'*"

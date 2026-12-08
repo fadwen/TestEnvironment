@@ -15,11 +15,13 @@
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -111,7 +113,7 @@ Describe 'Get-ADTestNameToken' -Tag 'Unit', 'Private' {
             # If any account produced none, its password would be unconstrained and the
             # original defect would still be reachable through that row.
             InModuleScope TestEnvironment {
-                $accounts = Import-Csv -LiteralPath (Join-Path (Get-ADTestDataPath) 'ADServiceAccounts.csv') -Encoding UTF8
+                $accounts = Import-Csv -LiteralPath (Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADServiceAccounts.csv') -Encoding UTF8
                 $prefix = (Get-ADTestSeedMarker).Prefix
 
                 $bare = foreach ($account in $accounts) {

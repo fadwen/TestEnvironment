@@ -14,7 +14,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -216,18 +218,18 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             { Get-FreeIPAEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
 
-            $json = Join-Path $TestDrive 'r.json'
+            $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
             Get-FreeIPAEnvironmentReport -OutputFormat JSON -OutputPath $json
             ([System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8)) | Should-MatchString 'José Niño'
 
-            $html = Join-Path $TestDrive 'r.html'
+            $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
             Get-FreeIPAEnvironmentReport -OutputFormat HTML -OutputPath $html
             ([System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)) | Should-MatchString '<h2>Hosts \(1\)</h2>'
 
-            $folder = Join-Path $TestDrive 'csv'
+            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
             Get-FreeIPAEnvironmentReport -OutputFormat CSV -OutputPath $folder
             @(Get-ChildItem $folder -Filter 'FreeIPALab*.csv').Count | Should-Be 23
-            (Import-Csv (Join-Path $folder 'FreeIPALabUsers.csv') -Encoding UTF8 | Where-Object Login -eq 'jnino').Name | Should-Be 'José Niño'
+            (Import-Csv (Join-Path -Path $folder -ChildPath 'FreeIPALabUsers.csv') -Encoding UTF8 | Where-Object Login -eq 'jnino').Name | Should-Be 'José Niño'
         }
     }
 }

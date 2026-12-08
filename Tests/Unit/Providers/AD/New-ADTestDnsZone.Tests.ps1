@@ -13,12 +13,14 @@ BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
     # RSAT and the DNS server cmdlets are absent on the CI runner, which leaves Pester with
     # no command to mock. See Tests/Stubs/README.md.
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
 
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $moduleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -106,7 +108,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             $r = New-ADTestDnsZone -PassThru -Confirm:$false
 
             # Every device in the seed carries an address, so every one gets a record.
-            $devices = @(Import-Csv (Join-Path (Get-ADTestDataPath) 'ADDevices.csv') -Encoding UTF8 | Where-Object IPAddress)
+            $devices = @(Import-Csv (Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDevices.csv') -Encoding UTF8 | Where-Object IPAddress)
             $r.DeviceRecords | Should-Be $devices.Count
             $a = @($script:Calls | Where-Object { $_.Method -eq 'A' -and $_.Ptr })
             $a.Count | Should-Be $devices.Count

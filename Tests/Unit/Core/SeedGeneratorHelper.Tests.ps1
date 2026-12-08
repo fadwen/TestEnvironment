@@ -15,7 +15,7 @@
 BeforeDiscovery {
     $moduleRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
     $script:Generator = @(
-        foreach ($file in (Get-ChildItem -LiteralPath (Join-Path $moduleRoot 'Providers') -Filter 'New-*TestSeedData.ps1' -Recurse -File)) {
+        foreach ($file in (Get-ChildItem -LiteralPath (Join-Path -Path $moduleRoot -ChildPath 'Providers') -Filter 'New-*TestSeedData.ps1' -Recurse -File)) {
             @{ Name = $file.Name; LiteralPath = $file.FullName }
         }
     )
@@ -23,7 +23,7 @@ BeforeDiscovery {
 
 BeforeAll {
     $script:ModuleRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-    . (Join-Path $script:ModuleRoot 'Core\Tools\SeedGeneratorHelper.ps1')
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Core\Tools\SeedGeneratorHelper.ps1')
 }
 
 Describe 'Get-StableHash' -Tag 'Unit', 'Core' {
@@ -127,7 +127,7 @@ Describe 'Select-StableSample' -Tag 'Unit', 'Core' {
 Describe 'Write-SeedCsv' -Tag 'Unit', 'Core' {
 
     BeforeEach {
-        $script:Target = Join-Path $TestDrive 'Seed.csv'
+        $script:Target = Join-Path -Path $TestDrive -ChildPath 'Seed.csv'
         if (Test-Path -LiteralPath $script:Target) {
             Remove-Item -LiteralPath $script:Target
         }
@@ -149,7 +149,7 @@ Describe 'Write-SeedCsv' -Tag 'Unit', 'Core' {
     }
 
     It 'writes the same bytes for hashtables and for objects' {
-        $other = Join-Path $TestDrive 'Other.csv'
+        $other = Join-Path -Path $TestDrive -ChildPath 'Other.csv'
 
         Write-SeedCsv -LiteralPath $script:Target -Row @([ordered]@{ Key = 'a'; Name = 'A' })
         Write-SeedCsv -LiteralPath $other -Row @([PSCustomObject]@{ Key = 'a'; Name = 'A' })
@@ -223,8 +223,8 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
         # Regenerating into a temporary folder catches both a hand edit and a tool change that was
         # not committed with its output, and, run on both editions, a file one of them writes
         # differently.
-        $dataPath = Join-Path (Split-Path -Parent (Split-Path -Parent $LiteralPath)) 'Data'
-        $temp = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        $dataPath = Join-Path -Path (Split-Path -Parent (Split-Path -Parent $LiteralPath)) -ChildPath 'Data'
+        $temp = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $temp
         $null = & $LiteralPath -OutputPath $temp
 
@@ -232,7 +232,7 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
         $written.Count | Should-BeGreaterThan 0
         $differing = @(foreach ($file in $written) {
                 $regenerated = [System.IO.File]::ReadAllBytes($file.FullName)
-                $committed = [System.IO.File]::ReadAllBytes((Join-Path $dataPath $file.Name))
+                $committed = [System.IO.File]::ReadAllBytes((Join-Path -Path $dataPath -ChildPath $file.Name))
                 if ([Convert]::ToBase64String($committed) -ne [Convert]::ToBase64String($regenerated)) {
                     $file.Name
                 }

@@ -17,7 +17,9 @@ BeforeAll {
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
-    if (-not (Get-Module TestEnvironment)) { Import-Module (Join-Path $script:ModuleRoot 'TestEnvironment.psd1') }
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
 }
 
 
@@ -206,7 +208,7 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
     It 'removes the credential record and its vault secret only under both switches, reading the pointer first' {
         InModuleScope TestEnvironment {
-            $record = Join-Path $TestDrive 'ipa.example.com.freeipa.json'
+            $record = Join-Path -Path $TestDrive -ChildPath 'ipa.example.com.freeipa.json'
             [System.IO.File]::WriteAllText($record, '{"baseUrl":"https://ipa.example.com","username":"zz-test-automation","protection":"SecretStore","vaultName":"FreeIPAEnvironment","secretName":"FreeIPAEnvironment-ipa.example.com-zz-test-automation"}')
             Mock Get-FreeIPACredentialPath { $record }
             Mock Remove-TestVaultSecret { }
