@@ -129,3 +129,49 @@ function Get-AnalyzerRunVerdict {
         Warning = $warning
     }
 }
+
+
+function ConvertTo-WorkflowWarning {
+    <#
+    .SYNOPSIS
+    Formats a message as a GitHub Actions warning annotation.
+
+    .DESCRIPTION
+    A warning written to the log of a step that passes is seen by nobody. GitHub Actions shows a
+    line of the form ::warning title=<title>::<message> as an annotation on the run's summary and
+    on the pull request's checks. A workflow command is one line, so the percent sign, the
+    carriage return and the line feed are escaped in the message, and the colon and the comma as
+    well in the title, as the runner's own toolkit escapes them.
+
+    .PARAMETER Title
+    The heading of the annotation.
+
+    .PARAMETER Message
+    The text of the annotation. It may hold line breaks, as an analyzer error does.
+
+    .EXAMPLE
+    ConvertTo-WorkflowWarning -Title 'Analyzer retried' -Message "Failed once.`nThen passed."
+
+    Returns ::warning title=Analyzer retried::Failed once.%0AThen passed.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The workflow command, on one line.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Title,
+
+        [Parameter(Mandatory)]
+        [string]$Message
+    )
+
+    $data = $Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+    $property = $Title.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A').
+        Replace(':', '%3A').Replace(',', '%2C')
+    '::warning title={0}::{1}' -f $property, $data
+}

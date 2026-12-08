@@ -5,20 +5,32 @@
 Runs PSScriptAnalyzer over the repository as the quality gate does.
 
 .DESCRIPTION
-Analyzes every script under -Path for findings of severity Error and Warning, prints them, and
-fails when there is one.
+Analyzes every script under -Path for findings of severity Error, Warning and ParseError, prints
+them, and fails when there is one. ParseError is named because PSScriptAnalyzer reports a file
+that does not parse under that severity alone, and a script that no suite loads would otherwise
+pass as clean.
+
+The analyzer is imported at the version -AnalyzerVersion names, the one the quality gate installs,
+so a run on a workstation analyzes with the rules CI does. A module that is missing or is another
+version fails the import, once and with its own error, before anything is analyzed.
 
 PSScriptAnalyzer can also end with an error of its own and no finding. The script runs it again
 when that happens, up to -MaximumAttempts times, and says which of the two failed the run: a
 finding in the code, or the analyzer itself on every attempt. A finding fails on the first pass
-and is never a reason to run again. The decisions are in Tests/Helpers/AnalyzerGate.ps1, and
-Tests/Unit/AnalyzerGate.Tests.ps1 proves each of them.
+and is never a reason to run again. A run that failed and then completed passes with a warning,
+which under GitHub Actions is also written as a warning annotation, so that it shows on the run's
+summary and not only in the log of a step that passed. The decisions are in
+Tests/Helpers/AnalyzerGate.ps1, and Tests/Unit/AnalyzerGate.Tests.ps1 proves each of them.
 
 .PARAMETER Path
 The folder to analyze. The default is the repository root, the parent of this script's folder.
 
 .PARAMETER MaximumAttempts
 How many times to run the analyzer when it fails with an error of its own. The default is 3.
+
+.PARAMETER AnalyzerVersion
+The PSScriptAnalyzer version to import. The default is the version that the Install build modules
+step of .github/workflows/quality-gates.yml installs; change the two together.
 
 .EXAMPLE
 ./Tests/Invoke-ScriptAnalysis.ps1
@@ -43,7 +55,11 @@ param(
 
     [Parameter()]
     [ValidateRange(1, 10)]
-    [int]$MaximumAttempts = 3
+    [int]$MaximumAttempts = 3,
+
+    # The same version as the install line in .github/workflows/quality-gates.yml.
+    [Parameter()]
+    [version]$AnalyzerVersion = '1.25.0'
 )
 
 Set-StrictMode -Version Latest
@@ -60,10 +76,15 @@ $analysisPath = Convert-Path -LiteralPath $Path
 
 . (Join-Path -Path $PSScriptRoot -ChildPath 'Helpers/AnalyzerGate.ps1')
 
+# Outside the retry: a module that is not installed is a setup problem, not the analyzer failing,
+# and running it three times would report it as one.
+Import-Module -Name PSScriptAnalyzer -RequiredVersion $AnalyzerVersion -ErrorAction Stop
+
 $analyze = {
     # -ErrorAction Stop makes an error inside the analyzer throw, which is what tells the gate to
     # run it again rather than to take an incomplete list of findings as the answer.
-    Invoke-ScriptAnalyzer -Path $analysisPath -Recurse -Severity Error, Warning -ErrorAction Stop
+    $severity = 'Error', 'Warning', 'ParseError'
+    Invoke-ScriptAnalyzer -Path $analysisPath -Recurse -Severity $severity -ErrorAction Stop
 }
 $run = Invoke-AnalyzerWithRetry -Analyze $analyze -MaximumAttempts $MaximumAttempts
 $verdict = Get-AnalyzerRunVerdict -Run $run
@@ -76,8 +97,13 @@ if ($run.Findings) {
 }
 if ($verdict.Warning) {
     Write-Warning $verdict.Warning
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        # A workflow command is read from the step's standard output, so it is written there.
+        $title = 'PSScriptAnalyzer failed and was retried'
+        [Console]::Out.WriteLine((ConvertTo-WorkflowWarning -Title $title -Message $verdict.Warning))
+    }
 }
 if ($verdict.Failure) {
     throw $verdict.Failure
 }
-Write-Information 'PSScriptAnalyzer clean.'
+Write-Information "PSScriptAnalyzer $AnalyzerVersion clean."

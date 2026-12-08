@@ -69,8 +69,11 @@ All notable changes to this module are recorded here. Format follows
 - **The analyzer step tells a finding from the analyzer failing.** PSScriptAnalyzer once ended a
   CI run with an error of its own and no finding. `Tests/Invoke-ScriptAnalysis.ps1`, which the
   workflow now calls, runs the analyzer again when that happens, three times at most, and never
-  for a finding; its failure says which of the two it was. The tests run when the analyzer step
-  fails, so a red analyzer step no longer hides whether the tests pass. (#161)
+  for a finding; its failure says which of the two it was. A run that needed a second attempt
+  passes with a warning annotation on the run. The script imports PSScriptAnalyzer at the version
+  the workflow installs, so a local run uses the same rules, and it also fails on a file that
+  does not parse, which the step's `-Severity Error, Warning` let through. The tests run when the
+  analyzer step fails, so a red analyzer step no longer hides whether the tests pass. (#161)
 - **Every command's synopsis fits on one line of `Get-Help`.** Forty-five exported commands had a
   synopsis longer than 80 characters, which wrapped under the command's name; each is shorter now,
   and the detail it carried is in the description, where it already was. The module page listed

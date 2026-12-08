@@ -190,3 +190,27 @@ Describe 'Get-AnalyzerRunVerdict' -Tag 'Unit', 'Gate' {
             Should-Throw -ExceptionType ([System.Management.Automation.ParameterBindingException])
     }
 }
+
+Describe 'ConvertTo-WorkflowWarning' -Tag 'Unit', 'Gate' {
+
+    It 'writes the message as a warning command with its title' {
+        ConvertTo-WorkflowWarning -Title 'Analyzer retried' -Message 'Failed once, then passed.' |
+            Should-Be '::warning title=Analyzer retried::Failed once, then passed.'
+    }
+
+    It 'keeps a message of several lines on one line' {
+        $command = ConvertTo-WorkflowWarning -Title 'Analyzer retried' -Message "first`r`nsecond`nthird"
+
+        $command | Should-Be '::warning title=Analyzer retried::first%0D%0Asecond%0Athird'
+        $command.IndexOfAny([char[]]"`r`n") | Should-Be -1
+    }
+
+    It 'escapes a percent sign before the characters it escapes with one' {
+        ConvertTo-WorkflowWarning -Title 'T' -Message "100%`n%0A" | Should-Be '::warning title=T::100%25%0A%250A'
+    }
+
+    It 'escapes the colon and the comma that would end the title' {
+        ConvertTo-WorkflowWarning -Title 'a: b, c' -Message 'x: y, z' |
+            Should-Be '::warning title=a%3A b%2C c::x: y, z'
+    }
+}
