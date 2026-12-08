@@ -243,7 +243,7 @@
         Write-Verbose "Created application '$appName' ($($application.appId))"
     } catch {
         $certificate.Dispose()
-        throw (New-Object System.Exception("Could not create the service app: $($_.Exception.Message)", $_.Exception))
+        throw ([System.Exception]::new("Could not create the service app: $($_.Exception.Message)", $_.Exception))
     }
 
     try {
@@ -260,7 +260,7 @@
         Write-Verbose 'Uploaded the certificate public key'
     } catch {
         $certificate.Dispose()
-        throw (New-Object System.Exception("Could not attach the certificate: $($_.Exception.Message)", $_.Exception))
+        throw ([System.Exception]::new("Could not attach the certificate: $($_.Exception.Message)", $_.Exception))
     }
 
     # --- 3. The service principal ------------------------------------------------------
@@ -281,7 +281,7 @@
         Write-Verbose "Created the service principal ($($principal.id))"
     } catch {
         $certificate.Dispose()
-        throw (New-Object System.Exception("Could not create the service principal: $($_.Exception.Message)", $_.Exception))
+        throw ([System.Exception]::new("Could not create the service principal: $($_.Exception.Message)", $_.Exception))
     }
 
     # --- 4. Admin consent --------------------------------------------------------------
@@ -397,7 +397,7 @@
             Write-Verbose "Private key stored in SecretStore vault '$VaultName' as '$secretName'"
         } catch {
             $certificate.Dispose()
-            throw (New-Object System.Exception(
+            throw ([System.Exception]::new(
                     "The application was created but its private key could not be stored in the vault: $($_.Exception.Message)",
                     $_.Exception))
         } finally {

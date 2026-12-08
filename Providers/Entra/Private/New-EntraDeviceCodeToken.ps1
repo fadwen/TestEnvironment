@@ -123,7 +123,7 @@
             $response = Invoke-TestWebRequest @requestArgs
             $device = $response.Content | ConvertFrom-Json
         } catch {
-            throw (New-Object System.Exception(
+            throw ([System.Exception]::new(
                     "Could not start device code sign-in: $(Get-EntraErrorDetail -ErrorRecord $_)", $_.Exception))
         }
 
@@ -182,7 +182,7 @@
                     Write-Error 'The device code expired before sign-in completed.' -ErrorAction Stop
                     return
                 }
-                throw (New-Object System.Exception("Device code sign-in failed: $detail", $_.Exception))
+                throw ([System.Exception]::new("Device code sign-in failed: $detail", $_.Exception))
             }
         }
 

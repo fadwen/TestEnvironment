@@ -150,7 +150,7 @@ function Connect-AuthentikEnvironment {
             $candidate.Identity = [string]$me.user.username
         }
     } catch {
-        throw (New-Object System.Exception(
+        throw ([System.Exception]::new(
                 "Could not authenticate to $normalisedUrl as $authType`: $($_.Exception.Message)", $_.Exception))
     }
 

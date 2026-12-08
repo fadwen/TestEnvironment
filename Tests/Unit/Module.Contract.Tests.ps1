@@ -1215,15 +1215,13 @@ Get-Acl -Path "AD:\$distinguishedName"
         $found[4].Argument | Should-Be '"$root\*.ps1"'
     }
 
-    It 'constructs .NET objects with ::new(), not New-Object, outside the exception sites' {
+    It 'constructs .NET objects with ::new(), never New-Object' {
         # STY-50. New-Object binds a parenthesised argument list as one array and can call
-        # another constructor than the one written, and it is the slower of the two on every
-        # edition. Exceptions, error records and error details are still built with New-Object
-        # at the throw sites that the error-handling work replaces, so those three are allowed
-        # until it does; #80 removes $allowed when it converts them, and the fakes of them in
-        # the test files with it. The scope is every script in the repository: the module
-        # source, the root module, the Build and Verify scripts, and the tests and their helpers.
-        $allowed = '^(System\.)?(Exception|Management\.Automation\.(ErrorRecord|ErrorDetails))$'
+        # another constructor than the one written: an exception built from a concatenated
+        # message and an inner exception came out with the inner exception's text in its
+        # message and no InnerException. It is also the slower of the two on every edition.
+        # No type is excused. The scope is every script in the repository: the module source,
+        # the root module, the Build and Verify scripts, and the tests and their helpers.
         @($script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }).Count | Should-BeGreaterThan 100
         $script:ScriptSource.Count | Should-BeGreaterThan 2
         $script:ModuleSource.Count | Should-BeGreaterThan 300
@@ -1245,9 +1243,7 @@ Get-Acl -Path "AD:\$distinguishedName"
                     if ($binding.BoundParameters.ContainsKey('TypeName')) {
                         $typeName = [string]$binding.BoundParameters['TypeName'].ConstantValue
                     }
-                    if ($typeName -notmatch $allowed) {
-                        '{0}:{1} New-Object {2}' -f $source.Path, $call.Extent.StartLineNumber, $typeName
-                    }
+                    '{0}:{1} New-Object {2}' -f $source.Path, $call.Extent.StartLineNumber, $typeName
                 }
             }
         )

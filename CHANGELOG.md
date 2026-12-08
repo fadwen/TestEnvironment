@@ -107,6 +107,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **Two errors keep the failure that caused them.** When a secret could not be read from a
+  SecretStore vault, and when `Connect-TestEnvironment -Provider Entra` authenticated but could
+  not read the organisation, the error carried no inner exception and its message ended with
+  the type and text of the original failure a second time. Both were built with `New-Object`
+  from a message joined with `+`, which binds the message and the inner exception as one
+  argument. Every exception, error record and error detail in the module is now built with
+  `::new()`, and the contract test that allowed `New-Object` for those three types allows it
+  for none (#80).
 - **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
   did not parse was reported and skipped, and `Import-Module` returned a module without that
   file's function; Windows PowerShell already failed the import. The loader now stops at the

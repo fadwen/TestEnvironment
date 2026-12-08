@@ -75,6 +75,27 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
         }
     }
 
+    It 'keeps the vault''s own error as the inner exception of a read that failed' {
+        # The message is a concatenation. Built by New-Object, the concatenation and the inner
+        # exception were bound as one argument: the message ended with the inner exception's
+        # text in place of the advice, and InnerException was null.
+        InModuleScope TestEnvironment {
+            Mock Get-Secret { throw [System.InvalidOperationException]::new('The vault is locked.') }
+
+            $thrown = $null
+            try {
+                $null = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
+            } catch { $thrown = $_ }
+
+            $thrown | Should-NotBeNull
+            $thrown.Exception.InnerException | Should-HaveType ([System.InvalidOperationException])
+            $thrown.Exception.InnerException.Message | Should-Be 'The vault is locked.'
+            $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked.. " +
+                'If the vault is locked, unlock it with Unlock-SecretStore.'
+            $thrown.Exception.Message | Should-Be $expected
+        }
+    }
+
     It 'tries every published default before giving up' {
         InModuleScope TestEnvironment {
             $script:Opens = 'none-of-them'

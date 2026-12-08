@@ -111,7 +111,7 @@
     try {
         $secret = Get-Secret -Name $SecretName -Vault $VaultName -ErrorAction Stop
     } catch {
-        throw (New-Object System.Exception(
+        throw ([System.Exception]::new(
                 "Could not read secret '$SecretName' from vault '$VaultName': $($_.Exception.Message). " +
                 'If the vault is locked, unlock it with Unlock-SecretStore.', $_.Exception))
     }
