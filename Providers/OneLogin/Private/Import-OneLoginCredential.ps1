@@ -53,6 +53,10 @@ function Import-OneLoginCredential {
         SecretField = 'clientSecretProtected'
         SecretLabel = 'client secret'
         MissingRecordMessage = 'Connect once with -ClientId, -ClientSecret and -SaveSecret first.'
+        # The connect writes this record. No service app does, so the default would send the
+        # reader to a command that has nothing to do with it.
+        RewriteHint = 'Connect again with Connect-TestEnvironment -Provider OneLogin, giving ' +
+            '-ClientId, -ClientSecret and -SaveSecret.'
         VaultPassword = $VaultPassword
     }
     $read = Import-TestCredentialRecord @recordArgs
