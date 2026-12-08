@@ -142,5 +142,5 @@ function New-FreeIPASudoRule {
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "Sudo: $($result.CreatedRules) rules created, $($result.UpdatedRules) updated, $($result.CommandsCreated) commands created, $($result.CommandsReused) reused, $($result.CommandGroupsCreated) groups, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

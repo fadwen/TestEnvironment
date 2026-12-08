@@ -235,7 +235,7 @@
                     Write-Verbose "Vault exists and Force not specified - skipping creation"
                     $result.VaultConfigured = $true
                     $result.Warnings.Add("Vault '$VaultName' already exists. Use -Force to recreate.")
-                    return [PSCustomObject]$result
+                    return [PSCustomObject](Complete-TestResult -Result $result)
                 } else {
                     Write-Verbose "Force specified - removing existing vault"
                     try {
@@ -354,6 +354,6 @@
 
     end {
         Write-Verbose "Completed New-ADTestSecretVault - CorrelationId: $correlationId"
-        return [PSCustomObject]$result
+        return [PSCustomObject](Complete-TestResult -Result $result)
     }
 }

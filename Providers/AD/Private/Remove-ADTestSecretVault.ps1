@@ -270,6 +270,6 @@
 
     end {
         Write-Verbose "Completed Remove-ADTestSecretVault - CorrelationId: $correlationId"
-        return [PSCustomObject]$result
+        return [PSCustomObject](Complete-TestResult -Result $result)
     }
 }

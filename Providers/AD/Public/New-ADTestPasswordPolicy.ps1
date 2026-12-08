@@ -109,5 +109,5 @@ function New-ADTestPasswordPolicy {
 
     Write-Verbose ("Password policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, " +
         "$($result.SubjectsApplied) applied, $($result.Errors.Count) problems")
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

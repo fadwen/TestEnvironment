@@ -187,5 +187,5 @@
 
     $result.Policies = $policies.ToArray()
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

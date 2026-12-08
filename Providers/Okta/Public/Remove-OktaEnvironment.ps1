@@ -154,7 +154,7 @@
             "'$($connection.Prefix)' in $($connection.OrgUrl). Okta has no undo.")
         if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Okta test environment')) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
-            if ($PassThru) { return $results }
+            if ($PassThru) { return Complete-TestResult -Result $results }
             return
         }
     }
@@ -563,5 +563,5 @@
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }
 
-    if ($PassThru) { return $results }
+    if ($PassThru) { return Complete-TestResult -Result $results }
 }

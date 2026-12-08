@@ -349,5 +349,5 @@ function New-FreeIPAUser {
         "$($result.PreservedUsers) preserved, $($result.DisabledUsers) disabled, $($result.PasswordsSet) passwords set, " +
         "$($result.MembershipsApplied) memberships, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

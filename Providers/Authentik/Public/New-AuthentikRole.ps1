@@ -129,5 +129,5 @@ function New-AuthentikRole {
     Write-Verbose ("Roles: $($result.CreatedRoles) created, $($result.UpdatedRoles) existing, " +
         "$($result.PermissionsAssigned) permissions, $($result.GroupsAssigned) group assignments, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

@@ -135,5 +135,5 @@ function New-AuthentikScopeMapping {
     Write-Verbose ("Scope mappings: $($result.CreatedMappings) created, $($result.UpdatedMappings) updated, " +
         "$($result.ProvidersUpdated) providers updated, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

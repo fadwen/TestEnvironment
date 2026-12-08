@@ -72,7 +72,7 @@ function Add-FreeIPAMember {
     }
 
     $result = [PSCustomObject]@{ Completed = 0; Errors = [System.Collections.Generic.List[string]]::new() }
-    if ($options.Count -eq 0) { return $result }
+    if ($options.Count -eq 0) { return Complete-TestResult -Result $result }
 
     if (-not $Connection) { $Connection = Get-FreeIPAConnection }
     $outcome = Invoke-FreeIPARequest -Method $Method -Arguments $Name -Options $options -Connection $Connection
@@ -81,5 +81,5 @@ function Add-FreeIPAMember {
         if ($failure -like '*already a member*') { continue }
         $result.Errors.Add('{0} on {1}: {2}' -f $Method, $Name, $failure)
     }
-    return $result
+    return Complete-TestResult -Result $result
 }

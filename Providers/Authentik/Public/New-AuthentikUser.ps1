@@ -189,5 +189,5 @@ function New-AuthentikUser {
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, " +
         "$($result.PasswordsSet) passwords set, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

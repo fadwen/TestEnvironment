@@ -534,7 +534,7 @@
             }
 
             if ($PassThru) {
-                return [PSCustomObject]$results
+                return [PSCustomObject](Complete-TestResult -Result $results)
             }
 
         } catch {

@@ -137,5 +137,5 @@ function New-FreeIPACertificate {
 
     $result.Certificates = $certificates.ToArray()
     Write-Verbose "Certificates: $($result.Issued) issued, $($result.Revoked) revoked, $($result.Existing) already there, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

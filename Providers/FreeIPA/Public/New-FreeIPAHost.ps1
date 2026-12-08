@@ -222,5 +222,5 @@ function New-FreeIPAHost {
     Write-Verbose ("Hosts: $($result.CreatedHosts) created, $($result.UpdatedHosts) updated, " +
         "$($result.MembershipsApplied) memberships, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

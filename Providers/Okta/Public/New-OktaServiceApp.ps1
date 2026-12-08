@@ -428,5 +428,5 @@
     Write-TestMessage -Message ("Reconnect with: Connect-OktaEnvironment -OrgUrl " +
         "$($connection.OrgUrl) -ServiceApp") -Type Info
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

@@ -281,5 +281,5 @@ function New-AuthentikFlow {
         "$($result.StagesCreated) stages created, $($result.BindingsCreated) bindings, " +
         "$($result.ProvidersUpdated) providers updated, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

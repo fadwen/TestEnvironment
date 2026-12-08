@@ -146,5 +146,5 @@ function New-OktaLinkedObject {
 
     $result.Definitions = $definitions.ToArray()
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

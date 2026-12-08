@@ -79,5 +79,5 @@ function New-FreeIPAPasswordPolicy {
 
     $result.Policies = $policies.ToArray()
     Write-Verbose "Password policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

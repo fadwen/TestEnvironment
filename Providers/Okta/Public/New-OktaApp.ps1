@@ -222,5 +222,5 @@
     Write-Verbose ("Apps: $($result.CreatedApps) created, $($result.ExistingApps) reused, " +
         "$($result.GroupsAssigned) group assignments, $($result.UsersAssigned) direct assignments")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

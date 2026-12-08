@@ -113,5 +113,5 @@ function New-FreeIPACaAcl {
 
     $result.Acls = $acls.ToArray()
     Write-Verbose "CA ACLs: $($result.CreatedAcls) created, $($result.UpdatedAcls) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

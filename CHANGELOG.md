@@ -72,17 +72,16 @@ All notable changes to this module are recorded here. Format follows
   `New-AuthentikApplication` with a synopsis the command no longer had. A contract test holds
   every function's synopsis to one line of 80 characters, and each export's command page and
   module page entry to the same text as its source. (#85)
-- **The lists in a step's result are lists, not arrays.** The `Errors` and `Warnings` of a seed
-  step, the `Removed` and `Errors` a teardown keeps for each type of object, and the other
-  collections a result carries, such as the `Created`, `Skipped` and `Failed` of
-  `New-ADTestOUStructure`, were arrays grown with `+=`, which copies the whole array for every
-  entry: once for each object a teardown removed. They are now `List[string]`, or `List[object]`
-  where the entries are objects, and are added to in place. Reading them is unchanged: `.Count`,
-  an index, `foreach`, the pipeline, `-join`, `+` and `ConvertTo-Json` behave as before. Only a
-  caller that tests the type of a `-PassThru` result's list, with `-is [array]` for example,
-  sees the difference, and `@(...)` around the property gives it an array again. A contract test
-  now finds `+=` on a property that its file gives an array, as it already did for a variable and
-  a hashtable entry. (#147)
+- **A step builds the lists of its result in lists, not in arrays grown with `+=`.** The `Errors`
+  and `Warnings` of a seed step, the `Removed` and `Errors` a teardown keeps for each type of
+  object, and the other collections a result carries, such as the `Created`, `Skipped` and
+  `Failed` of `New-ADTestOUStructure`, were arrays grown with `+=`, which copies the whole array
+  for every entry: once for each object a teardown removed. A step now adds to a list in place
+  and turns each list into an array where it returns the result, so a `-PassThru` result still
+  holds arrays, as every other result in the module does. The arrays are now `string[]` where the
+  entries are strings; they were `object[]`. A contract test now finds `+=` on a property that
+  its file gives an array or a list, as it already did for a variable and a hashtable entry.
+  (#147)
 
 ### Fixed
 

@@ -97,5 +97,5 @@ function New-FreeIPANetgroup {
 
     $result.Netgroups = $netgroups.ToArray()
     Write-Verbose "Netgroups: $($result.CreatedNetgroups) created, $($result.UpdatedNetgroups) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

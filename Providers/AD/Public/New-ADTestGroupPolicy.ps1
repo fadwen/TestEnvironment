@@ -116,7 +116,7 @@
 
     end {
         if ($PassThru) {
-            return $result
+            return Complete-TestResult -Result $result
         }
     }
 }

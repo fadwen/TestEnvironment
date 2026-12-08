@@ -187,5 +187,5 @@ function New-FreeIPAHostgroup {
     Write-Verbose ("Host groups: $($result.CreatedHostgroups) created, $($result.UpdatedHostgroups) updated, " +
         "$($result.NestingsApplied) nestings, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

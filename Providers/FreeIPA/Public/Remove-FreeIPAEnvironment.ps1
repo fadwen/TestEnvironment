@@ -158,7 +158,7 @@ function Remove-FreeIPAEnvironment {
             "in $($connection.BaseUrl), including preserved and staged users. FreeIPA has no undo.")
         if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove FreeIPA test environment')) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
-            if ($PassThru) { return $results }
+            if ($PassThru) { return Complete-TestResult -Result $results }
             return
         }
     }
@@ -464,5 +464,5 @@ function Remove-FreeIPAEnvironment {
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }
 
-    if ($PassThru) { return $results }
+    if ($PassThru) { return Complete-TestResult -Result $results }
 }

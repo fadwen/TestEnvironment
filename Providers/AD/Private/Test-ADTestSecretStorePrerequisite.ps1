@@ -281,6 +281,6 @@
 
     end {
         Write-Verbose "Completed Test-ADTestSecretStorePrerequisite - CorrelationId: $correlationId"
-        return [PSCustomObject]$results
+        return [PSCustomObject](Complete-TestResult -Result $results)
     }
 }

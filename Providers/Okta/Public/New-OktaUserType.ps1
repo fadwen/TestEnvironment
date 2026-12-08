@@ -118,5 +118,5 @@
 
     $result.Types = $types.ToArray()
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

@@ -82,5 +82,5 @@ function New-FreeIPACertMapRule {
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "Certificate mapping rules: $($result.CreatedRules) created, $($result.UpdatedRules) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

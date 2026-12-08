@@ -163,5 +163,5 @@ function New-AuthentikPolicy {
     Write-Verbose ("Policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, " +
         "$($result.BindingsCreated) bindings, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

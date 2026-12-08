@@ -253,7 +253,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
-        It 'adds what the schema step removed to the tally, which stays a list' {
+        It 'adds what the schema step removed to the tally and returns arrays' {
             InModuleScope TestEnvironment {
                 Mock New-OktaProfileAttribute {
                     [PSCustomObject]@{
@@ -264,16 +264,16 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
                 $result = Remove-OktaEnvironment -Force -PassThru
 
-                # The step's arrays are added to the tally's lists, not put in their place: a
-                # list that became an array would be copied by the next += and refuse Add().
+                # The step's arrays are added to the tally's lists while the teardown runs, and
+                # the lists become arrays where the result is returned, as in every other result.
                 $schema = $result.Schema
-                Should-HaveType -Actual $schema.Removed -Expected ([System.Collections.Generic.List[string]])
-                Should-HaveType -Actual $schema.Errors -Expected ([System.Collections.Generic.List[string]])
+                Should-HaveType -Actual $schema.Removed -Expected ([string[]])
+                Should-HaveType -Actual $schema.Errors -Expected ([string[]])
                 ($schema.Removed -join ',') | Should-Be 'labSeedTag,labBadgeId'
                 ($schema.Errors -join ',') | Should-Be 'labRiskScore: refused'
                 foreach ($type in 'Users', 'Groups', 'Apps') {
-                    Should-HaveType -Actual $result.$type.Removed -Expected (
-                        [System.Collections.Generic.List[string]])
+                    Should-HaveType -Actual $result.$type.Removed -Expected ([string[]])
+                    Should-HaveType -Actual $result.$type.Errors -Expected ([string[]])
                 }
             }
         }

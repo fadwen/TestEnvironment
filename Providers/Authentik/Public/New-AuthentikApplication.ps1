@@ -213,5 +213,5 @@ function New-AuthentikApplication {
     Write-Verbose ("Applications: $($result.CreatedApplications) created, $($result.UpdatedApplications) updated, " +
         "$($result.ProvidersCreated) providers, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

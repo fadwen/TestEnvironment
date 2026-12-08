@@ -36,7 +36,7 @@ function New-FreeIPADnsZone {
     if (-not ($enabled -and $enabled.result -eq $true)) {
         $result.DnsEnabled = $false
         Write-Warning 'The realm has no DNS server, so no zone is created; the hosts will be records without addresses.'
-        if ($PassThru) { return $result }
+        if ($PassThru) { return Complete-TestResult -Result $result }
         return
     }
 
@@ -129,5 +129,5 @@ function New-FreeIPADnsZone {
 
     $result.Zones = $zones.ToArray()
     Write-Verbose "DNS: $($result.ZonesCreated) zones created, $($result.RecordsCreated) records created, $($result.RecordsUpdated) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

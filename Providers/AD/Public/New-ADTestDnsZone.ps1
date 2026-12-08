@@ -40,7 +40,7 @@ function New-ADTestDnsZone {
         $result.DnsAvailable = $false
         Write-Warning ('The DnsServer module is not available, so no zone is created and the ' +
             "seeded computers will not resolve: $($_.Exception.Message)")
-        if ($PassThru) { return $result }
+        if ($PassThru) { return Complete-TestResult -Result $result }
         return
     }
 
@@ -169,5 +169,5 @@ function New-ADTestDnsZone {
 
     Write-Verbose ("DNS: $($result.ZonesCreated) zones created, $($result.DeviceRecords) device records, " +
         "$($result.ExtraRecords) other records, $($result.Errors.Count) problems")
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

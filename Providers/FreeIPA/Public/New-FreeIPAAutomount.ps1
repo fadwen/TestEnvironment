@@ -110,5 +110,5 @@ function New-FreeIPAAutomount {
 
     $result.Keys = $keys.ToArray()
     Write-Verbose "Automount: $($result.LocationsCreated) locations, $($result.MapsCreated) maps created, $($result.KeysCreated) keys created, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

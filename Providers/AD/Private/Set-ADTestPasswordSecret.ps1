@@ -239,6 +239,6 @@
 
     end {
         Write-Verbose "Completed Set-ADTestPasswordSecret - CorrelationId: $CorrelationId"
-        return [PSCustomObject]$result
+        return [PSCustomObject](Complete-TestResult -Result $result)
     }
 }

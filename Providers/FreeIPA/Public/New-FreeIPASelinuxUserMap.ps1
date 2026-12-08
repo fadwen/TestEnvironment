@@ -88,5 +88,5 @@ function New-FreeIPASelinuxUserMap {
 
     $result.Maps = $maps.ToArray()
     Write-Verbose "SELinux maps: $($result.CreatedMaps) created, $($result.UpdatedMaps) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }
