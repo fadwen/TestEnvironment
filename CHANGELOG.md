@@ -114,7 +114,8 @@ All notable changes to this module are recorded here. Format follows
   from a message joined with `+`, which binds the message and the inner exception as one
   argument. Every exception, error record and error detail in the module is now built with
   `::new()`, and the contract test that allowed `New-Object` for those three types allows it
-  for none (#80).
+  for none. The vault error also quoted the vault's own sentence with a second period after it,
+  `...vault.. If the vault is locked`, and now ends it with one (#80).
 - **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
   did not parse was reported and skipped, and `Import-Module` returned a module without that
   file's function; Windows PowerShell already failed the import. The loader now stops at the
