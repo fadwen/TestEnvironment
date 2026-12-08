@@ -11,7 +11,9 @@ function Save-ADTestServiceAccountPassword {
 
         Nothing is written to disk unless -ExportPasswordFile is given. A vault that refuses the
         passwords is reported with a warning and is not replaced by a file the caller did not
-        ask for. When the passwords were kept nowhere, a warning says so and says where they
+        ask for, and a vault that took only some of them, because entries were skipped, is
+        reported with the accounts it did not take and why. When passwords were kept nowhere,
+        a warning says so and says where they
         still are: in the result of the calling command under -ResultReturned, and nowhere
         without it. It also says what to do about it, because passing a switch on a second run
         does nothing: the accounts exist by then, so no password is generated.
@@ -51,9 +53,9 @@ function Save-ADTestServiceAccountPassword {
 
     .OUTPUTS
         TestEnvironment.ADServiceAccountPasswordResult. SecretStoreResult is what the vault
-        step returned, also when it returned errors. Stored is whether the vault took the
-        passwords, PasswordFile is the path of the file that was written, and Kept is whether
-        the passwords went to the vault or to the file.
+        step returned, also when it returned errors. Stored is whether the vault took every
+        password and StoredCount is how many it took, PasswordFile is the path of the file
+        that was written, and Kept is whether every password went to the vault or to the file.
 
     .EXAMPLE
         $kept = Save-ADTestServiceAccountPassword -PasswordData $entries -ExportPasswordFile
@@ -108,6 +110,7 @@ function Save-ADTestServiceAccountPassword {
     $secretStoreResult = $null
     $passwordFile = $null
     $stored = $false
+    $storedCount = 0
 
     if ($PasswordData.Count -gt 0) {
         if ($UseSecretStore -and $PSCmdlet.ShouldProcess($VaultName, 'Store the service account passwords')) {
@@ -123,11 +126,29 @@ function Save-ADTestServiceAccountPassword {
                 }
 
                 $secretStoreResult = Invoke-ADTestSecretStoreOrchestration @orchestrationParams
+                $countProperty = $secretStoreResult.PSObject.Properties['PasswordsStored']
+                if ($null -ne $countProperty) { $storedCount = [int]$countProperty.Value }
+
                 if (@($secretStoreResult.Errors).Count -gt 0) {
                     Write-Warning ('SecretStore orchestration completed with errors: ' +
                         "$(@($secretStoreResult.Errors) -join '; ')")
-                } else {
+                } elseif ($storedCount -eq $PasswordData.Count) {
                     $stored = $true
+                } elseif (-not $WhatIfPreference) {
+                    # No error, and not every password in the vault: entries were skipped. A
+                    # secret of that name was there already, the password was not a
+                    # SecureString, or the write was declined.
+                    $skipped = @()
+                    $detailProperty = $secretStoreResult.PSObject.Properties['SecretResult']
+                    if ($null -ne $detailProperty -and $null -ne $detailProperty.Value) {
+                        $skipped = @($detailProperty.Value.SkippedSecrets | ForEach-Object {
+                                '{0} ({1})' -f $_.ServiceAccount, $_.SkipReason
+                            })
+                    }
+                    $skipText = ''
+                    if ($skipped.Count -gt 0) { $skipText = " Not stored: $($skipped -join '; ')." }
+                    Write-Warning ("The vault '$VaultName' holds $storedCount of the " +
+                        "$($PasswordData.Count) service account passwords.$skipText")
                 }
             } catch {
                 Write-Warning "SecretStore orchestration failed: $($_.Exception.Message)"
@@ -160,7 +181,12 @@ function Save-ADTestServiceAccountPassword {
                 $where = 'They are in the PasswordData of the result this command returned, and nowhere ' +
                     'else; if that result was not kept in a variable they cannot be recovered. '
             }
-            Write-Warning ("The $($PasswordData.Count) generated service account passwords were not kept " +
+            $howMany = "The $($PasswordData.Count) generated service account passwords were"
+            if ($storedCount -gt 0) {
+                $howMany = "$($PasswordData.Count - $storedCount) of the $($PasswordData.Count) generated " +
+                    'service account passwords were'
+            }
+            Write-Warning ("$howMany not kept " +
                 "in a vault or a file. $where" +
                 '-UseSecretStore and -ExportPasswordFile work only on the run that creates the accounts: ' +
                 'a later run skips the accounts that exist and generates no password. To have the ' +
@@ -174,6 +200,7 @@ function Save-ADTestServiceAccountPassword {
         SecretStoreResult = $secretStoreResult
         PasswordFile = $passwordFile
         Stored = $stored
+        StoredCount = $storedCount
         Kept = ($stored -or [bool]$passwordFile)
     }
 }

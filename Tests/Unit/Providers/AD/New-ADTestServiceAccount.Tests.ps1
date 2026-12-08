@@ -110,7 +110,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
 
     It 'does not say the passwords are in a vault that refused them, when the file was written' {
         InModuleScope TestEnvironment {
-            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 0; Errors = @('denied') } }
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @('denied') } }
 
             $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -ExportPasswordFile -Confirm:$false -WarningAction SilentlyContinue
 
@@ -121,7 +121,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
             Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
 
             # And says so when the vault took them.
-            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 25; Errors = @() } }
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }
             $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
             Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab' }
         }
@@ -202,13 +202,13 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
 
     It 'stores the passwords in the vault under -UseSecretStore and writes no file, also when the vault refuses them' {
         InModuleScope TestEnvironment {
-            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 25; Errors = @() } }
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }
             $result = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
 
             Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly -ParameterFilter {
                 $VaultName -eq 'Lab' -and @($PasswordData).Count -eq 25
             }
-            $result.SecretStoreResult.TotalStored | Should-Be 25
+            $result.SecretStoreResult.PasswordsStored | Should-Be 25
             $result.VaultName | Should-Be 'Lab'
             $result.PasswordFile | Should-BeNull
 

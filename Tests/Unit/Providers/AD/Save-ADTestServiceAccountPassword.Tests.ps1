@@ -25,7 +25,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Export-ADTestPasswordDocumentation { 'C:\out\ServiceAccountPW.txt' }
-            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 2; Errors = @() } }
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } }
             $script:Entries = @(
                 @{ ServiceAccountName = 'ZZ-TEST-svc-a'; Password = ConvertTo-TestSecureString -PlainText 'example-a' }
                 @{ ServiceAccountName = 'ZZ-TEST-svc-b'; Password = ConvertTo-TestSecureString -PlainText 'example-b' }
@@ -109,7 +109,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                     $VaultName -eq 'Lab' -and $GlobalVault -and $null -ne $VaultPassword -and @($PasswordData).Count -eq 2
                 }
                 Should-NotInvoke Export-ADTestPasswordDocumentation
-                $result.SecretStoreResult.TotalStored | Should-Be 2
+                $result.SecretStoreResult.PasswordsStored | Should-Be 2
                 $result.PasswordFile | Should-BeNull
                 $result.Stored | Should-BeTrue
                 $result.Kept | Should-BeTrue
@@ -123,7 +123,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
                 Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly
                 Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly
-                $result.SecretStoreResult.TotalStored | Should-Be 2
+                $result.SecretStoreResult.PasswordsStored | Should-Be 2
                 $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
             }
         }
@@ -161,7 +161,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                 if ($Case -eq 'throws') {
                     Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
                 } else {
-                    Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 0; Errors = @('denied') } }
+                    Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @('denied') } }
                 }
 
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -WarningVariable warnings -WarningAction SilentlyContinue
@@ -235,13 +235,75 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'reports the vault as not having stored the passwords when it returns errors, though it returned a result' {
             InModuleScope TestEnvironment {
-                Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 0; Errors = @('denied') } }
+                Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @('denied') } }
 
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -ExportPasswordFile -WarningAction SilentlyContinue
 
                 $result.SecretStoreResult | Should-NotBeNull
                 $result.Stored | Should-BeFalse
                 $result.Kept | Should-BeTrue
+            }
+        }
+
+        It 'does not report passwords as stored when the vault skipped every one, and says they were not kept' {
+            # No error is returned for a skipped entry, so the absence of errors once counted as
+            # stored and the warning that the passwords were lost was never written.
+            InModuleScope TestEnvironment {
+                Mock Invoke-ADTestSecretStoreOrchestration {
+                    [PSCustomObject]@{
+                        PasswordsStored = 0
+                        Errors = @()
+                        SecretResult = [PSCustomObject]@{
+                            SkippedSecrets = @(
+                                [PSCustomObject]@{ ServiceAccount = 'ZZ-TEST-svc-a'; SkipReason = 'Secret already exists' }
+                                [PSCustomObject]@{ ServiceAccount = 'ZZ-TEST-svc-b'; SkipReason = 'The write was not confirmed' }
+                            )
+                        }
+                    }
+                }
+
+                $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -VaultName 'Lab' -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $result.Stored | Should-BeFalse
+                $result.StoredCount | Should-Be 0
+                $result.Kept | Should-BeFalse
+                $partial = @($warnings | Where-Object { "$_" -like "The vault 'Lab' holds 0 of the 2 service account passwords.*" })
+                $partial | Should-BeCollection -Count 1
+                "$($partial[0])" | Should-BeLikeString '*ZZ-TEST-svc-a (Secret already exists); ZZ-TEST-svc-b (The write was not confirmed).'
+                @($warnings | Where-Object { "$_" -like 'The 2 generated service account passwords were not kept*' }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
+        It 'says how many passwords were lost when the vault took only some' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-ADTestSecretStoreOrchestration {
+                    [PSCustomObject]@{
+                        PasswordsStored = 1
+                        Errors = @()
+                        SecretResult = [PSCustomObject]@{
+                            SkippedSecrets = @(
+                                [PSCustomObject]@{ ServiceAccount = 'ZZ-TEST-svc-b'; SkipReason = 'Secret already exists' }
+                            )
+                        }
+                    }
+                }
+
+                $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -VaultName 'Lab' -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $result.Stored | Should-BeFalse
+                $result.StoredCount | Should-Be 1
+                $result.Kept | Should-BeFalse
+                @($warnings | Where-Object { "$_" -like "The vault 'Lab' holds 1 of the 2*Not stored: ZZ-TEST-svc-b (Secret already exists)." }) |
+                    Should-BeCollection -Count 1
+                @($warnings | Where-Object { "$_" -like '1 of the 2 generated service account passwords were not kept*' }) |
+                    Should-BeCollection -Count 1
+
+                # The file holds every password, so with it nothing is lost.
+                $both = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -ExportPasswordFile -WarningVariable bothWarnings -WarningAction SilentlyContinue
+                $both.Stored | Should-BeFalse
+                $both.Kept | Should-BeTrue
+                @($bothWarnings | Where-Object { "$_" -like '*were not kept*' }) | Should-BeCollection -Count 0
             }
         }
 

@@ -107,6 +107,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The AD seed counts the passwords the vault took.** Under `-UseSecretStore` the seed read a
+  count that the step storing the passwords never set, so `New-TestEnvironment` reported
+  `Stored  passwords in vault` with no number, and `New-ADTestServiceAccount` took a vault that
+  returned no error to have stored every password. A vault that skipped entries, because a secret
+  of that name existed, a password was not a `SecureString` or the write was declined, was
+  reported as holding them all, and the warning that passwords were kept nowhere was not
+  written. The count is now the number stored, a vault that took only some is reported with the
+  accounts it did not take and why, and the warning says how many passwords were lost (#192).
 - **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
   did not parse was reported and skipped, and `Import-Module` returned a module without that
   file's function; Windows PowerShell already failed the import. The loader now stops at the

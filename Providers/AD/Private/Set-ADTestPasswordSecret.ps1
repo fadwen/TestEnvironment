@@ -40,7 +40,9 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing storage operation results
+        PSCustomObject containing storage operation results. TotalStored is how many of the
+        TotalPasswords the vault now holds; StoredSecrets, SkippedSecrets and FailedSecrets
+        hold one entry for each password, and a skipped entry carries its SkipReason.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -81,6 +83,8 @@
             CorrelationId = $CorrelationId
             VaultName = $VaultName
             TotalPasswords = $PasswordData.Count
+            # The one count the callers read: how many of the passwords the vault now holds.
+            TotalStored = 0
             StoredSecrets = [System.Collections.Generic.List[object]]::new()
             SkippedSecrets = [System.Collections.Generic.List[object]]::new()
             FailedSecrets = [System.Collections.Generic.List[object]]::new()
@@ -249,6 +253,7 @@
 
             # Summary
             $storedCount = $result.StoredSecrets.Count
+            $result.TotalStored = $storedCount
             $skippedCount = $result.SkippedSecrets.Count
             $failedCount = $result.FailedSecrets.Count
 

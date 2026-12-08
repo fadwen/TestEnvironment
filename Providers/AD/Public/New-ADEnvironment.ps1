@@ -361,7 +361,7 @@
                         "Processed $($r.TotalAccounts) service accounts"
                         "Created $($r.CreatedAccounts) new service accounts"
                         if ($r.UseSecretStore -and $r.SecretStoreResult) {
-                            "Stored $($r.SecretStoreResult.TotalStored) passwords in vault: $($r.VaultName)"
+                            "Stored $($r.SecretStoreResult.PasswordsStored) passwords in vault: $($r.VaultName)"
                         }
                         # Its own statement, so the path of a plain-text file is reported when
                         # the vault was used as well.

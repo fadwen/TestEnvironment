@@ -212,7 +212,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); PasswordFile = $null; Errors = @() } }
             Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.txt' }
-            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 2; Errors = @() } }
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } }
 
             $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -PassThru -Confirm:$false
 
@@ -235,7 +235,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                     CreatedAccounts = 2
                     PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
                     PasswordFile = if ($ExportPasswordFile) { 'C:\pw\ServiceAccountPW.txt' } else { $null }
-                    SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ TotalStored = 2; Errors = @() } } else { $null }
+                    SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } } else { $null }
                     UseSecretStore = [bool]$UseSecretStore
                     VaultName = if ($UseSecretStore) { $VaultName } else { $null }
                     Errors = @()
@@ -253,7 +253,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
             $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
             $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'
-            $r.Operations.ServiceAccounts.Results.SecretStoreResult.TotalStored | Should-Be 2
+            $r.Operations.ServiceAccounts.Results.SecretStoreResult.PasswordsStored | Should-Be 2
             $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
         }
     }
@@ -268,7 +268,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                     CreatedAccounts = 2
                     PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
                     PasswordFile = 'C:\pw\ServiceAccountPW.txt'
-                    SecretStoreResult = [PSCustomObject]@{ TotalStored = 2; Errors = @() }
+                    SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 2; Errors = @() }
                     PasswordsKept = $true
                     UseSecretStore = $true
                     VaultName = $VaultName
@@ -289,6 +289,8 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             $null = New-ADEnvironment @bothArgs
 
             Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $UseSecretStore -and $ExportPasswordFile }
+            # The number is the orchestration's PasswordsStored. The line once read a property
+            # that result does not have and said 'Stored  passwords in vault'.
             Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 2 passwords in vault: Lab' }
             Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter {
                 $Message -eq 'Password file created: C:\pw\ServiceAccountPW.txt'
