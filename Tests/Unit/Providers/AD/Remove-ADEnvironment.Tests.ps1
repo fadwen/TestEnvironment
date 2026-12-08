@@ -37,6 +37,16 @@ BeforeAll {
 
 Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
+    # The command renders its progress and its summary with Write-TestMessage and Write-Host.
+    # Both are mocked for every test here, so a run prints the result of the tests and not the
+    # console output of the command.
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Write-TestMessage { }
+            Mock Write-Host { }
+        }
+    }
+
     # The companion GPO is the one object teardown removes that lives outside OU=TestData,
     # and deleting a GPO cannot be undone. These pin the guard that stops a teardown
     # removing a real policy that happens to carry the same name.
@@ -45,7 +55,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         BeforeEach {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
                 Mock Import-Module { }
                 Mock Get-ADUser { @() }
                 Mock Get-ADComputer { @() }
@@ -129,7 +138,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         BeforeEach {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
                 Mock Get-ADUser {
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
@@ -223,7 +231,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         BeforeEach {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
 
                 Mock Get-ADUser {
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
@@ -278,7 +285,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         BeforeEach {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
 
                 Mock Get-ADUser {
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
@@ -359,7 +365,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             # to OU=Groups.
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
                 Mock Get-ADUser { @() }
                 Mock Get-ADComputer { @() }
                 Mock Get-ADOrganizationalUnit { @() }
@@ -384,7 +389,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'removes a tagged password settings object, which lives outside OU=TestData' {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
                 Mock Get-ADUser { @() }
                 Mock Get-ADComputer { @() }
                 Mock Get-ADGroup { @() }
@@ -414,7 +418,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             # The tag is the only thing that claims one now.
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
                 Mock Write-Warning { }
                 Mock Get-ADUser { @() }
                 Mock Get-ADComputer { @() }
@@ -443,7 +446,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'leaves out what -Keep names, and every other provider has that parameter too' {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
                 Mock Get-ADUser { @([PSCustomObject]@{ Name = 'ZZ-TEST-x'; SamAccountName = 'x'; adminDescription = 'ZZ-TEST-seed'; DistinguishedName = 'CN=x,DC=contoso,DC=com' }) }
                 Mock Get-ADComputer { @([PSCustomObject]@{ Name = 'ZZ-TEST-c'; adminDescription = 'ZZ-TEST-seed'; DistinguishedName = 'CN=c,DC=contoso,DC=com' }) }
                 Mock Get-ADGroup { @() }
@@ -470,7 +472,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         BeforeEach {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Write-TestMessage { }
                 Mock Get-ADComputer { @() }
                 Mock Get-ADOrganizationalUnit { @() }
                 Mock Get-ADFineGrainedPasswordPolicy { @() }
