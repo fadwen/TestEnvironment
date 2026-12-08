@@ -332,9 +332,13 @@ Import-Module -Name $Manifest
         $plain | Should-BeLikeString '*TestEnvironmentcouldnotload*Get-TestBrokenFile.ps1*'
     }
 
-    It 'disposes the FreeIPA client and clears its state when the module is removed' {
+    It 'releases what every provider holds and clears every variable when the module is removed' {
         # MOD-22. The handler named six connections and not the FreeIPA one, whose HttpClient
-        # holds sockets until it is disposed, nor the runtime or any provider's constants.
+        # holds sockets until it is disposed, nor the runtime or any provider's constants. The
+        # names are not listed here: whatever the module has assigned by the time it is removed
+        # has to be gone. Three things are not variables of the module's own and are checked
+        # by what they are: the client, the two client secrets, and the AD server pin, which
+        # sits in a table the scope had before the module assigned anything.
         $command = @'
 param($Manifest)
 $ErrorActionPreference = 'Stop'
@@ -343,31 +347,62 @@ $module = Get-Module -Name TestEnvironment
 $state = & $module { $ExecutionContext.SessionState }
 Add-Type -AssemblyName System.Net.Http
 $client = [System.Net.Http.HttpClient]::new()
+$pingOneSecret = [System.Security.SecureString]::new()
+$oneLoginSecret = [System.Security.SecureString]::new()
+foreach ($character in 'example'.ToCharArray()) {
+    $pingOneSecret.AppendChar($character)
+    $oneLoginSecret.AppendChar($character)
+}
 & $module {
-    param($Client)
+    param($Client, $PingOneSecret, $OneLoginSecret)
     $script:FreeIPAConnection = @{ BaseUrl = 'https://ipa.example.test'; Client = $Client }
     $script:OktaConnection = @{ OrgUrl = 'https://example.okta.test' }
+    $script:PingOneConnection = @{ EnvironmentId = 'example'; ClientSecret = $PingOneSecret; AccessToken = 'example' }
+    $script:OneLoginConnection = @{ Subdomain = 'example'; ClientSecret = $OneLoginSecret; AccessToken = 'example' }
     $script:ActiveProvider = 'Okta'
-} $client
-$before = foreach ($name in 'FreeIPAConnection', 'OktaConnection', 'ActiveProvider', 'TestEnvironmentRuntime',
-    'OktaRepairStep', 'TestEnvironmentProvider', 'TestEnvironmentDefaultPrefix') {
+    Set-ADTestServerPin -Server 'dc01.example.test'
+} $client $pingOneSecret $oneLoginSecret
+$planted = 'FreeIPAConnection', 'OktaConnection', 'PingOneConnection', 'OneLoginConnection', 'ActiveProvider',
+    'TestEnvironmentRuntime', 'OktaRepairStep', 'TestEnvironmentProvider', 'TestEnvironmentDefaultPrefix'
+$before = foreach ($name in $planted) {
     if ($null -eq $state.PSVariable.Get($name)) { $name }
 }
+$initial = @($state.PSVariable.GetValue('TestEnvironmentInitialVariable'))
+# $foreach is the enumerator of whichever foreach statement is running, PowerShell's and not
+# the module's.
+$assigned = @(& $module { (Get-Variable -Scope Script).Name } |
+        Where-Object { $initial -notcontains $_ -and $_ -ne 'foreach' })
+$defaults = $state.PSVariable.GetValue('PSDefaultParameterValues')
+$pinKeys = '*-AD*:Server', '*-DnsServer*:ComputerName'
+$pinnedBefore = @($pinKeys | Where-Object { $defaults.ContainsKey($_) }).Count
 Remove-Module -Name TestEnvironment
-$after = foreach ($variable in $state.PSVariable.GetValue('TestEnvironmentInitialVariable')) { $variable }
-$left = foreach ($name in 'FreeIPAConnection', 'OktaConnection', 'ActiveProvider', 'TestEnvironmentRuntime',
-    'OktaRepairStep', 'TestEnvironmentProvider', 'TestEnvironmentDefaultPrefix') {
+$left = foreach ($name in $assigned) {
     if ($null -ne $state.PSVariable.Get($name)) { $name }
 }
+$pinLeft = @($pinKeys | Where-Object { $defaults.ContainsKey($_) })
 $disposed = $false
 try {
     $null = $client.GetAsync('http://127.0.0.1:9/')
 } catch {
     $disposed = $_.Exception.GetBaseException() -is [System.ObjectDisposedException]
 }
+$secretDisposed = foreach ($secret in $pingOneSecret, $oneLoginSecret) {
+    try {
+        # A property read on a disposed SecureString comes back empty in PowerShell; a method
+        # call throws.
+        $secret.AppendChar('x')
+        $false
+    } catch {
+        $_.Exception.GetBaseException() -is [System.ObjectDisposedException]
+    }
+}
 'missing-before=' + (@($before) -join ',')
+'assigned-enough=' + ($assigned.Count -ge $planted.Count)
+'pinned-before=' + $pinnedBefore
 'left-after=' + (@($left) -join ',')
+'pin-left=' + ($pinLeft -join ',')
 'disposed=' + $disposed
+'secrets-disposed=' + ($secretDisposed -join ',')
 '@
         $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
         $scriptPath = Join-Path -Path $TestDrive -ChildPath 'Remove.ps1'
@@ -383,6 +418,10 @@ try {
         ($lines -contains 'missing-before=') | Should-BeTrue -Because ($lines -join "`n")
         ($lines -contains 'left-after=') | Should-BeTrue -Because ($lines -join "`n")
         ($lines -contains 'disposed=True') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'assigned-enough=True') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'pinned-before=2') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'pin-left=') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'secrets-disposed=True,True') | Should-BeTrue -Because ($lines -join "`n")
     }
 }
 

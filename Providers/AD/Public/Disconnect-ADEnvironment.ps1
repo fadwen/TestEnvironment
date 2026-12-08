@@ -60,8 +60,7 @@ function Disconnect-ADEnvironment {
     }
 
     if ($PSCmdlet.ShouldProcess($previous.DNSName, 'Clear the recorded Active Directory connection')) {
-        Set-ADTestServerPin -Clear
-        $script:ADConnection = $null
+        Clear-ADTestConnection
         Write-Verbose "Disconnected from $($previous.DNSName)"
 
         if ($PassThru) {

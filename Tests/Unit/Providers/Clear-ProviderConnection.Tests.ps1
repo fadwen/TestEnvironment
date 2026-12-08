@@ -1,0 +1,130 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    The local half of a disconnect, for the four providers whose connection holds more than a
+    variable. Each Disconnect command and the module's OnRemove handler call the same helper,
+    so what is pinned here holds for both. The removal itself is in Module.Contract.Tests.ps1.
+#>
+
+BeforeAll {
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
+    if (-not (Get-Module -Name TestEnvironment)) {
+        Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+Describe 'Provider connection cleanup' -Tag 'Unit', 'Private' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            $script:SavedConnection = @{}
+            foreach ($name in 'ADConnection', 'FreeIPAConnection', 'PingOneConnection', 'OneLoginConnection') {
+                $script:SavedConnection[$name] = Get-Variable -Name $name -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+            }
+            $script:SavedDefault = $script:PSDefaultParameterValues
+            $script:PSDefaultParameterValues = @{}
+            Mock Write-Verbose { }
+            # Disconnect-OneLoginEnvironment revokes the token before it clears the connection.
+            Mock Invoke-TestWebRequest { }
+        }
+    }
+
+    AfterEach {
+        InModuleScope TestEnvironment {
+            foreach ($name in $script:SavedConnection.Keys) {
+                Set-Variable -Name $name -Scope Script -Value $script:SavedConnection[$name]
+            }
+            $script:PSDefaultParameterValues = $script:SavedDefault
+        }
+    }
+
+    Context 'Core Functionality' {
+        It 'zeroes the <Provider> client secret and forgets the connection, through <Command>' -ForEach @(
+            @{ Provider = 'PingOne'; Command = 'Clear-PingOneConnection' }
+            @{ Provider = 'PingOne'; Command = 'Disconnect-PingOneEnvironment' }
+            @{ Provider = 'OneLogin'; Command = 'Clear-OneLoginConnection' }
+            @{ Provider = 'OneLogin'; Command = 'Disconnect-OneLoginEnvironment' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Provider = $Provider; Command = $Command } {
+                $secret = ConvertTo-TestSecureString -PlainText 'example-value'
+                $connection = @{
+                    EnvironmentId = 'example'
+                    Subdomain = 'example'
+                    ApiHost = 'example.onelogin.test'
+                    ClientId = 'example'
+                    ClientSecret = $secret
+                    AccessToken = 'example'
+                }
+                Set-Variable -Name "${Provider}Connection" -Scope Script -Value $connection
+
+                $arguments = @{}
+                if ((Get-Command -Name $Command).Parameters.ContainsKey('Confirm')) { $arguments['Confirm'] = $false }
+                & $Command @arguments
+
+                # A method call on a disposed SecureString throws; a property read does not.
+                $failure = $null
+                try { $secret.AppendChar('x') } catch { $failure = $_.Exception.GetBaseException() }
+                $failure | Should-HaveType ([System.ObjectDisposedException])
+                $null -eq $connection.AccessToken | Should-BeTrue
+                $left = Get-Variable -Name "${Provider}Connection" -Scope Script -ErrorAction SilentlyContinue
+                $null -eq $left | Should-BeTrue
+            }
+        }
+
+        It 'disposes the FreeIPA client and forgets the connection, through <Command>' -ForEach @(
+            @{ Command = 'Clear-FreeIPAConnection' }
+            @{ Command = 'Disconnect-FreeIPAEnvironment' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command } {
+                $client = [PSCustomObject]@{ Disposed = 0 }
+                $client | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Disposed++ }
+                $script:FreeIPAConnection = @{ BaseUrl = 'https://ipa.example.test'; Identity = 'example'; Client = $client }
+
+                $arguments = @{}
+                if ((Get-Command -Name $Command).Parameters.ContainsKey('Confirm')) { $arguments['Confirm'] = $false }
+                & $Command @arguments
+
+                $client.Disposed | Should-Be 1
+                $null -eq $script:FreeIPAConnection | Should-BeTrue
+            }
+        }
+
+        It 'removes the domain controller pin and forgets the AD connection, through <Command>' -ForEach @(
+            @{ Command = 'Clear-ADTestConnection' }
+            @{ Command = 'Disconnect-ADEnvironment' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command } {
+                Set-ADTestServerPin -Server 'dc01.example.test'
+                $script:ADConnection = [PSCustomObject]@{ DNSName = 'example.test' }
+                $script:PSDefaultParameterValues['Other-Command:Name'] = 'kept'
+
+                $arguments = @{}
+                if ((Get-Command -Name $Command).Parameters.ContainsKey('Confirm')) { $arguments['Confirm'] = $false }
+                & $Command @arguments
+
+                $script:PSDefaultParameterValues.ContainsKey('*-AD*:Server') | Should-BeFalse
+                $script:PSDefaultParameterValues.ContainsKey('*-DnsServer*:ComputerName') | Should-BeFalse
+                $script:PSDefaultParameterValues['Other-Command:Name'] | Should-Be 'kept'
+                $null -eq $script:ADConnection | Should-BeTrue
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+        It 'does nothing when there is no <Name>' -ForEach @(
+            @{ Name = 'ADConnection'; Command = 'Clear-ADTestConnection' }
+            @{ Name = 'FreeIPAConnection'; Command = 'Clear-FreeIPAConnection' }
+            @{ Name = 'PingOneConnection'; Command = 'Clear-PingOneConnection' }
+            @{ Name = 'OneLoginConnection'; Command = 'Clear-OneLoginConnection' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Name = $Name; Command = $Command } {
+                Remove-Variable -Name $Name -Scope Script -ErrorAction SilentlyContinue
+
+                & $Command -ErrorAction Stop
+
+                $left = Get-Variable -Name $Name -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+                $null -eq $left | Should-BeTrue
+            }
+        }
+    }
+}

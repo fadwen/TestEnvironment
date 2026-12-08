@@ -14,7 +14,10 @@
 # on somebody who only wanted to seed an Okta org from a Linux container.
 
 # What the scope held before the module put anything in it. OnRemove clears every variable that
-# is not in this list, so state a provider adds later is cleared without being named there.
+# is not in this list, so a variable a provider adds later is cleared without being named there.
+# State that is not a variable of the module's own - a client to dispose, a secret to zero, an
+# entry in a table the scope already had - is released first, by that provider's
+# Clear-<Provider>Connection.
 $script:TestEnvironmentInitialVariable = @((Get-Variable -Scope Script).Name) + 'TestEnvironmentInitialVariable'
 
 $ModuleRoot = $PSScriptRoot
@@ -272,19 +275,26 @@ Export-ModuleMember -Function @(
 $ExecutionContext.SessionState.Module.OnRemove = {
     Write-Verbose 'Cleaning up TestEnvironment module'
 
-    # The FreeIPA connection holds an HttpClient, which keeps its sockets until it is disposed.
-    # Disconnect-TestEnvironment disposes it; removing the module while connected has to as well.
-    $freeIpaConnection = Get-Variable -Name FreeIPAConnection -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-    if ($freeIpaConnection -and $freeIpaConnection.Client) {
+    # The local half of every provider's disconnect, from the one copy its Disconnect command
+    # uses: the FreeIPA HttpClient is disposed, the PingOne and OneLogin client secrets are
+    # zeroed, and the AD server pin leaves $PSDefaultParameterValues. A provider that holds
+    # something is covered by having a private Clear-<Provider>Connection; nothing is named
+    # here. None of them makes a request, so the OneLogin token is not revoked: removing a
+    # module should not wait on a network call, and Disconnect-TestEnvironment is the way to
+    # revoke it.
+    $moduleRoot = $script:TestEnvironmentModuleRoot
+    $cleanups = @(Get-Command -Name 'Clear-*Connection' -CommandType Function -ErrorAction SilentlyContinue |
+            Where-Object { $_.ScriptBlock.File -and $_.ScriptBlock.File.StartsWith($moduleRoot) })
+    foreach ($cleanup in $cleanups) {
         try {
-            $freeIpaConnection.Client.Dispose()
+            & $cleanup
         } catch {
-            Write-Verbose "The FreeIPA HTTP client did not dispose cleanly: $($_.Exception.Message)"
+            Write-Verbose "$($cleanup.Name) did not finish: $($_.Exception.Message)"
         }
     }
 
-    # Every connection, with the tokens and secrets it holds, the runtime, and each provider's
-    # constants: whatever the module added to its scope since it was imported.
+    # Then every variable the module added to its scope since it was imported: what is left of
+    # each connection, the runtime, and each provider's constants.
     $initial = $script:TestEnvironmentInitialVariable
     foreach ($variable in @(Get-Variable -Scope Script)) {
         if ($initial -contains $variable.Name) { continue }
