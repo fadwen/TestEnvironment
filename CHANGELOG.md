@@ -80,8 +80,8 @@ All notable changes to this module are recorded here. Format follows
   and turns each list into an array where it returns the result, so a `-PassThru` result still
   holds arrays, as every other result in the module does. The arrays are now `string[]` where the
   entries are strings; they were `object[]`. A contract test now finds `+=` on a property that
-  its file gives an array or a list, as it already did for a variable and a hashtable entry.
-  (#147)
+  any file in the module gives an array or a list, inside a loop or not, as it already did in a
+  loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
 
