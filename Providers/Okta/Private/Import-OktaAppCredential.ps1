@@ -52,7 +52,7 @@
     )
 
     if (-not (Test-Path -LiteralPath $Path)) {
-        throw ("No service app credential at '$Path'. Run New-OktaServiceApp while " +
+        throw ("No service app credential at '$Path'. Run New-TestServiceApp while " +
             'connected with an SSWS token to create one.')
     }
 
@@ -70,7 +70,7 @@
             }
         }
         Write-Warning ("'$Path' stores the private key unencrypted, in the format used before this module " +
-            'encrypted credentials at rest. Re-run New-OktaServiceApp -Force with an SSWS token to replace it.')
+            'encrypted credentials at rest. Re-run New-TestServiceApp -Force with an SSWS token to replace it.')
         $record = $peek
         $privateJwk = $peek.privateJwk
         $protection = 'None'
@@ -80,7 +80,7 @@
             Required = 'orgUrl', 'clientId', 'appId'
             SecretField = 'privateJwkProtected'
             SecretLabel = 'key'
-            MissingRecordMessage = 'Run New-OktaServiceApp while connected with an SSWS token to create one.'
+            MissingRecordMessage = 'Run New-TestServiceApp while connected with an SSWS token to create one.'
             VaultPassword = $VaultPassword
         }
         $read = Import-TestCredentialRecord @recordArgs

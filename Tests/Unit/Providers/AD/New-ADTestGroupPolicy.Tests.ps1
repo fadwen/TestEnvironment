@@ -30,6 +30,7 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
+            Mock Write-Host { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
             Mock Import-Module { }
             Mock Get-ADOrganizationalUnit {

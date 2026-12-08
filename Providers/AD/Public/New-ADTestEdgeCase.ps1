@@ -817,7 +817,7 @@
             }
 
             Write-Host ''
-            $edgeNote = '  Remove-ADEnvironment removes OU=EdgeCases and everything in it,'
+            $edgeNote = '  Remove-TestEnvironment removes OU=EdgeCases and everything in it,'
             Write-Host $edgeNote -ForegroundColor Yellow
             Write-Host '  including the access control entries written above.' -ForegroundColor Yellow
 

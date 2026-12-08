@@ -117,8 +117,9 @@
             Import-Module Microsoft.PowerShell.SecretStore -Force -ErrorAction Stop
             Write-Verbose "SecretStore modules imported successfully"
         } catch {
-            throw ("SecretStore modules not available. Run Test-ADTestSecretStorePrerequisite first. Error: " +
-                "$($_.Exception.Message)")
+            throw ('The Microsoft.PowerShell.SecretManagement and Microsoft.PowerShell.SecretStore modules ' +
+                'could not be imported. Install both with Install-Module <name> -Scope CurrentUser and ' +
+                "run the command again. Error: $($_.Exception.Message)")
         }
 
         # SecretStore configuration is per USER, not per vault, and it is shared with every

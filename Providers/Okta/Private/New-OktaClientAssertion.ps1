@@ -67,7 +67,7 @@
     foreach ($member in @('n', 'e', 'd', 'p', 'q', 'dp', 'dq', 'qi')) {
         if (-not $PrivateJwk.$member) {
             throw ("The private JWK is missing the '$member' member, so it is a public key " +
-                'rather than a private one. Re-run New-OktaServiceApp to mint a new pair.')
+                'rather than a private one. Re-run New-TestServiceApp to mint a new pair.')
         }
     }
 

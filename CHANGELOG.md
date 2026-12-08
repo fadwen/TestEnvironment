@@ -8,6 +8,20 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The PingOne client secret is kept in the shared credential record.** `Connect-TestEnvironment
+  -Provider PingOne -SaveSecret` wrote a file of its own, `<environment>.pingone.secret`, holding
+  only the protected secret. It now writes `<environment>.pingone.json` through the writer every
+  other provider uses, so the record names the environment and the client it belongs to, and the
+  connect refuses a stored secret that was saved for another client id. `-UseSecretStore` keeps the
+  secret in a SecretStore vault and leaves only a pointer in the record, and `-VaultPassword`
+  opens that vault unattended. A `.pingone.secret` file saved by an earlier version is still read
+  when no record exists, with a warning that says how to replace it. Saving again writes the
+  record and removes that file, which was not restricted to the current user and off Windows
+  held the secret only encoded (#170).
+- **The AD seed stores each password through the one vault writer.** `New-ADTestServiceAccount
+  -UseSecretStore` called `Set-Secret` itself while every other provider went through
+  `Set-TestVaultSecret`. It now uses that writer, which takes the metadata the AD entries carry
+  (#170).
 - **The AD seed writes the service account passwords to a file only when asked.**
   `New-TestEnvironment`, with AD the connected provider, and `New-ADTestServiceAccount` wrote
   every generated password as plain text to `ServiceAccountPW-<timestamp>.txt` in the current folder by default, and again
@@ -88,8 +102,8 @@ All notable changes to this module are recorded here. Format follows
   and turns each list into an array where it returns the result, so a `-PassThru` result still
   holds arrays, as every other result in the module does. The arrays are now `string[]` where the
   entries are strings; they were `object[]`. A contract test now finds `+=` on a property that
-  its file gives an array or a list, as it already did for a variable and a hashtable entry.
-  (#147)
+  any file in the module gives an array or a list, inside a loop or not, as it already did in a
+  loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
 
@@ -106,6 +120,18 @@ All notable changes to this module are recorded here. Format follows
   controller pin of an AD connection is removed. Then it clears every variable the module added
   to its scope. It makes no request, so a OneLogin access token is not revoked; use
   `Disconnect-TestEnvironment` for that. (#79)
+- **A message that tells you to run a command names one you can run.** Seventeen errors, warnings
+  and console lines named a command the module does not export. The Okta and PingOne "not
+  connected" errors said to run `Connect-OktaEnvironment` and `Connect-PingOneEnvironment`; they
+  now say `Connect-TestEnvironment -Provider Okta` and `-Provider PingOne`. The Okta and Entra
+  service app messages named `New-OktaServiceApp`, `Get-OktaAccessToken`, `New-EntraServiceApp`
+  and `Get-EntraServiceApp`; they now name `New-TestServiceApp`, `Get-TestAccessToken` and
+  `Get-TestServiceApp`. The AD edge case summary names `Remove-TestEnvironment`. When
+  `New-ADTestServiceAccount -UseSecretStore` could not load the SecretManagement modules or
+  found no vault, the warning sent the reader to two private functions; it now names the modules
+  to install, and for a missing vault says that no password was stored and which commands store
+  them. A contract test reads every message in the module for the name of a command that is not
+  exported. (#181)
 - **`Get-ADTestPasswordFromVault` names the commands that fill the vault.** When the vault was
   missing, its error told the caller to create it with `Export-ADTestPasswordDocumentation
   -UseSecretStore`, a private function that has no such parameter and writes the plain-text file.
