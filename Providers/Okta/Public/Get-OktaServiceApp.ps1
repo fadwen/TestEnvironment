@@ -105,7 +105,7 @@
 
     if ($credential.protection -eq 'None') {
         Write-Warning ("The private key for $($credential.clientId) is stored UNENCRYPTED at " +
-            "'$CredentialPath'. Re-run New-OktaServiceApp -Force to replace it, adding " +
+            "'$CredentialPath'. Re-run New-TestServiceApp -Force to replace it, adding " +
             '-UseSecretStore if this platform has no DPAPI.')
     }
 

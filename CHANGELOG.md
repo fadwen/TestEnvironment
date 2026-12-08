@@ -93,6 +93,18 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A message that tells you to run a command names one you can run.** Seventeen errors, warnings
+  and console lines named a command the module does not export. The Okta and PingOne "not
+  connected" errors said to run `Connect-OktaEnvironment` and `Connect-PingOneEnvironment`; they
+  now say `Connect-TestEnvironment -Provider Okta` and `-Provider PingOne`. The Okta and Entra
+  service app messages named `New-OktaServiceApp`, `Get-OktaAccessToken`, `New-EntraServiceApp`
+  and `Get-EntraServiceApp`; they now name `New-TestServiceApp`, `Get-TestAccessToken` and
+  `Get-TestServiceApp`. The AD edge case summary names `Remove-TestEnvironment`. When
+  `New-ADTestServiceAccount -UseSecretStore` could not load the SecretManagement modules or
+  found no vault, the warning sent the reader to two private functions; it now names the modules
+  to install, and for a missing vault says that no password was stored and which commands store
+  them. A contract test reads every message in the module for the name of a command that is not
+  exported. (#181)
 - **`Get-ADTestPasswordFromVault` names the commands that fill the vault.** When the vault was
   missing, its error told the caller to create it with `Export-ADTestPasswordDocumentation
   -UseSecretStore`, a private function that has no such parameter and writes the plain-text file.

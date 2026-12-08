@@ -380,7 +380,7 @@
     } catch {
         $message = ("The app was created but a test token could not be issued yet: " +
             "$($_.Exception.Message). Grants can take a minute to propagate; retry with " +
-            'Get-OktaAccessToken.')
+            'Get-TestAccessToken.')
         $result.Warnings.Add($message)
         Write-Warning $message
     }
@@ -398,7 +398,7 @@
             # later needs an SSWS token, so throwing away the bootstrap credential before the
             # replacement has proven itself would leave no way back except the admin console.
             $message = ("Not revoking '$RevokeApiToken': the service app could not issue a " +
-                'token, so the credential replacing it is unproven. Re-run Get-OktaAccessToken ' +
+                'token, so the credential replacing it is unproven. Re-run Get-TestAccessToken ' +
                 'and revoke the API token by hand once it succeeds.')
             $result.Warnings.Add($message)
             Write-Warning $message
@@ -425,7 +425,7 @@
         default { "$resolvedCredentialPath (UNENCRYPTED)" }
     }
     Write-TestMessage -Message "Service app '$Label' created. Key: $where" -Type Info
-    Write-TestMessage -Message ("Reconnect with: Connect-OktaEnvironment -OrgUrl " +
+    Write-TestMessage -Message ("Reconnect with: Connect-TestEnvironment -Provider Okta -OrgUrl " +
         "$($connection.OrgUrl) -ServiceApp") -Type Info
 
     if ($PassThru) { return Complete-TestResult -Result $result }

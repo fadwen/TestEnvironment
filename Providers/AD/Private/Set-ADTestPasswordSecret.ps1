@@ -94,13 +94,24 @@
             Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
             Write-Verbose "SecretManagement module imported successfully"
         } catch {
-            throw "SecretManagement module not available. Run Test-ADTestSecretStorePrerequisite first. Error: $($_.Exception.Message)"
+            throw ('The Microsoft.PowerShell.SecretManagement module could not be imported. Install it ' +
+                'with Install-Module Microsoft.PowerShell.SecretManagement -Scope CurrentUser and run ' +
+                "the command again. Error: $($_.Exception.Message)")
         }
 
         # Verify vault exists
         $vault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
         if (-not $vault) {
-            throw "SecretStore vault '$VaultName' not found. Create it first using New-ADTestSecretVault."
+            # The orchestration runs the step that creates the vault before it calls this
+            # function. All that is known here is that the vault is not registered now and that
+            # nothing was stored, so that is all the message says, with the exported commands
+            # that create the vault and store the passwords. Where the passwords of this run
+            # are, and what to do about it, depends on -PassThru and -ExportPasswordFile, which
+            # Save-ADTestServiceAccountPassword knows and says in its own warning.
+            throw ("SecretStore vault '$VaultName' was not found after the step that creates it, so " +
+                'no password was stored. New-ADTestServiceAccount -UseSecretStore, or ' +
+                'New-TestEnvironment -UseSecretStore after Connect-TestEnvironment -Provider AD, ' +
+                'creates the vault and stores the passwords on the run that creates the accounts.')
         }
 
         Write-Verbose "Using vault: $VaultName"

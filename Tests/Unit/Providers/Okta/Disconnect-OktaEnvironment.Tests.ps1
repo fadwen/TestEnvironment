@@ -60,7 +60,7 @@ Describe 'Disconnect-OktaEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Disconnect-OktaEnvironment -Confirm:$false
 
-            { Get-OktaConnection } | Should-Throw -ExceptionMessage '*Connect-OktaEnvironment*'
+            { Get-OktaConnection } | Should-Throw -ExceptionMessage '*Connect-TestEnvironment -Provider Okta*'
         }
     }
 

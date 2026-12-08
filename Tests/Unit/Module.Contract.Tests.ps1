@@ -1129,6 +1129,73 @@ Get-Acl -Path "AD:\$distinguishedName"
         $offending | Should-BeCollection @()
     }
 
+    It 'names no command in a message that the module does not export' {
+        # A message that tells its reader to run a command names one they can run. The provider
+        # commands behind the dispatchers are not exported, so "Run Connect-OktaEnvironment" or
+        # "Create it first using New-ADTestSecretVault" sends the reader to a command that is not
+        # there. Every string in the module's source is read, apart from the ones only a
+        # developer sees: the message of Write-Verbose and Write-Debug, and the arguments of an
+        # attribute. Code inside $( ) in a string is a call, not text, and is left out. A string
+        # that is a command's name and nothing else is not excused: the name could reach a
+        # message through a variable, and no string in the module is one today. Command names
+        # are not case-sensitive, so neither is the match.
+        $language = 'System.Management.Automation.Language'
+        $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
+        $defined = @(
+            foreach ($source in $script:ModuleSource) {
+                $source.Ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $true).Name
+            }
+        )
+        $unexported = @($defined | Where-Object { $exported -notcontains $_ } | Sort-Object -Unique)
+        $unexported.Count | Should-BeGreaterThan 200
+        ($unexported -contains 'Connect-OktaEnvironment') | Should-BeTrue
+        $alternation = ($unexported | ForEach-Object { [regex]::Escape($_) }) -join '|'
+        $namesUnexported = [regex]::new(
+            "(?<![\w-])($alternation)(?![\w-])",
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                $strings = $source.Ast.FindAll({
+                        param($node)
+                        $node -is "$language.ExpandableStringExpressionAst" -or
+                        ($node -is "$language.StringConstantExpressionAst" -and
+                        $node.StringConstantType -ne 'BareWord')
+                    }, $true)
+                foreach ($string in $strings) {
+                    $developerOnly = $false
+                    for ($parent = $string.Parent; $null -ne $parent; $parent = $parent.Parent) {
+                        if ($parent -is "$language.AttributeAst") { $developerOnly = $true; break }
+                        if ($parent -is "$language.CommandAst") {
+                            $developerOnly = $parent.GetCommandName() -in 'Write-Verbose', 'Write-Debug'
+                            break
+                        }
+                        if ($parent -is "$language.StatementAst" -and
+                            $parent -isnot "$language.PipelineBaseAst") { break }
+                    }
+                    if ($developerOnly) { continue }
+
+                    $text = $string.Extent.Text
+                    if ($string -is "$language.ExpandableStringExpressionAst") {
+                        $calls = @($string.NestedExpressions |
+                                Where-Object { $_ -is "$language.SubExpressionAst" } |
+                                Sort-Object -Property { $_.Extent.StartOffset } -Descending)
+                        foreach ($call in $calls) {
+                            $start = $call.Extent.StartOffset - $string.Extent.StartOffset
+                            $text = $text.Remove($start, $call.Extent.Text.Length)
+                        }
+                    }
+
+                    $match = $namesUnexported.Match($text)
+                    if (-not $match.Success) { continue }
+                    '{0}:{1} names {2}' -f $source.Path, $string.Extent.StartLineNumber, $match.Value
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'serves help with a description for every exported function' {
         # With .EXTERNALHELP on every export there is no comment block to fall back on, so
         # a description here proves Get-Help found and read en-US/TestEnvironment-Help.xml.
