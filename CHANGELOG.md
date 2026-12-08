@@ -113,8 +113,9 @@ All notable changes to this module are recorded here. Format follows
   by" line of most seed steps, and a private function in `New-EntraRoleEligibility`. Each now
   names `New-TestEnvironment` or `Remove-TestEnvironment`, with the provider it is connected
   to. Five PingOne pages listed several related commands inside one link, which resolved to
-  nothing; each command has its own link. A contract test reads the help pages for both
-  (#193).
+  nothing; each command has its own link. Two pages said their step was the seed's last, and
+  each now says where it runs. A contract test reads the help pages, the about topic and the
+  README for both (#193).
 - **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
   did not parse was reported and skipped, and `Import-Module` returned a module without that
   file's function; Windows PowerShell already failed the import. The loader now stops at the

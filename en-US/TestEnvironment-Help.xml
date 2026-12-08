@@ -4930,7 +4930,7 @@ New-AuthentikNotificationRule
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, as its last step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the policies step and before the bindings that make the rules fire</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -9995,7 +9995,7 @@ New-FreeIPACertMapRule
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, as its last step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, after the SELinux user maps and before the CA ACLs and the certificates</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
