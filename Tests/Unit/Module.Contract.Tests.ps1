@@ -56,18 +56,50 @@ BeforeAll {
 
     . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/CommandAst.ps1')
 
+    # One parsed script, in the one shape every list of source below holds. File is the name,
+    # which the tests that allow a named file compare with; Path is the path from the repository
+    # root, which tells apart the files that share a name, such as each provider's Initialize.ps1.
+    $script:ReadSource = {
+        param($File)
+        [PSCustomObject]@{
+            File = $File.Name
+            Path = $File.FullName.Substring($script:ModuleRoot.Length + 1)
+            FullName = $File.FullName
+            Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $File.FullName, [ref]$null, [ref]$null)
+        }
+    }
+
     # The module's source, parsed once for the tests that read it as source.
     $script:ModuleSource = @(
         foreach ($folder in 'Core', 'Public', 'Providers') {
             $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
             foreach ($file in Get-ChildItem -Path $folderPath -Filter *.ps1 -Recurse) {
-                [PSCustomObject]@{
-                    File = $file.Name
-                    FullName = $file.FullName
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
-                }
+                & $script:ReadSource $file
             }
+        }
+    )
+
+    # The scripts that ship or build the module and are not its source: the root module and the
+    # Build and Verify scripts. The tests whose scope is "every script but the tests" read this
+    # with $script:ModuleSource.
+    $script:ScriptSource = @(
+        & $script:ReadSource (
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1'))
+        foreach ($folder in 'Build', 'Verify') {
+            $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+            foreach ($file in Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse) {
+                & $script:ReadSource $file
+            }
+        }
+    )
+
+    # The test files and their helpers, for the tests whose scope is every script in the
+    # repository.
+    $script:TestSource = @(
+        $testFolder = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        foreach ($file in Get-ChildItem -LiteralPath $testFolder -Filter *.ps1 -Recurse) {
+            & $script:ReadSource $file
         }
     )
 
@@ -112,7 +144,7 @@ BeforeAll {
                 }
                 $given = Get-TestCommandScriptBlock -Command $call -Scope $source.Ast
                 [PSCustomObject]@{
-                    File = $source.File
+                    File = $source.Path
                     Line = $call.Extent.StartLineNumber
                     Blocks = @($given.Blocks)
                     Unread = @($given.Unread)
@@ -561,7 +593,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                             $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
                             $automatic -contains $node.VariablePath.UserPath
                         }, $true)) {
-                    '{0}:{1} reads ${2}' -f $file.Name, $read.Extent.StartLineNumber, $read.VariablePath.UserPath
+                    $relative = $file.FullName.Substring($script:ModuleRoot.Length + 1)
+                    '{0}:{1} reads ${2}' -f $relative, $read.Extent.StartLineNumber, $read.VariablePath.UserPath
                 }
             }
         )
@@ -615,7 +648,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                             ($parent -is [System.Management.Automation.Language.CommandAst] -and
                             $parent.GetCommandName() -eq 'ForEach-Object')
                         if ($isLoop) {
-                            '{0}:{1} {2}' -f $source.File, $growth.Extent.StartLineNumber, $growth.Extent.Text
+                            '{0}:{1} {2}' -f $source.Path, $growth.Extent.StartLineNumber, $growth.Extent.Text
                             break
                         }
                         $parent = $parent.Parent
@@ -643,7 +676,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                     $files = @()
                     if ($notSecrets.ContainsKey($found.Name)) { $files = $notSecrets[$found.Name] }
                     if ($files -contains $source.File) { continue }
-                    '{0}:{1} [{2}]${3}' -f $source.File, $found.Line, $found.Type, $found.Name
+                    '{0}:{1} [{2}]${3}' -f $source.Path, $found.Line, $found.Type, $found.Name
                 }
             }
         )
@@ -724,31 +757,14 @@ function Set-Other($OtherSecret, $Other) { }
         # finds nothing or the wrong item, with no error. The scope is the module source, the root
         # module and the Build and Verify scripts. A pattern built on a variable folder counts,
         # since that folder's brackets are wildcards as well.
-        $scripts = @(
-            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
-            foreach ($folder in 'Build', 'Verify') {
-                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
-                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
-            }
-        )
-        $scripts.Count | Should-BeGreaterThan 2
+        $script:ScriptSource.Count | Should-BeGreaterThan 2
         $script:ModuleSource.Count | Should-BeGreaterThan 300
-        $sources = @(
-            $script:ModuleSource
-            foreach ($file in $scripts) {
-                [PSCustomObject]@{
-                    File = $file.Name
-                    FullName = $file.FullName
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
-                }
-            }
-        )
+        $sources = @($script:ModuleSource) + @($script:ScriptSource)
 
         $offending = @(
             foreach ($source in $sources) {
                 foreach ($found in @(Get-TestPathArgument -Ast $source.Ast)) {
-                    $where = '{0}:{1} {2}' -f $source.File, $found.Line, $found.Command
+                    $where = '{0}:{1} {2}' -f $source.Path, $found.Line, $found.Command
                     '{0} -{1} {2}' -f $where, $found.Parameter, $found.Argument
                 }
             }
@@ -762,30 +778,15 @@ function Set-Other($OtherSecret, $Other) { }
         # -Path and -ChildPath, and with two positional arguments. The scope is the module
         # source, the root module and every script under Build, Verify and Tests: a new test
         # file copies the header of an existing one, so the positional form spread from there.
-        $scripts = @(
-            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
-            foreach ($folder in 'Build', 'Verify', 'Tests') {
-                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
-                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
-            }
-        )
-        $scripts.Count | Should-BeGreaterThan 150
+        $script:ScriptSource.Count | Should-BeGreaterThan 2
+        $script:TestSource.Count | Should-BeGreaterThan 150
         $script:ModuleSource.Count | Should-BeGreaterThan 300
-        $sources = @(
-            $script:ModuleSource
-            foreach ($file in $scripts) {
-                [PSCustomObject]@{
-                    File = $file.Name
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
-                }
-            }
-        )
+        $sources = @($script:ModuleSource) + @($script:ScriptSource) + @($script:TestSource)
 
         $offending = @(
             foreach ($source in $sources) {
                 foreach ($found in @(Get-TestPositionalJoinPath -Ast $source.Ast)) {
-                    '{0}:{1} {2}' -f $source.File, $found.Line, $found.Text
+                    '{0}:{1} {2}' -f $source.Path, $found.Line, $found.Text
                 }
             }
         )
@@ -795,7 +796,11 @@ function Set-Other($OtherSecret, $Other) { }
 
     It 'finds a Join-Path call with a positional argument: <Case>' -ForEach @(
         @{ Case = 'two positional paths'; Source = 'Join-Path $root ''Data'''; Expected = 1 }
-        @{ Case = 'a positional path before -ChildPath'; Source = 'Join-Path $root -ChildPath ''Data'''; Expected = 1 }
+        @{
+            Case = 'a positional path before -ChildPath'
+            Source = 'Join-Path $root -ChildPath ''Data'''
+            Expected = 1
+        }
         @{ Case = 'a positional child after -Path'; Source = 'Join-Path -Path $root ''Data'''; Expected = 1 }
         @{ Case = 'a positional path given as a call'; Source = 'Join-Path (Get-Root) ''Data'''; Expected = 1 }
         @{
@@ -804,11 +809,41 @@ function Set-Other($OtherSecret, $Other) { }
             Expected = 2
         }
         @{ Case = 'three positional paths'; Source = 'Join-Path $root ''a'' ''b'''; Expected = 1 }
+        @{
+            Case = 'two positional paths behind the module name'
+            Source = 'Microsoft.PowerShell.Management\Join-Path $root ''Data'''
+            Expected = 1
+        }
         @{ Case = 'both named'; Source = 'Join-Path -Path $root -ChildPath ''Data'''; Expected = 0 }
-        @{ Case = 'both named, in the other order'; Source = 'Join-Path -ChildPath ''Data'' -Path $root'; Expected = 0 }
+        @{
+            Case = 'both named, in the other order'
+            Source = 'Join-Path -ChildPath ''Data'' -Path $root'
+            Expected = 0
+        }
         @{ Case = 'named and abbreviated'; Source = 'Join-Path -Pa $root -Ch ''Data'''; Expected = 0 }
         @{ Case = 'named with a colon'; Source = 'Join-Path -Path:$root -ChildPath:''Data'''; Expected = 0 }
-        @{ Case = 'named, with -Resolve between'; Source = 'Join-Path -Path $root -Resolve -ChildPath ''Data'''; Expected = 0 }
+        @{
+            Case = 'named, with -Resolve between'
+            Source = 'Join-Path -Path $root -Resolve -ChildPath ''Data'''
+            Expected = 0
+        }
+        @{
+            Case = 'named, with a common parameter and its value'
+            Source = 'Join-Path -Path $root -ChildPath ''Data'' -ErrorAction Stop'
+            Expected = 0
+        }
+        @{
+            Case = 'named, with a common parameter by its alias'
+            Source = 'Join-Path -Path $root -ChildPath ''Data'' -ea Stop'
+            Expected = 0
+        }
+        @{ Case = 'named by an alias'; Source = 'Join-Path -PSPath $root -ChildPath ''Data'''; Expected = 0 }
+        @{
+            Case = 'both named behind the module name'
+            Source = 'Microsoft.PowerShell.Management\Join-Path -Path $root -ChildPath ''Data'''
+            Expected = 0
+        }
+        @{ Case = 'a call through a variable'; Source = '& $joiner $root ''Data'''; Expected = 0 }
         @{
             Case = 'three named'
             Source = 'Join-Path -Path $root -ChildPath ''a'' -AdditionalChildPath ''b'''
@@ -857,7 +892,8 @@ function Set-Other($OtherSecret, $Other) { }
                 if ($mocked.Count -eq 0) { continue }
 
                 if (-not (Test-TestStubPathLoaded -Ast $ast)) {
-                    '{0} mocks {1}' -f $file.Name, ($mocked -join ', ')
+                    $relative = $file.FullName.Substring($script:ModuleRoot.Length + 1)
+                    '{0} mocks {1}' -f $relative, ($mocked -join ', ')
                 }
             }
         )
@@ -979,26 +1015,10 @@ Get-Acl -Path "AD:\$distinguishedName"
         # the test files with it. The scope is every script in the repository: the module
         # source, the root module, the Build and Verify scripts, and the tests and their helpers.
         $allowed = '^(System\.)?(Exception|Management\.Automation\.(ErrorRecord|ErrorDetails))$'
-        $scripts = @(
-            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
-            foreach ($folder in 'Build', 'Verify', 'Tests') {
-                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
-                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse
-            }
-        )
-        $scripts.Count | Should-BeGreaterThan 2
-        @($scripts | Where-Object { $_.Name -like '*.Tests.ps1' }).Count | Should-BeGreaterThan 100
-        $sources = @(
-            $script:ModuleSource
-            foreach ($file in $scripts) {
-                [PSCustomObject]@{
-                    File = $file.Name
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
-                }
-            }
-        )
+        @($script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }).Count | Should-BeGreaterThan 100
+        $script:ScriptSource.Count | Should-BeGreaterThan 2
         $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $sources = @($script:ModuleSource) + @($script:ScriptSource) + @($script:TestSource)
 
         $offending = @(
             foreach ($source in $sources) {
@@ -1017,7 +1037,7 @@ Get-Acl -Path "AD:\$distinguishedName"
                         $typeName = [string]$binding.BoundParameters['TypeName'].ConstantValue
                     }
                     if ($typeName -notmatch $allowed) {
-                        '{0}:{1} New-Object {2}' -f $source.File, $call.Extent.StartLineNumber, $typeName
+                        '{0}:{1} New-Object {2}' -f $source.Path, $call.Extent.StartLineNumber, $typeName
                     }
                 }
             }

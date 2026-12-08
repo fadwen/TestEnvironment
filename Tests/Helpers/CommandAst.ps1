@@ -599,9 +599,13 @@ function Get-TestPositionalJoinPath {
     read against the order of its parameters, and the module once wrote the same call both ways.
 
     This reads every call of Join-Path in the source and emits each one in which an argument is
-    given without its parameter name. The values of -Path, -ChildPath, -AdditionalChildPath and
-    -Credential are skipped as the values they are, also when the name is abbreviated; -Resolve
-    takes no value. An argument that is splatted is not a positional one.
+    given without its parameter name, also when the call is written with its module's name, as
+    Microsoft.PowerShell.Management\Join-Path. The value of a parameter is skipped as the value
+    it is, also when the name is abbreviated or is an alias: the parameters that take one are read
+    from the command itself, the common ones among them, and every one that is not a switch does.
+    -AdditionalChildPath is added by name, because Windows PowerShell 5.1 has no such parameter
+    and reads the build scripts, which run on PowerShell 7 alone and use it. An argument that is
+    splatted is not a positional one.
 
     .PARAMETER Ast
     The parsed source to read.
@@ -625,10 +629,21 @@ function Get-TestPositionalJoinPath {
     )
 
     $language = 'System.Management.Automation.Language'
-    $valueParameters = 'Path', 'ChildPath', 'AdditionalChildPath', 'Credential'
+    $valueParameters = @(
+        'AdditionalChildPath'
+        foreach ($parameter in (Get-Command -Name Join-Path -CommandType Cmdlet).Parameters.Values) {
+            if ($parameter.ParameterType -ne [switch]) {
+                $parameter.Name
+                $parameter.Aliases
+            }
+        }
+    )
     $calls = $Ast.FindAll({
             param($node)
-            $node -is "$language.CommandAst" -and $node.GetCommandName() -eq 'Join-Path'
+            if ($node -isnot "$language.CommandAst") { return $false }
+            # A call through a variable has no name. A module-qualified name ends in the command's.
+            $name = $node.GetCommandName()
+            $null -ne $name -and ($name -split '\\')[-1] -eq 'Join-Path'
         }, $true)
 
     foreach ($call in $calls) {
@@ -637,7 +652,8 @@ function Get-TestPositionalJoinPath {
         foreach ($element in @($call.CommandElements | Select-Object -Skip 1)) {
             if ($element -is "$language.CommandParameterAst") {
                 # A parameter written -Name:value carries its value in Argument.
-                $takesValue = @($valueParameters | Where-Object { $_ -like "$($element.ParameterName)*" }).Count -gt 0
+                $written = "$($element.ParameterName)*"
+                $takesValue = @($valueParameters | Where-Object { $_ -like $written }).Count -gt 0
                 $expectsValue = $takesValue -and $null -eq $element.Argument
             } elseif ($expectsValue) {
                 $expectsValue = $false
