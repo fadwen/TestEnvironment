@@ -502,8 +502,8 @@
         Write-TestMessage -Message 'Step 6: Removing custom profile attributes' -Type Info
         try {
             $schemaResult = New-OktaProfileAttribute -Remove -PassThru -Confirm:$false
-            $results.Schema.Removed = @($schemaResult.Removed)
-            $results.Schema.Errors = @($schemaResult.Errors)
+            $results.Schema.Removed.AddRange([string[]]@($schemaResult.Removed))
+            $results.Schema.Errors.AddRange([string[]]@($schemaResult.Errors))
         } catch {
             $results.Schema.Errors.Add($_.Exception.Message)
             Write-Error "Could not remove custom profile attributes: $($_.Exception.Message)"
