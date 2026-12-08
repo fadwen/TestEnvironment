@@ -1136,7 +1136,9 @@ Get-Acl -Path "AD:\$distinguishedName"
         # there. Every string in the module's source is read, apart from the ones only a
         # developer sees: the message of Write-Verbose and Write-Debug, and the arguments of an
         # attribute. Code inside $( ) in a string is a call, not text, and is left out. A string
-        # that is a command's name and nothing else is a name handed to a command.
+        # that is a command's name and nothing else is not excused: the name could reach a
+        # message through a variable, and no string in the module is one today. Command names
+        # are not case-sensitive, so neither is the match.
         $language = 'System.Management.Automation.Language'
         $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
         $defined = @(
@@ -1148,7 +1150,9 @@ Get-Acl -Path "AD:\$distinguishedName"
         $unexported.Count | Should-BeGreaterThan 200
         ($unexported -contains 'Connect-OktaEnvironment') | Should-BeTrue
         $alternation = ($unexported | ForEach-Object { [regex]::Escape($_) }) -join '|'
-        $namesUnexported = [regex]::new("(?<![\w-])($alternation)(?![\w-])")
+        $namesUnexported = [regex]::new(
+            "(?<![\w-])($alternation)(?![\w-])",
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
@@ -1183,7 +1187,7 @@ Get-Acl -Path "AD:\$distinguishedName"
                     }
 
                     $match = $namesUnexported.Match($text)
-                    if (-not $match.Success -or $string.Value -eq $match.Value) { continue }
+                    if (-not $match.Success) { continue }
                     '{0}:{1} names {2}' -f $source.Path, $string.Extent.StartLineNumber, $match.Value
                 }
             }

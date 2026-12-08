@@ -102,7 +102,12 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
                 $named = @([regex]::Matches($failure.Exception.Message, '\b[A-Z][a-z]+-[A-Za-z]+\b') |
                         ForEach-Object { $_.Value })
                 ($named -join ', ') | Should-Be (
-                    'Remove-TestEnvironment, New-ADTestServiceAccount, New-TestEnvironment, Connect-TestEnvironment')
+                    'New-ADTestServiceAccount, New-TestEnvironment, Connect-TestEnvironment')
+                # Where the passwords are is the caller's to say: it knows about -PassThru and
+                # -ExportPasswordFile, and this function does not.
+                $failure.Exception.Message | Should-NotBeLikeString '*PassThru*'
+                $failure.Exception.Message | Should-NotBeLikeString '*nowhere else*'
+                $failure.Exception.Message | Should-NotBeLikeString '*warnings above*'
                 @($named | Where-Object { $Exported -notcontains $_ }) | Should-BeCollection -Count 0
                 Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
             }
@@ -117,7 +122,11 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
                 $failure = { Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false } |
                     Should-Throw -ExceptionMessage 'The Microsoft.PowerShell.SecretManagement module could not*'
 
-                $failure.Exception.Message | Should-BeLikeString '*Install-PSResource*'
+                # Install-Module is there on Windows PowerShell 5.1, where a domain controller
+                # runs this, and on PowerShell 7. Install-PSResource is not there on 5.1.
+                $failure.Exception.Message |
+                    Should-BeLikeString '*Install-Module Microsoft.PowerShell.SecretManagement -Scope CurrentUser*'
+                $failure.Exception.Message | Should-NotBeLikeString '*Install-PSResource*'
                 $failure.Exception.Message | Should-BeLikeString '*no such module*'
                 $failure.Exception.Message | Should-NotBeLikeString '*Test-ADTestSecretStorePrerequisite*'
                 Should-Invoke -CommandName Set-Secret -Times 0 -Exactly

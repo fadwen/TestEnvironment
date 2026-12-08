@@ -118,8 +118,8 @@
             Write-Verbose "SecretStore modules imported successfully"
         } catch {
             throw ('The Microsoft.PowerShell.SecretManagement and Microsoft.PowerShell.SecretStore modules ' +
-                'could not be imported. Install both, for example with Install-PSResource, and run the ' +
-                "command again. Error: $($_.Exception.Message)")
+                'could not be imported. Install both with Install-Module <name> -Scope CurrentUser and ' +
+                "run the command again. Error: $($_.Exception.Message)")
         }
 
         # SecretStore configuration is per USER, not per vault, and it is shared with every

@@ -174,6 +174,51 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'says nothing that contradicts itself when the vault is missing and <Case>' -ForEach @(
+            @{ Case = 'a file was asked for'; File = $true; Returned = $true }
+            @{ Case = 'the result is not returned'; File = $false; Returned = $false }
+            @{ Case = 'the result is returned'; File = $false; Returned = $true }
+        ) {
+            # What the person who ran the exported command reads is every warning together. The
+            # vault step's own message is produced for real: only the vault lookup is mocked.
+            InModuleScope TestEnvironment -Parameters @{ File = $File; Returned = $Returned } {
+                Mock Get-SecretVault { }
+                Mock Set-Secret { }
+                Mock Invoke-ADTestSecretStoreOrchestration {
+                    Set-ADTestPasswordSecret -PasswordData $PasswordData -VaultName $VaultName -Confirm:$false
+                }
+                $saveArgs = @{
+                    PasswordData = $script:Entries
+                    UseSecretStore = $true
+                    ExportPasswordFile = $File
+                    ResultReturned = $Returned
+                    WarningVariable = 'warnings'
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                $result = Save-ADTestServiceAccountPassword @saveArgs
+
+                $text = @($warnings | ForEach-Object { "$_" }) -join "`n"
+                $text | Should-BeLikeString '*SecretStore orchestration failed: SecretStore vault*was not found*'
+                Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+                # No warning is written before this one, so none may be pointed at.
+                $text | Should-NotBeLikeString '*warnings above*'
+                if ($File) {
+                    $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+                    $text | Should-BeLikeString '*written as plain text to: C:\out\ServiceAccountPW.txt*'
+                    $text | Should-NotBeLikeString '*nowhere else*'
+                    $text | Should-NotBeLikeString '*were not kept*'
+                } elseif ($Returned) {
+                    $text | Should-BeLikeString '*They are in the PasswordData of the result this command returned*'
+                    $text | Should-NotBeLikeString '*They were not returned either*'
+                } else {
+                    $text | Should-BeLikeString '*They were not returned either*'
+                    $text | Should-NotBeLikeString '*result that -PassThru returns*'
+                    $text | Should-NotBeLikeString '*result this command returned*'
+                }
+            }
+        }
+
         It 'still writes the file the caller asked for when the vault refuses the passwords' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
