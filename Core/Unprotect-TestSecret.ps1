@@ -62,7 +62,7 @@ function Unprotect-TestSecret {
     } catch {
         throw ('The stored secret could not be decrypted. DPAPI ties it to the user account and ' +
             'machine that created it, so this usually means the record was copied from elsewhere. ' +
-            "To store a new one on this machine: $RewriteHint " +
+            "To store a new one on this machine, write the record again. $RewriteHint " +
             "Underlying error: $($_.Exception.Message)")
     }
 }

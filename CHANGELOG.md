@@ -111,9 +111,12 @@ All notable changes to this module are recorded here. Format follows
   record with a field missing, a secret that could not be decrypted, a secret stored
   unprotected, or a vault pointer on a machine without SecretManagement told every reader to
   re-run `New-TestServiceApp -Force`. The OneLogin and PingOne records are written by
-  `Connect-TestEnvironment -SaveSecret`, and a seeded OneLogin app's secret by the seed under
-  `-SaveAppSecret`, so that command could not fix them. Each now names the command that
-  writes its record; the other providers' messages still name `New-TestServiceApp` (#191).
+  `Connect-TestEnvironment -SaveSecret`, and a seeded OneLogin app's secret by
+  `New-TestEnvironment -SaveAppSecret`, so that command could not fix them. Each now names the
+  command that writes its record; the other providers' messages still name
+  `New-TestServiceApp`. A record marked protected with no protected value, a record with no
+  secret at all, a vault pointer that names no vault, and a vault that no longer holds the
+  secret now say how to write the record again too, where they named no fix (#191).
 - **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
   did not parse was reported and skipped, and `Import-Module` returned a module without that
   file's function; Windows PowerShell already failed the import. The loader now stops at the

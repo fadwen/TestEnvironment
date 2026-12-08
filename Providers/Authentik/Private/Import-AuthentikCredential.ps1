@@ -51,6 +51,7 @@ function Import-AuthentikCredential {
         SecretField = 'tokenProtected'
         SecretLabel = 'token'
         MissingRecordMessage = 'Run New-TestServiceApp after connecting with an API token.'
+        RewriteHint = 'Re-run New-TestServiceApp -Force.'
         VaultPassword = $VaultPassword
     }
     $read = Import-TestCredentialRecord @recordArgs

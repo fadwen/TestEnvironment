@@ -74,7 +74,7 @@
     if (-not (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretManagement)) {
         Write-Error ("The secret is stored in the SecretStore vault '$VaultName', but " +
             'Microsoft.PowerShell.SecretManagement is not installed on this machine. Install it, or ' +
-            "write the record again: $RewriteHint") -ErrorAction Stop
+            "write the record again. $RewriteHint") -ErrorAction Stop
         return
     }
 
@@ -125,7 +125,8 @@
     }
 
     if (-not $secret) {
-        Write-Error "Secret '$SecretName' was not found in vault '$VaultName'." -ErrorAction Stop
+        Write-Error ("Secret '$SecretName' was not found in vault '$VaultName'. Write the " +
+            "record again. $RewriteHint") -ErrorAction Stop
         return
     }
 

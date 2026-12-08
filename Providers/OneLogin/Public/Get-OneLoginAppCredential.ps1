@@ -29,11 +29,12 @@ function Get-OneLoginAppCredential {
             Required = 'appId', 'clientId'
             SecretField = 'clientSecretProtected'
             SecretLabel = 'client secret'
-            MissingRecordMessage = 'Seed the app with New-OneLoginApp -SaveAppSecret.'
-            # OneLogin returns an app's secret only when it creates the app, so a record that
-            # cannot be read is replaced by creating the app again.
-            RewriteHint = 'OneLogin returns the secret only when it creates the app: remove the ' +
-                'seeded apps with Remove-TestEnvironment, then seed again with -SaveAppSecret.'
+            MissingRecordMessage = 'Seed the app with New-TestEnvironment -SaveAppSecret.'
+            # A record that cannot be read is replaced by creating the app again, which is the
+            # advice New-OneLoginApp gives for an app whose secret it could not save.
+            RewriteHint = 'Remove the app and seed again with New-TestEnvironment -SaveAppSecret; ' +
+                'Remove-TestEnvironment removes it with the rest of the seed. OneLogin returns a ' +
+                'secret only when it creates the app.'
             VaultPassword = $VaultPassword
         }
         $stored = Import-TestCredentialRecord @recordArgs

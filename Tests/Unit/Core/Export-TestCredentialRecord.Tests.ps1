@@ -68,7 +68,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
                 $json | Should-NotMatchString 'tok-Zo'
             }
 
-            $read = Import-TestCredentialRecord -Path $script:Record -Required baseUrl, username -SecretField tokenProtected -WarningAction SilentlyContinue
+            $read = Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -Required baseUrl, username -SecretField tokenProtected -WarningAction SilentlyContinue
             $read.Secret | Should-Be 'tok-Zoë-秘密'
             $read.Record.username | Should-Be 'svc'
             $read.Protection | Should-Be $written.Protection
@@ -97,7 +97,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
             $script:Vault['Lab-x'] | Should-Be 'tok'
             $written.SecretName | Should-Be 'Lab-x'
 
-            (Import-TestCredentialRecord -Path $script:Record -SecretField tokenProtected).Secret | Should-Be 'tok'
+            (Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField tokenProtected).Secret | Should-Be 'tok'
             Should-Invoke Get-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $VaultName -eq 'LabVault' -and $SecretName -eq 'Lab-x' }
         }
     }
@@ -159,7 +159,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
 
         It 'names the command to run when there is no record' {
             InModuleScope TestEnvironment {
-                { Import-TestCredentialRecord -Path $script:Record -SecretField tokenProtected -MissingRecordMessage 'Run New-TestServiceApp first.' } |
+                { Import-TestCredentialRecord -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField tokenProtected -MissingRecordMessage 'Run New-TestServiceApp first.' } |
                     Should-Throw -ExceptionMessage '*Run New-TestServiceApp first.*'
             }
         }
@@ -167,7 +167,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
         It 'refuses a record missing a field the caller requires' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'https://x.example.com'; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -Path $script:Record -Required baseUrl, username -SecretField tokenProtected } |
+                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -Required baseUrl, username -SecretField tokenProtected } |
                     Should-Throw -ExceptionMessage "*'username'*"
             }
         }
@@ -175,14 +175,14 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
         It 'refuses a record that is not JSON' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord 'not json at all'
-                { Import-TestCredentialRecord -Path $script:Record -SecretField tokenProtected } | Should-Throw -ExceptionMessage '*not valid JSON*'
+                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField tokenProtected } | Should-Throw -ExceptionMessage '*not valid JSON*'
             }
         }
 
         It 'refuses a vault pointer that names no vault or secret' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'SecretStore'; vaultName = 'LabVault' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -Path $script:Record -SecretField tokenProtected -SecretLabel key } |
+                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField tokenProtected -SecretLabel key } |
                     Should-Throw -ExceptionMessage '*does not name the vault or secret*'
                 Should-NotInvoke Get-TestVaultSecret
             }
@@ -191,7 +191,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
         It 'refuses a record marked protected that carries no protected value' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'DPAPI' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -Path $script:Record -SecretField privateJwkProtected -SecretLabel key } |
+                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField privateJwkProtected -SecretLabel key } |
                     Should-Throw -ExceptionMessage '*no protected key*'
             }
         }
@@ -199,14 +199,14 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
         It 'explains a record that another user or machine wrote rather than failing opaquely' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'DPAPI'; tokenProtected = '01000000d08c9ddf0115d1118c7a00c04fc297eb0100000000' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -Path $script:Record -SecretField tokenProtected } | Should-Throw -ExceptionMessage '*could not be decrypted*'
+                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField tokenProtected } | Should-Throw -ExceptionMessage '*could not be decrypted*'
             }
         }
 
         It 'warns when the secret is stored unprotected, and still returns it' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
-                $read = Import-TestCredentialRecord -Path $script:Record -SecretField tokenProtected -SecretLabel token -WarningVariable warnings -WarningAction SilentlyContinue
+                $read = Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField tokenProtected -SecretLabel token -WarningVariable warnings -WarningAction SilentlyContinue
                 $read.Secret | Should-Be 'plain'
                 $read.Protection | Should-Be 'None'
                 @($warnings | Where-Object { $_ -like '*token*unprotected*' }).Count | Should-Be 1
@@ -216,7 +216,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
         It 'refuses a record that yields an empty secret' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = '' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -Path $script:Record -SecretField tokenProtected -WarningAction SilentlyContinue } |
+                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:Record -SecretField tokenProtected -WarningAction SilentlyContinue } |
                     Should-Throw -ExceptionMessage '*yielded no secret*'
             }
         }
