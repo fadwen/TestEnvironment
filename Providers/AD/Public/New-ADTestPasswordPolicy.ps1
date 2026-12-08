@@ -32,8 +32,8 @@ function New-ADTestPasswordPolicy {
         CreatedPolicies = 0
         UpdatedPolicies = 0
         SubjectsApplied = 0
-        Policies = @()
-        Errors = @()
+        Policies = [System.Collections.Generic.List[object]]::new()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # A day count of zero means "never" for both an age and a lockout, and that is the value
@@ -90,24 +90,24 @@ function New-ADTestPasswordPolicy {
                 $result.SubjectsApplied++
             } else {
                 $message = "Password policy '$name' names the group '$groupName', which does not exist. Applied to nobody."
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Error $message
             }
 
-            $result.Policies += [PSCustomObject]@{
+            $result.Policies.Add([PSCustomObject]@{
                 Key = $row.Name
                 Name = $name
                 Precedence = [int]$row.Precedence
                 AppliesTo = $groupName
-            }
+            })
         } catch {
             $message = "Failed to create password policy '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     Write-Verbose ("Password policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, " +
         "$($result.SubjectsApplied) applied, $($result.Errors.Count) problems")
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

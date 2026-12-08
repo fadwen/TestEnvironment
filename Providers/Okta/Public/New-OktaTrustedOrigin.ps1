@@ -29,7 +29,7 @@
         CreatedOrigins = 0
         ExistingOrigins = 0
         Origins = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $requestArgs = @{
@@ -78,12 +78,12 @@
                 })
         } catch {
             $message = "Failed to create trusted origin '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Origins = $origins.ToArray()
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

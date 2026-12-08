@@ -29,7 +29,7 @@
         CreatedHooks = 0
         ExistingHooks = 0
         Hooks = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingHooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' -Query @{ limit = 200 } -Paginate)
@@ -73,12 +73,12 @@
                 })
         } catch {
             $message = "Failed to create event hook '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Hooks = $hooks.ToArray()
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

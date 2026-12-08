@@ -87,8 +87,8 @@
             VaultRemoved = $false
             SecretsRemoved = 0
             SecretStoreReset = $false
-            Errors = @()
-            Warnings = @()
+            Errors = [System.Collections.Generic.List[string]]::new()
+            Warnings = [System.Collections.Generic.List[string]]::new()
         }
     }
 
@@ -108,7 +108,7 @@
                     $notAdmin = 'GlobalVault requested but not running as administrator - ' +
                     'an AllUsers scope vault cannot be unregistered'
                     Write-Warning $notAdmin
-                    $result.Warnings += $notAdmin
+                    $result.Warnings.Add($notAdmin)
                 }
             }
 
@@ -120,7 +120,7 @@
                 Write-Verbose "SecretStore modules imported successfully"
             } catch {
                 $modulesAvailable = $false
-                $result.Warnings += "SecretStore modules not available - vault may not exist"
+                $result.Warnings.Add("SecretStore modules not available - vault may not exist")
                 Write-Verbose "SecretStore modules not available: $($_.Exception.Message)"
             }
 
@@ -161,7 +161,7 @@
                         } catch {
                             Write-Verbose ("Cannot enumerate vault contents (the store may be locked): " +
                                 "$($_.Exception.Message)")
-                            $result.Errors += ("Could not enumerate secrets in '$VaultName': " +
+                            $result.Errors.Add("Could not enumerate secrets in '$VaultName': " +
                                 "$($_.Exception.Message)")
                         }
 
@@ -182,7 +182,7 @@
                                 } catch {
                                     Write-Verbose ("Failed to remove secret '$($secret.Name)': " +
                                         "$($_.Exception.Message)")
-                                    $result.Errors += ("Could not remove secret '$($secret.Name)': " +
+                                    $result.Errors.Add("Could not remove secret '$($secret.Name)': " +
                                         "$($_.Exception.Message)")
                                 }
                             }
@@ -198,12 +198,12 @@
 
                     } catch {
                         $errorMsg = "Failed to remove vault '$VaultName': $($_.Exception.Message)"
-                        $result.Errors += $errorMsg
+                        $result.Errors.Add($errorMsg)
                         Write-Error $errorMsg
                     }
                 } else {
                     Write-Verbose "Vault '$VaultName' does not exist - nothing to remove"
-                    $result.Warnings += "Vault '$VaultName' was not found (may have been already removed)"
+                    $result.Warnings.Add("Vault '$VaultName' was not found (may have been already removed)")
                 }
 
                 # Reset SecretStore configuration if requested
@@ -255,7 +255,7 @@
                         }
                     } catch {
                         $errorMsg = "Failed to reset SecretStore configuration: $($_.Exception.Message)"
-                        $result.Errors += $errorMsg
+                        $result.Errors.Add($errorMsg)
                         Write-Warning $errorMsg
                     }
                 }
@@ -263,13 +263,13 @@
 
         } catch {
             $errorMsg = "Failed to remove AD test secret vault: $($_.Exception.Message)"
-            $result.Errors += $errorMsg
+            $result.Errors.Add($errorMsg)
             Write-Error $errorMsg
         }
     }
 
     end {
         Write-Verbose "Completed Remove-ADTestSecretVault - CorrelationId: $correlationId"
-        return [PSCustomObject]$result
+        return [PSCustomObject](Complete-TestResult -Result $result)
     }
 }

@@ -32,7 +32,7 @@ function New-AuthentikOutpost {
         CreatedOutposts = 0
         UpdatedOutposts = 0
         Outposts = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingByName = @{}
@@ -65,14 +65,14 @@ function New-AuthentikOutpost {
                 $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
                 if (-not $providerBySlug.ContainsKey($slug)) {
                     $message = "Outpost '$name' names application '$slug', which does not exist or has no provider. Skipped."
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Warning $message
                     continue
                 }
                 $provider = $providerBySlug[$slug]
                 if ($provider.Component -and $componentOfType.ContainsKey($row.Type) -and $provider.Component -ne $componentOfType[$row.Type]) {
                     $message = "Outpost '$name' is a $($row.Type) outpost and cannot carry the provider of '$slug'. Skipped."
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Warning $message
                     continue
                 }
@@ -108,7 +108,7 @@ function New-AuthentikOutpost {
                 })
         } catch {
             $message = "Failed to create outpost '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -118,5 +118,5 @@ function New-AuthentikOutpost {
     Write-Verbose ("Outposts: $($result.CreatedOutposts) created, $($result.UpdatedOutposts) updated, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

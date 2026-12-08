@@ -33,7 +33,7 @@ function New-AuthentikEntitlement {
         CreatedEntitlements = 0
         UpdatedEntitlements = 0
         Entitlements = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $applicationBySlug = @{}
@@ -58,7 +58,7 @@ function New-AuthentikEntitlement {
         try {
             if (-not $applicationBySlug.ContainsKey($slug)) {
                 $message = "Entitlement '$key' belongs to application '$slug', which does not exist. Skipped."
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Warning $message
                 continue
             }
@@ -93,7 +93,7 @@ function New-AuthentikEntitlement {
                 })
         } catch {
             $message = "Failed to create entitlement '$key': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -103,5 +103,5 @@ function New-AuthentikEntitlement {
     Write-Verbose ("Entitlements: $($result.CreatedEntitlements) created, $($result.UpdatedEntitlements) updated, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

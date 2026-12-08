@@ -25,7 +25,7 @@ function New-FreeIPAAutomount {
         KeysCreated = 0
         KeysUpdated = 0
         Keys = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -49,7 +49,7 @@ function New-FreeIPAAutomount {
             }
         } catch {
             $message = "Failed to create automount location '$location': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -74,7 +74,7 @@ function New-FreeIPAAutomount {
             }
         } catch {
             $message = "Failed to create automount map '$($row.Map)': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -103,12 +103,12 @@ function New-FreeIPAAutomount {
             $keys.Add([PSCustomObject]@{ Location = $location; Map = $row.Map; Key = $row.Key; Info = $info })
         } catch {
             $message = "Failed to create automount key '$($row.Key)': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Keys = $keys.ToArray()
     Write-Verbose "Automount: $($result.LocationsCreated) locations, $($result.MapsCreated) maps created, $($result.KeysCreated) keys created, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

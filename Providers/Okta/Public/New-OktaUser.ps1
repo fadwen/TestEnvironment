@@ -50,7 +50,7 @@
         CreatedUsers = 0
         UpdatedUsers = 0
         Users = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # Manager is a display name and managerId a login, so the whole file has to be in hand
@@ -193,7 +193,7 @@
                 })
         } catch {
             $message = "Failed to create $login`: $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -203,5 +203,5 @@
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, " +
         "$($result.Errors.Count) failed")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

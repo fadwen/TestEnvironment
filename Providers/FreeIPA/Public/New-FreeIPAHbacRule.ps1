@@ -37,13 +37,13 @@ function New-FreeIPAHbacRule {
         ServiceGroupsCreated = 0
         MembershipsApplied = 0
         Rules = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
-    $record = { param($problem) $result.Errors += $problem; Write-Error $problem }
+    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     $existingServices = @{}
     foreach ($entry in (Get-FreeIPASeededObject -Type HbacServices -Connection $connection)) { $existingServices[[string](@($entry.cn)[0])] = $entry }
@@ -127,5 +127,5 @@ function New-FreeIPAHbacRule {
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "HBAC: $($result.CreatedRules) rules created, $($result.UpdatedRules) updated, $($result.ServicesCreated) services, $($result.ServiceGroupsCreated) service groups, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

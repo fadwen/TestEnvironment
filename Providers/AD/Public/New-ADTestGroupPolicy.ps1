@@ -28,8 +28,8 @@
             Linked = $false
             AccountCount = 0
             LinkTarget = $policy.LinkTarget
-            Errors = @()
-            Warnings = @()
+            Errors = [System.Collections.Generic.List[string]]::new()
+            Warnings = [System.Collections.Generic.List[string]]::new()
         }
     }
 
@@ -43,7 +43,7 @@
                 $msg = 'GroupPolicy module not available - install RSAT-GPMC to create ' +
                 'the companion policy'
                 Write-Warning $msg
-                $result.Warnings += $msg
+                $result.Warnings.Add($msg)
                 return
             }
 
@@ -54,7 +54,7 @@
                 $msg = "Link target not found: $($policy.LinkTarget). Create the OU " +
                 'structure before the policy.'
                 Write-Warning $msg
-                $result.Warnings += $msg
+                $result.Warnings.Add($msg)
                 return
             }
 
@@ -64,7 +64,7 @@
             if ($accounts.Count -eq 0) {
                 $msg = 'No service accounts found; the policy would name nobody'
                 Write-Warning $msg
-                $result.Warnings += $msg
+                $result.Warnings.Add($msg)
                 return
             }
 
@@ -109,14 +109,14 @@
             Write-Host "  Accounts denied logon: $($accounts.Count)" -ForegroundColor Green
         } catch {
             $errorMsg = "Failed to create test Group Policy: $($_.Exception.Message)"
-            $result.Errors += $errorMsg
+            $result.Errors.Add($errorMsg)
             Write-Error $errorMsg
         }
     }
 
     end {
         if ($PassThru) {
-            return $result
+            return Complete-TestResult -Result $result
         }
     }
 }

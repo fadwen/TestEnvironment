@@ -36,7 +36,7 @@ function New-AuthentikApplication {
         UpdatedApplications = 0
         ProvidersCreated = 0
         Applications = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # The seed URLs are written against a placeholder domain, substituted with the
@@ -203,7 +203,7 @@ function New-AuthentikApplication {
                 })
         } catch {
             $message = "Failed to create application '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -213,5 +213,5 @@ function New-AuthentikApplication {
     Write-Verbose ("Applications: $($result.CreatedApplications) created, $($result.UpdatedApplications) updated, " +
         "$($result.ProvidersCreated) providers, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

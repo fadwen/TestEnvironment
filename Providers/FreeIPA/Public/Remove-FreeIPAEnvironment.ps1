@@ -116,27 +116,27 @@ function Remove-FreeIPAEnvironment {
         Prefix = $connection.Prefix
         StartTime = Get-Date
         EndTime = $null
-        Certificates = @{ Removed = @(); Errors = @() }
-        CaAcls = @{ Removed = @(); Errors = @() }
-        CertMapRules = @{ Removed = @(); Errors = @() }
-        SelinuxUserMaps = @{ Removed = @(); Errors = @() }
-        Automount = @{ Removed = @(); Errors = @() }
-        AutomemberRules = @{ Removed = @(); Errors = @() }
-        OtpTokens = @{ Removed = @(); Errors = @() }
-        IdViews = @{ Removed = @(); Errors = @() }
-        Services = @{ Removed = @(); Errors = @() }
-        PasswordPolicies = @{ Removed = @(); Errors = @() }
-        Roles = @{ Removed = @(); Errors = @() }
-        SudoRules = @{ Removed = @(); Errors = @() }
-        HbacRules = @{ Removed = @(); Errors = @() }
-        Netgroups = @{ Removed = @(); Errors = @() }
-        Hosts = @{ Removed = @(); Errors = @() }
-        Dns = @{ Removed = @(); Errors = @() }
-        Hostgroups = @{ Removed = @(); Errors = @() }
-        Users = @{ Removed = @(); Errors = @() }
-        IdentityProviders = @{ Removed = @(); Errors = @() }
-        Groups = @{ Removed = @(); Errors = @() }
-        ServiceAccount = @{ Removed = @(); Errors = @() }
+        Certificates = New-TestRemovalResult
+        CaAcls = New-TestRemovalResult
+        CertMapRules = New-TestRemovalResult
+        SelinuxUserMaps = New-TestRemovalResult
+        Automount = New-TestRemovalResult
+        AutomemberRules = New-TestRemovalResult
+        OtpTokens = New-TestRemovalResult
+        IdViews = New-TestRemovalResult
+        Services = New-TestRemovalResult
+        PasswordPolicies = New-TestRemovalResult
+        Roles = New-TestRemovalResult
+        SudoRules = New-TestRemovalResult
+        HbacRules = New-TestRemovalResult
+        Netgroups = New-TestRemovalResult
+        Hosts = New-TestRemovalResult
+        Dns = New-TestRemovalResult
+        Hostgroups = New-TestRemovalResult
+        Users = New-TestRemovalResult
+        IdentityProviders = New-TestRemovalResult
+        Groups = New-TestRemovalResult
+        ServiceAccount = New-TestRemovalResult
     }
 
     Write-TestMessage -Message "FreeIPA Test Environment Teardown ($($connection.BaseUrl))" -Type Header
@@ -158,7 +158,7 @@ function Remove-FreeIPAEnvironment {
             "in $($connection.BaseUrl), including preserved and staged users. FreeIPA has no undo.")
         if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove FreeIPA test environment')) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
-            if ($PassThru) { return $results }
+            if ($PassThru) { return Complete-TestResult -Result $results }
             return
         }
     }
@@ -193,12 +193,12 @@ function Remove-FreeIPAEnvironment {
                 }
                 foreach ($name in $chunk) {
                     if ($failed.ContainsKey($name)) {
-                        $results.$key.Errors += $failed[$name]
+                        $results.$key.Errors.Add($failed[$name])
                         Write-Error "Failed to delete '$name': $($failed[$name])"
-                    } else { $results.$key.Removed += $name }
+                    } else { $results.$key.Removed.Add($name) }
                 }
             } catch {
-                foreach ($name in $chunk) { $results.$key.Errors += "${name}: $($_.Exception.Message)" }
+                foreach ($name in $chunk) { $results.$key.Errors.Add("${name}: $($_.Exception.Message)") }
                 Write-Error "Failed to delete a batch of $($chunk.Count) $label`: $($_.Exception.Message)"
             }
         }
@@ -212,7 +212,7 @@ function Remove-FreeIPAEnvironment {
             $items = @(Get-FreeIPASeededObject -Type $type -Connection $connection)
             & $sweep $key $label $one $items { param($i) & $first $i.$attribute } $method $extraOptions
         } catch {
-            $results.$key.Errors += $_.Exception.Message
+            $results.$key.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate ${label}: $($_.Exception.Message)"
         }
     }
@@ -236,14 +236,14 @@ function Remove-FreeIPAEnvironment {
                 if (-not $PSCmdlet.ShouldProcess("$serial ($owner)", 'Revoke FreeIPA certificate')) { continue }
                 try {
                     $null = Invoke-FreeIPARequest -Method 'cert_revoke' -Arguments $serial -Options @{ revocation_reason = 5 } -Connection $connection
-                    $results.Certificates.Removed += $serial
+                    $results.Certificates.Removed.Add($serial)
                 } catch {
-                    $results.Certificates.Errors += "${serial}: $($_.Exception.Message)"
+                    $results.Certificates.Errors.Add("${serial}: $($_.Exception.Message)")
                     Write-Error "Failed to revoke certificate ${serial}: $($_.Exception.Message)"
                 }
             }
         } catch {
-            $results.Certificates.Errors += $_.Exception.Message
+            $results.Certificates.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate certificates: $($_.Exception.Message)"
         }
     }
@@ -268,7 +268,7 @@ function Remove-FreeIPAEnvironment {
                 & $sweep 'AutomemberRules' "automember $kind rules" "automember $kind rule" $ofKind { param($r) & $first $r.cn } 'automember_del' @{ type = $kind; continue = $null }
             }
         } catch {
-            $results.AutomemberRules.Errors += $_.Exception.Message
+            $results.AutomemberRules.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate automember rules: $($_.Exception.Message)"
         }
     }
@@ -289,7 +289,7 @@ function Remove-FreeIPAEnvironment {
             }
             & $sweep 'IdViews' 'ID views' 'ID view' $views { param($v) & $first $v.cn } 'idview_del' $null
         } catch {
-            $results.IdViews.Errors += $_.Exception.Message
+            $results.IdViews.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate ID views: $($_.Exception.Message)"
         }
     }
@@ -331,7 +331,7 @@ function Remove-FreeIPAEnvironment {
             $hosts = @(Get-FreeIPASeededObject -Type Hosts -Connection $connection)
             & $sweep 'Hosts' 'hosts' 'host' $hosts { param($h) & $first $h.fqdn } 'host_del' @{ updatedns = $false }
         } catch {
-            $results.Hosts.Errors += $_.Exception.Message
+            $results.Hosts.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate hosts: $($_.Exception.Message)"
         }
     }
@@ -344,7 +344,7 @@ function Remove-FreeIPAEnvironment {
             $zones = @(Get-FreeIPASeededObject -Type DnsZones -Connection $connection)
             & $sweep 'Dns' 'DNS zones' 'DNS zone' $zones { param($z) ConvertFrom-FreeIPADnsName -Value $z.idnsname } 'dnszone_del' $null
         } catch {
-            $results.Dns.Errors += $_.Exception.Message
+            $results.Dns.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate DNS zones: $($_.Exception.Message)"
         }
     }
@@ -354,7 +354,7 @@ function Remove-FreeIPAEnvironment {
             $hostgroups = @(Get-FreeIPASeededObject -Type Hostgroups -Connection $connection)
             & $sweep 'Hostgroups' 'host groups' 'host group' $hostgroups { param($g) & $first $g.cn } 'hostgroup_del' $null
         } catch {
-            $results.Hostgroups.Errors += $_.Exception.Message
+            $results.Hostgroups.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate host groups: $($_.Exception.Message)"
         }
     }
@@ -371,7 +371,7 @@ function Remove-FreeIPAEnvironment {
             $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Connection $connection)
             & $sweep 'Users' 'staged users' 'staged user' $staged { param($u) & $first $u.uid } 'stageuser_del' $null
         } catch {
-            $results.Users.Errors += $_.Exception.Message
+            $results.Users.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate users: $($_.Exception.Message)"
         }
     }
@@ -408,7 +408,7 @@ function Remove-FreeIPAEnvironment {
             $ordered = @($groups | Sort-Object -Property @{ Expression = { & $depthOf $_ }; Descending = $true }, @{ Expression = { & $first $_.cn } })
             & $sweep 'Groups' 'groups' 'group' $ordered { param($g) & $first $g.cn } 'group_del' $null
         } catch {
-            $results.Groups.Errors += $_.Exception.Message
+            $results.Groups.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate groups: $($_.Exception.Message)"
         }
     }
@@ -441,12 +441,12 @@ function Remove-FreeIPAEnvironment {
                             }
                         }
                         Remove-Item -LiteralPath $recordPath -Force
-                        $results.ServiceAccount.Removed += $recordPath
+                        $results.ServiceAccount.Removed.Add($recordPath)
                     }
                 }
             }
         } catch {
-            $results.ServiceAccount.Errors += $_.Exception.Message
+            $results.ServiceAccount.Errors.Add($_.Exception.Message)
             Write-Error "Could not remove the service account: $($_.Exception.Message)"
         }
     }
@@ -464,5 +464,5 @@ function Remove-FreeIPAEnvironment {
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }
 
-    if ($PassThru) { return $results }
+    if ($PassThru) { return Complete-TestResult -Result $results }
 }

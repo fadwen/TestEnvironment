@@ -37,12 +37,12 @@ function New-FreeIPAIdView {
         OverridesUpdated = 0
         HostsApplied = 0
         Views = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
-    $record = { param($problem) $result.Errors += $problem; Write-Error $problem }
+    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     $existing = @{}
     foreach ($entry in (Get-FreeIPASeededObject -Type IdViews -Connection $connection)) { $existing[[string](@($entry.cn)[0])] = $entry }
@@ -109,5 +109,5 @@ function New-FreeIPAIdView {
 
     $result.Views = $views.ToArray()
     Write-Verbose "ID views: $($result.CreatedViews) created, $($result.UpdatedViews) updated, $($result.OverridesCreated) overrides, $($result.HostsApplied) applied, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

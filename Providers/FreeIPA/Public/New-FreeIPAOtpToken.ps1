@@ -31,7 +31,7 @@ function New-FreeIPAOtpToken {
         CreatedTokens = 0
         UpdatedTokens = 0
         Tokens = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -80,12 +80,12 @@ function New-FreeIPAOtpToken {
                 })
         } catch {
             $message = "Failed to create OTP token '$id': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Tokens = $tokens.ToArray()
     Write-Verbose "OTP tokens: $($result.CreatedTokens) created, $($result.UpdatedTokens) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

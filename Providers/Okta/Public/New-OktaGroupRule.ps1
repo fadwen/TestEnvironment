@@ -36,7 +36,7 @@
         UpdatedRules = 0
         ActivatedRules = 0
         Rules = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # The CSV names a target by its ASCII key; Okta knows it by its prefixed display name.
@@ -66,7 +66,7 @@
         if (-not $targetOktaName -or -not $groupIdByName.ContainsKey($targetOktaName)) {
             $message = ("Rule '$ruleFullName' targets group '$($row.TargetGroup)', which does not " +
                 'exist. Run New-OktaGroup first. Skipped.')
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Warning $message
             continue
         }
@@ -133,7 +133,7 @@
                 })
         } catch {
             $message = "Failed to create rule '$ruleFullName': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -145,5 +145,5 @@
             'only for active users.')
     }
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

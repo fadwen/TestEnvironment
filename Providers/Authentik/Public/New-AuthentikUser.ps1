@@ -47,7 +47,7 @@ function New-AuthentikUser {
         UpdatedUsers = 0
         PasswordsSet = 0
         Users = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $groupPkByKey = @{}
@@ -90,7 +90,7 @@ function New-AuthentikUser {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if ($groupPkByKey.ContainsKey($key)) { $groups.Add($groupPkByKey[$key]) } else {
                         $message = "User '$($row.Username)' lists group '$key', which does not exist. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                     }
                 }
@@ -125,7 +125,7 @@ function New-AuthentikUser {
             $plans.Add([PSCustomObject]@{ Row = $row; Email = $email; Body = $body; ExistingPk = $existingPk })
         } catch {
             $message = "Failed to create user '$($row.Username)': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -163,7 +163,7 @@ function New-AuthentikUser {
         $plan = $answer.Input
         if (-not $answer.Success) {
             $message = "Failed to create user '$($plan.Row.Username)': $($answer.Error)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
             continue
         }
@@ -189,5 +189,5 @@ function New-AuthentikUser {
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, " +
         "$($result.PasswordsSet) passwords set, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

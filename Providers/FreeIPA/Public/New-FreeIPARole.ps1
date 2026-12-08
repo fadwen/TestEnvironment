@@ -39,13 +39,13 @@ function New-FreeIPARole {
         PrivilegesCreated = 0
         MembershipsApplied = 0
         Roles = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
-    $record = { param($problem) $result.Errors += $problem; Write-Error $problem }
+    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     $existingPermissions = @{}
     foreach ($entry in (Get-FreeIPASeededObject -Type Permissions -Connection $connection)) { $existingPermissions[[string](@($entry.cn)[0])] = $entry }
@@ -127,5 +127,5 @@ function New-FreeIPARole {
 
     $result.Roles = $roles.ToArray()
     Write-Verbose "RBAC: $($result.PermissionsCreated) permissions, $($result.PrivilegesCreated) privileges, $($result.CreatedRoles) roles created, $($result.UpdatedRoles) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

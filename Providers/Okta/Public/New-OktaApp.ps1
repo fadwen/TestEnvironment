@@ -37,7 +37,7 @@
         GroupsAssigned = 0
         UsersAssigned = 0
         Apps = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # Resolve both directories once. At this scale the whole mapping costs two calls, and doing
@@ -145,7 +145,7 @@
                 foreach ($groupKey in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if (-not $groupIdByKey.ContainsKey($groupKey)) {
                         $message = "App '$label' lists group '$groupKey', which does not exist. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -179,7 +179,7 @@
 
                     if (-not $userIdByLogin.ContainsKey($login)) {
                         $message = "App '$label' lists user '$login', which does not exist. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -212,7 +212,7 @@
                 })
         } catch {
             $message = "Failed to create app '$label': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -222,5 +222,5 @@
     Write-Verbose ("Apps: $($result.CreatedApps) created, $($result.ExistingApps) reused, " +
         "$($result.GroupsAssigned) group assignments, $($result.UsersAssigned) direct assignments")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

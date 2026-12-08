@@ -107,8 +107,8 @@
             VaultExists = $false
             VaultConfigured = $false
             IsDefault = $false
-            Errors = @()
-            Warnings = @()
+            Errors = [System.Collections.Generic.List[string]]::new()
+            Warnings = [System.Collections.Generic.List[string]]::new()
         }
 
         # Ensure SecretStore modules are available
@@ -187,7 +187,7 @@
                     "password protected")
                 $storeConfigured = $true
             } catch {
-                $result.Warnings += ("Could not configure SecretStore automatically: $($_.Exception.Message). " +
+                $result.Warnings.Add("Could not configure SecretStore automatically: $($_.Exception.Message). " +
                     "May prompt for password during vault creation.")
                 Write-Warning ("Could not configure SecretStore automatically: $($_.Exception.Message). May " +
                     "prompt for password during vault creation.")
@@ -234,8 +234,8 @@
                 if (-not $Force) {
                     Write-Verbose "Vault exists and Force not specified - skipping creation"
                     $result.VaultConfigured = $true
-                    $result.Warnings += "Vault '$VaultName' already exists. Use -Force to recreate."
-                    return [PSCustomObject]$result
+                    $result.Warnings.Add("Vault '$VaultName' already exists. Use -Force to recreate.")
+                    return [PSCustomObject](Complete-TestResult -Result $result)
                 } else {
                     Write-Verbose "Force specified - removing existing vault"
                     try {
@@ -243,7 +243,7 @@
                         Write-Verbose "Successfully removed existing vault: $VaultName"
                     } catch {
                         $errorMsg = "Failed to remove existing vault '$VaultName': $($_.Exception.Message)"
-                        $result.Errors += $errorMsg
+                        $result.Errors.Add($errorMsg)
                         throw $errorMsg
                     }
                 }
@@ -265,7 +265,7 @@
             } elseif ($AllowPlaintextVault) {
                 # Create vault without password (less secure)
                 $vaultParams.Authentication = 'None'
-                $result.Warnings += "Vault created without password protection (less secure)"
+                $result.Warnings.Add("Vault created without password protection (less secure)")
                 Write-Warning "Creating vault without password protection - this is less secure"
             } else {
                 # Default to using our standard password if nothing specified
@@ -285,7 +285,7 @@
                     Write-Warning ("GlobalVault requested but not running as administrator - using CurrentUser " +
                         "scope instead")
                     $vaultParams.Scope = 'CurrentUser'
-                    $result.Warnings += ("GlobalVault requested but not running as administrator - vault " +
+                    $result.Warnings.Add("GlobalVault requested but not running as administrator - vault " +
                         "created for current user only")
                 }
             } else {
@@ -318,7 +318,7 @@
                 Write-Verbose "Successfully created SecretStore vault: $VaultName"
             } catch {
                 $errorMsg = "Failed to create SecretStore vault '$VaultName': $($_.Exception.Message)"
-                $result.Errors += $errorMsg
+                $result.Errors.Add($errorMsg)
                 throw $errorMsg
             }
 
@@ -335,25 +335,25 @@
                         $result.IsDefault = $true
                         Write-Verbose "Set '$VaultName' as default secret vault"
                     } catch {
-                        $result.Warnings += "Failed to set as default vault: $($_.Exception.Message)"
+                        $result.Warnings.Add("Failed to set as default vault: $($_.Exception.Message)")
                         Write-Warning "Failed to set '$VaultName' as default vault: $($_.Exception.Message)"
                     }
                 }
             } else {
                 $errorMsg = "Vault creation succeeded but vault verification failed"
-                $result.Errors += $errorMsg
+                $result.Errors.Add($errorMsg)
                 throw $errorMsg
             }
 
         } catch {
             $errorMsg = "Failed to create AD test secret vault: $($_.Exception.Message)"
-            $result.Errors += $errorMsg
+            $result.Errors.Add($errorMsg)
             Write-Error $errorMsg -ErrorAction Stop
         }
     }
 
     end {
         Write-Verbose "Completed New-ADTestSecretVault - CorrelationId: $correlationId"
-        return [PSCustomObject]$result
+        return [PSCustomObject](Complete-TestResult -Result $result)
     }
 }

@@ -58,7 +58,7 @@ function New-AuthentikGroup {
         CreatedGroups = 0
         UpdatedGroups = 0
         Groups = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     # Groups that already exist, keyed by CSV key, so a parent created in an earlier run or
@@ -129,7 +129,7 @@ function New-AuthentikGroup {
                 })
         } catch {
             $message = "Failed to create group '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -140,5 +140,5 @@ function New-AuthentikGroup {
     Write-Verbose ("Groups: $($result.CreatedGroups) created, $($result.UpdatedGroups) updated, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

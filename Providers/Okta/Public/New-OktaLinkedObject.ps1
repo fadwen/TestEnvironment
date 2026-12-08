@@ -22,7 +22,7 @@ function New-OktaLinkedObject {
     $result = [PSCustomObject]@{
         Definitions = @()
         LinksCreated = 0
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $userIdByLogin = @{}
@@ -55,7 +55,7 @@ function New-OktaLinkedObject {
                 # every link made with it, on every user.
                 $message = ("Linked object '$primaryName' or '$associatedName' already exists and " +
                     'was not created by the seed. It was left as it is and no links were made.')
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Warning $message
                 continue
             }
@@ -97,7 +97,7 @@ function New-OktaLinkedObject {
                 foreach ($pair in @($row.Links -split ';' | Where-Object { $_ })) {
                     $parts = $pair -split '>'
                     if ($parts.Count -ne 2) {
-                        $result.Errors += "Malformed link '$pair'; expected primary>associated."
+                        $result.Errors.Add("Malformed link '$pair'; expected primary>associated.")
                         continue
                     }
 
@@ -107,7 +107,7 @@ function New-OktaLinkedObject {
                     if (-not $userIdByLogin.ContainsKey($primaryLogin) -or
                         -not $userIdByLogin.ContainsKey($associatedLogin)) {
                         $message = "Link '$pair' names a user that does not exist. Skipped."
-                        $result.Errors += $message
+                        $result.Errors.Add($message)
                         Write-Warning $message
                         continue
                     }
@@ -139,12 +139,12 @@ function New-OktaLinkedObject {
             }
         } catch {
             $message = "Failed to create linked object '$primaryName': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Definitions = $definitions.ToArray()
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

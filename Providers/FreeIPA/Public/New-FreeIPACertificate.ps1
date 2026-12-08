@@ -32,7 +32,7 @@ function New-FreeIPACertificate {
         Revoked = 0
         Existing = 0
         Certificates = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     if ([string]::IsNullOrWhiteSpace($connection.Realm)) {
@@ -71,7 +71,7 @@ function New-FreeIPACertificate {
         try {
             $target = & $describe $row
         } catch {
-            $result.Errors += $_.Exception.Message
+            $result.Errors.Add($_.Exception.Message)
             Write-Error $_.Exception.Message
             continue
         }
@@ -130,12 +130,12 @@ function New-FreeIPACertificate {
                 })
         } catch {
             $message = "Failed to issue certificate '$($row.Key)' to $($target.Principal): $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Certificates = $certificates.ToArray()
     Write-Verbose "Certificates: $($result.Issued) issued, $($result.Revoked) revoked, $($result.Existing) already there, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

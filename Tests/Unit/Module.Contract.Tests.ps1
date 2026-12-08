@@ -608,7 +608,14 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # counts as an array when any assignment gives it an array expression or an array literal,
         # and an entry of a hashtable counts when one is given that, so $index[$key] = @() and
         # then $index[$key] += $value is found too.
-        # += on a property, such as $result.Errors, is #147's.
+        #
+        # A property is judged by its name across the whole module, and in a loop or out of
+        # one. A name counts when any file gives a property of that name an array or a new
+        # List, in a hashtable literal or by assignment: a result's lists are List[string] or
+        # List[object] and are added to with Add(), and += on one does not fail. It leaves an
+        # array in the list's place, copied on every pass from then on. The whole module is
+        # read because a teardown takes its Removed and Errors from New-TestRemovalResult, in
+        # another file.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $language = 'System.Management.Automation.Language'
         $nameOf = {
@@ -618,22 +625,69 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             } elseif ($target -is [System.Management.Automation.Language.IndexExpressionAst] -and
                 $target.Target -is [System.Management.Automation.Language.VariableExpressionAst]) {
                 '{0}[]' -f $target.Target.VariablePath.UserPath
+            } elseif ($target -is [System.Management.Automation.Language.MemberExpressionAst]) {
+                '.{0}' -f $target.Member.Extent.Text
             }
         }
+        $isArrayValue = {
+            param($value)
+            $value -is "$language.CommandExpressionAst" -and (
+                $value.Expression -is "$language.ArrayExpressionAst" -or
+                $value.Expression -is "$language.ArrayLiteralAst")
+        }
+        $isCollectionValue = {
+            param($value)
+            if (& $isArrayValue $value) { return $true }
+            if ($value -isnot "$language.CommandExpressionAst") { return $false }
+            $created = $value.Expression
+            $created -is "$language.InvokeMemberExpressionAst" -and $created.Static -and
+            $created.Member.Extent.Text -eq 'new' -and
+            $created.Expression -is "$language.TypeExpressionAst" -and
+            $created.Expression.TypeName.FullName -like 'System.Collections.Generic.List*'
+        }
+        $allAssignments = {
+            param($ast)
+            $ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+                }, $true)
+        }
+
+        # The names of the properties that hold a collection anywhere in the module.
+        $collectionProperties = @(
+            foreach ($source in $script:ModuleSource) {
+                foreach ($assignment in & $allAssignments $source.Ast) {
+                    if ($assignment.Left -is "$language.MemberExpressionAst" -and
+                        (& $isCollectionValue $assignment.Right)) {
+                        & $nameOf $assignment.Left
+                    }
+                }
+                foreach ($table in $source.Ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.HashtableAst]
+                        }, $true)) {
+                    foreach ($pair in $table.KeyValuePairs) {
+                        $value = $pair.Item2
+                        if ($value -is "$language.PipelineAst" -and $value.PipelineElements.Count -eq 1 -and
+                            (& $isCollectionValue $value.PipelineElements[0])) {
+                            '.{0}' -f $pair.Item1.Extent.Text.Trim("'", '"')
+                        }
+                    }
+                }
+            }
+        ) | Sort-Object -Unique
+        ($collectionProperties -contains '.Errors') | Should-BeTrue
+        ($collectionProperties -contains '.Removed') | Should-BeTrue
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
-                $assignments = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.AssignmentStatementAst]
-                    }, $true)
+                $assignments = & $allAssignments $source.Ast
                 $arrays = @(
                     foreach ($assignment in $assignments) {
-                        $value = $assignment.Right
-                        $isArray = $value -is "$language.CommandExpressionAst" -and (
-                            $value.Expression -is "$language.ArrayExpressionAst" -or
-                            $value.Expression -is "$language.ArrayLiteralAst")
-                        if ($isArray) { & $nameOf $assignment.Left }
+                        if ($assignment.Left -isnot "$language.MemberExpressionAst" -and
+                            (& $isArrayValue $assignment.Right)) {
+                            & $nameOf $assignment.Left
+                        }
                     }
                 )
                 foreach ($growth in $assignments) {
@@ -641,7 +695,14 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                         continue
                     }
                     $name = & $nameOf $growth.Left
-                    if (-not $name -or $arrays -notcontains $name) { continue }
+                    if (-not $name) { continue }
+                    if ($growth.Left -is "$language.MemberExpressionAst") {
+                        if ($collectionProperties -contains $name) {
+                            '{0}:{1} {2}' -f $source.File, $growth.Extent.StartLineNumber, $growth.Extent.Text
+                        }
+                        continue
+                    }
+                    if ($arrays -notcontains $name) { continue }
                     $parent = $growth.Parent
                     while ($parent) {
                         $isLoop = $parent -is [System.Management.Automation.Language.LoopStatementAst] -or

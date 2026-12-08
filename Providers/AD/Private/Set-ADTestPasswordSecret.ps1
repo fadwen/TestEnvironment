@@ -81,12 +81,12 @@
             CorrelationId = $CorrelationId
             VaultName = $VaultName
             TotalPasswords = $PasswordData.Count
-            StoredSecrets = @()
-            SkippedSecrets = @()
-            FailedSecrets = @()
+            StoredSecrets = [System.Collections.Generic.List[object]]::new()
+            SkippedSecrets = [System.Collections.Generic.List[object]]::new()
+            FailedSecrets = [System.Collections.Generic.List[object]]::new()
             Timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-            Errors = @()
-            Warnings = @()
+            Errors = [System.Collections.Generic.List[string]]::new()
+            Warnings = [System.Collections.Generic.List[string]]::new()
         }
 
         # Ensure SecretManagement module is available
@@ -125,8 +125,8 @@
                     if (-not $entry.ServiceAccountName) {
                         $secretResult.SkipReason = "Missing ServiceAccountName"
                         $secretResult.Skipped = $true
-                        $result.SkippedSecrets += [PSCustomObject]$secretResult
-                        $result.Warnings += "Skipping entry with missing ServiceAccountName"
+                        $result.SkippedSecrets.Add([PSCustomObject]$secretResult)
+                        $result.Warnings.Add("Skipping entry with missing ServiceAccountName")
                         Write-Warning "Skipping entry with missing ServiceAccountName"
                         continue
                     }
@@ -140,8 +140,8 @@
                             "for account: $($entry.ServiceAccountName)"
                         $secretResult.SkipReason = 'Password is not a non-empty SecureString'
                         $secretResult.Skipped = $true
-                        $result.SkippedSecrets += [PSCustomObject]$secretResult
-                        $result.Warnings += $skipMessage
+                        $result.SkippedSecrets.Add([PSCustomObject]$secretResult)
+                        $result.Warnings.Add($skipMessage)
                         Write-Warning $skipMessage
                         continue
                     }
@@ -169,8 +169,8 @@
                     if ($existingSecret -and -not $OverwriteExisting) {
                         $secretResult.SkipReason = "Secret already exists (use -OverwriteExisting to replace)"
                         $secretResult.Skipped = $true
-                        $result.SkippedSecrets += [PSCustomObject]$secretResult
-                        $result.Warnings += "Secret '$secretName' already exists - skipping (use -OverwriteExisting to replace)"
+                        $result.SkippedSecrets.Add([PSCustomObject]$secretResult)
+                        $result.Warnings.Add("Secret '$secretName' already exists - skipping (use -OverwriteExisting to replace)")
                         Write-Warning "Secret '$secretName' already exists - skipping"
                         continue
                     }
@@ -200,20 +200,20 @@
                     Set-Secret -Name $secretName -Secret $entry.Password -Vault $VaultName -Metadata $metadata -ErrorAction Stop
 
                     $secretResult.Success = $true
-                    $result.StoredSecrets += [PSCustomObject]@{
+                    $result.StoredSecrets.Add([PSCustomObject]@{
                         SecretName = $secretName
                         ServiceAccount = $entry.ServiceAccountName
                         StoredDate = Get-Date
                         Metadata = $metadata
-                    }
+                    })
 
                     Write-Verbose "Successfully stored secret for: $($entry.ServiceAccountName)"
 
                 } catch {
                     $errorMsg = "Failed to store secret for '$($entry.ServiceAccountName)': $($_.Exception.Message)"
                     $secretResult.Error = $errorMsg
-                    $result.FailedSecrets += [PSCustomObject]$secretResult
-                    $result.Errors += $errorMsg
+                    $result.FailedSecrets.Add([PSCustomObject]$secretResult)
+                    $result.Errors.Add($errorMsg)
                     Write-Error $errorMsg
                     continue
                 }
@@ -232,13 +232,13 @@
 
         } catch {
             $errorMsg = "Failed to store AD test passwords: $($_.Exception.Message)"
-            $result.Errors += $errorMsg
+            $result.Errors.Add($errorMsg)
             Write-Error $errorMsg -ErrorAction Stop
         }
     }
 
     end {
         Write-Verbose "Completed Set-ADTestPasswordSecret - CorrelationId: $CorrelationId"
-        return [PSCustomObject]$result
+        return [PSCustomObject](Complete-TestResult -Result $result)
     }
 }

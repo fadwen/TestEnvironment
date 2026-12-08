@@ -86,8 +86,8 @@
             VaultConfigured = $false
             PasswordsStored = 0
             TotalPasswords = $PasswordData.Count
-            Errors = @()
-            Warnings = @()
+            Errors = [System.Collections.Generic.List[string]]::new()
+            Warnings = [System.Collections.Generic.List[string]]::new()
             VaultResult = $null
             SecretResult = $null
         }
@@ -141,21 +141,21 @@
 
             # Collect any warnings from sub-operations
             if ($vaultResult.Warnings.Count -gt 0) {
-                $result.Warnings += $vaultResult.Warnings
+                $result.Warnings.AddRange([string[]]@($vaultResult.Warnings))
             }
             if ($secretResult.Warnings.Count -gt 0) {
-                $result.Warnings += $secretResult.Warnings
+                $result.Warnings.AddRange([string[]]@($secretResult.Warnings))
             }
 
         } catch {
             $errorMsg = "SecretStore orchestration failed: $($_.Exception.Message)"
-            $result.Errors += $errorMsg
+            $result.Errors.Add($errorMsg)
             Write-Error $errorMsg
         }
     }
 
     end {
         Write-Verbose "Completed Invoke-ADTestSecretStoreOrchestration - CorrelationId: $CorrelationId"
-        return [PSCustomObject]$result
+        return [PSCustomObject](Complete-TestResult -Result $result)
     }
 }

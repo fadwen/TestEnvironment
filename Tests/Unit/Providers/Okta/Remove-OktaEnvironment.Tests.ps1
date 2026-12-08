@@ -257,6 +257,31 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
+        It 'adds what the schema step removed to the tally and returns arrays' {
+            InModuleScope TestEnvironment {
+                Mock New-OktaProfileAttribute {
+                    [PSCustomObject]@{
+                        Removed = @('labSeedTag', 'labBadgeId')
+                        Errors = @('labRiskScore: refused')
+                    }
+                }
+
+                $result = Remove-OktaEnvironment -Force -PassThru
+
+                # The step's arrays are added to the tally's lists while the teardown runs, and
+                # the lists become arrays where the result is returned, as in every other result.
+                $schema = $result.Schema
+                Should-HaveType -Actual $schema.Removed -Expected ([string[]])
+                Should-HaveType -Actual $schema.Errors -Expected ([string[]])
+                ($schema.Removed -join ',') | Should-Be 'labSeedTag,labBadgeId'
+                ($schema.Errors -join ',') | Should-Be 'labRiskScore: refused'
+                foreach ($type in 'Users', 'Groups', 'Apps') {
+                    Should-HaveType -Actual $result.$type.Removed -Expected ([string[]])
+                    Should-HaveType -Actual $result.$type.Errors -Expected ([string[]])
+                }
+            }
+        }
+
         It 'keeps the credential file unless asked to delete it' {
             InModuleScope TestEnvironment {
                 Mock Remove-Item { }

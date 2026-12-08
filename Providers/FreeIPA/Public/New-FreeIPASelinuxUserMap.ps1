@@ -32,7 +32,7 @@ function New-FreeIPASelinuxUserMap {
         UpdatedMaps = 0
         MembershipsApplied = 0
         Maps = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
@@ -68,7 +68,7 @@ function New-FreeIPASelinuxUserMap {
                     )) {
                     $outcome = Add-FreeIPAMember -Method $clause.Method -Name $name -Members $clause.Members -Connection $connection
                     $result.MembershipsApplied += $outcome.Completed
-                    foreach ($problem in $outcome.Errors) { $result.Errors += $problem; Write-Error $problem }
+                    foreach ($problem in $outcome.Errors) { $result.Errors.Add($problem); Write-Error $problem }
                 }
             }
 
@@ -81,12 +81,12 @@ function New-FreeIPASelinuxUserMap {
             $maps.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; SelinuxUser = $row.SelinuxUser; Enabled = ($row.Enabled -ne 'FALSE') })
         } catch {
             $message = "Failed to create SELinux user map '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Maps = $maps.ToArray()
     Write-Verbose "SELinux maps: $($result.CreatedMaps) created, $($result.UpdatedMaps) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

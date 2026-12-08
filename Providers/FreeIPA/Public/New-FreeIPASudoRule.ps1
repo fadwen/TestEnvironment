@@ -38,13 +38,13 @@ function New-FreeIPASudoRule {
         CommandGroupsCreated = 0
         MembershipsApplied = 0
         Rules = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
-    $record = { param($problem) $result.Errors += $problem; Write-Error $problem }
+    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     $existingCommands = @{}
     foreach ($entry in (Get-FreeIPASeededObject -Type SudoCommands -Connection $connection)) { $existingCommands[[string](@($entry.sudocmd)[0])] = $entry }
@@ -142,5 +142,5 @@ function New-FreeIPASudoRule {
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "Sudo: $($result.CreatedRules) rules created, $($result.UpdatedRules) updated, $($result.CommandsCreated) commands created, $($result.CommandsReused) reused, $($result.CommandGroupsCreated) groups, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

@@ -33,7 +33,7 @@ function New-AuthentikNotificationRule {
         UpdatedRules = 0
         TransportsCreated = 0
         Rules = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existingRuleByName = @{}
@@ -97,7 +97,7 @@ function New-AuthentikNotificationRule {
                 })
         } catch {
             $message = "Failed to create notification rule '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -107,5 +107,5 @@ function New-AuthentikNotificationRule {
     Write-Verbose ("Notification rules: $($result.CreatedRules) created, $($result.UpdatedRules) updated, " +
         "$($result.TransportsCreated) transports, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

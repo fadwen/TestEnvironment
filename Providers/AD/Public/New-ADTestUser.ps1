@@ -175,7 +175,7 @@
                         Created = 0
                         Skipped = 0
                         PhotosAdded = 0
-                        Errors = @()
+                        Errors = [System.Collections.Generic.List[string]]::new()
                     }
 
                     foreach ($user in $BatchRecord) {
@@ -280,7 +280,7 @@
                                             Write-Verbose "Added photo for $($user.Name)"
                                             $batchResults.PhotosAdded++
                                         } catch {
-                                            $batchResults.Errors += ("Photo error for $($user.Name): " +
+                                            $batchResults.Errors.Add("Photo error for $($user.Name): " +
                                                 "$($_.Exception.Message)")
                                         }
                                     }
@@ -290,7 +290,7 @@
                                 $batchResults.Created++
                             }
                         } catch {
-                            $batchResults.Errors += ("User creation error for $($user.Name): " +
+                            $batchResults.Errors.Add("User creation error for $($user.Name): " +
                                 "$($_.Exception.Message)")
                         }
                     }
@@ -428,7 +428,7 @@
 
                             $batchResults = @{
                                 ManagersSet = 0
-                                Errors = @()
+                                Errors = [System.Collections.Generic.List[string]]::new()
                             }
 
                             foreach ($user in $BatchRecord) {
@@ -449,10 +449,10 @@
                                         Write-Verbose "Set manager for $($user.Name): $managerName"
                                         $batchResults.ManagersSet++
                                     } else {
-                                        $batchResults.Errors += "Manager not found for $($user.Name): $managerName"
+                                        $batchResults.Errors.Add("Manager not found for $($user.Name): $managerName")
                                     }
                                 } catch {
-                                    $batchResults.Errors += ("Manager assignment error for $($user.Name): " +
+                                    $batchResults.Errors.Add("Manager assignment error for $($user.Name): " +
                                         "$($_.Exception.Message)")
                                 }
                             }
@@ -543,7 +543,7 @@
             }
 
             if ($PassThru) {
-                return [PSCustomObject]$results
+                return [PSCustomObject](Complete-TestResult -Result $results)
             }
 
         } catch {

@@ -32,7 +32,7 @@ function New-FreeIPACaAcl {
         UpdatedAcls = 0
         MembershipsApplied = 0
         Acls = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
@@ -92,7 +92,7 @@ function New-FreeIPACaAcl {
                 $added = Add-FreeIPAMember -Method $membership.Method -Name $name -Members $membership.Members -Connection $connection
                 $result.MembershipsApplied += $added.Completed
                 foreach ($problem in $added.Errors) {
-                    $result.Errors += "CA ACL '$name': $problem"
+                    $result.Errors.Add("CA ACL '$name': $problem")
                     Write-Error "CA ACL '$name': $problem"
                 }
             }
@@ -106,12 +106,12 @@ function New-FreeIPACaAcl {
             $acls.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE') })
         } catch {
             $message = "Failed to create CA ACL '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
 
     $result.Acls = $acls.ToArray()
     Write-Verbose "CA ACLs: $($result.CreatedAcls) created, $($result.UpdatedAcls) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

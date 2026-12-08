@@ -61,7 +61,7 @@ function New-FreeIPAGroup {
         ManagersApplied = 0
         ManagersDeferred = 0
         Groups = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $existing = @{}
@@ -123,7 +123,7 @@ function New-FreeIPAGroup {
                 })
         } catch {
             $message = "Failed to create group '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -160,12 +160,12 @@ function New-FreeIPAGroup {
             foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                 if ($failure -like '*already a member*') { continue }
                 $message = "Could not nest under '$parentName': $failure"
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Error $message
             }
         } catch {
             $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -188,7 +188,7 @@ function New-FreeIPAGroup {
         $added = Add-FreeIPAMember -Method 'group_add_member_manager' -Name $name -Members $managers -Connection $connection
         $result.ManagersApplied += $added.Completed
         foreach ($problem in $added.Errors) {
-            $result.Errors += "Group '$name': $problem"
+            $result.Errors.Add("Group '$name': $problem")
             Write-Error "Group '$name': $problem"
         }
     }
@@ -198,5 +198,5 @@ function New-FreeIPAGroup {
     Write-Verbose ("Groups: $($result.CreatedGroups) created, $($result.UpdatedGroups) updated, " +
         "$($result.NestingsApplied) nestings, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

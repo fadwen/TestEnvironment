@@ -67,7 +67,7 @@ function New-FreeIPAUser {
         MembershipsApplied = 0
         ManagersApplied = 0
         Users = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
@@ -185,7 +185,7 @@ function New-FreeIPAUser {
             $plans.Add($plan)
         } catch {
             $message = "Failed to create user '$login': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -202,7 +202,7 @@ function New-FreeIPAUser {
             if ($answer.Success) { continue }
             $failed[[string]$answer.Command.Tag] = $true
             $message = "Failed to create user '$($answer.Command.Tag)': $($answer.ErrorMessage)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -235,7 +235,7 @@ function New-FreeIPAUser {
             $result.PasswordsSet++
         } catch {
             $message = "Failed to set the password of '$($plan.Login)': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -258,7 +258,7 @@ function New-FreeIPAUser {
                 continue
             }
             $message = "Failed to $($answer.Command.Tag): $($answer.ErrorMessage)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -300,12 +300,12 @@ function New-FreeIPAUser {
                 foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                     if ($failure -like '*already a member*') { continue }
                     $message = "Could not add to group '$groupName': $failure"
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Error $message
                 }
             } catch {
                 $message = "Failed to add members to group '$groupName': $($_.Exception.Message)"
-                $result.Errors += $message
+                $result.Errors.Add($message)
                 Write-Error $message
             }
         }
@@ -326,7 +326,7 @@ function New-FreeIPAUser {
             $added = Add-FreeIPAMember -Method 'group_add_member_manager' -Name $groupName -Members @{ user = $managers } -Connection $connection
             $result.ManagersApplied += $added.Completed
             foreach ($problem in $added.Errors) {
-                $result.Errors += "Group '$groupName': $problem"
+                $result.Errors.Add("Group '$groupName': $problem")
                 Write-Error "Group '$groupName': $problem"
             }
         }
@@ -339,7 +339,7 @@ function New-FreeIPAUser {
         foreach ($answer in @(Invoke-FreeIPABatch -Command $commands -Connection $connection)) {
             if ($answer.Success) { $result.PreservedUsers++; Write-Verbose "Preserved user $($answer.Command.Tag)"; continue }
             $message = "Failed to preserve user '$($answer.Command.Tag)': $($answer.ErrorMessage)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -349,5 +349,5 @@ function New-FreeIPAUser {
         "$($result.PreservedUsers) preserved, $($result.DisabledUsers) disabled, $($result.PasswordsSet) passwords set, " +
         "$($result.MembershipsApplied) memberships, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }

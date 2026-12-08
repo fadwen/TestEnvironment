@@ -36,7 +36,7 @@ function New-FreeIPAAutomemberRule {
         ConditionsApplied = 0
         EntriesRebuilt = 0
         Rules = @()
-        Errors = @()
+        Errors = [System.Collections.Generic.List[string]]::new()
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
@@ -77,7 +77,7 @@ function New-FreeIPAAutomemberRule {
                 foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
                     if ($failure -like '*already exists*') { continue }
                     $message = "Could not add a condition to '$name': $failure"
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Error $message
                 }
             }
@@ -85,7 +85,7 @@ function New-FreeIPAAutomemberRule {
             $rules.Add([PSCustomObject]@{ Key = $row.Target; Name = $name; Type = $type; Conditions = @(& $split $row.Conditions) })
         } catch {
             $message = "Failed to create automember rule '$name': $($_.Exception.Message)"
-            $result.Errors += $message
+            $result.Errors.Add($message)
             Write-Error $message
         }
     }
@@ -115,7 +115,7 @@ function New-FreeIPAAutomemberRule {
                     $result.EntriesRebuilt += $chunk.Count
                 } catch {
                     $message = "Failed to rebuild $($chunk.Count) $($rebuild.Option): $($_.Exception.Message)"
-                    $result.Errors += $message
+                    $result.Errors.Add($message)
                     Write-Error $message
                 }
             }
@@ -124,5 +124,5 @@ function New-FreeIPAAutomemberRule {
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "Automember: $($result.CreatedRules) rules created, $($result.UpdatedRules) updated, $($result.ConditionsApplied) conditions, $($result.EntriesRebuilt) entries rebuilt, $($result.Errors.Count) problems"
-    if ($PassThru) { return $result }
+    if ($PassThru) { return Complete-TestResult -Result $result }
 }
