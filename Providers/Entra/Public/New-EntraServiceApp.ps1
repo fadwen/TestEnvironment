@@ -182,7 +182,7 @@
 
     if ($existing -and -not $Force) {
         Write-Warning ("'$appName' already exists (appId $($existing.appId)). Use -Force to replace it and mint " +
-            "a new certificate, or Get-EntraServiceApp to see what is stored.")
+            "a new certificate, or Get-TestServiceApp to see what is stored.")
         return
     }
 

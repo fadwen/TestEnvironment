@@ -94,13 +94,21 @@
             Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
             Write-Verbose "SecretManagement module imported successfully"
         } catch {
-            throw "SecretManagement module not available. Run Test-ADTestSecretStorePrerequisite first. Error: $($_.Exception.Message)"
+            throw ('The Microsoft.PowerShell.SecretManagement module could not be imported. Install it, ' +
+                'for example with Install-PSResource, and run the command again. Error: ' +
+                "$($_.Exception.Message)")
         }
 
         # Verify vault exists
         $vault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
         if (-not $vault) {
-            throw "SecretStore vault '$VaultName' not found. Create it first using New-ADTestSecretVault."
+            # The orchestration creates the vault before it calls this function, so whoever reads
+            # this had a vault creation that failed. The message names what they can run.
+            throw ("SecretStore vault '$VaultName' was not found, so it could not be created and no " +
+                'password was stored. The warnings above say why. The passwords of this run are in ' +
+                'the result that -PassThru returns and nowhere else. To have them stored, remove the ' +
+                'seed with Remove-TestEnvironment and run New-ADTestServiceAccount -UseSecretStore ' +
+                'again, or New-TestEnvironment -UseSecretStore after Connect-TestEnvironment -Provider AD.')
         }
 
         Write-Verbose "Using vault: $VaultName"

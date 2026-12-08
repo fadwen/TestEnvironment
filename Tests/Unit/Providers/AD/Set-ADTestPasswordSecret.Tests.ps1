@@ -80,4 +80,48 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
             @($warnings | Where-Object { "$_" -eq $expected }) | Should-BeCollection -Count 1
         }
     }
+
+    Context 'A failure before anything is stored' {
+        # Both messages reach the person who ran New-ADTestServiceAccount -UseSecretStore, through
+        # the orchestration's warning, so each names only what that person can run.
+        It 'names only commands the module exports when the vault is not there' {
+            # Read here and not in the module scope, which sees the private functions too.
+            $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
+
+            InModuleScope TestEnvironment -Parameters @{ Exported = $exported } {
+                param($Exported)
+
+                Mock Get-SecretVault { }
+                $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+                $store = { Set-ADTestPasswordSecret -PasswordData @($entry) -VaultName 'Lab' -Confirm:$false }
+                $failure = $store |
+                    Should-Throw -ExceptionMessage "SecretStore vault 'Lab' was not found*"
+
+                $named = @([regex]::Matches($failure.Exception.Message, '\b[A-Z][a-z]+-[A-Za-z]+\b') |
+                        ForEach-Object { $_.Value })
+                ($named -join ', ') | Should-Be (
+                    'Remove-TestEnvironment, New-ADTestServiceAccount, New-TestEnvironment, Connect-TestEnvironment')
+                @($named | Where-Object { $Exported -notcontains $_ }) | Should-BeCollection -Count 0
+                Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+            }
+        }
+
+        It 'names the module to install when SecretManagement cannot be imported' {
+            InModuleScope TestEnvironment {
+                Mock Import-Module { throw 'no such module' }
+                $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+                $failure = { Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false } |
+                    Should-Throw -ExceptionMessage 'The Microsoft.PowerShell.SecretManagement module could not*'
+
+                $failure.Exception.Message | Should-BeLikeString '*Install-PSResource*'
+                $failure.Exception.Message | Should-BeLikeString '*no such module*'
+                $failure.Exception.Message | Should-NotBeLikeString '*Test-ADTestSecretStorePrerequisite*'
+                Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+            }
+        }
+    }
 }

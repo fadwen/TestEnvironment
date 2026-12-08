@@ -51,7 +51,7 @@
 
     $connection = Get-OktaConnection -AllowNone
     if (-not $connection) {
-        $issues.Add('Not connected to Okta. Run Connect-OktaEnvironment first.')
+        $issues.Add('Not connected to Okta. Run Connect-TestEnvironment -Provider Okta first.')
     }
 
     if ($CheckDataFiles) {

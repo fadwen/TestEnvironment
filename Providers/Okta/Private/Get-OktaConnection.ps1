@@ -36,7 +36,7 @@
     if (-not $script:OktaConnection) {
         if ($AllowNone) { return $null }
 
-        throw ('Not connected to Okta. Run Connect-OktaEnvironment -OrgUrl ' +
+        throw ('Not connected to Okta. Run Connect-TestEnvironment -Provider Okta -OrgUrl ' +
             'https://<your-org>.okta.com -ApiToken <SSWS token> first.')
     }
 

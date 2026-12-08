@@ -42,7 +42,7 @@ function Get-PingOneConnection {
     param()
 
     if (-not $script:PingOneConnection) {
-        throw ('Not connected to PingOne. Run Connect-PingOneEnvironment -EnvironmentId ' +
+        throw ('Not connected to PingOne. Run Connect-TestEnvironment -Provider PingOne -EnvironmentId ' +
             '<environment guid> -ClientId <worker app guid> -ClientSecret <secret> first, ' +
             'naming -AuthEnvironmentId as well if the worker application lives in a different ' +
             'environment from the one you are seeding.')
