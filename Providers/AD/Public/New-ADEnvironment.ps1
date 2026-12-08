@@ -373,9 +373,10 @@
                     Report = { param($r)
                         "Processed $($r.TotalAccounts) service accounts"
                         "Created $($r.CreatedAccounts) new service accounts"
-                        if ($r.UseSecretStore) {
-                            # From the step's own count, which is there when the vault step
-                            # threw and returned nothing as well.
+                        # Only when passwords were generated: a re-run creates none and never
+                        # reaches the vault. The count is the step's own, which is there when
+                        # the vault step threw and returned nothing as well.
+                        if ($r.UseSecretStore -and @($r.PasswordData).Count -gt 0) {
                             $stored = 0
                             $storedProperty = $r.PSObject.Properties['PasswordsStored']
                             if ($null -ne $storedProperty) { $stored = [int]$storedProperty.Value }

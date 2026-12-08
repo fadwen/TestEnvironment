@@ -153,11 +153,11 @@
 
         } catch {
             $errorMsg = "SecretStore orchestration failed: $($_.Exception.Message)"
+            # Returned in Errors and not written as an error: under Stop an error would end the
+            # function and lose the result, whose count says how many passwords the vault
+            # holds. Save-ADTestServiceAccountPassword, the one caller, warns with these.
             $result.Errors.Add($errorMsg)
-            # Reported without ending the function, whatever the caller's error preference:
-            # the result says how many passwords the vault holds, and a caller that lost it
-            # would report none stored when some were.
-            Write-Error $errorMsg -ErrorAction Continue
+            Write-Verbose $errorMsg
         }
     }
 

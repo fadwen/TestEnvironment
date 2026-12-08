@@ -397,4 +397,32 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 0 of 2 passwords in vault: Lab' }
         }
     }
+
+    It 'reports nothing about the vault when the run generated no password' {
+        # A re-run finds every account and generates no password, so the vault is never
+        # reached; "Stored 0 of 0" would read as if it had been.
+        InModuleScope TestEnvironment {
+            Mock Write-Verbose { }
+            Mock New-ADTestServiceAccount {
+                $script:StepOrder.Add('ServiceAccounts')
+                [PSCustomObject]@{
+                    TotalAccounts = 2
+                    CreatedAccounts = 0
+                    PasswordData = @()
+                    PasswordFile = $null
+                    SecretStoreResult = $null
+                    PasswordsStored = 0
+                    PasswordsKept = $false
+                    UseSecretStore = $true
+                    VaultName = $VaultName
+                    Errors = @()
+                }
+            }
+
+            $null = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -ShowProgress -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Created 0 new service accounts' }
+            Should-NotInvoke Write-Verbose -ParameterFilter { $Message -like 'Stored * passwords in vault*' }
+        }
+    }
 }

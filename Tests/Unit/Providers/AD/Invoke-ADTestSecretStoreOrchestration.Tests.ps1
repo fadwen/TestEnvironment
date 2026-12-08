@@ -93,6 +93,8 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private' {
         It 'tries every entry and reports the number stored when one write fails, under the error preference <Preference>' -ForEach @(
             @{ Preference = 'Continue' }
             @{ Preference = 'Stop' }
+            @{ Preference = 'SilentlyContinue' }
+            @{ Preference = 'Ignore' }
         ) {
             # A failed write once ended the loop under Stop: the entries after it were never
             # tried and the result was lost, so a vault holding one password was reported as
@@ -109,9 +111,14 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private' {
                     WarningAction = 'SilentlyContinue'
                 }
 
-                $result = Invoke-ADTestSecretStoreOrchestration @runArgs 2>$null
+                $output = @(Invoke-ADTestSecretStoreOrchestration @runArgs 2>&1)
 
-                $result | Should-NotBeNull
+                # The refusal is in Errors, which the caller reports; an error record here
+                # would end the function under Stop and ignore a caller who asked for silence.
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                $output | Should-BeCollection -Count 1
+                $result = $output[0]
                 $result.PasswordsStored | Should-Be 2
                 $result.TotalPasswords | Should-Be 3
                 @($result.Errors) | Should-BeCollection -Count 1
