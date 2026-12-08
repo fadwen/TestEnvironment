@@ -5,10 +5,11 @@
 
     .DESCRIPTION
         The one place the module writes to a vault. Every provider's credential record sends
-        its token, password or client secret here through Export-TestCredentialRecord, and
+        its token, password or client secret here through Export-TestCredentialRecord,
         New-EntraServiceApp sends two secrets of its own: the certificate's PFX, base64
         encoded, which is the private key that signs every client assertion, and the password
-        that unwraps it.
+        that unwraps it, and the AD provider sends each service account password it generates,
+        with metadata that says which account it belongs to.
 
         Stored as a SecureString rather than a plain secret. On Windows that means SecretStore
         encrypts it with the vault key rather than holding it as recoverable text, and it keeps
@@ -22,6 +23,11 @@
 
     .PARAMETER Secret
         The secret to store, such as the base64-encoded PFX. An empty one is refused.
+
+    .PARAMETER Metadata
+        Values to record beside the secret, such as the account it belongs to. Each value has
+        to be a string, an integer or a DateTime, which is what SecretManagement accepts, and
+        the vault has to support metadata. Nothing is recorded when it is left out.
 
     .INPUTS
         None.
@@ -55,14 +61,24 @@
 
         [Parameter(Mandatory = $true)]
         [ValidateScript({ $_.Length -gt 0 })]
-        [System.Security.SecureString]$Secret
+        [System.Security.SecureString]$Secret,
+
+        [Parameter()]
+        [hashtable]$Metadata
     )
 
     if (-not $PSCmdlet.ShouldProcess("$VaultName\$SecretName", 'Store a secret')) {
         return $false
     }
 
-    Set-Secret -Name $SecretName -SecureStringSecret $Secret -Vault $VaultName -ErrorAction Stop
+    $secretArgs = @{
+        Name = $SecretName
+        SecureStringSecret = $Secret
+        Vault = $VaultName
+        ErrorAction = 'Stop'
+    }
+    if ($Metadata -and $Metadata.Count -gt 0) { $secretArgs['Metadata'] = $Metadata }
+    Set-Secret @secretArgs
 
     Write-Verbose "Stored '$SecretName' in vault '$VaultName'"
     return $true

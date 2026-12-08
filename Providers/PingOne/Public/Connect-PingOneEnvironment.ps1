@@ -53,7 +53,17 @@ function Connect-PingOneEnvironment {
 
     .PARAMETER SaveSecret
         Write the secret to this machine's record once the connection has been proved, so later
-        runs can use -UseStoredSecret. Nothing is written if the connection fails.
+        runs can use -UseStoredSecret. Nothing is written if the connection fails. The record is
+        restricted to the current user. The secret in it is protected with DPAPI on Windows; where
+        the platform cannot protect it, the command warns and the record says so, and
+        -UseSecretStore is the way to keep it encrypted.
+
+    .PARAMETER UseSecretStore
+        With -SaveSecret, keep the secret in a SecretStore vault rather than in the record. The
+        only encrypted option off Windows.
+
+    .PARAMETER VaultPassword
+        The vault's password, when the secret is in a vault whose password is not a default.
 
     .PARAMETER AuthEnvironmentId
         The environment the worker application lives in, when that is not the one being seeded.
@@ -131,6 +141,12 @@ function Connect-PingOneEnvironment {
         [Parameter(ParameterSetName = 'Secret')]
         [switch]$SaveSecret,
 
+        [Parameter(ParameterSetName = 'Secret')]
+        [switch]$UseSecretStore,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword,
+
         [Parameter()]
         [ValidatePattern('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')]
         [string]$AuthEnvironmentId,
@@ -158,12 +174,21 @@ function Connect-PingOneEnvironment {
 
     $secret = $ClientSecret
     if ($UseStoredSecret) {
-        $recordPath = Get-PingOneCredentialPath -EnvironmentId $EnvironmentId
-        if (-not (Test-Path -LiteralPath $recordPath)) {
-            throw ("No stored secret for environment $EnvironmentId at $recordPath. Connect once " +
-                'with -ClientSecret and -SaveSecret first.')
+        $storedArgs = @{
+            Path = Get-PingOneCredentialPath -EnvironmentId $EnvironmentId
+            LegacyPath = Get-PingOneCredentialPath -EnvironmentId $EnvironmentId -Legacy
+            VaultPassword = $VaultPassword
         }
-        $secret = (Get-Content -LiteralPath $recordPath -Raw).Trim() | ConvertTo-SecureString
+        $stored = Import-PingOneCredential @storedArgs
+        # The record names the worker application its secret belongs to. A secret stored for
+        # another one is refused with invalid_client, the message for a mistyped secret, so the
+        # mismatch is named here. The older file names no application and is taken as it is.
+        if ($stored.ClientId -and $stored.ClientId -ne $ClientId) {
+            throw ("The stored secret for environment $EnvironmentId at $($stored.Path) belongs to " +
+                "client $($stored.ClientId), not $ClientId. Connect once with -ClientSecret and " +
+                '-SaveSecret to store the secret of this client.')
+        }
+        $secret = $stored.ClientSecret
     }
 
     $hosts = $script:PingOneRegionHost[$Region]
@@ -212,9 +237,17 @@ function Connect-PingOneEnvironment {
     $script:PingOneConnection = $candidate
 
     if ($SaveSecret) {
-        $recordPath = Get-PingOneCredentialPath -EnvironmentId $EnvironmentId
-        ConvertFrom-SecureString -SecureString $secret | Set-Content -LiteralPath $recordPath -Encoding utf8
-        Write-Verbose "Wrote the worker secret to $recordPath"
+        $credentialArgs = @{
+            Path = Get-PingOneCredentialPath -EnvironmentId $EnvironmentId
+            EnvironmentId = $EnvironmentId
+            ClientId = $ClientId
+            ClientSecret = $secret
+            UseSecretStore = $UseSecretStore
+            VaultPassword = $VaultPassword
+            Confirm = $false
+        }
+        $null = Export-PingOneCredential @credentialArgs
+        Write-Verbose "Wrote the worker credential record to $($credentialArgs.Path)"
     }
 
     Write-Verbose ("Connected to PingOne environment '{0}' ({1}) in {2}" -f

@@ -232,7 +232,9 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private' {
 
             Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com' | Should-Be (Join-Path -Path $root -ChildPath 'auth.example.com.serviceaccount.json')
             Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' | Should-Be (Join-Path -Path $root -ChildPath 'ipa.example.com.freeipa.json')
-            Get-PingOneCredentialPath -EnvironmentId 'env-1' | Should-Be (Join-Path -Path $root -ChildPath 'env-1.pingone.secret')
+            Get-PingOneCredentialPath -EnvironmentId 'env-1' | Should-Be (Join-Path -Path $root -ChildPath 'env-1.pingone.json')
+            Get-PingOneCredentialPath -EnvironmentId 'env-1' -Legacy |
+                Should-Be (Join-Path -Path $root -ChildPath 'env-1.pingone.secret')
             Get-TestCredentialPath -TenantId 'tenant-1' | Should-Be (Join-Path -Path $root -ChildPath 'tenant-1.serviceapp.json')
         }
     }

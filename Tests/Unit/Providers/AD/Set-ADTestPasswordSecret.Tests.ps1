@@ -27,7 +27,16 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
             Mock Import-Module { }
             Mock Get-SecretVault { [PSCustomObject]@{ Name = 'ADTestEnvironment' } }
             Mock Get-SecretInfo { }
-            Mock Set-Secret { $script:Stored.Add([PSCustomObject]@{ Name = $Name; Secret = $Secret; Vault = $Vault }) }
+            # The write goes through Set-TestVaultSecret, the one place the module writes to a
+            # vault, which hands Set-Secret the value as -SecureStringSecret.
+            Mock Set-Secret {
+                $script:Stored.Add([PSCustomObject]@{
+                        Name = $Name
+                        Secret = $SecureStringSecret
+                        Vault = $Vault
+                        Metadata = $Metadata
+                    })
+            }
         }
     }
 
@@ -44,6 +53,37 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
             $script:Stored[0].Vault | Should-Be 'ADTestEnvironment'
             @($result.StoredSecrets) | Should-BeCollection -Count 1
             @($result.SkippedSecrets) | Should-BeCollection -Count 0
+        }
+    }
+
+    It 'records which account the secret belongs to in its metadata' {
+        InModuleScope TestEnvironment {
+            $password = ConvertTo-TestSecureString -PlainText 'example-value'
+            $entry = @{ ServiceAccountName = 'svc-example'; Password = $password; Description = 'Reporting' }
+
+            $null = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false
+
+            $script:Stored | Should-BeCollection -Count 1
+            $script:Stored[0].Metadata.ServiceAccount | Should-Be 'svc-example'
+            $script:Stored[0].Metadata.Description | Should-Be 'Reporting'
+            $script:Stored[0].Metadata.Source | Should-Be 'ADTestEnvironment'
+        }
+    }
+
+    It 'stores nothing under -WhatIf and does not report the secret as stored' {
+        # The suppression on the function says Set-TestVaultSecret asks once for each secret.
+        # This pins that it is the call that stops the write, and that a write that did not
+        # happen is not counted.
+        InModuleScope TestEnvironment {
+            $password = ConvertTo-TestSecureString -PlainText 'example-value'
+            $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+            $result = Set-ADTestPasswordSecret -PasswordData @($entry) -WhatIf
+
+            Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+            @($result.StoredSecrets) | Should-BeCollection -Count 0
+            @($result.SkippedSecrets) | Should-BeCollection -Count 1
+            $result.SkippedSecrets[0].SkipReason | Should-Be 'The write was not confirmed'
         }
     }
 

@@ -197,7 +197,19 @@
 
                     # Store the secret
                     Write-Verbose "Storing secret: $secretName"
-                    Set-Secret -Name $secretName -Secret $entry.Password -Vault $VaultName -Metadata $metadata -ErrorAction Stop
+                    $storeArgs = @{
+                        VaultName = $VaultName
+                        SecretName = $secretName
+                        Secret = $entry.Password
+                        Metadata = $metadata
+                    }
+                    if (-not (Set-TestVaultSecret @storeArgs)) {
+                        # -WhatIf, or a confirmation that was refused: nothing was stored, so
+                        # the entry is not reported as stored.
+                        $secretResult.SkipReason = 'The write was not confirmed'
+                        $result.SkippedSecrets.Add([PSCustomObject]$secretResult)
+                        continue
+                    }
 
                     $secretResult.Success = $true
                     $result.StoredSecrets.Add([PSCustomObject]@{

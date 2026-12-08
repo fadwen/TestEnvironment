@@ -33,6 +33,8 @@ Describe 'Set-TestVaultSecret' -Tag 'Unit', 'Private', 'Safety' {
                         Vault = $Vault
                         SecureStringSecret = $SecureStringSecret
                         Secret = $Secret
+                        Metadata = $Metadata
+                        HasMetadata = $PSBoundParameters.ContainsKey('Metadata')
                     })
             }
 
@@ -60,6 +62,43 @@ Describe 'Set-TestVaultSecret' -Tag 'Unit', 'Private', 'Safety' {
                 $script:Stored[0].Secret | Should-BeNull
                 $readBack = ConvertFrom-TestSecureString -SecureString $script:Stored[0].SecureStringSecret
                 [string]::Equals($readBack, $script:PlainSecret, [System.StringComparison]::Ordinal) | Should-BeTrue
+            }
+        }
+
+        It 'records the metadata it is given beside the secret' {
+            InModuleScope TestEnvironment {
+                $secret = ConvertTo-TestSecureString -PlainText $script:PlainSecret
+                $metadata = @{ ServiceAccount = 'svc-example'; Source = 'ADTestEnvironment' }
+                $storeArgs = @{
+                    VaultName = 'Lab'
+                    SecretName = 'Record-1'
+                    Secret = $secret
+                    Metadata = $metadata
+                    Confirm = $false
+                }
+
+                $result = Set-TestVaultSecret @storeArgs
+
+                $result | Should-BeTrue
+                $script:Stored | Should-BeCollection -Count 1
+                $script:Stored[0].Metadata.ServiceAccount | Should-Be 'svc-example'
+                $script:Stored[0].Metadata.Source | Should-Be 'ADTestEnvironment'
+                $script:Stored[0].SecureStringSecret | Should-HaveType ([System.Security.SecureString])
+            }
+        }
+
+        It 'passes no metadata when <Case>, so a vault without metadata support still takes the secret' -ForEach @(
+            @{ Case = 'none is given'; Extra = @{} }
+            @{ Case = 'the table is empty'; Extra = @{ Metadata = @{} } }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Extra = $Extra } {
+                param($Extra)
+                $secret = ConvertTo-TestSecureString -PlainText $script:PlainSecret
+
+                $null = Set-TestVaultSecret -VaultName 'Lab' -SecretName 'Record-1' -Secret $secret @Extra -Confirm:$false
+
+                $script:Stored | Should-BeCollection -Count 1
+                $script:Stored[0].HasMetadata | Should-BeFalse
             }
         }
 

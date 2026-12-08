@@ -8,6 +8,19 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The PingOne client secret is kept in the shared credential record.** `Connect-TestEnvironment
+  -Provider PingOne -SaveSecret` wrote a file of its own, `<environment>.pingone.secret`, holding
+  only the protected secret. It now writes `<environment>.pingone.json` through the writer every
+  other provider uses, so the record names the environment and the client it belongs to, and the
+  connect refuses a stored secret that was saved for another client id. `-UseSecretStore` keeps the
+  secret in a SecretStore vault and leaves only a pointer in the record, and `-VaultPassword`
+  opens that vault unattended. A `.pingone.secret` file saved by an earlier version is still read
+  when no record exists; saving again writes the record (#170).
+- **The AD seed stores each password through the one vault writer.** `New-ADTestServiceAccount
+  -UseSecretStore` called `Set-Secret` itself while every other provider went through
+  `Set-TestVaultSecret`. It now uses that writer, which takes the metadata the AD entries carry,
+  and an entry whose write was not confirmed is reported as skipped instead of counted as stored
+  (#170).
 - **The AD seed writes the service account passwords to a file only when asked.**
   `New-TestEnvironment`, with AD the connected provider, and `New-ADTestServiceAccount` wrote
   every generated password as plain text to `ServiceAccountPW-<timestamp>.txt` in the current folder by default, and again
