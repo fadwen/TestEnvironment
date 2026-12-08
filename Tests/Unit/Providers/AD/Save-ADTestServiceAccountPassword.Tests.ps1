@@ -275,6 +275,43 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'counts what the vault took when it also returned errors' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-ADTestSecretStoreOrchestration {
+                    [PSCustomObject]@{ PasswordsStored = 1; Errors = @("Failed to store secret for 'ZZ-TEST-svc-b': denied") }
+                }
+
+                $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $result.Stored | Should-BeFalse
+                $result.StoredCount | Should-Be 1
+                $result.Kept | Should-BeFalse
+                @($warnings | Where-Object { "$_" -like 'SecretStore orchestration completed with errors:*denied' }) |
+                    Should-BeCollection -Count 1
+                @($warnings | Where-Object { "$_" -like '1 of the 2 generated service account passwords were not kept*' }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
+        It 'names an entry that has no account name in the list of what was not stored' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-ADTestSecretStoreOrchestration {
+                    [PSCustomObject]@{
+                        PasswordsStored = 1
+                        Errors = @()
+                        SecretResult = [PSCustomObject]@{
+                            SkippedSecrets = @([PSCustomObject]@{ ServiceAccount = $null; SkipReason = 'Missing ServiceAccountName' })
+                        }
+                    }
+                }
+
+                $null = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @($warnings | Where-Object { "$_" -like '*Not stored: an entry with no name (Missing ServiceAccountName).' }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
         It 'says how many passwords were lost when the vault took only some' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration {

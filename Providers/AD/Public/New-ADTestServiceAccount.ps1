@@ -351,6 +351,7 @@
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
                 PasswordsKept = $kept.Kept
+                PasswordsStored = $kept.StoredCount
                 UseSecretStore = $UseSecretStore
                 VaultName = if ($UseSecretStore) { $VaultName } else { $null }
                 Errors = $script:Errors.ToArray()

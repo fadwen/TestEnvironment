@@ -134,7 +134,7 @@ function Save-ADTestServiceAccountPassword {
                         "$(@($secretStoreResult.Errors) -join '; ')")
                 } elseif ($storedCount -eq $PasswordData.Count) {
                     $stored = $true
-                } elseif (-not $WhatIfPreference) {
+                } else {
                     # No error, and not every password in the vault: entries were skipped. A
                     # secret of that name was there already, the password was not a
                     # SecureString, or the write was declined.
@@ -142,7 +142,9 @@ function Save-ADTestServiceAccountPassword {
                     $detailProperty = $secretStoreResult.PSObject.Properties['SecretResult']
                     if ($null -ne $detailProperty -and $null -ne $detailProperty.Value) {
                         $skipped = @($detailProperty.Value.SkippedSecrets | ForEach-Object {
-                                '{0} ({1})' -f $_.ServiceAccount, $_.SkipReason
+                                $account = $_.ServiceAccount
+                                if ([string]::IsNullOrWhiteSpace($account)) { $account = 'an entry with no name' }
+                                '{0} ({1})' -f $account, $_.SkipReason
                             })
                     }
                     $skipText = ''

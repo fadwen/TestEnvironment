@@ -154,7 +154,10 @@
         } catch {
             $errorMsg = "SecretStore orchestration failed: $($_.Exception.Message)"
             $result.Errors.Add($errorMsg)
-            Write-Error $errorMsg
+            # Reported without ending the function, whatever the caller's error preference:
+            # the result says how many passwords the vault holds, and a caller that lost it
+            # would report none stored when some were.
+            Write-Error $errorMsg -ErrorAction Continue
         }
     }
 

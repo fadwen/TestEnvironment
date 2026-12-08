@@ -200,6 +200,27 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'shows how many passwords the vault took when it took only some, and none kept when it took none' {
+        InModuleScope TestEnvironment {
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 1; Errors = @() } }
+            $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab (1 of 25)' }
+            Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+
+            $partial = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false -WarningAction SilentlyContinue
+            $partial.PasswordsStored | Should-Be 1
+            $partial.PasswordsKept | Should-BeFalse
+
+            # No error and nothing stored: every entry was skipped.
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @() } }
+            $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+            Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault*' }
+        }
+    }
+
     It 'stores the passwords in the vault under -UseSecretStore and writes no file, also when the vault refuses them' {
         InModuleScope TestEnvironment {
             Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }

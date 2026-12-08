@@ -246,7 +246,11 @@
                     $secretResult.Error = $errorMsg
                     $result.FailedSecrets.Add([PSCustomObject]$secretResult)
                     $result.Errors.Add($errorMsg)
-                    Write-Error $errorMsg
+                    # A warning, as for a skipped entry. An error here ends the loop when the
+                    # caller's error preference is Stop: the entries after this one are never
+                    # tried and the result, with the count of what the vault did take, is
+                    # lost. The failure is in Errors, which the caller turns into its error.
+                    Write-Warning $errorMsg
                     continue
                 }
             }

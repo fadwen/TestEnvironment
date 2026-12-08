@@ -90,6 +90,37 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private' {
 
     Context 'Error Handling' {
 
+        It 'tries every entry and reports the number stored when one write fails, under the error preference <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            # A failed write once ended the loop under Stop: the entries after it were never
+            # tried and the result was lost, so a vault holding one password was reported as
+            # holding none.
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                Mock Set-Secret {
+                    if ($Name -like '*svc-b-*') { throw 'The vault refused this one.' }
+                    $script:Stored.Add($Name)
+                }
+                $runArgs = @{
+                    PasswordData = $script:Entries
+                    VaultName = 'Lab'
+                    ErrorAction = $Preference
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                $result = Invoke-ADTestSecretStoreOrchestration @runArgs 2>$null
+
+                $result | Should-NotBeNull
+                $result.PasswordsStored | Should-Be 2
+                $result.TotalPasswords | Should-Be 3
+                @($result.Errors) | Should-BeCollection -Count 1
+                $result.Errors[0] | Should-BeLikeString "*Failed to store secret for 'svc-b'*The vault refused this one.*"
+                Should-Invoke Set-Secret -Times 3 -Exactly
+                $script:Stored | Should-BeCollection -Count 2
+            }
+        }
+
         It 'stores nothing and reports the error when the vault could not be made' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestSecretVault {
