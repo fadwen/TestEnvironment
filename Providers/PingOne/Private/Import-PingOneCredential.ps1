@@ -56,10 +56,6 @@ function Import-PingOneCredential {
 
     $hasRecord = Test-Path -LiteralPath $Path -PathType Leaf
     if (-not $hasRecord -and $LegacyPath -and (Test-Path -LiteralPath $LegacyPath -PathType Leaf)) {
-        Write-Warning ("The worker secret was read from $LegacyPath, a file an earlier version wrote. " +
-            'It is not restricted to the current user, and off Windows it holds the secret encoded, ' +
-            'not encrypted. Connect once with -ClientSecret and -SaveSecret to replace it with the ' +
-            'credential record; that removes this file.')
         try {
             $protected = (Get-Content -LiteralPath $LegacyPath -Raw -ErrorAction Stop).Trim()
             $secret = ConvertTo-SecureString -String $protected -ErrorAction Stop
@@ -69,6 +65,12 @@ function Import-PingOneCredential {
                 "$($_.Exception.Message) Connect once with -ClientSecret and -SaveSecret to store it again.",
                 $_.Exception)
         }
+
+        # After the read, so a file that could not be read gets the error alone.
+        Write-Warning ("The worker secret was read from $LegacyPath, a file an earlier version wrote. " +
+            'It is not restricted to the current user, and off Windows it holds the secret encoded, ' +
+            'not encrypted. Connect once with -ClientSecret and -SaveSecret to replace it with the ' +
+            'credential record; that removes this file.')
 
         return [PSCustomObject]@{
             EnvironmentId = ''

@@ -161,8 +161,13 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             [System.IO.File]::WriteAllText($script:LegacyPath, 'not a protected secret')
 
+            Mock Write-Warning { }
+
             { Import-PingOneCredential -Path $script:RecordPath -LegacyPath $script:LegacyPath } |
                 Should-Throw -ExceptionMessage '*could not be read*-ClientSecret and -SaveSecret*'
+
+            # Nothing was read, so nothing says it was.
+            Should-Invoke -CommandName Write-Warning -Times 0 -Exactly
         }
     }
 }
