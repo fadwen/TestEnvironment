@@ -1344,6 +1344,46 @@ Get-Acl -Path "AD:\$distinguishedName"
         $offending | Should-BeCollection @()
     }
 
+    It 'names no command in the help of an export that the module does not export' {
+        # The Markdown is the only help an export has, so a page that says "Remove-ADEnvironment
+        # removes it" or "Called by New-EntraEnvironment" names a command Get-Command does not
+        # list. Every line of every page is read apart from the DefaultValue metadata, which
+        # PlatyPS writes from a parameter's default and which may be a call to a private helper.
+        # A related link has to stand on one line as well: two names inside one pair of
+        # brackets is one link to a topic that does not exist.
+        $language = 'System.Management.Automation.Language'
+        $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
+        $defined = @(
+            foreach ($source in $script:ModuleSource) {
+                $source.Ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $true).Name
+            }
+        )
+        $unexported = @($defined | Where-Object { $exported -notcontains $_ } | Sort-Object -Unique)
+        $unexported.Count | Should-BeGreaterThan 200
+        $alternation = ($unexported | ForEach-Object { [regex]::Escape($_) }) -join '|'
+        $namesUnexported = [regex]::new(
+            "(?<![\w-])($alternation)(?![\w-])",
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+
+        $docs = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'docs') -ChildPath 'TestEnvironment'
+        $pages = @(Get-ChildItem -LiteralPath $docs -Filter '*.md' -File)
+        $pages.Count | Should-BeGreaterThan $exported.Count
+        $offending = @(
+            foreach ($page in $pages) {
+                $number = 0
+                foreach ($line in [System.IO.File]::ReadAllLines($page.FullName)) {
+                    $number++
+                    if ($line.StartsWith('DefaultValue:')) { continue }
+                    $match = $namesUnexported.Match($line)
+                    if ($match.Success) { '{0}:{1} names {2}' -f $page.Name, $number, $match.Value }
+                    if ($line -match '^- \[[^\]]*$') { '{0}:{1} has a link that does not end on its line' -f $page.Name, $number }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'serves help with a description for every exported function' {
         # With .EXTERNALHELP on every export there is no comment block to fall back on, so
         # a description here proves Get-Help found and read en-US/TestEnvironment-Help.xml.

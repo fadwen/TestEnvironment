@@ -44,7 +44,7 @@ New-FreeIPACertMapRule
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment as its last step
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, as its last step
 
 ### Example 2: Rebuilds the enabled rule
 

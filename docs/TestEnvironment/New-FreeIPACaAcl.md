@@ -49,7 +49,7 @@ New-FreeIPACaAcl
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment before the certificates are issued
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the certificates are issued
 
 ### Example 2: Rebuilds the one rule the user certificates depend on
 

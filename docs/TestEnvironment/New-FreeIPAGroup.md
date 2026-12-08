@@ -61,7 +61,7 @@ New-FreeIPAGroup
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment as its first step
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, as its first step
 
 ### Example 2: Rebuilds just the nesting chain
 

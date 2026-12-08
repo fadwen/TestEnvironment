@@ -67,7 +67,7 @@ New-FreeIPAUser
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment after the groups step
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, after the groups step
 
 ### Example 2: Creates the twenty-one designed users with passwords
 

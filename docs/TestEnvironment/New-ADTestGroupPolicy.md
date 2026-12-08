@@ -38,7 +38,7 @@ User rights assignment is Computer
   ServiceAccounts OU would have no effect.
 It is never linked at the domain root.
 - It names only accounts found in the test ServiceAccounts OU.
-- Remove-ADEnvironment deletes it, matching on the marker in its comment as
+- Remove-TestEnvironment deletes it, matching on the marker in its comment as
   well as the name so it cannot remove a real policy that happens to share a name.
 
 User rights cannot be written through the GroupPolicy cmdlets, so the [Privilege Rights] section is

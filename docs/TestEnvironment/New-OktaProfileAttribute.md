@@ -41,7 +41,7 @@ that reads the default schema genuinely cannot see them. That is the point of th
 existing.
 
 One attribute, labSeedTag, is infrastructure rather than test data: it is what
-Remove-OktaEnvironment uses to be certain a user was created by this module and not by you.
+Remove-TestEnvironment uses to be certain a user was created by this module and not by you.
 
 The schema API replaces the properties it is given and leaves the rest alone, so this is safe to
 re-run. -Remove sets each property to null, which is how Okta deletes a custom attribute; there is
@@ -206,7 +206,7 @@ own admin account.
 On a shared tenant, prefer a dedicated user type.
 
 Attributes on a non-default type need that type to exist, so run New-OktaUserType
-first, or let New-OktaEnvironment order it for you.
+first, or let New-TestEnvironment order it for you.
 
 ## RELATED LINKS
 

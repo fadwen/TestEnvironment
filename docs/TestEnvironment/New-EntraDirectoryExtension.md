@@ -67,7 +67,7 @@ New-EntraDirectoryExtension
 
 Output: None
 
-Use case: Called by New-EntraEnvironment
+Use case: Called by New-TestEnvironment with Entra the connected provider
 
 ### Example 2: Shows the short names and the namespaced names Graph actually stores
 
