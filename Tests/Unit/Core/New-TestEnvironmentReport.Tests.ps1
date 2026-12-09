@@ -74,14 +74,14 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                         Apps = @([PSCustomObject]@{ Name = 'Tom & Jerry <Wiki>' })
                     })
             }
-            $script:Report = New-TestEnvironmentReport @reportArgs
+            $script:TestReport = New-TestEnvironmentReport @reportArgs
         }
     }
 
     It 'writes JSON as UTF-8 without a byte order mark, and it round-trips the accented name' {
         InModuleScope TestEnvironment {
             $path = Join-Path -Path $TestDrive -ChildPath 'nested\report.json'
-            Export-TestEnvironmentReport -Report $script:Report -OutputFormat JSON -OutputPath $path
+            Export-TestEnvironmentReport -Report $script:TestReport -OutputFormat JSON -OutputPath $path
 
             $bytes = [System.IO.File]::ReadAllBytes($path)
             ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) | Should-BeFalse
@@ -95,7 +95,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
     It 'writes one CSV per section with the prefix, an empty file for an empty section, lists joined and objects as JSON' {
         InModuleScope TestEnvironment {
             $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
-            Export-TestEnvironmentReport -Report $script:Report -OutputFormat CSV -OutputPath $folder -FilePrefix 'AuthentikLab'
+            Export-TestEnvironmentReport -Report $script:TestReport -OutputFormat CSV -OutputPath $folder -FilePrefix 'AuthentikLab'
 
             @(Get-ChildItem -Path $folder -Filter *.csv).Name | Sort-Object | Should-BeCollection @('AuthentikLabApps.csv', 'AuthentikLabGroups.csv', 'AuthentikLabUsers.csv')
             (Get-Item (Join-Path -Path $folder -ChildPath 'AuthentikLabGroups.csv')).Length | Should-Be 0
@@ -111,7 +111,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
             $folder = Join-Path -Path $TestDrive -ChildPath 'csv-bytes'
             $warnings = $null
             $exportArgs = @{
-                Report = $script:Report
+                Report = $script:TestReport
                 OutputFormat = 'CSV'
                 OutputPath = $folder
                 FilePrefix = 'Lab'
@@ -149,7 +149,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
             }
             Mock ConvertTo-Csv { '"Name"' }
             $folder = Join-Path -Path $TestDrive -ChildPath ('csv-decision-{0}' -f $OptIn)
-            Export-TestEnvironmentReport -Report $script:Report -OutputFormat CSV -OutputPath $folder
+            Export-TestEnvironmentReport -Report $script:TestReport -OutputFormat CSV -OutputPath $folder
 
             Should-Invoke ConvertTo-Csv -Times $Expected -Exactly -ParameterFilter { $NoTypeInformation }
             Should-Invoke ConvertTo-Csv -Times (2 - $Expected) -Exactly -ParameterFilter { -not $NoTypeInformation }
@@ -159,7 +159,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
     It 'writes one HTML page with a heading and count per section, encodes what it prints, and marks a warning' {
         InModuleScope TestEnvironment {
             $path = Join-Path -Path $TestDrive -ChildPath 'report.html'
-            Export-TestEnvironmentReport -Report $script:Report -OutputFormat HTML -OutputPath $path -Title 'Authentik Lab' -Note 'A & B' -Warning 'Out of licences'
+            Export-TestEnvironmentReport -Report $script:TestReport -OutputFormat HTML -OutputPath $path -Title 'Authentik Lab' -Note 'A & B' -Warning 'Out of licences'
 
             $html = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
             $html | Should-MatchString 'charset="utf-8"'
@@ -182,7 +182,7 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
     It 'defaults the title to the provider' {
         InModuleScope TestEnvironment {
             $path = Join-Path -Path $TestDrive -ChildPath 'default.html'
-            Export-TestEnvironmentReport -Report $script:Report -OutputFormat HTML -OutputPath $path
+            Export-TestEnvironmentReport -Report $script:TestReport -OutputFormat HTML -OutputPath $path
             [System.IO.File]::ReadAllText($path) | Should-MatchString '<h1>Authentik Test Environment Report</h1>'
         }
     }

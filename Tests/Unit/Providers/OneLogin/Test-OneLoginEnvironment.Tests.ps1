@@ -135,7 +135,7 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
                 SelfRegistration = @(& $read 'OneLoginSelfRegistrations.csv' | ForEach-Object { [PSCustomObject]@{ id = 1200; name = 'ZZ-TEST-{0}' -f $_.Name } })
             }
             $script:IdOf = $idOf
-            $script:AppId = $appId
+            $script:TestAppId = $appId
 
             Mock Get-OneLoginSeededObject { @($script:Fixture[$Type]) }
             Mock Invoke-OneLoginRequest { throw "Unexpected request $Method $Path" }
@@ -166,7 +166,7 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
             $script:PolicyDetail[[string]$strict.id].minimum_password_length = 8
             ($script:Fixture.Groups | Where-Object name -eq 'ZZ-TEST-New York').policy_id = $null
             $orders = $script:Fixture.ApiAuthorizations | Where-Object name -eq 'ZZ-TEST-Orders API'
-            $script:ApiPart["$($orders.id)/clients"] = @($script:ApiPart["$($orders.id)/clients"]) + [PSCustomObject]@{ app_id = $script:AppId['wiki-saml']; scopes = @([PSCustomObject]@{ value = 'orders:admin' }) }
+            $script:ApiPart["$($orders.id)/clients"] = @($script:ApiPart["$($orders.id)/clients"]) + [PSCustomObject]@{ app_id = $script:TestAppId['wiki-saml']; scopes = @([PSCustomObject]@{ value = 'orders:admin' }) }
             ($script:Fixture.Users | Where-Object username -eq 'zz-test-jnino').samaccountname = 'jnino'
             ($script:Fixture.Users | Where-Object username -eq 'zz-test-ofitzgerald').locked_until = $script:Now.AddHours(2).ToUniversalTime().ToString('o')
 

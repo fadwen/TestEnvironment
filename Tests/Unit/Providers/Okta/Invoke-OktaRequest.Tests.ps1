@@ -35,7 +35,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{
+            $script:TestConnection = @{
                 OrgUrl = 'https://trial-123456.okta.com'
                 AuthorizationHeader = 'SSWS test'
             }
@@ -56,7 +56,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 $requestArgs = @{
                     Method = 'POST'
                     Path = '/api/v1/groups'
-                    Connection = $script:Connection
+                    Connection = $script:TestConnection
                     Body = @{ name = $accented }
                 }
                 $null = Invoke-OktaRequest @requestArgs
@@ -77,7 +77,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
-                    Connection = $script:Connection
+                    Connection = $script:TestConnection
                     Query = @{ filter = 'status eq "ACTIVE"' }
                 }
                 $null = Invoke-OktaRequest @requestArgs
@@ -131,7 +131,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     }
                 }
 
-                $result = Invoke-OktaRequest -Method GET -Path '/api/v1/groups/x' -Connection $script:Connection
+                $result = Invoke-OktaRequest -Method GET -Path '/api/v1/groups/x' -Connection $script:TestConnection
 
                 $result.name | Should-Be $accented
             }
@@ -159,7 +159,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     $requestArgs = @{
                         Method = 'POST'
                         Path = '/api/v1/users'
-                        Connection = $script:Connection
+                        Connection = $script:TestConnection
                         Body = @{ x = 1 }
                         MaxRetry = 1
                     }
@@ -184,7 +184,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     $requestArgs = @{
                         Method = 'GET'
                         Path = '/api/v1/users'
-                        Connection = $script:Connection
+                        Connection = $script:TestConnection
                         MaxRetry = 1
                     }
                     $null = Invoke-OktaRequest @requestArgs
@@ -210,7 +210,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     $requestArgs = @{
                         Method = 'GET'
                         Path = '/api/v1/users'
-                        Connection = $script:Connection
+                        Connection = $script:TestConnection
                         MaxRetry = 5
                     }
                     $null = Invoke-OktaRequest @requestArgs
@@ -243,7 +243,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
-                    Connection = $script:Connection
+                    Connection = $script:TestConnection
                     Paginate = $true
                 }
                 $result = @(Invoke-OktaRequest @requestArgs)
@@ -267,7 +267,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
-                    Connection = $script:Connection
+                    Connection = $script:TestConnection
                     Paginate = $true
                 }
                 $result = @(Invoke-OktaRequest @requestArgs)
@@ -287,7 +287,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                     }
                 }
 
-                { Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Connection $script:Connection -Paginate } |
+                { Invoke-OktaRequest -Method GET -Path '/api/v1/users' -Connection $script:TestConnection -Paginate } |
                     Should-Throw -ExceptionMessage '*next-page link that is not an absolute address on the origin that was asked*'
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
@@ -306,7 +306,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = '/api/v1/users'
-                    Connection = $script:Connection
+                    Connection = $script:TestConnection
                     Paginate = $true
                 }
                 $result = Invoke-OktaRequest @requestArgs

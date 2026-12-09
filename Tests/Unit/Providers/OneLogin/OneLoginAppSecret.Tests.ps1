@@ -365,7 +365,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                     [PSCustomObject]@{ id = 60 }
                     if (-not $script:AppDeleted) { [PSCustomObject]@{ id = 50 } }
                 }
-                $script:Left = { @(Get-ChildItem -LiteralPath $script:CredentialRoot -Filter '*.onelogin-app.*.json' | ForEach-Object Name | Sort-Object) }
+                $script:TestLeft = { @(Get-ChildItem -LiteralPath $script:CredentialRoot -Filter '*.onelogin-app.*.json' | ForEach-Object Name | Sort-Object) }
             }
         }
 
@@ -373,7 +373,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
             InModuleScope TestEnvironment {
                 $result = Remove-OneLoginEnvironment -Force -PassThru
                 $result.AppSecretsRemoved | Should-Be 2
-                (& $script:Left) | Should-BeCollection @('contoso.onelogin-app.60.json', 'fabrikam.onelogin-app.50.json')
+                (& $script:TestLeft) | Should-BeCollection @('contoso.onelogin-app.60.json', 'fabrikam.onelogin-app.50.json')
                 $result.TotalRemoved | Should-Be 1 -Because 'a saved secret is not an object in the account'
             }
         }
@@ -394,7 +394,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 $failures[0] | Should-BeLikeString '*contoso.onelogin-app.50.json*The file is in use*'
                 $kept = @('contoso.onelogin-app.50.json', 'contoso.onelogin-app.60.json',
                     'fabrikam.onelogin-app.50.json')
-                (& $script:Left) | Should-BeCollection $kept
+                (& $script:TestLeft) | Should-BeCollection $kept
             }
         }
 
@@ -402,7 +402,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
             InModuleScope TestEnvironment {
                 $result = Remove-OneLoginEnvironment -Force -WhatIf -PassThru
                 $result.AppSecretsRemoved | Should-Be 0
-                @(& $script:Left).Count | Should-Be 4
+                @(& $script:TestLeft).Count | Should-Be 4
             }
         }
 
@@ -411,7 +411,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 Mock Get-OneLoginAppSecretRecord { throw 'Records must not be read when the apps are kept.' }
                 $result = Remove-OneLoginEnvironment -Force -Keep Apps -PassThru
                 $result.AppSecretsRemoved | Should-Be 0
-                @(& $script:Left).Count | Should-Be 4
+                @(& $script:TestLeft).Count | Should-Be 4
             }
         }
 
@@ -420,7 +420,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } { throw 'HTTP 503' }
                 $result = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
                 $result.AppSecretsRemoved | Should-Be 1
-                $left = & $script:Left
+                $left = & $script:TestLeft
                 ($left -contains 'contoso.onelogin-app.70.json') | Should-BeTrue -Because 'the orphan cannot be told from a live app without the listing'
                 ($left -contains 'contoso.onelogin-app.60.json') | Should-BeTrue
                 @($result.Errors | Where-Object { $_ -like '*Could not list the account''s apps*' }) | Should-BeCollection -Count 1
