@@ -108,6 +108,41 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
         }
     }
 
+    It 'refuses a result that is the plaintext as hex, in either case (<Case>)' -ForEach @(
+        @{ Case = 'upper' }
+        @{ Case = 'lower' }
+    ) {
+        # What ConvertFrom-SecureString returns where there is no DPAPI, measured on Linux
+        # with PowerShell 7.7: the UTF-16 bytes of the plaintext, in lowercase hex.
+        InModuleScope TestEnvironment -Parameters @{ Case = $Case } {
+            param($Case)
+            Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Windows' } }
+            $secret = 'tok-' + [string][char]0xE9
+            $hex = [System.BitConverter]::ToString([System.Text.Encoding]::Unicode.GetBytes($secret)).Replace('-', '')
+            if ($Case -eq 'lower') { $hex = $hex.ToLowerInvariant() }
+            Mock ConvertFrom-SecureString { $hex }
+
+            $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret) -WarningAction SilentlyContinue
+
+            $protected.Method | Should-Be 'None'
+        }
+    }
+
+    It 'keeps a DPAPI result whose bytes happen to hold the plaintext somewhere' {
+        # A real blob read as UTF-16 held a one-character secret about once in a thousand, and
+        # that was taken for an unencrypted value, so the secret went to disk unprotected.
+        InModuleScope TestEnvironment {
+            Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Windows' } }
+            $blob = '01000000D08C9DDF0115D1118C7A00C04FC297EB' + '7800' + '0100000000000000'
+            Mock ConvertFrom-SecureString { $blob }
+
+            $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'x')
+
+            $protected.Method | Should-Be 'DPAPI'
+            $protected.Value | Should-Be $blob
+        }
+    }
+
     It 'takes the secret as a SecureString and refuses an empty one' {
         InModuleScope TestEnvironment {
             (Get-Command -Name Protect-TestSecret).Parameters['Secret'].ParameterType |
