@@ -161,7 +161,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Remove-ADTestSecretVault {
                     @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
                 }
-                Mock Read-Host { 'CONFIRM' }
+                Mock Confirm-TestTeardown { throw 'A preview must not ask.' }
             }
         }
 
@@ -217,11 +217,11 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         }
 
         It 'does not prompt during a preview' {
-            # Requiring someone to type CONFIRM before being shown what would happen made
+            # Asking someone to confirm before being shown what would happen made
             # -WhatIf unusable from anything non-interactive.
             InModuleScope TestEnvironment {
                 $null = Remove-ADEnvironment -WhatIf
-                Should-NotInvoke Read-Host
+                Should-NotInvoke Confirm-TestTeardown
             }
         }
     }
@@ -277,10 +277,10 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
         # The gate used to be a `return` inside begin{}, which ends the begin block and
         # nothing else: process{} ran anyway and emptied the directory. A live teardown
-        # printed "Operation cancelled by user", removed all 1,120 seeded objects, reported no errors and
-        # handed back Cancelled = $true. Non-interactively it was worse, because Read-Host
-        # reads EOF, never matches CONFIRM, and every unattended run took the cancelled path
-        # and deleted regardless.
+        # printed "Operation cancelled by user", removed all 1,120 seeded objects, reported no
+        # errors and handed back Cancelled = $true. The question is now Confirm-TestTeardown's,
+        # whose own suite pins that a session that cannot answer is a refusal; here a refusal
+        # is its $false.
 
         BeforeEach {
             InModuleScope TestEnvironment {
@@ -303,18 +303,18 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Remove-ADTestSecretVault {
                     @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
                 }
-                Mock Read-Host { 'no' }
+                Mock Confirm-TestTeardown { $false }
             }
         }
 
-        It 'deletes no users when the operator does not type CONFIRM' {
+        It 'deletes no users when the operator does not confirm' {
             InModuleScope TestEnvironment {
                 $null = Remove-ADEnvironment
                 Should-NotInvoke Remove-ADUser
             }
         }
 
-        It 'deletes no groups when the operator does not type CONFIRM' {
+        It 'deletes no groups when the operator does not confirm' {
             InModuleScope TestEnvironment {
                 $null = Remove-ADEnvironment
                 Should-NotInvoke Remove-ADGroup
@@ -327,6 +327,23 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Should-NotInvoke Remove-ADComputer
                 Should-NotInvoke Remove-ADOrganizationalUnit
                 Should-NotInvoke Remove-ADTestSecretVault
+            }
+        }
+
+        It 'asks once, through Confirm-TestTeardown, naming the domain and the OU removal' {
+            InModuleScope TestEnvironment {
+                $null = Remove-ADEnvironment -RemoveOUs
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $null -ne $Cmdlet -and $Question -like '*contoso.com*' -and $Question -like '*-RemoveOUs*'
+                }
+            }
+        }
+
+        It 'does not ask under -Force, and removes' {
+            InModuleScope TestEnvironment {
+                $null = Remove-ADEnvironment -Force
+                Should-NotInvoke Confirm-TestTeardown
+                Should-Invoke Remove-ADUser
             }
         }
 
