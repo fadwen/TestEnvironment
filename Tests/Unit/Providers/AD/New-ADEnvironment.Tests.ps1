@@ -212,7 +212,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); PasswordFile = $null; Errors = @() } }
             Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.txt' }
-            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ TotalStored = 2; Errors = @() } }
+            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } }
 
             $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -PassThru -Confirm:$false
 
@@ -235,7 +235,8 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                     CreatedAccounts = 2
                     PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
                     PasswordFile = if ($ExportPasswordFile) { 'C:\pw\ServiceAccountPW.txt' } else { $null }
-                    SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ TotalStored = 2; Errors = @() } } else { $null }
+                    SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } } else { $null }
+                    PasswordsStored = if ($UseSecretStore) { 2 } else { 0 }
                     UseSecretStore = [bool]$UseSecretStore
                     VaultName = if ($UseSecretStore) { $VaultName } else { $null }
                     Errors = @()
@@ -253,7 +254,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
             $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
             $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'
-            $r.Operations.ServiceAccounts.Results.SecretStoreResult.TotalStored | Should-Be 2
+            $r.Operations.ServiceAccounts.Results.SecretStoreResult.PasswordsStored | Should-Be 2
             $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
         }
     }
@@ -268,7 +269,8 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                     CreatedAccounts = 2
                     PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
                     PasswordFile = 'C:\pw\ServiceAccountPW.txt'
-                    SecretStoreResult = [PSCustomObject]@{ TotalStored = 2; Errors = @() }
+                    SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 2; Errors = @() }
+                    PasswordsStored = 2
                     PasswordsKept = $true
                     UseSecretStore = $true
                     VaultName = $VaultName
@@ -289,7 +291,9 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             $null = New-ADEnvironment @bothArgs
 
             Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $UseSecretStore -and $ExportPasswordFile }
-            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 2 passwords in vault: Lab' }
+            # The number is the orchestration's PasswordsStored. The line once read a property
+            # that result does not have and said 'Stored  passwords in vault'.
+            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 2 of 2 passwords in vault: Lab' }
             Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter {
                 $Message -eq 'Password file created: C:\pw\ServiceAccountPW.txt'
             }
@@ -327,6 +331,98 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             # With -PassThru the result reaches the caller, and the step's own warning covers it.
             $null = New-ADEnvironment @lostArgs -PassThru
             @($warnings | Where-Object { "$_" -like '*not given -PassThru*' }) | Should-BeCollection -Count 0
+        }
+    }
+
+    It 'says how many passwords the vault took, and that only the rest are lost, after a partial store' {
+        # A vault that took some is not "kept", and the warning once said every password was
+        # gone when three of five were in the vault.
+        InModuleScope TestEnvironment {
+            Mock Write-Verbose { }
+            Mock New-ADTestServiceAccount {
+                $script:StepOrder.Add('ServiceAccounts')
+                [PSCustomObject]@{
+                    TotalAccounts = 2
+                    CreatedAccounts = 2
+                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                    PasswordFile = $null
+                    SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 1; Errors = @() }
+                    PasswordsStored = 1
+                    PasswordsKept = $false
+                    UseSecretStore = $true
+                    VaultName = $VaultName
+                    Errors = @()
+                }
+            }
+            $partialArgs = @{
+                Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
+                UseSecretStore = $true
+                VaultName = 'Lab'
+                ShowProgress = $true
+                Confirm = $false
+                WarningVariable = 'warnings'
+                WarningAction = 'SilentlyContinue'
+            }
+
+            $null = New-ADEnvironment @partialArgs
+
+            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 1 of 2 passwords in vault: Lab' }
+            $lost = @($warnings | Where-Object { "$_" -like '*not given -PassThru*' })
+            $lost | Should-BeCollection -Count 1
+            "$($lost[0])" | Should-BeLikeString '*The vault took 1 of the 2 service account passwords; the other 1 were in that result only and cannot be recovered.*'
+        }
+    }
+
+    It 'reports none stored when the vault step returned nothing' {
+        InModuleScope TestEnvironment {
+            Mock Write-Verbose { }
+            Mock New-ADTestServiceAccount {
+                $script:StepOrder.Add('ServiceAccounts')
+                [PSCustomObject]@{
+                    TotalAccounts = 2
+                    CreatedAccounts = 2
+                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                    PasswordFile = $null
+                    SecretStoreResult = $null
+                    PasswordsStored = 0
+                    PasswordsKept = $false
+                    UseSecretStore = $true
+                    VaultName = $VaultName
+                    Errors = @()
+                }
+            }
+
+            $null = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -ShowProgress -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 0 of 2 passwords in vault: Lab' }
+        }
+    }
+
+    It 'reports nothing about the vault when the run generated no password' {
+        # A re-run finds every account and generates no password, so the vault is never
+        # reached; "Stored 0 of 0" would read as if it had been.
+        InModuleScope TestEnvironment {
+            Mock Write-Verbose { }
+            Mock New-ADTestServiceAccount {
+                $script:StepOrder.Add('ServiceAccounts')
+                [PSCustomObject]@{
+                    TotalAccounts = 2
+                    CreatedAccounts = 0
+                    PasswordData = @()
+                    PasswordFile = $null
+                    SecretStoreResult = $null
+                    PasswordsStored = 0
+                    PasswordsKept = $false
+                    UseSecretStore = $true
+                    VaultName = $VaultName
+                    Errors = @()
+                }
+            }
+
+            $null = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -ShowProgress -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Created 0 new service accounts' }
+            Should-NotInvoke Write-Verbose -ParameterFilter { $Message -like 'Stored * passwords in vault*' }
         }
     }
 }

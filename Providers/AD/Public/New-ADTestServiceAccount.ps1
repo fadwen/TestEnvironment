@@ -351,6 +351,7 @@
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
                 PasswordsKept = $kept.Kept
+                PasswordsStored = $kept.StoredCount
                 UseSecretStore = $UseSecretStore
                 VaultName = if ($UseSecretStore) { $VaultName } else { $null }
                 Errors = $script:Errors.ToArray()
@@ -371,11 +372,14 @@
                     # when they went nowhere.
                     if ($kept.Stored) {
                         Write-Host "  Passwords Stored In Vault: $VaultName" -ForegroundColor Green
+                    } elseif ($kept.StoredCount -gt 0) {
+                        $partial = "$($kept.StoredCount) of $($results.PasswordData.Count)"
+                        Write-Host "  Passwords Stored In Vault: $VaultName ($partial)" -ForegroundColor Yellow
                     }
                     if ($passwordFile) {
                         Write-Host "  Password File (plain text): $passwordFile" -ForegroundColor Yellow
                     }
-                    if (-not $kept.Kept) {
+                    if (-not $kept.Kept -and $kept.StoredCount -eq 0) {
                         Write-Host '  Passwords Kept: none' -ForegroundColor Yellow
                     }
                 }
