@@ -432,13 +432,13 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             # Okta refuses to delete a zone a policy rule still points at, so the order is a
             # correctness requirement rather than a preference.
             InModuleScope TestEnvironment {
-                $script:Order = [System.Collections.Generic.List[string]]::new()
+                $script:TestOrder = [System.Collections.Generic.List[string]]::new()
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'DELETE' -and $Path -like '/api/v1/policies/*') {
-                        $script:Order.Add('policy')
+                        $script:TestOrder.Add('policy')
                     }
                     if ($Method -eq 'DELETE' -and $Path -like '/api/v1/zones/*') {
-                        $script:Order.Add('zone')
+                        $script:TestOrder.Add('zone')
                     }
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') {
                         return @([PSCustomObject]@{ id = 'p1'; name = 'OKTALAB-Admin-Session' })
@@ -451,7 +451,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
                 $null = Remove-OktaEnvironment -Force
 
-                $script:Order.IndexOf('policy') | Should-BeLessThan $script:Order.IndexOf('zone')
+                $script:TestOrder.IndexOf('policy') | Should-BeLessThan $script:TestOrder.IndexOf('zone')
             }
         }
 

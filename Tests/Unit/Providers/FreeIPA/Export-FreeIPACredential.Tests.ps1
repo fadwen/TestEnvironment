@@ -41,11 +41,11 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
                 $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
                 [System.IO.File]::WriteAllText($script:TestRecord, $Json)
             }
-            $script:Vault = @{}
+            $script:TestVault = @{}
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
-            Mock Get-TestVaultSecret { $script:Vault[$SecretName] }
+            Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
+            Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
         }
     }
 

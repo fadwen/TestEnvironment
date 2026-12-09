@@ -32,11 +32,11 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
             $script:TestRecord = Join-Path -Path (Join-Path -Path $Drive -ChildPath 'creds') -ChildPath 'example.record.json'
             Remove-Item -LiteralPath (Split-Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:Fields = [ordered]@{ schemaVersion = 1; baseUrl = 'https://x.example.com'; username = 'svc' }
-            $script:Vault = @{}
+            $script:TestVault = @{}
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
-            Mock Get-TestVaultSecret { $script:Vault[$SecretName] }
+            Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
+            Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
             $script:WriteRecord = {
                 param([string]$Json)
                 $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
@@ -94,7 +94,7 @@ Describe 'Export-TestCredentialRecord and Import-TestCredentialRecord' -Tag 'Uni
             $stored.vaultName | Should-Be 'LabVault'
             $stored.secretName | Should-Be 'Lab-x'
             $stored.PSObject.Properties.Name | Should-NotContainCollection 'tokenProtected'
-            $script:Vault['Lab-x'] | Should-Be 'tok'
+            $script:TestVault['Lab-x'] | Should-Be 'tok'
             $written.SecretName | Should-Be 'Lab-x'
 
             (Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected).Secret | Should-Be 'tok'
