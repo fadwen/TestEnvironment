@@ -76,8 +76,9 @@ function Resolve-OneLoginDirectoryIdentity {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-OneLoginConnection }
-    $marker = Get-OneLoginSeedMarker -Prefix $Connection.Prefix
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-OneLoginConnection }
+    $marker = Get-OneLoginSeedMarker -Prefix $activeConnection.Prefix
     $prefix = $marker.Prefix
 
     # RFC 4514: a comma, plus, quote, backslash, angle bracket, semicolon or equals is escaped
@@ -89,9 +90,9 @@ function Resolve-OneLoginDirectoryIdentity {
         if ($escaped.EndsWith(' ') -and -not $escaped.EndsWith('\ ')) { $escaped = $escaped.Substring(0, $escaped.Length - 1) + '\ ' }
         return $escaped
     }
-    $domainComponents = (@(([string]$Connection.EmailDomain).Split('.') | Where-Object { $_ } | ForEach-Object { 'DC={0}' -f (& $escape $_) })) -join ','
+    $domainComponents = (@(([string]$activeConnection.EmailDomain).Split('.') | Where-Object { $_ } | ForEach-Object { 'DC={0}' -f (& $escape $_) })) -join ','
 
-    $username = Resolve-OneLoginSeedName -Key $Row.Key -Kind Username -Connection $Connection
+    $username = Resolve-OneLoginSeedName -Key $Row.Key -Kind Username -Connection $activeConnection
     $sam = $username
     if ($sam.Length -gt 20) { $sam = $sam.Substring(0, 20) }
 
@@ -109,7 +110,7 @@ function Resolve-OneLoginDirectoryIdentity {
 
     $fields = [ordered]@{
         samaccountname = $sam
-        userprincipalname = Resolve-OneLoginSeedName -Key $Row.Key -Kind Email -Connection $Connection
+        userprincipalname = Resolve-OneLoginSeedName -Key $Row.Key -Kind Email -Connection $activeConnection
         distinguished_name = $dn
         member_of = ($groupDns -join ';')
         external_id = $(if ($Row.EmployeeId) { '{0}{1}' -f $prefix, $Row.EmployeeId } else { '' })

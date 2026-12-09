@@ -30,7 +30,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{ Subdomain = 'contoso'; ApiHost = 'contoso.onelogin.com'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' }
+            $script:TestConnection = @{ Subdomain = 'contoso'; ApiHost = 'contoso.onelogin.com'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' }
             # The backstop. A call no test mocked would otherwise run the real function and reach
             # OneLogin; it fails loudly instead, naming the path.
             Mock Invoke-OneLoginRequest { throw "Escaped the mocks: $Method $Path" }
@@ -56,7 +56,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'users' } {
                     [PSCustomObject]@{ id = 10; username = 'zz-test-jnino'; custom_attributes = [PSCustomObject]@{ zztest_seed_tag = 'ZZ-TEST-seed' } }
                 }
-                @(Get-OneLoginSeededObject -Type Users -Connection $script:Connection).id | Should-BeCollection @(10)
+                @(Get-OneLoginSeededObject -Type Users -Connection $script:TestConnection).id | Should-BeCollection @(10)
                 # The listing leaves custom_attributes out unless it is named; found live, when the
                 # first seed proved nobody.
                 Should-Invoke Invoke-OneLoginRequest -Times 1 -Exactly -ParameterFilter {
@@ -73,14 +73,14 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 3; username = 'zz-test-loose'; custom_attributes = [PSCustomObject]@{ zztest_seed_tag = 'zz-test-SEED' } }
                     [PSCustomObject]@{ id = 4; username = 'zz-test-nofields' }
                 }
-                @(Get-OneLoginSeededObject -Type Users -Connection $script:Connection) | Should-BeCollection -Count 0
+                @(Get-OneLoginSeededObject -Type Users -Connection $script:TestConnection) | Should-BeCollection -Count 0
             }
         }
 
         It 'asks for no users at all when the tag field does not exist' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'users/custom_attributes' } { , @() }
-                @(Get-OneLoginSeededObject -Type Users -Connection $script:Connection) | Should-BeCollection -Count 0
+                @(Get-OneLoginSeededObject -Type Users -Connection $script:TestConnection) | Should-BeCollection -Count 0
                 Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'users' }
             }
         }
@@ -95,8 +95,8 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 2; name = 'Salesforce'; description = 'Copied from a wiki: ZZ-TEST-seed' }
                     [PSCustomObject]@{ id = 3; name = 'ZZ-TEST-Made by a person'; description = 'Ours, honestly' }
                 }
-                @(Get-OneLoginSeededObject -Type Apps -Connection $script:Connection).id | Should-BeCollection @(1)
-                $unproven = @(Get-OneLoginSeededObject -Type Apps -Unproven -Connection $script:Connection)
+                @(Get-OneLoginSeededObject -Type Apps -Connection $script:TestConnection).id | Should-BeCollection @(1)
+                $unproven = @(Get-OneLoginSeededObject -Type Apps -Unproven -Connection $script:TestConnection)
                 $unproven.Id | Should-BeCollection @('3')
                 $unproven[0].Reason | Should-MatchString 'seed tag'
             }
@@ -109,8 +109,8 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 2; name = 'Payments API'; description = 'ZZ-TEST-seed' }
                     [PSCustomObject]@{ id = 3; name = 'ZZ-TEST-Real API'; description = 'The real one' }
                 }
-                @(Get-OneLoginSeededObject -Type ApiAuthorizations -Connection $script:Connection).id | Should-BeCollection @(1)
-                @(Get-OneLoginSeededObject -Type ApiAuthorizations -Unproven -Connection $script:Connection).Id | Should-BeCollection @('3')
+                @(Get-OneLoginSeededObject -Type ApiAuthorizations -Connection $script:TestConnection).id | Should-BeCollection @(1)
+                @(Get-OneLoginSeededObject -Type ApiAuthorizations -Unproven -Connection $script:TestConnection).Id | Should-BeCollection @('3')
             }
         }
 
@@ -126,8 +126,8 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                 }
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'self_registration_profiles/1' } { [PSCustomObject]@{ self_registration_profile = [PSCustomObject]@{ id = 1; name = 'ZZ-TEST-Partner Sign-up'; helptext = 'Seeded. [ZZ-TEST-seed]' } } }
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'self_registration_profiles/2' } { [PSCustomObject]@{ self_registration_profile = [PSCustomObject]@{ id = 2; name = 'ZZ-TEST-Real Sign-up'; helptext = 'Welcome' } } }
-                @(Get-OneLoginSeededObject -Type SelfRegistration -Connection $script:Connection).id | Should-BeCollection @(1)
-                @(Get-OneLoginSeededObject -Type SelfRegistration -Unproven -Connection $script:Connection).Id | Should-BeCollection @('2')
+                @(Get-OneLoginSeededObject -Type SelfRegistration -Connection $script:TestConnection).id | Should-BeCollection @(1)
+                @(Get-OneLoginSeededObject -Type SelfRegistration -Unproven -Connection $script:TestConnection).Id | Should-BeCollection @('2')
                 Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'self_registration_profiles/3' }
             }
         }
@@ -150,14 +150,14 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
         It 'claims a prefixed role holding only seeded users and apps, and nothing else' {
             InModuleScope TestEnvironment {
-                @(Get-OneLoginSeededObject -Type Roles -OwnedUserId '10', '11' -OwnedAppId '50' -Connection $script:Connection).id |
+                @(Get-OneLoginSeededObject -Type Roles -OwnedUserId '10', '11' -OwnedAppId '50' -Connection $script:TestConnection).id |
                     Should-BeCollection @(1)
             }
         }
 
         It 'refuses one real person, an empty role, an administrator and a foreign app, and says which' {
             InModuleScope TestEnvironment {
-                $unproven = @(Get-OneLoginSeededObject -Type Roles -Unproven -OwnedUserId '10', '11' -OwnedAppId '50' -Connection $script:Connection)
+                $unproven = @(Get-OneLoginSeededObject -Type Roles -Unproven -OwnedUserId '10', '11' -OwnedAppId '50' -Connection $script:TestConnection)
                 $byId = @{}; foreach ($item in $unproven) { $byId[$item.Id] = $item.Reason }
                 ($byId.Keys | Sort-Object) | Should-BeCollection @('2', '3', '4', '5')
                 $byId['2'] | Should-MatchString 'not seeded'
@@ -169,7 +169,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
         It 'lets the seed reuse an empty role under -AllowEmpty, and nothing more' {
             InModuleScope TestEnvironment {
-                @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -OwnedUserId '10', '11' -OwnedAppId '50' -Connection $script:Connection).id |
+                @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -OwnedUserId '10', '11' -OwnedAppId '50' -Connection $script:TestConnection).id |
                     Sort-Object | Should-BeCollection @(1, 3)
             }
         }
@@ -204,7 +204,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
         It 'claims a group of seeded members with no policy or the seed''s own, and never asks about an unprefixed one' {
             InModuleScope TestEnvironment {
-                $claimed = @(Get-OneLoginSeededObject -Type Groups -OwnedUserId '10' -Connection $script:Connection)
+                $claimed = @(Get-OneLoginSeededObject -Type Groups -OwnedUserId '10' -Connection $script:TestConnection)
                 ($claimed.id | Sort-Object) | Should-BeCollection @(1, 2)
                 $claimed[0].MemberIds | Should-BeCollection @('10')
                 Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'groups/7' }
@@ -213,7 +213,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
         It 'refuses somebody else''s policy, the default policy, an administrator and a real person' {
             InModuleScope TestEnvironment {
-                $unproven = @(Get-OneLoginSeededObject -Type Groups -Unproven -OwnedUserId '10' -Connection $script:Connection)
+                $unproven = @(Get-OneLoginSeededObject -Type Groups -Unproven -OwnedUserId '10' -Connection $script:TestConnection)
                 ($unproven.Id | Sort-Object) | Should-BeCollection @('3', '4', '5', '6')
                 ($unproven | Where-Object Id -eq '3').Reason | Should-MatchString 'policy'
                 ($unproven | Where-Object Id -eq '5').Reason | Should-MatchString 'administrators'
@@ -245,7 +245,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
         It 'claims a prefixed policy used only by seeded groups' {
             InModuleScope TestEnvironment {
-                $claimed = @(Get-OneLoginSeededObject -Type Policies -OwnedUserId '10' -OwnedGroupId '1', '2', '4' -Connection $script:Connection)
+                $claimed = @(Get-OneLoginSeededObject -Type Policies -OwnedUserId '10' -OwnedGroupId '1', '2', '4' -Connection $script:TestConnection)
                 $claimed.id | Should-BeCollection @(901)
                 $claimed[0].GroupIds | Should-BeCollection @('1')
             }
@@ -253,7 +253,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
         It 'refuses the default, a policy a real group uses, and an unused one - and never names an unprefixed one' {
             InModuleScope TestEnvironment {
-                $unproven = @(Get-OneLoginSeededObject -Type Policies -Unproven -OwnedUserId '10' -OwnedGroupId '1', '2', '4' -Connection $script:Connection)
+                $unproven = @(Get-OneLoginSeededObject -Type Policies -Unproven -OwnedUserId '10' -OwnedGroupId '1', '2', '4' -Connection $script:TestConnection)
                 ($unproven.Id | Sort-Object) | Should-BeCollection @('900', '902', '903')
                 ($unproven | Where-Object Id -eq '900').Reason | Should-MatchString 'default'
                 ($unproven | Where-Object Id -eq '902').Reason | Should-MatchString 'not seeded'
@@ -284,14 +284,14 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
 
         It 'claims enabled and disabled mappings that are gated and add only seeded roles, even when a listing holds one' {
             InModuleScope TestEnvironment {
-                @(Get-OneLoginSeededObject -Type Mappings -OwnedRoleId '7', '8' -Connection $script:Connection).id | Sort-Object |
+                @(Get-OneLoginSeededObject -Type Mappings -OwnedRoleId '7', '8' -Connection $script:TestConnection).id | Sort-Object |
                     Should-BeCollection @(1, 4)
             }
         }
 
         It 'refuses the ungated and the any-match, and a mapping that adds a real role' {
             InModuleScope TestEnvironment {
-                $unproven = @(Get-OneLoginSeededObject -Type Mappings -Unproven -OwnedRoleId '7' -Connection $script:Connection)
+                $unproven = @(Get-OneLoginSeededObject -Type Mappings -Unproven -OwnedRoleId '7' -Connection $script:TestConnection)
                 ($unproven.Id | Sort-Object) | Should-BeCollection @('2', '3', '4')
                 ($unproven | Where-Object Id -eq '2').Reason | Should-MatchString 'seed tag'
                 ($unproven | Where-Object Id -eq '4').Reason | Should-MatchString 'not seeded'
@@ -310,7 +310,7 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                         [PSCustomObject]@{ id = 6; name = 'ZZ-TEST-Real'; match = 'all'; conditions = @($script:Gate); actions = @([PSCustomObject]@{ action = 'add_role'; value = @('555') }) }
                     )
                 }
-                @(Get-OneLoginSeededObject -Type Mappings -OwnedRoleId '7' -Connection $script:Connection).id | Should-BeCollection @(5)
+                @(Get-OneLoginSeededObject -Type Mappings -OwnedRoleId '7' -Connection $script:TestConnection).id | Should-BeCollection @(5)
             }
         }
 
@@ -323,10 +323,10 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 2; name = 'ZZ-TEST-Real role'; conditions = @([PSCustomObject]@{ source = 'has_role'; operator = 'ri'; value = '555' }) }
                     [PSCustomObject]@{ id = 3; name = 'ZZ-TEST-Everyone'; conditions = @() }
                 }
-                $claimed = @(Get-OneLoginSeededObject -Type AppRules -OwnedAppId '50' -OwnedRoleId '7' -Connection $script:Connection)
+                $claimed = @(Get-OneLoginSeededObject -Type AppRules -OwnedAppId '50' -OwnedRoleId '7' -Connection $script:TestConnection)
                 $claimed.id | Should-BeCollection @(1)
                 $claimed[0].AppId | Should-Be '50'
-                (@(Get-OneLoginSeededObject -Type AppRules -Unproven -OwnedAppId '50' -OwnedRoleId '7' -Connection $script:Connection).Id | Sort-Object) |
+                (@(Get-OneLoginSeededObject -Type AppRules -Unproven -OwnedAppId '50' -OwnedRoleId '7' -Connection $script:TestConnection).Id | Sort-Object) |
                     Should-BeCollection @('2', '3')
             }
         }
@@ -348,9 +348,9 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                     $id = $Path -replace '^hooks/', ''
                     [PSCustomObject]@{ id = $id; type = 'pre-authentication'; disabled = $true; function = $script:Code[$id]; conditions = $script:Conditions[$id] }
                 }
-                @(Get-OneLoginSeededObject -Type Hooks -OwnedRoleId '7' -Connection $script:Connection).id | Should-BeCollection @('a')
+                @(Get-OneLoginSeededObject -Type Hooks -OwnedRoleId '7' -Connection $script:TestConnection).id | Should-BeCollection @('a')
                 # A hook without the marker is not a candidate at all, and is never named.
-                (@(Get-OneLoginSeededObject -Type Hooks -Unproven -OwnedRoleId '7' -Connection $script:Connection).Id | Sort-Object) | Should-BeCollection @('b', 'c')
+                (@(Get-OneLoginSeededObject -Type Hooks -Unproven -OwnedRoleId '7' -Connection $script:TestConnection).Id | Sort-Object) | Should-BeCollection @('b', 'c')
             }
         }
     }
@@ -368,14 +368,14 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
                         [PSCustomObject]@{ id = 5; shortname = 'ZZTEST_SEED_TAG' }
                     )
                 }
-                @(Get-OneLoginSeededObject -Type Attributes -Connection $script:Connection).id | Sort-Object | Should-BeCollection @(1, 2)
+                @(Get-OneLoginSeededObject -Type Attributes -Connection $script:TestConnection).id | Sort-Object | Should-BeCollection @(1, 2)
             }
         }
     }
 
     It 'refuses -Unproven for users and fields, which are not ours without their proof' {
         InModuleScope TestEnvironment {
-            { Get-OneLoginSeededObject -Type Users -Unproven -Connection $script:Connection } | Should-Throw -ExceptionMessage '*-Unproven applies to*'
+            { Get-OneLoginSeededObject -Type Users -Unproven -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*-Unproven applies to*'
         }
     }
 }

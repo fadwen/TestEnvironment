@@ -18,12 +18,12 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:EnvironmentId = '0e2469df-9492-43bf-b8d6-8b9023795e55'
-            $script:ClientId = 'bb016fd3-0157-40ac-8ca3-74eda168d0d9'
+            $script:TestEnvironmentId = '0e2469df-9492-43bf-b8d6-8b9023795e55'
+            $script:TestClientId = 'bb016fd3-0157-40ac-8ca3-74eda168d0d9'
             $script:Folder = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))
             $null = New-Item -Path $script:Folder -ItemType Directory
-            $script:RecordPath = Join-Path -Path $script:Folder -ChildPath "$script:EnvironmentId.pingone.json"
-            $script:LegacyPath = Join-Path -Path $script:Folder -ChildPath "$script:EnvironmentId.pingone.secret"
+            $script:RecordPath = Join-Path -Path $script:Folder -ChildPath "$script:TestEnvironmentId.pingone.json"
+            $script:TestLegacyPath = Join-Path -Path $script:Folder -ChildPath "$script:TestEnvironmentId.pingone.secret"
         }
     }
 
@@ -32,8 +32,8 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
             $secret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
             $exportArgs = @{
                 Path = $script:RecordPath
-                EnvironmentId = $script:EnvironmentId
-                ClientId = $script:ClientId
+                EnvironmentId = $script:TestEnvironmentId
+                ClientId = $script:TestClientId
                 ClientSecret = $secret
                 Confirm = $false
                 WarningAction = 'SilentlyContinue'
@@ -43,8 +43,8 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
             $read = Import-PingOneCredential -Path $script:RecordPath -WarningAction SilentlyContinue
 
             $written.Path | Should-Be $script:RecordPath
-            $read.EnvironmentId | Should-Be $script:EnvironmentId
-            $read.ClientId | Should-Be $script:ClientId
+            $read.EnvironmentId | Should-Be $script:TestEnvironmentId
+            $read.ClientId | Should-Be $script:TestClientId
             $read.ClientSecret | Should-HaveType ([System.Security.SecureString])
             ConvertFrom-TestSecureString -SecureString $read.ClientSecret | Should-Be 'example-worker-value'
             $read.Protection | Should-Be $written.Protection
@@ -57,8 +57,8 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
             $secret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
             $exportArgs = @{
                 Path = $script:RecordPath
-                EnvironmentId = $script:EnvironmentId
-                ClientId = $script:ClientId
+                EnvironmentId = $script:TestEnvironmentId
+                ClientId = $script:TestClientId
                 ClientSecret = $secret
                 Confirm = $false
                 WarningAction = 'SilentlyContinue'
@@ -72,8 +72,8 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
             # No byte order mark: the shared writer writes none on either edition.
             $bytes[0] | Should-Be ([byte][char]'{')
             $record.schemaVersion | Should-Be 1
-            $record.environmentId | Should-Be $script:EnvironmentId
-            $record.clientId | Should-Be $script:ClientId
+            $record.environmentId | Should-Be $script:TestEnvironmentId
+            $record.clientId | Should-Be $script:TestClientId
             if ($written.Protection -ne 'None') {
                 $text.Contains('example-worker-value') | Should-BeFalse
             }
@@ -85,8 +85,8 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
             $secret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
             $exportArgs = @{
                 Path = $script:RecordPath
-                EnvironmentId = $script:EnvironmentId
-                ClientId = $script:ClientId
+                EnvironmentId = $script:TestEnvironmentId
+                ClientId = $script:TestClientId
                 ClientSecret = $secret
                 WhatIf = $true
             }
@@ -101,12 +101,12 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $secret = ConvertTo-TestSecureString -PlainText 'older-worker-value'
             $protected = ConvertFrom-SecureString -SecureString $secret
-            [System.IO.File]::WriteAllText($script:LegacyPath, $protected + "`r`n")
-            $before = [System.IO.File]::ReadAllBytes($script:LegacyPath)
+            [System.IO.File]::WriteAllText($script:TestLegacyPath, $protected + "`r`n")
+            $before = [System.IO.File]::ReadAllBytes($script:TestLegacyPath)
 
             $importArgs = @{
                 Path = $script:RecordPath
-                LegacyPath = $script:LegacyPath
+                LegacyPath = $script:TestLegacyPath
                 WarningVariable = 'legacyWarning'
                 WarningAction = 'SilentlyContinue'
             }
@@ -117,9 +117,9 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
             ConvertFrom-TestSecureString -SecureString $read.ClientSecret | Should-Be 'older-worker-value'
             $read.Protection | Should-Be 'Legacy'
             $read.ClientId | Should-Be ''
-            $read.Path | Should-Be $script:LegacyPath
+            $read.Path | Should-Be $script:TestLegacyPath
             Test-Path -LiteralPath $script:RecordPath | Should-BeFalse
-            $after = [System.IO.File]::ReadAllBytes($script:LegacyPath)
+            $after = [System.IO.File]::ReadAllBytes($script:TestLegacyPath)
             [System.Convert]::ToBase64String($after) | Should-Be ([System.Convert]::ToBase64String($before))
         }
     }
@@ -127,11 +127,11 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
     It 'prefers the record to the older file when both are there' {
         InModuleScope TestEnvironment {
             $older = ConvertTo-TestSecureString -PlainText 'older-worker-value'
-            [System.IO.File]::WriteAllText($script:LegacyPath, (ConvertFrom-SecureString -SecureString $older))
+            [System.IO.File]::WriteAllText($script:TestLegacyPath, (ConvertFrom-SecureString -SecureString $older))
             $exportArgs = @{
                 Path = $script:RecordPath
-                EnvironmentId = $script:EnvironmentId
-                ClientId = $script:ClientId
+                EnvironmentId = $script:TestEnvironmentId
+                ClientId = $script:TestClientId
                 ClientSecret = ConvertTo-TestSecureString -PlainText 'newer-worker-value'
                 Confirm = $false
                 WarningAction = 'SilentlyContinue'
@@ -140,30 +140,30 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
 
             $importArgs = @{
                 Path = $script:RecordPath
-                LegacyPath = $script:LegacyPath
+                LegacyPath = $script:TestLegacyPath
                 WarningAction = 'SilentlyContinue'
             }
             $read = Import-PingOneCredential @importArgs
 
             ConvertFrom-TestSecureString -SecureString $read.ClientSecret | Should-Be 'newer-worker-value'
-            $read.ClientId | Should-Be $script:ClientId
+            $read.ClientId | Should-Be $script:TestClientId
         }
     }
 
     It 'says how to store a secret when there is neither a record nor an older file' {
         InModuleScope TestEnvironment {
-            { Import-PingOneCredential -Path $script:RecordPath -LegacyPath $script:LegacyPath } |
+            { Import-PingOneCredential -Path $script:RecordPath -LegacyPath $script:TestLegacyPath } |
                 Should-Throw -ExceptionMessage '*No credential record at*-ClientSecret and -SaveSecret*'
         }
     }
 
     It 'says the older file could not be read when it does not hold a protected secret' {
         InModuleScope TestEnvironment {
-            [System.IO.File]::WriteAllText($script:LegacyPath, 'not a protected secret')
+            [System.IO.File]::WriteAllText($script:TestLegacyPath, 'not a protected secret')
 
             Mock Write-Warning { }
 
-            { Import-PingOneCredential -Path $script:RecordPath -LegacyPath $script:LegacyPath } |
+            { Import-PingOneCredential -Path $script:RecordPath -LegacyPath $script:TestLegacyPath } |
                 Should-Throw -ExceptionMessage '*could not be read*-ClientSecret and -SaveSecret*'
 
             # Nothing was read, so nothing says it was.

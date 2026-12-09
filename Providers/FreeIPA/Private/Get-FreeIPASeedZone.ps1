@@ -52,13 +52,15 @@ function Get-FreeIPASeedZone {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-FreeIPAConnection }
-    if (-not $Marker) { $Marker = Get-FreeIPASeedMarker -Connection $Connection }
-    if ([string]::IsNullOrWhiteSpace($Connection.Domain)) {
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-FreeIPAConnection }
+    $seedMarker = $Marker
+    if (-not $seedMarker) { $seedMarker = Get-FreeIPASeedMarker -Connection $activeConnection }
+    if ([string]::IsNullOrWhiteSpace($activeConnection.Domain)) {
         throw 'The connection carries no domain, so the seed zone cannot be resolved.'
     }
 
-    $forward = '{0}{1}.{2}' -f $Marker.NamePrefix, $script:FreeIPASeedZoneLabel, $Connection.Domain
+    $forward = '{0}{1}.{2}' -f $seedMarker.NamePrefix, $script:FreeIPASeedZoneLabel, $activeConnection.Domain
     $octets = @($script:FreeIPASeedSubnet -split '\.')
     [array]::Reverse($octets)
 

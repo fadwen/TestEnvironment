@@ -98,9 +98,10 @@ function Invoke-AuthentikRequest {
         [int]$MaxRetry = 5
     )
 
-    if (-not $Connection) { $Connection = Get-AuthentikConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-AuthentikConnection }
 
-    $baseUri = '{0}/api/v3{1}' -f $Connection.BaseUrl.TrimEnd('/'), $Path
+    $baseUri = '{0}/api/v3{1}' -f $activeConnection.BaseUrl.TrimEnd('/'), $Path
 
     # Page numbers are a query parameter, so the query is rebuilt per page rather than a
     # next-URL being followed. page_size is raised from the default 20 to keep the number of
@@ -115,8 +116,8 @@ function Invoke-AuthentikRequest {
     if ($Paginate -and -not $queryPairs.ContainsKey('page_size')) { $queryPairs['page_size'] = '100' }
 
     $headers = @{ 'Accept' = 'application/json' }
-    if (-not [string]::IsNullOrWhiteSpace($Connection.AuthorizationHeader)) {
-        $headers['Authorization'] = $Connection.AuthorizationHeader
+    if (-not [string]::IsNullOrWhiteSpace($activeConnection.AuthorizationHeader)) {
+        $headers['Authorization'] = $activeConnection.AuthorizationHeader
     }
 
     $collected = [System.Collections.Generic.List[object]]::new()

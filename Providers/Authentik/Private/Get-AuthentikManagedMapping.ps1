@@ -58,10 +58,13 @@ function Get-AuthentikManagedMapping {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-AuthentikConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-AuthentikConnection }
 
-    if (-not $Connection.ContainsKey('ManagedMappingCache')) { $Connection['ManagedMappingCache'] = @{} }
-    $cache = $Connection.ManagedMappingCache
+    if (-not $activeConnection.ContainsKey('ManagedMappingCache')) {
+        $activeConnection['ManagedMappingCache'] = @{}
+    }
+    $cache = $activeConnection.ManagedMappingCache
 
     if (-not $cache.ContainsKey($Kind)) {
         $path = switch ($Kind) {
@@ -69,7 +72,7 @@ function Get-AuthentikManagedMapping {
             'Saml' { '/propertymappings/provider/saml/' }
         }
         $byManaged = @{}
-        foreach ($mapping in @(Invoke-AuthentikRequest -Method GET -Path $path -Query @{ managed__isnull = 'false' } -Connection $Connection -Paginate)) {
+        foreach ($mapping in @(Invoke-AuthentikRequest -Method GET -Path $path -Query @{ managed__isnull = 'false' } -Connection $activeConnection -Paginate)) {
             if ($mapping.managed) { $byManaged[[string]$mapping.managed] = [string]$mapping.pk }
         }
         $cache[$Kind] = $byManaged

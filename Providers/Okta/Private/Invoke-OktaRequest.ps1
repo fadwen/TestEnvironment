@@ -96,9 +96,10 @@
         [int]$MaxRetry = 5
     )
 
-    if (-not $Connection) { $Connection = Get-OktaConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-OktaConnection }
 
-    $uri = '{0}{1}' -f $Connection.OrgUrl.TrimEnd('/'), $Path
+    $uri = '{0}{1}' -f $activeConnection.OrgUrl.TrimEnd('/'), $Path
     if ($Query -and $Query.Count -gt 0) {
         $pairs = foreach ($key in $Query.Keys) {
             if ($null -eq $Query[$key] -or '' -eq $Query[$key]) { continue }
@@ -111,8 +112,8 @@
     # header: the client assertion in the body is the credential, and sending both makes Okta
     # reject the request. Callers signal that by passing a connection with no header.
     $headers = @{ 'Accept' = 'application/json' }
-    if (-not [string]::IsNullOrWhiteSpace($Connection.AuthorizationHeader)) {
-        $headers['Authorization'] = $Connection.AuthorizationHeader
+    if (-not [string]::IsNullOrWhiteSpace($activeConnection.AuthorizationHeader)) {
+        $headers['Authorization'] = $activeConnection.AuthorizationHeader
     }
 
     $collected = [System.Collections.Generic.List[object]]::new()

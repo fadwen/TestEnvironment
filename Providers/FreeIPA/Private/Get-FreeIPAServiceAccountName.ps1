@@ -40,6 +40,7 @@ function Get-FreeIPAServiceAccountName {
         [PSObject]$Marker
     )
 
-    if (-not $Marker) { $Marker = Get-FreeIPASeedMarker }
-    return '{0}automation' -f $Marker.NamePrefix
+    $seedMarker = $Marker
+    if (-not $seedMarker) { $seedMarker = Get-FreeIPASeedMarker }
+    return '{0}automation' -f $seedMarker.NamePrefix
 }

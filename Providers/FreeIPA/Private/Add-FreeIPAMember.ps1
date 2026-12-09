@@ -47,6 +47,9 @@ function Add-FreeIPAMember {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
+    # Exception to FUN-30: every caller adds members only inside a ShouldProcess it has already
+    # answered, for creating the object or for the membership itself. A second question here would
+    # ask -Confirm again for the same change.
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param(
@@ -73,8 +76,10 @@ function Add-FreeIPAMember {
     $result = [PSCustomObject]@{ Completed = 0; Errors = [System.Collections.Generic.List[string]]::new() }
     if ($options.Count -eq 0) { return Complete-TestResult -Result $result }
 
-    if (-not $Connection) { $Connection = Get-FreeIPAConnection }
-    $outcome = Invoke-FreeIPARequest -Method $Method -Arguments $Name -Options $options -Connection $Connection
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-FreeIPAConnection }
+    $request = @{ Method = $Method; Arguments = $Name; Options = $options; Connection = $activeConnection }
+    $outcome = Invoke-FreeIPARequest @request
     if ($outcome -and $outcome.PSObject.Properties['completed']) { $result.Completed = [int]$outcome.completed }
     foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
         if ($failure -like '*already a member*') { continue }

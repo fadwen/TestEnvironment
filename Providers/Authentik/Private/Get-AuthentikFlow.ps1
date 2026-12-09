@@ -50,10 +50,11 @@ function Get-AuthentikFlow {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-AuthentikConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-AuthentikConnection }
 
-    if (-not $Connection.ContainsKey('FlowCache')) { $Connection['FlowCache'] = @{} }
-    if ($Connection.FlowCache.ContainsKey($Designation)) { return $Connection.FlowCache[$Designation] }
+    if (-not $activeConnection.ContainsKey('FlowCache')) { $activeConnection['FlowCache'] = @{} }
+    if ($activeConnection.FlowCache.ContainsKey($Designation)) { return $activeConnection.FlowCache[$Designation] }
 
     $preferredSlug = switch ($Designation) {
         'authorization' { 'default-provider-authorization-implicit-consent' }
@@ -65,7 +66,7 @@ function Get-AuthentikFlow {
         Method = 'GET'
         Path = '/flows/instances/'
         Query = @{ slug = $preferredSlug }
-        Connection = $Connection
+        Connection = $activeConnection
         Paginate = $true
     }
     $bySlug = @(Invoke-AuthentikRequest @requestArgs)
@@ -76,7 +77,7 @@ function Get-AuthentikFlow {
             Method = 'GET'
             Path = '/flows/instances/'
             Query = @{ designation = $Designation }
-            Connection = $Connection
+            Connection = $activeConnection
             Paginate = $true
         }
         $byDesignation = @(Invoke-AuthentikRequest @requestArgs)
@@ -88,6 +89,6 @@ function Get-AuthentikFlow {
     }
 
     Write-Verbose "Using $Designation flow '$($flow.slug)' ($($flow.pk))"
-    $Connection.FlowCache[$Designation] = [string]$flow.pk
+    $activeConnection.FlowCache[$Designation] = [string]$flow.pk
     return [string]$flow.pk
 }

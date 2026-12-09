@@ -24,7 +24,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{
+            $script:TestConnection = @{
                 BaseUrl = 'https://auth.example.com'
                 AuthorizationHeader = 'Bearer test-token'
             }
@@ -38,7 +38,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
 
-                $null = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $script:Connection
+                $null = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $script:TestConnection
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Uri -eq 'https://auth.example.com/api/v3/core/users/me/' -and
@@ -54,7 +54,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = '/core/groups/'
-                    Connection = $script:Connection
+                    Connection = $script:TestConnection
                     Query = @{ search = 'ZZ TEST'; path = $null; empty = '' }
                 }
                 $null = Invoke-AuthentikRequest @requestArgs
@@ -70,7 +70,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
 
                 $accented = 'Z' + [string][char]0xFC + 'rich'
-                $null = Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Connection $script:Connection -Body @{ name = $accented }
+                $null = Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Connection $script:TestConnection -Body @{ name = $accented }
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Body -is [byte[]] -and ([System.Text.Encoding]::UTF8.GetString($Body)).Contains($accented)
@@ -88,7 +88,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes); Headers = @{}; RawContentStream = $stream }
                 }
 
-                $result = Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:Connection
+                $result = Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:TestConnection
                 $result.name | Should-Be $accented
             }
         }
@@ -106,7 +106,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = $json; Headers = @{}; RawContentStream = $null }
                 }
 
-                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:Connection -Paginate)
+                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
 
                 $result.id | Should-BeCollection @(1, 2, 3)
                 Should-Invoke Invoke-WebRequest -Times 3 -Exactly
@@ -120,7 +120,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = '{"pagination":{"next":1,"current":1},"results":[{"id":1}]}'; Headers = @{}; RawContentStream = $null }
                 }
 
-                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:Connection -Paginate)
+                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
 
                 $result.Count | Should-Be 1
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
@@ -134,7 +134,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{"pagination":{"next":0},"results":[]}'; Headers = @{}; RawContentStream = $null } }
 
-                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:Connection -Paginate)
+                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
                 $result.Count | Should-Be 0
             }
         }
@@ -143,7 +143,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{"pk":1}'; Headers = @{}; RawContentStream = $null } }
 
-                { Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:Connection -Paginate } |
+                { Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:TestConnection -Paginate } |
                     Should-Throw -ExceptionMessage '*paginated listing*'
             }
         }
@@ -170,7 +170,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { & $script:Fail 403 '{"detail":"You do not have permission to perform this action."}' }
 
                 $thrown = $null
-                try { $null = Invoke-AuthentikRequest -Method DELETE -Path '/core/users/7/' -Connection $script:Connection -MaxRetry 1 } catch { $thrown = $_ }
+                try { $null = Invoke-AuthentikRequest -Method DELETE -Path '/core/users/7/' -Connection $script:TestConnection -MaxRetry 1 } catch { $thrown = $_ }
 
                 $thrown.Exception.Message | Should-Be 'Authentik DELETE /core/users/7/ failed with HTTP 403: You do not have permission to perform this action.'
                 $thrown.Exception.InnerException | Should-NotBeNull
@@ -182,7 +182,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { & $script:Fail 400 '{"slug":["application with this slug already exists."],"non_field_errors":["Bad combination."]}' }
 
                 $thrown = $null
-                try { $null = Invoke-AuthentikRequest -Method POST -Path '/core/applications/' -Connection $script:Connection -Body @{ x = 1 } -MaxRetry 1 } catch { $thrown = $_ }
+                try { $null = Invoke-AuthentikRequest -Method POST -Path '/core/applications/' -Connection $script:TestConnection -Body @{ x = 1 } -MaxRetry 1 } catch { $thrown = $_ }
 
                 $thrown.Exception.Message | Should-MatchString 'slug: application with this slug already exists\.'
                 $thrown.Exception.Message | Should-MatchString 'Bad combination\.'
@@ -205,7 +205,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = '{"ok":true}'; Headers = @{}; RawContentStream = $null }
                 }
 
-                $result = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $script:Connection -WarningAction SilentlyContinue
+                $result = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $script:TestConnection -WarningAction SilentlyContinue
 
                 $result.ok | Should-BeTrue
                 Should-Invoke Start-Sleep -Times 1 -Exactly -ParameterFilter { $Seconds -eq 3 }
@@ -216,7 +216,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Fail 404 '{"detail":"Not found."}' }
 
-                try { $null = Invoke-AuthentikRequest -Method GET -Path '/core/users/9/' -Connection $script:Connection } catch { $null = $_ }
+                try { $null = Invoke-AuthentikRequest -Method GET -Path '/core/users/9/' -Connection $script:TestConnection } catch { $null = $_ }
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
                 Should-NotInvoke Start-Sleep
@@ -234,7 +234,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ Content = '{"ok":true}'; Headers = @{}; RawContentStream = $null }
                 }
 
-                $result = Invoke-AuthentikRequest -Method GET -Path '/events/rules/' -Connection $script:Connection -WarningAction SilentlyContinue
+                $result = Invoke-AuthentikRequest -Method GET -Path '/events/rules/' -Connection $script:TestConnection -WarningAction SilentlyContinue
 
                 $result.ok | Should-BeTrue
                 Should-Invoke Invoke-WebRequest -Times 2 -Exactly
@@ -251,7 +251,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                         $exception, 'MaximumRedirectExceeded', [System.Management.Automation.ErrorCategory]::InvalidOperation, $null)
                 }
 
-                { Invoke-AuthentikRequest -Method GET -Path '/core/users' -Connection $script:Connection } |
+                { Invoke-AuthentikRequest -Method GET -Path '/core/users' -Connection $script:TestConnection } |
                     Should-Throw -ExceptionMessage '*answered with a redirect*'
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
@@ -263,7 +263,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { throw ([System.IO.IOException]::new('Unable to read data from the transport connection.')) }
 
-                try { $null = Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body @{ username = 'x' } -Connection $script:Connection } catch { $null = $_ }
+                try { $null = Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body @{ username = 'x' } -Connection $script:TestConnection } catch { $null = $_ }
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
                 Should-NotInvoke Start-Sleep

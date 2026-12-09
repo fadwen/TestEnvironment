@@ -41,12 +41,13 @@ function ConvertFrom-FreeIPADnsName {
         [object]$Value
     )
 
-    if ($Value -is [array]) {
-        if ($Value.Count -eq 0) { return '' }
-        $Value = $Value[0]
+    $singleValue = $Value
+    if ($singleValue -is [array]) {
+        if ($singleValue.Count -eq 0) { return '' }
+        $singleValue = $singleValue[0]
     }
-    if ($null -eq $Value) { return '' }
-    if ($Value -is [string]) { return $Value }
-    if ($Value.PSObject.Properties['__dns_name__']) { return [string]$Value.__dns_name__ }
-    return [string]$Value
+    if ($null -eq $singleValue) { return '' }
+    if ($singleValue -is [string]) { return $singleValue }
+    if ($singleValue.PSObject.Properties['__dns_name__']) { return [string]$singleValue.__dns_name__ }
+    return [string]$singleValue
 }

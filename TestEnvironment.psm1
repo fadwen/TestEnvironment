@@ -138,6 +138,17 @@ foreach ($function in $loadFiles) {
     }
 }
 
+# The loader's own variables are gone once it has run. Left in module scope they outlive the
+# import, and a variable named like a parameter - $providerName is one - answers for that
+# parameter wherever it is read without being bound, as a Pester mock filter does, instead of
+# reading as $null. Every name here exists after an import, so a name that does not is an
+# error. A contract test imports the module and finds every variable this file assigns
+# without $script: gone, so a loader variable added above and left off this list fails it.
+$loaderVariable = 'ModuleRoot', 'loadFolder', 'loadFiles', 'function', 'providerFolders',
+    'providerFolder', 'providerName', 'subFolder', 'providerInit'
+Remove-Variable -Name $loaderVariable -Scope Script
+Remove-Variable -Name loaderVariable -Scope Script
+
 # --- Module state -----------------------------------------------------------------------
 # Which provider the session is connected through. Set by Connect-TestEnvironment and read by
 # every dispatching function, so the provider is named once rather than on every call.

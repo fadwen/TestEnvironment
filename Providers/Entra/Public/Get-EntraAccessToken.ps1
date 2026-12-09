@@ -68,44 +68,45 @@
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
 
     $needsToken = $Force -or
-    [string]::IsNullOrWhiteSpace($Connection.AccessToken) -or
-    ($null -eq $Connection.TokenExpiresOn) -or
-    ([DateTimeOffset]::UtcNow.AddMinutes(2) -ge $Connection.TokenExpiresOn)
+    [string]::IsNullOrWhiteSpace($activeConnection.AccessToken) -or
+    ($null -eq $activeConnection.TokenExpiresOn) -or
+    ([DateTimeOffset]::UtcNow.AddMinutes(2) -ge $activeConnection.TokenExpiresOn)
 
     if ($needsToken) {
-        $tokenUri = "https://login.microsoftonline.com/$($Connection.TenantId)/oauth2/v2.0/token"
+        $tokenUri = "https://login.microsoftonline.com/$($activeConnection.TenantId)/oauth2/v2.0/token"
 
         # Form encoding, not JSON. The token endpoint is OAuth 2.0 rather than Graph, and it
         # answers a JSON body with an unhelpful 400 rather than an error naming the format.
-        $form = if ($Connection.AuthMode -eq 'DeviceCode') {
+        $form = if ($activeConnection.AuthMode -eq 'DeviceCode') {
             # A delegated session, renewed with the refresh token the device code flow
             # returned. There is no certificate to sign with here, and no way to obtain a new
             # token without the human, so an expired refresh token has to fail loudly rather
             # than silently degrade.
-            if (-not $Connection.RefreshToken) {
+            if (-not $activeConnection.RefreshToken) {
                 Write-Error ("The interactive session has expired and there is no refresh token to renew it. " +
                     "Run Connect-TestEnvironment -Provider Entra -Interactive again.") -ErrorAction Stop
                 return
             }
             @{
-                client_id = $Connection.ClientId
-                scope = "$($Connection.GraphBaseUri)/.default offline_access"
+                client_id = $activeConnection.ClientId
+                scope = "$($activeConnection.GraphBaseUri)/.default offline_access"
                 grant_type = 'refresh_token'
-                refresh_token = $Connection.RefreshToken
+                refresh_token = $activeConnection.RefreshToken
             }
         } else {
             $assertionArgs = @{
-                Certificate = $Connection.Certificate
-                ClientId = $Connection.ClientId
-                TenantId = $Connection.TenantId
+                Certificate = $activeConnection.Certificate
+                ClientId = $activeConnection.ClientId
+                TenantId = $activeConnection.TenantId
             }
             $assertion = New-EntraClientAssertion @assertionArgs
             @{
-                client_id = $Connection.ClientId
-                scope = "$($Connection.GraphBaseUri)/.default"
+                client_id = $activeConnection.ClientId
+                scope = "$($activeConnection.GraphBaseUri)/.default"
                 grant_type = 'client_credentials'
                 client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
                 client_assertion = $assertion
@@ -129,12 +130,12 @@
             # Entra puts the actionable part in error_description, including the AADSTS code,
             # and PowerShell discards the response body by default on both editions.
             $detail = Get-EntraErrorDetail -ErrorRecord $_
-            throw ([System.Exception]::new("Token request failed for client $($Connection.ClientId): $detail", $_.Exception))
+            throw ([System.Exception]::new("Token request failed for client $($activeConnection.ClientId): $detail", $_.Exception))
         }
 
-        $Connection.AccessToken = $payload.access_token
-        $Connection.TokenExpiresOn = [DateTimeOffset]::UtcNow.AddSeconds([int]$payload.expires_in)
-        $Connection.TokenRoles = @(
+        $activeConnection.AccessToken = $payload.access_token
+        $activeConnection.TokenExpiresOn = [DateTimeOffset]::UtcNow.AddSeconds([int]$payload.expires_in)
+        $activeConnection.TokenRoles = @(
             Get-EntraTokenRole -AccessToken (ConvertTo-TestSecureString -PlainText $payload.access_token)
         )
 
@@ -142,19 +143,20 @@
         # moment this succeeds. Keeping the previous value would make the session survive
         # exactly one renewal.
         if ($payload.PSObject.Properties['refresh_token'] -and $payload.refresh_token) {
-            $Connection.RefreshToken = $payload.refresh_token
+            $activeConnection.RefreshToken = $payload.refresh_token
         }
-        Write-Verbose "Token acquired, valid until $($Connection.TokenExpiresOn.ToLocalTime())"
+        Write-Verbose "Token acquired, valid until $($activeConnection.TokenExpiresOn.ToLocalTime())"
     }
 
-    if ($AsPlainText) { return $Connection.AccessToken }
+    if ($AsPlainText) { return $activeConnection.AccessToken }
 
     return [PSCustomObject]@{
         PSTypeName = 'EntraAccessToken'
-        TenantId = $Connection.TenantId
-        ClientId = $Connection.ClientId
-        ExpiresOn = $Connection.TokenExpiresOn.ToLocalTime()
-        ExpiresInMinutes = [Math]::Round(($Connection.TokenExpiresOn - [DateTimeOffset]::UtcNow).TotalMinutes, 1)
-        Roles = $Connection.TokenRoles
+        TenantId = $activeConnection.TenantId
+        ClientId = $activeConnection.ClientId
+        ExpiresOn = $activeConnection.TokenExpiresOn.ToLocalTime()
+        ExpiresInMinutes = [Math]::Round(
+            ($activeConnection.TokenExpiresOn - [DateTimeOffset]::UtcNow).TotalMinutes, 1)
+        Roles = $activeConnection.TokenRoles
     }
 }

@@ -79,8 +79,9 @@
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
-    $marker = Get-EntraSeedMarker -Connection $Connection
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
+    $marker = Get-EntraSeedMarker -Connection $activeConnection
     $prefix = $marker.Prefix
 
     # How each type is described. UnitKey is the administrative unit that holds it, or $null
@@ -124,7 +125,7 @@
     if ($Type -eq 'AdministrativeUnits') {
         # There is no startswith filter on this collection, so it is listed and filtered here.
         # A tenant holds tens of administrative units at most, so this costs one call.
-        $all = @((Invoke-EntraRequest -Method GET -Path '/directory/administrativeUnits' -Connection $Connection -Paginate))
+        $all = @((Invoke-EntraRequest -Method GET -Path '/directory/administrativeUnits' -Connection $activeConnection -Paginate))
         foreach ($candidate in $all) {
             if (-not ($candidate.displayName -and $candidate.displayName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))) { continue }
             if (-not ($candidate.description -and $candidate.description -like "*$($marker.Tag)*")) {
@@ -145,7 +146,7 @@
     $unitKey = if ($shape.ContainsKey($Type)) { $shape[$Type].UnitKey } else { $null }
 
     if ($unitKey -and -not $SkipUnitLookup) {
-        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $Connection)
+        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $activeConnection)
         $unit = $units | Where-Object { $_.displayName -eq ('{0}{1}' -f $prefix, $unitKey) } | Select-Object -First 1
 
         if ($unit) {
@@ -154,7 +155,7 @@
                 # rather than bare directoryObject references needing a second lookup each.
                 $requestArgs = @{
                     Method = 'GET'
-                    Connection = $Connection
+                    Connection = $activeConnection
                     Paginate = $true
                     Path = "/directory/administrativeUnits/$($unit.id)/members/microsoft.graph.$($shape[$Type].Graph)"
                     Query = @{ '$select' = $shape[$Type].Select }
@@ -185,7 +186,7 @@
                     $requestArgs = @{
                         Method = 'GET'
                         Path = '/users'
-                        Connection = $Connection
+                        Connection = $activeConnection
                         Paginate = $true
                         ConsistencyLevel = $true
                         Query = @{ '$filter' = "startswith($property,'$prefix')"; '$select' = $shape.Users.Select }
@@ -229,7 +230,7 @@
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/groups'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 ConsistencyLevel = $true
                 Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Groups.Select }
@@ -252,7 +253,7 @@
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/applications'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 ConsistencyLevel = $true
                 Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Applications.Select }
@@ -286,7 +287,7 @@
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/servicePrincipals'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 ConsistencyLevel = $true
                 Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.ServicePrincipals.Select }
@@ -315,7 +316,7 @@
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/devices'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 ConsistencyLevel = $true
                 Query = @{ '$filter' = "startswith(displayName,'$prefix')"; '$select' = $shape.Devices.Select }
@@ -327,7 +328,7 @@
         'NamedLocations' {
             # The Conditional Access endpoints support no startswith filter, so these are
             # listed and filtered here. Both collections are small by nature.
-            $all = @((Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/namedLocations' -Connection $Connection).value)
+            $all = @((Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/namedLocations' -Connection $activeConnection).value)
             foreach ($candidate in $all) {
                 if (-not ($candidate.displayName -and $candidate.displayName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))) { continue }
                 & $claim $candidate 'name'
@@ -335,7 +336,7 @@
         }
 
         'ConditionalAccessPolicies' {
-            $all = @((Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/policies' -Connection $Connection).value)
+            $all = @((Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/policies' -Connection $activeConnection).value)
             foreach ($candidate in $all) {
                 if (-not ($candidate.displayName -and $candidate.displayName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))) { continue }
                 & $claim $candidate 'name'
@@ -346,7 +347,7 @@
             # Built-in strengths live in the same collection as custom ones and cannot be
             # deleted, so policyType is checked as well as the name. A built-in that somebody
             # renamed to match the prefix would otherwise be attempted and fail every run.
-            $all = @((Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/authenticationStrength/policies' -Connection $Connection).value)
+            $all = @((Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/authenticationStrength/policies' -Connection $activeConnection).value)
             foreach ($candidate in $all) {
                 if (-not ($candidate.displayName -and $candidate.displayName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))) { continue }
                 if ($candidate.policyType -ne 'custom') {
@@ -364,7 +365,7 @@
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/roleManagement/directory/roleDefinitions'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 Query = @{ '$select' = 'id,displayName,description,isBuiltIn,isEnabled,rolePermissions' }
             }
@@ -393,7 +394,7 @@
             # borrowed one. Delete the role definitions and the eligibilities become
             # unidentifiable, which is why the read below refuses to fail quietly and why
             # teardown keeps the definitions when it does.
-            $seededRoles = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $Connection)
+            $seededRoles = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $activeConnection)
             if ($seededRoles.Count -eq 0) {
                 Write-Verbose 'No seeded custom roles exist, so no eligibility can belong to this module.'
                 break
@@ -406,7 +407,7 @@
             try {
                 $requestArgs = @{
                     Method = 'GET'
-                    Connection = $Connection
+                    Connection = $activeConnection
                     Paginate = $true
                     Path = '/roleManagement/directory/roleEligibilitySchedules'
                     Query = @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId,status' }

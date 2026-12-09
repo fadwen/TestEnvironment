@@ -56,6 +56,9 @@
         Get-OktaAccessToken
     #>
 
+    # Exception to FUN-31: with -IncludePrivateKey it hands back the private key in plain form,
+    # which ConfirmImpact High puts behind a question and -WhatIf lets a caller preview. Only
+    # that one step is guarded; without the switch it reads as any Get does.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path, not a credential. The key it points at never appears here.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
@@ -74,7 +77,8 @@
         [switch]$IncludePrivateKey
     )
 
-    if (-not $CredentialPath) {
+    $credentialFile = $CredentialPath
+    if (-not $credentialFile) {
         $connection = Get-OktaConnection -AllowNone
         $resolvedOrg = if ($OrgUrl) { $OrgUrl } elseif ($connection) { $connection.OrgUrl } else { $null }
 
@@ -82,10 +86,10 @@
             throw ('Specify -CredentialPath or -OrgUrl, or connect first, so the credential ' +
                 'file can be located.')
         }
-        $CredentialPath = Get-OktaCredentialPath -OrgUrl $resolvedOrg
+        $credentialFile = Get-OktaCredentialPath -OrgUrl $resolvedOrg
     }
 
-    $importArgs = @{ Path = $CredentialPath }
+    $importArgs = @{ Path = $credentialFile }
     if ($VaultPassword) { $importArgs.VaultPassword = $VaultPassword }
     $credential = Import-OktaAppCredential @importArgs
 
@@ -99,13 +103,13 @@
         Encrypted = ($credential.protection -in @('DPAPI', 'SecretStore'))
         VaultName = $credential.vaultName
         SecretName = $credential.secretName
-        CredentialPath = $CredentialPath
+        CredentialPath = $credentialFile
         CreatedUtc = $credential.createdUtc
     }
 
     if ($credential.protection -eq 'None') {
         Write-Warning ("The private key for $($credential.clientId) is stored UNENCRYPTED at " +
-            "'$CredentialPath'. Re-run New-TestServiceApp -Force to replace it, adding " +
+            "'$credentialFile'. Re-run New-TestServiceApp -Force to replace it, adding " +
             '-UseSecretStore if this platform has no DPAPI.')
     }
 

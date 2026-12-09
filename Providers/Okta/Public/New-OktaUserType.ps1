@@ -38,18 +38,18 @@
     foreach ($row in $rows) {
         # The API name must be a bare identifier, so the prefix is carried in the display name
         # and description instead. Teardown matches on the name having the prefix in it.
-        $typeName = Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey $row.Name
+        $userTypeName = Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey $row.Name
         $displayName = '{0}-{1}' -f $connection.Prefix, $row.DisplayName
 
         if (-not $PSCmdlet.ShouldProcess($displayName, 'Create Okta user type')) { continue }
 
         try {
-            $existing = @($existingTypes | Where-Object { $_.name -eq $typeName })
+            $existing = @($existingTypes | Where-Object { $_.name -eq $userTypeName })
 
             if ($existing.Count -gt 0) {
                 $type = $existing[0]
                 $result.ExistingTypes++
-                Write-Verbose "Reusing user type $typeName"
+                Write-Verbose "Reusing user type $userTypeName"
             } else {
                 # Okta refuses to create a user type for a long while after one has been
                 # deleted, answering with a bare "request body was not well-formed" that names
@@ -70,14 +70,14 @@
                     MaxWaitSeconds = 120
                     Path = '/api/v1/meta/types/user'
                     Body = @{
-                        name = $typeName
+                        name = $userTypeName
                         displayName = $displayName
                         description = $row.Description
                     }
                 }
                 $type = Invoke-OktaPendingCleanupRequest @requestArgs
                 $result.CreatedTypes++
-                Write-Verbose "Created user type $typeName"
+                Write-Verbose "Created user type $userTypeName"
             }
 
             # Each type has its own schema, reachable only through the link on the type object.
@@ -91,12 +91,12 @@
             $types.Add([PSCustomObject]@{
                     Id = $type.id
                     Key = $row.Name
-                    Name = $typeName
+                    Name = $userTypeName
                     DisplayName = $displayName
                     SchemaPath = $schemaPath
                 })
         } catch {
-            $message = "Failed to create user type '$typeName': $($_.Exception.Message)"
+            $message = "Failed to create user type '$userTypeName': $($_.Exception.Message)"
 
             # The one failure here that is recoverable by waiting, and the one a caller will
             # otherwise misread as a broken request. Say what it is and what to run, rather than

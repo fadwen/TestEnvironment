@@ -26,11 +26,11 @@ Describe 'New-AuthentikNotificationRule' -Tag 'Unit', 'Public' {
             }
             Mock Get-AuthentikSeededObject { @() }
 
-            $script:Order = [System.Collections.Generic.List[string]]::new()
+            $script:TestOrder = [System.Collections.Generic.List[string]]::new()
             $script:Bodies = @{}
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST') {
-                    $script:Order.Add($Path)
+                    $script:TestOrder.Add($Path)
                     $script:Bodies[$Body.name] = $Body
                     return [PSCustomObject]@{ pk = "pk-$($Body.name)"; name = $Body.name }
                 }
@@ -45,7 +45,7 @@ Describe 'New-AuthentikNotificationRule' -Tag 'Unit', 'Public' {
 
             $r.CreatedRules | Should-Be 1
             $r.TransportsCreated | Should-Be 1
-            $script:Order | Should-BeCollection @('/events/transports/', '/events/rules/')
+            $script:TestOrder | Should-BeCollection @('/events/transports/', '/events/rules/')
             $script:Bodies['ZZ-TEST-Alert Relay'].transports | Should-BeCollection @('pk-ZZ-TEST-Alert Webhook')
             $script:Bodies['ZZ-TEST-Alert Relay'].severity | Should-Be 'alert'
             $script:Bodies['ZZ-TEST-Alert Webhook'].send_once | Should-BeTrue

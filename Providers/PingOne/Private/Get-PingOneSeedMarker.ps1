@@ -52,17 +52,18 @@ function Get-PingOneSeedMarker {
         [string]$Prefix
     )
 
-    if (-not $Prefix) {
+    $seedPrefix = $Prefix
+    if (-not $seedPrefix) {
         if ($script:PingOneConnection) {
-            $Prefix = $script:PingOneConnection.Prefix
+            $seedPrefix = $script:PingOneConnection.Prefix
         } else {
-            $Prefix = $script:TestEnvironmentDefaultPrefix
+            $seedPrefix = $script:TestEnvironmentDefaultPrefix
         }
     }
 
     # Core validates the separator form. This provider stores the prefix exactly as the
     # connection took it, which may be bare, so the separator is put back before asking.
-    $separatorPrefix = if ($Prefix -match '[-_]$') { $Prefix } else { '{0}-' -f $Prefix }
+    $separatorPrefix = if ($seedPrefix -match '[-_]$') { $seedPrefix } else { '{0}-' -f $seedPrefix }
 
     return Get-TestSeedMarker -Prefix $separatorPrefix
 }

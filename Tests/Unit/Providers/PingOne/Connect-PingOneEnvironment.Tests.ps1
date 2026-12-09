@@ -19,8 +19,8 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             $script:SavedPingOneConnection = $script:PingOneConnection
             $script:PingOneConnection = $null
-            $script:Secret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
-            $script:Target = @{
+            $script:TestSecret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
+            $script:TestTarget = @{
                 EnvironmentId = '0e2469df-9492-43bf-b8d6-8b9023795e55'
                 ClientId = 'bb016fd3-0157-40ac-8ca3-74eda168d0d9'
             }
@@ -49,8 +49,8 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
     Context 'Core Functionality' {
         It 'stores nothing unless -SaveSecret is given' {
             InModuleScope TestEnvironment {
-                $target = $script:Target
-                $connection = Connect-PingOneEnvironment @target -ClientSecret $script:Secret -PassThru
+                $target = $script:TestTarget
+                $connection = Connect-PingOneEnvironment @target -ClientSecret $script:TestSecret -PassThru
 
                 $connection.EnvironmentName | Should-Be 'Sandbox'
                 Should-Invoke -CommandName Export-PingOneCredential -Times 0 -Exactly
@@ -59,14 +59,14 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
 
         It 'writes the record through the shared writer once the connection is proved' {
             InModuleScope TestEnvironment {
-                $target = $script:Target
-                Connect-PingOneEnvironment @target -ClientSecret $script:Secret -SaveSecret
+                $target = $script:TestTarget
+                Connect-PingOneEnvironment @target -ClientSecret $script:TestSecret -SaveSecret
 
                 Should-Invoke -CommandName Export-PingOneCredential -Times 1 -Exactly -ParameterFilter {
                     $Path -eq 'C:\records\environment.pingone.json' -and
                     $EnvironmentId -eq '0e2469df-9492-43bf-b8d6-8b9023795e55' -and
                     $ClientId -eq 'bb016fd3-0157-40ac-8ca3-74eda168d0d9' -and
-                    [object]::ReferenceEquals($ClientSecret, $script:Secret) -and
+                    [object]::ReferenceEquals($ClientSecret, $script:TestSecret) -and
                     -not $UseSecretStore
                 }
             }
@@ -74,18 +74,18 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
 
         It 'passes -UseSecretStore and the vault password on to the record writer' {
             InModuleScope TestEnvironment {
-                $target = $script:Target
-                $script:VaultPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $target = $script:TestTarget
+                $script:TestVaultPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
                 $connectArgs = @{
-                    ClientSecret = $script:Secret
+                    ClientSecret = $script:TestSecret
                     SaveSecret = $true
                     UseSecretStore = $true
-                    VaultPassword = $script:VaultPassword
+                    VaultPassword = $script:TestVaultPassword
                 }
                 Connect-PingOneEnvironment @target @connectArgs
 
                 Should-Invoke -CommandName Export-PingOneCredential -Times 1 -Exactly -ParameterFilter {
-                    $UseSecretStore -and [object]::ReferenceEquals($VaultPassword, $script:VaultPassword)
+                    $UseSecretStore -and [object]::ReferenceEquals($VaultPassword, $script:TestVaultPassword)
                 }
             }
         }
@@ -96,16 +96,16 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
                     [PSCustomObject]@{
                         EnvironmentId = '0e2469df-9492-43bf-b8d6-8b9023795e55'
                         ClientId = 'bb016fd3-0157-40ac-8ca3-74eda168d0d9'
-                        ClientSecret = $script:Secret
+                        ClientSecret = $script:TestSecret
                         Protection = 'DPAPI'
                         Path = 'C:\records\environment.pingone.json'
                     }
                 }
-                $target = $script:Target
+                $target = $script:TestTarget
 
                 Connect-PingOneEnvironment @target -UseStoredSecret
 
-                [object]::ReferenceEquals($script:PingOneConnection.ClientSecret, $script:Secret) | Should-BeTrue
+                [object]::ReferenceEquals($script:PingOneConnection.ClientSecret, $script:TestSecret) | Should-BeTrue
                 Should-Invoke -CommandName Import-PingOneCredential -Times 1 -Exactly -ParameterFilter {
                     $Path -eq 'C:\records\environment.pingone.json' -and
                     $LegacyPath -eq 'C:\records\environment.pingone.secret'
@@ -120,16 +120,16 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
                     [PSCustomObject]@{
                         EnvironmentId = ''
                         ClientId = ''
-                        ClientSecret = $script:Secret
+                        ClientSecret = $script:TestSecret
                         Protection = 'Legacy'
                         Path = 'C:\records\environment.pingone.secret'
                     }
                 }
-                $target = $script:Target
+                $target = $script:TestTarget
 
                 Connect-PingOneEnvironment @target -UseStoredSecret
 
-                [object]::ReferenceEquals($script:PingOneConnection.ClientSecret, $script:Secret) | Should-BeTrue
+                [object]::ReferenceEquals($script:PingOneConnection.ClientSecret, $script:TestSecret) | Should-BeTrue
             }
         }
 
@@ -141,9 +141,9 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
                     if ($Legacy) { Join-Path -Path $TestDrive -ChildPath 'replaced.pingone.secret' } else { 'C:\records\environment.pingone.json' }
                 }
                 Mock Export-PingOneCredential { [PSCustomObject]@{ Path = $Path } }
-                $target = $script:Target
+                $target = $script:TestTarget
 
-                Connect-PingOneEnvironment @target -ClientSecret $script:Secret -SaveSecret
+                Connect-PingOneEnvironment @target -ClientSecret $script:TestSecret -SaveSecret
 
                 Should-Invoke -CommandName Export-PingOneCredential -Times 1 -Exactly
                 Test-Path -LiteralPath $olderPath | Should-BeFalse
@@ -163,9 +163,9 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 if ($Written) {
                     Mock Export-PingOneCredential { [PSCustomObject]@{ Path = $Path } }
                 }
-                $target = $script:Target
+                $target = $script:TestTarget
 
-                Connect-PingOneEnvironment @target -ClientSecret $script:Secret -SaveSecret:$Save
+                Connect-PingOneEnvironment @target -ClientSecret $script:TestSecret -SaveSecret:$Save
 
                 Test-Path -LiteralPath $olderPath | Should-BeTrue
             }
@@ -176,9 +176,9 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
         It 'stores nothing, not even the record, when the credential is refused' {
             InModuleScope TestEnvironment {
                 Mock Invoke-PingOneRequest { throw 'invalid_client' }
-                $target = $script:Target
+                $target = $script:TestTarget
 
-                { Connect-PingOneEnvironment @target -ClientSecret $script:Secret -SaveSecret } |
+                { Connect-PingOneEnvironment @target -ClientSecret $script:TestSecret -SaveSecret } |
                     Should-Throw -ExceptionMessage '*Could not read environment*invalid_client*'
 
                 Should-Invoke -CommandName Export-PingOneCredential -Times 0 -Exactly
@@ -193,12 +193,12 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
                     [PSCustomObject]@{
                         EnvironmentId = '0e2469df-9492-43bf-b8d6-8b9023795e55'
                         ClientId = '11111111-2222-3333-4444-555555555555'
-                        ClientSecret = $script:Secret
+                        ClientSecret = $script:TestSecret
                         Protection = 'DPAPI'
                         Path = 'C:\records\environment.pingone.json'
                     }
                 }
-                $target = $script:Target
+                $target = $script:TestTarget
 
                 { Connect-PingOneEnvironment @target -UseStoredSecret } |
                     Should-Throw -ExceptionMessage '*belongs to client 11111111-2222-3333-4444-555555555555*'

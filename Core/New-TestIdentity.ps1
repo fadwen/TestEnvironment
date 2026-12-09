@@ -68,14 +68,15 @@ function New-TestIdentity {
         [object]$Enabled
     )
 
-    if (-not $Key) { $Key = $Login }
+    $identityKey = $Key
+    if (-not $identityKey) { $identityKey = $Login }
     $enabledValue = $null
     if ($null -ne $Enabled) { $enabledValue = [bool]$Enabled }
 
     return [PSCustomObject]@{
         PSTypeName = 'TestIdentity'
         Provider = $Provider
-        Key = $Key.ToLowerInvariant()
+        Key = $identityKey.ToLowerInvariant()
         Login = $Login
         DisplayName = $(if ($DisplayName) { $DisplayName } else { $null })
         GivenName = $(if ($GivenName) { $GivenName } else { $null })

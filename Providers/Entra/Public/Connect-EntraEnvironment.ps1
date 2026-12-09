@@ -245,6 +245,7 @@
         Capabilities = $null
     }
 
+    $requestedScope = $Scope
     if ($Interactive) {
         # The delegated path. The token is the signed-in human's, not an application's, and it
         # is held in memory only. By default it asks for .default - whatever the client is
@@ -255,15 +256,15 @@
         $candidate.AuthMode = 'DeviceCode'
         $candidate.ClientId = $BootstrapClientId
 
-        if (-not $Scope) {
-            $Scope = if ($FullAccess) { Get-EntraDelegatedScope } else { @('.default') }
+        if (-not $requestedScope) {
+            $requestedScope = if ($FullAccess) { Get-EntraDelegatedScope } else { @('.default') }
         }
 
         $tokenArgs = @{
             TenantId = $TenantId
             ClientId = $BootstrapClientId
             GraphBaseUri = $candidate.GraphBaseUri
-            Scope = $Scope
+            Scope = $requestedScope
         }
         $session = New-EntraDeviceCodeToken @tokenArgs
 

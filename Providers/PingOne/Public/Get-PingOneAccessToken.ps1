@@ -65,25 +65,26 @@ function Get-PingOneAccessToken {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-PingOneConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-PingOneConnection }
 
     $needsToken = (
-        [string]::IsNullOrWhiteSpace($Connection.AccessToken) -or
-        -not $Connection.TokenExpiresUtc -or
-        [DateTime]::UtcNow -ge $Connection.TokenExpiresUtc.AddSeconds(-60)
+        [string]::IsNullOrWhiteSpace($activeConnection.AccessToken) -or
+        -not $activeConnection.TokenExpiresUtc -or
+        [DateTime]::UtcNow -ge $activeConnection.TokenExpiresUtc.AddSeconds(-60)
     )
 
     if ($needsToken) {
         Write-Verbose 'Requesting a PingOne access token'
 
-        $uri = 'https://{0}/{1}/as/token' -f $Connection.AuthHost, $Connection.AuthEnvironmentId
+        $uri = 'https://{0}/{1}/as/token' -f $activeConnection.AuthHost, $activeConnection.AuthEnvironmentId
 
         # Basic, because that is what a worker application is created with. The secret is
         # materialised here and nowhere else, and only for the length of the call.
-        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Connection.ClientSecret)
+        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($activeConnection.ClientSecret)
         try {
             $secret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
-            $pair = '{0}:{1}' -f $Connection.ClientId, $secret
+            $pair = '{0}:{1}' -f $activeConnection.ClientId, $secret
             $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pair))
         } finally {
             [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
@@ -118,20 +119,21 @@ function Get-PingOneAccessToken {
             $secret = $null
         }
 
-        $Connection.AccessToken = $payload.access_token
-        $Connection.TokenExpiresUtc = $requestedAt.AddSeconds([int]$payload.expires_in)
-        $Connection.TokenScopes = @(($payload.scope -split '\s+') | Where-Object { $_ })
+        $activeConnection.AccessToken = $payload.access_token
+        $activeConnection.TokenExpiresUtc = $requestedAt.AddSeconds([int]$payload.expires_in)
+        $activeConnection.TokenScopes = @(($payload.scope -split '\s+') | Where-Object { $_ })
     }
 
-    if ($AsPlainText) { return $Connection.AccessToken }
+    if ($AsPlainText) { return $activeConnection.AccessToken }
 
     return [PSCustomObject]@{
         PSTypeName = 'PingOneAccessToken'
-        EnvironmentId = $Connection.EnvironmentId
-        AuthEnvironmentId = $Connection.AuthEnvironmentId
-        ClientId = $Connection.ClientId
-        ExpiresUtc = $Connection.TokenExpiresUtc
-        ExpiresInSeconds = [int]([Math]::Max(0, ($Connection.TokenExpiresUtc - [DateTime]::UtcNow).TotalSeconds))
-        Scopes = $Connection.TokenScopes
+        EnvironmentId = $activeConnection.EnvironmentId
+        AuthEnvironmentId = $activeConnection.AuthEnvironmentId
+        ClientId = $activeConnection.ClientId
+        ExpiresUtc = $activeConnection.TokenExpiresUtc
+        ExpiresInSeconds = [int]([Math]::Max(0,
+                ($activeConnection.TokenExpiresUtc - [DateTime]::UtcNow).TotalSeconds))
+        Scopes = $activeConnection.TokenScopes
     }
 }

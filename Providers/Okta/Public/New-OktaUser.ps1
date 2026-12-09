@@ -35,10 +35,11 @@
 
     $connection = Get-OktaConnection
 
-    if (-not $AccountPassword) {
-        $AccountPassword = ConvertTo-SecureString -String 'Okta-Lab-Passw0rd!2026' -AsPlainText -Force
+    $initialPassword = $AccountPassword
+    if (-not $initialPassword) {
+        $initialPassword = ConvertTo-SecureString -String 'Okta-Lab-Passw0rd!2026' -AsPlainText -Force
     }
-    $plainPassword = ConvertFrom-TestSecureString -SecureString $AccountPassword
+    $plainPassword = ConvertFrom-TestSecureString -SecureString $initialPassword
 
     $csvPath = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaUsers.csv'
     $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8 |
