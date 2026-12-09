@@ -129,7 +129,7 @@
             # Entra puts the actionable part in error_description, including the AADSTS code,
             # and PowerShell discards the response body by default on both editions.
             $detail = Get-EntraErrorDetail -ErrorRecord $_
-            throw (New-Object System.Exception("Token request failed for client $($Connection.ClientId): $detail", $_.Exception))
+            throw ([System.Exception]::new("Token request failed for client $($Connection.ClientId): $detail", $_.Exception))
         }
 
         $Connection.AccessToken = $payload.access_token

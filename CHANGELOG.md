@@ -107,6 +107,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **Two errors keep the failure that caused them.** When a secret could not be read from a
+  SecretStore vault, and when `Connect-TestEnvironment -Provider Entra` authenticated but could
+  not read the organisation, the error carried no inner exception and its message ended with
+  the type and text of the original failure a second time. Both were built with `New-Object`
+  from a message joined with `+`, which binds the message and the inner exception as one
+  argument. Every exception, error record and error detail in the module is now built with
+  `::new()`, and the contract test that allowed `New-Object` for those three types allows it
+  for none. The vault error also quoted the vault's own sentence with a second period after it,
+  `...vault.. If the vault is locked`, and now ends it with one (#80).
 - **A OneLogin or PingOne credential record that cannot be used says how to replace it.** A
   record with a field missing, a secret that could not be decrypted, a secret stored
   unprotected, or a vault pointer on a machine without SecretManagement told every reader to

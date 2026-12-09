@@ -75,6 +75,31 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
         }
     }
 
+    It 'keeps the vault''s own error as the inner exception of a read that failed, when its message <Case>' -ForEach @(
+        @{ Case = 'ends with a period'; Inner = 'The vault is locked.' }
+        @{ Case = 'has no period'; Inner = 'The vault is locked' }
+    ) {
+        # The message is a concatenation. Built by New-Object, the concatenation and the inner
+        # exception were bound as one argument: the message ended with the type and text of the
+        # inner exception after the advice, and InnerException was null. The vault's sentence
+        # ends with one period whether or not the vault's own text brought one.
+        InModuleScope TestEnvironment -Parameters @{ Inner = $Inner } {
+            Mock Get-Secret { throw [System.InvalidOperationException]::new($Inner) }
+
+            $thrown = $null
+            try {
+                $null = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
+            } catch { $thrown = $_ }
+
+            $thrown | Should-NotBeNull
+            $thrown.Exception.InnerException | Should-HaveType ([System.InvalidOperationException])
+            $thrown.Exception.InnerException.Message | Should-Be $Inner
+            $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked. " +
+                'If the vault is locked, unlock it with Unlock-SecretStore.'
+            $thrown.Exception.Message | Should-Be $expected
+        }
+    }
+
     It 'tries every published default before giving up' {
         InModuleScope TestEnvironment {
             $script:Opens = 'none-of-them'

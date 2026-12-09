@@ -36,7 +36,7 @@ function Compare-TestEnvironment {
             return
         }
         try { & $reader } catch {
-            throw (New-Object System.Exception(
+            throw ([System.Exception]::new(
                     "Could not read the seeded people from $name. Both providers must be connected in this session: $($_.Exception.Message)", $_.Exception))
         }
     }

@@ -93,7 +93,7 @@
                     [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($full)
                 }
             } catch {
-                throw (New-Object System.Exception("Could not load the certificate at ${full}: $($_.Exception.Message)", $_.Exception))
+                throw ([System.Exception]::new("Could not load the certificate at ${full}: $($_.Exception.Message)", $_.Exception))
             }
         }
 

@@ -154,9 +154,9 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
                 # record: a real WebException's Response is read-only and cannot be overridden
                 # by an added member, and Windows PowerShell rewraps a bare thrown exception
                 # and loses the member on the way, where a thrown record keeps it.
-                $exception = New-Object System.Exception('The remote server returned an error: (429) Too Many Requests.')
+                $exception = [System.Exception]::new('The remote server returned an error: (429) Too Many Requests.')
                 $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
-                throw (New-Object System.Management.Automation.ErrorRecord($exception, 'WebCmdletWebResponseException', 'InvalidOperation', $null))
+                throw ([System.Management.Automation.ErrorRecord]::new($exception, 'WebCmdletWebResponseException', 'InvalidOperation', $null))
             }
 
             $caught = $null
@@ -178,10 +178,10 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
         InModuleScope TestEnvironment {
             Mock Invoke-WebRequest {
                 $response = [PSCustomObject]@{ StatusCode = 403; Headers = @{} }
-                $exception = New-Object System.Exception('Forbidden')
+                $exception = [System.Exception]::new('Forbidden')
                 $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
-                $record = New-Object System.Management.Automation.ErrorRecord($exception, 'x', 'InvalidOperation', $null)
-                $record.ErrorDetails = New-Object System.Management.Automation.ErrorDetails('{"error":{"code":"Authorization_RequestDenied"}}')
+                $record = [System.Management.Automation.ErrorRecord]::new($exception, 'x', 'InvalidOperation', $null)
+                $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new('{"error":{"code":"Authorization_RequestDenied"}}')
                 throw $record
             }
 

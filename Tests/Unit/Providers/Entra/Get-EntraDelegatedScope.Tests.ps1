@@ -128,6 +128,25 @@ Describe 'Connect-EntraEnvironment -Interactive' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'keeps the request''s error as the inner exception when the organisation cannot be read' {
+        # The message is a concatenation. Built by New-Object, the concatenation and the inner
+        # exception were bound as one argument, so InnerException was null and the message
+        # ended with the inner exception's text a second time.
+        InModuleScope TestEnvironment {
+            Mock Invoke-EntraRequest { throw [System.InvalidOperationException]::new('Graph GET /organization failed with HTTP 403') }
+
+            $thrown = $null
+            try {
+                Connect-EntraEnvironment -TenantId '00000000-0000-0000-0000-000000000001' -Interactive
+            } catch { $thrown = $_ }
+
+            $thrown | Should-NotBeNull
+            $thrown.Exception.InnerException | Should-HaveType ([System.InvalidOperationException])
+            $thrown.Exception.Message |
+                Should-BeLikeString '*could not read /organization.*Directory.Read.All: Graph GET /organization failed with HTTP 403'
+        }
+    }
+
     It 'asks for nothing beyond .default by default, which is all a bootstrap needs' {
         # The person bootstrapping should not be asked to consent to eleven scopes they will
         # use for one command. The full list is opt-in.

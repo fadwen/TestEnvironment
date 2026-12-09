@@ -156,9 +156,9 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                 $script:Fail = {
                     param($status, $body)
                     $response = [PSCustomObject]@{ StatusCode = $status; Headers = @{} }
-                    $exception = New-Object System.Exception('The remote server returned an error.')
-                    $record = New-Object System.Management.Automation.ErrorRecord($exception, 'Failed', 'InvalidOperation', $null)
-                    $record.ErrorDetails = New-Object System.Management.Automation.ErrorDetails($body)
+                    $exception = [System.Exception]::new('The remote server returned an error.')
+                    $record = [System.Management.Automation.ErrorRecord]::new($exception, 'Failed', 'InvalidOperation', $null)
+                    $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new($body)
                     $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
                     throw $record
                 }
@@ -196,9 +196,9 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                     $script:Attempts++
                     if ($script:Attempts -eq 1) {
                         $response = [PSCustomObject]@{ StatusCode = 429; Headers = @{ 'Retry-After' = '3' } }
-                        $exception = New-Object System.Exception('Too many requests.')
-                        $record = New-Object System.Management.Automation.ErrorRecord($exception, 'Throttled', 'InvalidOperation', $null)
-                        $record.ErrorDetails = New-Object System.Management.Automation.ErrorDetails('{"detail":"Request was throttled."}')
+                        $exception = [System.Exception]::new('Too many requests.')
+                        $record = [System.Management.Automation.ErrorRecord]::new($exception, 'Throttled', 'InvalidOperation', $null)
+                        $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new('{"detail":"Request was throttled."}')
                         $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
                         throw $record
                     }

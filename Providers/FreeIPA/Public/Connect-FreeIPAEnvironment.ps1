@@ -274,7 +274,7 @@ function Connect-FreeIPAEnvironment {
         }
     } catch {
         $http.Client.Dispose()
-        throw (New-Object System.Exception(
+        throw ([System.Exception]::new(
                 "Could not authenticate to $normalisedUrl as ${username}: $($_.Exception.Message)", $_.Exception))
     }
 

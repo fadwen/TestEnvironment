@@ -144,10 +144,10 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest {
                     $response = [PSCustomObject]@{ StatusCode = 400 }
-                    $exception = New-Object System.Exception('The remote server returned an error.')
-                    $record = New-Object System.Management.Automation.ErrorRecord(
+                    $exception = [System.Exception]::new('The remote server returned an error.')
+                    $record = [System.Management.Automation.ErrorRecord]::new(
                         $exception, 'BadRequest', 'InvalidOperation', $null)
-                    $record.ErrorDetails = New-Object System.Management.Automation.ErrorDetails(
+                    $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
                         '{"errorCode":"E0000001","errorSummary":"Api validation failed","errorCauses":' +
                         '[{"errorSummary":"login: An object with this field already exists"}]}')
                     $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
@@ -176,7 +176,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
             # InnerException was left null.
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest {
-                    throw (New-Object System.Exception("Something failed.`nStack line one`nStack line two"))
+                    throw ([System.Exception]::new("Something failed.`nStack line one`nStack line two"))
                 }
 
                 $thrown = $null
@@ -201,7 +201,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest {
                     $response = [PSCustomObject]@{ StatusCode = 400 }
-                    $exception = New-Object System.Exception('Bad request')
+                    $exception = [System.Exception]::new('Bad request')
                     $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
                     throw $exception
                 }

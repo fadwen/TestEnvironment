@@ -145,17 +145,14 @@
 
                 $retryable = ($statusCode -eq 429 -or $statusCode -ge 500)
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
-                    # The message is built into its own variable rather than inline. A
-                    # concatenation written directly inside New-Object's argument list
-                    # binds as ONE array argument, so "message" + detail, $exception is
-                    # joined into a single string and matched against Exception(string).
-                    # The result is a message with the inner exception's whole stack trace
-                    # stringified into it, and no InnerException set at all.
+                    # The constructor takes the message and the inner exception as two
+                    # arguments, so the caller can read the original failure from
+                    # InnerException.
                     $statusText = if ($statusCode) { " with HTTP $statusCode" } else { '' }
                     $message = "Okta $Method $Path failed${statusText}: " +
                     (Get-OktaErrorDetail -ErrorRecord $_)
 
-                    throw (New-Object System.Exception($message, $_.Exception))
+                    throw ([System.Exception]::new($message, $_.Exception))
                 }
 
                 # Okta answers a 429 with the epoch second the window resets. Prefer it

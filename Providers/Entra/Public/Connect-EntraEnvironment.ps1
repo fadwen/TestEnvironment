@@ -274,7 +274,7 @@
         $organization = (Invoke-EntraRequest -Method GET -Path '/organization' -Connection $candidate).value |
             Select-Object -First 1
     } catch {
-        throw (New-Object System.Exception(
+        throw ([System.Exception]::new(
                 "Authenticated as $ClientId but could not read /organization. The app needs at least " +
                 "Organization.Read.All or Directory.Read.All: $($_.Exception.Message)", $_.Exception))
     }
