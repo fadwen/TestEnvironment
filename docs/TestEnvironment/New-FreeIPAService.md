@@ -48,7 +48,7 @@ New-FreeIPAService
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment once the hosts exist
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the hosts exist
 
 ### Example 2: Rebuilds the service with the authentication indicator
 

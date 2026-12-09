@@ -59,7 +59,7 @@ New-ADTestDnsZone
 
 Output: None
 
-Use case: Called by New-ADEnvironment after the devices exist
+Use case: Called by New-TestEnvironment with AD the connected provider, after the devices exist
 
 ### Example 2: Creates the zones and the handful of records that are not devices
 

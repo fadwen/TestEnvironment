@@ -65,7 +65,7 @@ New-EntraConditionalAccessPolicy
 
 Output: None
 
-Use case: Called by New-EntraEnvironment, and the input CaOutcome evaluates against
+Use case: Called by New-TestEnvironment with Entra the connected provider, and the input CaOutcome evaluates against
 
 ### Example 2: Creates just the policy that is unsatisfiable on a non-compliant device
 

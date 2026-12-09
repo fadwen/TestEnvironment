@@ -65,7 +65,7 @@ New-AuthentikApplication
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment after the users step
+Use case: Called by New-TestEnvironment with Authentik the connected provider, after the users step
 
 ### Example 2: Creates just the application the policies bind to
 

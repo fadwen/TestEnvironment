@@ -49,7 +49,7 @@ New-FreeIPAPasswordPolicy
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment once the groups exist
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the groups exist
 
 ### Example 2: Rebuilds the policy that never expires a password
 

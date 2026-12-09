@@ -211,5 +211,5 @@ LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
 ## RELATED LINKS
 
-- [New-PingOneResource
-New-PingOneGroup]()
+- [New-PingOneResource]()
+- [New-PingOneGroup]()

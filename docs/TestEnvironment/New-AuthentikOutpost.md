@@ -48,7 +48,7 @@ New-AuthentikOutpost
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment after the applications step
+Use case: Called by New-TestEnvironment with Authentik the connected provider, after the applications step
 
 ### Example 2: Creates the proxy outpost only
 

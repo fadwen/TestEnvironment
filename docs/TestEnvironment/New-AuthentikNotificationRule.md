@@ -44,7 +44,7 @@ New-AuthentikNotificationRule
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment as its last step
+Use case: Called by New-TestEnvironment with Authentik the connected provider, after the policies step and before the bindings that make the rules fire
 
 ### Example 2: Creates only the alert rule
 

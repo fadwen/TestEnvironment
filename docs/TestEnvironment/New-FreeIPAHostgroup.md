@@ -51,7 +51,7 @@ New-FreeIPAHostgroup
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment before the hosts step
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the hosts step
 
 ### Example 2: Rebuilds the root and one child
 

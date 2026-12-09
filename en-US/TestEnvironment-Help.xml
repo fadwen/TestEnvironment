@@ -1943,7 +1943,7 @@ New-ADTestDnsZone
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-ADEnvironment after the devices exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with AD the connected provider, after the devices exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -2026,7 +2026,8 @@ these states (a delegated ACE and a planted orphaned SID) are written into secur
 rather than being objects in their own right, and would otherwise outlive the objects they were
 attached to.
 
-This function is opt-in and is not called by New-ADEnvironment unless -IncludeEdgeCase is passed.
+This function is opt-in: New-TestEnvironment, with AD the connected provider, calls it only when
+-IncludeEdgeCase is passed.
 Planting an unresolvable SID in an ACL is not something that should ever happen implicitly.</maml:para>
     </maml:description>
     <command:syntax>
@@ -2161,7 +2162,7 @@ Requires rights to modify security descriptors in the test OU, which is more tha
 the rest of this module needs.
 Run it as an account that can write ACLs.
 
-Remove-ADEnvironment removes OU=EdgeCases and everything beneath it, and the
+Remove-TestEnvironment removes OU=EdgeCases and everything beneath it, and the
 password settings object created by FineGrainedPolicy, which lives outside that OU
 in the domain's Password Settings Container.
 
@@ -2281,7 +2282,7 @@ User rights assignment is Computer
   ServiceAccounts OU would have no effect.
 It is never linked at the domain root.
 - It names only accounts found in the test ServiceAccounts OU.
-- Remove-ADEnvironment deletes it, matching on the marker in its comment as
+- Remove-TestEnvironment deletes it, matching on the marker in its comment as
   well as the name so it cannot remove a real policy that happens to share a name.
 
 User rights cannot be written through the GroupPolicy cmdlets, so the [Privilege Rights] section is
@@ -2728,7 +2729,7 @@ New-ADTestPasswordPolicy
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-ADEnvironment after the groups exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with AD the connected provider, after the groups exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -3692,7 +3693,7 @@ New-AuthentikApplication
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the users step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the users step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -3888,7 +3889,7 @@ New-AuthentikBinding
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the notification rules step, last of the things that bind</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the notification rules step, last of the things that bind</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -4086,7 +4087,7 @@ New-AuthentikEntitlement
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the applications step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the applications step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -4305,7 +4306,7 @@ New-AuthentikFlow
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the outposts step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the outposts step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -4539,7 +4540,7 @@ New-AuthentikGroup
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment as its first step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, as its first step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -4744,7 +4745,7 @@ New-AuthentikInvitation
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment as its last step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, as its last step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -4930,7 +4931,7 @@ New-AuthentikNotificationRule
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment as its last step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the policies step and before the bindings that make the rules fire</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -5116,7 +5117,7 @@ New-AuthentikOutpost
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the applications step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the applications step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -5332,7 +5333,7 @@ New-AuthentikPolicy
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the applications step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the applications step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -5540,7 +5541,7 @@ New-AuthentikRole
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the users step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the users step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -5748,7 +5749,7 @@ New-AuthentikScopeMapping
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the applications step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the applications step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -5944,7 +5945,7 @@ New-AuthentikToken
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the bindings step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the bindings step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -6210,7 +6211,7 @@ New-AuthentikUser
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-AuthentikEnvironment after the groups step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Authentik the connected provider, after the groups step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -6450,7 +6451,7 @@ New-EntraAdministrativeUnit
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: The first step of New-EntraEnvironment</maml:para>
+          <maml:para>Use case: The first step of New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -6690,7 +6691,7 @@ New-EntraApplication
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -6907,7 +6908,7 @@ New-EntraAuthenticationStrength
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment, before the policies that reference them</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider, before the policies that reference them</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -7125,7 +7126,7 @@ New-EntraConditionalAccessPolicy
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment, and the input CaOutcome evaluates against</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider, and the input CaOutcome evaluates against</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -7376,7 +7377,7 @@ New-EntraDevice
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -7616,7 +7617,7 @@ New-EntraDirectoryExtension
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -7827,7 +7828,7 @@ New-EntraDirectoryRole
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -8073,7 +8074,7 @@ New-EntraGroup
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -8326,7 +8327,7 @@ New-EntraGuestUser
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -8536,7 +8537,7 @@ New-EntraNamedLocation
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment before the policies that reference them</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider, before the policies that reference them</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -8632,8 +8633,8 @@ Anything that reads roleDefinitionId and ignores
 Three safety properties, none of them configurable:
 
 1.
-**Only seeded custom roles.** The role is resolved through Get-EntraSeededObject,
-   which returns custom definitions carrying the seed prefix and refuses built-ins.
+**Only seeded custom roles.** The role is looked up the way teardown finds what the module
+   owns: among custom definitions carrying the seed prefix, never among built-ins.
 A row
    naming a role that does not resolve that way is skipped rather than guessed at, so
    there is no path from this data to eligibility for Global Administrator.
@@ -8774,7 +8775,7 @@ New-EntraRoleEligibility
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -9036,7 +9037,7 @@ New-EntraUser
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -9252,7 +9253,7 @@ New-FreeIPAAutomemberRule
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once users, hosts and their groups exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, hosts and their groups exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -9422,7 +9423,7 @@ New-FreeIPAAutomount
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once the hosts exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the hosts exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -9613,7 +9614,7 @@ New-FreeIPACaAcl
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment before the certificates are issued</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the certificates are issued</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -9809,7 +9810,7 @@ New-FreeIPACertificate
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment as its last step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, as its last step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -9995,7 +9996,7 @@ New-FreeIPACertMapRule
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment as its last step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, after the SELinux user maps and before the CA ACLs and the certificates</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -10189,7 +10190,7 @@ New-FreeIPADnsZone
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment before the hosts, so their addresses have somewhere to go</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the hosts, so their addresses have somewhere to go</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -10427,7 +10428,7 @@ New-FreeIPAGroup
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment as its first step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, as its first step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -10636,7 +10637,7 @@ New-FreeIPAHbacRule
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once users, groups, hosts and host groups exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, groups, hosts and host groups exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -10883,7 +10884,7 @@ New-FreeIPAHost
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment after the host groups step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, after the host groups step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -11109,7 +11110,7 @@ New-FreeIPAHostgroup
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment before the hosts step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the hosts step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -11300,7 +11301,7 @@ New-FreeIPAIdentityProvider
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment before the users, which link to them</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the users, which link to them</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -11487,7 +11488,7 @@ New-FreeIPAIdView
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once users, groups and hosts exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, groups and hosts exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -11678,7 +11679,7 @@ New-FreeIPANetgroup
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once users, groups, hosts and host groups exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, groups, hosts and host groups exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -11868,7 +11869,7 @@ New-FreeIPAOtpToken
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once the users exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the users exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -12059,7 +12060,7 @@ New-FreeIPAPasswordPolicy
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once the groups exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the groups exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -12250,7 +12251,7 @@ New-FreeIPARole
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once users, groups and hosts exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, groups and hosts exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -12438,7 +12439,7 @@ New-FreeIPASelinuxUserMap
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once the HBAC rules exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the HBAC rules exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -12629,7 +12630,7 @@ New-FreeIPAService
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once the hosts exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the hosts exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -12824,7 +12825,7 @@ New-FreeIPASudoRule
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment once users, groups, hosts and host groups exist</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, groups, hosts and host groups exist</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -13102,7 +13103,7 @@ New-FreeIPAUser
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-FreeIPAEnvironment after the groups step</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with FreeIPA the connected provider, after the groups step</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -14580,7 +14581,7 @@ that reads the default schema genuinely cannot see them. That is the point of th
 existing.
 
 One attribute, labSeedTag, is infrastructure rather than test data: it is what
-Remove-OktaEnvironment uses to be certain a user was created by this module and not by you.
+Remove-TestEnvironment uses to be certain a user was created by this module and not by you.
 
 The schema API replaces the properties it is given and leaves the rest alone, so this is safe to
 re-run. -Remove sets each property to null, which is how Okta deletes a custom attribute; there is
@@ -14706,7 +14707,7 @@ own admin account.
 On a shared tenant, prefer a dedicated user type.
 
 Attributes on a non-default type need that type to exist, so run New-OktaUserType
-first, or let New-OktaEnvironment order it for you.</maml:para>
+first, or let New-TestEnvironment order it for you.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -15144,7 +15145,7 @@ users you want to keep.</maml:para>
 
 The custom attributes these users carry must exist first.
 Run
-New-OktaProfileAttribute, or let New-OktaEnvironment order it for you.</maml:para>
+New-OktaProfileAttribute, or let New-TestEnvironment order it for you.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -18007,6 +18008,10 @@ USE CASE: Checking the application step against an environment before seeding it
         <maml:linkText>New-PingOneResource</maml:linkText>
         <maml:uri />
       </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>New-PingOneGroup</maml:linkText>
+        <maml:uri />
+      </maml:navigationLink>
     </command:relatedLinks>
   </command:command>
   <command:command>
@@ -18207,6 +18212,10 @@ USE CASE: Testing how a report resolves transitive membership</maml:para>
         <maml:linkText>New-PingOneUser</maml:linkText>
         <maml:uri />
       </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>New-PingOnePopulation</maml:linkText>
+        <maml:uri />
+      </maml:navigationLink>
     </command:relatedLinks>
   </command:command>
   <command:command>
@@ -18392,6 +18401,10 @@ USE CASE: Checking the population names against an environment before seeding it
       </maml:navigationLink>
       <maml:navigationLink>
         <maml:linkText>New-PingOneUser</maml:linkText>
+        <maml:uri />
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Remove-TestEnvironment</maml:linkText>
         <maml:uri />
       </maml:navigationLink>
     </command:relatedLinks>
@@ -18589,6 +18602,10 @@ USE CASE: Reviewing a schema change before making it</maml:para>
       </maml:navigationLink>
       <maml:navigationLink>
         <maml:linkText>New-PingOneUser</maml:linkText>
+        <maml:uri />
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>New-TestEnvironment</maml:linkText>
         <maml:uri />
       </maml:navigationLink>
     </command:relatedLinks>
@@ -19023,6 +19040,14 @@ USE CASE: Adding volume to an environment already seeded with the core tier</mam
       </maml:navigationLink>
       <maml:navigationLink>
         <maml:linkText>New-PingOnePopulation</maml:linkText>
+        <maml:uri />
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>New-PingOneGroup</maml:linkText>
+        <maml:uri />
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>New-PingOneProfileAttribute</maml:linkText>
         <maml:uri />
       </maml:navigationLink>
     </command:relatedLinks>
@@ -19863,7 +19888,7 @@ Set-EntraLicense
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: None</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: Called by New-EntraEnvironment</maml:para>
+          <maml:para>Use case: Called by New-TestEnvironment with Entra the connected provider</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

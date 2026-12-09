@@ -44,7 +44,7 @@ New-FreeIPACertMapRule
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment as its last step
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, after the SELinux user maps and before the CA ACLs and the certificates
 
 ### Example 2: Rebuilds the enabled rule
 

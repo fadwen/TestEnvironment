@@ -54,7 +54,7 @@ New-FreeIPACertificate
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment as its last step
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, as its last step
 
 ### Example 2: Rebuilds the pair on one user, one revoked and one current
 

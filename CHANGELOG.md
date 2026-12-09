@@ -107,6 +107,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The help of a command names only commands the module exports.** In 58 places `Get-Help`
+  named a command that `Get-Command` does not list: `Remove-ADEnvironment` as what removes the
+  edge cases and the group policy, `New-EntraEnvironment` and its counterparts in the "Called
+  by" line of most seed steps, and a private function in `New-EntraRoleEligibility`. Each now
+  names `New-TestEnvironment` or `Remove-TestEnvironment`, with the provider it is connected
+  to. Five PingOne pages listed several related commands inside one link, which resolved to
+  nothing; each command has its own link. Two pages said their step was the seed's last, and
+  each now says where it runs. A contract test reads the help pages, the about topic and the
+  README for both (#193).
 - **The AD seed counts the passwords the vault took.** Under `-UseSecretStore` the seed read a
   count that the step storing the passwords never set, so `New-TestEnvironment` reported
   `Stored  passwords in vault` with no number, and `New-ADTestServiceAccount` took a vault that

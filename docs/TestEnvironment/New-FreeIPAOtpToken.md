@@ -48,7 +48,7 @@ New-FreeIPAOtpToken
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment once the users exist
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the users exist
 
 ### Example 2: Rebuilds the token that expired yesterday
 

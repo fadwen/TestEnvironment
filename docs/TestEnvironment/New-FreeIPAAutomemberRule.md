@@ -49,7 +49,7 @@ New-FreeIPAAutomemberRule
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment once users, hosts and their groups exist
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, hosts and their groups exist
 
 ### Example 2: Creates the rule that can never match
 
