@@ -33,7 +33,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{
+            $script:TestConnection = @{
                 EnvironmentId = '00000000-0000-4000-8000-000000000001'
                 ApiHost = 'api.pingone.com'
             }
@@ -60,7 +60,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
         It 'builds an environment-relative URI' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
-                $null = Invoke-PingOneRequest -Method GET -Path 'groups/abc' -Connection $script:Connection
+                $null = Invoke-PingOneRequest -Method GET -Path 'groups/abc' -Connection $script:TestConnection
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Uri -eq 'https://api.pingone.com/v1/environments/00000000-0000-4000-8000-000000000001/groups/abc'
                 }
@@ -70,7 +70,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
         It 'treats a leading slash as absolute below /v1' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
-                $null = Invoke-PingOneRequest -Method GET -Path '/environments/abc' -Connection $script:Connection
+                $null = Invoke-PingOneRequest -Method GET -Path '/environments/abc' -Connection $script:TestConnection
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://api.pingone.com/v1/environments/abc' }
             }
         }
@@ -78,7 +78,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
         It 'sends the bearer token, with basic parsing' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
-                $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:Connection
+                $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:TestConnection
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Headers.Authorization -eq 'Bearer test-token' -and $UseBasicParsing
                 }
@@ -93,7 +93,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
                 $name = 'Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7
 
-                $null = Invoke-PingOneRequest -Method POST -Path 'users' -Body @{ name = $name } -Connection $script:Connection
+                $null = Invoke-PingOneRequest -Method POST -Path 'users' -Body @{ name = $name } -Connection $script:TestConnection
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Body -is [byte[]] -and $ContentType -eq 'application/json; charset=utf-8'
@@ -110,7 +110,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 $name = 'Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7
                 Mock Invoke-WebRequest { & $script:Respond ('{"name":"' + $name + '"}') }
 
-                $result = Invoke-PingOneRequest -Method GET -Path 'users/1' -Connection $script:Connection
+                $result = Invoke-PingOneRequest -Method GET -Path 'users/1' -Connection $script:TestConnection
 
                 # Ordinal, never -eq: PowerShell compares strings linguistically and would call a
                 # decomposed and a precomposed name equal.
@@ -123,7 +123,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 $name = 'M' + [char]0x00FC + 'ller'
                 Mock Invoke-WebRequest { & $script:Respond ('{"_embedded":{"users":[{"id":"a","name":"' + $name + '"}]}}') }
 
-                $users = @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection)
+                $users = @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection)
                 [string]::Equals($users[0].name, $name, [StringComparison]::Ordinal) | Should-BeTrue
             }
         }
@@ -140,7 +140,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                     & $script:Respond '{"_embedded":{"users":[{"id":"c"}]}}'
                 }
 
-                @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection).id |
+                @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection).id |
                     Should-BeCollection @('a', 'b', 'c')
             }
         }
@@ -151,7 +151,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                     & $script:Respond '{"_embedded":{"users":[{"id":"a"}]},"_links":{"next":{"href":"https://elsewhere.example/v1/page2"}}}'
                 }
 
-                { Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection } |
+                { Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection } |
                     Should-Throw -ExceptionMessage '*next-page link that is not an absolute address on the origin that was asked*'
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
@@ -166,7 +166,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                     & $script:Respond ('{"_embedded":{"users":[{"id":"a"}]},"_links":{"next":{"href":"' + $Uri + '"}}}')
                 }
 
-                @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection) |
+                @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection) |
                     Should-BeCollection -Count 1
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly
             }
@@ -178,7 +178,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                     & $script:Respond '{"_embedded":{"resources":[{"id":"1","name":"Orders API"},{"id":"2","name":"Reports API"}]}}'
                 }
 
-                $match = @(Invoke-PingOneRequest -Method GET -Path 'resources' -Paginate -Connection $script:Connection |
+                $match = @(Invoke-PingOneRequest -Method GET -Path 'resources' -Paginate -Connection $script:TestConnection |
                         Where-Object name -eq 'Orders API')
                 $match | Should-BeCollection -Count 1
                 $match[0].id | Should-Be '1'
@@ -190,7 +190,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
             # callers checking whether something already exists.
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"_embedded":{"users":[]}}' }
-                @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection) |
+                @(Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection) |
                     Should-BeCollection -Count 0
             }
         }
@@ -198,7 +198,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
         It 'returns nothing for an empty response body, such as a DELETE' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '' }
-                Invoke-PingOneRequest -Method DELETE -Path 'groups/x' -Connection $script:Connection | Should-BeNull
+                Invoke-PingOneRequest -Method DELETE -Path 'groups/x' -Connection $script:TestConnection | Should-BeNull
             }
         }
     }
@@ -209,7 +209,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { throw 'boom' }
                 Mock Get-PingOneErrorDetail { [PSCustomObject]@{ Status = 404; Code = 'NOT_FOUND'; Summary = 'NOT_FOUND: gone' } }
-                Invoke-PingOneRequest -Method DELETE -Path 'groups/x' -IgnoreError 'NOT_FOUND' -Connection $script:Connection |
+                Invoke-PingOneRequest -Method DELETE -Path 'groups/x' -IgnoreError 'NOT_FOUND' -Connection $script:TestConnection |
                     Should-BeNull
             }
         }
@@ -218,7 +218,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { throw 'boom' }
                 Mock Get-PingOneErrorDetail { [PSCustomObject]@{ Status = 400; Code = 'INVALID_DATA'; Summary = 'INVALID_DATA on name: taken' } }
-                { Invoke-PingOneRequest -Method POST -Path 'groups' -Body @{ name = 'x' } -Connection $script:Connection } |
+                { Invoke-PingOneRequest -Method POST -Path 'groups' -Body @{ name = 'x' } -Connection $script:TestConnection } |
                     Should-Throw -ExceptionMessage '*INVALID_DATA on name*'
             }
         }
@@ -228,7 +228,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { throw 'boom' }
                 Mock Get-PingOneErrorDetail { [PSCustomObject]@{ Status = 500; Code = 'UNEXPECTED_ERROR'; Summary = 'x' } }
                 $ProgressPreference = 'Continue'
-                try { $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:Connection } catch { $null = $_ }
+                try { $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:TestConnection } catch { $null = $_ }
                 $ProgressPreference | Should-Be 'Continue'
             }
         }

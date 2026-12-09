@@ -27,7 +27,7 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:OneLoginConnection = $null
-            $script:Secret = ConvertTo-TestSecureString -PlainText 'not-a-real-secret'
+            $script:TestSecret = ConvertTo-TestSecureString -PlainText 'not-a-real-secret'
             Mock Invoke-OneLoginRequest { , @() }
             Mock Export-OneLoginCredential { }
         }
@@ -42,7 +42,7 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
     ) {
         InModuleScope TestEnvironment -Parameters @{ Given = $Given } {
             param($Given)
-            $connection = Connect-OneLoginEnvironment -Subdomain $Given -ClientId 'abc123' -ClientSecret $script:Secret -PassThru
+            $connection = Connect-OneLoginEnvironment -Subdomain $Given -ClientId 'abc123' -ClientSecret $script:TestSecret -PassThru
             $connection.Subdomain | Should-Be 'contoso'
             $script:OneLoginConnection.ApiHost | Should-Be 'contoso.onelogin.com'
         }
@@ -50,7 +50,7 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
 
     It 'refuses something that is not an account name' {
         InModuleScope TestEnvironment {
-            { Connect-OneLoginEnvironment -Subdomain 'https://example.com/con toso' -ClientId 'abc' -ClientSecret $script:Secret } |
+            { Connect-OneLoginEnvironment -Subdomain 'https://example.com/con toso' -ClientId 'abc' -ClientSecret $script:TestSecret } |
                 Should-Throw -ExceptionMessage '*does not name a OneLogin account*'
         }
     }
@@ -58,7 +58,7 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
     It 'stores nothing, not even the record, when the credential is refused' {
         InModuleScope TestEnvironment {
             Mock Invoke-OneLoginRequest { throw 'Could not get a OneLogin access token: 401' }
-            { Connect-OneLoginEnvironment -Subdomain contoso -ClientId 'abc' -ClientSecret $script:Secret -SaveSecret } |
+            { Connect-OneLoginEnvironment -Subdomain contoso -ClientId 'abc' -ClientSecret $script:TestSecret -SaveSecret } |
                 Should-Throw -ExceptionMessage "*Could not connect to OneLogin account 'contoso'*"
             $script:OneLoginConnection | Should-BeNull
             Should-NotInvoke Export-OneLoginCredential
@@ -67,7 +67,7 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
 
     It 'writes the record through the shared writer once the connection is proved' {
         InModuleScope TestEnvironment {
-            $null = Connect-OneLoginEnvironment -Subdomain contoso -ClientId 'abc123' -ClientSecret $script:Secret -SaveSecret
+            $null = Connect-OneLoginEnvironment -Subdomain contoso -ClientId 'abc123' -ClientSecret $script:TestSecret -SaveSecret
             Should-Invoke Export-OneLoginCredential -Times 1 -Exactly -ParameterFilter {
                 $Subdomain -eq 'contoso' -and $ClientId -eq 'abc123' -and
                     (ConvertFrom-TestSecureString -SecureString $ClientSecret) -eq 'not-a-real-secret' -and $Path -like '*contoso.onelogin.json'
@@ -77,7 +77,7 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
 
     It 'connects from the stored record with nothing but the account name' {
         InModuleScope TestEnvironment {
-            Mock Import-OneLoginCredential { [PSCustomObject]@{ Subdomain = 'contoso'; ClientId = 'stored-id'; ClientSecret = $script:Secret } }
+            Mock Import-OneLoginCredential { [PSCustomObject]@{ Subdomain = 'contoso'; ClientId = 'stored-id'; ClientSecret = $script:TestSecret } }
             $connection = Connect-OneLoginEnvironment -Subdomain contoso -UseStoredCredential -PassThru
             $connection.ClientId | Should-Be 'stored-id'
             Should-Invoke Import-OneLoginCredential -Times 1 -Exactly -ParameterFilter { $Path -like '*contoso.onelogin.json' }

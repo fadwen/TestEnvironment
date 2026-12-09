@@ -30,7 +30,7 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:FreeIPAConnection = $null
-            $script:Credential = [pscredential]::new('admin', (ConvertTo-SecureString -String 'admin-pw' -AsPlainText -Force))
+            $script:SuppliedCredential = [pscredential]::new('admin', (ConvertTo-SecureString -String 'admin-pw' -AsPlainText -Force))
             Mock New-FreeIPAHttpClient {
                 $client = [PSCustomObject]@{ Disposed = $false }
                 $client | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Disposed = $true }
@@ -53,7 +53,7 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }
 
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential } |
+            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential } |
                 Should-Throw -ExceptionMessage '*Could not authenticate*invalid-password*'
 
             $script:FreeIPAConnection | Should-BeNull
@@ -62,7 +62,7 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
 
     It 'stores the connection with what the server said about itself' {
         InModuleScope TestEnvironment {
-            Connect-FreeIPAEnvironment -BaseUrl 'https://ipa.example.com/' -Credential $script:Credential
+            Connect-FreeIPAEnvironment -BaseUrl 'https://ipa.example.com/' -Credential $script:SuppliedCredential
 
             $script:FreeIPAConnection.BaseUrl | Should-Be 'https://ipa.example.com'
             $script:FreeIPAConnection.Username | Should-Be 'admin'
@@ -78,7 +78,7 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
 
     It 'never returns the password or the client' {
         InModuleScope TestEnvironment {
-            $result = Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -PassThru
+            $result = Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -PassThru
 
             $result.PSObject.Properties.Name | Should-NotContainCollection @('Password')
             $result.PSObject.Properties.Name | Should-NotContainCollection @('Client')
@@ -97,12 +97,12 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 [PSCustomObject]@{ Success = $true; Reason = $null }
             }
 
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential } |
+            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential } |
                 Should-Throw -ExceptionMessage '*expired*-NewPassword*'
             Should-NotInvoke Set-FreeIPAPassword
 
             $script:Logins = 0
-            Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -NewPassword (ConvertTo-SecureString -String 'fresh-pw' -AsPlainText -Force)
+            Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -NewPassword (ConvertTo-SecureString -String 'fresh-pw' -AsPlainText -Force)
             Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
                 $Username -eq 'admin' -and
                     (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'admin-pw' -and
@@ -150,21 +150,21 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 }
             }
 
-            Connect-FreeIPAEnvironment -BaseUrl https://ipa.lab.example.com -Credential $script:Credential -WarningAction SilentlyContinue
+            Connect-FreeIPAEnvironment -BaseUrl https://ipa.lab.example.com -Credential $script:SuppliedCredential -WarningAction SilentlyContinue
             $script:FreeIPAConnection.Domain | Should-Be 'lab.example.com'
 
             $script:FreeIPAConnection = $null
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa -Credential $script:Credential -WarningAction SilentlyContinue } | Should-Throw -ExceptionMessage '*cannot be derived*'
+            { Connect-FreeIPAEnvironment -BaseUrl https://ipa -Credential $script:SuppliedCredential -WarningAction SilentlyContinue } | Should-Throw -ExceptionMessage '*cannot be derived*'
             $script:FreeIPAConnection | Should-BeNull
         }
     }
 
     It 'rejects a prefix with no trailing separator and a CA file that is not PEM' {
         InModuleScope TestEnvironment {
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-FreeIPAEnvironment'
+            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-FreeIPAEnvironment'
             $notPem = Join-Path -Path $TestDrive -ChildPath 'ca.txt'
             [System.IO.File]::WriteAllText($notPem, 'not a certificate')
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:Credential -CertificateAuthorityPath $notPem } | Should-Throw -ExceptionMessage '*PEM*'
+            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -CertificateAuthorityPath $notPem } | Should-Throw -ExceptionMessage '*PEM*'
         }
     }
 }

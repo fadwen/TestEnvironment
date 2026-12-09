@@ -67,11 +67,11 @@ Describe 'New-EntraDeviceCodeToken scope request' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Body = $null
+            $script:TestBody = $null
             # The first request is the device-code request; capturing its body and then
             # throwing keeps the test from ever polling for a token.
             Mock Invoke-WebRequest {
-                $script:Body = [System.Text.Encoding]::UTF8.GetString($Body)
+                $script:TestBody = [System.Text.Encoding]::UTF8.GetString($Body)
                 throw 'stop after the device-code request'
             }
             Mock Write-Host { }
@@ -82,7 +82,7 @@ Describe 'New-EntraDeviceCodeToken scope request' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             try { $null = New-EntraDeviceCodeToken -TenantId t -Scope @('User.ReadWrite.All', 'openid') -ErrorAction SilentlyContinue } catch { $null = $_ }
 
-            $pair = @(($script:Body -split '&') | Where-Object { $_ -like 'scope=*' })[0]
+            $pair = @(($script:TestBody -split '&') | Where-Object { $_ -like 'scope=*' })[0]
             $scope = [uri]::UnescapeDataString($pair.Substring(6))
             $scope | Should-Be 'https://graph.microsoft.com/User.ReadWrite.All openid offline_access'
         }
@@ -92,7 +92,7 @@ Describe 'New-EntraDeviceCodeToken scope request' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             try { $null = New-EntraDeviceCodeToken -TenantId t -Scope '.default' -ErrorAction SilentlyContinue } catch { $null = $_ }
 
-            $pair = @(($script:Body -split '&') | Where-Object { $_ -like 'scope=*' })[0]
+            $pair = @(($script:TestBody -split '&') | Where-Object { $_ -like 'scope=*' })[0]
             $scope = [uri]::UnescapeDataString($pair.Substring(6))
             $scope | Should-Be 'https://graph.microsoft.com/.default offline_access'
         }
@@ -102,7 +102,7 @@ Describe 'New-EntraDeviceCodeToken scope request' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             try { $null = New-EntraDeviceCodeToken -TenantId t -ErrorAction SilentlyContinue } catch { $null = $_ }
 
-            $script:Body | Should-MatchString '\.default'
+            $script:TestBody | Should-MatchString '\.default'
         }
     }
 }

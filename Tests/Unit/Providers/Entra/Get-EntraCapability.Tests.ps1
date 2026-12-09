@@ -25,7 +25,7 @@ Describe 'Get-EntraCapability' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{ TenantId = 'tenant-1'; GraphBaseUri = 'https://graph.microsoft.com'; AccessToken = 't' }
+            $script:TestConnection = @{ TenantId = 'tenant-1'; GraphBaseUri = 'https://graph.microsoft.com'; AccessToken = 't' }
             $script:Skus = @()
             Mock Invoke-EntraRequest { [PSCustomObject]@{ value = $script:Skus } }
         }
@@ -34,7 +34,7 @@ Describe 'Get-EntraCapability' -Tag 'Unit', 'Private' {
     It 'reads a free tenant as neither P1 nor P2, and known' {
         InModuleScope TestEnvironment {
             $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'O365_BUSINESS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'EXCHANGE_S_STANDARD'; provisioningStatus = 'Success' }) })
-            $capability = Get-EntraCapability -Connection $script:Connection
+            $capability = Get-EntraCapability -Connection $script:TestConnection
             $capability.Known | Should-BeTrue
             $capability.EntraP1 | Should-BeFalse
             $capability.EntraP2 | Should-BeFalse
@@ -46,17 +46,17 @@ Describe 'Get-EntraCapability' -Tag 'Unit', 'Private' {
     It 'reads P1 from a provisioned AAD_PREMIUM plan, and P2 or Governance as both' {
         InModuleScope TestEnvironment {
             $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'EMS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM'; provisioningStatus = 'Success' }) })
-            $p1 = Get-EntraCapability -Connection $script:Connection
+            $p1 = Get-EntraCapability -Connection $script:TestConnection
             $p1.EntraP1 | Should-BeTrue
             $p1.EntraP2 | Should-BeFalse
 
             $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'AAD_PREMIUM_P2'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM_P2'; provisioningStatus = 'Success' }) })
-            $p2 = Get-EntraCapability -Connection $script:Connection
+            $p2 = Get-EntraCapability -Connection $script:TestConnection
             $p2.EntraP1 | Should-BeTrue
             $p2.EntraP2 | Should-BeTrue
 
             $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'Microsoft_Entra_ID_Governance'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'Entra_Identity_Governance'; provisioningStatus = 'Success' }) })
-            (Get-EntraCapability -Connection $script:Connection).EntraP2 | Should-BeTrue
+            (Get-EntraCapability -Connection $script:TestConnection).EntraP2 | Should-BeTrue
         }
     }
 
@@ -66,7 +66,7 @@ Describe 'Get-EntraCapability' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ skuPartNumber = 'AAD_PREMIUM_P2'; capabilityStatus = 'Suspended'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM_P2'; provisioningStatus = 'Success' }) }
                 [PSCustomObject]@{ skuPartNumber = 'EMS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM'; provisioningStatus = 'Disabled' }) }
             )
-            $capability = Get-EntraCapability -Connection $script:Connection
+            $capability = Get-EntraCapability -Connection $script:TestConnection
             $capability.Known | Should-BeTrue
             $capability.EntraP1 | Should-BeFalse
             $capability.EntraP2 | Should-BeFalse
@@ -76,7 +76,7 @@ Describe 'Get-EntraCapability' -Tag 'Unit', 'Private' {
     It 'answers unknown, not unlicensed, when the SKUs cannot be read' {
         InModuleScope TestEnvironment {
             Mock Invoke-EntraRequest { throw 'Graph GET /subscribedSkus failed with HTTP 403' }
-            $capability = Get-EntraCapability -Connection $script:Connection
+            $capability = Get-EntraCapability -Connection $script:TestConnection
             $capability.Known | Should-BeFalse
             $capability.EntraP1 | Should-BeFalse
             $capability.EntraP2 | Should-BeFalse
