@@ -966,7 +966,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             param($Ast, [string]$Path)
 
             $prompts = 'Read-Host', 'Get-Credential'
-            $hostPrompts = 'ReadLine', 'ReadLineAsSecureString', 'PromptForCredential', 'PromptForChoice', 'Prompt'
+            $hostPrompts = 'ReadLine', 'ReadLineAsSecureString', 'ReadKey', 'PromptForCredential',
+            'PromptForChoice', 'Prompt'
             $hostReceivers = '$Host', '$Host.UI', '$Host.UI.RawUI'
             $consoleTypes = 'Console', 'System.Console'
             $isHelper = (Split-Path -Path $Path -Leaf) -eq 'Confirm-TestTeardown.ps1'
@@ -1006,6 +1007,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             'Microsoft.PowerShell.Utility\Read-Host -Prompt x'
             '$Host.UI.PromptForChoice(1, 2, 3, 4)'
             '$host.ui.ReadLine()'
+            '$Host.UI.RawUI.ReadKey()'
             '[Console]::ReadLine()'
             '$PSCmdlet.ShouldContinue(1, 2)'
             '$reader = $null; $line = $reader.ReadLine()'
@@ -1013,8 +1015,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ) -join [Environment]::NewLine
         $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
         $found = @(& $findPrompt $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
-        ($found -join ',') | Should-Be (
-            'Microsoft.PowerShell.Utility\Read-Host,.PromptForChoice(),.ReadLine(),.ReadLine(),.ShouldContinue()')
+        $expected = 'Microsoft.PowerShell.Utility\Read-Host', '.PromptForChoice()', '.ReadLine()', '.ReadKey()',
+            '.ReadLine()', '.ShouldContinue()'
+        ($found -join ',') | Should-Be ($expected -join ',')
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
