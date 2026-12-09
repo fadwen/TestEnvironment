@@ -129,7 +129,8 @@ function Test-ADEnvironment {
                     if ($member.DistinguishedName) { $foundPairs.Add(('{0} <- {1}' -f $GroupName, [string]$member.DistinguishedName)) }
                 }
             } catch {
-                Write-Warning "Could not read the members of '$GroupName': $($_.Exception.Message). They are counted as missing."
+                Write-Warning ("Could not read the members of '$GroupName': " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
             }
         }
 

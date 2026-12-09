@@ -1272,6 +1272,38 @@ Get-Acl -Path "AD:\$distinguishedName"
         $offending | Should-BeCollection @()
     }
 
+    It 'quotes an error''s message through Get-TestErrorMessage where a period follows it' {
+        # Most .NET and SecretManagement messages end with a period, so a message written as
+        # "...: $($_.Exception.Message). The next sentence" showed "vault.. If the vault is
+        # locked". Get-TestErrorMessage removes the trailing periods, and this finds a message
+        # read in a subexpression and followed by a period in the same string.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $sources = @($script:ModuleSource) + @($script:ScriptSource)
+
+        $offending = @(
+            foreach ($source in $sources) {
+                $strings = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.ExpandableStringExpressionAst]
+                    }, $true)
+                foreach ($string in $strings) {
+                    $text = $string.Extent.Text
+                    foreach ($nested in $string.NestedExpressions) {
+                        if ($nested.Extent.Text -notmatch '\.Message\b') {
+                            continue
+                        }
+                        $after = $nested.Extent.EndOffset - $string.Extent.StartOffset
+                        if ($after -lt $text.Length -and $text[$after] -eq '.') {
+                            '{0}:{1} {2}' -f $source.Path, $nested.Extent.StartLineNumber, $nested.Extent.Text
+                        }
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'keeps provider-specific calls out of Core' {
         # Core exists to hold what every provider shares. The moment a Core function calls into
         # one, the next provider inherits a dependency on a directory it has never heard of and

@@ -327,7 +327,7 @@
             $result.AdminRoles.Add($role)
             Write-Verbose "Assigned the $role role"
         } catch {
-            $message = ("Could not assign the $role role: $($_.Exception.Message). The app has " +
+            $message = ("Could not assign the $role role: $(Get-TestErrorMessage -ErrorRecord $_). The app has " +
                 'scopes but no permissions, so every management call will return 403 until a ' +
                 'role is assigned in the admin console.')
             $result.Warnings.Add($message)
@@ -379,7 +379,7 @@
             "$($token.Scopes -join ', ')") -Type Success
     } catch {
         $message = ("The app was created but a test token could not be issued yet: " +
-            "$($_.Exception.Message). Grants can take a minute to propagate; retry with " +
+            "$(Get-TestErrorMessage -ErrorRecord $_). Grants can take a minute to propagate; retry with " +
             'Get-TestAccessToken.')
         $result.Warnings.Add($message)
         Write-Warning $message

@@ -149,7 +149,7 @@
                 Write-Verbose "Created service principal for '$displayName' ($servicePrincipalId)"
             } catch {
                 Write-Warning ("Created application '$displayName' but its service principal failed: " +
-                    "$($_.Exception.Message). Nothing can be assigned to it until one exists.")
+                    "$(Get-TestErrorMessage -ErrorRecord $_). Nothing can be assigned to it until one exists.")
             }
         }
 
