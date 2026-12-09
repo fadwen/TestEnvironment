@@ -1709,3 +1709,77 @@ Describe 'Scripts that run on Windows PowerShell' -Tag 'Unit', 'Contract' {
         $found | Should-BeCollection @()
     }
 }
+
+Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
+
+    BeforeDiscovery {
+        # ERR-01. A script with a param block is run by a person or a workflow, unless another
+        # script dot-sources it, and then it runs in its caller's scope and must not change that
+        # scope's strict mode. The test files are run by Pester, and out/ is a staged copy.
+        $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+        $parsed = @(
+            foreach ($file in Get-ChildItem -LiteralPath $repositoryRoot -Filter '*.ps1' -Recurse -File) {
+                $relative = $file.FullName.Substring($repositoryRoot.Length).TrimStart('\', '/').Replace('\', '/')
+                if ($relative -like '.git/*' -or $relative -like 'out/*') {
+                    continue
+                }
+                @{
+                    Name = $relative
+                    File = $file
+                    Ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                }
+            }
+        )
+
+        $dotSourced = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($source in $parsed) {
+            $calls = $source.Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot
+                }, $true)
+            foreach ($call in $calls) {
+                $names = $call.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                        $node.Value -like '*.ps1'
+                    }, $true)
+                foreach ($name in $names) {
+                    $null = $dotSourced.Add((Split-Path -Path $name.Value -Leaf))
+                }
+            }
+        }
+
+        $script:DirectScript = @(
+            foreach ($source in $parsed) {
+                if ($source.File.Name -like '*.Tests.ps1' -or $null -eq $source.Ast.ParamBlock) {
+                    continue
+                }
+                if ($dotSourced.Contains($source.File.Name)) {
+                    continue
+                }
+                @{ Name = $source.Name; LiteralPath = $source.File.FullName }
+            }
+        )
+        $script:DirectScriptNames = @{ Names = @($script:DirectScript | ForEach-Object { $_.Name }) }
+    }
+
+    It 'finds the scripts that are run directly and leaves out the ones that are dot-sourced' -ForEach $script:DirectScriptNames {
+        $Names.Count | Should-BeGreaterThan 9
+        $Names | Should-ContainCollection 'Verify/Invoke-LiveCycle.ps1'
+        $Names | Should-ContainCollection 'Tests/Stubs/Update-ADTestStub.ps1'
+        $Names | Should-ContainCollection 'Providers/PingOne/Tools/New-PingOneTestSeedData.ps1'
+        @($Names | Where-Object { $_ -like '*Add-ADTestStubPath.ps1' }).Count | Should-Be 0
+        @($Names | Where-Object { $_ -like '*SeedGeneratorHelper.ps1' }).Count | Should-Be 0
+    }
+
+    It '<Name> sets strict mode and stops on errors immediately after its param block' -ForEach $script:DirectScript {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($LiteralPath, [ref]$null, [ref]$null)
+        $first = @($ast.EndBlock.Statements | Select-Object -First 2 | ForEach-Object { $_.Extent.Text })
+
+        # ERR-01 asks for both, directly after the param block, in either order.
+        $first | Should-BeCollection -Count 2
+        $first | Should-ContainCollection 'Set-StrictMode -Version Latest'
+        $first | Should-ContainCollection '$ErrorActionPreference = ''Stop'''
+    }
+}
