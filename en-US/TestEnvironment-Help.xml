@@ -3000,7 +3000,8 @@ A password is generated for each account that is created. Nothing is written to 
 ask for it: the passwords go to a SecretStore vault under -UseSecretStore, to a plain-text file
 under -ExportPasswordFile, and to both when both are given. With neither switch they exist only in
 the result that -PassThru returns, and the command warns that they were not kept. A vault that
-refuses the passwords is reported with a warning; no file is written in its place.
+refuses the passwords is reported with a warning; no file is written in its place. A vault that
+takes only some of them is reported with the accounts it did not take and the reason for each.
 
 Both switches work only on the run that creates the accounts. A later run skips the accounts that
 exist and generates no password, so adding a switch then stores and writes nothing. When the
@@ -3169,7 +3170,7 @@ specified, triggers SecretStore orchestration after account creation.</maml:para
           <maml:name>System.Management.Automation.PSObject</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept says whether they went to either.</maml:para>
+          <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

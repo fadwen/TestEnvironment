@@ -146,6 +146,29 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
         }
     }
 
+    It 'counts in TotalStored the passwords the vault took, and not the ones it skipped' {
+        # The orchestration reads this property. It once did not exist, so the count the seed
+        # reported was empty and a run that skipped every entry looked like one that stored all.
+        InModuleScope TestEnvironment {
+            Mock Get-SecretInfo { [PSCustomObject]@{ Name = $Name } } -ParameterFilter { $Name -like '*svc-there-*' }
+            $entries = @(
+                @{ ServiceAccountName = 'svc-there'; Password = (ConvertTo-TestSecureString -PlainText 'example-a') }
+                @{ ServiceAccountName = 'svc-new'; Password = (ConvertTo-TestSecureString -PlainText 'example-b') }
+                @{ ServiceAccountName = 'svc-text'; Password = 'plain-text-value' }
+            )
+
+            $result = Set-ADTestPasswordSecret -PasswordData $entries -Confirm:$false -WarningAction SilentlyContinue
+
+            $result.TotalPasswords | Should-Be 3
+            $result.TotalStored | Should-Be 1
+            @($result.SkippedSecrets) | Should-BeCollection -Count 2
+            $script:Stored | Should-BeCollection -Count 1
+
+            $none = Set-ADTestPasswordSecret -PasswordData @($entries[0], $entries[2]) -Confirm:$false -WarningAction SilentlyContinue
+            $none.TotalStored | Should-Be 0
+        }
+    }
+
     Context 'A failure before anything is stored' {
         # Both messages reach the person who ran New-ADTestServiceAccount -UseSecretStore, through
         # the orchestration's warning, so each names only what that person can run.
