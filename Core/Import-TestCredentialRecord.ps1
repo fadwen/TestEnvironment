@@ -71,14 +71,12 @@ function Import-TestCredentialRecord {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter()]
         [string[]]$Required = @(),
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$SecretField,
 
         [Parameter()]
@@ -86,11 +84,9 @@ function Import-TestCredentialRecord {
         [string]$SecretLabel = 'secret',
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$MissingRecordMessage,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$RewriteHint,
 
         [Parameter()]

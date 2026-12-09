@@ -44,7 +44,6 @@ function Import-PingOneCredential {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter()]

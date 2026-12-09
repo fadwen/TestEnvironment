@@ -60,7 +60,6 @@ function Resolve-OneLoginSeedName {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Key,
 
         [Parameter(Mandatory = $true)]

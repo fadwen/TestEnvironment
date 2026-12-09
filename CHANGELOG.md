@@ -8,6 +8,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **A mandatory text parameter is checked by its binding alone.** 104 mandatory `[string]`
+  parameters also carried `[ValidateNotNullOrEmpty()]`, which repeats what mandatory binding
+  already refuses. It is removed from them; `$null` and an empty string are still refused, and the
+  binding error now says the argument "is an empty string" where it said "is null or empty".
+  Optional parameters keep the attribute, and a contract test refuses it on a mandatory
+  `[string]` (#82).
+
 - **`-Credential` takes a user name on `Connect-TestEnvironment` for AD and FreeIPA.** The
   parameter carries `[Credential()]`, as the built-in cmdlets' does, so
   `-Credential 'LAB\admin'` asks for the password instead of failing to bind. A credential object

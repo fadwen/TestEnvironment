@@ -52,7 +52,6 @@ function Get-ADTestDnsZoneObject {
     [OutputType([object])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$ZoneName,
 
         [Parameter()]

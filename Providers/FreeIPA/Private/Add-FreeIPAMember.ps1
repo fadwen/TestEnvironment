@@ -55,7 +55,6 @@ function Add-FreeIPAMember {
         [string]$Method,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Name,
 
         [Parameter(Mandatory = $true)]

@@ -38,7 +38,6 @@ function Import-FreeIPACredential {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter()]

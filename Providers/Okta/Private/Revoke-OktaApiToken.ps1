@@ -35,7 +35,6 @@
     [OutputType([bool])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$TokenId,
 
         [Parameter()]

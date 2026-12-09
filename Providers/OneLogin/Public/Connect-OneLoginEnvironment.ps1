@@ -98,7 +98,6 @@ function Connect-OneLoginEnvironment {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Subdomain,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'Secret')]

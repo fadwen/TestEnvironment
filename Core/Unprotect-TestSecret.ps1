@@ -46,7 +46,6 @@ function Unprotect-TestSecret {
         [string]$Method,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Value,
 
         [Parameter()]

@@ -60,7 +60,6 @@ function Export-TestEnvironmentReport {
         [string]$OutputFormat,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$OutputPath,
 
         [Parameter()]

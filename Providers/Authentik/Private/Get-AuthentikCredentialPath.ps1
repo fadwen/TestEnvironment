@@ -39,7 +39,6 @@ function Get-AuthentikCredentialPath {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$BaseUrl,
 
         [Parameter()]

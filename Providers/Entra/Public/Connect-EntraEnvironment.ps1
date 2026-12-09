@@ -137,13 +137,11 @@
         Justification = 'Selects the Stored parameter set rather than being read in the body; the switch on ParameterSetName is what acts on it.')]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$TenantId,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'Thumbprint')]
         [Parameter(Mandatory = $true, ParameterSetName = 'Path')]
         [Parameter(Mandatory = $true, ParameterSetName = 'Object')]
-        [ValidateNotNullOrEmpty()]
         [string]$ClientId,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'Interactive')]
@@ -168,11 +166,9 @@
         [System.Security.SecureString]$VaultPassword,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'Thumbprint')]
-        [ValidateNotNullOrEmpty()]
         [string]$CertificateThumbprint,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'Path')]
-        [ValidateNotNullOrEmpty()]
         [string]$CertificatePath,
 
         [Parameter(ParameterSetName = 'Path')]

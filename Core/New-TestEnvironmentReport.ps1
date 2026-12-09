@@ -41,7 +41,6 @@ function New-TestEnvironmentReport {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Provider,
 
         [Parameter()]

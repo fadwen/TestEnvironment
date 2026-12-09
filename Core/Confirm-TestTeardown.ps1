@@ -53,11 +53,9 @@ function Confirm-TestTeardown {
         [object]$Cmdlet,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Question,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Caption
     )
 

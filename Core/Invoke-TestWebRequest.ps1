@@ -96,7 +96,6 @@
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Uri,
 
         [Parameter(Mandatory = $true)]

@@ -55,7 +55,6 @@
     [OutputType([int])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$UnitId,
 
         [Parameter(Mandatory = $true)]

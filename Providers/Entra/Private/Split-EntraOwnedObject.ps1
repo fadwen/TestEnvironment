@@ -59,7 +59,6 @@ function Split-EntraOwnedObject {
         [string]$Type,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$IdentityObjectId,
 
         [Parameter()]

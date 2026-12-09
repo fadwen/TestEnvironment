@@ -56,7 +56,6 @@ function Resolve-ADTestGroupMember {
         [object]$Rule,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$SeedRoot
     )
 

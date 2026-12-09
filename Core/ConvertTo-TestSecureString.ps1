@@ -48,7 +48,6 @@
     [OutputType([System.Security.SecureString])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$PlainText
     )
 

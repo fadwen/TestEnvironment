@@ -38,7 +38,6 @@ function New-TestIdentity {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Provider,
 
         [Parameter(Mandatory = $true)]

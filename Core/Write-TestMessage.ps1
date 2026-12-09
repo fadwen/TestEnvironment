@@ -55,7 +55,6 @@ function Write-TestMessage {
         Justification = 'Console commentary is the entire purpose of this function. Write-Output would put it in the pipeline, where a caller assigning a result would silently collect it.')]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Message,
 
         [Parameter()]

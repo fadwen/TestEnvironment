@@ -59,7 +59,6 @@ function Set-FreeIPAPassword {
         [hashtable]$Connection,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Username,
 
         [Parameter(Mandatory = $true)]

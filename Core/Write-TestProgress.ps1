@@ -52,7 +52,6 @@
     [OutputType([void])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Activity,
 
         [Parameter()]

@@ -41,7 +41,6 @@ function Get-OneLoginAppSecretPath {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Subdomain,
 
         [Parameter()]

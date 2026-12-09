@@ -99,7 +99,6 @@
         [string]$Method,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter()]
