@@ -12,8 +12,8 @@ function Protect-TestSecret {
         value with Method None, and points at -UseSecretStore, which is the portable path.
 
         The result is checked rather than trusted. The protected value must differ from the
-        input, and where it is hex it must not decode to something containing the plaintext,
-        because that is exactly what an unencrypted platform produces.
+        input and from the plaintext's UTF-16 bytes written as hex, because that is exactly what
+        an unencrypted platform produces.
 
         Shared by every provider that keeps a credential record, so the check lives once.
 
@@ -64,18 +64,15 @@ function Protect-TestSecret {
             throw 'ConvertFrom-SecureString did not return a protected value.'
         }
 
-        if ($protected -match '^[0-9a-fA-F]+$' -and ($protected.Length % 2) -eq 0) {
-            try {
-                $raw = [byte[]]::new($protected.Length / 2)
-                for ($i = 0; $i -lt $raw.Length; $i++) {
-                    $raw[$i] = [Convert]::ToByte($protected.Substring($i * 2, 2), 16)
-                }
-                if ([System.Text.Encoding]::Unicode.GetString($raw).Contains($plainText)) {
-                    throw 'the protected value still contains the plaintext.'
-                }
-            } catch [System.FormatException] {
-                Write-Verbose 'Protected value is not a hex encoding, which is the desired outcome.'
-            }
+        # Without DPAPI the cmdlet returns the UTF-16 bytes of the plaintext as hex and nothing
+        # else, so that is what is compared, exactly. Asking whether the decoded value merely
+        # contains the plaintext also matched a real DPAPI blob, at random: a 230-byte blob read
+        # as UTF-16 held a given character about once in a thousand, and a one-character secret
+        # was then written unprotected.
+        $unencrypted = [System.BitConverter]::ToString(
+            [System.Text.Encoding]::Unicode.GetBytes($plainText)).Replace('-', '')
+        if ([string]::Equals($protected, $unencrypted, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw 'the protected value is the plaintext encoded as hex.'
         }
 
         return [PSCustomObject]@{ Method = 'DPAPI'; Value = $protected }
