@@ -83,6 +83,7 @@ param(
     [string]$OutputPath
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run

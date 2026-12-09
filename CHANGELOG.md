@@ -8,6 +8,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The seed generators run under strict mode.** The five `Tools/New-*TestSeedData.ps1` scripts,
+  the RSAT stub generator and the live-cycle check now set `Set-StrictMode -Version Latest` beside
+  `$ErrorActionPreference = 'Stop'`, so an unset variable or a property a row does not have stops
+  the script instead of writing an empty value into the seed data. The data they write is
+  unchanged, and a contract test holds every script that is run directly to both lines (#79).
 - **The PingOne client secret is kept in the shared credential record.** `Connect-TestEnvironment
   -Provider PingOne -SaveSecret` wrote a file of its own, `<environment>.pingone.secret`, holding
   only the protected secret. It now writes `<environment>.pingone.json` through the writer every
