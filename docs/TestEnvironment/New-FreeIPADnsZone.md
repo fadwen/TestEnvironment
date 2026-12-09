@@ -54,7 +54,7 @@ New-FreeIPADnsZone
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment before the hosts, so their addresses have somewhere to go
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the hosts, so their addresses have somewhere to go
 
 ### Example 2: Creates the zones alone
 

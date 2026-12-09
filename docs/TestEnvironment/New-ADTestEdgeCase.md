@@ -41,7 +41,8 @@ these states (a delegated ACE and a planted orphaned SID) are written into secur
 rather than being objects in their own right, and would otherwise outlive the objects they were
 attached to.
 
-This function is opt-in and is not called by New-ADEnvironment unless -IncludeEdgeCase is passed.
+This function is opt-in: New-TestEnvironment, with AD the connected provider, calls it only when
+-IncludeEdgeCase is passed.
 Planting an unresolvable SID in an ACL is not something that should ever happen implicitly.
 
 ## EXAMPLES
@@ -215,7 +216,7 @@ Requires rights to modify security descriptors in the test OU, which is more tha
 the rest of this module needs.
 Run it as an account that can write ACLs.
 
-Remove-ADEnvironment removes OU=EdgeCases and everything beneath it, and the
+Remove-TestEnvironment removes OU=EdgeCases and everything beneath it, and the
 password settings object created by FineGrainedPolicy, which lives outside that OU
 in the domain's Password Settings Container.
 

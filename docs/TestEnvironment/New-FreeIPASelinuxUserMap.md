@@ -46,7 +46,7 @@ New-FreeIPASelinuxUserMap
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment once the HBAC rules exist
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once the HBAC rules exist
 
 ### Example 2: Rebuilds the map that follows an HBAC rule
 

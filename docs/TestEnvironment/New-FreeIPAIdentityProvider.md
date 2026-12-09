@@ -49,7 +49,7 @@ New-FreeIPAIdentityProvider
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment before the users, which link to them
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, before the users, which link to them
 
 ### Example 2: Rebuilds the one proxy a user authenticates through
 

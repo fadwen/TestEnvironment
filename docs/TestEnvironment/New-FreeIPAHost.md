@@ -55,7 +55,7 @@ New-FreeIPAHost
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment after the host groups step
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, after the host groups step
 
 ### Example 2: Creates the eight designed hosts and none of the inventory
 

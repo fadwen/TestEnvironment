@@ -259,7 +259,7 @@ Author: Jeffrey Stuhr
 
 The custom attributes these users carry must exist first.
 Run
-New-OktaProfileAttribute, or let New-OktaEnvironment order it for you.
+New-OktaProfileAttribute, or let New-TestEnvironment order it for you.
 
 ## RELATED LINKS
 

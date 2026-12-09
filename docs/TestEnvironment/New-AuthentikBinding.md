@@ -53,7 +53,7 @@ New-AuthentikBinding
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment after the notification rules step, last of the things that bind
+Use case: Called by New-TestEnvironment with Authentik the connected provider, after the notification rules step, last of the things that bind
 
 ### Example 2: Grants the wiki editor entitlement to its team and its disabled holder
 

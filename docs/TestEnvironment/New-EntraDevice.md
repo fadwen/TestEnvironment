@@ -55,7 +55,7 @@ New-EntraDevice
 
 Output: None
 
-Use case: Called by New-EntraEnvironment
+Use case: Called by New-TestEnvironment with Entra the connected provider
 
 ### Example 2: Creates only the six designed device states
 
