@@ -196,7 +196,8 @@ function New-EntraGuestUser {
         try {
             Invoke-EntraRequest -Method PATCH -Path "/users/$newId" -Body $patch -RetryOnNotFound -Connection $connection | Out-Null
         } catch {
-            Write-Warning ("Created '$target' but could not write its attributes: $($_.Exception.Message). " +
+            Write-Warning ("Created '$target' but could not write its attributes: " +
+                "$(Get-TestErrorMessage -ErrorRecord $_). " +
                 'It remains identifiable by its prefixed UPN and its administrative unit.')
         }
 

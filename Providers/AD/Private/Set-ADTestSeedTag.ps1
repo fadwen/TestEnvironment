@@ -82,7 +82,7 @@ function Set-ADTestSeedTag {
                 # A failure here costs ownership proof rather than the object, so it is worth
                 # naming loudly: teardown will refuse to remove whatever was missed.
                 Write-Warning ("Could not stamp the seed tag on $($object.DistinguishedName): " +
-                    "$($_.Exception.Message). Teardown will not remove it.")
+                    "$(Get-TestErrorMessage -ErrorRecord $_). Teardown will not remove it.")
             }
         }
     }
