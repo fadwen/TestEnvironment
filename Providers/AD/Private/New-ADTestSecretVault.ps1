@@ -74,6 +74,9 @@
         - Requires administrative privileges for optimal security
     #>
 
+    # Exception to FUN-30: the one caller, Save-ADTestServiceAccountPassword, asks ShouldProcess
+    # before it stores anything, through Invoke-ADTestSecretStoreOrchestration. A second question
+    # here would ask -Confirm twice for one vault.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Private helper; the caller checks $WhatIfPreference before invoking it.')]
     [CmdletBinding()]

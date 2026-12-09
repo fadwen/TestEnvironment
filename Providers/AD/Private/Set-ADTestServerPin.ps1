@@ -56,6 +56,8 @@ function Set-ADTestServerPin {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
+    # Exception to FUN-30: it sets the module-scope domain controller pin and nothing else, and
+    # Connect-ADEnvironment and Disconnect-ADEnvironment call it on every connection.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Sets a module-scope preference variable; changes nothing outside the session.')]
     [CmdletBinding()]
