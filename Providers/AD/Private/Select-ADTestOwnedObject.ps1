@@ -52,7 +52,6 @@ function Select-ADTestOwnedObject {
         [object[]]$InputObject,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Kind
     )
 

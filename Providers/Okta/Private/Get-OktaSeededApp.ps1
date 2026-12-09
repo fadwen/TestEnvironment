@@ -55,11 +55,9 @@
     [OutputType([object[]])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Prefix,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$EmailDomain,
 
         [Parameter()]

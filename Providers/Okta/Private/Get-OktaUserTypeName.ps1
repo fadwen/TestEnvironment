@@ -46,7 +46,6 @@
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Prefix,
 
         # Empty is allowed and returns the sanitised prefix alone, which is what the report uses

@@ -55,7 +55,6 @@
     [OutputType('TestVaultState')]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$VaultName,
 
         [Parameter()]

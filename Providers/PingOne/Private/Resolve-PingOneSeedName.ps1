@@ -61,7 +61,6 @@ function Resolve-PingOneSeedName {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Key,
 
         [Parameter(Mandatory = $true)]

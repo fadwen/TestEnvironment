@@ -66,7 +66,6 @@ function New-TestEnvironmentCheck {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Name,
 
         [Parameter(ParameterSetName = 'Identity')]

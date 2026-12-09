@@ -54,7 +54,6 @@ function New-FreeIPACertificateRequest {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Subject,
 
         [Parameter()]

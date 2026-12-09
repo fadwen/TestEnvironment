@@ -34,7 +34,6 @@ function New-TestEnvironmentVerification {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Provider,
 
         [Parameter()]

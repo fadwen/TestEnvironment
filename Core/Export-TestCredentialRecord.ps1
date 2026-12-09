@@ -77,7 +77,6 @@ function Export-TestCredentialRecord {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter(Mandatory = $true)]
@@ -89,11 +88,9 @@ function Export-TestCredentialRecord {
         [System.Security.SecureString]$Secret,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$SecretField,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$SecretName,
 
         [Parameter()]

@@ -8,6 +8,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **A mandatory text parameter is checked by its binding alone.** 104 mandatory `[string]`
+  parameters also carried `[ValidateNotNullOrEmpty()]`, which repeats what mandatory binding
+  already refuses. It is removed from them; `$null` and an empty string are still refused, and the
+  binding error now says the argument "is an empty string" where it said "is null or empty".
+  Optional parameters keep the attribute, and a contract test refuses it on a mandatory
+  `[string]` (#82).
+
 - **The PingOne client secret is kept in the shared credential record.** `Connect-TestEnvironment
   -Provider PingOne -SaveSecret` wrote a file of its own, `<environment>.pingone.secret`, holding
   only the protected secret. It now writes `<environment>.pingone.json` through the writer every

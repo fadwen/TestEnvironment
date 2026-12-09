@@ -890,6 +890,44 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'leaves the empty-string check of a mandatory string to its binding' {
+        # FUN-23. Mandatory binding already refuses $null and an empty string for a [string], so
+        # [ValidateNotNullOrEmpty()] there adds nothing. It still means something on a parameter
+        # that is optional in any of its sets, and there it stays.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                $parameters = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.ParameterAst]
+                    }, $true)
+                foreach ($parameter in $parameters) {
+                    $types = @($parameter.Attributes |
+                            Where-Object { $_ -is [System.Management.Automation.Language.TypeConstraintAst] })
+                    if ($types.Count -ne 1 -or $types[0].TypeName.GetReflectionType() -ne [string]) {
+                        continue
+                    }
+                    $attributes = @($parameter.Attributes |
+                            Where-Object { $_ -isnot [System.Management.Automation.Language.TypeConstraintAst] })
+                    $validation = @($attributes | Where-Object { $_.TypeName.Name -eq 'ValidateNotNullOrEmpty' })
+                    $sets = @($attributes | Where-Object { $_.TypeName.Name -eq 'Parameter' })
+                    $mandatory = @($sets | Where-Object {
+                            $argument = @($_.NamedArguments | Where-Object { $_.ArgumentName -eq 'Mandatory' })
+                            $argument.Count -eq 1 -and
+                            ($argument[0].ExpressionOmitted -or $argument[0].Argument.Extent.Text -eq '$true')
+                        })
+                    if ($validation.Count -gt 0 -and $sets.Count -gt 0 -and $mandatory.Count -eq $sets.Count) {
+                        '{0}:{1} ${2}' -f $source.Path, $parameter.Extent.StartLineNumber,
+                        $parameter.Name.VariablePath.UserPath
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'takes no secret as a string parameter' {
         # SEC-03. A parameter named for a password, a secret, a token or an API key is a
         # SecureString, or a PSCredential, so the plain value exists only in the function that

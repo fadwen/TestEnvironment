@@ -64,11 +64,11 @@
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType([PSCustomObject])]
     param(
-        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$Path,
-        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$OrgUrl,
-        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$ClientId,
-        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$AppId,
-        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$Label,
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$OrgUrl,
+        [Parameter(Mandatory = $true)][string]$ClientId,
+        [Parameter(Mandatory = $true)][string]$AppId,
+        [Parameter(Mandatory = $true)][string]$Label,
         [Parameter(Mandatory = $true)][string[]]$Scopes,
         [Parameter(Mandatory = $true)][object]$PrivateJwk,
         [Parameter()][switch]$UseSecretStore,

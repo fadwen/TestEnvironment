@@ -51,7 +51,6 @@ function New-FreeIPAHttpClient {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$BaseUrl,
 
         [Parameter()]

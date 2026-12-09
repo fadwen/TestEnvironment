@@ -53,7 +53,6 @@
         Justification = 'Builds and returns an object. Nothing is created, written or changed, so there is nothing for ShouldProcess to guard.')]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$ServiceAccountName,
 
         [Parameter(Mandatory = $true)]

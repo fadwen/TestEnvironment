@@ -37,7 +37,6 @@ function Get-OneLoginCredentialPath {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Subdomain
     )
 

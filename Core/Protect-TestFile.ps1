@@ -36,7 +36,6 @@ function Protect-TestFile {
     [OutputType([bool])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path
     )
 

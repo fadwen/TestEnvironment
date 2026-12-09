@@ -68,7 +68,6 @@
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$TenantId,
 
         [Parameter()]

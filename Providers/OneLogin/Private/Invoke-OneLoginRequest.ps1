@@ -93,7 +93,6 @@ function Invoke-OneLoginRequest {
         [string]$Method,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter()]

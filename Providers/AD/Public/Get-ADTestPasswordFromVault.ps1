@@ -13,11 +13,9 @@
     [OutputType([PSCustomObject[]], ParameterSetName = 'ListSecrets')]
     param(
         [Parameter(ParameterSetName = 'ByServiceAccount', Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$ServiceAccountName,
 
         [Parameter(ParameterSetName = 'BySecretName', Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$SecretName,
 
         [Parameter()]

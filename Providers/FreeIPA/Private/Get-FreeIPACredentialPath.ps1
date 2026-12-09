@@ -39,7 +39,6 @@ function Get-FreeIPACredentialPath {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$BaseUrl,
 
         [Parameter()]

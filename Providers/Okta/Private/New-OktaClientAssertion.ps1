@@ -52,11 +52,9 @@
         [object]$PrivateJwk,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$ClientId,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Audience,
 
         [Parameter()]

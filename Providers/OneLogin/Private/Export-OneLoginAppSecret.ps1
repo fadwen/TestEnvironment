@@ -69,7 +69,6 @@ function Export-OneLoginAppSecret {
     [OutputType([PSCustomObject])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Subdomain,
 
         [Parameter(Mandatory = $true)]
@@ -77,15 +76,12 @@ function Export-OneLoginAppSecret {
         [string]$AppId,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$AppKey,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$AppName,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$ClientId,
 
         [Parameter(Mandatory = $true)]

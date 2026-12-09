@@ -41,7 +41,6 @@ function Get-OktaSeedTag {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$Prefix
     )
 

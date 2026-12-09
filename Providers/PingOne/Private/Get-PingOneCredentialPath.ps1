@@ -46,7 +46,6 @@ function Get-PingOneCredentialPath {
     [OutputType([string])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$EnvironmentId,
 
         [Parameter()]

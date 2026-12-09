@@ -34,8 +34,8 @@
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType([bool])]
     param(
-        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$VaultName,
-        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$SecretName
+        [Parameter(Mandatory = $true)][string]$VaultName,
+        [Parameter(Mandatory = $true)][string]$SecretName
     )
 
     if (-not (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretManagement)) {

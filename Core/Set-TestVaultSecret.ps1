@@ -52,11 +52,9 @@
     [OutputType([bool])]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$VaultName,
 
         [Parameter(Mandatory = $true)]
-        [ValidateNotNullOrEmpty()]
         [string]$SecretName,
 
         [Parameter(Mandatory = $true)]
