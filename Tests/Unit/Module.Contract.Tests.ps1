@@ -1713,21 +1713,30 @@ Describe 'Scripts that run on Windows PowerShell' -Tag 'Unit', 'Contract' {
 Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
 
     BeforeDiscovery {
-        # ERR-01. A script with a param block is run by a person or a workflow, unless another
-        # script dot-sources it, and then it runs in its caller's scope and must not change that
-        # scope's strict mode. The test files are run by Pester, and out/ is a staged copy.
+        # ERR-01. Every script is run directly by a person or a workflow, whether or not it has a
+        # param block, unless the module loads it or another script dot-sources it: then it runs
+        # in its loader's scope and must not change that scope's strict mode. The module loads
+        # the files directly under Core/ and Public/, each provider's Private/ and Public/, and
+        # its Initialize.ps1 (TestEnvironment.psm1). The test files are run by Pester, and out/
+        # is a staged copy.
         $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+        $moduleLoaded = @('Core/*.ps1', 'Public/*.ps1', 'Providers/*/Private/*.ps1',
+            'Providers/*/Public/*.ps1', 'Providers/*/Initialize.ps1')
         $parsed = @(
             foreach ($file in Get-ChildItem -LiteralPath $repositoryRoot -Filter '*.ps1' -Recurse -File) {
-                $relative = $file.FullName.Substring($repositoryRoot.Length).TrimStart('\', '/').Replace('\', '/')
+                $relative = $file.FullName.Substring($repositoryRoot.Length).TrimStart('\', '/')
+                $relative = $relative.Replace('\', '/')
                 if ($relative -like '.git/*' -or $relative -like 'out/*') {
                     continue
                 }
-                @{
-                    Name = $relative
-                    File = $file
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
-                }
+                # -like lets * cross a /, so a pattern counts only when the path has its depth.
+                $depth = $relative.Split('/').Count
+                $loaded = @($moduleLoaded | Where-Object {
+                        $relative -like $_ -and $_.Split('/').Count -eq $depth
+                    })
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                @{ Name = $relative; File = $file; Ast = $ast; ModuleLoaded = ($loaded.Count -gt 0) }
             }
         )
 
@@ -1752,9 +1761,12 @@ Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
 
         $script:DirectScript = @(
             foreach ($source in $parsed) {
-                if ($source.File.Name -like '*.Tests.ps1' -or $null -eq $source.Ast.ParamBlock) {
+                if ($source.File.Name -like '*.Tests.ps1' -or $source.ModuleLoaded) {
                     continue
                 }
+                # A dot-sourced file is named by its leaf, because the path is usually built from
+                # $PSScriptRoot at run time. A run-directly script that shares a leaf name with a
+                # dot-sourced one would be left out; none does.
                 if ($dotSourced.Contains($source.File.Name)) {
                     continue
                 }
@@ -1764,20 +1776,26 @@ Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
         $script:DirectScriptNames = @{ Names = @($script:DirectScript | ForEach-Object { $_.Name }) }
     }
 
-    It 'finds the scripts that are run directly and leaves out the ones that are dot-sourced' -ForEach $script:DirectScriptNames {
+    It 'finds the scripts that are run directly and leaves out the loaded and dot-sourced ones' -ForEach (
+        $script:DirectScriptNames) {
         $Names.Count | Should-BeGreaterThan 9
         $Names | Should-ContainCollection 'Verify/Invoke-LiveCycle.ps1'
         $Names | Should-ContainCollection 'Tests/Stubs/Update-ADTestStub.ps1'
         $Names | Should-ContainCollection 'Providers/PingOne/Tools/New-PingOneTestSeedData.ps1'
-        @($Names | Where-Object { $_ -like '*Add-ADTestStubPath.ps1' }).Count | Should-Be 0
-        @($Names | Where-Object { $_ -like '*SeedGeneratorHelper.ps1' }).Count | Should-Be 0
+        $leftOut = @('Core/Get-TestRuntime.ps1', 'Providers/Okta/Initialize.ps1', 'Add-ADTestStubPath.ps1',
+            'SeedGeneratorHelper.ps1', 'CommandAst.ps1')
+        foreach ($name in $leftOut) {
+            @($Names | Where-Object { $_ -like "*$name" }).Count | Should-Be 0
+        }
     }
 
-    It '<Name> sets strict mode and stops on errors immediately after its param block' -ForEach $script:DirectScript {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($LiteralPath, [ref]$null, [ref]$null)
+    It '<Name> sets strict mode and stops on errors as its first two statements' -ForEach $script:DirectScript {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+            $LiteralPath, [ref]$null, [ref]$null)
         $first = @($ast.EndBlock.Statements | Select-Object -First 2 | ForEach-Object { $_.Extent.Text })
 
-        # ERR-01 asks for both, directly after the param block, in either order.
+        # ERR-01 asks for both, directly after the param block where there is one, in either
+        # order.
         $first | Should-BeCollection -Count 2
         $first | Should-ContainCollection 'Set-StrictMode -Version Latest'
         $first | Should-ContainCollection '$ErrorActionPreference = ''Stop'''
