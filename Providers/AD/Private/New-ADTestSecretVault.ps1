@@ -78,7 +78,7 @@
     # before it stores anything, through Invoke-ADTestSecretStoreOrchestration. A second question
     # here would ask -Confirm twice for one vault.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Private helper; the caller checks $WhatIfPreference before invoking it.')]
+        Justification = 'Its one caller asks ShouldProcess first; see the FUN-30 exception above.')]
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param(

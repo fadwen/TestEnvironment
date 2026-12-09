@@ -51,9 +51,6 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    # Exception to FUN-30: every caller places objects only inside a ShouldProcess it has already
-    # answered, for creating them or for placing them. A second question here would ask -Confirm
-    # again for each batch.
     [CmdletBinding()]
     [OutputType([int])]
     param(
