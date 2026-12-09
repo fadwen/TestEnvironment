@@ -128,6 +128,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Connect-TestEnvironment -Provider AD -Server` and `-Provider Entra -UpnSuffix` ignore the
+  whitespace around a value.** A domain controller named with a space around it was reported as
+  one that did not answer, and a padded UPN suffix as a domain the tenant had not verified. Both
+  are now trimmed, and a value of only whitespace is refused with an error that names the
+  parameter, before anything is sent. An empty `-Server` still lets the provider choose.
+
 - **A message that quotes another error ends that error's sentence with one period.** Twenty-six
   messages, among them a vault that could not be unlocked, a group whose members could not be read
   and a role that could not be assigned, put a period after the quoted text, and most quoted text

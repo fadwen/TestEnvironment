@@ -25,7 +25,8 @@
         needed, and its absence is reported as a sentence rather than a binding error.
 
     .PARAMETER Server
-        Domain controller to work against. Defaults to whichever the machine would choose.
+        Domain controller to work against. Defaults to whichever the machine would choose. Surrounding
+        whitespace is ignored, and a value of only whitespace is an error.
 
     .PARAMETER Credential
         Alternate credentials. Rarely wanted: the RSAT cmdlets use the caller's identity, and

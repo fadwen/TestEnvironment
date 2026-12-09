@@ -55,7 +55,8 @@
 
     .PARAMETER UpnSuffix
         Domain seeded users are created on. Defaults to the tenant's onmicrosoft.com routing
-        domain, which is deliberate: it accepts no external mail.
+        domain, which is deliberate: it accepts no external mail. Surrounding whitespace is
+        ignored, and a value of only whitespace is an error.
 
     .PARAMETER Interactive
         Sign a person in by device code instead of authenticating as an application. The
@@ -195,6 +196,20 @@
         [switch]$PassThru
     )
 
+    # The suffix is compared with the tenant's verified domains and becomes part of every seeded
+    # UPN, so padding would fail that comparison with a message naming a domain that looks
+    # verified. Binding already refuses an empty string; a value of only whitespace is refused
+    # here, before anything is sent.
+    $requestedUpnSuffix = $UpnSuffix.Trim()
+    if ($UpnSuffix -and -not $requestedUpnSuffix) {
+        $exception = [System.ArgumentException]::new(
+            '-UpnSuffix is only whitespace. Name a verified domain, or omit it to use the routing domain.')
+        $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+        $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+            $exception, 'UpnSuffixIsWhitespace', $category, $null)
+        $PSCmdlet.ThrowTerminatingError($errorRecord)
+    }
+
     $resolvedCertificate = $null
     $resolvedClientId = $ClientId
 
@@ -223,7 +238,7 @@
         RefreshToken = $null
         GraphBaseUri = $GraphBaseUri.TrimEnd('/')
         Prefix = $Prefix
-        UpnSuffix = $UpnSuffix
+        UpnSuffix = $requestedUpnSuffix
         AccessToken = $null
         TokenExpiresOn = $null
         TokenRoles = @()
