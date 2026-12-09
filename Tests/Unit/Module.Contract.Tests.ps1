@@ -353,6 +353,80 @@ Import-Module -Name $Manifest
         $plain | Should-BeLikeString '*TestEnvironmentcouldnotload*Get-TestBrokenFile.ps1*'
     }
 
+    It 'leaves no loader variable, and none named like a parameter, in its scope once imported' {
+        # A variable in module scope answers for a parameter of the same name wherever that
+        # parameter is read without being bound: a Pester mock filter that read $VaultPassword
+        # for a call that passed none found another test's value there instead of $null. The
+        # root module removes its loader variables once it has run; this holds it to that. The
+        # loader variables are read from the root module itself, every variable it assigns or
+        # loops over outside a function or script block without $script:, so one added to the
+        # loader and left off its removal list fails here whatever its name.
+        $rootModule = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1'), [ref]$null, [ref]$null)
+        $loaderNodes = $rootModule.FindAll({
+                param($node)
+                ($node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    -not $node.Left.VariablePath.IsScript) -or
+                $node -is [System.Management.Automation.Language.ForEachStatementAst]
+            }, $true)
+        $loaderNames = @(
+            foreach ($node in $loaderNodes) {
+                $inBlock = $false
+                $parent = $node.Parent
+                while ($null -ne $parent) {
+                    if ($parent -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -or
+                        $parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                        $inBlock = $true
+                    }
+                    $parent = $parent.Parent
+                }
+                if ($inBlock) { continue }
+                if ($node -is [System.Management.Automation.Language.ForEachStatementAst]) {
+                    $node.Variable.VariablePath.UserPath
+                } else {
+                    $node.Left.VariablePath.UserPath
+                }
+            }
+        ) | Where-Object { $_ -ne 'null' } | Sort-Object -Unique
+        $loaderNames | Should-ContainCollection 'providerName'
+        $loaderNames | Should-ContainCollection 'function'
+
+        $command = @'
+param($Manifest, $LoaderNames)
+$ErrorActionPreference = 'Stop'
+Import-Module -Name $Manifest
+$module = Get-Module -Name TestEnvironment
+$comparer = [System.StringComparer]::OrdinalIgnoreCase
+$parameterNames = [System.Collections.Generic.HashSet[string]]::new($comparer)
+$functions = & $module {
+    Get-ChildItem -Path Function: | Where-Object { $_.ScriptBlock.Module.Name -eq 'TestEnvironment' }
+}
+foreach ($function in $functions) {
+    foreach ($name in $function.Parameters.Keys) { $null = $parameterNames.Add($name) }
+}
+$names = & $module { (Get-Variable -Scope Script).Name }
+'functions=' + @($functions).Count
+'clash=' + ((@($names | Where-Object { $parameterNames.Contains($_) }) | Sort-Object) -join ',')
+'loader-left=' + ((@($names | Where-Object { ($LoaderNames -split ',') -contains $_ }) | Sort-Object) -join ',')
+'@
+        $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+        $scriptPath = Join-Path -Path $TestDrive -ChildPath 'Clash.ps1'
+        Set-Content -LiteralPath $scriptPath -Value $command -Encoding ascii
+        $ErrorActionPreference = 'Continue'
+        $output = & $script:HostPath @script:HostArguments -File $scriptPath $manifest ($loaderNames -join ',') 2>&1
+        $exitCode = $LASTEXITCODE
+        $lines = @($output | ForEach-Object { "$_" })
+
+        $exitCode | Should-Be 0 -Because ($lines -join "`n")
+        # The private functions are counted too, so a scope that hid them would not pass.
+        $counted = @($lines | Where-Object { $_ -like 'functions=*' })
+        $counted | Should-BeCollection -Count 1
+        [int]($counted[0] -replace '^functions=') | Should-BeGreaterThan 300
+        ($lines -contains 'clash=') | Should-BeTrue -Because ($lines -join "`n")
+        ($lines -contains 'loader-left=') | Should-BeTrue -Because ($lines -join "`n")
+    }
+
     It 'releases what every provider holds and clears every variable when the module is removed' {
         # MOD-22. The handler named six connections and not the FreeIPA one, whose HttpClient
         # holds sockets until it is disposed, nor the runtime or any provider's constants. The
@@ -614,6 +688,161 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $orphaned = @($read | Where-Object { -not $assigned.Contains($_) } | Sort-Object)
         ($orphaned -join ', ') | Should-Be ''
+    }
+
+    It 'leaves no variable named like a parameter in module scope from a test file' {
+        # A variable a test assigns inside InModuleScope with $script: stays in the module
+        # after the test, and the suite shares one import across its files. A mock filter that
+        # reads a parameter the call did not bind finds that variable instead of $null: the
+        # PingOne connect suite's $script:VaultPassword made the AD vault test count a call
+        # without a password as one with, whenever the shuffle ran the AD test second. A filter
+        # written inside InModuleScope reads module scope for a mocked command of any module,
+        # so the names are the parameters of the module's functions and of every command the
+        # suite mocks, resolved through the stubs as the suites resolve them.
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+        $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        $testFiles = @(
+            foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
+                [PSCustomObject]@{
+                    Path = $file.FullName.Substring($script:ModuleRoot.Length + 1)
+                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                        $file.FullName, [ref]$null, [ref]$null)
+                }
+            }
+        )
+
+        # A mock whose command name is computed cannot be read here; the commands it names are
+        # mocked by name elsewhere in the same suites.
+        $mockedNames = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($testFile in $testFiles) {
+            $mocks = $testFile.Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -eq 'Mock'
+                }, $true)
+            foreach ($mock in $mocks) {
+                $bound = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($mock, $true)
+                $commandName = $bound.BoundParameters['CommandName']
+                if ($null -ne $commandName -and
+                    $commandName.Value -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                    $null = $mockedNames.Add($commandName.Value.Value)
+                }
+            }
+        }
+
+        $module = Get-Module -Name TestEnvironment
+        $commands = @(
+            & $module {
+                Get-ChildItem -Path Function: | Where-Object { $_.ScriptBlock.Module.Name -eq 'TestEnvironment' }
+            }
+            foreach ($mockedName in $mockedNames) {
+                & $module { param($Lookup) Get-Command -Name $Lookup -ErrorAction SilentlyContinue } $mockedName |
+                    Select-Object -First 1
+            }
+        )
+        $resolved = [System.Collections.Generic.HashSet[string]]::new(
+            [string[]]@($commands | ForEach-Object { $_.Name }), [System.StringComparer]::OrdinalIgnoreCase)
+        $parameterNames = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($command in $commands) {
+            foreach ($name in $command.Parameters.Keys) {
+                $null = $parameterNames.Add($name)
+            }
+        }
+
+        # A suite may define the command it mocks, for one the host lacks: Install-PSResource
+        # does not exist on Windows PowerShell 5.1. Its parameters are read from the definition.
+        foreach ($testFile in $testFiles) {
+            $definitions = $testFile.Ast.FindAll({
+                    param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true)
+            foreach ($definition in $definitions) {
+                $definedName = $definition.Name -replace '^\w+:', ''
+                if (-not $mockedNames.Contains($definedName)) { continue }
+                $null = $resolved.Add($definedName)
+                $parameters = $definition.FindAll({
+                        param($node) $node -is [System.Management.Automation.Language.ParameterAst]
+                    }, $true)
+                foreach ($parameter in $parameters) {
+                    $null = $parameterNames.Add($parameter.Name.VariablePath.UserPath)
+                }
+            }
+        }
+
+        $unresolved = @($mockedNames | Where-Object { -not $resolved.Contains($_) } | Sort-Object)
+        ($unresolved -join ', ') | Should-Be '' -Because 'a mocked command that cannot be resolved adds no names'
+        $mockedNames.Count | Should-BeGreaterThan 100
+
+        # An assignment, typed or not, and Set-Variable or New-Variable with -Scope Script all
+        # write the module's scope. A name given to those two as an expression cannot be read.
+        $findModuleScopeWrite = {
+            param($Ast, $Names)
+            $writes = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    ($node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -in 'Set-Variable', 'New-Variable')
+                }, $true)
+            foreach ($write in $writes) {
+                $name = $null
+                if ($write -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                    $target = $write.Left
+                    while ($target -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                        $target = $target.Child
+                    }
+                    if ($target -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $target.VariablePath.IsScript) {
+                        $name = $target.VariablePath.UserPath -replace '^script:', ''
+                    }
+                } else {
+                    $bound = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($write, $true)
+                    $scope = $bound.BoundParameters['Scope']
+                    $nameArgument = $bound.BoundParameters['Name']
+                    if ($null -ne $scope -and $null -ne $nameArgument -and
+                        $scope.Value -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                        $scope.Value.Value -eq 'Script' -and
+                        $nameArgument.Value -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        $name = $nameArgument.Value.Value
+                    }
+                }
+                if ($null -eq $name -or -not $Names.Contains($name)) { continue }
+                $parent = $write.Parent
+                while ($null -ne $parent) {
+                    if ($parent -is [System.Management.Automation.Language.CommandAst] -and
+                        $parent.GetCommandName() -eq 'InModuleScope') {
+                        '{0}:{1}' -f $name, $write.Extent.StartLineNumber
+                        break
+                    }
+                    $parent = $parent.Parent
+                }
+            }
+        }
+
+        # Order is a parameter of the mocked New-GPLink and of no function of the module.
+        $snippet = [System.Management.Automation.Language.Parser]::ParseInput((
+                "`$script:Name = 1`n" +
+                "InModuleScope TestEnvironment {`n" +
+                "    `$script:Name = 2`n" +
+                "    [object][string]`$script:Name = 3`n" +
+                "    Set-Variable -Name Name -Value 4 -Scope Script`n" +
+                "    New-Variable -Name Name -Value 5 -Scope Script -Force`n" +
+                "    `$script:Order = 6`n" +
+                "    `$script:TestName = 7`n" +
+                "    `$Name = 8`n" +
+                "    Set-Variable -Name Name -Value 9`n" +
+                "    Set-Variable -Name `$computed -Value 10 -Scope Script`n" +
+                "}"), [ref]$null, [ref]$null)
+        (@(& $findModuleScopeWrite $snippet $parameterNames) -join ',') |
+            Should-Be 'Name:3,Name:4,Name:5,Name:6,Order:7'
+
+        $found = foreach ($testFile in $testFiles) {
+            foreach ($hit in @(& $findModuleScopeWrite $testFile.Ast $parameterNames)) {
+                '{0} {1}' -f $testFile.Path, $hit
+            }
+        }
+
+        (@($found) -join '; ') | Should-Be ''
     }
 
     It 'never reaches into module scope from inside a background job' {
@@ -1049,6 +1278,82 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending = @(
             foreach ($source in $script:ModuleSource) {
                 & $findParameterWrite $source.Ast $source.Path
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'never falls back to a prompt for a value or a confirmation' {
+        # SEC-05 and FUN-32. Read-Host, Get-Credential and the host's own prompt methods wait for
+        # an answer a scheduled task or a CI runner cannot give, and Read-Host there reads end of
+        # input and carries on. A missing value is an error that names it, and a teardown asks
+        # through Confirm-TestTeardown, the one place ShouldContinue is called, which takes a
+        # session that cannot answer as a refusal. A module-qualified call is caught by its last
+        # segment. ReadLine and Prompt are ordinary methods too, as on a StreamReader, so they are
+        # refused only on the host or the console. Help examples are comments and are not counted.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findPrompt = {
+            param($Ast, [string]$Path)
+
+            $prompts = 'Read-Host', 'Get-Credential'
+            $hostPrompts = 'ReadLine', 'ReadLineAsSecureString', 'ReadKey', 'PromptForCredential',
+            'PromptForChoice', 'Prompt'
+            $hostReceivers = '$Host', '$Host.UI', '$Host.UI.RawUI'
+            $consoleTypes = 'Console', 'System.Console'
+            $isHelper = (Split-Path -Path $Path -Leaf) -eq 'Confirm-TestTeardown.ps1'
+
+            $calls = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $null -ne $node.GetCommandName()
+                }, $true)
+            foreach ($call in $calls) {
+                if ($prompts -contains $call.GetCommandName().Split([char]'\')[-1]) {
+                    '{0}:{1} {2}' -f $Path, $call.Extent.StartLineNumber, $call.GetCommandName()
+                }
+            }
+
+            $members = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                    $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst]
+                }, $true)
+            foreach ($member in $members) {
+                $name = $member.Member.Value
+                $onHost = $hostReceivers -contains $member.Expression.Extent.Text
+                $onConsole = $member.Static -and
+                $member.Expression -is [System.Management.Automation.Language.TypeExpressionAst] -and
+                $consoleTypes -contains $member.Expression.TypeName.FullName
+                $refused = ($hostPrompts -contains $name -and ($onHost -or $onConsole)) -or
+                ($name -eq 'ShouldContinue' -and -not $isHelper)
+                if ($refused) {
+                    '{0}:{1} .{2}()' -f $Path, $member.Extent.StartLineNumber, $name
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding every form it must refuse and two it allows.
+        $snippet = @(
+            'Microsoft.PowerShell.Utility\Read-Host -Prompt x'
+            '$Host.UI.PromptForChoice(1, 2, 3, 4)'
+            '$host.ui.ReadLine()'
+            '$Host.UI.RawUI.ReadKey()'
+            '[Console]::ReadLine()'
+            '$PSCmdlet.ShouldContinue(1, 2)'
+            '$reader = $null; $line = $reader.ReadLine()'
+            '$text = [System.IO.StreamReader]::new($stream).ReadLine()'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findPrompt $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
+        $expected = 'Microsoft.PowerShell.Utility\Read-Host', '.PromptForChoice()', '.ReadLine()', '.ReadKey()',
+            '.ReadLine()', '.ShouldContinue()'
+        ($found -join ',') | Should-Be ($expected -join ',')
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                & $findPrompt $source.Ast $source.Path
             }
         )
 

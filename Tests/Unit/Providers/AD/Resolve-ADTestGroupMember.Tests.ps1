@@ -27,11 +27,11 @@ Describe 'Resolve-ADTestGroupMember' -Tag 'Unit', 'Private', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:Root = 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
-            $script:User = {
+            $script:TestUser = {
                 param($sam)
                 [PSCustomObject]@{ SamAccountName = $sam; DistinguishedName = "CN=$sam,OU=Users,$($script:Root)" }
             }
-            Mock Get-ADUser { @((& $script:User 'bmoore'), (& $script:User 'alopez'), (& $script:User 'alopez')) }
+            Mock Get-ADUser { @((& $script:TestUser 'bmoore'), (& $script:TestUser 'alopez'), (& $script:TestUser 'alopez')) }
             Mock Get-ADComputer { @() }
         }
     }
@@ -60,7 +60,7 @@ Describe 'Resolve-ADTestGroupMember' -Tag 'Unit', 'Private', 'Safety' {
 
     It 'takes the first so many by account name when the row sets a limit, so the same people are chosen every run' {
         InModuleScope TestEnvironment {
-            Mock Get-ADUser { @((& $script:User 'zwhite'), (& $script:User 'mbell'), (& $script:User 'alopez'), (& $script:User 'kim')) }
+            Mock Get-ADUser { @((& $script:TestUser 'zwhite'), (& $script:TestUser 'mbell'), (& $script:TestUser 'alopez'), (& $script:TestUser 'kim')) }
             $rule = [PSCustomObject]@{ GroupName = 'Test Domain Admins'; MemberFilter = "Title -like '*IT*'"; MemberSource = ''; MemberLimit = '2' }
 
             @((Resolve-ADTestGroupMember -Rule $rule -SeedRoot $script:Root).SamAccountName) | Should-BeCollection @('alopez', 'kim')

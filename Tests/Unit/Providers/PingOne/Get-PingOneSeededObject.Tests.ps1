@@ -26,7 +26,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{
+            $script:TestConnection = @{
                 EnvironmentId = '00000000-0000-4000-8000-000000000001'
                 Prefix = 'ZZ-TEST-'
                 EmailDomain = 'pingonelab.example.com'
@@ -47,7 +47,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                 Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq 'groups' } {
                     [PSCustomObject]@{ id = 'g1'; name = 'ZZ-TEST-Staff'; description = 'Everyone ZZ-TEST-seed' }
                 }
-                @(Get-PingOneSeededObject -Type Groups -Connection $script:Connection).id | Should-BeCollection @('g1')
+                @(Get-PingOneSeededObject -Type Groups -Connection $script:TestConnection).id | Should-BeCollection @('g1')
             }
         }
 
@@ -57,7 +57,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                 Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq 'groups' } {
                     [PSCustomObject]@{ id = 'real'; name = 'Finance'; description = 'Copied from a wiki: ZZ-TEST-seed' }
                 }
-                @(Get-PingOneSeededObject -Type Groups -Connection $script:Connection) | Should-BeCollection -Count 0
+                @(Get-PingOneSeededObject -Type Groups -Connection $script:TestConnection) | Should-BeCollection -Count 0
             }
         }
 
@@ -67,7 +67,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                 Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq 'groups' } {
                     [PSCustomObject]@{ id = 'lookalike'; name = 'ZZ-TEST-Staff'; description = 'Made by a person' }
                 }
-                @(Get-PingOneSeededObject -Type Groups -Connection $script:Connection) | Should-BeCollection -Count 0
+                @(Get-PingOneSeededObject -Type Groups -Connection $script:TestConnection) | Should-BeCollection -Count 0
             }
         }
     }
@@ -80,7 +80,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 'console'; name = 'ZZ-TEST-Admin Console'; description = 'ZZ-TEST-seed'; type = 'PING_ONE_ADMIN_CONSOLE' }
                     [PSCustomObject]@{ id = 'ours'; name = 'ZZ-TEST-Expenses'; description = 'ZZ-TEST-seed'; type = 'WEB_APP' }
                 }
-                @(Get-PingOneSeededObject -Type Applications -Connection $script:Connection).id | Should-BeCollection @('ours')
+                @(Get-PingOneSeededObject -Type Applications -Connection $script:TestConnection).id | Should-BeCollection @('ours')
             }
         }
 
@@ -90,7 +90,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 'p1api'; name = 'ZZ-TEST-PingOne API'; description = 'ZZ-TEST-seed'; type = 'PINGONE_API' }
                     [PSCustomObject]@{ id = 'ours'; name = 'ZZ-TEST-Orders'; description = 'ZZ-TEST-seed'; type = 'CUSTOM' }
                 }
-                @(Get-PingOneSeededObject -Type Resources -Connection $script:Connection).id | Should-BeCollection @('ours')
+                @(Get-PingOneSeededObject -Type Resources -Connection $script:TestConnection).id | Should-BeCollection @('ours')
             }
         }
     }
@@ -116,7 +116,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 'u-moved'; username = 'zz-test-moved' }
                 }
 
-                $ids = @(Get-PingOneSeededObject -Type Users -Connection $script:Connection).id | Sort-Object
+                $ids = @(Get-PingOneSeededObject -Type Users -Connection $script:TestConnection).id | Sort-Object
                 $ids | Should-BeCollection @('u-both', 'u-in-pop', 'u-moved')
             }
         }
@@ -131,7 +131,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                 }
                 Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq 'users' } { }
 
-                $null = Get-PingOneSeededObject -Type Users -Connection $script:Connection
+                $null = Get-PingOneSeededObject -Type Users -Connection $script:TestConnection
                 Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Path -eq 'users' -and $Query.filter -like '*pop-real*' }
             }
         }
@@ -149,7 +149,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                 Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq 'populations' } { }
                 Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq 'users' } { throw 'REQUEST_FAILED on attribute' }
 
-                @(Get-PingOneSeededObject -Type Users -Connection $script:Connection) | Should-BeCollection -Count 0
+                @(Get-PingOneSeededObject -Type Users -Connection $script:TestConnection) | Should-BeCollection -Count 0
                 Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Path -eq 'users' -and $Query.filter -like 'zzTestSeedTag*' }
             }
         }
@@ -168,7 +168,7 @@ Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
                     [PSCustomObject]@{ id = 'a-core'; name = 'labBadgeId'; schemaType = 'CORE' }
                 }
 
-                $claimed = @(Get-PingOneSeededObject -Type Attributes -Connection $script:Connection)
+                $claimed = @(Get-PingOneSeededObject -Type Attributes -Connection $script:TestConnection)
                 $claimed.id | Should-BeCollection @('a-ours')
                 $claimed[0].SchemaId | Should-Be 's1'
             }

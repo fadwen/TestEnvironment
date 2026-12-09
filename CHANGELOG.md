@@ -8,6 +8,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`Remove-TestEnvironment -Provider AD` asks one question, as the other teardowns that ask one do.** It
+  asked the operator to type `CONFIRM` at a `Read-Host` prompt; it now asks once through the
+  standard confirmation prompt, answered yes or no, as the Okta, Authentik, FreeIPA, PingOne and
+  OneLogin teardowns do. A session that cannot answer, such as a scheduled task, is taken as a
+  refusal, so an unattended teardown still needs `-Force`, and `-WhatIf` still asks nothing. A
+  contract test refuses `Read-Host` and `Get-Credential` anywhere in the module (#82).
+
 - **A mandatory text parameter is checked by its binding alone.** 104 mandatory `[string]`
   parameters also carried `[ValidateNotNullOrEmpty()]`, which repeats what mandatory binding
   already refuses. It is removed from them; `$null` and an empty string are still refused, and the
@@ -127,6 +134,13 @@ All notable changes to this module are recorded here. Format follows
   loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
+
+- **A credential record encrypted with DPAPI is no longer, at random, written unencrypted.**
+  The check that DPAPI really encrypted a secret asked whether the result, read as text,
+  contained the secret. A real encrypted value did so about once in a thousand times for a
+  one-character secret, and the record was then written unprotected with a warning. The
+  check now compares the result with exactly what an unencrypted platform returns, the
+  secret's UTF-16 bytes written as hex.
 
 - **A message that quotes another error ends that error's sentence with one period.** Twenty-six
   messages, among them a vault that could not be unlocked, a group whose members could not be read

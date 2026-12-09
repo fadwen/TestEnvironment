@@ -56,6 +56,11 @@ function Set-ADTestServerPin {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
+    # Exception to FUN-30: it changes only the domain controller pin in the module's own
+    # $PSDefaultParameterValues, nothing outside this session. Connect-ADEnvironment, which has
+    # no -WhatIf, sets it, and Clear-ADTestConnection clears it on disconnect and when the module
+    # is removed. A pin skipped under -WhatIf or refused at -Confirm would leave every RSAT call
+    # unpinned after a connect, or pinned to a server after the connection is gone.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Sets a module-scope preference variable; changes nothing outside the session.')]
     [CmdletBinding()]

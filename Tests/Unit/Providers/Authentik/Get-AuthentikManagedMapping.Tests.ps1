@@ -22,7 +22,7 @@ Describe 'Get-AuthentikManagedMapping' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; Prefix = 'ZZ-TEST-' }
+            $script:TestConnection = @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; Prefix = 'ZZ-TEST-' }
             Mock Invoke-AuthentikRequest {
                 if ($Path -eq '/propertymappings/provider/scope/') {
                     return @(
@@ -38,7 +38,7 @@ Describe 'Get-AuthentikManagedMapping' -Tag 'Unit', 'Private' {
 
     It 'resolves managed identifiers to primary keys in the order asked for' {
         InModuleScope TestEnvironment {
-            $pks = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-email', 'goauthentik.io/providers/oauth2/scope-openid' -Connection $script:Connection
+            $pks = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-email', 'goauthentik.io/providers/oauth2/scope-openid' -Connection $script:TestConnection
             @($pks) | Should-BeCollection @('pk-email', 'pk-openid')
             Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Path -eq '/propertymappings/provider/scope/' -and $Query['managed__isnull'] -eq 'false' }
         }
@@ -46,16 +46,16 @@ Describe 'Get-AuthentikManagedMapping' -Tag 'Unit', 'Private' {
 
     It 'skips an identifier the instance lacks without failing' {
         InModuleScope TestEnvironment {
-            $pks = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-openid', 'goauthentik.io/providers/oauth2/scope-profile' -Connection $script:Connection
+            $pks = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-openid', 'goauthentik.io/providers/oauth2/scope-profile' -Connection $script:TestConnection
             @($pks) | Should-BeCollection @('pk-openid')
         }
     }
 
     It 'reads each kind once per session' {
         InModuleScope TestEnvironment {
-            $null = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-openid' -Connection $script:Connection
-            $null = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-email' -Connection $script:Connection
-            $null = Get-AuthentikManagedMapping -Kind Saml -Managed 'goauthentik.io/providers/saml/upn' -Connection $script:Connection
+            $null = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-openid' -Connection $script:TestConnection
+            $null = Get-AuthentikManagedMapping -Kind Scope -Managed 'goauthentik.io/providers/oauth2/scope-email' -Connection $script:TestConnection
+            $null = Get-AuthentikManagedMapping -Kind Saml -Managed 'goauthentik.io/providers/saml/upn' -Connection $script:TestConnection
             Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Path -eq '/propertymappings/provider/scope/' }
             Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Path -eq '/propertymappings/provider/saml/' }
         }

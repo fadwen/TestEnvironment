@@ -69,9 +69,9 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Record = Join-Path -Path $TestDrive -ChildPath 'auth.example.com.serviceaccount.json'
-            [System.IO.File]::WriteAllText($script:Record, '{}')
-            Mock Get-AuthentikCredentialPath { $script:Record }
+            $script:TestRecord = Join-Path -Path $TestDrive -ChildPath 'auth.example.com.serviceaccount.json'
+            [System.IO.File]::WriteAllText($script:TestRecord, '{}')
+            Mock Get-AuthentikCredentialPath { $script:TestRecord }
             Mock Import-AuthentikCredential {
                 [PSCustomObject]@{ BaseUrl = 'https://auth.example.com'; Username = 'zz-test-automation'; UserPk = 42; Token = 'RECORD-TOKEN'; Protection = 'DPAPI'; VaultName = $null; SecretName = $null; CreatedUtc = '2026-09-10T00:00:00Z'; Path = $Path }
             }
@@ -115,10 +115,10 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     It 'says where the record would be when there is none' {
         InModuleScope TestEnvironment {
-            Remove-Item $script:Record -Force
+            Remove-Item $script:TestRecord -Force
             $s = Get-AuthentikServiceApp -WarningVariable warnings -WarningAction SilentlyContinue
             $s | Should-BeNull
-            @($warnings | Where-Object { $_ -like "*$($script:Record)*New-TestServiceApp*" }).Count | Should-Be 1
+            @($warnings | Where-Object { $_ -like "*$($script:TestRecord)*New-TestServiceApp*" }).Count | Should-Be 1
         }
     }
 }
