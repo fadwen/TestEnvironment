@@ -86,6 +86,6 @@ function Get-ADTestDomain {
             ForestDN = $forestDN
         }
     } catch {
-        throw "Failed to detect domain: $($_.Exception.Message). Please ensure this is run on a domain-joined machine with the ActiveDirectory module available."
+        throw "Failed to detect domain: $(Get-TestErrorMessage -ErrorRecord $_). Please ensure this is run on a domain-joined machine with the ActiveDirectory module available."
     }
 }

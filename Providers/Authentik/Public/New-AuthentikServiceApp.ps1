@@ -207,7 +207,7 @@ function New-AuthentikServiceApp {
         }
         $null = Invoke-AuthentikRequest @requestArgs
     } catch {
-        $warnings += "Could not add the account to a superuser group: $($_.Exception.Message). It exists but cannot seed anything until it has rights."
+        $warnings += "Could not add the account to a superuser group: $(Get-TestErrorMessage -ErrorRecord $_). It exists but cannot seed anything until it has rights."
         Write-Warning $warnings[-1]
     }
 

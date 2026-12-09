@@ -188,9 +188,9 @@
                     "password protected")
                 $storeConfigured = $true
             } catch {
-                $result.Warnings.Add("Could not configure SecretStore automatically: $($_.Exception.Message). " +
+                $result.Warnings.Add("Could not configure SecretStore automatically: $(Get-TestErrorMessage -ErrorRecord $_). " +
                     "May prompt for password during vault creation.")
-                Write-Warning ("Could not configure SecretStore automatically: $($_.Exception.Message). May " +
+                Write-Warning ("Could not configure SecretStore automatically: $(Get-TestErrorMessage -ErrorRecord $_). May " +
                     "prompt for password during vault creation.")
             }
         }
@@ -215,7 +215,7 @@
                 Unlock-SecretStore -Password $unlockPassword -ErrorAction Stop
                 Write-Verbose "Unlocked the shared SecretStore."
             } catch {
-                throw ("Could not unlock SecretStore: $($_.Exception.Message). The store is configured with a " +
+                throw ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $_). The store is configured with a " +
                     "password that is not this module's default - most likely because OktaTestEnvironment or " +
                     "EntraTestEnvironment configured it first, since all three share one per-user store. Pass " +
                     "-VaultPassword with the existing password.")

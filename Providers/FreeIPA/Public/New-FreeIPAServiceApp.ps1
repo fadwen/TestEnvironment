@@ -159,7 +159,7 @@ function New-FreeIPAServiceApp {
             krbpasswordexpiration = ConvertTo-FreeIPADateTime -Value ([DateTimeOffset]::UtcNow.AddYears(10))
         }
     } catch {
-        $warnings += "Could not extend the password expiry: $($_.Exception.Message). The realm's policy applies and the connect will rotate the password when it expires."
+        $warnings += "Could not extend the password expiry: $(Get-TestErrorMessage -ErrorRecord $_). The realm's policy applies and the connect will rotate the password when it expires."
         Write-Warning $warnings[-1]
     }
 
@@ -170,7 +170,7 @@ function New-FreeIPAServiceApp {
             throw "the realm reported $($membership.completed) completed additions"
         }
     } catch {
-        $warnings += "Could not add the account to '$adminGroup': $($_.Exception.Message). It exists but cannot seed anything until it has rights."
+        $warnings += "Could not add the account to '$adminGroup': $(Get-TestErrorMessage -ErrorRecord $_). It exists but cannot seed anything until it has rights."
         Write-Warning $warnings[-1]
     }
 

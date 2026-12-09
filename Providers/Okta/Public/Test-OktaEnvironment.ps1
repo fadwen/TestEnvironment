@@ -111,7 +111,7 @@ function Test-OktaEnvironment {
                     if ($user.profile.login) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.profile.login)) }
                 }
             } catch {
-                Write-Warning "Could not read the members of '$groupName': $($_.Exception.Message). They are counted as missing."
+                Write-Warning "Could not read the members of '$groupName': $(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing."
             }
         }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -IgnoreCase -MissingOnly))

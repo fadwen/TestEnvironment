@@ -141,7 +141,7 @@
                 Start-Sleep -Seconds 15
             } catch {
                 Write-Warning ("Could not create the schema application's service principal: " +
-                    "$($_.Exception.Message). Extension attributes cannot be written to until one exists.")
+                    "$(Get-TestErrorMessage -ErrorRecord $_). Extension attributes cannot be written to until one exists.")
             }
         }
     }

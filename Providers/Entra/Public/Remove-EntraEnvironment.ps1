@@ -364,7 +364,7 @@
             $eligibilities = @(Get-EntraSeededObject -Type RoleEligibilities -Connection $connection -ErrorAction Stop)
         } catch {
             $eligibilityReadFailed = $true
-            Write-Warning ("Could not enumerate the role eligibilities: $($_.Exception.Message). Keeping the " +
+            Write-Warning ("Could not enumerate the role eligibilities: $(Get-TestErrorMessage -ErrorRecord $_). Keeping the " +
                 'custom role definitions, because deleting them would leave any eligibility that does exist ' +
                 'pointing at a role that no longer resolves, with nothing left to identify it by.')
         }
@@ -392,7 +392,7 @@
             } catch {
                 & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Failed' $_.Exception.Message
                 Write-Warning ("Could not withdraw the eligibility '$($eligibility.displayName)': " +
-                    "$($_.Exception.Message). The role definition below will refuse to delete while it stands.")
+                    "$(Get-TestErrorMessage -ErrorRecord $_). The role definition below will refuse to delete while it stands.")
             }
         }
     }
@@ -441,7 +441,7 @@
                     Invoke-EntraRequest @requestArgs | Out-Null
                     Write-Verbose "Unmarked '$($location.displayName)' as trusted so it can be deleted"
                 } catch {
-                    Write-Warning ("Could not unmark '$($location.displayName)' as trusted: $($_.Exception.Message). " +
+                    Write-Warning ("Could not unmark '$($location.displayName)' as trusted: $(Get-TestErrorMessage -ErrorRecord $_). " +
                         'The delete below will fail.')
                 }
             }
@@ -478,7 +478,7 @@
                 Write-Verbose "Removed $($skuIds.Count) licence(s) from '$($group.displayName)'"
             } catch {
                 & $record 'GroupLicense' $group.displayName $group.id 'Failed' $_.Exception.Message
-                Write-Warning ("Could not remove licences from '$($group.displayName)': $($_.Exception.Message). " +
+                Write-Warning ("Could not remove licences from '$($group.displayName)': $(Get-TestErrorMessage -ErrorRecord $_). " +
                     "Deleting the group will fail until they are gone.")
             }
         }

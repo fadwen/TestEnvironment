@@ -171,7 +171,7 @@
         }
 
         if (-not $unlocked) {
-            Write-Error ("Could not unlock SecretStore: $($unlockError.Exception.Message). SecretStore " +
+            Write-Error ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $unlockError). SecretStore " +
                 "configuration is per-user, so this one per-user store is shared with everything else that " +
                 "has ever used it - ADTestEnvironment, OktaTestEnvironment and EntraTestEnvironment all " +
                 "did, and their default passwords were tried here along with this module's. Pass " +
