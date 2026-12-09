@@ -1,7 +1,7 @@
 ﻿function Get-TestVaultSecret {
     <#
     .SYNOPSIS
-        Reads the service app's private key back out of a SecretStore vault
+        Reads a secret a credential record points to back out of a SecretStore vault
 
     .DESCRIPTION
         The inverse of Set-TestVaultSecret, and the path Connect-TestEnvironment takes
@@ -12,9 +12,9 @@
         error is a prompt on an interactive host and a hang on any other, so waiting to discover
         it is the one ordering that has no good outcome.
 
-        If SecretManagement is absent the error names the fix rather than the symptom: the key
-        is in a vault this machine cannot open, and either the module is installed or a new key
-        is minted.
+        If SecretManagement is absent the error names the fix rather than the symptom: the
+        secret is in a vault this machine cannot open, and either the module is installed or
+        the record is written again.
 
     .PARAMETER VaultName
         Vault holding the secret
@@ -26,6 +26,10 @@
         Password to unlock the store with. When none is supplied the module default is tried,
         then the default of each of the three earlier modules, because the store is shared per
         user and may have been configured by any of them.
+
+    .PARAMETER RewriteHint
+        A sentence that says how the record is written again. The default names
+        New-TestServiceApp; a provider whose record is written by its connect passes its own.
 
     .INPUTS
         None.
@@ -60,13 +64,17 @@
         [string]$SecretName,
 
         [Parameter()]
-        [System.Security.SecureString]$VaultPassword
+        [System.Security.SecureString]$VaultPassword,
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$RewriteHint = 'Re-run New-TestServiceApp -Force.'
     )
 
     if (-not (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretManagement)) {
-        Write-Error ("The private key is stored in the SecretStore vault '$VaultName', but " +
-            'Microsoft.PowerShell.SecretManagement is not installed on this machine. Install it, or run ' +
-            'New-TestServiceApp -Force to mint a new key.') -ErrorAction Stop
+        Write-Error ("The secret is stored in the SecretStore vault '$VaultName', but " +
+            'Microsoft.PowerShell.SecretManagement is not installed on this machine. Install it, or ' +
+            "write the record again. $RewriteHint") -ErrorAction Stop
         return
     }
 
@@ -117,7 +125,8 @@
     }
 
     if (-not $secret) {
-        Write-Error "Secret '$SecretName' was not found in vault '$VaultName'." -ErrorAction Stop
+        Write-Error ("Secret '$SecretName' was not found in vault '$VaultName'. Write the " +
+            "record again. $RewriteHint") -ErrorAction Stop
         return
     }
 

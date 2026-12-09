@@ -107,6 +107,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A OneLogin or PingOne credential record that cannot be used says how to replace it.** A
+  record with a field missing, a secret that could not be decrypted, a secret stored
+  unprotected, or a vault pointer on a machine without SecretManagement told every reader to
+  re-run `New-TestServiceApp -Force`. The OneLogin and PingOne records are written by
+  `Connect-TestEnvironment -SaveSecret`, and a seeded OneLogin app's secret by
+  `New-TestEnvironment -SaveAppSecret`, so that command could not fix them. Each now names the
+  command that writes its record; the other providers' messages still name
+  `New-TestServiceApp`. A record marked protected with no protected value, a record with no
+  secret at all, a vault pointer that names no vault, and a vault that no longer holds the
+  secret now say how to write the record again too, where they named no fix (#191).
 - **The help of a command names only commands the module exports.** In 58 places `Get-Help`
   named a command that `Get-Command` does not list: `Remove-ADEnvironment` as what removes the
   edge cases and the group policy, `New-EntraEnvironment` and its counterparts in the "Called

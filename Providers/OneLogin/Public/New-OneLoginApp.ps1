@@ -86,7 +86,7 @@ function New-OneLoginApp {
                 # OneLogin shows a secret once, in the answer to the create. An app that already
                 # existed cannot have its secret saved now; saying so beats a record that is missing.
                 $secretsUnavailable.Add($row.Key)
-                Write-Warning "The client secret of $name was not saved: OneLogin shows it only when the app is created, and this app already existed. Remove it and seed again, or regenerate its secret in the portal."
+                Write-Warning "The client secret of $name was not saved: OneLogin shows it only when the app is created, and this app already existed. Remove the app and seed again with New-TestEnvironment -SaveAppSecret, or regenerate its secret in the portal."
             }
         } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create OneLogin app')) { continue }

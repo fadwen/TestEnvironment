@@ -81,6 +81,7 @@
             SecretField = 'privateJwkProtected'
             SecretLabel = 'key'
             MissingRecordMessage = 'Run New-TestServiceApp while connected with an SSWS token to create one.'
+            RewriteHint = 'Re-run New-TestServiceApp -Force with an SSWS token.'
             VaultPassword = $VaultPassword
         }
         $read = Import-TestCredentialRecord @recordArgs
