@@ -60,9 +60,9 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Record = Join-Path -Path $TestDrive -ChildPath 'ipa.example.com.freeipa.json'
-            [System.IO.File]::WriteAllText($script:Record, '{}')
-            Mock Get-FreeIPACredentialPath { $script:Record }
+            $script:TestRecord = Join-Path -Path $TestDrive -ChildPath 'ipa.example.com.freeipa.json'
+            [System.IO.File]::WriteAllText($script:TestRecord, '{}')
+            Mock Get-FreeIPACredentialPath { $script:TestRecord }
             Mock Import-FreeIPACredential {
                 [PSCustomObject]@{ BaseUrl = 'https://ipa.example.com'; Username = 'zz-test-automation'; Password = 'RECORD-PASSWORD'; CaCertificate = '-----BEGIN CERTIFICATE-----'; Protection = 'DPAPI'; VaultName = $null; SecretName = $null; CreatedUtc = '2026-09-10T00:00:00Z'; Path = $Path }
             }
@@ -112,10 +112,10 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     It 'says where the record would be when there is none' {
         InModuleScope TestEnvironment {
-            Remove-Item $script:Record -Force
+            Remove-Item $script:TestRecord -Force
             $s = Get-FreeIPAServiceApp -WarningVariable warnings -WarningAction SilentlyContinue
             $s | Should-BeNull
-            @($warnings | Where-Object { $_ -like "*$($script:Record)*New-TestServiceApp*" }).Count | Should-Be 1
+            @($warnings | Where-Object { $_ -like "*$($script:TestRecord)*New-TestServiceApp*" }).Count | Should-Be 1
         }
     }
 }

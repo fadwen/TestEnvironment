@@ -353,6 +353,44 @@ Import-Module -Name $Manifest
         $plain | Should-BeLikeString '*TestEnvironmentcouldnotload*Get-TestBrokenFile.ps1*'
     }
 
+    It 'leaves no variable named like a parameter in its scope once imported' {
+        # A variable in module scope answers for a parameter of the same name wherever that
+        # parameter is read without being bound: a Pester mock filter that read $VaultPassword
+        # for a call that passed none found another test's value there instead of $null. The
+        # root module removes its loader variables once it has run; this holds it to that.
+        $command = @'
+param($Manifest)
+$ErrorActionPreference = 'Stop'
+Import-Module -Name $Manifest
+$module = Get-Module -Name TestEnvironment
+$comparer = [System.StringComparer]::OrdinalIgnoreCase
+$parameterNames = [System.Collections.Generic.HashSet[string]]::new($comparer)
+$functions = & $module {
+    Get-ChildItem -Path Function: | Where-Object { $_.ScriptBlock.Module.Name -eq 'TestEnvironment' }
+}
+foreach ($function in $functions) {
+    foreach ($name in $function.Parameters.Keys) { $null = $parameterNames.Add($name) }
+}
+$names = & $module { (Get-Variable -Scope Script).Name }
+'functions=' + @($functions).Count
+'clash=' + ((@($names | Where-Object { $parameterNames.Contains($_) }) | Sort-Object) -join ',')
+'@
+        $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+        $scriptPath = Join-Path -Path $TestDrive -ChildPath 'Clash.ps1'
+        Set-Content -LiteralPath $scriptPath -Value $command -Encoding ascii
+        $ErrorActionPreference = 'Continue'
+        $output = & $script:HostPath @script:HostArguments -File $scriptPath $manifest 2>&1
+        $exitCode = $LASTEXITCODE
+        $lines = @($output | ForEach-Object { "$_" })
+
+        $exitCode | Should-Be 0 -Because ($lines -join "`n")
+        # The private functions are counted too, so a scope that hid them would not pass.
+        $counted = @($lines | Where-Object { $_ -like 'functions=*' })
+        $counted | Should-BeCollection -Count 1
+        [int]($counted[0] -replace '^functions=') | Should-BeGreaterThan 300
+        ($lines -contains 'clash=') | Should-BeTrue -Because ($lines -join "`n")
+    }
+
     It 'releases what every provider holds and clears every variable when the module is removed' {
         # MOD-22. The handler named six connections and not the FreeIPA one, whose HttpClient
         # holds sockets until it is disposed, nor the runtime or any provider's constants. The
@@ -614,6 +652,67 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $orphaned = @($read | Where-Object { -not $assigned.Contains($_) } | Sort-Object)
         ($orphaned -join ', ') | Should-Be ''
+    }
+
+    It 'leaves no variable named like a parameter in module scope from a test file' {
+        # A variable a test assigns inside InModuleScope with $script: stays in the module
+        # after the test, and the suite shares one import across its files. A mock filter that
+        # reads a parameter the call did not bind finds that variable instead of $null: the
+        # PingOne connect suite's $script:VaultPassword made the AD vault test count a call
+        # without a password as one with, whenever the shuffle ran the AD test second.
+        $parameterNames = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($source in $script:ModuleSource) {
+            $parameters = $source.Ast.FindAll({
+                    param($node) $node -is [System.Management.Automation.Language.ParameterAst]
+                }, $true)
+            foreach ($parameter in $parameters) {
+                $null = $parameterNames.Add($parameter.Name.VariablePath.UserPath)
+            }
+        }
+
+        $findModuleScopeWrite = {
+            param($Ast, $Names)
+            $writes = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $node.Left.VariablePath.IsScript
+                }, $true)
+            foreach ($write in $writes) {
+                $name = $write.Left.VariablePath.UserPath -replace '^script:', ''
+                if (-not $Names.Contains($name)) { continue }
+                $parent = $write.Parent
+                while ($null -ne $parent) {
+                    if ($parent -is [System.Management.Automation.Language.CommandAst] -and
+                        $parent.GetCommandName() -eq 'InModuleScope') {
+                        '{0}:{1}' -f $name, $write.Extent.StartLineNumber
+                        break
+                    }
+                    $parent = $parent.Parent
+                }
+            }
+        }
+
+        $snippet = [System.Management.Automation.Language.Parser]::ParseInput((
+                "`$script:Name = 1`n" +
+                "InModuleScope TestEnvironment {`n" +
+                "    `$script:Name = 2`n" +
+                "    `$script:TestName = 3`n" +
+                "    `$Name = 4`n" +
+                "}"), [ref]$null, [ref]$null)
+        (@(& $findModuleScopeWrite $snippet $parameterNames) -join ',') | Should-Be 'Name:3'
+
+        $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        $found = foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $file.FullName, [ref]$null, [ref]$null)
+            foreach ($hit in @(& $findModuleScopeWrite $ast $parameterNames)) {
+                '{0} {1}' -f $file.FullName.Substring($script:ModuleRoot.Length + 1), $hit
+            }
+        }
+
+        (@($found) -join '; ') | Should-Be ''
     }
 
     It 'never reaches into module scope from inside a background job' {

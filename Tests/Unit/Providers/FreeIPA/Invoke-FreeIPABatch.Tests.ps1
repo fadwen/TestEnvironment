@@ -26,7 +26,7 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{ BaseUrl = 'https://ipa.example.com'; ApiVersion = '2.253' }
+            $script:TestConnection = @{ BaseUrl = 'https://ipa.example.com'; ApiVersion = '2.253' }
             $script:Batches = [System.Collections.Generic.List[object]]::new()
             # Answers every nested command with its own entry, unless the caller planted a refusal.
             $script:Refuse = @{}
@@ -48,7 +48,7 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
     It 'sends one batch method carrying the commands with their arguments, options and the API version, in chunks' {
         InModuleScope TestEnvironment {
             $commands = @(1..5 | ForEach-Object { @{ Method = 'user_add'; Arguments = @("u$_"); Options = @{ givenname = "G$_"; nothing = $null }; Tag = "u$_" } })
-            $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:Connection)
+            $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:TestConnection)
 
             $script:Batches.Count | Should-Be 3
             @($script:Batches | ForEach-Object { $_.Method } | Sort-Object -Unique) | Should-BeCollection @('batch')
@@ -77,7 +77,7 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
                 @{ Method = 'user_add'; Arguments = @('u2'); Tag = 'u2' }
                 @{ Method = 'user_mod'; Arguments = @('u3'); IgnoreError = @('EmptyModlist'); Tag = 'u3' }
             )
-            $answers = @(Invoke-FreeIPABatch -Command $commands -Connection $script:Connection)
+            $answers = @(Invoke-FreeIPABatch -Command $commands -Connection $script:TestConnection)
 
             $answers[0].Success | Should-BeTrue
             $answers[1].Success | Should-BeFalse
@@ -98,7 +98,7 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ results = @(foreach ($call in @($Arguments)) { [PSCustomObject]@{ error = $null; result = @{} } }) }
             }
             $commands = @(1..3 | ForEach-Object { @{ Method = 'host_add'; Arguments = @("h$_"); Tag = "h$_" } })
-            $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:Connection)
+            $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:TestConnection)
 
             @($answers | ForEach-Object { $_.Success }) | Should-BeCollection @($false, $false, $true)
             $answers[0].ErrorName | Should-Be 'BatchFailed'
@@ -110,7 +110,7 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
     It 'reports a command the realm left unanswered rather than dropping it' {
         InModuleScope TestEnvironment {
             Mock Invoke-FreeIPARequest { [PSCustomObject]@{ results = @([PSCustomObject]@{ error = $null; result = @{} }) } }
-            $answers = @(Invoke-FreeIPABatch -Command @(@{ Method = 'host_add'; Arguments = @('h1') }, @{ Method = 'host_add'; Arguments = @('h2') }) -Connection $script:Connection)
+            $answers = @(Invoke-FreeIPABatch -Command @(@{ Method = 'host_add'; Arguments = @('h1') }, @{ Method = 'host_add'; Arguments = @('h2') }) -Connection $script:TestConnection)
             $answers[0].Success | Should-BeTrue
             $answers[1].Success | Should-BeFalse
             $answers[1].ErrorName | Should-Be 'NoAnswer'
@@ -119,7 +119,7 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
 
     It 'sends nothing for no commands' {
         InModuleScope TestEnvironment {
-            @(Invoke-FreeIPABatch -Command @() -Connection $script:Connection) | Should-BeCollection -Count 0
+            @(Invoke-FreeIPABatch -Command @() -Connection $script:TestConnection) | Should-BeCollection -Count 0
             Should-NotInvoke Invoke-FreeIPARequest
         }
     }

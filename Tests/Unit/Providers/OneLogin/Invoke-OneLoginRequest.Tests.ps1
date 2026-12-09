@@ -26,7 +26,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{ Subdomain = 'contoso'; ApiHost = 'contoso.onelogin.com' }
+            $script:TestConnection = @{ Subdomain = 'contoso'; ApiHost = 'contoso.onelogin.com' }
             Mock Get-OneLoginAccessToken { 'test-token' }
             Mock Start-Sleep { }
 
@@ -64,8 +64,8 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'puts a relative path below /api/2 on the account host, and an absolute one on the host itself' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":1}' }
-                $null = Invoke-OneLoginRequest -Method GET -Path 'roles/5' -Connection $script:Connection
-                $null = Invoke-OneLoginRequest -Method GET -Path '/auth/rate_limit' -Connection $script:Connection
+                $null = Invoke-OneLoginRequest -Method GET -Path 'roles/5' -Connection $script:TestConnection
+                $null = Invoke-OneLoginRequest -Method GET -Path '/auth/rate_limit' -Connection $script:TestConnection
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/api/2/roles/5' }
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/auth/rate_limit' }
             }
@@ -74,7 +74,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'sends the bearer token and escapes the query' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '[]' }
-                $null = Invoke-OneLoginRequest -Method GET -Path 'users' -Query @{ 'custom_attributes.zztest_seed_tag' = 'ZZ-TEST-seed'; fields = 'id,username' } -Connection $script:Connection
+                $null = Invoke-OneLoginRequest -Method GET -Path 'users' -Query @{ 'custom_attributes.zztest_seed_tag' = 'ZZ-TEST-seed'; fields = 'id,username' } -Connection $script:TestConnection
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
                     $Headers.Authorization -eq 'Bearer test-token' -and
                     $Uri -eq 'https://contoso.onelogin.com/api/2/users?custom_attributes.zztest_seed_tag=ZZ-TEST-seed&fields=id%2Cusername'
@@ -90,7 +90,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { & $script:Respond '{"id":1}' }
                 $name = 'Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7
 
-                $null = Invoke-OneLoginRequest -Method POST -Path 'users' -Body @{ firstname = $name } -Connection $script:Connection
+                $null = Invoke-OneLoginRequest -Method POST -Path 'users' -Body @{ firstname = $name } -Connection $script:TestConnection
 
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Body -is [byte[]] -and $ContentType -eq 'application/json; charset=utf-8' }
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
@@ -106,8 +106,8 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*users/1' } { & $script:Respond ('{"firstname":"' + $name + '"}') }
                 Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*users?*' } { & $script:Respond ('[{"id":1,"firstname":"' + $name + '"}]') }
 
-                $one = Invoke-OneLoginRequest -Method GET -Path 'users/1' -Connection $script:Connection
-                $many = @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection)
+                $one = Invoke-OneLoginRequest -Method GET -Path 'users/1' -Connection $script:TestConnection
+                $many = @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection)
 
                 # Ordinal, never -eq: PowerShell compares strings linguistically and would call a
                 # decomposed and a precomposed name equal.
@@ -121,7 +121,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
             # ConvertTo-Json becomes a bare number; the steps serialise it themselves.
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '[{"id":7}]' }
-                $null = Invoke-OneLoginRequest -Method POST -Path 'roles/1/users' -Body '[7]' -Connection $script:Connection
+                $null = Invoke-OneLoginRequest -Method POST -Path 'roles/1/users' -Body '[7]' -Connection $script:TestConnection
                 Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { [System.Text.Encoding]::UTF8.GetString($Body) -eq '[7]' }
             }
         }
@@ -136,7 +136,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                     Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*page=1*' } { & $script:Respond '[{"id":1},{"id":2}]' }
                     Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*page=2*' } { & $script:Respond '[{"id":3}]' }
 
-                    @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:Connection).id | Should-BeCollection @(1, 2, 3)
+                    @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection).id | Should-BeCollection @(1, 2, 3)
                     Should-Invoke Invoke-WebRequest -Times 2 -Exactly
                     Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -like '*limit=2&page=1' }
                 } finally { $script:OneLoginPageSize = 100 }
@@ -148,7 +148,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 $script:OneLoginPageSize = 2
                 try {
                     Mock Invoke-WebRequest { & $script:Respond '[{"id":1},{"id":2}]' @{ 'Total-Pages' = '1' } }
-                    @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:Connection) | Should-BeCollection -Count 2
+                    @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection) | Should-BeCollection -Count 2
                     Should-Invoke Invoke-WebRequest -Times 1 -Exactly
                 } finally { $script:OneLoginPageSize = 100 }
             }
@@ -157,7 +157,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'emits items one by one, so a pipeline filter selects a single item' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '[{"id":1,"name":"ZZ-TEST-All Staff"},{"id":2,"name":"Default"}]' }
-                $match = @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:Connection | Where-Object name -eq 'Default')
+                $match = @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection | Where-Object name -eq 'Default')
                 $match | Should-BeCollection -Count 1
                 $match[0].id | Should-Be 2
             }
@@ -166,9 +166,9 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'returns nothing for an empty list or an empty body' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Respond '[]' }
-                @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $script:Connection) | Should-BeCollection -Count 0
+                @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $script:TestConnection) | Should-BeCollection -Count 0
                 Mock Invoke-WebRequest { & $script:Respond '' }
-                Invoke-OneLoginRequest -Method DELETE -Path 'groups/1' -Connection $script:Connection | Should-BeNull
+                Invoke-OneLoginRequest -Method DELETE -Path 'groups/1' -Connection $script:TestConnection | Should-BeNull
             }
         }
     }
@@ -178,14 +178,14 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'returns nothing for a status the caller asked to ignore' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Fail 404 '{"status":404,"error":"NotFoundError","description":"Resource not found"}' }
-                Invoke-OneLoginRequest -Method DELETE -Path 'roles/1' -IgnoreStatus 404 -Connection $script:Connection | Should-BeNull
+                Invoke-OneLoginRequest -Method DELETE -Path 'roles/1' -IgnoreStatus 404 -Connection $script:TestConnection | Should-BeNull
             }
         }
 
         It 'throws with the status, the error name and OneLogin''s message for anything else' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Fail 422 '{"name":"UnprocessableEntityError","message":"Validation failed: Username must be unique","statusCode":422}' }
-                { Invoke-OneLoginRequest -Method POST -Path 'users' -Body @{ username = 'x' } -Connection $script:Connection } |
+                { Invoke-OneLoginRequest -Method POST -Path 'users' -Body @{ username = 'x' } -Connection $script:TestConnection } |
                     Should-Throw -ExceptionMessage '*HTTP 422: UnprocessableEntityError: Validation failed: Username must be unique*'
             }
         }
@@ -198,9 +198,9 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                     if ($script:Calls -eq 1) { return (& $script:Fail 401 '{"name":"UnauthorizedError","message":"Unauthorized","statusCode":401}') }
                     & $script:Respond '{"id":1}'
                 }
-                $script:Connection.AccessToken = 'stale'
-                (Invoke-OneLoginRequest -Method GET -Path 'roles/1' -Connection $script:Connection).id | Should-Be 1
-                $script:Connection.AccessToken | Should-BeNull
+                $script:TestConnection.AccessToken = 'stale'
+                (Invoke-OneLoginRequest -Method GET -Path 'roles/1' -Connection $script:TestConnection).id | Should-Be 1
+                $script:TestConnection.AccessToken | Should-BeNull
                 Should-Invoke Invoke-WebRequest -Times 2 -Exactly
             }
         }
@@ -208,7 +208,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'does not renew forever: a second 401 is thrown' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Fail 401 '{"name":"UnauthorizedError","message":"Unauthorized","statusCode":401}' }
-                { Invoke-OneLoginRequest -Method GET -Path 'roles' -Connection $script:Connection } | Should-Throw -ExceptionMessage '*HTTP 401*'
+                { Invoke-OneLoginRequest -Method GET -Path 'roles' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*HTTP 401*'
                 Should-Invoke Invoke-WebRequest -Times 2 -Exactly
             }
         }
@@ -221,7 +221,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                     if ($script:Calls -eq 1) { return (& $script:Fail 429 '{"statusCode":429,"name":"TooManyRequests","message":"Rate limit"}' @{ 'Retry-After' = '7' }) }
                     & $script:Respond '{"id":1}'
                 }
-                (Invoke-OneLoginRequest -Method GET -Path 'roles/1' -Connection $script:Connection -WarningAction SilentlyContinue).id | Should-Be 1
+                (Invoke-OneLoginRequest -Method GET -Path 'roles/1' -Connection $script:TestConnection -WarningAction SilentlyContinue).id | Should-Be 1
                 Should-Invoke Start-Sleep -Times 1 -Exactly -ParameterFilter { $Seconds -eq 7 }
             }
         }
@@ -229,7 +229,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'reports rather than sleeps through a reset that is far away' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Fail 429 '{"statusCode":429,"message":"Rate limit"}' @{ 'X-RateLimit-Reset' = '1800' } }
-                { Invoke-OneLoginRequest -Method GET -Path 'roles' -Connection $script:Connection } | Should-Throw -ExceptionMessage '*resets in 1800 seconds*'
+                { Invoke-OneLoginRequest -Method GET -Path 'roles' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*resets in 1800 seconds*'
                 Should-NotInvoke Start-Sleep
             }
         }
@@ -237,7 +237,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         It 'reduces an HTML error page to its status' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { & $script:Fail 400 '<!DOCTYPE html><html><body>400: BAD REQUEST</body></html>' }
-                { Invoke-OneLoginRequest -Method GET -Path 'privileges' -Connection $script:Connection } |
+                { Invoke-OneLoginRequest -Method GET -Path 'privileges' -Connection $script:TestConnection } |
                     Should-Throw -ExceptionMessage '*HTTP 400: OneLogin answered with an HTML error page*'
             }
         }

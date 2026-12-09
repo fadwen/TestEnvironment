@@ -51,7 +51,7 @@ Describe 'New-FreeIPAUser' -Tag 'Unit', 'Public', 'Safety' {
                     [PSCustomObject]@{ Command = $c; Success = $true; Ignored = $false; Result = [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @($c.Arguments[0]) } }; ErrorName = $null; ErrorMessage = $null }
                 }
             }
-            $script:Password = ConvertTo-SecureString -String 'Lab-Password-2026!xyzQ' -AsPlainText -Force
+            $script:TestPassword = ConvertTo-SecureString -String 'Lab-Password-2026!xyzQ' -AsPlainText -Force
         }
     }
 
@@ -103,7 +103,7 @@ Describe 'New-FreeIPAUser' -Tag 'Unit', 'Public', 'Safety' {
             Should-NotInvoke Set-FreeIPAPassword
 
             $script:Calls.Clear()
-            $r = New-FreeIPAUser -UserName awhitfield, jnino, nsorensen -AccountPassword $script:Password -PassThru -Confirm:$false
+            $r = New-FreeIPAUser -UserName awhitfield, jnino, nsorensen -AccountPassword $script:TestPassword -PassThru -Confirm:$false
             $r.PasswordsSet | Should-Be 2
             # MustChange: the password itself, set by the administrator and therefore expired.
             ($script:Calls | Where-Object { $_.Method -eq 'user_add' -and $_.Arguments[0] -eq 'jnino' }).Options.userpassword | Should-Be 'Lab-Password-2026!xyzQ'

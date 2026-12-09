@@ -25,7 +25,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Connection = @{ BaseUrl = 'https://ipa.example.com'; Username = 'svc'; Password = 'pw'; ApiVersion = '2.257'; Client = 'client' }
+            $script:TestConnection = @{ BaseUrl = 'https://ipa.example.com'; Username = 'svc'; Password = 'pw'; ApiVersion = '2.257'; Client = 'client' }
             $script:Sent = [System.Collections.Generic.List[object]]::new()
             Mock Send-FreeIPAHttpRequest {
                 $script:Sent.Add(@{ Path = $Path; Json = $Json; Form = $Form })
@@ -36,7 +36,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
 
     It 'sends the method, a list of arguments, the options and the API version as JSON-RPC' {
         InModuleScope TestEnvironment {
-            $r = Invoke-FreeIPARequest -Method 'user_show' -Arguments 'jnino' -Options @{ all = $true } -Connection $script:Connection
+            $r = Invoke-FreeIPARequest -Method 'user_show' -Arguments 'jnino' -Options @{ all = $true } -Connection $script:TestConnection
 
             $r.result.uid | Should-Be 'jnino'
             $script:Sent[0].Path | Should-Be '/ipa/session/json'
@@ -56,7 +56,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '{"result": {"result": [{"uid": ["a"]}, {"uid": ["b"]}], "count": 2, "truncated": false}, "error": null}' }
             }
 
-            $entries = @(Invoke-FreeIPARequest -Method 'user_find' -Options @{ userclass = 'ZZ-TEST-seed' } -Find -Connection $script:Connection)
+            $entries = @(Invoke-FreeIPARequest -Method 'user_find' -Options @{ userclass = 'ZZ-TEST-seed' } -Find -Connection $script:TestConnection)
 
             $entries.Count | Should-Be 2
             $payload = $script:Sent[0].Json | ConvertFrom-Json
@@ -72,7 +72,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
                 $script:Sent.Add(@{ Json = $Json })
                 [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '{"result": {"result": [{"cn": ["zz-test-contractors"]}], "count": 1, "truncated": false}, "error": null}' }
             }
-            $entries = @(Invoke-FreeIPARequest -Method 'automember_find' -Options @{ type = 'group' } -Find -NoLimit -Connection $script:Connection)
+            $entries = @(Invoke-FreeIPARequest -Method 'automember_find' -Options @{ type = 'group' } -Find -NoLimit -Connection $script:TestConnection)
             $entries.Count | Should-Be 1
             $payload = $script:Sent[0].Json | ConvertFrom-Json
             $payload.params[1].PSObject.Properties.Name | Should-NotContainCollection @('sizelimit')
@@ -86,7 +86,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '{"result": null, "error": {"code": 4002, "message": "group with name \"zz-test-all-staff\" already exists", "name": "DuplicateEntry"}}' }
             }
 
-            { Invoke-FreeIPARequest -Method 'group_add' -Arguments 'zz-test-all-staff' -Connection $script:Connection } |
+            { Invoke-FreeIPARequest -Method 'group_add' -Arguments 'zz-test-all-staff' -Connection $script:TestConnection } |
                 Should-Throw -ExceptionMessage '*group_add failed (DuplicateEntry 4002)*already exists*'
         }
     }
@@ -97,9 +97,9 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '{"result": null, "error": {"code": 4001, "message": "nobody: user not found", "name": "NotFound"}}' }
             }
 
-            $r = Invoke-FreeIPARequest -Method 'user_show' -Arguments 'nobody' -IgnoreError 'NotFound' -Connection $script:Connection
+            $r = Invoke-FreeIPARequest -Method 'user_show' -Arguments 'nobody' -IgnoreError 'NotFound' -Connection $script:TestConnection
             $r | Should-BeNull
-            { Invoke-FreeIPARequest -Method 'user_show' -Arguments 'nobody' -IgnoreError 'EmptyModlist' -Connection $script:Connection } | Should-Throw -ExceptionMessage '*failed (NotFound 4001)*'
+            { Invoke-FreeIPARequest -Method 'user_show' -Arguments 'nobody' -IgnoreError 'EmptyModlist' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed (NotFound 4001)*'
         }
     }
 
@@ -113,7 +113,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '{"result": {"summary": "pong"}, "error": null}' }
             }
 
-            $r = Invoke-FreeIPARequest -Method 'ping' -Connection $script:Connection
+            $r = Invoke-FreeIPARequest -Method 'ping' -Connection $script:TestConnection
             $r.summary | Should-Be 'pong'
             Should-Invoke Send-FreeIPAHttpRequest -Times 1 -Exactly -ParameterFilter { $Path -eq '/ipa/session/login_password' }
             Should-Invoke Send-FreeIPAHttpRequest -Times 2 -Exactly -ParameterFilter { $Path -eq '/ipa/session/json' }
@@ -127,7 +127,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ StatusCode = 401; Headers = @{}; Body = 'Unauthorized' }
             }
 
-            { Invoke-FreeIPARequest -Method 'ping' -Connection $script:Connection } | Should-Throw -ExceptionMessage '*credential was rejected (invalid-password)*'
+            { Invoke-FreeIPARequest -Method 'ping' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*credential was rejected (invalid-password)*'
         }
     }
 
@@ -137,7 +137,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
                 [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '{"result": {"result": [{"uid": ["a"]}], "count": 1, "truncated": true}, "error": null}' }
             }
 
-            $entries = @(Invoke-FreeIPARequest -Method 'user_find' -Find -Connection $script:Connection -WarningVariable warnings -WarningAction SilentlyContinue)
+            $entries = @(Invoke-FreeIPARequest -Method 'user_find' -Find -Connection $script:TestConnection -WarningVariable warnings -WarningAction SilentlyContinue)
             $entries.Count | Should-Be 1
             @($warnings | Where-Object { $_ -like '*truncated*' }).Count | Should-Be 1
         }
@@ -145,7 +145,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
 
     It 'drops null options and keeps the caller''s explicit limits' {
         InModuleScope TestEnvironment {
-            $null = Invoke-FreeIPARequest -Method 'group_find' -Options @{ description = $null; sizelimit = 5 } -Find -Connection $script:Connection -WarningAction SilentlyContinue
+            $null = Invoke-FreeIPARequest -Method 'group_find' -Options @{ description = $null; sizelimit = 5 } -Find -Connection $script:TestConnection -WarningAction SilentlyContinue
             $payload = $script:Sent[0].Json | ConvertFrom-Json
             $payload.params[1].PSObject.Properties.Name | Should-NotContainCollection @('description')
             $payload.params[1].sizelimit | Should-Be 5

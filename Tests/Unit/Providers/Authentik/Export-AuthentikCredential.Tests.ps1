@@ -35,12 +35,12 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
             # The whole folder goes, not just the record, so every test starts from a profile
             # with no record folder, whichever ran before it: the ACL test has to see the export
             # create the folder, and the tests that write a record by hand create it themselves.
-            $script:Record = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'auth.example.com.serviceaccount.json'
-            Remove-Item -LiteralPath (Split-Path $script:Record -Parent) -Recurse -Force -ErrorAction SilentlyContinue
+            $script:TestRecord = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'auth.example.com.serviceaccount.json'
+            Remove-Item -LiteralPath (Split-Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:WriteRecord = {
                 param([string]$Json)
-                $null = New-Item -ItemType Directory -Path (Split-Path $script:Record -Parent) -Force
-                [System.IO.File]::WriteAllText($script:Record, $Json)
+                $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
+                [System.IO.File]::WriteAllText($script:TestRecord, $Json)
             }
             $script:Vault = @{}
             # Module scope, because an InModuleScope block cannot see the test file's variables.
@@ -53,9 +53,9 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
 
     It 'never writes the token as plaintext where the platform can protect it, and reads it back unchanged' {
         InModuleScope TestEnvironment {
-            $written = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -Confirm:$false -WarningAction SilentlyContinue
+            $written = Export-AuthentikCredential -Path $script:TestRecord -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -Confirm:$false -WarningAction SilentlyContinue
 
-            $text = [System.IO.File]::ReadAllText($script:Record)
+            $text = [System.IO.File]::ReadAllText($script:TestRecord)
             if ($script:OnWindows) {
                 $written.Protection | Should-Be 'DPAPI'
                 $text | Should-NotMatchString 'SECRET-TOKEN-VALUE'
@@ -64,7 +64,7 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
                 $written.Protection | Should-Be 'None'
             }
 
-            $back = Import-AuthentikCredential -Path $script:Record -WarningAction SilentlyContinue
+            $back = Import-AuthentikCredential -Path $script:TestRecord -WarningAction SilentlyContinue
             $back.Token | Should-Be 'SECRET-TOKEN-VALUE'
             $back.Username | Should-Be 'zz-test-automation'
             $back.UserPk | Should-Be 42
@@ -75,18 +75,18 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
     It 'stores only a vault pointer under -UseSecretStore and reads the token from the vault' {
         InModuleScope TestEnvironment {
             $password = ConvertTo-SecureString -String 'vault-pass' -AsPlainText -Force
-            $written = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -UseSecretStore -VaultPassword $password -Confirm:$false
+            $written = Export-AuthentikCredential -Path $script:TestRecord -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -UseSecretStore -VaultPassword $password -Confirm:$false
 
             $written.Protection | Should-Be 'SecretStore'
             $written.SecretName | Should-Be 'AuthentikEnvironment-auth.example.com-zz-test-automation'
-            $text = [System.IO.File]::ReadAllText($script:Record)
+            $text = [System.IO.File]::ReadAllText($script:TestRecord)
             $text | Should-NotMatchString 'SECRET-TOKEN-VALUE'
             $text | Should-MatchString 'AuthentikEnvironment-auth.example.com-zz-test-automation'
             Should-Invoke Set-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
                 (ConvertFrom-TestSecureString -SecureString $Secret) -eq 'SECRET-TOKEN-VALUE'
             }
 
-            $back = Import-AuthentikCredential -Path $script:Record -VaultPassword $password
+            $back = Import-AuthentikCredential -Path $script:TestRecord -VaultPassword $password
             $back.Token | Should-Be 'SECRET-TOKEN-VALUE'
             $back.Protection | Should-Be 'SecretStore'
             Should-Invoke Get-TestVaultSecret -Times 1 -Exactly
@@ -96,18 +96,18 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
     It 'refuses to write anything when the vault is not usable' {
         InModuleScope TestEnvironment {
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
-            { Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token (ConvertTo-TestSecureString -PlainText 't') -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
-            Test-Path $script:Record | Should-BeFalse
+            { Export-AuthentikCredential -Path $script:TestRecord -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token (ConvertTo-TestSecureString -PlainText 't') -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
+            Test-Path $script:TestRecord | Should-BeFalse
             Should-NotInvoke Set-TestVaultSecret
         }
     }
 
     It 'restricts the record and its folder to the current user' -Skip:(-not $script:OnWindows) {
         InModuleScope TestEnvironment {
-            $null = Export-AuthentikCredential -Path $script:Record -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token (ConvertTo-TestSecureString -PlainText 't') -Confirm:$false -WarningAction SilentlyContinue
+            $null = Export-AuthentikCredential -Path $script:TestRecord -BaseUrl 'https://auth.example.com' -Username 'u' -UserPk 1 -Token (ConvertTo-TestSecureString -PlainText 't') -Confirm:$false -WarningAction SilentlyContinue
 
             $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-            foreach ($target in $script:Record, (Split-Path $script:Record -Parent)) {
+            foreach ($target in $script:TestRecord, (Split-Path $script:TestRecord -Parent)) {
                 $acl = Get-Acl -LiteralPath $target
                 $acl.AreAccessRulesProtected | Should-BeTrue
                 $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
@@ -120,7 +120,7 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
         InModuleScope TestEnvironment {
             $forged = @{ schemaVersion = 1; baseUrl = 'https://auth.example.com'; username = 'u'; userPk = 1; protection = 'DPAPI'; tokenProtected = '01000000d08c9ddf0115d1118c7a00c04fc297eb0100000000' } | ConvertTo-Json
             & $script:WriteRecord $forged
-            { Import-AuthentikCredential -Path $script:Record } | Should-Throw -ExceptionMessage '*could not be decrypted*New-TestServiceApp -Force*'
+            { Import-AuthentikCredential -Path $script:TestRecord } | Should-Throw -ExceptionMessage '*could not be decrypted*New-TestServiceApp -Force*'
         }
     }
 
@@ -129,14 +129,14 @@ Describe 'Export-AuthentikCredential and Import-AuthentikCredential' -Tag 'Unit'
             { Import-AuthentikCredential -Path (Join-Path -Path $TestDrive -ChildPath 'nowhere.json') } | Should-Throw -ExceptionMessage '*New-TestServiceApp*'
 
             & $script:WriteRecord (@{ baseUrl = 'https://auth.example.com'; username = 'u' } | ConvertTo-Json)
-            { Import-AuthentikCredential -Path $script:Record } | Should-Throw -ExceptionMessage "*'userPk'*"
+            { Import-AuthentikCredential -Path $script:TestRecord } | Should-Throw -ExceptionMessage "*'userPk'*"
         }
     }
 
     It 'warns when a record holds the token unprotected, and still returns it' {
         InModuleScope TestEnvironment {
             & $script:WriteRecord (@{ baseUrl = 'https://auth.example.com'; username = 'u'; userPk = 1; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
-            $back = Import-AuthentikCredential -Path $script:Record -WarningVariable warnings -WarningAction SilentlyContinue
+            $back = Import-AuthentikCredential -Path $script:TestRecord -WarningVariable warnings -WarningAction SilentlyContinue
             $back.Token | Should-Be 'plain'
             @($warnings | Where-Object { $_ -like '*unprotected*' }).Count | Should-Be 1
         }
