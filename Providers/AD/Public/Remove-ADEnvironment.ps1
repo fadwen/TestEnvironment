@@ -131,7 +131,7 @@
         # being shown what would happen is backwards, and it made -WhatIf unusable from
         # anything non-interactive.
         #
-        # The question goes through Confirm-TestTeardown, as on every other provider: a session
+        # The question goes through Confirm-TestTeardown, as on the teardowns that ask once: a session
         # that cannot answer, a scheduled task or a CI runner, is a refusal, so an unattended
         # teardown has to say -Force.
         if (-not $Force -and -not $WhatIfPreference) {

@@ -953,23 +953,40 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     }
 
     It 'never falls back to a prompt for a value or a confirmation' {
-        # SEC-05 and FUN-32. Read-Host and Get-Credential wait for an answer a scheduled task or a
-        # CI runner cannot give, and Read-Host there reads end of input and carries on. A missing
-        # value is an error that names it, and a teardown asks through Confirm-TestTeardown, which
-        # takes a session that cannot answer as a refusal. Help examples are comments, so the
-        # calls they show are not counted.
+        # SEC-05 and FUN-32. Read-Host, Get-Credential and the host's own prompt methods wait for
+        # an answer a scheduled task or a CI runner cannot give, and Read-Host there reads end of
+        # input and carries on. A missing value is an error that names it, and a teardown asks
+        # through Confirm-TestTeardown, the one place ShouldContinue is called, which takes a
+        # session that cannot answer as a refusal. A module-qualified call is caught by its last
+        # segment. Help examples are comments, so the calls they show are not counted.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $prompts = 'Read-Host', 'Get-Credential'
+        $hostPrompts = 'ReadLine', 'ReadLineAsSecureString', 'PromptForCredential', 'PromptForChoice', 'Prompt'
+        $confirmHelper = 'Confirm-TestTeardown.ps1'
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
                 $calls = $source.Ast.FindAll({
                         param($node)
                         $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $prompts -contains $node.GetCommandName()
+                        $null -ne $node.GetCommandName() -and
+                        $prompts -contains $node.GetCommandName().Split([char]'\')[-1]
                     }, $true)
                 foreach ($call in $calls) {
                     '{0}:{1} {2}' -f $source.Path, $call.Extent.StartLineNumber, $call.GetCommandName()
+                }
+
+                $isHelper = (Split-Path -Path $source.Path -Leaf) -eq $confirmHelper
+                $members = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                        $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst]
+                    }, $true)
+                foreach ($member in $members) {
+                    $name = $member.Member.Value
+                    if ($hostPrompts -contains $name -or ($name -eq 'ShouldContinue' -and -not $isHelper)) {
+                        '{0}:{1} .{2}()' -f $source.Path, $member.Extent.StartLineNumber, $name
+                    }
                 }
             }
         )

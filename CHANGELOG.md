@@ -8,7 +8,7 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
-- **`Remove-TestEnvironment -Provider AD` asks the same question as every other provider.** It
+- **`Remove-TestEnvironment -Provider AD` asks one question, as the other teardowns that ask one do.** It
   asked the operator to type `CONFIRM` at a `Read-Host` prompt; it now asks once through the
   standard confirmation prompt, answered yes or no, as the Okta, Authentik, FreeIPA, PingOne and
   OneLogin teardowns do. A session that cannot answer, such as a scheduled task, is taken as a
