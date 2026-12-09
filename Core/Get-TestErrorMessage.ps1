@@ -44,7 +44,14 @@ function Get-TestErrorMessage {
     # An ErrorRecord cannot be built without an exception, and an exception's Message is never
     # null: .NET falls back to a generic text when none was given.
     $exception = $ErrorRecord.Exception
-    $text = $exception.Message.TrimEnd().TrimEnd('.').TrimEnd()
+    # One pass over the tail, so periods and whitespace are removed in any order: a message that
+    # ends '. .' or in a period, a line break and another period loses all of them.
+    $text = $exception.Message
+    $end = $text.Length
+    while ($end -gt 0 -and ($text[$end - 1] -eq '.' -or [char]::IsWhiteSpace($text[$end - 1]))) {
+        $end--
+    }
+    $text = $text.Substring(0, $end)
     if ($text.Length -eq 0) {
         return $exception.GetType().FullName
     }

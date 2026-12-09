@@ -136,7 +136,8 @@ function Test-PingOneEnvironment {
                     if ($groupName) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.username)) }
                 }
             } catch {
-                Write-Warning "Could not read the groups of '$username': $(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing."
+                Write-Warning ("Could not read the groups of '$username': " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
             }
         }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -IgnoreCase -MissingOnly))

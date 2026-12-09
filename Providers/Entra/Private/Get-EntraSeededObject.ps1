@@ -164,8 +164,8 @@
                 foreach ($member in $members) { & $claim $member 'unit' }
                 Write-Verbose "Administrative unit '$($unit.displayName)' holds $($members.Count) $Type"
             } catch {
-                Write-Warning ("Could not read the members of '$($unit.displayName)': $(Get-TestErrorMessage -ErrorRecord $_). " +
-                    "Falling back to matching on the name prefix.")
+                Write-Warning ("Could not read the members of '$($unit.displayName)': " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). Falling back to matching on the name prefix.")
             }
         } else {
             Write-Verbose "No administrative unit for $Type; using the name-based fallback only."
@@ -426,7 +426,8 @@
                 # Rethrown as a terminating error rather than swallowed, so a caller that must
                 # tell "none" from "could not tell" can. Teardown catches this and keeps the
                 # role definitions; the report catches it and reports the count as unknown.
-                Write-Error ("Could not read the role eligibility schedules: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                Write-Error ("Could not read the role eligibility schedules: " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). " +
                     'They cannot be identified without the role definitions they point at, so the definitions ' +
                     'must not be deleted until this read succeeds.') -ErrorAction Stop
             }

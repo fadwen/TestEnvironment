@@ -96,8 +96,10 @@ function New-OneLoginSmartHook {
         } catch {
             # OneLogin allows one hook of a type per account; an account that already has its own is
             # left with it.
-            $errors.Add("Could not create the $($row.Type) hook: $(Get-TestErrorMessage -ErrorRecord $_). An account can hold one hook of a type; if it already has its own, pass -Skip Hooks.")
-            Write-Warning "Could not create the $($row.Type) hook: $($_.Exception.Message)"
+            $message = ("Could not create the $($row.Type) hook: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                'An account can hold one hook of a type; if it already has its own, pass -Skip Hooks.')
+            $errors.Add($message)
+            Write-Warning $message
         }
     }
 

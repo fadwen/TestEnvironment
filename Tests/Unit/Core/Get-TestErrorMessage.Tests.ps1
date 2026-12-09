@@ -12,6 +12,9 @@ BeforeDiscovery {
         @{ Why = 'a message ending with a period and a line break'; Message = "The vault is locked.`r`n"; Expected = 'The vault is locked' }
         @{ Why = 'a message ending with an ellipsis'; Message = 'Still waiting...'; Expected = 'Still waiting' }
         @{ Why = 'a message ending with a period and a space'; Message = 'The vault is locked. '; Expected = 'The vault is locked' }
+        @{ Why = 'a message ending with periods between spaces'; Message = 'The vault is locked. .'; Expected = 'The vault is locked' }
+        @{ Why = 'a message ending with periods between line breaks'; Message = "The vault is locked.`r`n."; Expected = 'The vault is locked' }
+        @{ Why = 'a message ending with a non-breaking space'; Message = "The vault is locked.$([char]0x00A0)"; Expected = 'The vault is locked' }
         @{ Why = 'a message with periods inside it'; Message = 'Version 1.2.3 is not supported.'; Expected = 'Version 1.2.3 is not supported' }
         @{ Why = 'a message ending with a question mark'; Message = 'Is the vault locked?'; Expected = 'Is the vault locked?' }
     )

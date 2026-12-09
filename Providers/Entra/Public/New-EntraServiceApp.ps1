@@ -409,8 +409,9 @@
                 Write-Warning "The certificate was stored without a usable private key; the handover will not work."
             }
         } catch {
-            Write-Warning ("Could not add the certificate to the store: $(Get-TestErrorMessage -ErrorRecord $_). The application " +
-                "exists but you will need to supply the certificate another way.")
+            Write-Warning ("Could not add the certificate to the store: " +
+                "$(Get-TestErrorMessage -ErrorRecord $_). The application exists but you will need to " +
+                'supply the certificate another way.')
         }
     }
 
