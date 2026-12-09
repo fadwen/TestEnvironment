@@ -54,7 +54,7 @@ New-OneLoginUser -ShowProgress
 
 DESCRIPTION: Creates the 321 seeded people, sets their managers and adds the licensed ones to their roles
 OUTPUT: A progress bar, and nothing on the pipeline
-USE CASE: Run for you by New-TestEnvironment, as the last step
+USE CASE: Run for you by New-TestEnvironment, after the steps that create what a person is put into and before the MFA step
 
 ### Example 2: Create the designed people only
 

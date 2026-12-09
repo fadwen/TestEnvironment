@@ -62,6 +62,7 @@ param(
     [switch]$PassThru
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'TestEnvironment.psd1') -Force
 

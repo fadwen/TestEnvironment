@@ -91,6 +91,7 @@ param(
     [string]$OutputPath
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
@@ -137,7 +138,13 @@ function ConvertTo-HostKey {
     .OUTPUTS
         System.String.
     #>
-    param([string]$Text)
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Text
+    )
     $clean = ($Text.ToLowerInvariant() -replace '[^a-z0-9-]', '-') -replace '-+', '-'
     return $clean.Trim('-')
 }

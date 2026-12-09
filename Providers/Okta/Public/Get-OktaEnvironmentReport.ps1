@@ -184,7 +184,7 @@
                 $members = @(Invoke-OktaRequest @requestArgs)
             } catch {
                 Write-Warning ("Could not read members of '$($group.profile.name)': " +
-                    "$($_.Exception.Message). Its count is reported as zero.")
+                    "$(Get-TestErrorMessage -ErrorRecord $_). Its count is reported as zero.")
             }
 
             [PSCustomObject]@{

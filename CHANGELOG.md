@@ -17,6 +17,11 @@ All notable changes to this module are recorded here. Format follows
   it never did. A contract test refuses a `[bool]` parameter and a credential parameter without
   the attribute (#82).
 
+- **The seed generators run under strict mode.** The five `Tools/New-*TestSeedData.ps1` scripts,
+  the RSAT stub generator and the live-cycle check now set `Set-StrictMode -Version Latest` beside
+  `$ErrorActionPreference = 'Stop'`, so an unset variable or a property a row does not have stops
+  the script instead of writing an empty value into the seed data. The data they write is
+  unchanged, and a contract test holds every script that is run directly to both lines (#79).
 - **The PingOne client secret is kept in the shared credential record.** `Connect-TestEnvironment
   -Provider PingOne -SaveSecret` wrote a file of its own, `<environment>.pingone.secret`, holding
   only the protected secret. It now writes `<environment>.pingone.json` through the writer every
@@ -116,6 +121,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A message that quotes another error ends that error's sentence with one period.** Twenty-six
+  messages, among them a vault that could not be unlocked, a group whose members could not be read
+  and a role that could not be assigned, put a period after the quoted text, and most quoted text
+  already ends with one, so the reader saw `locked.. SecretStore`. Each now quotes the error
+  through one helper that removes its trailing periods, and a contract test refuses the old form
+  (#200).
+- **The help of `New-OneLoginUser` says where its step runs.** It called the users step the last
+  step of a seed; the MFA step runs after it, and its help now says so (#199).
 - **Two errors keep the failure that caused them.** When a secret could not be read from a
   SecretStore vault, and when `Connect-TestEnvironment -Provider Entra` authenticated but could
   not read the organisation, the error carried no inner exception and its message ended with
