@@ -47,6 +47,9 @@ function Add-FreeIPAMember {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
+    # Exception to FUN-30: every caller adds members only inside a ShouldProcess it has already
+    # answered, for creating the object or for the membership itself. A second question here would
+    # ask -Confirm again for the same change.
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param(
