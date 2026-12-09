@@ -72,15 +72,17 @@ function Resolve-FreeIPASeedName {
     if ($Key.StartsWith('builtin:', [StringComparison]::OrdinalIgnoreCase)) { return $Key.Substring(8) }
     if ($Kind -eq 'Command' -or $Key.StartsWith('/')) { return $Key }
 
-    if (-not $Connection) { $Connection = Get-FreeIPAConnection }
-    if (-not $Marker) { $Marker = Get-FreeIPASeedMarker -Connection $Connection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-FreeIPAConnection }
+    $seedMarker = $Marker
+    if (-not $seedMarker) { $seedMarker = Get-FreeIPASeedMarker -Connection $activeConnection }
 
-    $name = '{0}{1}' -f $Marker.NamePrefix, $Key.ToLowerInvariant()
+    $name = '{0}{1}' -f $seedMarker.NamePrefix, $Key.ToLowerInvariant()
     if ($Kind -eq 'Host') {
-        if ([string]::IsNullOrWhiteSpace($Connection.Domain)) {
+        if ([string]::IsNullOrWhiteSpace($activeConnection.Domain)) {
             throw 'The connection carries no domain, so a host name cannot be resolved.'
         }
-        return '{0}.{1}' -f $name, (Get-FreeIPASeedZone -Marker $Marker -Connection $Connection).Forward
+        return '{0}.{1}' -f $name, (Get-FreeIPASeedZone -Marker $seedMarker -Connection $activeConnection).Forward
     }
     return $name
 }

@@ -65,7 +65,8 @@ function Split-EntraOwnedObject {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
     $path = if ($Type -eq 'Applications') { '/applications' } else { '/servicePrincipals' }
 
     $owned = [System.Collections.Generic.List[object]]::new()
@@ -73,7 +74,7 @@ function Split-EntraOwnedObject {
 
     foreach ($item in $Object) {
         try {
-            $owners = @(Invoke-EntraRequest -Method GET -Path "$path/$($item.id)/owners" -Connection $Connection -Paginate -Query @{ '$select' = 'id' })
+            $owners = @(Invoke-EntraRequest -Method GET -Path "$path/$($item.id)/owners" -Connection $activeConnection -Paginate -Query @{ '$select' = 'id' })
             if (@($owners | ForEach-Object { [string]$_.id }) -contains $IdentityObjectId) {
                 $owned.Add($item)
             } else {

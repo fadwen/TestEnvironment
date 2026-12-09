@@ -55,11 +55,12 @@ function Get-EntraTeardownCapability {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
 
     # --- The token's claims ------------------------------------------------------------------
     $claims = $null
-    $token = [string]$Connection.AccessToken
+    $token = [string]$activeConnection.AccessToken
     $segments = $token.Split('.')
     if ($segments.Count -ge 2) {
         try {
@@ -77,8 +78,10 @@ function Get-EntraTeardownCapability {
         if ($claims.PSObject.Properties['scp'] -and $claims.scp) { $permissions = @([string]$claims.scp -split '\s+' | Where-Object { $_ }); $identityKind = 'User' }
         if ($claims.PSObject.Properties['wids'] -and $claims.wids) { $tokenRoles = @($claims.wids) }
     }
-    if ($identityKind -eq 'Unknown' -and $Connection.AuthMode -eq 'DeviceCode') { $identityKind = 'User' }
-    if ($identityKind -eq 'Unknown' -and $Connection.AuthMode -eq 'Certificate') { $identityKind = 'Application' }
+    if ($identityKind -eq 'Unknown' -and $activeConnection.AuthMode -eq 'DeviceCode') { $identityKind = 'User' }
+    if ($identityKind -eq 'Unknown' -and $activeConnection.AuthMode -eq 'Certificate') {
+        $identityKind = 'Application'
+    }
 
     # --- The identity, and its directory roles from Graph -----------------------------------
     # Looked up rather than read from the token, because an app-only token does not carry the
@@ -89,16 +92,22 @@ function Get-EntraTeardownCapability {
     $rolesKnown = $false
     try {
         if ($identityKind -eq 'User') {
-            $me = Invoke-EntraRequest -Method GET -Path '/me' -Query @{ '$select' = 'id' } -Connection $Connection
+            $meRequest = @{
+                Method = 'GET'
+                Path = '/me'
+                Query = @{ '$select' = 'id' }
+                Connection = $activeConnection
+            }
+            $me = Invoke-EntraRequest @meRequest
             $identityObjectId = [string]$me.id
-        } elseif ($Connection.ClientId) {
+        } elseif ($activeConnection.ClientId) {
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/servicePrincipals'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 ConsistencyLevel = $true
-                Query = @{ '$filter' = "appId eq '$($Connection.ClientId)'"; '$select' = 'id' }
+                Query = @{ '$filter' = "appId eq '$($activeConnection.ClientId)'"; '$select' = 'id' }
             }
             $principal = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
             if ($principal) { $identityObjectId = [string]$principal.id }
@@ -108,7 +117,7 @@ function Get-EntraTeardownCapability {
             $container = if ($identityKind -eq 'User') { '/users' } else { '/servicePrincipals' }
             $requestArgs = @{
                 Method = 'GET'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 Path = "$container/$identityObjectId/transitiveMemberOf/microsoft.graph.directoryRole"
                 Query = @{ '$select' = 'roleTemplateId,displayName' }

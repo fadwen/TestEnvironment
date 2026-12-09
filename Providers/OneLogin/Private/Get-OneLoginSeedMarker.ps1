@@ -50,17 +50,18 @@ function Get-OneLoginSeedMarker {
         [string]$Prefix
     )
 
-    if (-not $Prefix) {
+    $seedPrefix = $Prefix
+    if (-not $seedPrefix) {
         if ($script:OneLoginConnection) {
-            $Prefix = $script:OneLoginConnection.Prefix
+            $seedPrefix = $script:OneLoginConnection.Prefix
         } else {
-            $Prefix = $script:TestEnvironmentDefaultPrefix
+            $seedPrefix = $script:TestEnvironmentDefaultPrefix
         }
     }
 
     # Core validates the separator form. The connection stores the prefix exactly as it was
     # given, which may be bare, so the separator is put back before asking.
-    $separatorPrefix = if ($Prefix -match '[-_]$') { $Prefix } else { '{0}-' -f $Prefix }
+    $separatorPrefix = if ($seedPrefix -match '[-_]$') { $seedPrefix } else { '{0}-' -f $seedPrefix }
 
     return Get-TestSeedMarker -Prefix $separatorPrefix
 }

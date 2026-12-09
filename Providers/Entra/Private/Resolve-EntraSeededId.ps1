@@ -66,8 +66,9 @@
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
-    $marker = Get-EntraSeedMarker -Connection $Connection
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
+    $marker = Get-EntraSeedMarker -Connection $activeConnection
 
     $cacheKey = "$Kind::$Key"
     if ($Cache -and $Cache.ContainsKey($cacheKey)) { return $Cache[$cacheKey] }
@@ -83,7 +84,7 @@
                 Method = 'GET'
                 Path = "/users/$([uri]::EscapeDataString($upn))"
                 Query = @{ '$select' = 'id' }
-                Connection = $Connection
+                Connection = $activeConnection
             }
             $user = Invoke-EntraRequest @requestArgs
             $id = $user.id
@@ -107,7 +108,7 @@
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/groups'
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
                 ConsistencyLevel = $true
                 Query = @{ '$filter' = "displayName eq '$literal'"; '$select' = 'id,displayName' }

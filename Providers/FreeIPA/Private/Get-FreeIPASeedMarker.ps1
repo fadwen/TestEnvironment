@@ -45,9 +45,10 @@ function Get-FreeIPASeedMarker {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-FreeIPAConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-FreeIPAConnection }
 
-    $shared = Get-TestSeedMarker -Prefix $Connection.Prefix
+    $shared = Get-TestSeedMarker -Prefix $activeConnection.Prefix
     $namePrefix = ($shared.Prefix.ToLowerInvariant() -replace '[^a-z0-9._-]', '-')
 
     return [PSCustomObject]@{

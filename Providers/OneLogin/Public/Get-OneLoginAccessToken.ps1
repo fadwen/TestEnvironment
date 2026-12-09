@@ -61,22 +61,24 @@ function Get-OneLoginAccessToken {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-OneLoginConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-OneLoginConnection }
 
     $needsToken = (
-        [string]::IsNullOrWhiteSpace($Connection.AccessToken) -or
-        -not $Connection.TokenExpiresUtc -or
-        [DateTime]::UtcNow -ge $Connection.TokenExpiresUtc.AddSeconds(-60)
+        [string]::IsNullOrWhiteSpace($activeConnection.AccessToken) -or
+        -not $activeConnection.TokenExpiresUtc -or
+        [DateTime]::UtcNow -ge $activeConnection.TokenExpiresUtc.AddSeconds(-60)
     )
 
     if ($needsToken) {
         Write-Verbose 'Requesting a OneLogin access token'
-        $uri = 'https://{0}/auth/oauth2/v2/token' -f $Connection.ApiHost
+        $uri = 'https://{0}/auth/oauth2/v2/token' -f $activeConnection.ApiHost
 
         $basic = $null
-        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Connection.ClientSecret)
+        $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($activeConnection.ClientSecret)
         try {
-            $pair = '{0}:{1}' -f $Connection.ClientId, [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+            $pair = '{0}:{1}' -f $activeConnection.ClientId,
+                [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
             $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pair))
             $pair = $null
         } finally {
@@ -104,19 +106,20 @@ function Get-OneLoginAccessToken {
             $basic = $null
         }
 
-        $Connection.AccessToken = $payload.access_token
-        $Connection.TokenExpiresUtc = $requestedAt.AddSeconds([int]$payload.expires_in)
-        if ($payload.account_id) { $Connection.AccountId = [string]$payload.account_id }
+        $activeConnection.AccessToken = $payload.access_token
+        $activeConnection.TokenExpiresUtc = $requestedAt.AddSeconds([int]$payload.expires_in)
+        if ($payload.account_id) { $activeConnection.AccountId = [string]$payload.account_id }
     }
 
-    if ($AsPlainText) { return $Connection.AccessToken }
+    if ($AsPlainText) { return $activeConnection.AccessToken }
 
     return [PSCustomObject]@{
         PSTypeName = 'OneLoginAccessToken'
-        Subdomain = $Connection.Subdomain
-        AccountId = $Connection.AccountId
-        ClientId = $Connection.ClientId
-        ExpiresUtc = $Connection.TokenExpiresUtc
-        ExpiresInSeconds = [int]([Math]::Max(0, ($Connection.TokenExpiresUtc - [DateTime]::UtcNow).TotalSeconds))
+        Subdomain = $activeConnection.Subdomain
+        AccountId = $activeConnection.AccountId
+        ClientId = $activeConnection.ClientId
+        ExpiresUtc = $activeConnection.TokenExpiresUtc
+        ExpiresInSeconds = [int]([Math]::Max(0,
+                ($activeConnection.TokenExpiresUtc - [DateTime]::UtcNow).TotalSeconds))
     }
 }

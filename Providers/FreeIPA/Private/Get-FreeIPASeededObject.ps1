@@ -86,8 +86,9 @@ function Get-FreeIPASeededObject {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-FreeIPAConnection }
-    $marker = Get-FreeIPASeedMarker -Connection $Connection
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-FreeIPAConnection }
+    $marker = Get-FreeIPASeedMarker -Connection $activeConnection
     $prefix = $marker.NamePrefix
 
     $first = { param($value) if ($value -is [array]) { if ($value.Count -gt 0) { [string]$value[0] } else { '' } } else { [string]$value } }
@@ -114,12 +115,12 @@ function Get-FreeIPASeededObject {
     # the marker in the description.
     $prefixedWithMarker = {
         param($method)
-        $entries = @(Invoke-FreeIPARequest -Method $method -Arguments $prefix -Options $options -Find -Connection $Connection)
+        $entries = @(Invoke-FreeIPARequest -Method $method -Arguments $prefix -Options $options -Find -Connection $activeConnection)
         return @($entries | Where-Object { (& $startsWithPrefix (& $first $_.cn)) -and (& $hasMarker $_) })
     }
     $prefixedOnly = {
         param($method)
-        $entries = @(Invoke-FreeIPARequest -Method $method -Arguments $prefix -Options $options -Find -Connection $Connection)
+        $entries = @(Invoke-FreeIPARequest -Method $method -Arguments $prefix -Options $options -Find -Connection $activeConnection)
         return @($entries | Where-Object { & $startsWithPrefix (& $first $_.cn) })
     }
 
@@ -127,7 +128,8 @@ function Get-FreeIPASeededObject {
         'Users' {
             $serviceAccount = Get-FreeIPAServiceAccountName -Marker $marker
             $options[$marker.Attribute] = $marker.Tag
-            $users = @(Invoke-FreeIPARequest -Method 'user_find' -Options $options -Find -Connection $Connection)
+            $users = @(
+                Invoke-FreeIPARequest -Method 'user_find' -Options $options -Find -Connection $activeConnection)
             return @($users | Where-Object {
                     (& $hasTag $_) -and
                     ($IncludeServiceAccount -or (& $first $_.uid) -ne $serviceAccount)
@@ -135,20 +137,22 @@ function Get-FreeIPASeededObject {
         }
         'StagedUsers' {
             $options[$marker.Attribute] = $marker.Tag
-            $users = @(Invoke-FreeIPARequest -Method 'stageuser_find' -Options $options -Find -Connection $Connection)
+            $users = @(Invoke-FreeIPARequest -Method 'stageuser_find' -Options $options -Find -Connection $activeConnection)
             return @($users | Where-Object { & $hasTag $_ })
         }
         'PreservedUsers' {
             $options[$marker.Attribute] = $marker.Tag
             $options['preserved'] = $true
-            $users = @(Invoke-FreeIPARequest -Method 'user_find' -Options $options -Find -Connection $Connection)
+            $users = @(
+                Invoke-FreeIPARequest -Method 'user_find' -Options $options -Find -Connection $activeConnection)
             return @($users | Where-Object { & $hasTag $_ })
         }
         'Groups' { return & $prefixedWithMarker 'group_find' }
         'Hostgroups' { return & $prefixedWithMarker 'hostgroup_find' }
         'Hosts' {
             $options[$marker.Attribute] = $marker.Tag
-            $hosts = @(Invoke-FreeIPARequest -Method 'host_find' -Options $options -Find -Connection $Connection)
+            $hosts = @(
+                Invoke-FreeIPARequest -Method 'host_find' -Options $options -Find -Connection $activeConnection)
             return @($hosts | Where-Object { (& $hasTag $_) -and (& $startsWithPrefix (& $first $_.fqdn)) })
         }
         'Netgroups' { return & $prefixedWithMarker 'netgroup_find' }
@@ -157,7 +161,7 @@ function Get-FreeIPASeededObject {
         'HbacRules' { return & $prefixedWithMarker 'hbacrule_find' }
         'SudoCommands' {
             # Searched by the marker, since the name is a path. The description is the proof.
-            $commands = @(Invoke-FreeIPARequest -Method 'sudocmd_find' -Arguments $marker.Marker -Options $options -Find -Connection $Connection)
+            $commands = @(Invoke-FreeIPARequest -Method 'sudocmd_find' -Arguments $marker.Marker -Options $options -Find -Connection $activeConnection)
             return @($commands | Where-Object { & $hasMarker $_ })
         }
         'SudoCommandGroups' { return & $prefixedWithMarker 'sudocmdgroup_find' }
@@ -166,13 +170,13 @@ function Get-FreeIPASeededObject {
         'Privileges' { return & $prefixedWithMarker 'privilege_find' }
         'Roles' { return & $prefixedWithMarker 'role_find' }
         'PasswordPolicies' {
-            $groupNames = @((Get-FreeIPASeededObject -Type Groups -Connection $Connection) | ForEach-Object { & $first $_.cn })
-            $policies = @(Invoke-FreeIPARequest -Method 'pwpolicy_find' -Arguments $prefix -Options $options -Find -Connection $Connection)
+            $groupNames = @((Get-FreeIPASeededObject -Type Groups -Connection $activeConnection) | ForEach-Object { & $first $_.cn })
+            $policies = @(Invoke-FreeIPARequest -Method 'pwpolicy_find' -Arguments $prefix -Options $options -Find -Connection $activeConnection)
             return @($policies | Where-Object { $groupNames -contains (& $first $_.cn) })
         }
         'Services' {
-            $hostNames = @((Get-FreeIPASeededObject -Type Hosts -Connection $Connection) | ForEach-Object { & $first $_.fqdn })
-            $services = @(Invoke-FreeIPARequest -Method 'service_find' -Arguments $prefix -Options $options -Find -Connection $Connection)
+            $hostNames = @((Get-FreeIPASeededObject -Type Hosts -Connection $activeConnection) | ForEach-Object { & $first $_.fqdn })
+            $services = @(Invoke-FreeIPARequest -Method 'service_find' -Arguments $prefix -Options $options -Find -Connection $activeConnection)
             return @($services | Where-Object {
                     $principal = & $first $_.krbcanonicalname
                     if (-not $principal -and $_.PSObject.Properties['krbprincipalname']) { $principal = & $first $_.krbprincipalname }
@@ -184,14 +188,14 @@ function Get-FreeIPASeededObject {
         'ServiceDelegationTargets' { return & $prefixedOnly 'servicedelegationtarget_find' }
         'IdViews' { return & $prefixedWithMarker 'idview_find' }
         'OtpTokens' {
-            $tokens = @(Invoke-FreeIPARequest -Method 'otptoken_find' -Arguments $prefix -Options $options -Find -Connection $Connection)
+            $tokens = @(Invoke-FreeIPARequest -Method 'otptoken_find' -Arguments $prefix -Options $options -Find -Connection $activeConnection)
             return @($tokens | Where-Object { (& $startsWithPrefix (& $first $_.ipatokenuniqueid)) -and (& $hasMarker $_) })
         }
         'AutomemberRules' {
             $found = foreach ($kind in 'group', 'hostgroup') {
                 $kindOptions = @{ type = $kind }
                 foreach ($key in $options.Keys) { $kindOptions[$key] = $options[$key] }
-                @(Invoke-FreeIPARequest -Method 'automember_find' -Arguments $prefix -Options $kindOptions -Find -NoLimit -Connection $Connection) |
+                @(Invoke-FreeIPARequest -Method 'automember_find' -Arguments $prefix -Options $kindOptions -Find -NoLimit -Connection $activeConnection) |
                     Where-Object { (& $startsWithPrefix (& $first $_.cn)) -and (& $hasMarker $_) } |
                     ForEach-Object { Add-Member -InputObject $_ -NotePropertyName 'automembertype' -NotePropertyValue $kind -Force -PassThru }
             }
@@ -207,9 +211,9 @@ function Get-FreeIPASeededObject {
         'DnsZones' {
             # A zone is ours by its SOA contact, which only the seed writes, and by being one
             # of the two names the seed derives; a reverse zone's name cannot carry a prefix.
-            $zone = Get-FreeIPASeedZone -Marker $marker -Connection $Connection
+            $zone = Get-FreeIPASeedZone -Marker $marker -Connection $activeConnection
             $options['idnssoarname'] = $zone.Contact
-            $zones = @(Invoke-FreeIPARequest -Method 'dnszone_find' -Options $options -Find -Connection $Connection)
+            $zones = @(Invoke-FreeIPARequest -Method 'dnszone_find' -Options $options -Find -Connection $activeConnection)
             $ours = @(($zone.Forward.TrimEnd('.') + '.'), $zone.Reverse)
             return @($zones | Where-Object {
                     (ConvertFrom-FreeIPADnsName -Value $_.idnssoarname) -eq $zone.Contact -and $ours -contains (ConvertFrom-FreeIPADnsName -Value $_.idnsname)
@@ -219,9 +223,10 @@ function Get-FreeIPASeededObject {
                 })
         }
         'DnsRecords' {
-            $found = foreach ($seededZone in @(Get-FreeIPASeededObject -Type DnsZones -Connection $Connection)) {
+            $seededZones = @(Get-FreeIPASeededObject -Type DnsZones -Connection $activeConnection)
+            $found = foreach ($seededZone in $seededZones) {
                 $zoneName = ConvertFrom-FreeIPADnsName -Value $seededZone.idnsname
-                @(Invoke-FreeIPARequest -Method 'dnsrecord_find' -Arguments $zoneName -Options $options -Find -Connection $Connection) |
+                @(Invoke-FreeIPARequest -Method 'dnsrecord_find' -Arguments $zoneName -Options $options -Find -Connection $activeConnection) |
                     ForEach-Object { Add-Member -InputObject $_ -NotePropertyName 'zonename' -NotePropertyValue $zoneName -Force -PassThru }
             }
             return @($found)
@@ -235,9 +240,9 @@ function Get-FreeIPASeededObject {
             # The full record is always asked for: without it the serial number arrives as
             # a JSON number too large for Windows PowerShell to keep exact.
             $owners = @(
-                @{ Option = 'user'; Attribute = 'uid'; Entries = @(Get-FreeIPASeededObject -Type Users -IncludeServiceAccount -Detail -Connection $Connection) }
-                @{ Option = 'service'; Attribute = 'krbcanonicalname'; Entries = @(Get-FreeIPASeededObject -Type Services -Detail -Connection $Connection) }
-                @{ Option = 'host'; Attribute = 'fqdn'; Entries = @(Get-FreeIPASeededObject -Type Hosts -Detail -Connection $Connection) }
+                @{ Option = 'user'; Attribute = 'uid'; Entries = @(Get-FreeIPASeededObject -Type Users -IncludeServiceAccount -Detail -Connection $activeConnection) }
+                @{ Option = 'service'; Attribute = 'krbcanonicalname'; Entries = @(Get-FreeIPASeededObject -Type Services -Detail -Connection $activeConnection) }
+                @{ Option = 'host'; Attribute = 'fqdn'; Entries = @(Get-FreeIPASeededObject -Type Hosts -Detail -Connection $activeConnection) }
             )
             $seen = @{}
             $found = foreach ($owner in $owners) {
@@ -245,7 +250,7 @@ function Get-FreeIPASeededObject {
                 foreach ($holder in $holders) {
                     $searchOptions = @{ all = $true }
                     $searchOptions[$owner.Option] = [object[]]@($holder)
-                    foreach ($cert in @(Invoke-FreeIPARequest -Method 'cert_find' -Options $searchOptions -Find -Connection $Connection)) {
+                    foreach ($cert in @(Invoke-FreeIPARequest -Method 'cert_find' -Options $searchOptions -Find -Connection $activeConnection)) {
                         $serial = & $first $cert.serial_number
                         if ($seen.ContainsKey($serial)) { continue }
                         $seen[$serial] = $true

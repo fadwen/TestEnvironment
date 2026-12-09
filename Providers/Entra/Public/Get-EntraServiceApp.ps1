@@ -62,14 +62,15 @@
         [switch]$TestCredential
     )
 
-    if (-not $TenantId) {
+    $tenantIdInUse = $TenantId
+    if (-not $tenantIdInUse) {
         $connection = Get-EntraConnection
-        $TenantId = $connection.TenantId
+        $tenantIdInUse = $connection.TenantId
     }
 
-    $recordPath = Get-TestCredentialPath -TenantId $TenantId
+    $recordPath = Get-TestCredentialPath -TenantId $tenantIdInUse
     if (-not (Test-Path -LiteralPath $recordPath)) {
-        Write-Warning ("No credential record for tenant $TenantId at $recordPath. Run New-TestServiceApp " +
+        Write-Warning ("No credential record for tenant $tenantIdInUse at $recordPath. Run New-TestServiceApp " +
             "after connecting with -Interactive.")
         return
     }
@@ -96,7 +97,8 @@
             # this reported CertificatePresent and CredentialWorks as false on a store whose
             # password is not the module's own - contradicting a connection that had just
             # succeeded, which is worse than not reporting at all.
-            $stored = Get-EntraStoredCredential -TenantId $TenantId -VaultPassword $VaultPassword -ErrorAction Stop
+            $storedArgs = @{ TenantId = $tenantIdInUse; VaultPassword = $VaultPassword; ErrorAction = 'Stop' }
+            $stored = Get-EntraStoredCredential @storedArgs
             $certificate = $stored.Certificate
         } else {
             $certificate = Get-TestCertificate -Thumbprint $record.certificateThumbprint -ErrorAction Stop
@@ -145,7 +147,7 @@
         } else {
             try {
                 $probe = @{
-                    TenantId = $TenantId
+                    TenantId = $tenantIdInUse
                     ClientId = $record.clientId
                     Certificate = $certificate
                     AuthMode = 'Certificate'

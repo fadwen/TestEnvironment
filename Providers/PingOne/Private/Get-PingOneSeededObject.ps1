@@ -64,9 +64,10 @@ function Get-PingOneSeededObject {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-PingOneConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-PingOneConnection }
 
-    $marker = Get-PingOneSeedMarker -Prefix $Connection.Prefix
+    $marker = Get-PingOneSeedMarker -Prefix $activeConnection.Prefix
     $tag = $marker.Tag
     $prefix = $marker.Prefix
 
@@ -81,30 +82,32 @@ function Get-PingOneSeededObject {
 
     switch ($Type) {
         'Populations' {
-            return @(Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate -Connection $Connection |
+            return @(
+                Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate -Connection $activeConnection |
                     Where-Object { & $isTagged $_ })
         }
 
         'Groups' {
-            return @(Invoke-PingOneRequest -Method GET -Path 'groups' -Paginate -Connection $Connection |
+            return @(Invoke-PingOneRequest -Method GET -Path 'groups' -Paginate -Connection $activeConnection |
                     Where-Object { & $isTagged $_ })
         }
 
         'Resources' {
-            return @(Invoke-PingOneRequest -Method GET -Path 'resources' -Paginate -Connection $Connection |
+            return @(Invoke-PingOneRequest -Method GET -Path 'resources' -Paginate -Connection $activeConnection |
                     Where-Object { $script:PingOnePlatformResourceType -notcontains $_.type } |
                     Where-Object { & $isTagged $_ })
         }
 
         'Applications' {
-            return @(Invoke-PingOneRequest -Method GET -Path 'applications' -Paginate -Connection $Connection |
+            return @(
+                Invoke-PingOneRequest -Method GET -Path 'applications' -Paginate -Connection $activeConnection |
                     Where-Object { $script:PingOnePlatformApplicationType -notcontains $_.type } |
                     Where-Object { & $isTagged $_ })
         }
 
         'Users' {
             $seededPopulationIds = @{}
-            foreach ($population in (Get-PingOneSeededObject -Type Populations -Connection $Connection)) {
+            foreach ($population in (Get-PingOneSeededObject -Type Populations -Connection $activeConnection)) {
                 $seededPopulationIds[[string]$population.id] = $true
             }
 
@@ -115,7 +118,7 @@ function Get-PingOneSeededObject {
             # read whole just to find the seeded few hundred.
             foreach ($populationId in $seededPopulationIds.Keys) {
                 $filter = 'population.id eq "{0}"' -f $populationId
-                foreach ($user in (Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $Connection -Query @{ filter = $filter })) {
+                foreach ($user in (Invoke-PingOneRequest -Method GET -Path 'users' -Paginate -Connection $activeConnection -Query @{ filter = $filter })) {
                     if (-not $claimed.ContainsKey([string]$user.id)) {
                         $claimed[[string]$user.id] = $true
                         $result.Add($user)
@@ -133,8 +136,8 @@ function Get-PingOneSeededObject {
             # needs no guess about which error code means "no such attribute".
             $attributeName = $script:PingOneSeedAttributeName
             $attributeExists = $false
-            foreach ($schema in (Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $Connection)) {
-                $match = @(Invoke-PingOneRequest -Method GET -Path "schemas/$($schema.id)/attributes" -Paginate -Connection $Connection |
+            foreach ($schema in (Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $activeConnection)) {
+                $match = @(Invoke-PingOneRequest -Method GET -Path "schemas/$($schema.id)/attributes" -Paginate -Connection $activeConnection |
                         Where-Object { $_.name -eq $attributeName })
                 if ($match) { $attributeExists = $true; break }
             }
@@ -148,7 +151,7 @@ function Get-PingOneSeededObject {
                     Method = 'GET'
                     Path = 'users'
                     Paginate = $true
-                    Connection = $Connection
+                    Connection = $activeConnection
                     Query = @{ filter = $filter }
                 }
                 $tagged = @(Invoke-PingOneRequest @requestArgs | Where-Object { $null -ne $_ -and $_.id })
@@ -166,10 +169,10 @@ function Get-PingOneSeededObject {
         'Attributes' {
             $declared = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneProfileAttributes.csv') -Encoding UTF8).Name
 
-            $schemas = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $Connection)
+            $schemas = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $activeConnection)
             $result = [System.Collections.Generic.List[object]]::new()
             foreach ($schema in $schemas) {
-                foreach ($attribute in (Invoke-PingOneRequest -Method GET -Path "schemas/$($schema.id)/attributes" -Paginate -Connection $Connection)) {
+                foreach ($attribute in (Invoke-PingOneRequest -Method GET -Path "schemas/$($schema.id)/attributes" -Paginate -Connection $activeConnection)) {
                     # CUSTOM only. A CORE or STANDARD attribute is the platform's, whatever it
                     # is called, and the name check below would otherwise be the only guard.
                     if ($attribute.schemaType -ne 'CUSTOM') { continue }

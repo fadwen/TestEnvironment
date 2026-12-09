@@ -141,9 +141,10 @@
         [int]$MaxRetry = 5
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
 
-    $uri = '{0}/{1}{2}' -f $Connection.GraphBaseUri.TrimEnd('/'), $ApiVersion, $Path
+    $uri = '{0}/{1}{2}' -f $activeConnection.GraphBaseUri.TrimEnd('/'), $ApiVersion, $Path
     if ($Query -and $Query.Count -gt 0) {
         $pairs = foreach ($key in $Query.Keys) {
             if ($null -eq $Query[$key] -or '' -eq $Query[$key]) { continue }
@@ -168,7 +169,7 @@
         while ($true) {
             $attempt++
 
-            $token = Get-EntraAccessToken -AsPlainText -Connection $Connection
+            $token = Get-EntraAccessToken -AsPlainText -Connection $activeConnection
             $headers = @{
                 'Authorization' = "Bearer $token"
                 'Accept' = 'application/json'
@@ -193,7 +194,7 @@
                 if ($statusCode -eq 401 -and -not $renewed) {
                     Write-Verbose "Graph returned 401; renewing the access token and retrying once."
                     $renewed = $true
-                    $null = Get-EntraAccessToken -Force -Connection $Connection
+                    $null = Get-EntraAccessToken -Force -Connection $activeConnection
                     continue
                 }
 

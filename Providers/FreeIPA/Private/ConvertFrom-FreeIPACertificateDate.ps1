@@ -42,9 +42,12 @@ function ConvertFrom-FreeIPACertificateDate {
     )
 
     if ($null -eq $Value) { return $null }
-    if ($Value -is [array]) { if ($Value.Count -eq 0) { return $null } else { $Value = $Value[0] } }
+    $singleValue = $Value
+    if ($singleValue -is [array]) {
+        if ($singleValue.Count -eq 0) { return $null } else { $singleValue = $singleValue[0] }
+    }
 
-    $text = ([string]$Value) -replace '\s+', ' '
+    $text = ([string]$singleValue) -replace '\s+', ' '
     $culture = [System.Globalization.CultureInfo]::InvariantCulture
     $parsed = [datetime]::MinValue
     if ([datetime]::TryParseExact($text, 'ddd MMM d HH:mm:ss yyyy \U\T\C', $culture,

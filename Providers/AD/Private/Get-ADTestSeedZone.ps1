@@ -56,22 +56,24 @@ function Get-ADTestSeedZone {
         [hashtable]$Domain
     )
 
-    if (-not $Marker) { $Marker = Get-ADTestSeedMarker }
-    if (-not $Domain) { $Domain = Get-ADTestDomain }
+    $seedMarker = $Marker
+    if (-not $seedMarker) { $seedMarker = Get-ADTestSeedMarker }
+    $domainInfo = $Domain
+    if (-not $domainInfo) { $domainInfo = Get-ADTestDomain }
 
-    if ([string]::IsNullOrWhiteSpace($Domain.DNSName)) {
+    if ([string]::IsNullOrWhiteSpace($domainInfo.DNSName)) {
         throw 'The domain has no DNS name, so the seed zone cannot be resolved.'
     }
 
     # A DNS label cannot hold the prefix as it is written elsewhere: the trailing hyphen is
     # legal but the upper case is not conventional, so the zone takes the lower-case form,
     # the same one the FreeIPA provider uses for its own names.
-    $label = ($Marker.Prefix.ToLowerInvariant() -replace '[^a-z0-9-]', '-').Trim('-')
+    $label = ($seedMarker.Prefix.ToLowerInvariant() -replace '[^a-z0-9-]', '-').Trim('-')
     $octets = @($script:ADTestSeedSubnet -split '\.')
     [array]::Reverse($octets)
 
     return @{
-        Forward = '{0}-lab.{1}' -f $label, $Domain.DNSName
+        Forward = '{0}-lab.{1}' -f $label, $domainInfo.DNSName
         Reverse = '{0}.in-addr.arpa' -f ($octets -join '.')
         Subnet = $script:ADTestSeedSubnet
         NetworkId = '{0}.0.0/16' -f $script:ADTestSeedSubnet

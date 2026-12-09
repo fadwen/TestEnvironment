@@ -40,6 +40,7 @@ function Get-AuthentikServiceAccountName {
         [PSObject]$Marker
     )
 
-    if (-not $Marker) { $Marker = Get-AuthentikSeedMarker }
-    return '{0}-automation' -f $Marker.SlugPrefix
+    $seedMarker = $Marker
+    if (-not $seedMarker) { $seedMarker = Get-AuthentikSeedMarker }
+    return '{0}-automation' -f $seedMarker.SlugPrefix
 }

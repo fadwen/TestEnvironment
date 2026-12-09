@@ -61,20 +61,22 @@ function Get-ADTestDnsZoneObject {
         [string]$ForestDN
     )
 
-    if (-not $DomainDN -or -not $ForestDN) {
+    $forestDistinguishedName = $ForestDN
+    $domainDistinguishedName = $DomainDN
+    if (-not $domainDistinguishedName -or -not $forestDistinguishedName) {
         $domain = Get-ADTestDomain
-        if (-not $DomainDN) { $DomainDN = $domain.DomainDN }
-        if (-not $ForestDN) { $ForestDN = $domain.ForestDN }
+        if (-not $domainDistinguishedName) { $domainDistinguishedName = $domain.DomainDN }
+        if (-not $forestDistinguishedName) { $forestDistinguishedName = $domain.ForestDN }
     }
-    if (-not $ForestDN) { $ForestDN = $DomainDN }
+    if (-not $forestDistinguishedName) { $forestDistinguishedName = $domainDistinguishedName }
 
     # The forest partition hangs off the forest root, not off the connected domain. The two
     # are the same DN in a single-domain forest, which is why searching under the domain
     # looked right for as long as it was only tried there.
     $searchBases = @(
-        "DC=DomainDnsZones,$DomainDN"
-        "DC=ForestDnsZones,$ForestDN"
-        "CN=MicrosoftDNS,CN=System,$DomainDN"
+        "DC=DomainDnsZones,$domainDistinguishedName"
+        "DC=ForestDnsZones,$forestDistinguishedName"
+        "CN=MicrosoftDNS,CN=System,$domainDistinguishedName"
     )
 
     foreach ($searchBase in $searchBases) {

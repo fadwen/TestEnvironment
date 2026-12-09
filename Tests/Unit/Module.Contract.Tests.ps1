@@ -1181,6 +1181,109 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'never assigns to a parameter of the function it is in' {
+        # STY-16. Variable names ignore case, so a local that shares a parameter's name replaces
+        # what the caller passed: New-OktaUserType's loop once overwrote its -TypeName filter.
+        # A default that depends on the session is filled into a local of another name. A write
+        # is an assignment, each name on the left of a multiple assignment, a foreach variable,
+        # or ++ and --. A block or a nested function that declares the same name as a parameter
+        # of its own is its own scope and is left out; one that does not is still the function's.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findParameterWrite = {
+            param($Ast, [string]$Path)
+
+            $declared = {
+                param($Node)
+                $parameters = $null
+                if ($Node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                    $parameters = $Node.Parameters
+                    if ($Node.Body.ParamBlock) { $parameters = $Node.Body.ParamBlock.Parameters }
+                } elseif ($Node -is [System.Management.Automation.Language.ScriptBlockAst] -and $Node.ParamBlock) {
+                    $parameters = $Node.ParamBlock.Parameters
+                }
+                @($parameters | Where-Object { $_ } | ForEach-Object { $_.Name.VariablePath.UserPath })
+            }
+            $incrementKinds = 'PlusPlus', 'MinusMinus', 'PostfixPlusPlus', 'PostfixMinusMinus'
+
+            $functions = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true)
+            foreach ($function in $functions) {
+                $names = @(& $declared $function)
+                if ($names.Count -eq 0) { continue }
+
+                $targets = foreach ($node in $function.Body.FindAll({ $true }, $true)) {
+                    $written = @()
+                    if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                        $written = if ($node.Left -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                            $node.Left.Elements
+                        } else {
+                            $node.Left
+                        }
+                    } elseif ($node -is [System.Management.Automation.Language.ForEachStatementAst]) {
+                        $written = $node.Variable
+                    } elseif ($node -is [System.Management.Automation.Language.UnaryExpressionAst] -and
+                        $incrementKinds -contains [string]$node.TokenKind) {
+                        $written = $node.Child
+                    }
+                    foreach ($target in $written) {
+                        if ($target -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                            $target = $target.Child
+                        }
+                        if ($target -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                            $target.VariablePath.IsUnqualified -and
+                            $names -contains $target.VariablePath.UserPath) {
+                            $target
+                        }
+                    }
+                }
+
+                foreach ($target in $targets) {
+                    $name = $target.VariablePath.UserPath
+                    $ownScope = $true
+                    $parent = $target.Parent
+                    while ($null -ne $parent -and $parent -ne $function.Body) {
+                        if (@(& $declared $parent) -contains $name) {
+                            $ownScope = $false
+                            break
+                        }
+                        $parent = $parent.Parent
+                    }
+                    if ($ownScope) {
+                        '{0}:{1} {2} ${3}' -f $Path, $target.Extent.StartLineNumber, $function.Name, $name
+                    }
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding every form it must refuse and the one it allows.
+        $snippet = @(
+            'function Test-Write {'
+            '    param($Name, $Other, $Count, $Connection, $Uri)'
+            '    $Name = 1'
+            '    foreach ($Other in 1, 2) { }'
+            '    $first, $Count = 1, 2'
+            '    $Count++'
+            '    $send = { param($Body) $Connection = $null }'
+            '    $own = { param($Uri) $Uri = 2 }'
+            '    $reader = $null; $line = $reader.ReadLine()'
+            '}'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findParameterWrite $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ')[-1] })
+        ($found -join ',') | Should-Be '$Name,$Other,$Count,$Count,$Connection'
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                & $findParameterWrite $source.Ast $source.Path
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'never falls back to a prompt for a value or a confirmation' {
         # SEC-05 and FUN-32. Read-Host, Get-Credential and the host's own prompt methods wait for
         # an answer a scheduled task or a CI runner cannot give, and Read-Host there reads end of

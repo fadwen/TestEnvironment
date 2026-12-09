@@ -71,7 +71,8 @@
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
 
     $ids = @($ObjectId | Where-Object { $_ })
     if ($ids.Count -eq 0) { return 0 }
@@ -82,7 +83,7 @@
             Method = 'POST'
             # The $ref form, so the object is referenced rather than created inside the unit.
             Url = "/directory/administrativeUnits/$UnitId/members/`$ref"
-            Body = @{ '@odata.id' = "$($Connection.GraphBaseUri)/v1.0/directoryObjects/$id" }
+            Body = @{ '@odata.id' = "$($activeConnection.GraphBaseUri)/v1.0/directoryObjects/$id" }
         }
     }
 
@@ -92,7 +93,7 @@
     # reported the other 233 as failures.
     $batchArgs = @{
         Request = $requests
-        Connection = $Connection
+        Connection = $activeConnection
         RetryOnNotFound = $true
         Activity = $Activity
         ShowProgress = $ShowProgress

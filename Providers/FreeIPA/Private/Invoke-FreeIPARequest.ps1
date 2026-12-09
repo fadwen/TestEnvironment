@@ -106,7 +106,8 @@ function Invoke-FreeIPARequest {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-FreeIPAConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-FreeIPAConnection }
 
     $requestOptions = @{}
     if ($Options) {
@@ -115,7 +116,7 @@ function Invoke-FreeIPARequest {
             $requestOptions[[string]$key] = $Options[$key]
         }
     }
-    if ($Connection.ApiVersion -and -not $requestOptions.ContainsKey('version')) { $requestOptions['version'] = [string]$Connection.ApiVersion }
+    if ($activeConnection.ApiVersion -and -not $requestOptions.ContainsKey('version')) { $requestOptions['version'] = [string]$activeConnection.ApiVersion }
     if ($Find -and -not $NoLimit) {
         if (-not $requestOptions.ContainsKey('sizelimit')) { $requestOptions['sizelimit'] = 0 }
         if (-not $requestOptions.ContainsKey('timelimit')) { $requestOptions['timelimit'] = 0 }
@@ -133,12 +134,12 @@ function Invoke-FreeIPARequest {
     $attempt = 0
     while ($true) {
         $attempt++
-        $response = Send-FreeIPAHttpRequest -Connection $Connection -Path '/ipa/session/json' -Json $json -Accept 'application/json'
+        $response = Send-FreeIPAHttpRequest -Connection $activeConnection -Path '/ipa/session/json' -Json $json -Accept 'application/json'
 
         if ($response.StatusCode -eq 401) {
-            if ($attempt -ge 2) { throw "FreeIPA $Method failed: the session could not be renewed at $($Connection.BaseUrl)." }
+            if ($attempt -ge 2) { throw "FreeIPA $Method failed: the session could not be renewed at $($activeConnection.BaseUrl)." }
             Write-Verbose 'The FreeIPA session has expired; opening a new one.'
-            $login = Connect-FreeIPASession -Connection $Connection
+            $login = Connect-FreeIPASession -Connection $activeConnection
             if (-not $login.Success) {
                 throw "FreeIPA $Method failed: the session expired and the credential was rejected ($($login.Reason))."
             }
