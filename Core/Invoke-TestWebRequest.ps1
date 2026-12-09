@@ -229,15 +229,15 @@
         try { $status = [int]$errorResponse.StatusCode } catch { $status = 0 }
         if ($status -le 0) { throw }
 
-        $body = $null
+        $responseBody = $null
         if ($thrown.ErrorDetails -and -not [string]::IsNullOrEmpty($thrown.ErrorDetails.Message)) {
-            $body = $thrown.ErrorDetails.Message
+            $responseBody = $thrown.ErrorDetails.Message
         } elseif ($errorResponse.PSObject.Methods['GetResponseStream']) {
             try {
                 $stream = $errorResponse.GetResponseStream()
                 if ($stream) {
                     $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8)
-                    try { $body = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                    try { $responseBody = $reader.ReadToEnd() } finally { $reader.Dispose() }
                 }
             } catch { Write-Verbose "Could not read the failed response's body: $($_.Exception.Message)" }
         }
@@ -259,7 +259,7 @@
             StatusCode = $status
             StatusDescription = $description
             Headers = (& $toHeaderTable $headerSource)
-            Body = $body
+            Body = $responseBody
             InnerException = $thrown.Exception
         }
         $failure = New-TestWebRequestError @errorArgs

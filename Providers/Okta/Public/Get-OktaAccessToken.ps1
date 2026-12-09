@@ -91,7 +91,8 @@
         [switch]$AsPlainText
     )
 
-    if (-not $CredentialPath) {
+    $credentialFile = $CredentialPath
+    if (-not $credentialFile) {
         $connection = Get-OktaConnection -AllowNone
         $resolvedOrg = if ($OrgUrl) { $OrgUrl } elseif ($connection) { $connection.OrgUrl } else { $null }
 
@@ -99,10 +100,10 @@
             throw ('Specify -CredentialPath or -OrgUrl, or connect first, so the credential ' +
                 'file can be located.')
         }
-        $CredentialPath = Get-OktaCredentialPath -OrgUrl $resolvedOrg
+        $credentialFile = Get-OktaCredentialPath -OrgUrl $resolvedOrg
     }
 
-    $importArgs = @{ Path = $CredentialPath }
+    $importArgs = @{ Path = $credentialFile }
     if ($VaultPassword) { $importArgs.VaultPassword = $VaultPassword }
     $credential = Import-OktaAppCredential @importArgs
 
@@ -111,7 +112,7 @@
 
     $requestedScopes = if ($Scope) { $Scope } else { @($credential.scopes) }
     if (-not $requestedScopes -or $requestedScopes.Count -eq 0) {
-        throw ("The credential at '$CredentialPath' records no scopes and none were passed. " +
+        throw ("The credential at '$credentialFile' records no scopes and none were passed. " +
             'Pass -Scope with the scopes the app was granted.')
     }
 
@@ -158,6 +159,6 @@
         ExpiresUtc = [DateTime]::UtcNow.AddSeconds([int]$response.expires_in)
         ClientId = $credential.clientId
         OrgUrl = $tokenOrg
-        CredentialPath = $CredentialPath
+        CredentialPath = $credentialFile
     }
 }

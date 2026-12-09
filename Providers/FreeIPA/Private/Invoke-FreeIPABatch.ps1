@@ -50,7 +50,8 @@ function Invoke-FreeIPABatch {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-FreeIPAConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-FreeIPAConnection }
     $commands = @($Command | Where-Object { $null -ne $_ })
     if ($commands.Count -eq 0) { return }
 
@@ -76,13 +77,13 @@ function Invoke-FreeIPABatch {
                         if ($null -ne $item.Options[$key]) { $options[[string]$key] = $item.Options[$key] }
                     }
                 }
-                if ($Connection.ApiVersion -and -not $options.ContainsKey('version')) { $options['version'] = [string]$Connection.ApiVersion }
+                if ($activeConnection.ApiVersion -and -not $options.ContainsKey('version')) { $options['version'] = [string]$activeConnection.ApiVersion }
                 @{ method = [string]$item.Method; params = @(, [object[]]@($item.Arguments)) + @(, $options) }
             })
 
         $answers = @()
         try {
-            $envelope = Invoke-FreeIPARequest -Method 'batch' -Arguments $calls -Options @{} -Connection $Connection
+            $envelope = Invoke-FreeIPARequest -Method 'batch' -Arguments $calls -Options @{} -Connection $activeConnection
             if ($envelope -and $envelope.PSObject.Properties['results']) { $answers = @($envelope.results) }
         } catch {
             $message = $_.Exception.Message

@@ -70,16 +70,17 @@ function Resolve-OneLoginSeedName {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-OneLoginConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-OneLoginConnection }
 
-    $prefix = (Get-OneLoginSeedMarker -Prefix $Connection.Prefix).Prefix
+    $prefix = (Get-OneLoginSeedMarker -Prefix $activeConnection.Prefix).Prefix
 
     switch ($Kind) {
         'DisplayName' { return '{0}{1}' -f $prefix, $Key }
         'Username' { return ('{0}{1}' -f $prefix, $Key).ToLowerInvariant() }
         'Email' {
             $username = ('{0}{1}' -f $prefix, $Key).ToLowerInvariant()
-            return '{0}@{1}' -f $username, $Connection.EmailDomain
+            return '{0}@{1}' -f $username, $activeConnection.EmailDomain
         }
     }
 }

@@ -47,9 +47,10 @@ function Get-AuthentikSeedMarker {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-AuthentikConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-AuthentikConnection }
 
-    $shared = Get-TestSeedMarker -Prefix $Connection.Prefix
+    $shared = Get-TestSeedMarker -Prefix $activeConnection.Prefix
     $slugPrefix = ($shared.Prefix.ToLowerInvariant() -replace '[^a-z0-9-]', '-').TrimEnd('-')
 
     return [PSCustomObject]@{

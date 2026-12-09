@@ -98,8 +98,9 @@
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false
     Import-Module Microsoft.PowerShell.SecretStore -ErrorAction Stop -Verbose:$false
 
-    if (-not $VaultPassword) {
-        $VaultPassword = ConvertTo-SecureString -String 'TestEnvironmentPassword' -AsPlainText -Force
+    $storePassword = $VaultPassword
+    if (-not $storePassword) {
+        $storePassword = ConvertTo-SecureString -String 'TestEnvironmentPassword' -AsPlainText -Force
     }
 
     # SecretStore configuration is per USER, not per vault, and it is shared with anything else
@@ -118,7 +119,7 @@
         # first access, and a prompt in an unattended run is indistinguishable from a hang.
         $configurationArgs = @{
             Authentication = 'Password'
-            Password = $VaultPassword
+            Password = $storePassword
             Interaction = 'None'
             Confirm = $false
             ErrorAction = 'Stop'
@@ -149,7 +150,7 @@
         # weakens the store: these are this project's own published defaults, on the caller's
         # own machine, and the alternative is a working credential made unreachable by a rename.
         $attempts = @(
-            $VaultPassword
+            $storePassword
             if (-not $PSBoundParameters.ContainsKey('VaultPassword')) {
                 $legacyDefaults = 'OktaTestEnvironmentPassword', 'ADTestEnvironmentPassword',
                     'EntraTestEnvironmentPassword'

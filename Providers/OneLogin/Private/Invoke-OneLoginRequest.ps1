@@ -111,7 +111,8 @@ function Invoke-OneLoginRequest {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-OneLoginConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-OneLoginConnection }
 
     # Copied to locals for the $send block below, which is the only place they are read and which
     # the analyzer does not look inside when it decides whether a parameter is used.
@@ -120,9 +121,9 @@ function Invoke-OneLoginRequest {
     $ignoredStatus = $IgnoreStatus
 
     $base = if ($Path.StartsWith('/')) {
-        'https://{0}{1}' -f $Connection.ApiHost, $Path
+        'https://{0}{1}' -f $activeConnection.ApiHost, $Path
     } else {
-        'https://{0}/api/2/{1}' -f $Connection.ApiHost, $Path
+        'https://{0}/api/2/{1}' -f $activeConnection.ApiHost, $Path
     }
 
     $buildUri = {
@@ -146,7 +147,7 @@ function Invoke-OneLoginRequest {
             $arguments = @{
                 Method = $requestMethod
                 Uri = $Uri
-                Headers = @{ Authorization = 'Bearer {0}' -f (Get-OneLoginAccessToken -Connection $Connection -AsPlainText) }
+                Headers = @{ Authorization = 'Bearer {0}' -f (Get-OneLoginAccessToken -Connection $activeConnection -AsPlainText) }
             }
             if ($null -ne $requestBody) { $arguments['Body'] = $requestBody }
 
@@ -164,7 +165,7 @@ function Invoke-OneLoginRequest {
                 if ($detail.Status -eq 401 -and -not $renewed) {
                     Write-Verbose 'OneLogin refused the token; renewing it once and retrying'
                     $renewed = $true
-                    $Connection.AccessToken = $null
+                    $activeConnection.AccessToken = $null
                     continue
                 }
 

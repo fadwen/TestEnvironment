@@ -82,8 +82,9 @@ function Get-AuthentikSeededObject {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-AuthentikConnection }
-    $marker = Get-AuthentikSeedMarker -Connection $Connection
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-AuthentikConnection }
+    $marker = Get-AuthentikSeedMarker -Connection $activeConnection
     $prefix = $marker.Prefix
     $slugPrefix = '{0}-' -f $marker.SlugPrefix
 
@@ -117,7 +118,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/core/users/'
                 Query = @{ path = $marker.UserPath }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $users = @(Invoke-AuthentikRequest @requestArgs)
@@ -131,7 +132,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/core/groups/'
                 Query = @{ search = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $groups = @(Invoke-AuthentikRequest @requestArgs)
@@ -142,7 +143,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/core/applications/'
                 Query = @{ search = $marker.SlugPrefix; superuser_full_list = 'true' }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $applications = @(Invoke-AuthentikRequest @requestArgs)
@@ -152,12 +153,12 @@ function Get-AuthentikSeededObject {
                 })
         }
         'Providers' {
-            $ownedSlugs = @((Get-AuthentikSeededObject -Type Applications -Connection $Connection).slug)
+            $ownedSlugs = @((Get-AuthentikSeededObject -Type Applications -Connection $activeConnection).slug)
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/providers/all/'
                 Query = @{ search = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $providers = @(Invoke-AuthentikRequest @requestArgs)
@@ -167,13 +168,13 @@ function Get-AuthentikSeededObject {
                 })
         }
         'Entitlements' {
-            $applications = @(Get-AuthentikSeededObject -Type Applications -Connection $Connection)
+            $applications = @(Get-AuthentikSeededObject -Type Applications -Connection $activeConnection)
             $entitlements = foreach ($application in $applications) {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = '/core/application_entitlements/'
                     Query = @{ app = [string]$application.pk }
-                    Connection = $Connection
+                    Connection = $activeConnection
                     Paginate = $true
                 }
                 @(Invoke-AuthentikRequest @requestArgs) |
@@ -190,14 +191,20 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/propertymappings/provider/scope/'
                 Query = @{ managed__isnull = 'true' }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $mappings = @(Invoke-AuthentikRequest @requestArgs)
             return @($mappings | Where-Object { (& $startsWithPrefix $_.name) -and -not $_.managed })
         }
         'Roles' {
-            $roles = @(Invoke-AuthentikRequest -Method GET -Path '/rbac/roles/' -Connection $Connection -Paginate)
+            $rolesRequest = @{
+                Method = 'GET'
+                Path = '/rbac/roles/'
+                Connection = $activeConnection
+                Paginate = $true
+            }
+            $roles = @(Invoke-AuthentikRequest @rolesRequest)
             return @($roles | Where-Object { & $startsWithPrefix $_.name })
         }
         'Outposts' {
@@ -205,7 +212,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/outposts/instances/'
                 Query = @{ name__icontains = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $outposts = @(Invoke-AuthentikRequest @requestArgs)
@@ -216,7 +223,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/flows/instances/'
                 Query = @{ search = $marker.SlugPrefix }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $flows = @(Invoke-AuthentikRequest @requestArgs)
@@ -227,7 +234,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/stages/all/'
                 Query = @{ search = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $stages = @(Invoke-AuthentikRequest @requestArgs)
@@ -238,7 +245,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/crypto/certificatekeypairs/'
                 Query = @{ search = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $keypairs = @(Invoke-AuthentikRequest @requestArgs)
@@ -249,7 +256,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/policies/all/'
                 Query = @{ search = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $policies = @(Invoke-AuthentikRequest @requestArgs)
@@ -260,7 +267,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/events/rules/'
                 Query = @{ search = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $rules = @(Invoke-AuthentikRequest @requestArgs)
@@ -271,7 +278,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/events/transports/'
                 Query = @{ search = $prefix.TrimEnd('-') }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $transports = @(Invoke-AuthentikRequest @requestArgs)
@@ -283,7 +290,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/core/tokens/'
                 Query = @{ search = $marker.SlugPrefix }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $tokens = @(Invoke-AuthentikRequest @requestArgs)
@@ -297,7 +304,7 @@ function Get-AuthentikSeededObject {
                 Method = 'GET'
                 Path = '/stages/invitation/invitations/'
                 Query = @{ search = $marker.SlugPrefix }
-                Connection = $Connection
+                Connection = $activeConnection
                 Paginate = $true
             }
             $invitations = @(Invoke-AuthentikRequest @requestArgs)

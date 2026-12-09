@@ -52,13 +52,14 @@
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
 
     # The prefix, tag and description come from Core, so every provider stamps the same
     # thing and an object is recognisable as this module's work whichever directory it is
     # sitting in. This function survives only to add UpnSuffix, which is Entra's alone and
     # which eighteen callers already read off the marker.
-    $shared = Get-TestSeedMarker -Prefix $Connection.Prefix
+    $shared = Get-TestSeedMarker -Prefix $activeConnection.Prefix
 
     return [PSCustomObject]@{
         PSTypeName = 'EntraSeedMarker'
@@ -66,6 +67,6 @@
         Tag = $shared.Tag
         Description = $shared.Description
         DescriptionPattern = $shared.DescriptionPattern
-        UpnSuffix = $Connection.UpnSuffix
+        UpnSuffix = $activeConnection.UpnSuffix
     }
 }

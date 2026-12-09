@@ -117,14 +117,15 @@
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-PingOneConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-PingOneConnection }
 
     $uri = if ($Path -match '^https?://') {
         $Path
     } elseif ($Path.StartsWith('/')) {
-        'https://{0}/v1{1}' -f $Connection.ApiHost, $Path
+        'https://{0}/v1{1}' -f $activeConnection.ApiHost, $Path
     } else {
-        'https://{0}/v1/environments/{1}/{2}' -f $Connection.ApiHost, $Connection.EnvironmentId, $Path
+        'https://{0}/v1/environments/{1}/{2}' -f $activeConnection.ApiHost, $activeConnection.EnvironmentId, $Path
     }
 
     if ($Query -and $Query.Count -gt 0) {
@@ -145,7 +146,7 @@
             Method = $Method
             Uri = $uri
             Headers = @{
-                Authorization = 'Bearer {0}' -f (Get-PingOneAccessToken -Connection $Connection -AsPlainText)
+                Authorization = 'Bearer {0}' -f (Get-PingOneAccessToken -Connection $activeConnection -AsPlainText)
             }
         }
         if ($null -ne $Body) { $arguments['Body'] = $Body }

@@ -53,12 +53,13 @@ function Get-EntraBootstrapState {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) {
-        $Connection = Get-EntraConnection
+    $activeConnection = $Connection
+    if (-not $activeConnection) {
+        $activeConnection = Get-EntraConnection
     }
 
-    $marker = Get-EntraSeedMarker -Connection $Connection
-    $tenantId = $Connection.TenantId
+    $marker = Get-EntraSeedMarker -Connection $activeConnection
+    $tenantId = $activeConnection.TenantId
 
     # --- The tenant ------------------------------------------------------------------------
     # The same discovery Get-EntraSeededObject uses to EXCLUDE the service app from teardown,
@@ -71,7 +72,7 @@ function Get-EntraBootstrapState {
         $requestArgs = @{
             Method = 'GET'
             Path = '/applications'
-            Connection = $Connection
+            Connection = $activeConnection
             Paginate = $true
             ConsistencyLevel = $true
             Query = @{
@@ -157,7 +158,7 @@ function Get-EntraBootstrapState {
         PSTypeName = 'EntraBootstrapState'
         Scenario = $scenario
         TenantId = $tenantId
-        TenantName = $Connection.TenantName
+        TenantName = $activeConnection.TenantName
         TenantChecked = $tenantChecked
         CheckError = $checkError
         Applications = @($applications)

@@ -71,16 +71,17 @@ function Resolve-PingOneSeedName {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-PingOneConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-PingOneConnection }
 
-    $prefix = (Get-PingOneSeedMarker -Prefix $Connection.Prefix).Prefix
+    $prefix = (Get-PingOneSeedMarker -Prefix $activeConnection.Prefix).Prefix
 
     switch ($Kind) {
         'DisplayName' { return '{0}{1}' -f $prefix, $Key }
         'Username' { return ('{0}{1}' -f $prefix, $Key).ToLowerInvariant() }
         'Email' {
             $username = ('{0}{1}' -f $prefix, $Key).ToLowerInvariant()
-            return '{0}@{1}' -f $username, $Connection.EmailDomain
+            return '{0}@{1}' -f $username, $activeConnection.EmailDomain
         }
     }
 }

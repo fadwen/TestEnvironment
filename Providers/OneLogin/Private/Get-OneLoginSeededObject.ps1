@@ -147,9 +147,10 @@ function Get-OneLoginSeededObject {
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-OneLoginConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-OneLoginConnection }
 
-    $marker = Get-OneLoginSeedMarker -Prefix $Connection.Prefix
+    $marker = Get-OneLoginSeedMarker -Prefix $activeConnection.Prefix
     $tag = $marker.Tag
     $prefix = $marker.Prefix
     $attribute = $script:OneLoginSeedAttribute
@@ -170,7 +171,7 @@ function Get-OneLoginSeededObject {
     # ConvertFrom-Json hands back as one object; ForEach-Object unrolls it on both editions.
     $list = {
         param([string]$Path, [hashtable]$Query)
-        $arguments = @{ Method = 'GET'; Path = $Path; Connection = $Connection }
+        $arguments = @{ Method = 'GET'; Path = $Path; Connection = $activeConnection }
         if ($Query) { $arguments['Query'] = $Query }
         @(Invoke-OneLoginRequest @arguments | ForEach-Object { $_ } | Where-Object { $null -ne $_ })
     }
@@ -184,28 +185,32 @@ function Get-OneLoginSeededObject {
     $needApps = $Type -in 'Roles', 'AppRules'
     $needRoles = $Type -in 'Mappings', 'AppRules', 'Hooks'
     $needGroups = $Type -eq 'Policies'
+    $ownedUserIds = $OwnedUserId
     if ($needUsers -and -not $PSBoundParameters.ContainsKey('OwnedUserId')) {
-        $OwnedUserId = @(Get-OneLoginSeededObject -Type Users -Connection $Connection | ForEach-Object { [string]$_.id })
+        $ownedUserIds = @(Get-OneLoginSeededObject -Type Users -Connection $activeConnection | ForEach-Object { [string]$_.id })
     }
+    $ownedAppIds = $OwnedAppId
     if ($needApps -and -not $PSBoundParameters.ContainsKey('OwnedAppId')) {
-        $OwnedAppId = @(Get-OneLoginSeededObject -Type Apps -Connection $Connection | ForEach-Object { [string]$_.id })
+        $ownedAppIds = @(Get-OneLoginSeededObject -Type Apps -Connection $activeConnection | ForEach-Object { [string]$_.id })
     }
+    $ownedRoleIds = $OwnedRoleId
     if ($needRoles -and -not $PSBoundParameters.ContainsKey('OwnedRoleId')) {
-        $OwnedRoleId = @(Get-OneLoginSeededObject -Type Roles -Connection $Connection | ForEach-Object { [string]$_.id })
+        $ownedRoleIds = @(Get-OneLoginSeededObject -Type Roles -Connection $activeConnection | ForEach-Object { [string]$_.id })
     }
+    $ownedGroupIds = $OwnedGroupId
     if ($needGroups -and -not $PSBoundParameters.ContainsKey('OwnedGroupId')) {
-        $OwnedGroupId = @(Get-OneLoginSeededObject -Type Groups -OwnedUserId $OwnedUserId -Connection $Connection | ForEach-Object { [string]$_.id })
+        $ownedGroupIds = @(Get-OneLoginSeededObject -Type Groups -OwnedUserId $ownedUserIds -Connection $activeConnection | ForEach-Object { [string]$_.id })
     }
-    $ownedUsers = & $idSet $OwnedUserId
-    $ownedApps = & $idSet $OwnedAppId
-    $ownedRoles = & $idSet $OwnedRoleId
-    $ownedGroups = & $idSet $OwnedGroupId
+    $ownedUsers = & $idSet $ownedUserIds
+    $ownedApps = & $idSet $ownedAppIds
+    $ownedRoles = & $idSet $ownedRoleIds
+    $ownedGroups = & $idSet $ownedGroupIds
 
     # A role a mapping, hook or rule names is acceptable when it is seeded, or when it no longer exists
     # in the account at all. Only a role that exists and is not seeded disqualifies.
     $acceptableRole = { $true }
     if ($needRoles) {
-        $existingRoles = & $idSet @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $Connection |
+        $existingRoles = & $idSet @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $activeConnection |
                 Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
         $acceptableRole = { param([string]$Id) $ownedRoles.Contains($Id) -or -not $existingRoles.Contains($Id) }.GetNewClosure()
     }
@@ -228,7 +233,7 @@ function Get-OneLoginSeededObject {
             # The fields are named: the listing leaves custom_attributes out unless asked, and the
             # check below would then prove nobody.
             $query = @{ ('custom_attributes.{0}' -f $attribute) = $tag; fields = $script:OneLoginUserFields }
-            return @(Invoke-OneLoginRequest -Method GET -Path 'users' -Query $query -Paginate -Connection $Connection |
+            return @(Invoke-OneLoginRequest -Method GET -Path 'users' -Query $query -Paginate -Connection $activeConnection |
                     Where-Object {
                         $null -ne $_ -and $_.id -and
                         (& $hasPrefix $_.username) -and
@@ -239,7 +244,8 @@ function Get-OneLoginSeededObject {
 
         { $_ -in 'Apps', 'ApiAuthorizations' } {
             $path = if ($Type -eq 'Apps') { 'apps' } else { 'api_authorizations' }
-            $candidates = @(Invoke-OneLoginRequest -Method GET -Path $path -Paginate -Connection $Connection |
+            $candidates = @(
+                Invoke-OneLoginRequest -Method GET -Path $path -Paginate -Connection $activeConnection |
                     Where-Object { $null -ne $_ -and $_.id -and (& $hasPrefix $_.name) })
             $proved = { param($object) ([string]$object.description).Contains($tag) }
             if ($Unproven) {
@@ -251,11 +257,12 @@ function Get-OneLoginSeededObject {
 
         'SelfRegistration' {
             $result = [System.Collections.Generic.List[object]]::new()
-            $listed = Invoke-OneLoginRequest -Method GET -Path 'self_registration_profiles' -Connection $Connection
+            $profilePath = 'self_registration_profiles'
+            $listed = Invoke-OneLoginRequest -Method GET -Path $profilePath -Connection $activeConnection
             foreach ($summary in @($listed.self_registration_profiles | Where-Object { $null -ne $_ })) {
                 if (-not $summary.id -or -not (& $hasPrefix $summary.name)) { continue }
                 # The listing may leave the help text out; the profile itself carries it.
-                $detail = Invoke-OneLoginRequest -Method GET -Path "self_registration_profiles/$($summary.id)" -IgnoreStatus 404 -Connection $Connection
+                $detail = Invoke-OneLoginRequest -Method GET -Path "self_registration_profiles/$($summary.id)" -IgnoreStatus 404 -Connection $activeConnection
                 $registration = if ($detail -and $detail.self_registration_profile) { $detail.self_registration_profile } else { $summary }
                 $reason = $null
                 if (-not ([string]$registration.helptext).Contains($tag)) { $reason = 'The name carries the prefix but the help text does not carry the seed tag' }
@@ -270,7 +277,7 @@ function Get-OneLoginSeededObject {
 
         'Roles' {
             $result = [System.Collections.Generic.List[object]]::new()
-            foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $Connection)) {
+            foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $activeConnection)) {
                 if ($null -eq $role -or -not $role.id -or -not (& $hasPrefix $role.name)) { continue }
 
                 $users = @($role.users | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
@@ -306,11 +313,11 @@ function Get-OneLoginSeededObject {
             foreach ($policy in (& $list 'policies')) { $policyById[[string]$policy.id] = $policy }
 
             $result = [System.Collections.Generic.List[object]]::new()
-            foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $Connection)) {
+            foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $activeConnection)) {
                 if ($null -eq $group -or -not $group.id -or -not (& $hasPrefix $group.name)) { continue }
 
                 # The group itself, because the listing leaves its administrators out.
-                $detail = Invoke-OneLoginRequest -Method GET -Path "groups/$($group.id)" -IgnoreStatus 404 -Connection $Connection
+                $detail = Invoke-OneLoginRequest -Method GET -Path "groups/$($group.id)" -IgnoreStatus 404 -Connection $activeConnection
                 if ($null -eq $detail) { continue }
                 # Every member, asked of the users endpoint rather than read from the group, which
                 # is the one listing that is guaranteed to include people this module did not make.
@@ -319,7 +326,7 @@ function Get-OneLoginSeededObject {
                     Path = 'users'
                     Query = @{ group_id = [string]$group.id; fields = 'id' }
                     Paginate = $true
-                    Connection = $Connection
+                    Connection = $activeConnection
                 }
                 $members = @(Invoke-OneLoginRequest @requestArgs | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
                 $admins = @($detail.admins | Where-Object { $null -ne $_ })
@@ -348,7 +355,7 @@ function Get-OneLoginSeededObject {
             # Which groups use each policy. A policy is proved by them, so every group in the
             # account is read, not only the seeded ones.
             $usedBy = @{}
-            foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $Connection)) {
+            foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $activeConnection)) {
                 if ($null -eq $group -or -not $group.policy_id) { continue }
                 $key = [string]$group.policy_id
                 if (-not $usedBy.ContainsKey($key)) { $usedBy[$key] = [System.Collections.Generic.List[string]]::new() }
@@ -465,7 +472,7 @@ function Get-OneLoginSeededObject {
                 if (-not $summary.id) { continue }
                 # The hook itself, because the listing leaves its code out, and the code is where the
                 # marker is.
-                $hook = Invoke-OneLoginRequest -Method GET -Path "hooks/$($summary.id)" -IgnoreStatus 404 -Connection $Connection
+                $hook = Invoke-OneLoginRequest -Method GET -Path "hooks/$($summary.id)" -IgnoreStatus 404 -Connection $activeConnection
                 if ($null -eq $hook) { continue }
                 $code = ''
                 try {

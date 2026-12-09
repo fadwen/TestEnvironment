@@ -209,8 +209,9 @@
         Write-Verbose "Starting New-OktaEnvironment - CorrelationId: $correlationId"
 
         $connection = Get-OktaConnection
+        $activeUserCap = $ActiveUserLimit
         if (-not $PSBoundParameters.ContainsKey('ActiveUserLimit')) {
-            $ActiveUserLimit = $connection.ActiveUserLimit
+            $activeUserCap = $connection.ActiveUserLimit
         }
 
         # The headroom check only matters if users are actually going to be created, and
@@ -220,7 +221,7 @@
         $prerequisiteArgs = @{
             CheckDataFiles = $true
             RequiredUserSlots = $requiredSlots
-            ActiveUserLimit = $ActiveUserLimit
+            ActiveUserLimit = $activeUserCap
         }
         if (-not (Test-OktaPrerequisite @prerequisiteArgs)) {
             throw 'Prerequisites not met for Okta test environment creation'

@@ -211,13 +211,14 @@
             'token held by a super admin) to create or rotate a service app.')
     }
 
-    if (-not $Label) { $Label = '{0} Test Environment Automation' -f $connection.Prefix }
+    $appLabel = $Label
+    if (-not $appLabel) { $appLabel = '{0} Test Environment Automation' -f $connection.Prefix }
     $resolvedCredentialPath = Get-OktaCredentialPath -OrgUrl $connection.OrgUrl -Path $CredentialPath
 
     $result = [PSCustomObject]@{
         ClientId = $null
         AppId = $null
-        Label = $Label
+        Label = $appLabel
         Scopes = [System.Collections.Generic.List[string]]::new()
         AdminRoles = [System.Collections.Generic.List[string]]::new()
         CredentialPath = $resolvedCredentialPath
@@ -230,14 +231,14 @@
     $requestArgs = @{
         Method = 'GET'
         Path = '/api/v1/apps'
-        Query = @{ q = $Label; limit = 50 }
+        Query = @{ q = $appLabel; limit = 50 }
         Paginate = $true
     }
-    $existing = @(Invoke-OktaRequest @requestArgs | Where-Object { $_.label -eq $Label })
+    $existing = @(Invoke-OktaRequest @requestArgs | Where-Object { $_.label -eq $appLabel })
 
     if ($existing.Count -gt 0) {
         if (-not $Force) {
-            throw ("An app labelled '$Label' already exists (id $($existing[0].id)). Its private " +
+            throw ("An app labelled '$appLabel' already exists (id $($existing[0].id)). Its private " +
                 "key is at '$resolvedCredentialPath' if it was created by this module. Pass " +
                 '-Force to replace it, which invalidates that key, or -Label to create a second app.')
         }
@@ -255,7 +256,7 @@
         }
     }
 
-    if (-not $PSCmdlet.ShouldProcess($Label, 'Register an OAuth service app with an admin role')) {
+    if (-not $PSCmdlet.ShouldProcess($appLabel, 'Register an OAuth service app with an admin role')) {
         return
     }
 
@@ -279,7 +280,7 @@
     # client shape, which is the documented way to register a service app with an inline JWKS,
     # and it returns the client_id that the grant and role endpoints both key off.
     $registration = @{
-        client_name = $Label
+        client_name = $appLabel
         response_types = @('token')
         grant_types = @('client_credentials')
         token_endpoint_auth_method = 'private_key_jwt'
@@ -340,7 +341,7 @@
         OrgUrl = $connection.OrgUrl
         ClientId = $client.client_id
         AppId = $appId
-        Label = $Label
+        Label = $appLabel
         Scopes = $result.Scopes
         PrivateJwk = $keyPair.PrivateJwk
         Confirm = $false
@@ -424,7 +425,7 @@
         'DPAPI' { "$resolvedCredentialPath (DPAPI-encrypted)" }
         default { "$resolvedCredentialPath (UNENCRYPTED)" }
     }
-    Write-TestMessage -Message "Service app '$Label' created. Key: $where" -Type Info
+    Write-TestMessage -Message "Service app '$appLabel' created. Key: $where" -Type Info
     Write-TestMessage -Message ("Reconnect with: Connect-TestEnvironment -Provider Okta -OrgUrl " +
         "$($connection.OrgUrl) -ServiceApp") -Type Info
 

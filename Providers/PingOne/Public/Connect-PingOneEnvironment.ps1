@@ -170,7 +170,8 @@ function Connect-PingOneEnvironment {
     $correlationId = [Guid]::NewGuid()
     Write-Verbose "Starting Connect-PingOneEnvironment - CorrelationId: $correlationId"
 
-    if (-not $AuthEnvironmentId) { $AuthEnvironmentId = $EnvironmentId }
+    $tokenEnvironmentId = $AuthEnvironmentId
+    if (-not $tokenEnvironmentId) { $tokenEnvironmentId = $EnvironmentId }
 
     $secret = $ClientSecret
     if ($UseStoredSecret) {
@@ -197,7 +198,7 @@ function Connect-PingOneEnvironment {
     # connection in module scope for the next call to trip over.
     $candidate = @{
         EnvironmentId = $EnvironmentId
-        AuthEnvironmentId = $AuthEnvironmentId
+        AuthEnvironmentId = $tokenEnvironmentId
         ClientId = $ClientId
         ClientSecret = $secret
         Region = $Region
@@ -275,7 +276,7 @@ function Connect-PingOneEnvironment {
             EnvironmentId = $EnvironmentId
             EnvironmentName = $environment.name
             EnvironmentType = $environment.type
-            AuthEnvironmentId = $AuthEnvironmentId
+            AuthEnvironmentId = $tokenEnvironmentId
             OrganizationId = $environment.organization.id
             ClientId = $ClientId
             Region = $Region

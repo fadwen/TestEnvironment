@@ -79,7 +79,8 @@ function Export-TestEnvironmentReport {
         [string[]]$Warning = @()
     )
 
-    if (-not $Title) { $Title = '{0} Test Environment Report' -f $Report.Provider }
+    $reportTitle = $Title
+    if (-not $reportTitle) { $reportTitle = '{0} Test Environment Report' -f $Report.Provider }
     $sections = @($Report.Sections)
 
     # A row as a table can hold it: scalars as they are, lists joined, objects as compact JSON.
@@ -160,7 +161,7 @@ tr:nth-child(even) td { background: #fafbfc; }
             $meta.Add(('Generated {0}' -f (& $encode $Report.GeneratedOn)))
 
             $body = [System.Collections.Generic.List[string]]::new()
-            $body.Add(('<h1>{0}</h1>' -f (& $encode $Title)))
+            $body.Add(('<h1>{0}</h1>' -f (& $encode $reportTitle)))
             $body.Add(('<p class="meta">{0}</p>' -f ($meta -join ' &middot; ')))
             foreach ($line in $Note) { $body.Add(('<p>{0}</p>' -f (& $encode $line))) }
             foreach ($line in $Warning) { $body.Add(('<p class="warn">{0}</p>' -f (& $encode $line))) }
@@ -172,7 +173,7 @@ tr:nth-child(even) td { background: #fafbfc; }
                 if ($rows.Count -gt 0) { $body.Add((($rows | ConvertTo-Html -Fragment) -join "`n")) }
             }
             $html = @(
-                '<!DOCTYPE html>', '<html><head><meta charset="utf-8">', ('<title>{0}</title>' -f (& $encode $Title)), $style, '</head><body>'
+                '<!DOCTYPE html>', '<html><head><meta charset="utf-8">', ('<title>{0}</title>' -f (& $encode $reportTitle)), $style, '</head><body>'
                 $body.ToArray()
                 '</body></html>'
             ) -join "`n"

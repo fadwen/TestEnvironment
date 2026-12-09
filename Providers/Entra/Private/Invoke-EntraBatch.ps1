@@ -116,7 +116,8 @@
         [hashtable]$Connection
     )
 
-    if (-not $Connection) { $Connection = Get-EntraConnection }
+    $activeConnection = $Connection
+    if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
     if (-not $Request -or $Request.Count -eq 0) { return @() }
 
     # Graph's own cap, verified live. Not configurable, because exceeding it is a hard error
@@ -175,7 +176,7 @@
                     Method = 'POST'
                     Path = '/$batch'
                     ApiVersion = $ApiVersion
-                    Connection = $Connection
+                    Connection = $activeConnection
                     Body = @{ requests = $requests }
                 }
                 $response = Invoke-EntraRequest @requestArgs

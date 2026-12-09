@@ -42,18 +42,21 @@ function ConvertFrom-FreeIPADateTime {
     )
 
     if ($null -eq $Value) { return $null }
-    if ($Value -is [array]) {
-        if ($Value.Count -eq 0) { return $null }
-        $Value = $Value[0]
+    $singleValue = $Value
+    if ($singleValue -is [array]) {
+        if ($singleValue.Count -eq 0) { return $null }
+        $singleValue = $singleValue[0]
     }
-    if ($Value -is [DateTimeOffset]) { return $Value }
-    if ($Value -is [DateTime]) { return [DateTimeOffset]::new($Value.ToUniversalTime(), [TimeSpan]::Zero) }
+    if ($singleValue -is [DateTimeOffset]) { return $singleValue }
+    if ($singleValue -is [DateTime]) {
+        return [DateTimeOffset]::new($singleValue.ToUniversalTime(), [TimeSpan]::Zero)
+    }
 
     $text = $null
-    if ($Value -is [string]) {
-        $text = $Value
-    } elseif ($Value.PSObject.Properties['__datetime__']) {
-        $text = [string]$Value.__datetime__
+    if ($singleValue -is [string]) {
+        $text = $singleValue
+    } elseif ($singleValue.PSObject.Properties['__datetime__']) {
+        $text = [string]$singleValue.__datetime__
     }
     if ([string]::IsNullOrWhiteSpace($text)) { return $null }
 

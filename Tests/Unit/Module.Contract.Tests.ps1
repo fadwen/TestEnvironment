@@ -952,6 +952,67 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'never assigns to a parameter of the function it is in' {
+        # STY-16. Variable names ignore case, so a local that shares a parameter's name replaces
+        # what the caller passed: New-OktaUserType's loop once overwrote its -TypeName filter.
+        # A default that depends on the session is filled into a local of another name. A block
+        # or a nested function that declares the parameter itself is its own scope and is left out.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                $functions = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                    }, $true)
+                foreach ($function in $functions) {
+                    $parameters = if ($function.Body.ParamBlock) {
+                        $function.Body.ParamBlock.Parameters
+                    } else {
+                        $function.Parameters
+                    }
+                    $names = @($parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+                    if ($names.Count -eq 0) { continue }
+
+                    $assignments = $function.Body.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.AssignmentStatementAst]
+                        }, $true)
+                    foreach ($assignment in $assignments) {
+                        $target = $assignment.Left
+                        if ($target -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                            $target = $target.Child
+                        }
+                        if ($target -isnot [System.Management.Automation.Language.VariableExpressionAst] -or
+                            -not $target.VariablePath.IsUnqualified -or
+                            $names -notcontains $target.VariablePath.UserPath) {
+                            continue
+                        }
+
+                        $ownScope = $true
+                        $parent = $assignment.Parent
+                        while ($null -ne $parent -and $parent -ne $function.Body) {
+                            $isFunction = $parent -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                            $isBlock = $parent -is [System.Management.Automation.Language.ScriptBlockAst] -and
+                            $null -ne $parent.ParamBlock
+                            if ($isFunction -or $isBlock) {
+                                $ownScope = $false
+                                break
+                            }
+                            $parent = $parent.Parent
+                        }
+                        if ($ownScope) {
+                            '{0}:{1} {2} ${3}' -f $source.Path, $assignment.Extent.StartLineNumber,
+                                $function.Name, $target.VariablePath.UserPath
+                        }
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'takes a flag as a switch, never as a bool, and lets a PSCredential take a user name' {
         # FUN-20: a [bool] parameter has to be passed as -Name:$false, and one that defaults to
         # $true cannot be turned off any other way; a switch says the same thing and reads as a
