@@ -29,7 +29,9 @@
 
     .PARAMETER Credential
         Alternate credentials. Rarely wanted: the RSAT cmdlets use the caller's identity, and
-        this is recorded so functions that accept -Credential can pass it on.
+        this is recorded so functions that accept -Credential can pass it on. A user name may be
+        passed in place of a credential, and PowerShell then asks for the password, so an
+        unattended caller passes a PSCredential.
 
     .PARAMETER InstallRsat
         Install the RSAT AD and Group Policy features if they are missing. Requires elevation and
@@ -77,7 +79,9 @@
         [string]$Server,
 
         [Parameter()]
-        [System.Management.Automation.PSCredential]$Credential,
+        [System.Management.Automation.PSCredential]
+        [System.Management.Automation.Credential()]
+        $Credential,
 
         [Parameter()]
         [switch]$InstallRsat,

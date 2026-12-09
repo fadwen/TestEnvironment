@@ -109,13 +109,12 @@
             Write-Verbose "Creating/configuring SecretStore vault: $VaultName"
             $vaultParams = @{
                 VaultName = $VaultName
-                UseDefaultPassword = $true  # Always use default if no password provided
                 GlobalVault = $GlobalVault
             }
 
+            # Without a password the vault falls back to the module's documented default.
             if ($VaultPassword) {
                 $vaultParams.VaultPassword = $VaultPassword
-                $vaultParams.UseDefaultPassword = $false  # Don't use default when password is provided
             }
 
             $vaultResult = New-ADTestSecretVault @vaultParams

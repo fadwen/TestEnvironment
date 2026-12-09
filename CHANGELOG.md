@@ -8,6 +8,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`-Credential` takes a user name on `Connect-TestEnvironment` for AD and FreeIPA.** The
+  parameter carries `[Credential()]`, as the built-in cmdlets' does, so
+  `-Credential 'LAB\admin'` asks for the password instead of failing to bind. A credential object
+  or no credential binds as before. Inside the AD provider two flags that defaulted to `$true`
+  are now switches that turn the behaviour off, `-NoDefaultPassword` and `-SkipInstall`; the help
+  of the vault step no longer claims that turning off the default password prompts for one, which
+  it never did. A contract test refuses a `[bool]` parameter and a credential parameter without
+  the attribute (#82).
+
 - **The seed generators run under strict mode.** The five `Tools/New-*TestSeedData.ps1` scripts,
   the RSAT stub generator and the live-cycle check now set `Set-StrictMode -Version Latest` beside
   `$ErrorActionPreference = 'Stop'`, so an unset variable or a property a row does not have stops

@@ -128,6 +128,22 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'hands the vault the password it was given, and leaves the default in place otherwise' {
+            InModuleScope TestEnvironment {
+                $password = ConvertTo-TestSecureString -PlainText 'example-vault'
+
+                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab' -VaultPassword $password
+                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab'
+
+                Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
+                    $VaultName -eq 'Lab' -and $null -ne $VaultPassword -and -not $NoDefaultPassword
+                }
+                Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
+                    $VaultName -eq 'Lab' -and $null -eq $VaultPassword -and -not $NoDefaultPassword
+                }
+            }
+        }
+
         It 'stores nothing and reports the error when the vault could not be made' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestSecretVault {
