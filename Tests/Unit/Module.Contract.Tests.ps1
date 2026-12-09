@@ -958,36 +958,67 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # input and carries on. A missing value is an error that names it, and a teardown asks
         # through Confirm-TestTeardown, the one place ShouldContinue is called, which takes a
         # session that cannot answer as a refusal. A module-qualified call is caught by its last
-        # segment. Help examples are comments, so the calls they show are not counted.
+        # segment. ReadLine and Prompt are ordinary methods too, as on a StreamReader, so they are
+        # refused only on the host or the console. Help examples are comments and are not counted.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
-        $prompts = 'Read-Host', 'Get-Credential'
-        $hostPrompts = 'ReadLine', 'ReadLineAsSecureString', 'PromptForCredential', 'PromptForChoice', 'Prompt'
-        $confirmHelper = 'Confirm-TestTeardown.ps1'
+
+        $findPrompt = {
+            param($Ast, [string]$Path)
+
+            $prompts = 'Read-Host', 'Get-Credential'
+            $hostPrompts = 'ReadLine', 'ReadLineAsSecureString', 'PromptForCredential', 'PromptForChoice', 'Prompt'
+            $hostReceivers = '$Host', '$Host.UI', '$Host.UI.RawUI'
+            $consoleTypes = 'Console', 'System.Console'
+            $isHelper = (Split-Path -Path $Path -Leaf) -eq 'Confirm-TestTeardown.ps1'
+
+            $calls = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $null -ne $node.GetCommandName()
+                }, $true)
+            foreach ($call in $calls) {
+                if ($prompts -contains $call.GetCommandName().Split([char]'\')[-1]) {
+                    '{0}:{1} {2}' -f $Path, $call.Extent.StartLineNumber, $call.GetCommandName()
+                }
+            }
+
+            $members = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                    $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst]
+                }, $true)
+            foreach ($member in $members) {
+                $name = $member.Member.Value
+                $onHost = $hostReceivers -contains $member.Expression.Extent.Text
+                $onConsole = $member.Static -and
+                $member.Expression -is [System.Management.Automation.Language.TypeExpressionAst] -and
+                $consoleTypes -contains $member.Expression.TypeName.FullName
+                $refused = ($hostPrompts -contains $name -and ($onHost -or $onConsole)) -or
+                ($name -eq 'ShouldContinue' -and -not $isHelper)
+                if ($refused) {
+                    '{0}:{1} .{2}()' -f $Path, $member.Extent.StartLineNumber, $name
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding every form it must refuse and two it allows.
+        $snippet = @(
+            'Microsoft.PowerShell.Utility\Read-Host -Prompt x'
+            '$Host.UI.PromptForChoice(1, 2, 3, 4)'
+            '$host.ui.ReadLine()'
+            '[Console]::ReadLine()'
+            '$PSCmdlet.ShouldContinue(1, 2)'
+            '$reader = $null; $line = $reader.ReadLine()'
+            '$text = [System.IO.StreamReader]::new($stream).ReadLine()'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findPrompt $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
+        ($found -join ',') | Should-Be (
+            'Microsoft.PowerShell.Utility\Read-Host,.PromptForChoice(),.ReadLine(),.ReadLine(),.ShouldContinue()')
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
-                $calls = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $null -ne $node.GetCommandName() -and
-                        $prompts -contains $node.GetCommandName().Split([char]'\')[-1]
-                    }, $true)
-                foreach ($call in $calls) {
-                    '{0}:{1} {2}' -f $source.Path, $call.Extent.StartLineNumber, $call.GetCommandName()
-                }
-
-                $isHelper = (Split-Path -Path $source.Path -Leaf) -eq $confirmHelper
-                $members = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
-                        $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst]
-                    }, $true)
-                foreach ($member in $members) {
-                    $name = $member.Member.Value
-                    if ($hostPrompts -contains $name -or ($name -eq 'ShouldContinue' -and -not $isHelper)) {
-                        '{0}:{1} .{2}()' -f $source.Path, $member.Extent.StartLineNumber, $name
-                    }
-                }
+                & $findPrompt $source.Ast $source.Path
             }
         )
 
