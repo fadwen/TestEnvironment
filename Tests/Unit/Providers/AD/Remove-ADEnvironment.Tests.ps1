@@ -69,7 +69,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Remove-GPLink { }
                 Mock Remove-GPO { }
 
-                $script:PolicyName = (Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com').Name
+                $script:TestPolicyName = (Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com').Name
                 $script:PolicyMarker = (Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com').Marker
             }
         }
@@ -79,7 +79,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-GPO {
                     [PSCustomObject]@{
                         Id = [guid]'11111111-2222-3333-4444-555555555555'
-                        DisplayName = $script:PolicyName
+                        DisplayName = $script:TestPolicyName
                         Description = $script:PolicyMarker
                     }
                 }
@@ -95,7 +95,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-GPO {
                     [PSCustomObject]@{
                         Id = [guid]'11111111-2222-3333-4444-555555555555'
-                        DisplayName = $script:PolicyName
+                        DisplayName = $script:TestPolicyName
                         Description = 'A real production policy that happens to share the name'
                     }
                 }
@@ -121,7 +121,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-GPO {
                     [PSCustomObject]@{
                         Id = [guid]'11111111-2222-3333-4444-555555555555'
-                        DisplayName = $script:PolicyName
+                        DisplayName = $script:TestPolicyName
                         Description = $script:PolicyMarker
                     }
                 }

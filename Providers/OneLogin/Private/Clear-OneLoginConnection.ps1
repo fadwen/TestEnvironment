@@ -34,8 +34,12 @@ function Clear-OneLoginConnection {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
+    # Exception to FUN-30: it releases only the connection this module holds in memory, nothing
+    # outside this session. The module's OnRemove handler calls it as well as the disconnect, and
+    # a removal under -WhatIf or refused at -Confirm must still release what it holds, so
+    # the release cannot be one a question can skip.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Clears module-scope state; the exported disconnect command asks.')]
+        Justification = 'Releases only module-scope state; see the FUN-30 exception above.')]
     [CmdletBinding()]
     [OutputType([void])]
     param()

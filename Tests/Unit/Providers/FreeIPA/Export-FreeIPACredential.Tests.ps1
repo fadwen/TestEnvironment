@@ -34,26 +34,26 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
             # The whole folder goes, not just the record, so every test starts from a profile
             # with no record folder, whichever ran before it: the ACL test has to see the export
             # create the folder, and the tests that write a record by hand create it themselves.
-            $script:Record = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'ipa.example.com.freeipa.json'
-            Remove-Item -LiteralPath (Split-Path $script:Record -Parent) -Recurse -Force -ErrorAction SilentlyContinue
+            $script:TestRecord = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'ipa.example.com.freeipa.json'
+            Remove-Item -LiteralPath (Split-Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:WriteRecord = {
                 param([string]$Json)
-                $null = New-Item -ItemType Directory -Path (Split-Path $script:Record -Parent) -Force
-                [System.IO.File]::WriteAllText($script:Record, $Json)
+                $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
+                [System.IO.File]::WriteAllText($script:TestRecord, $Json)
             }
-            $script:Vault = @{}
+            $script:TestVault = @{}
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-            Mock Set-TestVaultSecret { $script:Vault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
-            Mock Get-TestVaultSecret { $script:Vault[$SecretName] }
+            Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
+            Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
         }
     }
 
     It 'never writes the password as plaintext where the platform can protect it, and reads it and the CA back unchanged' {
         InModuleScope TestEnvironment {
-            $written = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -CaCertificate "-----BEGIN CERTIFICATE-----`nabc`n-----END CERTIFICATE-----" -Confirm:$false -WarningAction SilentlyContinue
+            $written = Export-FreeIPACredential -Path $script:TestRecord -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -CaCertificate "-----BEGIN CERTIFICATE-----`nabc`n-----END CERTIFICATE-----" -Confirm:$false -WarningAction SilentlyContinue
 
-            $text = [System.IO.File]::ReadAllText($script:Record)
+            $text = [System.IO.File]::ReadAllText($script:TestRecord)
             if ($script:OnWindows) {
                 $written.Protection | Should-Be 'DPAPI'
                 $text | Should-NotMatchString 'SECRET-PASSWORD'
@@ -62,7 +62,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
             }
             $text | Should-MatchString '"provider": *"FreeIPA"'
 
-            $back = Import-FreeIPACredential -Path $script:Record -WarningAction SilentlyContinue
+            $back = Import-FreeIPACredential -Path $script:TestRecord -WarningAction SilentlyContinue
             $back.Password | Should-Be 'SECRET-PASSWORD'
             $back.Username | Should-Be 'zz-test-automation'
             $back.BaseUrl | Should-Be 'https://ipa.example.com'
@@ -73,17 +73,17 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
     It 'stores only a vault pointer under -UseSecretStore and reads the password from the vault' {
         InModuleScope TestEnvironment {
             $password = ConvertTo-SecureString -String 'vault-pass' -AsPlainText -Force
-            $written = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -UseSecretStore -VaultPassword $password -Confirm:$false
+            $written = Export-FreeIPACredential -Path $script:TestRecord -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -UseSecretStore -VaultPassword $password -Confirm:$false
 
             $written.Protection | Should-Be 'SecretStore'
             $written.SecretName | Should-Be 'FreeIPAEnvironment-ipa.example.com-zz-test-automation'
-            $text = [System.IO.File]::ReadAllText($script:Record)
+            $text = [System.IO.File]::ReadAllText($script:TestRecord)
             $text | Should-NotMatchString 'SECRET-PASSWORD'
             Should-Invoke Set-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
                 (ConvertFrom-TestSecureString -SecureString $Secret) -eq 'SECRET-PASSWORD'
             }
 
-            $back = Import-FreeIPACredential -Path $script:Record -VaultPassword $password
+            $back = Import-FreeIPACredential -Path $script:TestRecord -VaultPassword $password
             $back.Password | Should-Be 'SECRET-PASSWORD'
             $back.Protection | Should-Be 'SecretStore'
             $back.CaCertificate | Should-BeNull
@@ -93,18 +93,18 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
     It 'refuses to write anything when the vault is not usable' {
         InModuleScope TestEnvironment {
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
-            { Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'u' -Password (ConvertTo-TestSecureString -PlainText 'p') -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
-            Test-Path $script:Record | Should-BeFalse
+            { Export-FreeIPACredential -Path $script:TestRecord -BaseUrl 'https://ipa.example.com' -Username 'u' -Password (ConvertTo-TestSecureString -PlainText 'p') -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
+            Test-Path $script:TestRecord | Should-BeFalse
             Should-NotInvoke Set-TestVaultSecret
         }
     }
 
     It 'restricts the record and its folder to the current user' -Skip:(-not $script:OnWindows) {
         InModuleScope TestEnvironment {
-            $null = Export-FreeIPACredential -Path $script:Record -BaseUrl 'https://ipa.example.com' -Username 'u' -Password (ConvertTo-TestSecureString -PlainText 'p') -Confirm:$false -WarningAction SilentlyContinue
+            $null = Export-FreeIPACredential -Path $script:TestRecord -BaseUrl 'https://ipa.example.com' -Username 'u' -Password (ConvertTo-TestSecureString -PlainText 'p') -Confirm:$false -WarningAction SilentlyContinue
 
             $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-            foreach ($target in $script:Record, (Split-Path $script:Record -Parent)) {
+            foreach ($target in $script:TestRecord, (Split-Path $script:TestRecord -Parent)) {
                 $acl = Get-Acl -LiteralPath $target
                 $acl.AreAccessRulesProtected | Should-BeTrue
                 $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
@@ -117,7 +117,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
         InModuleScope TestEnvironment {
             $forged = @{ schemaVersion = 1; provider = 'FreeIPA'; baseUrl = 'https://ipa.example.com'; username = 'u'; protection = 'DPAPI'; passwordProtected = '01000000d08c9ddf0115d1118c7a00c04fc297eb0100000000' } | ConvertTo-Json
             & $script:WriteRecord $forged
-            { Import-FreeIPACredential -Path $script:Record } | Should-Throw -ExceptionMessage '*could not be decrypted*New-TestServiceApp -Force*'
+            { Import-FreeIPACredential -Path $script:TestRecord } | Should-Throw -ExceptionMessage '*could not be decrypted*New-TestServiceApp -Force*'
         }
     }
 
@@ -126,7 +126,7 @@ Describe 'Export-FreeIPACredential and Import-FreeIPACredential' -Tag 'Unit', 'P
             { Import-FreeIPACredential -Path (Join-Path -Path $TestDrive -ChildPath 'nowhere.json') } | Should-Throw -ExceptionMessage '*New-TestServiceApp*'
 
             & $script:WriteRecord (@{ baseUrl = 'https://ipa.example.com' } | ConvertTo-Json)
-            { Import-FreeIPACredential -Path $script:Record } | Should-Throw -ExceptionMessage "*'username'*"
+            { Import-FreeIPACredential -Path $script:TestRecord } | Should-Throw -ExceptionMessage "*'username'*"
         }
     }
 

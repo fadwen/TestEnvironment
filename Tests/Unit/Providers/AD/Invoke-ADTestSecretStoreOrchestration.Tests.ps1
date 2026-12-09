@@ -136,10 +136,12 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private' {
                 $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab'
 
                 Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
-                    $VaultName -eq 'Lab' -and $null -ne $VaultPassword -and -not $NoDefaultPassword
+                    $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
+                    $PesterBoundParameters.ContainsKey('VaultPassword')
                 }
                 Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
-                    $VaultName -eq 'Lab' -and $null -eq $VaultPassword -and -not $NoDefaultPassword
+                    $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
+                    -not $PesterBoundParameters.ContainsKey('VaultPassword')
                 }
             }
         }

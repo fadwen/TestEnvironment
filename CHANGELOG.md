@@ -135,6 +135,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A credential record encrypted with DPAPI is no longer, at random, written unencrypted.**
+  The check that DPAPI really encrypted a secret asked whether the result, read as text,
+  contained the secret. A real encrypted value did so about once in a thousand times for a
+  one-character secret, and the record was then written unprotected with a warning. The
+  check now compares the result with exactly what an unencrypted platform returns, the
+  secret's UTF-16 bytes written as hex.
+
 - **A message that quotes another error ends that error's sentence with one period.** Twenty-six
   messages, among them a vault that could not be unlocked, a group whose members could not be read
   and a role that could not be assigned, put a period after the quoted text, and most quoted text

@@ -28,7 +28,7 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:AuthentikConnection = $null
-            $script:Token = ConvertTo-SecureString -String 'ak-token' -AsPlainText -Force
+            $script:TestToken = ConvertTo-SecureString -String 'ak-token' -AsPlainText -Force
             Mock Invoke-AuthentikRequest {
                 [PSCustomObject]@{ user = [PSCustomObject]@{ username = 'akadmin'; pk = 1 } }
             }
@@ -39,7 +39,7 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Invoke-AuthentikRequest { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Invalid token.' }
 
-            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:Token } |
+            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken } |
                 Should-Throw -ExceptionMessage '*Could not authenticate*'
 
             $script:AuthentikConnection | Should-BeNull
@@ -48,7 +48,7 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
     It 'stores the connection with the identity the token belongs to' {
         InModuleScope TestEnvironment {
-            Connect-AuthentikEnvironment -BaseUrl 'https://auth.example.com/' -ApiToken $script:Token
+            Connect-AuthentikEnvironment -BaseUrl 'https://auth.example.com/' -ApiToken $script:TestToken
 
             $script:AuthentikConnection.BaseUrl | Should-Be 'https://auth.example.com'
             $script:AuthentikConnection.AuthorizationHeader | Should-Be 'Bearer ak-token'
@@ -61,7 +61,7 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
     It 'never returns the Authorization header' {
         InModuleScope TestEnvironment {
-            $result = Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:Token -PassThru
+            $result = Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken -PassThru
 
             $result.PSObject.Properties.Name | Should-NotContainCollection @('AuthorizationHeader')
             ($result | ConvertTo-Json -Depth 3) | Should-NotMatchString 'ak-token'
@@ -71,7 +71,7 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
     It 'rejects a prefix with no trailing separator' {
         InModuleScope TestEnvironment {
-            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:Token -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-AuthentikEnvironment'
+            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-AuthentikEnvironment'
         }
     }
 
@@ -94,7 +94,7 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
     It 'clears the connection on disconnect' {
         InModuleScope TestEnvironment {
-            Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:Token
+            Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken
             $result = Disconnect-AuthentikEnvironment -Confirm:$false -PassThru
 
             $script:AuthentikConnection | Should-BeNull
