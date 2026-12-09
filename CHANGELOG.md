@@ -116,6 +116,36 @@ All notable changes to this module are recorded here. Format follows
   `::new()`, and the contract test that allowed `New-Object` for those three types allows it
   for none. The vault error also quoted the vault's own sentence with a second period after it,
   `...vault.. If the vault is locked`, and now ends it with one (#80).
+- **A OneLogin or PingOne credential record that cannot be used says how to replace it.** A
+  record with a field missing, a secret that could not be decrypted, a secret stored
+  unprotected, or a vault pointer on a machine without SecretManagement told every reader to
+  re-run `New-TestServiceApp -Force`. The OneLogin and PingOne records are written by
+  `Connect-TestEnvironment -SaveSecret`, and a seeded OneLogin app's secret by
+  `New-TestEnvironment -SaveAppSecret`, so that command could not fix them. Each now names the
+  command that writes its record; the other providers' messages still name
+  `New-TestServiceApp`. A record marked protected with no protected value, a record with no
+  secret at all, a vault pointer that names no vault, and a vault that no longer holds the
+  secret now say how to write the record again too, where they named no fix (#191).
+- **The help of a command names only commands the module exports.** In 58 places `Get-Help`
+  named a command that `Get-Command` does not list: `Remove-ADEnvironment` as what removes the
+  edge cases and the group policy, `New-EntraEnvironment` and its counterparts in the "Called
+  by" line of most seed steps, and a private function in `New-EntraRoleEligibility`. Each now
+  names `New-TestEnvironment` or `Remove-TestEnvironment`, with the provider it is connected
+  to. Five PingOne pages listed several related commands inside one link, which resolved to
+  nothing; each command has its own link. Two pages said their step was the seed's last, and
+  each now says where it runs. A contract test reads the help pages, the about topic and the
+  README for both (#193).
+- **The AD seed counts the passwords the vault took.** Under `-UseSecretStore` the seed read a
+  count that the step storing the passwords never set, so `New-TestEnvironment` reported
+  `Stored  passwords in vault` with no number, and `New-ADTestServiceAccount` took a vault that
+  returned no error to have stored every password. A vault that skipped entries, because a secret
+  of that name existed, a password was not a `SecureString` or the write was declined, was
+  reported as holding them all, and the warning that passwords were kept nowhere was not
+  written. The count is now the number stored, shown as `Stored 3 of 5 passwords in vault`, a
+  vault that took only some is reported with the accounts it did not take and why, and the
+  warning says how many passwords were lost. A write the vault refuses no longer ends the step
+  under `-ErrorAction Stop`: the passwords after it are still stored and the count still returned.
+  The result of `New-ADTestServiceAccount` has `PasswordsStored` (#192).
 - **The import fails when one of the module's files fails to load.** On PowerShell 7 a file that
   did not parse was reported and skipped, and `Import-Module` returned a module without that
   file's function; Windows PowerShell already failed the import. The loader now stops at the

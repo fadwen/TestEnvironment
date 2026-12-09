@@ -58,8 +58,8 @@ Anything that reads roleDefinitionId and ignores
 Three safety properties, none of them configurable:
 
 1.
-**Only seeded custom roles.** The role is resolved through Get-EntraSeededObject,
-   which returns custom definitions carrying the seed prefix and refuses built-ins.
+**Only seeded custom roles.** The role is looked up the way teardown finds what the module
+   owns: among custom definitions carrying the seed prefix, never among built-ins.
 A row
    naming a role that does not resolve that way is skipped rather than guessed at, so
    there is no path from this data to eligibility for Global Administrator.
@@ -84,7 +84,7 @@ New-EntraRoleEligibility
 
 Output: None
 
-Use case: Called by New-EntraEnvironment
+Use case: Called by New-TestEnvironment with Entra the connected provider
 
 ### Example 2: Creates them and shows which principal is eligible for what, at which scope
 

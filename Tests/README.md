@@ -101,6 +101,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\<Provider>\Test-<Provider>Environment.Tests.ps1`, one per provider | Each verifier against a directory built from the module's own seed files by the rules the seed applies: it passes; then one removed user, one display name swapped for its decomposed twin, one group the data never names and one dropped membership are each named in the result; a member a rule added is forgiven; `-SkipMembership` reads nothing; `-Quiet` prints nothing. The AD suite also pins that a missing seed OU reports everything missing without searching |
 | `Core\Confirm-TestTeardown.Tests.ps1` | That the one teardown question reaches the cmdlet as written and its answer is returned, and that a host which cannot ask is read as a refusal, never a yes |
 | `Core\ConvertTo-TestBase64Url.Tests.ps1` | Padding, URL-unsafe characters, byte-exact round trips including leading zeros |
+| `Core\Import-TestCredentialRecord.Tests.ps1` | That a record which cannot be used says how that record is written again: `New-TestServiceApp` for a service app's, the connect for OneLogin's and PingOne's, and the seed for a OneLogin app's secret, on every failure a record can produce |
 | `Core\Initialize-TestSecretVault.Tests.ps1` | That a locked store is detected by the error it throws, that an unlock failure is fatal rather than a warning, and that the vault is proven before anything remote is created |
 | `Providers\Entra\Get-EntraCapability.Tests.ps1` | That a plan counts only on an enabled SKU and when provisioned, that P2 or Governance implies P1, and that a tenant whose SKUs cannot be read answers unknown rather than unlicensed, so the probe can only remove noise, never a step |
 | `Providers\Entra\SeedData.Tests.ps1` | The shape and referential integrity of all 1,174 seed rows |
@@ -116,6 +117,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\AD\Remove-ADEnvironment.Tests.ps1` | That `-WhatIf` beats `-Force`, and that the group sweep searches the whole container rather than one sub-OU |
 | `Providers\AD\New-ADTestGroupPolicy.Tests.ps1` | That a real policy sharing the seeded name is not adopted, linked or deleted |
 | `Providers\AD\New-ADTestOU.Tests.ps1` | Path construction and the skip-if-present behaviour a re-run depends on |
+| `Providers\AD\Invoke-ADTestSecretStoreOrchestration.Tests.ps1` | That the count of stored passwords is the number the vault took, through the real writer, also when entries were skipped |
 | `Providers\AD\Remove-ADTestSecretVault.Tests.ps1` | That the vault is unregistered without resetting a store other modules share |
 | `Providers\Authentik\SeedData.Tests.ps1` | The shape and referential integrity of the Authentik seed rows: the three-deep nesting, the contractor flag on every external user, and the placeholder a policy uses to name a seeded group |
 | `Providers\Authentik\Invoke-AuthentikRequest.Tests.ps1` | Page-number pagination and its loop guard, the two error shapes the API answers with, Retry-After on a throttle, and UTF-8 both ways |

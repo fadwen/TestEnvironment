@@ -63,7 +63,7 @@ New-EntraAdministrativeUnit
 
 Output: None
 
-Use case: The first step of New-EntraEnvironment
+Use case: The first step of New-TestEnvironment with Entra the connected provider
 
 ### Example 2: Creates only the two units the people-related seeds need
 

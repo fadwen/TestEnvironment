@@ -120,6 +120,27 @@ BeforeAll {
         }
     }
 
+    # A name of a command the module defines and does not export, matched as a whole name and
+    # in any letter case, since command names are not case-sensitive. The tests that keep such
+    # names out of what a user reads share it. Every function counts here, a nested one and a
+    # generator's under Tools too: none of them can be run by a user.
+    $language = 'System.Management.Automation.Language'
+    $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
+    $defined = @(
+        foreach ($source in $script:ModuleSource) {
+            $source.Ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $true).Name
+        }
+    )
+    $unexported = @($defined | Where-Object { $exported -notcontains $_ } | Sort-Object -Unique)
+    # Guards against a pattern that would match nothing: an empty list, or one the import or
+    # the parse left short.
+    $unexported.Count | Should-BeGreaterThan 200
+    ($unexported -contains 'Connect-OktaEnvironment') | Should-BeTrue
+    $alternation = ($unexported | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $script:NamesUnexported = [regex]::new(
+        "(?<![\w-])($alternation)(?![\w-])",
+        [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+
     # Every call of a command that runs its blocks away from this session - a job or a worker -
     # in the module's source, with the blocks it is given, on the call or in a splatted table, and
     # the splats whose table could not be found. -Ast reads one parsed source instead, for the test
@@ -1284,20 +1305,6 @@ Get-Acl -Path "AD:\$distinguishedName"
         # message through a variable, and no string in the module is one today. Command names
         # are not case-sensitive, so neither is the match.
         $language = 'System.Management.Automation.Language'
-        $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
-        $defined = @(
-            foreach ($source in $script:ModuleSource) {
-                $source.Ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $true).Name
-            }
-        )
-        $unexported = @($defined | Where-Object { $exported -notcontains $_ } | Sort-Object -Unique)
-        $unexported.Count | Should-BeGreaterThan 200
-        ($unexported -contains 'Connect-OktaEnvironment') | Should-BeTrue
-        $alternation = ($unexported | ForEach-Object { [regex]::Escape($_) }) -join '|'
-        $namesUnexported = [regex]::new(
-            "(?<![\w-])($alternation)(?![\w-])",
-            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-
         $offending = @(
             foreach ($source in $script:ModuleSource) {
                 $strings = $source.Ast.FindAll({
@@ -1330,9 +1337,40 @@ Get-Acl -Path "AD:\$distinguishedName"
                         }
                     }
 
-                    $match = $namesUnexported.Match($text)
+                    $match = $script:NamesUnexported.Match($text)
                     if (-not $match.Success) { continue }
                     '{0}:{1} names {2}' -f $source.Path, $string.Extent.StartLineNumber, $match.Value
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'names no command in the help, the about topic or the README that the module does not export' {
+        # The Markdown is the only help an export has, so a page that says "Remove-ADEnvironment
+        # removes it" or "Called by New-EntraEnvironment" names a command Get-Command does not
+        # list; the about topic and the README are what a user reads before any of it. Every line
+        # is read apart from the DefaultValue metadata, which PlatyPS writes from a parameter's
+        # default and which may be a call to a private helper. A related link has to stand on
+        # one line as well: two names inside one pair of brackets is one link to a topic that
+        # does not exist.
+        $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
+        $docs = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'docs') -ChildPath 'TestEnvironment'
+        $pages = @(Get-ChildItem -LiteralPath $docs -Filter '*.md' -File)
+        $pages.Count | Should-BeGreaterThan $exported.Count
+        $about = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'en-US') -ChildPath 'about_TestEnvironment.help.txt'
+        $readme = Join-Path -Path $script:ModuleRoot -ChildPath 'README.md'
+        $pages += @(Get-Item -LiteralPath $about, $readme)
+        $offending = @(
+            foreach ($page in $pages) {
+                $number = 0
+                foreach ($line in [System.IO.File]::ReadAllLines($page.FullName)) {
+                    $number++
+                    if ($line.StartsWith('DefaultValue:')) { continue }
+                    $match = $script:NamesUnexported.Match($line)
+                    if ($match.Success) { '{0}:{1} names {2}' -f $page.Name, $number, $match.Value }
+                    if ($line -match '^- \[[^\]]*$') { '{0}:{1} has a link that does not end on its line' -f $page.Name, $number }
                 }
             }
         )

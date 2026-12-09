@@ -6,14 +6,18 @@ function Unprotect-TestSecret {
     .DESCRIPTION
         The inverse of Protect-TestSecret, switched on the method the record says was used. A
         DPAPI value is bound to the user and machine that created it, so the failure that
-        matters is a record copied from elsewhere; the error says that, and says to re-run the
-        bootstrap on this machine, rather than reporting a cryptographic detail.
+        matters is a record copied from elsewhere; the error says that, and says how to write
+        the record again on this machine, rather than reporting a cryptographic detail.
 
     .PARAMETER Method
         How the value was protected: DPAPI or None.
 
     .PARAMETER Value
         The stored value.
+
+    .PARAMETER RewriteHint
+        A sentence that says how the record is written again. The default names
+        New-TestServiceApp; a provider whose record is written by its connect passes its own.
 
     .INPUTS
         None.
@@ -43,7 +47,11 @@ function Unprotect-TestSecret {
 
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
-        [string]$Value
+        [string]$Value,
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$RewriteHint = 'Re-run New-TestServiceApp -Force.'
     )
 
     if ($Method -eq 'None') { return $Value }
@@ -54,7 +62,7 @@ function Unprotect-TestSecret {
     } catch {
         throw ('The stored secret could not be decrypted. DPAPI ties it to the user account and ' +
             'machine that created it, so this usually means the record was copied from elsewhere. ' +
-            'Re-run New-TestServiceApp -Force on this machine to mint a new one. ' +
+            "To store a new one on this machine, write the record again. $RewriteHint " +
             "Underlying error: $($_.Exception.Message)")
     }
 }

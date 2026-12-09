@@ -56,13 +56,16 @@ BeforeAll {
     $script:ExampleCount = $examples.Count
     $script:KeyCount = @($examples | ForEach-Object { '{0}|{1}|{2}' -f $_.Source, $_.Line, $_.Name } | Sort-Object -Unique).Count
 
-    # Commands the examples use from modules a CI host does not have: RSAT on every runner, and
-    # PSResourceGet on the Windows PowerShell 5.1 one. Each is a real command of the module named
-    # beside it; nothing else is accepted unresolved.
+    # Commands the examples use from modules a host may not have: RSAT on every runner,
+    # PSResourceGet on the Windows PowerShell 5.1 one, and PSScriptAnalyzer wherever only Pester
+    # was installed for the edition that runs the suite, which is what the 5.1 job installs and
+    # what a workstation's Windows PowerShell usually has. Each is a real command of the module
+    # named beside it; nothing else is accepted unresolved.
     $external = @{
         'Get-ADObject' = 'ActiveDirectory'
         'Get-GPO' = 'GroupPolicy'
         'Install-PSResource' = 'Microsoft.PowerShell.PSResourceGet'
+        'Invoke-ScriptAnalyzer' = 'PSScriptAnalyzer'
     }
 
     # Checks every example in one pass inside the module, where a private function resolves, and

@@ -56,7 +56,7 @@ New-AuthentikFlow
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment after the outposts step
+Use case: Called by New-TestEnvironment with Authentik the connected provider, after the outposts step
 
 ### Example 2: Creates the sign-in flow and the four stages it binds
 

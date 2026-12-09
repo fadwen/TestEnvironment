@@ -51,6 +51,7 @@ function Import-FreeIPACredential {
         SecretField = 'passwordProtected'
         SecretLabel = 'password'
         MissingRecordMessage = 'Run New-TestServiceApp after connecting with a credential.'
+        RewriteHint = 'Re-run New-TestServiceApp -Force.'
         VaultPassword = $VaultPassword
     }
     $read = Import-TestCredentialRecord @recordArgs

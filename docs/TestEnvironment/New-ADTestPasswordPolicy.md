@@ -54,7 +54,7 @@ New-ADTestPasswordPolicy
 
 Output: None
 
-Use case: Called by New-ADEnvironment after the groups exist
+Use case: Called by New-TestEnvironment with AD the connected provider, after the groups exist
 
 ### Example 2: Rebuilds the weakest policy alone
 

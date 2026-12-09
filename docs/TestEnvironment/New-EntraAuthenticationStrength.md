@@ -56,7 +56,7 @@ New-EntraAuthenticationStrength
 
 Output: None
 
-Use case: Called by New-EntraEnvironment, before the policies that reference them
+Use case: Called by New-TestEnvironment with Entra the connected provider, before the policies that reference them
 
 ### Example 2: Creates only the phishing-resistant strength
 

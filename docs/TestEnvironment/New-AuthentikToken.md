@@ -50,7 +50,7 @@ New-AuthentikToken
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment after the bindings step
+Use case: Called by New-TestEnvironment with Authentik the connected provider, after the bindings step
 
 ### Example 2: Creates the expired token on the disabled account only
 

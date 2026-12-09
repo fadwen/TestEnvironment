@@ -49,7 +49,7 @@ New-FreeIPANetgroup
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment once users, groups, hosts and host groups exist
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, groups, hosts and host groups exist
 
 ### Example 2: Rebuilds the NFS client netgroup alone
 

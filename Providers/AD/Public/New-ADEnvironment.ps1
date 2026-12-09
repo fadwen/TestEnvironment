@@ -348,10 +348,23 @@
                         }
                         if ($generated -gt 0 -and -not $serviceAccountResults.PasswordsKept -and
                             -not $PassThru -and -not $WhatIfPreference) {
-                            Write-Warning ("This run was not given -PassThru, so the result holding the " +
-                                "$generated service account passwords was not returned and they cannot be " +
-                                'recovered. With -PassThru they are in ' +
-                                'Operations.ServiceAccounts.Results.PasswordData of the result.')
+                            # Not kept means no file holds them, so what is lost is what the
+                            # vault did not take: all of them, or the rest of a partial store.
+                            $stored = 0
+                            $storedProperty = $serviceAccountResults.PSObject.Properties['PasswordsStored']
+                            if ($null -ne $storedProperty) { $stored = [int]$storedProperty.Value }
+                            $where = 'With -PassThru they are in ' +
+                                'Operations.ServiceAccounts.Results.PasswordData of the result.'
+                            if ($stored -gt 0) {
+                                Write-Warning ('This run was not given -PassThru, so its result was not ' +
+                                    "returned. The vault took $stored of the $generated service account " +
+                                    "passwords; the other $($generated - $stored) were in that result " +
+                                    "only and cannot be recovered. $where")
+                            } else {
+                                Write-Warning ('This run was not given -PassThru, so the result holding the ' +
+                                    "$generated service account passwords was not returned and they cannot be " +
+                                    "recovered. $where")
+                            }
                         }
                         $serviceAccountResults
                     }
@@ -360,8 +373,14 @@
                     Report = { param($r)
                         "Processed $($r.TotalAccounts) service accounts"
                         "Created $($r.CreatedAccounts) new service accounts"
-                        if ($r.UseSecretStore -and $r.SecretStoreResult) {
-                            "Stored $($r.SecretStoreResult.TotalStored) passwords in vault: $($r.VaultName)"
+                        # Only when passwords were generated: a re-run creates none and never
+                        # reaches the vault. The count is the step's own, which is there when
+                        # the vault step threw and returned nothing as well.
+                        if ($r.UseSecretStore -and @($r.PasswordData).Count -gt 0) {
+                            $stored = 0
+                            $storedProperty = $r.PSObject.Properties['PasswordsStored']
+                            if ($null -ne $storedProperty) { $stored = [int]$storedProperty.Value }
+                            "Stored $stored of $(@($r.PasswordData).Count) passwords in vault: $($r.VaultName)"
                         }
                         # Its own statement, so the path of a plain-text file is reported when
                         # the vault was used as well.

@@ -43,7 +43,9 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing orchestration results
+        PSCustomObject containing orchestration results. PasswordsStored is how many of the
+        TotalPasswords the vault now holds, and SecretResult is what Set-ADTestPasswordSecret
+        returned, with the skipped entries and their reasons.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -131,13 +133,15 @@
             Write-Verbose "Storing $($PasswordData.Count) passwords in SecretStore vault..."
             $secretResult = Set-ADTestPasswordSecret -PasswordData $PasswordData -VaultName $VaultName -CorrelationId $CorrelationId
             $result.SecretResult = $secretResult
+            # Before the error check, so a run that stored some and failed others still says
+            # how many the vault holds.
+            $result.PasswordsStored = [int]$secretResult.TotalStored
 
             if ($secretResult.Errors.Count -gt 0) {
                 throw "Failed to store passwords in vault: $($secretResult.Errors -join '; ')"
             }
 
-            $result.PasswordsStored = $secretResult.TotalStored
-            Write-Verbose "Successfully stored $($secretResult.TotalStored) passwords in vault"
+            Write-Verbose "Stored $($result.PasswordsStored) of $($PasswordData.Count) passwords in vault"
 
             # Collect any warnings from sub-operations
             if ($vaultResult.Warnings.Count -gt 0) {
@@ -149,8 +153,11 @@
 
         } catch {
             $errorMsg = "SecretStore orchestration failed: $($_.Exception.Message)"
+            # Returned in Errors and not written as an error: under Stop an error would end the
+            # function and lose the result, whose count says how many passwords the vault
+            # holds. Save-ADTestServiceAccountPassword, the one caller, warns with these.
             $result.Errors.Add($errorMsg)
-            Write-Error $errorMsg
+            Write-Verbose $errorMsg
         }
     }
 

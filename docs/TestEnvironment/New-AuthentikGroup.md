@@ -53,7 +53,7 @@ New-AuthentikGroup
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment as its first step
+Use case: Called by New-TestEnvironment with Authentik the connected provider, as its first step
 
 ### Example 2: Rebuilds just the nesting chain
 

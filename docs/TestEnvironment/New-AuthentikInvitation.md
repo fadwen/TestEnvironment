@@ -49,7 +49,7 @@ New-AuthentikInvitation
 
 Output: None
 
-Use case: Called by New-AuthentikEnvironment as its last step
+Use case: Called by New-TestEnvironment with Authentik the connected provider, as its last step
 
 ### Example 2: Creates the long-lived invitation only
 

@@ -28,6 +28,14 @@ function Import-TestCredentialRecord {
     .PARAMETER MissingRecordMessage
         The message to throw when there is no record at Path; it should say what to run.
 
+    .PARAMETER RewriteHint
+        A sentence that says how the record is written again, which is the fix for a record
+        that is incomplete, cannot be decrypted, points to a secret that is gone or is stored
+        unprotected. Mandatory, like MissingRecordMessage, because only the caller knows what
+        writes its record: a service app for most providers, the connect for OneLogin and
+        PingOne, the seed for a OneLogin app's secret. A default once named New-TestServiceApp
+        for all of them.
+
     .PARAMETER VaultPassword
         The vault's password, when the secret is in a vault whose password is not a default.
 
@@ -45,6 +53,7 @@ function Import-TestCredentialRecord {
             SecretField = 'tokenProtected'
             SecretLabel = 'token'
             MissingRecordMessage = 'Run New-TestServiceApp first.'
+            RewriteHint = 'Re-run New-TestServiceApp -Force.'
         }
         $read = Import-TestCredentialRecord @import
 
@@ -76,9 +85,13 @@ function Import-TestCredentialRecord {
         [ValidateNotNullOrEmpty()]
         [string]$SecretLabel = 'secret',
 
-        [Parameter()]
+        [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
-        [string]$MissingRecordMessage = 'Run New-TestServiceApp first.',
+        [string]$MissingRecordMessage,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$RewriteHint,
 
         [Parameter()]
         [System.Security.SecureString]$VaultPassword
@@ -96,7 +109,7 @@ function Import-TestCredentialRecord {
 
     foreach ($field in $Required) {
         if (-not $record.PSObject.Properties[$field] -or [string]::IsNullOrWhiteSpace([string]$record.$field)) {
-            throw "The credential record at $Path has no '$field'. Re-run New-TestServiceApp -Force."
+            throw "The credential record at $Path has no '$field'. $RewriteHint"
         }
     }
 
@@ -106,27 +119,35 @@ function Import-TestCredentialRecord {
         'SecretStore' {
             if (-not $record.PSObject.Properties['vaultName'] -or -not $record.vaultName -or
                 -not $record.PSObject.Properties['secretName'] -or -not $record.secretName) {
-                throw "'$Path' says the $SecretLabel is in a vault but does not name the vault or secret."
+                throw ("'$Path' says the $SecretLabel is in a vault but does not name the vault or " +
+                    "secret. $RewriteHint")
             }
-            Get-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -VaultPassword $VaultPassword
+            $vaultArgs = @{
+                VaultName = $record.vaultName
+                SecretName = $record.secretName
+                VaultPassword = $VaultPassword
+                RewriteHint = $RewriteHint
+            }
+            Get-TestVaultSecret @vaultArgs
         }
         'DPAPI' {
             if (-not $record.PSObject.Properties[$SecretField] -or -not $record.$SecretField) {
-                throw "'$Path' is marked DPAPI-protected but carries no protected $SecretLabel."
+                throw "'$Path' is marked DPAPI-protected but carries no protected $SecretLabel. $RewriteHint"
             }
-            Unprotect-TestSecret -Method DPAPI -Value $record.$SecretField
+            Unprotect-TestSecret -Method DPAPI -Value $record.$SecretField -RewriteHint $RewriteHint
         }
         default {
             if (-not $record.PSObject.Properties[$SecretField]) {
-                throw "'$Path' carries no $SecretLabel in any recognised form."
+                throw "'$Path' carries no $SecretLabel in any recognised form. $RewriteHint"
             }
-            Write-Warning "The $SecretLabel in $Path is stored unprotected. Re-run New-TestServiceApp -Force -UseSecretStore to encrypt it."
+            Write-Warning ("The $SecretLabel in $Path is stored unprotected. To encrypt it, write the " +
+                "record again with -UseSecretStore. $RewriteHint")
             [string]$record.$SecretField
         }
     }
 
     if ([string]::IsNullOrWhiteSpace($secret)) {
-        throw "The credential record at $Path yielded no $SecretLabel. Re-run New-TestServiceApp -Force."
+        throw "The credential record at $Path yielded no $SecretLabel. $RewriteHint"
     }
 
     return [PSCustomObject]@{

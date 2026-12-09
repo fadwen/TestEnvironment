@@ -45,7 +45,7 @@ New-FreeIPAIdView
 
 Output: None
 
-Use case: Called by New-FreeIPAEnvironment once users, groups and hosts exist
+Use case: Called by New-TestEnvironment with FreeIPA the connected provider, once users, groups and hosts exist
 
 ### Example 2: Rebuilds the view the legacy host sees
 
