@@ -57,7 +57,9 @@ function Select-ADTestServer {
         [string]$Server,
 
         [Parameter()]
-        [System.Management.Automation.PSCredential]$Credential
+        [System.Management.Automation.PSCredential]
+        [System.Management.Automation.Credential()]
+        $Credential
     )
 
     $common = @{ ErrorAction = 'Stop' }

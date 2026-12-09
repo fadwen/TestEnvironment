@@ -7,8 +7,8 @@
         Checks for required PowerShell modules for SecretManagement and SecretStore.
         Automatically installs missing modules if not present.
 
-    .PARAMETER InstallIfMissing
-        Automatically install missing modules. Defaults to $true.
+    .PARAMETER SkipInstall
+        Only checks for the modules. Without it, a missing module is installed.
 
     .PARAMETER Scope
         Installation scope for modules. Defaults to 'CurrentUser'
@@ -25,7 +25,7 @@
         Checks and installs missing SecretStore modules
 
     .EXAMPLE
-        Test-ADTestSecretStorePrerequisite -InstallIfMissing:$false
+        Test-ADTestSecretStorePrerequisite -SkipInstall
 
         Only checks for modules without installing
 
@@ -52,7 +52,7 @@
     [OutputType([PSCustomObject])]
     param(
         [Parameter()]
-        [bool]$InstallIfMissing = $true,
+        [switch]$SkipInstall,
 
         [Parameter()]
         [ValidateSet('CurrentUser', 'AllUsers')]
@@ -112,7 +112,7 @@
                         Write-Verbose "Module $moduleName is not available"
                         $results.AllModulesAvailable = $false
 
-                        if ($InstallIfMissing) {
+                        if (-not $SkipInstall) {
                             Write-Verbose "Installing module: $moduleName"
                             try {
                                 # First attempt - normal installation

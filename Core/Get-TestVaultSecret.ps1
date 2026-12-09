@@ -119,7 +119,7 @@
     } catch {
         throw ([System.Exception]::new(
                 "Could not read secret '$SecretName' from vault '$VaultName': " +
-                "$($_.Exception.Message.TrimEnd('.')). " +
+                "$(Get-TestErrorMessage -ErrorRecord $_). " +
                 'If the vault is locked, unlock it with Unlock-SecretStore.', $_.Exception))
     }
 
