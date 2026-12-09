@@ -914,6 +914,48 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'takes a flag as a switch, never as a bool, and lets a PSCredential take a user name' {
+        # FUN-20: a [bool] parameter has to be passed as -Name:$false, and one that defaults to
+        # $true cannot be turned off any other way; a switch says the same thing and reads as a
+        # flag. SEC-03: [Credential()] on a PSCredential parameter lets a caller pass a user name
+        # and be asked for the password, as the built-in cmdlets do. A $null passed on to such a
+        # parameter stays $null on both editions, so it never asks on its own.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $credentialType = [System.Management.Automation.PSCredential]
+        $credentialAttribute = [System.Management.Automation.CredentialAttribute]
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                # A function's parameters only. A local script block called as & $block $true
+                # is not a command, and nobody types its flags.
+                $parameters = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.ParameterAst] -and (
+                            $node.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst] -or
+                            $node.Parent.Parent.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst])
+                    }, $true)
+                foreach ($parameter in $parameters) {
+                    $types = @($parameter.Attributes |
+                            Where-Object { $_ -is [System.Management.Automation.Language.TypeConstraintAst] } |
+                            ForEach-Object { $_.TypeName.GetReflectionType() })
+                    $others = @($parameter.Attributes |
+                            Where-Object { $_ -isnot [System.Management.Automation.Language.TypeConstraintAst] } |
+                            ForEach-Object { $_.TypeName.GetReflectionAttributeType() })
+                    $name = $parameter.Name.VariablePath.UserPath
+                    if ($types -contains [bool]) {
+                        '{0}:{1} [bool]${2}' -f $source.Path, $parameter.Extent.StartLineNumber, $name
+                    }
+                    if ($types -contains $credentialType -and $others -notcontains $credentialAttribute) {
+                        '{0}:{1} [PSCredential]${2} without [Credential()]' -f
+                        $source.Path, $parameter.Extent.StartLineNumber, $name
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'finds a string parameter named for a secret, and no other' {
         $source = @'
 function Set-Example {

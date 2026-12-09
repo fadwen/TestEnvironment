@@ -8,6 +8,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`-Credential` takes a user name on `Connect-TestEnvironment` for AD and FreeIPA.** The
+  parameter carries `[Credential()]`, as the built-in cmdlets' does, so
+  `-Credential 'LAB\admin'` asks for the password instead of failing to bind. A credential object
+  or no credential binds as before. Inside the AD provider two flags that defaulted to `$true`
+  are now switches that turn the behaviour off, `-NoDefaultPassword` and `-SkipInstall`; the help
+  of the vault step no longer claims that turning off the default password prompts for one, which
+  it never did. A contract test refuses a `[bool]` parameter and a credential parameter without
+  the attribute (#82).
+
 - **The PingOne client secret is kept in the shared credential record.** `Connect-TestEnvironment
   -Provider PingOne -SaveSecret` wrote a file of its own, `<environment>.pingone.secret`, holding
   only the protected secret. It now writes `<environment>.pingone.json` through the writer every

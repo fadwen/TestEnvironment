@@ -13,13 +13,15 @@ function Remove-OneLoginAppSecret {
         nothing.
 
     .PARAMETER Record
-        A record as Get-OneLoginAppSecretRecord returns it.
+        One or more records as Get-OneLoginAppSecretRecord returns them, piped or passed as an
+        array. Each is handled on its own and gives one result.
 
     .INPUTS
         System.Management.Automation.PSCustomObject. A record as Get-OneLoginAppSecretRecord returns it.
 
     .OUTPUTS
-        System.Boolean, $true when the record was removed.
+        System.Boolean, one for each record: $true when it was removed, $false when ShouldProcess
+        declined.
 
     .EXAMPLE
         Get-OneLoginAppSecretRecord -Subdomain contoso | Remove-OneLoginAppSecret -Confirm:$false
@@ -39,19 +41,22 @@ function Remove-OneLoginAppSecret {
     param(
         [Parameter(Mandatory = $true, ValueFromPipeline = $true)]
         [ValidateNotNull()]
-        [PSCustomObject]$Record
+        [PSCustomObject[]]$Record
     )
 
     process {
-        $label = if ($Record.AppName) { "$($Record.AppName) ($($Record.AppId))" } else { "app $($Record.AppId)" }
-        if (-not $PSCmdlet.ShouldProcess($Record.Path, "Delete the saved client secret of OneLogin $label")) {
-            return $false
-        }
+        foreach ($item in $Record) {
+            $label = if ($item.AppName) { "$($item.AppName) ($($item.AppId))" } else { "app $($item.AppId)" }
+            if (-not $PSCmdlet.ShouldProcess($item.Path, "Delete the saved client secret of OneLogin $label")) {
+                $false
+                continue
+            }
 
-        if ($Record.Protection -eq 'SecretStore' -and $Record.VaultName -and $Record.SecretName) {
-            $null = Remove-TestVaultSecret -VaultName $Record.VaultName -SecretName $Record.SecretName -Confirm:$false
+            if ($item.Protection -eq 'SecretStore' -and $item.VaultName -and $item.SecretName) {
+                $null = Remove-TestVaultSecret -VaultName $item.VaultName -SecretName $item.SecretName -Confirm:$false
+            }
+            Remove-Item -LiteralPath $item.Path -Force -Confirm:$false -ErrorAction Stop
+            $true
         }
-        Remove-Item -LiteralPath $Record.Path -Force -Confirm:$false -ErrorAction Stop
-        return $true
     }
 }

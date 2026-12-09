@@ -16,9 +16,12 @@
     .PARAMETER VaultPassword
         Password for the secret vault. If not provided, defaults to "ADTestEnvironmentPassword"
 
-    .PARAMETER UseDefaultPassword
-        Use the default password "ADTestEnvironmentPassword" instead of prompting.
-        Defaults to $true for automation.
+    .PARAMETER NoDefaultPassword
+        Does not put the module's default password in place of a missing -VaultPassword in two
+        places: a store that requires a password is not unlocked with it, so the call fails, and
+        with -AllowPlaintextVault the vault is created without a password. A vault created with
+        neither -VaultPassword nor -AllowPlaintextVault still gets the default password. Without
+        this switch, a missing -VaultPassword means the default password everywhere.
 
     .PARAMETER Force
         Force recreation of the vault if it already exists
@@ -36,9 +39,9 @@
         Creates the default ADTestEnvironment vault with default password "ADTestEnvironmentPassword"
 
     .EXAMPLE
-        New-ADTestSecretVault -UseDefaultPassword:$false
+        New-ADTestSecretVault -NoDefaultPassword -AllowPlaintextVault
 
-        Creates the vault but prompts for password instead of using default
+        Creates the vault without password protection rather than with the default password
 
     .EXAMPLE
         New-ADTestSecretVault -VaultName "ProdVault" -VaultPassword $securePass
@@ -84,7 +87,7 @@
         [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
-        [bool]$UseDefaultPassword = $true,
+        [switch]$NoDefaultPassword,
 
         [Parameter()]
         [switch]$Force,
@@ -201,7 +204,7 @@
         # about the secret rather than about the locked store.
         if ($storeAuthentication -eq 'Password') {
             $unlockPassword = $VaultPassword
-            if (-not $unlockPassword -and $UseDefaultPassword) {
+            if (-not $unlockPassword -and -not $NoDefaultPassword) {
                 $unlockPassword = Get-ADTestDefaultVaultPassword
             }
 
@@ -257,7 +260,7 @@
                 # Use provided password
                 $vaultParams.Password = $VaultPassword
                 Write-Verbose "Using provided vault password"
-            } elseif ($UseDefaultPassword) {
+            } elseif (-not $NoDefaultPassword) {
                 # Use default password for the vault. Held in one place rather than as a
                 # literal here - see Get-ADTestDefaultVaultPassword for what it is and why
                 # publishing it is acceptable for a test module.

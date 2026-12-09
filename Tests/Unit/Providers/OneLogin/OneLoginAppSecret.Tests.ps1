@@ -178,6 +178,36 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 Test-Path -LiteralPath $single.Path | Should-BeFalse
             }
         }
+
+        It 'gives one result for each record of an array passed by parameter, as it does for a piped one' {
+            InModuleScope TestEnvironment {
+                foreach ($appId in 21, 22) {
+                    $secretArgs = @{
+                        Subdomain = 'contoso'
+                        AppId = $appId
+                        AppKey = 'expenses'
+                        AppName = 'ZZ-TEST-Expenses Web'
+                        ClientId = 'c'
+                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @secretArgs
+                }
+                $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso |
+                        Where-Object { [string]$_.AppId -in '21', '22' })
+                $records | Should-BeCollection -Count 2
+
+                $declined = @(Remove-OneLoginAppSecret -Record $records -WhatIf)
+                $declined | Should-BeCollection -Count 2
+                @($declined | Where-Object { $_ -eq $false }) | Should-BeCollection -Count 2
+
+                $removed = @(Remove-OneLoginAppSecret -Record $records -Confirm:$false)
+                $removed | Should-BeCollection -Count 2
+                @($removed | Where-Object { $_ -eq $true }) | Should-BeCollection -Count 2
+                @($records | Where-Object { Test-Path -LiteralPath $_.Path }) | Should-BeCollection -Count 0
+            }
+        }
     }
 
     Context 'New-OneLoginApp -SaveAppSecret' {

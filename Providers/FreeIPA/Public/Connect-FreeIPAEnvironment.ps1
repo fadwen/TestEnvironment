@@ -100,7 +100,9 @@ function Connect-FreeIPAEnvironment {
         [string]$BaseUrl,
 
         [Parameter(Mandatory = $true, ParameterSetName = 'Credential')]
-        [System.Management.Automation.PSCredential]$Credential,
+        [System.Management.Automation.PSCredential]
+        [System.Management.Automation.Credential()]
+        $Credential,
 
         [Parameter(ParameterSetName = 'Credential')]
         [System.Security.SecureString]$NewPassword,
