@@ -107,6 +107,8 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The help of `New-OneLoginUser` says where its step runs.** It called the users step the last
+  step of a seed; the MFA step runs after it, and its help now says so (#199).
 - **Two errors keep the failure that caused them.** When a secret could not be read from a
   SecretStore vault, and when `Connect-TestEnvironment -Provider Entra` authenticated but could
   not read the organisation, the error carried no inner exception and its message ended with
