@@ -208,6 +208,44 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 @($records | Where-Object { Test-Path -LiteralPath $_.Path }) | Should-BeCollection -Count 0
             }
         }
+
+        It 'reports a record it cannot remove as an error and still removes the next one' {
+            InModuleScope TestEnvironment {
+                foreach ($appId in 31, 32) {
+                    $secretArgs = @{
+                        Subdomain = 'contoso'
+                        AppId = $appId
+                        AppKey = 'expenses'
+                        AppName = 'ZZ-TEST-Expenses Web'
+                        ClientId = 'c'
+                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @secretArgs
+                }
+                $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso |
+                        Where-Object { [string]$_.AppId -in '31', '32' } |
+                        Sort-Object -Property AppId)
+                $records | Should-BeCollection -Count 2
+                $script:LockedPath = $records[0].Path
+                Mock Remove-Item { [System.IO.File]::Delete($LiteralPath) }
+                Mock Remove-Item -ParameterFilter { $LiteralPath -eq $script:LockedPath } {
+                    throw [System.IO.IOException]::new('The file is in use.')
+                }
+
+                $output = @(Remove-OneLoginAppSecret -Record $records -Confirm:$false -ErrorAction Continue 2>&1)
+                $errorRecords = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                $errorRecords | Should-BeCollection -Count 1
+                $errorRecords[0].Exception.Message | Should-Be 'The file is in use.'
+                $results | Should-BeCollection -Count 1
+                $results[0] | Should-BeTrue
+                Test-Path -LiteralPath $records[0].Path | Should-BeTrue
+                Test-Path -LiteralPath $records[1].Path | Should-BeFalse
+            }
+        }
     }
 
     Context 'New-OneLoginApp -SaveAppSecret' {
@@ -337,6 +375,26 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
                 $result.AppSecretsRemoved | Should-Be 2
                 (& $script:Left) | Should-BeCollection @('contoso.onelogin-app.60.json', 'fabrikam.onelogin-app.50.json')
                 $result.TotalRemoved | Should-Be 1 -Because 'a saved secret is not an object in the account'
+            }
+        }
+
+        It 'records a saved secret it cannot delete among the errors, and still deletes the orphan''s' {
+            InModuleScope TestEnvironment {
+                $script:LockedPath = Join-Path -Path $script:CredentialRoot -ChildPath (
+                    'contoso.onelogin-app.50.json')
+                Mock Remove-Item { [System.IO.File]::Delete($LiteralPath) }
+                Mock Remove-Item -ParameterFilter { $LiteralPath -eq $script:LockedPath } {
+                    throw [System.IO.IOException]::new('The file is in use.')
+                }
+                $result = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
+                $result.AppSecretsRemoved | Should-Be 1
+                $failures = @($result.Errors |
+                        Where-Object { $_ -like '*Could not delete the saved client secret*' })
+                $failures | Should-BeCollection -Count 1
+                $failures[0] | Should-BeLikeString '*contoso.onelogin-app.50.json*The file is in use*'
+                $kept = @('contoso.onelogin-app.50.json', 'contoso.onelogin-app.60.json',
+                    'fabrikam.onelogin-app.50.json')
+                (& $script:Left) | Should-BeCollection $kept
             }
         }
 

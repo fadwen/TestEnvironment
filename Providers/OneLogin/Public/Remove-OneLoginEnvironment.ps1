@@ -233,7 +233,8 @@ function Remove-OneLoginEnvironment {
     $removeSecret = {
         param($Record)
         try {
-            if (Remove-OneLoginAppSecret -Record $Record) { $secretsDeleted.Add($Record.Path) }
+            # Stop, so a record that cannot be removed lands in the catch and the teardown's errors.
+            if (Remove-OneLoginAppSecret -Record $Record -ErrorAction Stop) { $secretsDeleted.Add($Record.Path) }
         } catch {
             $errors.Add("Could not delete the saved client secret at $($Record.Path): $($_.Exception.Message)")
         }

@@ -14,14 +14,15 @@ function Remove-OneLoginAppSecret {
 
     .PARAMETER Record
         One or more records as Get-OneLoginAppSecretRecord returns them, piped or passed as an
-        array. Each is handled on its own and gives one result.
+        array. Each is handled on its own: a record that cannot be removed is reported as a
+        non-terminating error and the next one is still tried.
 
     .INPUTS
         System.Management.Automation.PSCustomObject. A record as Get-OneLoginAppSecretRecord returns it.
 
     .OUTPUTS
-        System.Boolean, one for each record: $true when it was removed, $false when ShouldProcess
-        declined.
+        System.Boolean: $true for each record removed, $false for each one ShouldProcess declined.
+        A record that could not be removed gives an error and no result.
 
     .EXAMPLE
         Get-OneLoginAppSecretRecord -Subdomain contoso | Remove-OneLoginAppSecret -Confirm:$false
@@ -52,10 +53,22 @@ function Remove-OneLoginAppSecret {
                 continue
             }
 
-            if ($item.Protection -eq 'SecretStore' -and $item.VaultName -and $item.SecretName) {
-                $null = Remove-TestVaultSecret -VaultName $item.VaultName -SecretName $item.SecretName -Confirm:$false
+            try {
+                if ($item.Protection -eq 'SecretStore' -and $item.VaultName -and $item.SecretName) {
+                    $vaultSecret = @{
+                        VaultName = $item.VaultName
+                        SecretName = $item.SecretName
+                        Confirm = $false
+                        ErrorAction = 'Stop'
+                    }
+                    $null = Remove-TestVaultSecret @vaultSecret
+                }
+                Remove-Item -LiteralPath $item.Path -Force -Confirm:$false -ErrorAction Stop
+            } catch {
+                # One record that cannot be removed does not stop the others.
+                $PSCmdlet.WriteError($_)
+                continue
             }
-            Remove-Item -LiteralPath $item.Path -Force -Confirm:$false -ErrorAction Stop
             $true
         }
     }

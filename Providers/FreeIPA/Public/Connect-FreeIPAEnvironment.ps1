@@ -33,7 +33,9 @@ function Connect-FreeIPAEnvironment {
         The server URL, for example https://ipa.example.com. No path.
 
     .PARAMETER Credential
-        A login and password. The bootstrap credential.
+        A login and password. The bootstrap credential. A user name may be passed in place of a
+        credential, and PowerShell then asks for the password, so an unattended caller passes a
+        PSCredential.
 
     .PARAMETER NewPassword
         With -Credential: the password to change to before logging in, for a credential whose
