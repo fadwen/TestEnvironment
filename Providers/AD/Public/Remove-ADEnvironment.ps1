@@ -20,7 +20,10 @@
         Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment"
 
     .PARAMETER Force
-        Bypasses confirmation prompts (use with caution)
+        Skips the one confirmation question. Without it the command asks once whether to go
+        ahead, and a session that cannot answer, such as a scheduled task or a CI runner, is
+        taken as a refusal, so an unattended teardown needs -Force. -WhatIf still wins: with
+        both, nothing is deleted.
 
     .PARAMETER ResetSecretStore
         Also reset the global SecretStore configuration to defaults.
@@ -124,26 +127,27 @@
 
         # Safety check - confirm this is a test environment.
         #
-        # Skipped under -WhatIf: a preview changes nothing, so demanding that someone type
-        # CONFIRM before being shown what would happen is backwards, and it made -WhatIf
-        # unusable from anything non-interactive.
+        # Skipped under -WhatIf: a preview changes nothing, so asking someone to confirm before
+        # being shown what would happen is backwards, and it made -WhatIf unusable from
+        # anything non-interactive.
+        #
+        # The question goes through Confirm-TestTeardown, as on every other provider: a session
+        # that cannot answer, a scheduled task or a CI runner, is a refusal, so an unattended
+        # teardown has to say -Force.
         if (-not $Force -and -not $WhatIfPreference) {
-            Write-Warning "This will permanently delete all test data from Active Directory."
-            Write-Warning "Domain: $($domain.DNSName)"
+            $question = "This permanently deletes all test data seeded in $($domain.DNSName)."
             if ($RemoveOUs) {
-                Write-Warning "OU REMOVAL ENABLED: This will also delete the entire test OU structure!"
+                $question += ' -RemoveOUs also deletes the whole test OU structure.'
             }
 
-            $confirmation = Read-Host "Type 'CONFIRM' to proceed with deletion"
-            if ($confirmation -ne 'CONFIRM') {
-                Write-Host "Operation cancelled by user." -ForegroundColor Yellow
+            $caption = 'Remove Active Directory test environment'
+            if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $question -Caption $caption)) {
+                Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
 
                 # A return inside begin{} ends the begin block and nothing else: process{}
                 # still ran and deleted the whole environment, so this gate never stopped
-                # anything. It printed "Operation cancelled by user", removed all 1,120 seeded objects,
-                # reported no errors, and handed back Cancelled = $true. Non-interactively it
-                # was worse, because Read-Host reads EOF, never matches CONFIRM, and every
-                # unattended teardown took the cancelled path and deleted regardless.
+                # anything. It printed "Operation cancelled by user", removed all 1,120 seeded
+                # objects, reported no errors, and handed back Cancelled = $true.
                 #
                 # The decision is recorded instead, and process{} honours it.
                 $script:RemoveCancelled = $true

@@ -952,6 +952,31 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'never falls back to a prompt for a value or a confirmation' {
+        # SEC-05 and FUN-32. Read-Host and Get-Credential wait for an answer a scheduled task or a
+        # CI runner cannot give, and Read-Host there reads end of input and carries on. A missing
+        # value is an error that names it, and a teardown asks through Confirm-TestTeardown, which
+        # takes a session that cannot answer as a refusal. Help examples are comments, so the
+        # calls they show are not counted.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+        $prompts = 'Read-Host', 'Get-Credential'
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                $calls = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $prompts -contains $node.GetCommandName()
+                    }, $true)
+                foreach ($call in $calls) {
+                    '{0}:{1} {2}' -f $source.Path, $call.Extent.StartLineNumber, $call.GetCommandName()
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'takes a flag as a switch, never as a bool, and lets a PSCredential take a user name' {
         # FUN-20: a [bool] parameter has to be passed as -Name:$false, and one that defaults to
         # $true cannot be turned off any other way; a switch says the same thing and reads as a
