@@ -16,8 +16,11 @@ function New-PingOneProfileAttribute {
     )
 
     $connection = Get-PingOneConnection
+    # Every listing below is a paged GET on this connection.
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneProfileAttributes.csv') -Encoding UTF8)
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneProfileAttributes.csv'
+    $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Name) { $rows = @($rows | Where-Object { $Name -contains $_.Name }) }
 
     $schema = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $connection |
@@ -29,7 +32,7 @@ function New-PingOneProfileAttribute {
     $schemaId = $schema[0].id
 
     $existing = @{}
-    foreach ($attribute in (Invoke-PingOneRequest -Method GET -Path "schemas/$schemaId/attributes" -Paginate -Connection $connection)) {
+    foreach ($attribute in (Invoke-PingOneRequest @listing -Path "schemas/$schemaId/attributes")) {
         $existing[[string]$attribute.name] = $attribute
     }
 
@@ -60,7 +63,13 @@ function New-PingOneProfileAttribute {
         }
 
         try {
-            $result = Invoke-PingOneRequest -Method POST -Path "schemas/$schemaId/attributes" -Body $body -Connection $connection
+            $request = @{
+                Method = 'POST'
+                Path = "schemas/$schemaId/attributes"
+                Body = $body
+                Connection = $connection
+            }
+            $result = Invoke-PingOneRequest @request
             $created.Add([PSCustomObject]@{ Name = $row.Name; Id = $result.id; Type = $row.Type })
             Write-Verbose "Created attribute $($row.Name)"
         } catch {

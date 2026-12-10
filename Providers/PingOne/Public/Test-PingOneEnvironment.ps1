@@ -46,6 +46,8 @@ function Test-PingOneEnvironment {
     )
 
     $connection = Get-PingOneConnection
+    # Every listing below is a paged GET on this connection.
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
     $dataPath = Get-PingOneDataPath
     $checks = [System.Collections.Generic.List[object]]::new()
 
@@ -68,7 +70,9 @@ function Test-PingOneEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
 
     $userByName = @{}
-    foreach ($user in $users) { if ($user.username) { $userByName[([string]$user.username).ToLowerInvariant()] = $user } }
+    foreach ($user in $users) {
+        if ($user.username) { $userByName[([string]$user.username).ToLowerInvariant()] = $user }
+    }
     $compared = 0
     $mismatch = foreach ($row in $userRows) {
         $user = $userByName[(& $usernameOf $row.Key).ToLowerInvariant()]
@@ -76,10 +80,12 @@ function Test-PingOneEnvironment {
         $compared++
         $given = [string]$user.name.given
         $family = [string]$user.name.family
-        if ($row.GivenName -and -not [string]::Equals($given, [string]$row.GivenName, [StringComparison]::Ordinal)) {
+        if ($row.GivenName -and
+            -not [string]::Equals($given, [string]$row.GivenName, [StringComparison]::Ordinal)) {
             "{0}: given name '{1}' should be '{2}'" -f $row.Key, $given, $row.GivenName
         }
-        if ($row.FamilyName -and -not [string]::Equals($family, [string]$row.FamilyName, [StringComparison]::Ordinal)) {
+        if ($row.FamilyName -and
+            -not [string]::Equals($family, [string]$row.FamilyName, [StringComparison]::Ordinal)) {
             "{0}: family name '{1}' should be '{2}'" -f $row.Key, $family, $row.FamilyName
         }
     }
@@ -106,7 +112,9 @@ function Test-PingOneEnvironment {
 
     $attributeRows = & $read 'PingOneProfileAttributes.csv'
     $attributes = @(Get-PingOneSeededObject -Type Attributes -Connection $connection)
-    $checks.Add((New-TestEnvironmentCheck -Name 'Attributes' -FoundCount $attributes.Count -ExpectedCount $attributeRows.Count))
+    $found = $attributes.Count
+    $expected = $attributeRows.Count
+    $checks.Add((New-TestEnvironmentCheck -Name 'Attributes' -FoundCount $found -ExpectedCount $expected))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {
@@ -123,16 +131,25 @@ function Test-PingOneEnvironment {
             if ($keys.Count -eq 0) { continue }
             $username = & $usernameOf $row.Key
             foreach ($key in $keys) {
-                $groupName = if ($groupNameByKey.ContainsKey($key)) { $groupNameByKey[$key] } else { & $displayOf $key }
+                $groupName = if ($groupNameByKey.ContainsKey($key)) {
+                    $groupNameByKey[$key]
+                } else {
+                    & $displayOf $key
+                }
                 $expectedPairs.Add(('{0} <- {1}' -f $groupName, $username))
             }
 
             $user = $userByName[$username.ToLowerInvariant()]
             if (-not $user) { continue }
             try {
-                foreach ($membership in @(Invoke-PingOneRequest -Method GET -Path "users/$($user.id)/memberOfGroups" -Paginate -Connection $connection)) {
+                $memberships = @(Invoke-PingOneRequest @listing -Path "users/$($user.id)/memberOfGroups")
+                foreach ($membership in $memberships) {
                     if ($null -eq $membership) { continue }
-                    $groupName = if ($membership.name) { [string]$membership.name } else { $groupNameById[[string]$membership.id] }
+                    $groupName = if ($membership.name) {
+                        [string]$membership.name
+                    } else {
+                        $groupNameById[[string]$membership.id]
+                    }
                     if ($groupName) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.username)) }
                 }
             } catch {
@@ -140,8 +157,16 @@ function Test-PingOneEnvironment {
                     "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
             }
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -IgnoreCase -MissingOnly))
+        # -Name stays on the call: Repair-TestEnvironment's tests read the judged check names from it.
+        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
     }
 
-    return New-TestEnvironmentVerification -Provider 'PingOne' -Target $connection.EnvironmentId -Check $checks.ToArray() -Quiet:$Quiet
+    $verification = @{
+        Provider = 'PingOne'
+        Target = $connection.EnvironmentId
+        Check = $checks.ToArray()
+        Quiet = $Quiet
+    }
+    return New-TestEnvironmentVerification @verification
 }

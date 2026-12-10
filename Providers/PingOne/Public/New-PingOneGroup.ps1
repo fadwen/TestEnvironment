@@ -16,13 +16,17 @@ function New-PingOneGroup {
     )
 
     $connection = Get-PingOneConnection
+    # Every listing below is a paged GET on this connection.
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv') -Encoding UTF8)
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv'
+    $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $populationNameByKey = @{}
-    foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv') -Encoding UTF8)) {
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv'
+    foreach ($populationRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
         $nameArgs = @{
             Key = $populationRow.Name
             Kind = 'DisplayName'
@@ -31,7 +35,7 @@ function New-PingOneGroup {
         $populationNameByKey[$populationRow.Key] = Resolve-PingOneSeedName @nameArgs
     }
     $populationId = @{}
-    foreach ($population in (Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate -Connection $connection)) {
+    foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
         $populationId[[string]$population.name] = $population.id
     }
 
@@ -69,7 +73,9 @@ function New-PingOneGroup {
             if ($scopedName -and $populationId.ContainsKey($scopedName)) {
                 $scopedPopulationId = $populationId[$scopedName]
             } else {
-                $errors.Add("Population '$($row.Population)' for group $name does not exist; run New-PingOnePopulation first")
+                $message = ("Population '$($row.Population)' for group $name does not exist; " +
+                    'run New-PingOnePopulation first')
+                $errors.Add($message)
                 continue
             }
         }
@@ -93,7 +99,12 @@ function New-PingOneGroup {
         try {
             $result = Invoke-PingOneRequest -Method POST -Path 'groups' -Body $body -Connection $connection
             $idByKey[$row.Key] = $result.id
-            $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id; Filter = $body['userFilter'] })
+            $created.Add([PSCustomObject]@{
+                    Key = $row.Key
+                    Name = $name
+                    Id = $result.id
+                    Filter = $body['userFilter']
+                })
             Write-Verbose "Created group $name"
         } catch {
             $errors.Add("Could not create group ${name}: $($_.Exception.Message)")
@@ -109,10 +120,12 @@ function New-PingOneGroup {
         $childId = $idByKey[$row.Key]
         $parentId = $idByKey[$row.Parent]
         if (-not $parentId) {
-            $parentRow = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv') -Encoding UTF8 |
+            $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv'
+            $parentRow = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8 |
                     Where-Object Key -eq $row.Parent)
             if ($parentRow) {
-                $parentName = Resolve-PingOneSeedName -Key $parentRow[0].Name -Kind DisplayName -Connection $connection
+                $parentKey = $parentRow[0].Name
+                $parentName = Resolve-PingOneSeedName -Key $parentKey -Kind DisplayName -Connection $connection
                 if ($groupByName.ContainsKey($parentName)) { $parentId = $groupByName[$parentName].id }
             }
         }

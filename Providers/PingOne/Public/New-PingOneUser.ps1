@@ -23,17 +23,21 @@ function New-PingOneUser {
     )
 
     $connection = Get-PingOneConnection
+    # Every listing below is a paged GET on this connection.
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
     $attributeName = $script:PingOneSeedAttributeName
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneUsers.csv') -Encoding UTF8)
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneUsers.csv'
+    $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Tier) { $rows = @($rows | Where-Object { $Tier -contains $_.Tier }) }
     if ($Username) { $rows = @($rows | Where-Object { $Username -contains $_.Key }) }
 
     # A population's display name comes from the populations file rather than from its key,
     # because 'empty-hold' is 'Offboarding Hold' and no casing rule turns one into the other.
     $populationNameByKey = @{}
-    foreach ($populationRow in (Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv') -Encoding UTF8)) {
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv'
+    foreach ($populationRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
         $nameArgs = @{
             Key = $populationRow.Name
             Kind = 'DisplayName'
@@ -44,12 +48,13 @@ function New-PingOneUser {
 
     # Populations and groups, looked up once by the name the seed gave them.
     $populationId = @{}
-    foreach ($population in (Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate -Connection $connection)) {
+    foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
         $populationId[[string]$population.name] = $population.id
     }
 
     $groupRows = @{}
-    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv') -Encoding UTF8)) {
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv'
+    foreach ($groupRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
         $groupRows[$groupRow.Key] = $groupRow
     }
     $groupByName = @{}

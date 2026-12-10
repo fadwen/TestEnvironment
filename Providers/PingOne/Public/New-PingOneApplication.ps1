@@ -16,16 +16,21 @@ function New-PingOneApplication {
     )
 
     $connection = Get-PingOneConnection
+    # Every listing below is a paged GET on this connection.
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
     $dataPath = Get-PingOneDataPath
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'PingOneApplications.csv') -Encoding UTF8)
+    $dataFile = Join-Path -Path $dataPath -ChildPath 'PingOneApplications.csv'
+    $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     # Groups and resources, by the name the seed gave them.
     $groupNameByKey = @{}
-    foreach ($groupRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'PingOneGroups.csv') -Encoding UTF8)) {
-        $groupNameByKey[$groupRow.Key] = Resolve-PingOneSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
+    $dataFile = Join-Path -Path $dataPath -ChildPath 'PingOneGroups.csv'
+    foreach ($groupRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
+        $seedName = Resolve-PingOneSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
+        $groupNameByKey[$groupRow.Key] = $seedName
     }
     $groupByName = @{}
     foreach ($group in (Invoke-PingOneRequest -Method GET -Path 'groups' -Paginate -Connection $connection)) {
@@ -33,16 +38,18 @@ function New-PingOneApplication {
     }
 
     $resourceNameByKey = @{}
-    foreach ($resourceRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'PingOneResources.csv') -Encoding UTF8)) {
-        $resourceNameByKey[$resourceRow.Key] = Resolve-PingOneSeedName -Key $resourceRow.Name -Kind DisplayName -Connection $connection
+    $dataFile = Join-Path -Path $dataPath -ChildPath 'PingOneResources.csv'
+    foreach ($resourceRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
+        $seedName = Resolve-PingOneSeedName -Key $resourceRow.Name -Kind DisplayName -Connection $connection
+        $resourceNameByKey[$resourceRow.Key] = $seedName
     }
     $resourceByName = @{}
-    foreach ($resource in (Invoke-PingOneRequest -Method GET -Path 'resources' -Paginate -Connection $connection)) {
+    foreach ($resource in (Invoke-PingOneRequest @listing -Path 'resources')) {
         $resourceByName[[string]$resource.name] = $resource
     }
 
     $existing = @{}
-    foreach ($application in (Invoke-PingOneRequest -Method GET -Path 'applications' -Paginate -Connection $connection)) {
+    foreach ($application in (Invoke-PingOneRequest @listing -Path 'applications')) {
         $existing[[string]$application.name] = $application
     }
 
@@ -92,7 +99,8 @@ function New-PingOneApplication {
                 if ($groupName -and $groupByName.ContainsKey($groupName)) {
                     @{ id = $groupByName[$groupName].id }
                 } else {
-                    $errors.Add("Group '$groupKey' for application $name does not exist; run New-PingOneGroup first")
+                    $message = "Group '$groupKey' for application $name does not exist; run New-PingOneGroup first"
+                    $errors.Add($message)
                 }
             }
             if (@($assignedGroupIds).Count -gt 0) {
@@ -100,8 +108,14 @@ function New-PingOneApplication {
             }
 
             try {
-                $application = Invoke-PingOneRequest -Method POST -Path 'applications' -Body $body -Connection $connection
-                $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $application.id; Protocol = $row.Protocol })
+                $request = @{ Method = 'POST'; Path = 'applications'; Body = $body; Connection = $connection }
+                $application = Invoke-PingOneRequest @request
+                $created.Add([PSCustomObject]@{
+                        Key = $row.Key
+                        Name = $name
+                        Id = $application.id
+                        Protocol = $row.Protocol
+                    })
                 Write-Verbose "Created application $name"
             } catch {
                 $errors.Add("Could not create application ${name}: $($_.Exception.Message)")
@@ -124,20 +138,22 @@ function New-PingOneApplication {
         }
         if ($scopesByResource.Count -eq 0) { continue }
 
-        $existingGrants = @(Invoke-PingOneRequest -Method GET -Path "applications/$($application.id)/grants" -Paginate -Connection $connection)
+        $existingGrants = @(Invoke-PingOneRequest @listing -Path "applications/$($application.id)/grants")
 
         foreach ($resourceKey in $scopesByResource.Keys) {
             $resourceName = $resourceNameByKey[$resourceKey]
             $resource = $null
             if ($resourceName) { $resource = $resourceByName[$resourceName] }
             if (-not $resource) {
-                $errors.Add("Resource '$resourceKey' for application $name does not exist; run New-PingOneResource first")
+                $message = ("Resource '$resourceKey' for application $name does not exist; " +
+                    'run New-PingOneResource first')
+                $errors.Add($message)
                 continue
             }
 
             if (@($existingGrants | Where-Object { $_.resource.id -eq $resource.id })) { continue }
 
-            $scopeObjects = @(Invoke-PingOneRequest -Method GET -Path "resources/$($resource.id)/scopes" -Paginate -Connection $connection)
+            $scopeObjects = @(Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")
             $wanted = foreach ($scopeName in $scopesByResource[$resourceKey]) {
                 $match = @($scopeObjects | Where-Object { $_.name -eq $scopeName })
                 if ($match) {
@@ -148,7 +164,9 @@ function New-PingOneApplication {
             }
             if (@($wanted).Count -eq 0) { continue }
 
-            if (-not $PSCmdlet.ShouldProcess("$name -> $resourceName", 'Grant PingOne resource scopes')) { continue }
+            if (-not $PSCmdlet.ShouldProcess("$name -> $resourceName", 'Grant PingOne resource scopes')) {
+                continue
+            }
 
             try {
                 $requestArgs = @{
