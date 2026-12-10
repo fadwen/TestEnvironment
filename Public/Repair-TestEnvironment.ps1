@@ -111,7 +111,7 @@ function Repair-TestEnvironment {
         $stillFailed = @($after.Checks | Where-Object { $_.Passed -eq $false })
         if ($after.Passed) { Write-TestMessage -Message 'Repaired: every check passes.' -Type Success } else {
             $stillFailedNames = @($stillFailed | ForEach-Object { $_.Name }) -join ', '
-            $line = "Not repaired: {0} check(s) still fail ({1})." -f $stillFailed.Count, $stillFailedNames
+            $line = 'Not repaired: {0} check(s) still fail ({1}).' -f $stillFailed.Count, $stillFailedNames
             Write-TestMessage -Message $line -Type Warning
         }
         return [PSCustomObject]$result
