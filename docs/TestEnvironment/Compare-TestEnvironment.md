@@ -155,9 +155,9 @@ This command does not accept pipeline input.
 
 ### TestEnvironmentComparison
 
-Left and Right, each with Provider, Target and Count; Matched, MatchedByKey, MatchedByName and
-NamesCompared; OnlyLeft, OnlyRight, NameMismatch and StateDifference as lists; and Passed, which is
-$true when every matched pair's names agree.
+Left and Right, each with Provider, Target and Count; ComparedOn, the time of the comparison;
+Matched, MatchedByKey, MatchedByName and NamesCompared; OnlyLeft, OnlyRight, NameMismatch and
+StateDifference as lists; and Passed, which is $true when every matched pair's names agree.
 
 ## NOTES
 
