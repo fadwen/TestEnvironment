@@ -36,6 +36,7 @@ function New-EntraGuestUser {
 
     Write-Verbose "Creating $($definitions.Count) external identity/identities"
 
+    $created = [System.Collections.Generic.List[object]]::new()
     $idByKey = @{}
     $index = 0
 
@@ -89,8 +90,7 @@ function New-EntraGuestUser {
         if ($existingId) {
             Write-Verbose "External identity '$target' already exists ($existingId)"
             $idByKey[$definition.Key] = $existingId
-            if ($PassThru) {
-                [PSCustomObject]@{
+            $created.Add([PSCustomObject]@{
                     PSTypeName = 'EntraGuestUser'
                     Key = $definition.Key
                     Id = $existingId
@@ -99,8 +99,7 @@ function New-EntraGuestUser {
                     UserType = $definition.UserType
                     InvitedMail = if ($isInvited) { $email } else { $null }
                     Purpose = $definition.Purpose
-                }
-            }
+                })
             continue
         }
 
@@ -202,8 +201,7 @@ function New-EntraGuestUser {
                 'It remains identifiable by its prefixed UPN and its administrative unit.')
         }
 
-        if ($PassThru) {
-            [PSCustomObject]@{
+        $created.Add([PSCustomObject]@{
                 PSTypeName = 'EntraGuestUser'
                 Key = $definition.Key
                 Id = $newId
@@ -212,8 +210,7 @@ function New-EntraGuestUser {
                 UserType = $definition.UserType
                 InvitedMail = if ($isInvited) { $email } else { $null }
                 Purpose = $definition.Purpose
-            }
-        }
+            })
 
         Write-Verbose "Created external identity '$($definition.DisplayName)' ($newId)"
     }
@@ -288,4 +285,6 @@ function New-EntraGuestUser {
     }
 
     Write-TestProgress -Activity 'Seeding external identities' -Completed -ShowProgress:$ShowProgress
+
+    if ($PassThru) { return $created.ToArray() }
 }

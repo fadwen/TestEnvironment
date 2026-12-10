@@ -8,6 +8,17 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **Seven Entra commands write each object under `-PassThru` as they make it.**
+  `New-EntraAdministrativeUnit`, `New-EntraAuthenticationStrength`,
+  `New-EntraConditionalAccessPolicy`, `New-EntraDirectoryRole`, `New-EntraNamedLocation`,
+  `New-EntraRoleEligibility` and `Set-EntraLicense` held every object until the end and returned
+  them as one list. The objects and their order are unchanged, but a caller that stops the
+  pipeline early, such as `New-EntraNamedLocation -PassThru | Select-Object -First 1`, now stops
+  the command there too, so the objects after the first are not created, as with any cmdlet
+  that writes to the pipeline as it goes. `New-TestEnvironment` reads every object and is not
+  affected. Commands with work left after their loop, such as `New-EntraGuestUser`'s group joins
+  and placement, still return their objects at the end (#81).
+
 - **`Remove-TestEnvironment -Provider AD` asks one question, as the other teardowns that ask one do.** It
   asked the operator to type `CONFIRM` at a `Read-Host` prompt; it now asks once through the
   standard confirmation prompt, answered yes or no, as the Okta, Authentik, FreeIPA, PingOne and

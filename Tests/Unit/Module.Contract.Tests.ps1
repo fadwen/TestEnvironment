@@ -1409,12 +1409,17 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # to one summary object is a different shape, and is not matched.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
 
-        # Each still collects, for a reason a later change removes:
-        # - New-EntraApplication and Update-EntraContainment also read the list after the loop,
-        #   and both are being changed by the -WhatIf fix for #210; they follow it.
-        # - New-EntraDirectoryExtension returns only the extensions Graph confirmed afterwards,
-        #   so its output is not known until the end.
-        $pending = @('New-EntraApplication', 'New-EntraDirectoryExtension', 'Update-EntraContainment')
+        # A command may stream only when nothing follows its loop: a caller that stops the
+        # pipeline at the first object ends the command there, so work after the loop would not
+        # run. Each of these still has such work, and #81 tracks taking them off this list:
+        # - New-EntraApplication places what it made in its administrative unit.
+        # - New-EntraGuestUser adds the guests to their groups and places them in their unit.
+        # - Update-EntraContainment checks how many objects it could not place.
+        # - New-EntraDirectoryExtension confirms with Graph which extensions exist, and returns
+        #   only those.
+        $pending = @(
+            'New-EntraApplication', 'New-EntraDirectoryExtension', 'New-EntraGuestUser', 'Update-EntraContainment'
+        )
 
         $findCollectedPassThru = {
             param($Ast, [string]$Path)
