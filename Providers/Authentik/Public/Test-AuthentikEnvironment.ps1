@@ -99,7 +99,11 @@ function Test-AuthentikEnvironment {
         $foundPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $userRows) {
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                $groupName = if ($groupNameByKey.ContainsKey($key)) { $groupNameByKey[$key] } else { & $prefixed $key }
+                $groupName = if ($groupNameByKey.ContainsKey($key)) {
+                    $groupNameByKey[$key]
+                } else {
+                    & $prefixed $key
+                }
                 $expectedPairs.Add(('{0} <- {1}' -f $groupName, $row.Username))
             }
         }
@@ -109,12 +113,15 @@ function Test-AuthentikEnvironment {
                 if ($groupName) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.username)) }
             }
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -MissingOnly))
+        # -Name stays on the call: Repair-TestEnvironment's tests read the judged check names from it
+        # and report a splatted one under the command's name instead (#228).
+        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; MissingOnly = $true }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
     }
 
     # --- Everything else, counted ----------------------------------------------------------
-    foreach ($type in 'Providers', 'Entitlements', 'ScopeMappings', 'Roles', 'Outposts', 'Certificates', 'Flows', 'Stages',
-        'Policies', 'NotificationRules', 'NotificationTransports', 'Tokens', 'Invitations') {
+    foreach ($type in 'Providers', 'Entitlements', 'ScopeMappings', 'Roles', 'Outposts', 'Certificates', 'Flows',
+        'Stages', 'Policies', 'NotificationRules', 'NotificationTransports', 'Tokens', 'Invitations') {
         try {
             $count = @(Get-AuthentikSeededObject -Type $type -Connection $connection).Count
             $checks.Add((New-TestEnvironmentCheck -Name $type -FoundCount $count))
@@ -123,5 +130,11 @@ function Test-AuthentikEnvironment {
         }
     }
 
-    return New-TestEnvironmentVerification -Provider 'Authentik' -Target $connection.BaseUrl -Check $checks.ToArray() -Quiet:$Quiet
+    $verification = @{
+        Provider = 'Authentik'
+        Target = $connection.BaseUrl
+        Check = $checks.ToArray()
+        Quiet = $Quiet
+    }
+    return New-TestEnvironmentVerification @verification
 }

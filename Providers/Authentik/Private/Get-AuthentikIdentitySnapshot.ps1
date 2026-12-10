@@ -21,7 +21,13 @@ function Get-AuthentikIdentitySnapshot {
 
     $connection = Get-AuthentikConnection
     $identities = foreach ($user in @(Get-AuthentikSeededObject -Type Users -Connection $connection)) {
-        New-TestIdentity -Provider 'Authentik' -Login ([string]$user.username) -DisplayName ([string]$user.name) -Enabled $user.is_active
+        $identity = @{
+            Provider = 'Authentik'
+            Login = [string]$user.username
+            DisplayName = [string]$user.name
+            Enabled = $user.is_active
+        }
+        New-TestIdentity @identity
     }
     [PSCustomObject]@{ Provider = 'Authentik'; Target = $connection.BaseUrl; Identities = @($identities) }
 }

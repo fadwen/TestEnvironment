@@ -50,11 +50,14 @@ function New-AuthentikToken {
     foreach ($row in $rows) {
         $tokenIdentifier = '{0}-{1}' -f $marker.SlugPrefix, $row.Identifier
 
-        if (-not $PSCmdlet.ShouldProcess("$tokenIdentifier for $($row.User)", 'Create Authentik token')) { continue }
+        if (-not $PSCmdlet.ShouldProcess("$tokenIdentifier for $($row.User)", 'Create Authentik token')) {
+            continue
+        }
 
         try {
             if (-not $userByName.ContainsKey($row.User)) {
-                $message = "Token '$tokenIdentifier' belongs to user '$($row.User)', which does not exist. Skipped."
+                $message = ("Token '$tokenIdentifier' belongs to user '$($row.User)', which does not exist. " +
+                    'Skipped.')
                 $result.Errors.Add($message)
                 Write-Warning $message
                 continue
@@ -81,11 +84,18 @@ function New-AuthentikToken {
             # The response is discarded on purpose: it never carries the secret, and nothing
             # here needs the object back.
             if ($existingByIdentifier.ContainsKey($tokenIdentifier)) {
-                $null = Invoke-AuthentikRequest -Method PATCH -Path "/core/tokens/$tokenIdentifier/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/core/tokens/$tokenIdentifier/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $null = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedTokens++
                 Write-Verbose "Updated token $tokenIdentifier"
             } else {
-                $null = Invoke-AuthentikRequest -Method POST -Path '/core/tokens/' -Body $body -Connection $connection
+                $requestArgs = @{ Method = 'POST'; Path = '/core/tokens/'; Body = $body; Connection = $connection }
+                $null = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedTokens++
                 Write-Verbose "Created token $tokenIdentifier"
             }

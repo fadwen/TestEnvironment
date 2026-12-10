@@ -71,8 +71,8 @@ function Get-AuthentikSeededObject {
     param(
         [Parameter(Mandatory = $true)]
         [ValidateSet('Users', 'Groups', 'Applications', 'Providers', 'Entitlements', 'ScopeMappings', 'Roles',
-            'Outposts', 'Certificates', 'Flows', 'Stages', 'Policies', 'NotificationRules', 'NotificationTransports',
-            'Tokens', 'Invitations')]
+            'Outposts', 'Certificates', 'Flows', 'Stages', 'Policies', 'NotificationRules',
+            'NotificationTransports', 'Tokens', 'Invitations')]
         [string]$Type,
 
         [Parameter()]
@@ -181,7 +181,13 @@ function Get-AuthentikSeededObject {
                     Where-Object { (& $startsWithPrefix $_.name) -and (& $hasTag $_) } |
                     ForEach-Object {
                         # The application slug is what the CSV and the report speak in.
-                        Add-Member -InputObject $_ -NotePropertyName 'app_slug' -NotePropertyValue $application.slug -Force -PassThru
+                        $member = @{
+                            NotePropertyName = 'app_slug'
+                            NotePropertyValue = $application.slug
+                            Force = $true
+                            PassThru = $true
+                        }
+                        Add-Member -InputObject $_ @member
                     }
             }
             return @($entitlements)
@@ -308,7 +314,9 @@ function Get-AuthentikSeededObject {
                 Paginate = $true
             }
             $invitations = @(Invoke-AuthentikRequest @requestArgs)
-            return @($invitations | Where-Object { (& $startsWithSlugPrefix $_.name) -and (& $hasTag $_ 'fixed_data') })
+            return @($invitations | Where-Object {
+                    (& $startsWithSlugPrefix $_.name) -and (& $hasTag $_ 'fixed_data')
+                })
         }
     }
 }

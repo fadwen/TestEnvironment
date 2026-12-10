@@ -69,7 +69,7 @@ function Remove-AuthentikEnvironment {
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The teardown summary is written for the person watching; the result object carries the same data.')]
+        Justification = 'The summary is for the person watching; the result carries it for scripts.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Keep',
         Justification = 'Read inside the per-type sweep, which the analyzer does not follow.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
@@ -133,10 +133,11 @@ function Remove-AuthentikEnvironment {
     }
 
     if (-not $Force -and -not $isWhatIf) {
-        $prompt = ("This permanently deletes every user, group, role, application, provider, outpost, certificate, " +
-            "flow, stage, scope mapping, entitlement, policy, binding, token, invitation and notification rule " +
-            "tagged '$($marker.Tag)' in $($connection.BaseUrl). Authentik has no undo.")
-        if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Authentik test environment')) {
+        $prompt = ('This permanently deletes every user, group, role, application, provider, outpost, ' +
+            'certificate, flow, stage, scope mapping, entitlement, policy, binding, token, invitation and ' +
+            "notification rule tagged '$($marker.Tag)' in $($connection.BaseUrl). Authentik has no undo.")
+        $caption = 'Remove Authentik test environment'
+        if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption $caption)) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
             if ($PassThru) { return Complete-TestResult -Result $results }
             return
@@ -161,9 +162,15 @@ function Remove-AuthentikEnvironment {
         }
         if ($approved.Count -eq 0) { return }
         $workers = if ($inOrder) { 1 } else { 4 }
-        foreach ($answer in @(Invoke-TestParallel -InputObject $approved.ToArray() -ThrottleLimit $workers -Parameter @{ Connection = $connection } -ScriptBlock {
+        $parallel = @{
+            InputObject = $approved.ToArray()
+            ThrottleLimit = $workers
+            Parameter = @{ Connection = $connection }
+        }
+        foreach ($answer in @(Invoke-TestParallel @parallel -ScriptBlock {
                     param($Item, $Parameter)
-                    $null = Invoke-AuthentikRequest -Method DELETE -Path $Item.Path -Connection $Parameter.Connection
+                    $requestArgs = @{ Method = 'DELETE'; Path = $Item.Path; Connection = $Parameter.Connection }
+                    $null = Invoke-AuthentikRequest @requestArgs
                 })) {
             $name = $answer.Input.Name
             if ($answer.Success) { $results.$key.Removed.Add($name) } else {
@@ -201,7 +208,9 @@ function Remove-AuthentikEnvironment {
     if ('Invitations' -notin $Keep) {
         try {
             $invitations = @(Get-AuthentikSeededObject -Type Invitations -Connection $connection)
-            & $sweep 'Invitations' 'invitations' 'invitation' $invitations { param($i) $i.name } { param($i) "/stages/invitation/invitations/$($i.pk)/" }
+            $nameOf = { param($i) $i.name }
+            $pathOf = { param($i) "/stages/invitation/invitations/$($i.pk)/" }
+            & $sweep 'Invitations' 'invitations' 'invitation' $invitations $nameOf $pathOf
         } catch {
             $results.Invitations.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate invitations: $($_.Exception.Message)"
@@ -211,7 +220,9 @@ function Remove-AuthentikEnvironment {
     if ('Tokens' -notin $Keep) {
         try {
             $tokens = @(Get-AuthentikSeededObject -Type Tokens -Connection $connection)
-            & $sweep 'Tokens' 'tokens' 'token' $tokens { param($t) $t.identifier } { param($t) "/core/tokens/$($t.identifier)/" }
+            $nameOf = { param($t) $t.identifier }
+            $pathOf = { param($t) "/core/tokens/$($t.identifier)/" }
+            & $sweep 'Tokens' 'tokens' 'token' $tokens $nameOf $pathOf
         } catch {
             $results.Tokens.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate tokens: $($_.Exception.Message)"
@@ -258,7 +269,9 @@ function Remove-AuthentikEnvironment {
     if ('Policies' -notin $Keep) {
         try {
             $policies = @(Get-AuthentikSeededObject -Type Policies -Connection $connection)
-            & $sweep 'Policies' 'policies' 'policy' $policies { param($p) $p.name } { param($p) "/policies/all/$($p.pk)/" }
+            $nameOf = { param($p) $p.name }
+            $pathOf = { param($p) "/policies/all/$($p.pk)/" }
+            & $sweep 'Policies' 'policies' 'policy' $policies $nameOf $pathOf
         } catch {
             $results.Policies.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate policies: $($_.Exception.Message)"
@@ -303,7 +316,9 @@ function Remove-AuthentikEnvironment {
                 & $removeManagedRole @($outpostUsers)
             }
 
-            & $sweep 'Outposts' 'outposts' 'outpost' $outposts { param($o) $o.name } { param($o) "/outposts/instances/$($o.pk)/" }
+            $nameOf = { param($o) $o.name }
+            $pathOf = { param($o) "/outposts/instances/$($o.pk)/" }
+            & $sweep 'Outposts' 'outposts' 'outpost' $outposts $nameOf $pathOf
         } catch {
             $results.Outposts.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate outposts: $($_.Exception.Message)"
@@ -313,9 +328,13 @@ function Remove-AuthentikEnvironment {
     if ('Applications' -notin $Keep) {
         try {
             $applications = @(Get-AuthentikSeededObject -Type Applications -Connection $connection)
-            & $sweep 'Applications' 'applications' 'application' $applications { param($a) $a.name } { param($a) "/core/applications/$($a.slug)/" }
+            $nameOf = { param($a) $a.name }
+            $pathOf = { param($a) "/core/applications/$($a.slug)/" }
+            & $sweep 'Applications' 'applications' 'application' $applications $nameOf $pathOf
             $providers = @(Get-AuthentikSeededObject -Type Providers -Connection $connection)
-            & $sweep 'Providers' 'providers' 'provider' $providers { param($p) $p.name } { param($p) "/providers/all/$($p.pk)/" }
+            $nameOf = { param($p) $p.name }
+            $pathOf = { param($p) "/providers/all/$($p.pk)/" }
+            & $sweep 'Providers' 'providers' 'provider' $providers $nameOf $pathOf
         } catch {
             $results.Applications.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate applications: $($_.Exception.Message)"
@@ -325,7 +344,9 @@ function Remove-AuthentikEnvironment {
     if ('ScopeMappings' -notin $Keep) {
         try {
             $mappings = @(Get-AuthentikSeededObject -Type ScopeMappings -Connection $connection)
-            & $sweep 'ScopeMappings' 'scope mappings' 'scope mapping' $mappings { param($m) $m.name } { param($m) "/propertymappings/provider/scope/$($m.pk)/" }
+            $nameOf = { param($m) $m.name }
+            $pathOf = { param($m) "/propertymappings/provider/scope/$($m.pk)/" }
+            & $sweep 'ScopeMappings' 'scope mappings' 'scope mapping' $mappings $nameOf $pathOf
         } catch {
             $results.ScopeMappings.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate scope mappings: $($_.Exception.Message)"
@@ -335,7 +356,9 @@ function Remove-AuthentikEnvironment {
     if ('Certificates' -notin $Keep) {
         try {
             $keypairs = @(Get-AuthentikSeededObject -Type Certificates -Connection $connection)
-            & $sweep 'Certificates' 'certificates' 'certificate keypair' $keypairs { param($k) $k.name } { param($k) "/crypto/certificatekeypairs/$($k.pk)/" }
+            $nameOf = { param($k) $k.name }
+            $pathOf = { param($k) "/crypto/certificatekeypairs/$($k.pk)/" }
+            & $sweep 'Certificates' 'certificates' 'certificate keypair' $keypairs $nameOf $pathOf
         } catch {
             $results.Certificates.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate certificates: $($_.Exception.Message)"
@@ -348,7 +371,9 @@ function Remove-AuthentikEnvironment {
     if ('Flows' -notin $Keep) {
         try {
             $flows = @(Get-AuthentikSeededObject -Type Flows -Connection $connection)
-            & $sweep 'Flows' 'flows' 'flow' $flows { param($f) $f.slug } { param($f) "/flows/instances/$($f.slug)/" }
+            $nameOf = { param($f) $f.slug }
+            $pathOf = { param($f) "/flows/instances/$($f.slug)/" }
+            & $sweep 'Flows' 'flows' 'flow' $flows $nameOf $pathOf
             $stages = @(Get-AuthentikSeededObject -Type Stages -Connection $connection)
             & $sweep 'Stages' 'stages' 'stage' $stages { param($s) $s.name } { param($s) "/stages/all/$($s.pk)/" }
         } catch {
@@ -396,12 +421,19 @@ function Remove-AuthentikEnvironment {
                 $frontier = @([string[]]$group.parents)
                 while ($frontier.Count -gt 0 -and $depth -lt 20) {
                     $depth++
-                    $frontier = @($frontier | ForEach-Object { if ($byPk.ContainsKey($_)) { [string[]]$byPk[$_].parents } })
+                    $frontier = @($frontier | ForEach-Object {
+                            if ($byPk.ContainsKey($_)) { [string[]]$byPk[$_].parents }
+                        })
                 }
                 $depth
             }
-            $ordered = @($groups | Sort-Object -Property @{ Expression = { & $depthOf $_ }; Descending = $true }, name)
-            & $sweep 'Groups' 'groups' 'group' $ordered { param($g) $g.name } { param($g) "/core/groups/$($g.pk)/" } $true
+            $ordered = @($groups | Sort-Object -Property @{
+                    Expression = { & $depthOf $_ }
+                    Descending = $true
+                }, name)
+            $nameOf = { param($g) $g.name }
+            $pathOf = { param($g) "/core/groups/$($g.pk)/" }
+            & $sweep 'Groups' 'groups' 'group' $ordered $nameOf $pathOf $true
         } catch {
             $results.Groups.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate groups: $($_.Exception.Message)"
@@ -412,9 +444,14 @@ function Remove-AuthentikEnvironment {
     if ('NotificationRules' -notin $Keep) {
         try {
             $rules = @(Get-AuthentikSeededObject -Type NotificationRules -Connection $connection)
-            & $sweep 'NotificationRules' 'notification rules' 'notification rule' $rules { param($r) $r.name } { param($r) "/events/rules/$($r.pk)/" }
+            $nameOf = { param($r) $r.name }
+            $pathOf = { param($r) "/events/rules/$($r.pk)/" }
+            & $sweep 'NotificationRules' 'notification rules' 'notification rule' $rules $nameOf $pathOf
             $transports = @(Get-AuthentikSeededObject -Type NotificationTransports -Connection $connection)
-            & $sweep 'NotificationRules' 'notification transports' 'notification transport' $transports { param($t) $t.name } { param($t) "/events/transports/$($t.pk)/" }
+            $nameOf = { param($t) $t.name }
+            $pathOf = { param($t) "/events/transports/$($t.pk)/" }
+            $label = 'notification transports'
+            & $sweep 'NotificationRules' $label 'notification transport' $transports $nameOf $pathOf
         } catch {
             $results.NotificationRules.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate notification rules: $($_.Exception.Message)"
@@ -429,24 +466,38 @@ function Remove-AuthentikEnvironment {
                     Where-Object { $_.username -eq $accountName })
 
             if ($connection.AuthType -eq 'ServiceAccount' -and $account.Count -gt 0) {
-                Write-Warning "Removing the service account this session is connected as. Nothing else will work afterwards until you reconnect with an API token."
+                Write-Warning ('Removing the service account this session is connected as. Nothing else will ' +
+                    'work afterwards until you reconnect with an API token.')
             }
 
             if ('Roles' -notin $Keep) { & $removeManagedRole $account }
-            & $sweep 'ServiceAccount' 'the service account' 'service account' $account { param($u) $u.username } { param($u) "/core/users/$($u.pk)/" }
+            $nameOf = { param($u) $u.username }
+            $pathOf = { param($u) "/core/users/$($u.pk)/" }
+            & $sweep 'ServiceAccount' 'the service account' 'service account' $account $nameOf $pathOf
 
             if ($RemoveCredentialFile) {
-                $recordPath = Get-AuthentikCredentialPath -BaseUrl $connection.BaseUrl -Path $connection.CredentialPath
+                $storedPath = $connection.CredentialPath
+                $recordPath = Get-AuthentikCredentialPath -BaseUrl $connection.BaseUrl -Path $storedPath
                 if (Test-Path -LiteralPath $recordPath) {
                     if ($PSCmdlet.ShouldProcess($recordPath, 'Delete the service account credential record')) {
                         # The vault pointer is read before the file goes, or the secret is orphaned.
                         $record = $null
-                        try { $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json } catch { $record = $null }
+                        try {
+                            $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json
+                        } catch {
+                            $record = $null
+                        }
                         if ($record -and $record.PSObject.Properties['secretName'] -and $record.secretName) {
                             try {
-                                Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false
+                                $secret = @{
+                                    VaultName = $record.vaultName
+                                    SecretName = $record.secretName
+                                    Confirm = $false
+                                }
+                                Remove-TestVaultSecret @secret
                             } catch {
-                                Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)"
+                                Write-Warning ("Could not remove the vault secret '$($record.secretName)': " +
+                                    "$($_.Exception.Message)")
                             }
                         }
                         Remove-Item -LiteralPath $recordPath -Force
@@ -462,8 +513,9 @@ function Remove-AuthentikEnvironment {
 
     $results.EndTime = Get-Date
 
-    $tracked = @('Invitations', 'Tokens', 'Bindings', 'Policies', 'Entitlements', 'Outposts', 'Applications', 'Providers',
-        'ScopeMappings', 'Certificates', 'Flows', 'Stages', 'Roles', 'Users', 'Groups', 'NotificationRules', 'ServiceAccount')
+    $tracked = @('Invitations', 'Tokens', 'Bindings', 'Policies', 'Entitlements', 'Outposts', 'Applications',
+        'Providers', 'ScopeMappings', 'Certificates', 'Flows', 'Stages', 'Roles', 'Users', 'Groups',
+        'NotificationRules', 'ServiceAccount')
     $removedCount = @($tracked | ForEach-Object { @($results.$_.Removed).Count } | Measure-Object -Sum).Sum
     $errorCount = @($tracked | ForEach-Object { @($results.$_.Errors).Count } | Measure-Object -Sum).Sum
 

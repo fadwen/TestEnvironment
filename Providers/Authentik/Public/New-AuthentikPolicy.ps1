@@ -97,13 +97,26 @@ function New-AuthentikPolicy {
                 $existing = $existingByName[$name]
                 $existingType = $typeByModel[[string]$existing.meta_model_name]
                 if ($existingType -and $existingType -ne $type) {
-                    throw "A policy named '$name' already exists as a $existingType policy; the seed defines it as $type. Remove it first."
+                    throw ("A policy named '$name' already exists as a $existingType policy; the seed defines " +
+                        "it as $type. Remove it first.")
                 }
-                $policy = Invoke-AuthentikRequest -Method PATCH -Path "/policies/$($typePath[$type])/$($existing.pk)/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/policies/$($typePath[$type])/$($existing.pk)/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $policy = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedPolicies++
                 Write-Verbose "Updated $type policy $name"
             } else {
-                $policy = Invoke-AuthentikRequest -Method POST -Path "/policies/$($typePath[$type])/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/policies/$($typePath[$type])/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $policy = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedPolicies++
                 Write-Verbose "Created $type policy $name"
             }
@@ -113,7 +126,8 @@ function New-AuthentikPolicy {
             if (-not $SkipBinding -and $row.Target) {
                 $targetSlug = '{0}-{1}' -f $marker.SlugPrefix, $row.Target
                 if (-not $targetBySlug.ContainsKey($targetSlug)) {
-                    $message = "Policy '$name' targets application '$targetSlug', which does not exist. Created unbound."
+                    $message = ("Policy '$name' targets application '$targetSlug', which does not exist. " +
+                        'Created unbound.')
                     $result.Errors.Add($message)
                     Write-Warning $message
                 } else {
@@ -127,7 +141,8 @@ function New-AuthentikPolicy {
                     }
                     $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
                     if ($existingBindings.Count -eq 0) {
-                        $null = Invoke-AuthentikRequest -Method POST -Path '/policies/bindings/' -Connection $connection -Body @{
+                        $requestArgs = @{ Method = 'POST'; Path = '/policies/bindings/'; Connection = $connection }
+                        $null = Invoke-AuthentikRequest @requestArgs -Body @{
                             policy = [string]$policy.pk
                             target = $target
                             order = [int]$row.Order

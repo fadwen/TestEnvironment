@@ -47,7 +47,9 @@ function New-AuthentikScopeMapping {
     $providerBySlug = @{}
     if (-not $SkipProvider) {
         foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-            if ($application.provider) { $providerBySlug[[string]$application.slug] = [string]$application.provider }
+            if ($application.provider) {
+                $providerBySlug[[string]$application.slug] = [string]$application.provider
+            }
         }
     }
 
@@ -68,11 +70,23 @@ function New-AuthentikScopeMapping {
 
             $mapping = $null
             if ($existingByName.ContainsKey($name)) {
-                $mapping = Invoke-AuthentikRequest -Method PATCH -Path "/propertymappings/provider/scope/$($existingByName[$name].pk)/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/propertymappings/provider/scope/$($existingByName[$name].pk)/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $mapping = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedMappings++
                 Write-Verbose "Updated scope mapping $name"
             } else {
-                $mapping = Invoke-AuthentikRequest -Method POST -Path '/propertymappings/provider/scope/' -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/propertymappings/provider/scope/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $mapping = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedMappings++
                 Write-Verbose "Created scope mapping $name"
             }
@@ -82,7 +96,8 @@ function New-AuthentikScopeMapping {
                 foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
                     $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
                     if (-not $providerBySlug.ContainsKey($slug)) {
-                        $message = "Scope mapping '$name' names application '$slug', which does not exist or has no provider. Skipped."
+                        $message = ("Scope mapping '$name' names application '$slug', which does not exist or " +
+                            'has no provider. Skipped.')
                         $result.Errors.Add($message)
                         Write-Warning $message
                         continue
@@ -93,9 +108,15 @@ function New-AuthentikScopeMapping {
                     $providerPk = $providerBySlug[$slug]
                     $provider = $null
                     try {
-                        $provider = Invoke-AuthentikRequest -Method GET -Path "/providers/oauth2/$providerPk/" -Connection $connection
+                        $requestArgs = @{
+                            Method = 'GET'
+                            Path = "/providers/oauth2/$providerPk/"
+                            Connection = $connection
+                        }
+                        $provider = Invoke-AuthentikRequest @requestArgs
                     } catch {
-                        $message = "Scope mapping '$name' names application '$slug', whose provider is not OAuth2. Skipped."
+                        $message = ("Scope mapping '$name' names application '$slug', whose provider is not " +
+                            'OAuth2. Skipped.')
                         $result.Errors.Add($message)
                         Write-Warning $message
                         continue

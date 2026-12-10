@@ -43,7 +43,9 @@ function New-AuthentikEntitlement {
 
     $existingByKey = @{}
     foreach ($existing in (Get-AuthentikSeededObject -Type Entitlements -Connection $connection)) {
-        if ($existing.attributes.PSObject.Properties['labKey']) { $existingByKey[[string]$existing.attributes.labKey] = $existing }
+        if ($existing.attributes.PSObject.Properties['labKey']) {
+            $existingByKey[[string]$existing.attributes.labKey] = $existing
+        }
     }
 
     $entitlements = [System.Collections.Generic.List[object]]::new()
@@ -53,7 +55,9 @@ function New-AuthentikEntitlement {
         $name = '{0}{1}' -f $marker.Prefix, $row.Name
         $slug = '{0}-{1}' -f $marker.SlugPrefix, $row.Application
 
-        if (-not $PSCmdlet.ShouldProcess("$name on $slug", 'Create Authentik application entitlement')) { continue }
+        if (-not $PSCmdlet.ShouldProcess("$name on $slug", 'Create Authentik application entitlement')) {
+            continue
+        }
 
         try {
             if (-not $applicationBySlug.ContainsKey($slug)) {
@@ -76,11 +80,23 @@ function New-AuthentikEntitlement {
 
             $entitlement = $null
             if ($existingByKey.ContainsKey($key)) {
-                $entitlement = Invoke-AuthentikRequest -Method PATCH -Path "/core/application_entitlements/$($existingByKey[$key].pbm_uuid)/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/core/application_entitlements/$($existingByKey[$key].pbm_uuid)/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $entitlement = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedEntitlements++
                 Write-Verbose "Updated entitlement $key"
             } else {
-                $entitlement = Invoke-AuthentikRequest -Method POST -Path '/core/application_entitlements/' -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/core/application_entitlements/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $entitlement = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedEntitlements++
                 Write-Verbose "Created entitlement $key"
             }
@@ -100,8 +116,8 @@ function New-AuthentikEntitlement {
 
     $result.Entitlements = $entitlements.ToArray()
 
-    Write-Verbose ("Entitlements: $($result.CreatedEntitlements) created, $($result.UpdatedEntitlements) updated, " +
-        "$($result.Errors.Count) problems")
+    Write-Verbose ("Entitlements: $($result.CreatedEntitlements) created, " +
+        "$($result.UpdatedEntitlements) updated, $($result.Errors.Count) problems")
 
     if ($PassThru) { return Complete-TestResult -Result $result }
 }

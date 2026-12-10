@@ -65,7 +65,9 @@ function New-AuthentikGroup {
     # earlier in this loop resolves to its pk.
     $pkByKey = @{}
     foreach ($existing in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-        if ($existing.attributes.PSObject.Properties['labKey']) { $pkByKey[[string]$existing.attributes.labKey] = [string]$existing.pk }
+        if ($existing.attributes.PSObject.Properties['labKey']) {
+            $pkByKey[[string]$existing.attributes.labKey] = [string]$existing.pk
+        }
     }
 
     $groups = [System.Collections.Generic.List[object]]::new()
@@ -90,7 +92,8 @@ function New-AuthentikGroup {
                 if ($pkByKey.ContainsKey($parentKey)) {
                     $parents.Add($pkByKey[$parentKey])
                 } else {
-                    Write-Warning "Group '$name' names parent '$parentKey', which does not exist yet. Created without it."
+                    Write-Warning ("Group '$name' names parent '$parentKey', which does not exist yet. Created " +
+                        'without it.')
                 }
             }
 
@@ -109,11 +112,18 @@ function New-AuthentikGroup {
 
             $group = $null
             if ($pkByKey.ContainsKey($row.Name)) {
-                $group = Invoke-AuthentikRequest -Method PATCH -Path "/core/groups/$($pkByKey[$row.Name])/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/core/groups/$($pkByKey[$row.Name])/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $group = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedGroups++
                 Write-Verbose "Updated group $name"
             } else {
-                $group = Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Body $body -Connection $connection
+                $requestArgs = @{ Method = 'POST'; Path = '/core/groups/'; Body = $body; Connection = $connection }
+                $group = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedGroups++
                 Write-Verbose "Created group $name"
             }

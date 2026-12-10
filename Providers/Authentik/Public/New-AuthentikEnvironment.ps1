@@ -64,15 +64,15 @@ function New-AuthentikEnvironment {
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The step summary is written for the person watching the seed run; the result object carries the same data for scripts.')]
+        Justification = 'The step summary is for the person watching; the result carries it for scripts.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType([PSCustomObject])]
     param(
         [Parameter()]
-        [ValidateSet('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings', 'Entitlements',
-            'Policies', 'NotificationRules', 'Bindings', 'Tokens', 'Invitations')]
+        [ValidateSet('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings',
+            'Entitlements', 'Policies', 'NotificationRules', 'Bindings', 'Tokens', 'Invitations')]
         [string[]]$Skip = @(),
 
         [Parameter()]
@@ -167,7 +167,8 @@ function New-AuthentikEnvironment {
                 Key = 'Flows'
                 Title = 'Step 6: Creating stages and flows and attaching them to providers'
                 Run = { New-AuthentikFlow -PassThru -Confirm:$false }
-                Report = { param($r) "$($r.CreatedFlows) flows, $($r.StagesCreated) stages, $($r.ProvidersUpdated) providers updated" }
+                Report = { param($r) ("$($r.CreatedFlows) flows, $($r.StagesCreated) stages, " +
+                        "$($r.ProvidersUpdated) providers updated") }
             }
             @{
                 Key = 'ScopeMappings'

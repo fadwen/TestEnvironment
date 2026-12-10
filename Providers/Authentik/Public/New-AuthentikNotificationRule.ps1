@@ -58,7 +58,8 @@ function New-AuthentikNotificationRule {
             if ($existingTransportByName.ContainsKey($transportName)) {
                 $transportPk = [string]$existingTransportByName[$transportName].pk
             } else {
-                $transport = Invoke-AuthentikRequest -Method POST -Path '/events/transports/' -Connection $connection -Body @{
+                $requestArgs = @{ Method = 'POST'; Path = '/events/transports/'; Connection = $connection }
+                $transport = Invoke-AuthentikRequest @requestArgs -Body @{
                     name = $transportName
                     mode = 'webhook'
                     webhook_url = $row.WebhookUrl
@@ -78,11 +79,23 @@ function New-AuthentikNotificationRule {
 
             $rule = $null
             if ($existingRuleByName.ContainsKey($name)) {
-                $rule = Invoke-AuthentikRequest -Method PATCH -Path "/events/rules/$($existingRuleByName[$name].pk)/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/events/rules/$($existingRuleByName[$name].pk)/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $rule = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedRules++
                 Write-Verbose "Updated rule $name"
             } else {
-                $rule = Invoke-AuthentikRequest -Method POST -Path '/events/rules/' -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/events/rules/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $rule = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedRules++
                 Write-Verbose "Created rule $name"
             }

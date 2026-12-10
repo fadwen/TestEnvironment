@@ -48,7 +48,9 @@ function New-AuthentikRole {
     $groupByKey = @{}
     if (-not $SkipGroups) {
         foreach ($group in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-            if ($group.attributes.PSObject.Properties['labKey']) { $groupByKey[[string]$group.attributes.labKey] = $group }
+            if ($group.attributes.PSObject.Properties['labKey']) {
+                $groupByKey[[string]$group.attributes.labKey] = $group
+            }
         }
     }
 
@@ -66,7 +68,13 @@ function New-AuthentikRole {
                 $result.UpdatedRoles++
                 Write-Verbose "Role $name already exists"
             } else {
-                $role = Invoke-AuthentikRequest -Method POST -Path '/rbac/roles/' -Body @{ name = $name } -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/rbac/roles/'
+                    Body = @{ name = $name }
+                    Connection = $connection
+                }
+                $role = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedRoles++
                 Write-Verbose "Created role $name"
             }
@@ -127,7 +135,8 @@ function New-AuthentikRole {
     $result.Roles = $roles.ToArray()
 
     Write-Verbose ("Roles: $($result.CreatedRoles) created, $($result.UpdatedRoles) existing, " +
-        "$($result.PermissionsAssigned) permissions, $($result.GroupsAssigned) group assignments, $($result.Errors.Count) problems")
+        "$($result.PermissionsAssigned) permissions, $($result.GroupsAssigned) group assignments, " +
+        "$($result.Errors.Count) problems")
 
     if ($PassThru) { return Complete-TestResult -Result $result }
 }

@@ -186,7 +186,11 @@ function Invoke-AuthentikRequest {
                     Write-Verbose 'No usable Retry-After header; backing off instead.'
                 }
 
-                $reason = if ($statusCode) { "returned HTTP $statusCode" } else { "could not be reached ($($_.Exception.Message))" }
+                $reason = if ($statusCode) {
+                    "returned HTTP $statusCode"
+                } else {
+                    "could not be reached ($($_.Exception.Message))"
+                }
                 Write-Warning ("Authentik $reason for $Method $Path. " +
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds

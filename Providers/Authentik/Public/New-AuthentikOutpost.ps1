@@ -46,10 +46,18 @@ function New-AuthentikOutpost {
     foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
         if ($application.provider) {
             $component = if ($application.provider_obj) { [string]$application.provider_obj.component } else { '' }
-            $providerBySlug[[string]$application.slug] = @{ Pk = [int]$application.provider; Component = $component }
+            $providerBySlug[[string]$application.slug] = @{
+                Pk = [int]$application.provider
+                Component = $component
+            }
         }
     }
-    $componentOfType = @{ proxy = 'ak-provider-proxy-form'; ldap = 'ak-provider-ldap-form'; radius = 'ak-provider-radius-form'; rac = 'ak-provider-rac-form' }
+    $componentOfType = @{
+        proxy = 'ak-provider-proxy-form'
+        ldap = 'ak-provider-ldap-form'
+        radius = 'ak-provider-radius-form'
+        rac = 'ak-provider-rac-form'
+    }
 
     $outposts = [System.Collections.Generic.List[object]]::new()
 
@@ -64,14 +72,17 @@ function New-AuthentikOutpost {
             foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
                 $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
                 if (-not $providerBySlug.ContainsKey($slug)) {
-                    $message = "Outpost '$name' names application '$slug', which does not exist or has no provider. Skipped."
+                    $message = ("Outpost '$name' names application '$slug', which does not exist or has no " +
+                        'provider. Skipped.')
                     $result.Errors.Add($message)
                     Write-Warning $message
                     continue
                 }
                 $provider = $providerBySlug[$slug]
-                if ($provider.Component -and $componentOfType.ContainsKey($row.Type) -and $provider.Component -ne $componentOfType[$row.Type]) {
-                    $message = "Outpost '$name' is a $($row.Type) outpost and cannot carry the provider of '$slug'. Skipped."
+                if ($provider.Component -and $componentOfType.ContainsKey($row.Type) -and
+                    $provider.Component -ne $componentOfType[$row.Type]) {
+                    $message = ("Outpost '$name' is a $($row.Type) outpost and cannot carry the provider of " +
+                        "'$slug'. Skipped.")
                     $result.Errors.Add($message)
                     Write-Warning $message
                     continue
@@ -89,11 +100,23 @@ function New-AuthentikOutpost {
 
             $outpost = $null
             if ($existingByName.ContainsKey($name)) {
-                $outpost = Invoke-AuthentikRequest -Method PATCH -Path "/outposts/instances/$($existingByName[$name].pk)/" -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/outposts/instances/$($existingByName[$name].pk)/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $outpost = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedOutposts++
                 Write-Verbose "Updated outpost $name"
             } else {
-                $outpost = Invoke-AuthentikRequest -Method POST -Path '/outposts/instances/' -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/outposts/instances/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $outpost = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedOutposts++
                 Write-Verbose "Created outpost $name"
             }

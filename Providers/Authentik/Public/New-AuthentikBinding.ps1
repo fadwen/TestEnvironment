@@ -45,14 +45,18 @@ function New-AuthentikBinding {
         $targets["app:$key"] = [string]$application.pbm_uuid
     }
     foreach ($entitlement in (Get-AuthentikSeededObject -Type Entitlements -Connection $connection)) {
-        if ($entitlement.attributes.PSObject.Properties['labKey']) { $targets["entitlement:$($entitlement.attributes.labKey)"] = [string]$entitlement.pbm_uuid }
+        if ($entitlement.attributes.PSObject.Properties['labKey']) {
+            $targets["entitlement:$($entitlement.attributes.labKey)"] = [string]$entitlement.pbm_uuid
+        }
     }
     foreach ($rule in (Get-AuthentikSeededObject -Type NotificationRules -Connection $connection)) {
         # A notification rule is itself a policy-binding model, so its pk is the target.
         $targets["rule:$($rule.name.Substring($marker.Prefix.Length))"] = [string]$rule.pk
     }
     foreach ($group in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-        if ($group.attributes.PSObject.Properties['labKey']) { $subjects["group:$($group.attributes.labKey)"] = @{ group = [string]$group.pk } }
+        if ($group.attributes.PSObject.Properties['labKey']) {
+            $subjects["group:$($group.attributes.labKey)"] = @{ group = [string]$group.pk }
+        }
     }
     foreach ($user in (Get-AuthentikSeededObject -Type Users -Connection $connection)) {
         $subjects["user:$($user.username)"] = @{ user = [int]$user.pk }
@@ -115,7 +119,13 @@ function New-AuthentikBinding {
                     negate = ($row.Negate -eq 'TRUE')
                 }
                 foreach ($k in $subject.Keys) { $body[$k] = $subject[$k] }
-                $binding = Invoke-AuthentikRequest -Method POST -Path '/policies/bindings/' -Body $body -Connection $connection
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/policies/bindings/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $binding = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedBindings++
                 Write-Verbose "Created binding $label"
             }
