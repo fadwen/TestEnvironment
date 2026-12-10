@@ -152,7 +152,9 @@
     if (-not $Force -and -not $isWhatIf) {
         $prompt = ("This permanently deletes every user, group and group rule tagged " +
             "'$($connection.Prefix)' in $($connection.OrgUrl). Okta has no undo.")
-        if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Okta test environment')) {
+        $caption = 'Remove Okta test environment'
+        $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption $caption
+        if (-not $confirmed) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
             if ($PassThru) { return Complete-TestResult -Result $results }
             return
@@ -202,7 +204,8 @@
             }
 
             $owned = @($items | Where-Object {
-                    $_.name -and $_.name.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
+                    $_.name -and
+                    $_.name.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
                 })
 
             foreach ($item in $owned) {

@@ -368,7 +368,11 @@
                 Report = $report; OutputFormat = $OutputFormat; OutputPath = $OutputPath
                 FilePrefix = 'OktaLab'; Title = 'Okta Test Environment'
             }
-            if ($headroom.Available -le 0) { $export['Warning'] = @($licenceLine) } else { $export['Note'] = @($licenceLine) }
+            if ($headroom.Available -le 0) {
+                $export['Warning'] = @($licenceLine)
+            } else {
+                $export['Note'] = @($licenceLine)
+            }
             Export-TestEnvironmentReport @export
         }
     }

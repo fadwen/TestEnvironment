@@ -17,7 +17,8 @@ function New-OktaLinkedObject {
 
     $connection = Get-OktaConnection
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaLinkedObjects.csv') -Encoding UTF8)
+    $dataFile = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaLinkedObjects.csv'
+    $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
 
     $result = [PSCustomObject]@{
         Definitions = @()

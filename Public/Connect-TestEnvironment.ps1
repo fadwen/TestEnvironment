@@ -76,7 +76,8 @@
         Write-Verbose "Connected through the $Provider provider"
 
         if ($PassThru) {
-            return ($connection | Add-Member -NotePropertyName Provider -NotePropertyValue $Provider -Force -PassThru)
+            $memberArguments = @{ NotePropertyName = 'Provider'; NotePropertyValue = $Provider; Force = $true }
+            return ($connection | Add-Member @memberArguments -PassThru)
         }
     }
 }
