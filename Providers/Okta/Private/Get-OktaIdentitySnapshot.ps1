@@ -19,7 +19,8 @@ function Get-OktaIdentitySnapshot {
     param()
 
     $connection = Get-OktaConnection
-    $identities = foreach ($user in @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)) {
+    $seededUsers = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
+    $identities = foreach ($user in $seededUsers) {
         $login = [string]$user.profile.login
         $identityArgs = @{
             Provider = 'Okta'

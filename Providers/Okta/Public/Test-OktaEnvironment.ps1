@@ -72,7 +72,9 @@ function Test-OktaEnvironment {
         $user = $userByLogin[(& $loginOf $row.LoginPrefix).ToLowerInvariant()]
         if (-not $user) { continue }
         $compared++
-        if (-not [string]::Equals([string]$user.profile.displayName, [string]$row.DisplayName, [StringComparison]::Ordinal)) {
+        $sameName = [string]::Equals(
+            [string]$user.profile.displayName, [string]$row.DisplayName, [StringComparison]::Ordinal)
+        if (-not $sameName) {
             "{0}: '{1}' should be '{2}'" -f $row.LoginPrefix, $user.profile.displayName, $row.DisplayName
         }
     }
@@ -94,7 +96,9 @@ function Test-OktaEnvironment {
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {
         $groupByName = @{}
-        foreach ($group in $groups) { if ($group.profile.name) { $groupByName[[string]$group.profile.name] = $group } }
+        foreach ($group in $groups) {
+            if ($group.profile.name) { $groupByName[[string]$group.profile.name] = $group }
+        }
 
         $expectedPairs = [System.Collections.Generic.List[string]]::new()
         $foundPairs = [System.Collections.Generic.List[string]]::new()
@@ -102,21 +106,31 @@ function Test-OktaEnvironment {
             $members = @($row.Members -split ';' | Where-Object { $_ })
             if ($members.Count -eq 0) { continue }
             $groupName = & $named $row.DisplayName
-            foreach ($member in $members) { $expectedPairs.Add(('{0} <- {1}' -f $groupName, (& $loginOf $member))) }
+            foreach ($member in $members) {
+                $expectedPairs.Add(('{0} <- {1}' -f $groupName, (& $loginOf $member)))
+            }
 
             $group = $groupByName[$groupName]
             if (-not $group) { continue }
             try {
-                foreach ($user in @(Invoke-OktaRequest -Method GET -Path "/api/v1/groups/$($group.id)/users" -Query @{ limit = 200 } -Paginate)) {
-                    if ($user.profile.login) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.profile.login)) }
+                $memberPath = "/api/v1/groups/$($group.id)/users"
+                $groupUsers = @(Invoke-OktaRequest -Method GET -Path $memberPath -Query @{ limit = 200 } -Paginate)
+                foreach ($user in $groupUsers) {
+                    if ($user.profile.login) {
+                        $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.profile.login))
+                    }
                 }
             } catch {
                 Write-Warning ("Could not read the members of '$groupName': " +
                     "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
             }
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -IgnoreCase -MissingOnly))
+        # -Name stays on the call: Repair-TestEnvironment's tests read the judged check names from it
+        # and report a splatted one under the command's name instead (#228).
+        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
     }
 
-    return New-TestEnvironmentVerification -Provider 'Okta' -Target $connection.OrgUrl -Check $checks.ToArray() -Quiet:$Quiet
+    $verification = @{ Provider = 'Okta'; Target = $connection.OrgUrl; Check = $checks.ToArray(); Quiet = $Quiet }
+    return New-TestEnvironmentVerification @verification
 }

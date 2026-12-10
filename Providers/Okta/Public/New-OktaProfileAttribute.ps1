@@ -108,7 +108,11 @@
                 master = @{ type = if ($definition.Master) { $definition.Master } else { 'PROFILE_MASTER' } }
                 permissions = @(@{
                         principal = 'SELF'
-                        action = if ($definition.SelfPermission) { $definition.SelfPermission } else { 'READ_ONLY' }
+                        action = if ($definition.SelfPermission) {
+                            $definition.SelfPermission
+                        } else {
+                            'READ_ONLY'
+                        }
                     })
             }
 

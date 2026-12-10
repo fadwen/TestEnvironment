@@ -14,7 +14,7 @@
     # ConfirmImpact. A wrapper that prompted as well would ask twice for one action.
     [CmdletBinding(SupportsShouldProcess = $true)]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
-        Justification = 'Declared so -WhatIf and -Confirm bind and forward; the provider function behind this one calls ShouldProcess, and prompting here as well would ask twice for one action.')]
+        Justification = 'Forwards -WhatIf and -Confirm; the provider command it calls asks ShouldProcess.')]
     param()
 
     dynamicparam {

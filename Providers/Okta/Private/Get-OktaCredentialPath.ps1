@@ -60,7 +60,8 @@
     # folder. Reading falls back to it so an existing bootstrap keeps working rather than being
     # silently orphaned: the credential is still valid, and the alternative is telling somebody to
     # re-bootstrap because a folder was renamed.
-    $legacy = Join-Path -Path (Join-Path -Path (Split-Path -Path $root -Parent) -ChildPath '.oktatestenvironment') -ChildPath $fileName
+    $legacyRoot = Join-Path -Path (Split-Path -Path $root -Parent) -ChildPath '.oktatestenvironment'
+    $legacy = Join-Path -Path $legacyRoot -ChildPath $fileName
     if (-not (Test-Path -LiteralPath $current) -and (Test-Path -LiteralPath $legacy)) {
         Write-Verbose "Using the pre-consolidation credential record at $legacy"
         return $legacy

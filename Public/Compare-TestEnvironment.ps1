@@ -36,33 +36,54 @@ function Compare-TestEnvironment {
             return
         }
         try { & $reader } catch {
-            throw ([System.Exception]::new(
-                    "Could not read the seeded people from $name. Both providers must be connected in this session: $($_.Exception.Message)", $_.Exception))
+            $message = ("Could not read the seeded people from $name. " +
+                "Both providers must be connected in this session: $($_.Exception.Message)")
+            throw ([System.Exception]::new($message, $_.Exception))
         }
     }
 
     $result = Compare-TestIdentitySnapshot -Left $snapshots[0] -Right $snapshots[1]
 
     if (-not $Quiet) {
-        Write-TestMessage -Message "Comparing the seeded people of $($result.Left.Provider) and $($result.Right.Provider)" -Type Header
-        Write-TestMessage -Message ('{0}: {1} people in {2}' -f $result.Left.Provider, $result.Left.Count, $result.Left.Target) -Type Info
-        Write-TestMessage -Message ('{0}: {1} people in {2}' -f $result.Right.Provider, $result.Right.Count, $result.Right.Target) -Type Info
-        Write-TestMessage -Message ('Matched {0}: {1} by login key, {2} by display name' -f $result.Matched, $result.MatchedByKey, $result.MatchedByName) -Type Info
-        foreach ($side in @(@{ Label = "Only in $($result.Left.Provider)"; Items = $result.OnlyLeft }, @{ Label = "Only in $($result.Right.Provider)"; Items = $result.OnlyRight })) {
+        $left = $result.Left
+        $right = $result.Right
+        $header = "Comparing the seeded people of $($left.Provider) and $($right.Provider)"
+        Write-TestMessage -Message $header -Type Header
+        foreach ($snapshot in $left, $right) {
+            $line = '{0}: {1} people in {2}' -f $snapshot.Provider, $snapshot.Count, $snapshot.Target
+            Write-TestMessage -Message $line -Type Info
+        }
+        $line = ('Matched {0}: {1} by login key, {2} by display name' -f
+            $result.Matched, $result.MatchedByKey, $result.MatchedByName)
+        Write-TestMessage -Message $line -Type Info
+        $sides = @(
+            @{ Label = "Only in $($left.Provider)"; Items = $result.OnlyLeft }
+            @{ Label = "Only in $($right.Provider)"; Items = $result.OnlyRight }
+        )
+        foreach ($side in $sides) {
             $count = @($side.Items).Count
             if ($count -eq 0) {
                 Write-TestMessage -Message ('{0}: none' -f $side.Label) -Type Info
             } else {
-                Write-TestMessage -Message ('{0}: {1} ({2})' -f $side.Label, $count, (Format-TestEnvironmentSample -Item $side.Items)) -Type Info
+                $sample = Format-TestEnvironmentSample -Item $side.Items
+                Write-TestMessage -Message ('{0}: {1} ({2})' -f $side.Label, $count, $sample) -Type Info
             }
         }
         if (@($result.StateDifference).Count -gt 0) {
-            Write-TestMessage -Message ('Enabled differs for {0}, which the seed does on purpose ({1})' -f @($result.StateDifference).Count, (Format-TestEnvironmentSample -Item $result.StateDifference -Limit 3)) -Type Info
+            $sample = Format-TestEnvironmentSample -Item $result.StateDifference -Limit 3
+            $line = ('Enabled differs for {0}, which the seed does on purpose ({1})' -f
+                @($result.StateDifference).Count, $sample)
+            Write-TestMessage -Message $line -Type Info
         }
         if ($result.Passed) {
-            Write-TestMessage -Message ('Names agree by codepoint for all {0} matched people whose names both sides hold.' -f $result.NamesCompared) -Type Success
+            $line = ('Names agree by codepoint for all {0} matched people whose names both sides hold.' -f
+                $result.NamesCompared)
+            Write-TestMessage -Message $line -Type Success
         } else {
-            Write-TestMessage -Message ('Names differ for {0} of {1} matched people: {2}' -f @($result.NameMismatch).Count, $result.NamesCompared, (Format-TestEnvironmentSample -Item $result.NameMismatch -Limit 3)) -Type Error
+            $sample = Format-TestEnvironmentSample -Item $result.NameMismatch -Limit 3
+            $line = ('Names differ for {0} of {1} matched people: {2}' -f
+                @($result.NameMismatch).Count, $result.NamesCompared, $sample)
+            Write-TestMessage -Message $line -Type Error
         }
     }
 
