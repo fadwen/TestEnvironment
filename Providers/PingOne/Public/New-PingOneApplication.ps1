@@ -33,7 +33,7 @@ function New-PingOneApplication {
         $groupNameByKey[$groupRow.Key] = $seedName
     }
     $groupByName = @{}
-    foreach ($group in (Invoke-PingOneRequest -Method GET -Path 'groups' -Paginate -Connection $connection)) {
+    foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
         $groupByName[[string]$group.name] = $group
     }
 
@@ -108,8 +108,8 @@ function New-PingOneApplication {
             }
 
             try {
-                $request = @{ Method = 'POST'; Path = 'applications'; Body = $body; Connection = $connection }
-                $application = Invoke-PingOneRequest @request
+                $requestArgs = @{ Method = 'POST'; Path = 'applications'; Body = $body; Connection = $connection }
+                $application = Invoke-PingOneRequest @requestArgs
                 $created.Add([PSCustomObject]@{
                         Key = $row.Key
                         Name = $name

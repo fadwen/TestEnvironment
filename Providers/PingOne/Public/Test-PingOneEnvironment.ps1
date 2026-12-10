@@ -157,7 +157,8 @@ function Test-PingOneEnvironment {
                     "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
             }
         }
-        # -Name stays on the call: Repair-TestEnvironment's tests read the judged check names from it.
+        # -Name stays on the call: Repair-TestEnvironment's tests read the judged check names from it
+        # and report a splatted one under the command's name instead (#228).
         $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
     }

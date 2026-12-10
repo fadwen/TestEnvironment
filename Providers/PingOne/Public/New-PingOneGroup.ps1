@@ -40,7 +40,7 @@ function New-PingOneGroup {
     }
 
     $groupByName = @{}
-    foreach ($group in (Invoke-PingOneRequest -Method GET -Path 'groups' -Paginate -Connection $connection)) {
+    foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
         $groupByName[[string]$group.name] = $group
     }
 

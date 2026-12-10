@@ -85,24 +85,24 @@ function Get-PingOneSeededObject {
     switch ($Type) {
         'Populations' {
             return @(
-                Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate -Connection $activeConnection |
+                Invoke-PingOneRequest @listing -Path 'populations' |
                     Where-Object { & $isTagged $_ })
         }
 
         'Groups' {
-            return @(Invoke-PingOneRequest -Method GET -Path 'groups' -Paginate -Connection $activeConnection |
+            return @(Invoke-PingOneRequest @listing -Path 'groups' |
                     Where-Object { & $isTagged $_ })
         }
 
         'Resources' {
-            return @(Invoke-PingOneRequest -Method GET -Path 'resources' -Paginate -Connection $activeConnection |
+            return @(Invoke-PingOneRequest @listing -Path 'resources' |
                     Where-Object { $script:PingOnePlatformResourceType -notcontains $_.type } |
                     Where-Object { & $isTagged $_ })
         }
 
         'Applications' {
             return @(
-                Invoke-PingOneRequest -Method GET -Path 'applications' -Paginate -Connection $activeConnection |
+                Invoke-PingOneRequest @listing -Path 'applications' |
                     Where-Object { $script:PingOnePlatformApplicationType -notcontains $_.type } |
                     Where-Object { & $isTagged $_ })
         }
@@ -172,7 +172,7 @@ function Get-PingOneSeededObject {
             $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneProfileAttributes.csv'
             $declared = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8).Name
 
-            $schemas = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $activeConnection)
+            $schemas = @(Invoke-PingOneRequest @listing -Path 'schemas')
             $result = [System.Collections.Generic.List[object]]::new()
             foreach ($schema in $schemas) {
                 foreach ($attribute in (Invoke-PingOneRequest @listing -Path "schemas/$($schema.id)/attributes")) {

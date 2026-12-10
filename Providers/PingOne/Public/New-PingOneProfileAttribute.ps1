@@ -23,11 +23,11 @@ function New-PingOneProfileAttribute {
     $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Name) { $rows = @($rows | Where-Object { $Name -contains $_.Name }) }
 
-    $schema = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $connection |
+    $schema = @(Invoke-PingOneRequest @listing -Path 'schemas' |
             Where-Object { $_.name -eq 'User' })
     if (-not $schema) {
         # Every environment has exactly one user schema, but its name has changed before.
-        $schema = @(Invoke-PingOneRequest -Method GET -Path 'schemas' -Paginate -Connection $connection)
+        $schema = @(Invoke-PingOneRequest @listing -Path 'schemas')
     }
     $schemaId = $schema[0].id
 
@@ -63,13 +63,13 @@ function New-PingOneProfileAttribute {
         }
 
         try {
-            $request = @{
+            $requestArgs = @{
                 Method = 'POST'
                 Path = "schemas/$schemaId/attributes"
                 Body = $body
                 Connection = $connection
             }
-            $result = Invoke-PingOneRequest @request
+            $result = Invoke-PingOneRequest @requestArgs
             $created.Add([PSCustomObject]@{ Name = $row.Name; Id = $result.id; Type = $row.Type })
             Write-Verbose "Created attribute $($row.Name)"
         } catch {

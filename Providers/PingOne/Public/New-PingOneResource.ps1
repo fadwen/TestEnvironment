@@ -55,8 +55,8 @@ function New-PingOneResource {
             }
 
             try {
-                $request = @{ Method = 'POST'; Path = 'resources'; Body = $body; Connection = $connection }
-                $resource = Invoke-PingOneRequest @request
+                $requestArgs = @{ Method = 'POST'; Path = 'resources'; Body = $body; Connection = $connection }
+                $resource = Invoke-PingOneRequest @requestArgs
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $resource.id })
                 Write-Verbose "Created resource $name"
             } catch {

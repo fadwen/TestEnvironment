@@ -148,8 +148,10 @@ function Remove-PingOneEnvironment {
         param([string]$Type, [string]$Path, [string]$Label)
         if (-not $PSCmdlet.ShouldProcess($Label, "Delete PingOne $Type")) { return }
         try {
-            $request = @{ Method = 'DELETE'; Path = $Path; Connection = $connection; IgnoreError = 'NOT_FOUND' }
-            $null = Invoke-PingOneRequest @request
+            $requestArgs = @{
+                Method = 'DELETE'; Path = $Path; Connection = $connection; IgnoreError = 'NOT_FOUND'
+            }
+            $null = Invoke-PingOneRequest @requestArgs
             $removed[$Type]++
         } catch {
             $errors.Add("Could not delete $Type '${Label}': $($_.Exception.Message)")
