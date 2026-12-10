@@ -190,4 +190,18 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
             }
         }
     }
+
+    Context 'A caller that stops early' {
+        It 'still places the guests in their unit when only the first object is taken' {
+            # The group joins and the placement run after the loop. Written as each guest is
+            # made, -PassThru would let Select-Object -First 1 end the command before them, and
+            # leave the guests outside the unit teardown finds them by.
+            InModuleScope TestEnvironment {
+                $first = @(New-EntraGuestUser -PassThru | Select-Object -First 1)
+
+                $first | Should-BeCollection -Count 1
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly
+            }
+        }
+    }
 }

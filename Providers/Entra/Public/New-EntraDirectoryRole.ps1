@@ -32,7 +32,6 @@
     }
 
     $existing = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection)
-    $created = [System.Collections.Generic.List[object]]::new()
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -50,14 +49,16 @@
         $already = $existing | Where-Object { $_.displayName -eq $displayName } | Select-Object -First 1
         if ($already) {
             Write-Verbose "Custom role '$displayName' already exists"
-            $created.Add([PSCustomObject]@{
+            if ($PassThru) {
+                [PSCustomObject]@{
                     PSTypeName = 'EntraDirectoryRole'
                     Key = $definition.Key
                     Id = $already.id
                     DisplayName = $displayName
                     Actions = @($already.rolePermissions.allowedResourceActions)
                     Purpose = $definition.Purpose
-                })
+                }
+            }
             continue
         }
 
@@ -87,19 +88,19 @@
             continue
         }
 
-        $created.Add([PSCustomObject]@{
+        if ($PassThru) {
+            [PSCustomObject]@{
                 PSTypeName = 'EntraDirectoryRole'
                 Key = $definition.Key
                 Id = $role.id
                 DisplayName = $displayName
                 Actions = $actions
                 Purpose = $definition.Purpose
-            })
+            }
+        }
 
         Write-Verbose "Created custom role '$displayName' ($($role.id))"
     }
 
     Write-TestProgress -Activity 'Seeding custom directory roles' -Completed -ShowProgress:$ShowProgress
-
-    if ($PassThru) { return $created.ToArray() }
 }

@@ -108,7 +108,6 @@
         $existingByName[$policy.displayName] = $policy
     }
 
-    $created = [System.Collections.Generic.List[object]]::new()
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -125,7 +124,8 @@
 
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Conditional Access policy '$displayName' already exists; reusing it"
-            $created.Add([PSCustomObject]@{
+            if ($PassThru) {
+                [PSCustomObject]@{
                     PSTypeName = 'EntraConditionalAccessPolicy'
                     Key = $definition.Key
                     Id = $existingByName[$displayName].id
@@ -135,7 +135,8 @@
                     GrantControls = @($definition.GrantControls -split ';' | Where-Object { $_ })
                     Operator = $definition.GrantOperator
                     Purpose = $definition.Purpose
-                })
+                }
+            }
             continue
         }
 
@@ -341,7 +342,8 @@
             continue
         }
 
-        $created.Add([PSCustomObject]@{
+        if ($PassThru) {
+            [PSCustomObject]@{
                 PSTypeName = 'EntraConditionalAccessPolicy'
                 Key = $definition.Key
                 Id = $policy.id
@@ -351,12 +353,11 @@
                 GrantControls = $controls
                 Operator = $definition.GrantOperator
                 Purpose = $definition.Purpose
-            })
+            }
+        }
 
         Write-Verbose "Created report-only policy '$displayName' ($($policy.id))"
     }
 
     Write-TestProgress -Activity 'Seeding Conditional Access policies' -Completed -ShowProgress:$ShowProgress
-
-    if ($PassThru) { return $created.ToArray() }
 }

@@ -33,7 +33,6 @@
         $definitions = @($definitions | Where-Object { $UnitKey -contains $_.Key })
     }
 
-    $created = [System.Collections.Generic.List[object]]::new()
     $existing = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection)
     $index = 0
 
@@ -54,13 +53,15 @@
         $already = $existing | Where-Object { $_.displayName -eq $displayName } | Select-Object -First 1
         if ($already) {
             Write-Verbose "Administrative unit '$displayName' already exists ($($already.id))"
-            $created.Add([PSCustomObject]@{
+            if ($PassThru) {
+                [PSCustomObject]@{
                     PSTypeName = 'EntraAdministrativeUnit'
                     Key = $definition.Key
                     Id = $already.id
                     DisplayName = $displayName
                     Created = $false
-                })
+                }
+            }
             continue
         }
 
@@ -79,18 +80,18 @@
             continue
         }
 
-        $created.Add([PSCustomObject]@{
+        if ($PassThru) {
+            [PSCustomObject]@{
                 PSTypeName = 'EntraAdministrativeUnit'
                 Key = $definition.Key
                 Id = $unit.id
                 DisplayName = $displayName
                 Created = $true
-            })
+            }
+        }
 
         Write-Verbose "Created administrative unit '$displayName' ($($unit.id))"
     }
 
     Write-TestProgress -Activity 'Seeding administrative units' -Completed -ShowProgress:$ShowProgress
-
-    if ($PassThru) { return $created.ToArray() }
 }

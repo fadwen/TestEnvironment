@@ -57,7 +57,6 @@ function New-EntraRoleEligibility {
         Write-Verbose "Could not read the existing eligibility schedules: $($_.Exception.Message)"
     }
 
-    $created = [System.Collections.Generic.List[object]]::new()
     $principalCache = @{}
     $index = 0
 
@@ -123,7 +122,8 @@ function New-EntraRoleEligibility {
 
         if ($already) {
             Write-Verbose "Eligibility already exists: $describe"
-            $created.Add([PSCustomObject]@{
+            if ($PassThru) {
+                [PSCustomObject]@{
                     PSTypeName = 'EntraRoleEligibility'
                     Key = $definition.Key
                     Id = $already.id
@@ -132,7 +132,8 @@ function New-EntraRoleEligibility {
                     Kind = $principalKind
                     Scope = $scope
                     Purpose = $definition.Purpose
-                })
+                }
+            }
             continue
         }
 
@@ -187,7 +188,8 @@ function New-EntraRoleEligibility {
             # "already there" as the ordinary answer on a re-run, and so does this.
             if ($message -match 'RoleAssignmentExists|RoleEligibilityExists|already exists|conflicting object') {
                 Write-Verbose "Eligibility already exists: $describe"
-                $created.Add([PSCustomObject]@{
+                if ($PassThru) {
+                    [PSCustomObject]@{
                         PSTypeName = 'EntraRoleEligibility'
                         Key = $definition.Key
                         Id = $null
@@ -196,7 +198,8 @@ function New-EntraRoleEligibility {
                         Kind = $principalKind
                         Scope = $scope
                         Purpose = $definition.Purpose
-                    })
+                    }
+                }
                 continue
             }
 
@@ -213,7 +216,8 @@ function New-EntraRoleEligibility {
             continue
         }
 
-        $created.Add([PSCustomObject]@{
+        if ($PassThru) {
+            [PSCustomObject]@{
                 PSTypeName = 'EntraRoleEligibility'
                 Key = $definition.Key
 
@@ -228,12 +232,11 @@ function New-EntraRoleEligibility {
                 Kind = $principalKind
                 Scope = $scope
                 Purpose = $definition.Purpose
-            })
+            }
+        }
 
         Write-Verbose "Created eligibility: $describe"
     }
 
     Write-TestProgress -Activity 'Seeding role eligibilities' -Completed -ShowProgress:$ShowProgress
-
-    if ($PassThru) { return $created.ToArray() }
 }
