@@ -9,6 +9,10 @@ function Test-ADEnvironment {
         the data does not describe, every user's display name should match the data by codepoint,
         and every membership the group rules define should hold.
 
+        It also counts the tagged contacts under the seed OU without judging them, because the seed
+        makes one only with -IncludeEdgeCase. The count is what shows a contact that a teardown
+        left behind.
+
         Group memberships are rules in the data rather than lists, so the expectation is computed
         the way the seed computes it - Resolve-ADTestGroupMember over the seeded directory - and
         then compared with what the group holds. Nesting from the MemberOfGroup column is checked

@@ -410,7 +410,7 @@
                     foreach ($contact in $testContacts) {
                         if ($PSCmdlet.ShouldProcess($contact.Name, "Remove AD Contact")) {
                             try {
-                                Remove-ADObject -Identity $contact.DistinguishedName -Confirm:$false
+                                Remove-ADObject -Identity $contact.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed contact: $($contact.Name)"
                                 $script:ContactsRemoved++
                             } catch {

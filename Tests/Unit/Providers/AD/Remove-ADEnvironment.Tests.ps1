@@ -667,6 +667,19 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
+        It 'counts a contact it failed to remove as an error, not as removed' {
+            InModuleScope TestEnvironment {
+                Mock Remove-ADObject { Write-Error 'Access is denied' }
+
+                $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
+
+                $result.ContactsRemoved | Should-Be 0
+                $result.TotalRemoved | Should-Be 0
+                @($result.Errors | Where-Object { $_ -eq 'Contact removal error: EdgeCase Contact' }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
         It 'keeps the contacts with -Keep Users' {
             InModuleScope TestEnvironment {
                 $result = Remove-ADEnvironment -Keep Users -Force -PassThru -WarningAction SilentlyContinue
