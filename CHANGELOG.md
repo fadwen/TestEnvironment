@@ -135,6 +135,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestEnvironment -Provider Entra -WhatIf` no longer writes to the tenant when the objects
+  it seeds already exist.** `New-EntraGroup`, `New-EntraGuestUser` and `New-EntraApplication` took
+  a group, external identity or application that an earlier run had seeded into their working set
+  without asking, and then added its group memberships and placed it in its administrative unit,
+  so a preview over an existing lab made changes, and `-Confirm` never asked about them. Placing
+  objects in an administrative unit and adding group memberships now follow `-WhatIf` and
+  `-Confirm` like every other write, with one question for each batch. (#210)
+
 - **`Connect-TestEnvironment -Provider AD -Server` and `-Provider Entra -UpnSuffix` ignore the
   whitespace around a value.** A domain controller named with a space around it was reported as
   one that did not answer, and a padded UPN suffix as a domain the tenant had not verified. Both

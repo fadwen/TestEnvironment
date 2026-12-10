@@ -239,7 +239,10 @@ function New-EntraGuestUser {
             }
         }
 
-        if ($memberRequests.Count -gt 0) {
+        # Asked here as well as at creation, because an identity reused from an earlier run was
+        # never asked about, and its memberships are written all the same.
+        if ($memberRequests.Count -gt 0 -and
+            $PSCmdlet.ShouldProcess('seeded groups', "Add $($memberRequests.Count) external identity membership(s)")) {
             $batchArgs = @{
                 Request = $memberRequests.ToArray()
                 Connection = $connection
@@ -271,6 +274,7 @@ function New-EntraGuestUser {
         if ($unit) {
             $memberArgs = @{
                 UnitId = $unit.id
+                UnitName = $unit.displayName
                 ObjectId = @($idByKey.Values)
                 Connection = $connection
                 Activity = 'Placing external identities in their administrative unit'

@@ -1,0 +1,131 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    -WhatIf on a re-run over an existing lab once wrote to Graph. New-EntraGroup,
+    New-EntraGuestUser and New-EntraApplication put an object they found already seeded into
+    their working set before any ShouldProcess was asked, and the later phases - group
+    membership and placement in the administrative unit - acted on that set without asking.
+    The per-command suites mock Add-EntraUnitMember away and seed no existing objects, so they
+    could not see it.
+
+    These tests keep the real Add-EntraUnitMember, give each command an object that already
+    exists, and record every request that would change the tenant. Under -WhatIf there must be
+    none; without it, the same run must produce some, so a test that records nothing cannot pass
+    by accident.
+#>
+
+BeforeAll {
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+
+Describe 'Add-EntraUnitMember' -Tag 'Unit', 'Private', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            $script:TestSavedEntraConnection = $script:EntraConnection
+            $script:EntraConnection = @{
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                TenantName = 'Contoso'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
+                TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
+                TokenRoles = @()
+            }
+            $script:TestWrites = [System.Collections.Generic.List[string]]::new()
+
+            Mock Write-Verbose { }
+            Mock Write-TestProgress { }
+
+            # The groups and the application are found already seeded, with the units they go in.
+            Mock Get-EntraSeededObject {
+                switch ($Type) {
+                    'Groups' {
+                        [PSCustomObject]@{ id = 'existing-tier2'; displayName = 'ENTRALAB-Nested Tier 2' }
+                        [PSCustomObject]@{ id = 'existing-tier3'; displayName = 'ENTRALAB-Nested Tier 3' }
+                    }
+                    'Applications' {
+                        [PSCustomObject]@{ id = 'existing-app'; appId = 'app-1'; displayName = 'ENTRALAB-Expense Portal'; tags = @() }
+                    }
+                    'AdministrativeUnits' {
+                        foreach ($unitType in 'Groups', 'Users', 'Applications') {
+                            [PSCustomObject]@{ id = "au-$unitType"; displayName = "ENTRALAB-$unitType" }
+                        }
+                    }
+                }
+            }
+
+            # A guest's lookup finds it, and the group it belongs in resolves.
+            Mock Resolve-EntraSeededId { 'group-dept' }
+            Mock Invoke-EntraRequest {
+                if ($Method -ne 'GET') {
+                    $script:TestWrites.Add("$Method $Path")
+                    return
+                }
+                if ($Path -like '/servicePrincipals*') { return [PSCustomObject]@{ id = 'sp-1' } }
+                [PSCustomObject]@{ id = 'existing-guest'; userPrincipalName = 'guest@contoso.onmicrosoft.com' }
+            }
+
+            Mock Invoke-EntraBatch {
+                foreach ($item in $Request) {
+                    if ($item.Method -ne 'GET') { $script:TestWrites.Add("$($item.Method) $($item.Url)") }
+                    [PSCustomObject]@{
+                        PSTypeName = 'EntraBatchResult'
+                        Reference = $item.Reference
+                        Success = $true
+                        Status = 204
+                        Body = $null
+                        Error = $null
+                    }
+                }
+            }
+        }
+    }
+
+    AfterEach {
+        InModuleScope TestEnvironment {
+            $script:EntraConnection = $script:TestSavedEntraConnection
+        }
+    }
+
+    Context 'Core Functionality' {
+        It '<Command> sends no write under -WhatIf over objects that already exist, and does without it' -ForEach @(
+            @{ Command = 'New-EntraGroup'; Arguments = @{ GroupKey = 'nested-tier2', 'nested-tier3' } }
+            @{ Command = 'New-EntraGuestUser'; Arguments = @{ GuestKey = 'gmember' } }
+            @{ Command = 'New-EntraApplication'; Arguments = @{ ApplicationKey = 'app-assigned' } }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Arguments = $Arguments } {
+                $null = & $Command @Arguments -WhatIf -WarningAction SilentlyContinue
+                $script:TestWrites.Count | Should-Be 0
+
+                $null = & $Command @Arguments -Confirm:$false -WarningAction SilentlyContinue
+                $script:TestWrites.Count | Should-BeGreaterThan 0
+            }
+        }
+
+        It 'Add-EntraUnitMember places nothing and reports none placed under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $placed = Add-EntraUnitMember -UnitId 'au-Groups' -UnitName 'ENTRALAB-Groups' -ObjectId 'one', 'two' -WhatIf
+
+                $placed | Should-Be 0
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
+            }
+        }
+
+        It 'Add-EntraUnitMember places every object it is given when it is not declined' {
+            InModuleScope TestEnvironment {
+                $placed = Add-EntraUnitMember -UnitId 'au-Groups' -ObjectId 'one', 'two' -Confirm:$false
+
+                $placed | Should-Be 2
+                $script:TestWrites | Should-BeCollection -Count 2
+                $script:TestWrites[0] | Should-Be 'POST /directory/administrativeUnits/au-Groups/members/$ref'
+            }
+        }
+    }
+}

@@ -210,7 +210,12 @@
             Write-Warning "$missingMembers group member reference(s) named an object that does not exist and were skipped."
         }
 
-        if ($memberRequests.Count -gt 0) {
+        # Asked here as well as at creation, because a group reused from an earlier run was never
+        # asked about, and its memberships are written all the same.
+        $memberTarget = '{0} group(s)' -f @($memberRequests | ForEach-Object { $_.Reference.Split('/')[0] } |
+                Sort-Object -Unique).Count
+        if ($memberRequests.Count -gt 0 -and
+            $PSCmdlet.ShouldProcess($memberTarget, "Add $($memberRequests.Count) membership(s)")) {
             Write-Verbose "Adding $($memberRequests.Count) group membership(s)"
             $batchArgs = @{
                 Request = $memberRequests.ToArray()
@@ -237,6 +242,7 @@
         if ($unit) {
             $memberArgs = @{
                 UnitId = $unit.id
+                UnitName = $unit.displayName
                 ObjectId = @($idByKey.Values)
                 Connection = $connection
                 Activity = 'Placing groups in their administrative unit'

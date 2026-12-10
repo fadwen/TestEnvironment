@@ -189,6 +189,7 @@
         if ($unit) {
             $memberArgs = @{
                 UnitId = $unit.id
+                UnitName = $unit.displayName
                 ObjectId = @($idByKey.Values)
                 Connection = $connection
                 Activity = 'Placing users in their administrative unit'

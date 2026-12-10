@@ -131,7 +131,10 @@
             if ($PSCmdlet.ShouldProcess($unitName, "Place $($missing.Count) $type")) {
                 $memberArgs = @{
                     UnitId = $unit.id
+                    UnitName = $unitName
                     ObjectId = @($missing.id)
+                    # Asked just above; Add-EntraUnitMember would otherwise ask the same again.
+                    Confirm = $false
                     Connection = $connection
                     Activity = "Placing $type in $unitName"
                     ShowProgress = $ShowProgress

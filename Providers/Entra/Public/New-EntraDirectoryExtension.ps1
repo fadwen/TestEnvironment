@@ -87,6 +87,7 @@
             if ($unit) {
                 $memberArgs = @{
                     UnitId = $unit.id
+                    UnitName = $unit.displayName
                     ObjectId = @($created.id)
                     Connection = $connection
                     Activity = 'Placing the schema application'
