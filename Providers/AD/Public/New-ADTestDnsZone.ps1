@@ -47,7 +47,8 @@ function New-ADTestDnsZone {
     # The DnsServer cmdlets default to the local machine, which is only the right answer when
     # this runs on a domain controller. The connection already knows which one to talk to.
     $dnsTarget = @{}
-    if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server'] -and $script:ADConnection.Server) {
+    if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server'] -and
+        $script:ADConnection.Server) {
         $dnsTarget['ComputerName'] = $script:ADConnection.Server
     }
 
@@ -56,33 +57,53 @@ function New-ADTestDnsZone {
     foreach ($entry in @(
             @{ Name = $zone.Forward; Kind = 'Forward' }
             @{ Name = $zone.Reverse; Kind = 'Reverse' })) {
-        if (-not $PSCmdlet.ShouldProcess($entry.Name, "Create $($entry.Kind.ToLowerInvariant()) DNS zone")) { continue }
+        if (-not $PSCmdlet.ShouldProcess($entry.Name, "Create $($entry.Kind.ToLowerInvariant()) DNS zone")) {
+            continue
+        }
         try {
             $existing = Get-DnsServerZone -Name $entry.Name @dnsTarget -ErrorAction SilentlyContinue
             if ($existing) {
                 # Present already: ours only if it carries the tag. Anything else is somebody's
                 # zone that happens to share the name, and this module does not touch it.
-                $zoneObject = Get-ADTestDnsZoneObject -ZoneName $entry.Name -DomainDN $domain.DomainDN -ForestDN $domain.ForestDN
+                $adTestDnsZoneObjectArgs = @{
+                    ZoneName = $entry.Name
+                    DomainDN = $domain.DomainDN
+                    ForestDN = $domain.ForestDN
+                }
+                $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
                 if ($zoneObject -and $zoneObject.adminDescription -eq $seed.Tag) {
                     $result.ZonesExisting++
                 } else {
                     throw ("A zone named $($entry.Name) already exists and does not carry " +
-                        "$($seed.Tag) in adminDescription, so this module cannot prove it created it. Leaving it alone.")
+                        "$($seed.Tag) in adminDescription, so this module cannot prove it created it. Leaving " +
+                        'it alone.')
                 }
             } else {
                 if ($entry.Kind -eq 'Forward') {
-                    $null = Add-DnsServerPrimaryZone -Name $entry.Name -ReplicationScope 'Domain' @dnsTarget -ErrorAction Stop
+                    $zoneArgs = @{ Name = $entry.Name; ReplicationScope = 'Domain'; ErrorAction = 'Stop' }
+                    $null = Add-DnsServerPrimaryZone @zoneArgs @dnsTarget
                 } else {
-                    $null = Add-DnsServerPrimaryZone -NetworkId $zone.NetworkId -ReplicationScope 'Domain' @dnsTarget -ErrorAction Stop
+                    $zoneArgs = @{ NetworkId = $zone.NetworkId; ReplicationScope = 'Domain'; ErrorAction = 'Stop' }
+                    $null = Add-DnsServerPrimaryZone @zoneArgs @dnsTarget
                 }
                 $result.ZonesCreated++
                 Write-Verbose "Created DNS zone $($entry.Name)"
 
                 # Stamped so teardown can prove it. Without the tag the zone would be
                 # removable only by its name, which is the rule this provider does not use.
-                $zoneObject = Get-ADTestDnsZoneObject -ZoneName $entry.Name -DomainDN $domain.DomainDN -ForestDN $domain.ForestDN
+                $adTestDnsZoneObjectArgs = @{
+                    ZoneName = $entry.Name
+                    DomainDN = $domain.DomainDN
+                    ForestDN = $domain.ForestDN
+                }
+                $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
                 if ($zoneObject) {
-                    Set-ADObject -Identity $zoneObject.DistinguishedName -Replace @{ adminDescription = $seed.Tag } -ErrorAction Stop
+                    $adObjectArgs = @{
+                        Identity = $zoneObject.DistinguishedName
+                        Replace = @{ adminDescription = $seed.Tag }
+                        ErrorAction = 'Stop'
+                    }
+                    Set-ADObject @adObjectArgs
                 } else {
                     Write-Warning ("Created $($entry.Name) but could not find its directory object to tag it. " +
                         'Teardown will not remove it; remove it by hand.')
@@ -112,9 +133,17 @@ function New-ADTestDnsZone {
                 ShowProgress = $ShowProgress
             }
             Write-TestProgress @progressArgs
-            if (-not $PSCmdlet.ShouldProcess("$recordName ($($device.IPAddress))", 'Create DNS A record')) { continue }
+            if (-not $PSCmdlet.ShouldProcess("$recordName ($($device.IPAddress))", 'Create DNS A record')) {
+                continue
+            }
             try {
-                $already = Get-DnsServerResourceRecord -ZoneName $ready.Forward -Name $recordName -RRType A @dnsTarget -ErrorAction SilentlyContinue
+                $lookupArgs = @{
+                    ZoneName = $ready.Forward
+                    Name = $recordName
+                    RRType = 'A'
+                    ErrorAction = 'SilentlyContinue'
+                }
+                $already = Get-DnsServerResourceRecord @lookupArgs @dnsTarget
                 if ($already) { continue }
                 # -CreatePtr writes the reverse record too, which is why the reverse zone is
                 # created first; without it the A record is written and the PTR is silently not.
@@ -146,16 +175,25 @@ function New-ADTestDnsZone {
         $values = @(($row.Data -split ';') | Where-Object { $_ } | ForEach-Object {
                 $_.Replace('{prefix}', $seed.Prefix.ToLowerInvariant()).Replace('{zone}', $ready.Forward)
             })
-        if (-not $PSCmdlet.ShouldProcess("$($row.Name) $($row.Type) in $zoneName", 'Create DNS record')) { continue }
+        if (-not $PSCmdlet.ShouldProcess("$($row.Name) $($row.Type) in $zoneName", 'Create DNS record')) {
+            continue
+        }
         try {
-            $already = Get-DnsServerResourceRecord -ZoneName $zoneName -Name $row.Name -RRType $row.Type @dnsTarget -ErrorAction SilentlyContinue
+            $lookupArgs = @{
+                ZoneName = $zoneName
+                Name = $row.Name
+                RRType = $row.Type
+                ErrorAction = 'SilentlyContinue'
+            }
+            $already = Get-DnsServerResourceRecord @lookupArgs @dnsTarget
             if ($already) { continue }
+            $addArgs = @{ ZoneName = $zoneName; Name = $row.Name; ErrorAction = 'Stop' }
             foreach ($value in $values) {
                 switch ($row.Type) {
-                    'A' { $null = Add-DnsServerResourceRecordA -ZoneName $zoneName -Name $row.Name -IPv4Address $value @dnsTarget -ErrorAction Stop }
-                    'CNAME' { $null = Add-DnsServerResourceRecordCName -ZoneName $zoneName -Name $row.Name -HostNameAlias $value @dnsTarget -ErrorAction Stop }
-                    'TXT' { $null = Add-DnsServerResourceRecord -Txt -ZoneName $zoneName -Name $row.Name -DescriptiveText $value @dnsTarget -ErrorAction Stop }
-                    'PTR' { $null = Add-DnsServerResourceRecordPtr -ZoneName $zoneName -Name $row.Name -PtrDomainName $value @dnsTarget -ErrorAction Stop }
+                    'A' { $null = Add-DnsServerResourceRecordA @addArgs -IPv4Address $value @dnsTarget }
+                    'CNAME' { $null = Add-DnsServerResourceRecordCName @addArgs -HostNameAlias $value @dnsTarget }
+                    'TXT' { $null = Add-DnsServerResourceRecord @addArgs -Txt -DescriptiveText $value @dnsTarget }
+                    'PTR' { $null = Add-DnsServerResourceRecordPtr @addArgs -PtrDomainName $value @dnsTarget }
                     default { throw "Unknown record type '$($row.Type)'." }
                 }
                 $result.ExtraRecords++

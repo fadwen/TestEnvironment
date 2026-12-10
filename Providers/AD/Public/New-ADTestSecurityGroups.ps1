@@ -77,7 +77,12 @@
                 try {
                     # Skip if group already exists
                     $groupFilter = "Name -eq '$((Get-ADTestSeedMarker).Prefix)$($group.GroupName)'"
-                    $existingGroup = Get-ADGroup -Filter $groupFilter -SearchBase $seedRoot -ErrorAction SilentlyContinue
+                    $adGroupArgs = @{
+                        Filter = $groupFilter
+                        SearchBase = $seedRoot
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $existingGroup = Get-ADGroup @adGroupArgs
                     if ($existingGroup) {
                         Write-Verbose "Group $($group.GroupName) already exists, skipping"
                         $script:GroupsSkipped++
@@ -86,18 +91,18 @@
 
                     # Determine OU path based on category
                     $ouPath = switch ($group.Category) {
-                        'Administrative' { "OU=Administrative,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Access Control' { "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Departmental' { "OU=Department,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Device Access' { "OU=Device,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Application Access' { "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Employment Type' { "OU=Role,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Geographic' { "OU=Location,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Management Level' { "OU=Role,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Organizational' { "OU=Role,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Physical Access' { "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        'Resource Access' { "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                        default { "OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
+                        'Administrative' { "OU=Administrative,OU=Groups,$seedRoot" }
+                        'Access Control' { "OU=Resource,OU=Groups,$seedRoot" }
+                        'Departmental' { "OU=Department,OU=Groups,$seedRoot" }
+                        'Device Access' { "OU=Device,OU=Groups,$seedRoot" }
+                        'Application Access' { "OU=Resource,OU=Groups,$seedRoot" }
+                        'Employment Type' { "OU=Role,OU=Groups,$seedRoot" }
+                        'Geographic' { "OU=Location,OU=Groups,$seedRoot" }
+                        'Management Level' { "OU=Role,OU=Groups,$seedRoot" }
+                        'Organizational' { "OU=Role,OU=Groups,$seedRoot" }
+                        'Physical Access' { "OU=Resource,OU=Groups,$seedRoot" }
+                        'Resource Access' { "OU=Resource,OU=Groups,$seedRoot" }
+                        default { "OU=Groups,$seedRoot" }
                     }
 
                     # Verify OU exists, skip group creation if not found
@@ -164,7 +169,12 @@
                     if ($group.ManagedBy) {
                         $ownerName = $group.ManagedBy -replace '^CN=', ''
                         $ownerFilter = "Name -eq '$($ownerName.Replace("'", "''"))'"
-                        $owner = Get-ADUser -Filter $ownerFilter -SearchBase $seedRoot -ErrorAction SilentlyContinue
+                        $adUserArgs = @{
+                            Filter = $ownerFilter
+                            SearchBase = $seedRoot
+                            ErrorAction = 'SilentlyContinue'
+                        }
+                        $owner = Get-ADUser @adUserArgs
 
                         if ($owner) {
                             $groupParams['ManagedBy'] = $owner.DistinguishedName
@@ -215,7 +225,12 @@
 
                     foreach ($row in $nestingRow) {
                         $childFilter = "Name -eq '$($nestPrefix)$($row.GroupName.Replace("'", "''"))'"
-                        $child = Get-ADGroup -Filter $childFilter -SearchBase $seedRoot -ErrorAction SilentlyContinue
+                        $adGroupArgs = @{
+                            Filter = $childFilter
+                            SearchBase = $seedRoot
+                            ErrorAction = 'SilentlyContinue'
+                        }
+                        $child = Get-ADGroup @adGroupArgs
 
                         if (-not $child) {
                             $script:Errors.Add("Nesting skipped: child '$($row.GroupName)' not found")
@@ -230,7 +245,12 @@
                             }
 
                             $parentFilter = "Name -eq '$($nestPrefix)$($parentName.Replace("'", "''"))'"
-                            $parent = Get-ADGroup -Filter $parentFilter -SearchBase $seedRoot -ErrorAction SilentlyContinue
+                            $adGroupArgs = @{
+                                Filter = $parentFilter
+                                SearchBase = $seedRoot
+                                ErrorAction = 'SilentlyContinue'
+                            }
+                            $parent = Get-ADGroup @adGroupArgs
 
                             if (-not $parent) {
                                 $script:Errors.Add("Nesting skipped: parent '$parentName' " +
@@ -270,7 +290,11 @@
                 $groupsForMembership = @($groups | Where-Object { [bool]::Parse($_.AutoAssignment) -eq $true })
 
                 if ($groupsForMembership.Count -gt 0) {
-                    Write-TestMessage -Message "Processing membership for $($groupsForMembership.Count) groups..." -Type Info
+                    $testMessageArgs = @{
+                        Message = "Processing membership for $($groupsForMembership.Count) groups..."
+                        Type = 'Info'
+                    }
+                    Write-TestMessage @testMessageArgs
                     $index = 0
 
                     foreach ($group in $groupsForMembership) {
@@ -298,20 +322,32 @@
                             if ($members.Count -eq 0) { continue }
 
                             try {
-                                Add-ADGroupMember -Identity $adGroup.DistinguishedName -Members @($members.DistinguishedName) -ErrorAction Stop
+                                $adGroupMemberArgs = @{
+                                    Identity = $adGroup.DistinguishedName
+                                    Members = @($members.DistinguishedName)
+                                    ErrorAction = 'Stop'
+                                }
+                                Add-ADGroupMember @adGroupMemberArgs
                                 $script:MembersAdded += $members.Count
                             } catch {
                                 # One refused member fails the whole batch, so fall back to one at a
                                 # time. A member the group already holds is neither an error nor an
                                 # addition.
-                                Write-Verbose "Batch add to $($group.GroupName) failed ($($_.Exception.Message)); adding one at a time"
+                                Write-Verbose ("Batch add to $($group.GroupName) failed " +
+                                    "($($_.Exception.Message)); adding one at a time")
                                 foreach ($member in $members) {
                                     try {
-                                        Add-ADGroupMember -Identity $adGroup.DistinguishedName -Members $member.DistinguishedName -ErrorAction Stop
+                                        $adGroupMemberArgs = @{
+                                            Identity = $adGroup.DistinguishedName
+                                            Members = $member.DistinguishedName
+                                            ErrorAction = 'Stop'
+                                        }
+                                        Add-ADGroupMember @adGroupMemberArgs
                                         $script:MembersAdded++
                                     } catch {
                                         if ($_.Exception.Message -notlike '*already a member*') {
-                                            $script:Errors.Add("Failed to add $($member.SamAccountName) to $($group.GroupName): $($_.Exception.Message)")
+                                            $script:Errors.Add(("Failed to add $($member.SamAccountName) to " +
+                                                    "$($group.GroupName): $($_.Exception.Message)"))
                                         }
                                     }
                                 }

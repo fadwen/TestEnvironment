@@ -92,4 +92,38 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public' {
             }
         }
     }
+
+    Context 'Core Functionality' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
+                Mock Get-SecretInfo {
+                    [PSCustomObject]@{
+                        Name = 'svc-app1-20261210'
+                        Metadata = @{ ServiceAccount = 'svc-app1' }
+                    }
+                }
+                Mock Get-Secret { [System.Security.SecureString]::new() }
+                Mock ConvertFrom-TestSecureString { 'converted' }
+                Mock Write-Warning { }
+            }
+        }
+
+        It 'converts the password through ConvertFrom-TestSecureString when found by <Case>' -ForEach @(
+            @{ Case = 'service account'; Arguments = @{ ServiceAccountName = 'svc-app1' } }
+            @{ Case = 'secret name'; Arguments = @{ SecretName = 'svc-app1-20261210' } }
+        ) {
+            # The helper zeroes and frees the unmanaged copy of the password; a copy of its two
+            # lines written here once left that copy in memory until the process ended.
+            InModuleScope TestEnvironment -Parameters @{ Arguments = $Arguments } {
+                param($Arguments)
+
+                $result = Get-ADTestPasswordFromVault @Arguments -VaultName 'Lab' -AsPlainText
+
+                $result | Should-Be 'converted'
+                Should-Invoke ConvertFrom-TestSecureString -Times 1 -Exactly
+            }
+        }
+    }
 }

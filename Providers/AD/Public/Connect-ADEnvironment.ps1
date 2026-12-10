@@ -104,7 +104,8 @@
     $requestedServer = $Server.Trim()
     if ($Server -and -not $requestedServer) {
         $exception = [System.ArgumentException]::new(
-            '-Server is only whitespace. Name a domain controller, or omit -Server to let the provider choose one.')
+            ('-Server is only whitespace. Name a domain controller, or omit -Server to let the provider ' +
+                'choose one.'))
         $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
         $errorRecord = [System.Management.Automation.ErrorRecord]::new(
             $exception, 'ServerIsWhitespace', $category, $null)
@@ -115,7 +116,8 @@
     # error from a failed import would otherwise be about a missing module rather than a
     # platform that was never going to work.
     if ((Get-TestRuntime).Platform -ne 'Windows') {
-        Write-Error 'The AD provider needs the RSAT ActiveDirectory and GroupPolicy modules, which exist only on Windows. The Entra provider runs anywhere.' -ErrorAction Stop
+        Write-Error ('The AD provider needs the RSAT ActiveDirectory and GroupPolicy modules, which exist only ' +
+            'on Windows. The Entra provider runs anywhere.') -ErrorAction Stop
         return
     }
 
@@ -129,7 +131,8 @@
             if ($InstallRsat) {
                 Write-Verbose "Importing $name failed; attempting to install the RSAT feature"
                 if (-not (Install-ADTestRsatFeature -Module $name)) {
-                    Write-Error "Could not install the RSAT feature providing $name. Install it by hand, then connect again." -ErrorAction Stop
+                    Write-Error ("Could not install the RSAT feature providing $name. Install it by hand, then " +
+                        'connect again.') -ErrorAction Stop
                     return
                 }
 
@@ -144,7 +147,8 @@
     }
 
     if (-not (Test-ADTestAdministrator)) {
-        Write-Error 'The AD provider needs an elevated session: creating organisational units, users and Group Policy objects all require it.' -ErrorAction Stop
+        Write-Error ('The AD provider needs an elevated session: creating organisational units, users and Group ' +
+            'Policy objects all require it.') -ErrorAction Stop
         return
     }
 

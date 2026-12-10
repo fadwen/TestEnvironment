@@ -68,7 +68,11 @@
     $fullPath = "OU=$Name,$Path"
 
     try {
-        if (-not (Get-ADOrganizationalUnit -Filter "DistinguishedName -eq '$fullPath'" -ErrorAction SilentlyContinue)) {
+        $adOrganizationalUnitArgs = @{
+            Filter = "DistinguishedName -eq '$fullPath'"
+            ErrorAction = 'SilentlyContinue'
+        }
+        if (-not (Get-ADOrganizationalUnit @adOrganizationalUnitArgs)) {
             if ($PSCmdlet.ShouldProcess($fullPath, "Create OU")) {
                 $ouParam = @{
                     Name = $Name

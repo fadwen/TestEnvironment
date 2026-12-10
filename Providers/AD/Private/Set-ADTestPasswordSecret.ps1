@@ -55,8 +55,11 @@
 
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([PSCustomObject])]
+    # Declared so -WhatIf and -Confirm bind and forward. Set-TestVaultSecret calls ShouldProcess
+    # once per secret, which is the granularity worth confirming; prompting here as well would ask
+    # twice for one write.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
-        Justification = 'Declared so -WhatIf and -Confirm bind and forward. Set-TestVaultSecret calls ShouldProcess once per secret, which is the granularity worth confirming; prompting here as well would ask twice for one write.')]
+        Justification = 'Forwards -WhatIf and -Confirm; Set-TestVaultSecret asks ShouldProcess per secret.')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
@@ -180,12 +183,14 @@
                     $secretResult.SecretName = $secretName
 
                     # Check if secret already exists
-                    $existingSecret = Get-SecretInfo -Name $secretName -Vault $VaultName -ErrorAction SilentlyContinue
+                    $secretInfoArgs = @{ Name = $secretName; Vault = $VaultName; ErrorAction = 'SilentlyContinue' }
+                    $existingSecret = Get-SecretInfo @secretInfoArgs
                     if ($existingSecret -and -not $OverwriteExisting) {
                         $secretResult.SkipReason = "Secret already exists (use -OverwriteExisting to replace)"
                         $secretResult.Skipped = $true
                         $result.SkippedSecrets.Add([PSCustomObject]$secretResult)
-                        $result.Warnings.Add("Secret '$secretName' already exists - skipping (use -OverwriteExisting to replace)")
+                        $result.Warnings.Add(("Secret '$secretName' already exists - skipping (use " +
+                                '-OverwriteExisting to replace)'))
                         Write-Warning "Secret '$secretName' already exists - skipping"
                         continue
                     }
@@ -242,7 +247,8 @@
                     Write-Verbose "Successfully stored secret for: $($entry.ServiceAccountName)"
 
                 } catch {
-                    $errorMsg = "Failed to store secret for '$($entry.ServiceAccountName)': $($_.Exception.Message)"
+                    $errorMsg = ("Failed to store secret for '$($entry.ServiceAccountName)': " +
+                        "$($_.Exception.Message)")
                     $secretResult.Error = $errorMsg
                     $result.FailedSecrets.Add([PSCustomObject]$secretResult)
                     $result.Errors.Add($errorMsg)
@@ -261,7 +267,8 @@
             $skippedCount = $result.SkippedSecrets.Count
             $failedCount = $result.FailedSecrets.Count
 
-            Write-Verbose "Password storage complete - Stored: $storedCount, Skipped: $skippedCount, Failed: $failedCount"
+            Write-Verbose ("Password storage complete - Stored: $storedCount, Skipped: $skippedCount, Failed: " +
+                "$failedCount")
 
             if ($storedCount -eq 0 -and $failedCount -gt 0) {
                 throw "No passwords were successfully stored. See errors for details."

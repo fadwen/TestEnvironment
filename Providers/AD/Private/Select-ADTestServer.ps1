@@ -105,11 +105,13 @@ function Select-ADTestServer {
     try {
         $discovered = Get-ADDomain @common
         if ($discovered.PDCEmulator) { $candidates.Add([string]$discovered.PDCEmulator) }
-        foreach ($name in @($discovered.ReplicaDirectoryServers) + @($discovered.ReadOnlyReplicaDirectoryServers)) {
+        $replicas = @($discovered.ReplicaDirectoryServers) + @($discovered.ReadOnlyReplicaDirectoryServers)
+        foreach ($name in $replicas) {
             if ($name -and -not $candidates.Contains([string]$name)) { $candidates.Add([string]$name) }
         }
     } catch {
-        Write-Verbose "Discovery did not answer, so the domain controllers are read from DNS: $($_.Exception.Message)"
+        Write-Verbose ('Discovery did not answer, so the domain controllers are read from DNS: ' +
+            "$($_.Exception.Message)")
     }
 
     # Discovery itself failed, which is the case this function exists for. Ask DNS directly

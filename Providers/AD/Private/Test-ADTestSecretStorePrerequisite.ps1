@@ -102,7 +102,8 @@
 
                 try {
                     # Check if module is available
-                    $availableModule = Get-Module -ListAvailable -Name $moduleName | Sort-Object Version -Descending | Select-Object -First 1
+                    $availableModule = Get-Module -ListAvailable -Name $moduleName |
+                        Sort-Object Version -Descending | Select-Object -First 1
 
                     if ($availableModule) {
                         $moduleResult.Available = $true
@@ -116,66 +117,95 @@
                             Write-Verbose "Installing module: $moduleName"
                             try {
                                 # First attempt - normal installation
-                                Install-TestRequiredModule -Name $moduleName -Scope $Scope -Confirm:$false -ErrorAction Stop
+                                $testRequiredModuleArgs = @{
+                                    Name = $moduleName
+                                    Scope = $Scope
+                                    Confirm = $false
+                                    ErrorAction = 'Stop'
+                                }
+                                Install-TestRequiredModule @testRequiredModuleArgs
                                 $results.ModulesInstalled.Add($moduleName)
                                 $moduleResult.Installed = $true
                                 $moduleResult.Available = $true
 
                                 # Get version after installation
-                                $installedModule = Get-Module -ListAvailable -Name $moduleName | Sort-Object Version -Descending | Select-Object -First 1
+                                $installedModule = Get-Module -ListAvailable -Name $moduleName |
+                                    Sort-Object Version -Descending | Select-Object -First 1
                                 if ($installedModule) {
                                     $moduleResult.Version = $installedModule.Version.ToString()
                                 }
 
-                                Write-Verbose "Successfully installed module: $moduleName (Version: $($moduleResult.Version))"
+                                Write-Verbose ("Successfully installed module: $moduleName (Version: " +
+                                    "$($moduleResult.Version))")
                             } catch {
                                 # Check if it's a "module in use" error
-                                if ($_.Exception.Message -like "*currently in use*" -or $_.Exception.Message -like "*version*is currently in use*") {
-                                    Write-Verbose "Module $moduleName is in use, attempting retry with force unload and wait"
+                                if ($_.Exception.Message -like "*currently in use*" -or
+                                    $_.Exception.Message -like "*version*is currently in use*") {
+                                    Write-Verbose ("Module $moduleName is in use, attempting retry with force " +
+                                        'unload and wait')
 
                                     $retryAttempt = 0
                                     $retrySuccess = $false
 
                                     while ($retryAttempt -lt $MaxRetries -and -not $retrySuccess) {
                                         $retryAttempt++
-                                        Write-Verbose "Retry attempt $retryAttempt of $MaxRetries for module: $moduleName"
+                                        Write-Verbose ("Retry attempt $retryAttempt of $MaxRetries for module: " +
+                                            "$moduleName")
 
                                         try {
                                             # Try to remove the module from memory
                                             Remove-Module -Name $moduleName -Force -ErrorAction SilentlyContinue
 
                                             # Wait for module to be released
-                                            Write-Verbose "Waiting $RetryDelaySeconds seconds for module to be released..."
+                                            Write-Verbose ("Waiting $RetryDelaySeconds seconds for module to be " +
+                                                'released...')
                                             Start-Sleep -Seconds $RetryDelaySeconds
 
                                             # Retry installation
-                                            Install-TestRequiredModule -Name $moduleName -Scope $Scope -SkipPublisherCheck -Confirm:$false -ErrorAction Stop
+                                            $testRequiredModuleArgs = @{
+                                                Name = $moduleName
+                                                Scope = $Scope
+                                                SkipPublisherCheck = $true
+                                                Confirm = $false
+                                                ErrorAction = 'Stop'
+                                            }
+                                            Install-TestRequiredModule @testRequiredModuleArgs
                                             $results.ModulesInstalled.Add($moduleName)
                                             $moduleResult.Installed = $true
                                             $moduleResult.Available = $true
                                             $retrySuccess = $true
 
                                             # Get version after installation
-                                            $installedModule = Get-Module -ListAvailable -Name $moduleName | Sort-Object Version -Descending | Select-Object -First 1
+                                            $installedModule = Get-Module -ListAvailable -Name $moduleName |
+                                                Sort-Object Version -Descending | Select-Object -First 1
                                             if ($installedModule) {
                                                 $moduleResult.Version = $installedModule.Version.ToString()
                                             }
 
-                                            Write-Verbose "Successfully installed module on retry $retryAttempt : $moduleName (Version: $($moduleResult.Version))"
+                                            Write-Verbose ('Successfully installed module on retry ' +
+                                                "$retryAttempt : $moduleName (Version: $($moduleResult.Version))")
                                         } catch {
-                                            Write-Verbose "Retry $retryAttempt failed for $moduleName : $($_.Exception.Message)"
+                                            Write-Verbose ("Retry $retryAttempt failed for $moduleName : " +
+                                                "$($_.Exception.Message)")
                                             if ($retryAttempt -eq $MaxRetries) {
                                                 # Final attempt failed, check if module is actually available now
-                                                $retryCheck = Get-Module -ListAvailable -Name $moduleName | Sort-Object Version -Descending | Select-Object -First 1
+                                                $retryCheck = Get-Module -ListAvailable -Name $moduleName |
+                                                    Sort-Object Version -Descending | Select-Object -First 1
                                                 if ($retryCheck) {
-                                                    Write-Verbose "Module $moduleName appears to be available despite installation error (Version: $($retryCheck.Version))"
+                                                    Write-Verbose ("Module $moduleName appears to be available " +
+                                                        'despite installation error (Version: ' +
+                                                        "$($retryCheck.Version))")
                                                     $moduleResult.Available = $true
                                                     $moduleResult.Version = $retryCheck.Version.ToString()
-                                                    $moduleResult.Error = "Installation completed with warnings after $retryAttempt retries: $($_.Exception.Message)"
-                                                    $results.Errors.Add("Installation warning for '$moduleName': $($_.Exception.Message)")
+                                                    $moduleResult.Error = ('Installation completed with ' +
+                                                        "warnings after $retryAttempt retries: " +
+                                                        "$($_.Exception.Message)")
+                                                    $results.Errors.Add(('Installation warning for ' +
+                                                            "'$moduleName': $($_.Exception.Message)"))
                                                     $retrySuccess = $true
                                                 } else {
-                                                    $errorMsg = "Failed to install module '$moduleName' after $MaxRetries retries: $($_.Exception.Message)"
+                                                    $errorMsg = ("Failed to install module '$moduleName' after " +
+                                                        "$MaxRetries retries: $($_.Exception.Message)")
                                                     $moduleResult.Error = $errorMsg
                                                     $results.Errors.Add($errorMsg)
                                                     Write-Error $errorMsg
@@ -203,15 +233,18 @@
                             Write-Verbose "Successfully imported module: $moduleName"
                         } catch {
                             # Check if it's a conflict issue and try alternative approach
-                            if ($_.Exception.Message -like "*could not be loaded*" -or $_.Exception.Message -like "*in use*") {
-                                Write-Verbose "Module import conflict detected for $moduleName, attempting alternative import"
+                            if ($_.Exception.Message -like "*could not be loaded*" -or
+                                $_.Exception.Message -like "*in use*") {
+                                Write-Verbose ("Module import conflict detected for $moduleName, attempting " +
+                                    'alternative import')
 
                                 $importRetryAttempt = 0
                                 $importSuccess = $false
 
                                 while ($importRetryAttempt -lt $MaxRetries -and -not $importSuccess) {
                                     $importRetryAttempt++
-                                    Write-Verbose "Import retry attempt $importRetryAttempt of $MaxRetries for module: $moduleName"
+                                    Write-Verbose ("Import retry attempt $importRetryAttempt of $MaxRetries for " +
+                                        "module: $moduleName")
 
                                     try {
                                         # Try removing and re-importing
@@ -221,19 +254,24 @@
                                         $moduleResult.Imported = $true
                                         $results.ModulesImported.Add($moduleName)
                                         $importSuccess = $true
-                                        Write-Verbose "Successfully imported module on retry $importRetryAttempt : $moduleName"
+                                        Write-Verbose ('Successfully imported module on retry ' +
+                                            "$importRetryAttempt : $moduleName")
                                     } catch {
-                                        Write-Verbose "Import retry $importRetryAttempt failed for $moduleName : $($_.Exception.Message)"
+                                        Write-Verbose ("Import retry $importRetryAttempt failed for $moduleName " +
+                                            ": $($_.Exception.Message)")
                                         if ($importRetryAttempt -eq $MaxRetries) {
                                             # Try to check if module functions are actually available
                                             if (Get-Command -Module $moduleName -ErrorAction SilentlyContinue) {
-                                                Write-Verbose "Module $moduleName functions are available despite import error"
+                                                Write-Verbose ("Module $moduleName functions are available " +
+                                                    'despite import error')
                                                 $moduleResult.Imported = $true
                                                 $results.ModulesImported.Add($moduleName)
-                                                $moduleResult.Error = "Import completed with warnings after $importRetryAttempt retries: $($_.Exception.Message)"
+                                                $moduleResult.Error = ('Import completed with warnings after ' +
+                                                    "$importRetryAttempt retries: $($_.Exception.Message)")
                                                 $importSuccess = $true
                                             } else {
-                                                $errorMsg = "Failed to import module '$moduleName' after $MaxRetries retries: $($_.Exception.Message)"
+                                                $errorMsg = ("Failed to import module '$moduleName' after " +
+                                                    "$MaxRetries retries: $($_.Exception.Message)")
                                                 $moduleResult.Error = $errorMsg
                                                 $results.Errors.Add($errorMsg)
                                                 Write-Warning $errorMsg
@@ -263,7 +301,8 @@
             $availableCount = ($results.RequiredModules | Where-Object { $_.Available }).Count
             $importedCount = ($results.RequiredModules | Where-Object { $_.Imported }).Count
 
-            Write-Verbose "Prerequisites check complete - Available: $availableCount/$($requiredModules.Count), Imported: $importedCount/$($requiredModules.Count)"
+            Write-Verbose ('Prerequisites check complete - Available: ' +
+                "$availableCount/$($requiredModules.Count), Imported: $importedCount/$($requiredModules.Count)")
 
             if ($availableCount -eq $requiredModules.Count -and $importedCount -eq $requiredModules.Count) {
                 Write-Verbose "All SecretStore prerequisites are satisfied"

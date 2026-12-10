@@ -46,8 +46,12 @@
 
             # Create main TestData OU
             Write-TestMessage -Message "Creating main TestData OU..." -Type Info
-            $result = New-ADTestOU -Name $script:ADTestRootName -Path $domain.DomainDN -Description ("Root OU for all test " +
-                "data objects")
+            $adTestOUArgs = @{
+                Name = $script:ADTestRootName
+                Path = $domain.DomainDN
+                Description = 'Root OU for all test data objects'
+            }
+            $result = New-ADTestOU @adTestOUArgs
             switch ($result.Action) {
                 'Created' { $results.Created.Add($script:ADTestRootName) }
                 'Skipped' { $results.Skipped.Add($script:ADTestRootName) }

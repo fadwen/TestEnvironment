@@ -124,6 +124,7 @@
 
         # Get domain information
         $domain = Get-ADTestDomain
+        $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
 
         # Safety check - confirm this is a test environment.
         #
@@ -223,7 +224,7 @@
             $strayFilter = "(adminDescription=$((Get-ADTestSeedMarker).Tag))"
             $strays = @(
                 Get-ADObject -LDAPFilter $strayFilter -SearchBase $domain.DomainDN -ErrorAction SilentlyContinue |
-                    Where-Object { $_.DistinguishedName -notlike "*OU=$($script:ADTestRootName),$($domain.DomainDN)" }
+                    Where-Object { $_.DistinguishedName -notlike "*$seedRoot" }
             )
 
             if ($strays.Count -gt 0) {
@@ -240,8 +241,13 @@
                 Write-TestMessage -Message "Removing test users..." -Type Info
                 try {
                     # Remove all users from TestData OU structure (excluding built-in accounts)
-                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                    $testUsers = @(Get-ADUser -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
+                    $ownedQuery = @{
+                        Filter = '*'
+                        SearchBase = $seedRoot
+                        Properties = 'adminDescription'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $testUsers = @(Get-ADUser @ownedQuery |
                             Select-ADTestOwnedObject -Kind user)
 
                     foreach ($user in $testUsers) {
@@ -271,8 +277,13 @@
                 Write-TestMessage -Message "Removing test devices..." -Type Info
                 try {
                     # Remove all devices from TestData OU structure
-                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                    $testDevices = @(Get-ADComputer -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
+                    $ownedQuery = @{
+                        Filter = '*'
+                        SearchBase = $seedRoot
+                        Properties = 'adminDescription'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $testDevices = @(Get-ADComputer @ownedQuery |
                             Select-ADTestOwnedObject -Kind computer)
 
                     foreach ($device in $testDevices) {
@@ -304,11 +315,12 @@
                     # Remove all service accounts from ServiceAccounts OU
                     $svcQuery = @{
                         Filter = '*'
-                        SearchBase = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                        SearchBase = "OU=ServiceAccounts,$seedRoot"
                         ErrorAction = 'SilentlyContinue'
                         Properties = 'adminDescription'
                     }
-                    $testServiceAccounts = @(Get-ADUser @svcQuery | Select-ADTestOwnedObject -Kind 'service account')
+                    $testServiceAccounts = @(Get-ADUser @svcQuery |
+                            Select-ADTestOwnedObject -Kind 'service account')
 
                     foreach ($serviceAccount in $testServiceAccounts) {
                         if ($PSCmdlet.ShouldProcess($serviceAccount.Name, "Remove AD Service Account")) {
@@ -343,8 +355,13 @@
                     # living outside OU=Groups survived a teardown that was not given -RemoveOUs.
                     # The edge case groups are the concrete case - they sit under OU=EdgeCases -
                     # but it applies to anything placed elsewhere in the tree later.
-                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                    $testGroups = @(Get-ADGroup -Filter '*' -SearchBase $searchBase -Properties adminDescription -ErrorAction SilentlyContinue |
+                    $ownedQuery = @{
+                        Filter = '*'
+                        SearchBase = $seedRoot
+                        Properties = 'adminDescription'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $testGroups = @(Get-ADGroup @ownedQuery |
                             Select-ADTestOwnedObject -Kind group)
 
                     foreach ($group in $testGroups) {
@@ -404,7 +421,11 @@
                     foreach ($policy in $testPolicies) {
                         if ($PSCmdlet.ShouldProcess($policy.Name, "Remove AD Fine-Grained Password Policy")) {
                             try {
-                                Remove-ADFineGrainedPasswordPolicy -Identity $policy.DistinguishedName -Confirm:$false
+                                $adFineGrainedPasswordPolicyArgs = @{
+                                    Identity = $policy.DistinguishedName
+                                    Confirm = $false
+                                }
+                                Remove-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
                                 Write-Verbose "Removed password settings object: $($policy.Name)"
                                 $script:PoliciesRemoved++
                             } catch {
@@ -449,7 +470,12 @@
                         $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction SilentlyContinue
                         if ($inheritance -and @($inheritance.GpoLinks |
                                     Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0) {
-                            Remove-GPLink -Guid $testGpo.Id -Target $policy.LinkTarget -ErrorAction SilentlyContinue |
+                            $gpLinkArgs = @{
+                                Guid = $testGpo.Id
+                                Target = $policy.LinkTarget
+                                ErrorAction = 'SilentlyContinue'
+                            }
+                            Remove-GPLink @gpLinkArgs |
                                 Out-Null
                             Write-Verbose "Unlinked from $($policy.LinkTarget)"
                         }
@@ -478,14 +504,22 @@
                     $seedTag = (Get-ADTestSeedMarker).Tag
                     $zone = Get-ADTestSeedZone -Domain $domain
                     $dnsTarget = @{}
-                    if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server'] -and $script:ADConnection.Server) {
+                    if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server'] -and
+                        $script:ADConnection.Server) {
                         $dnsTarget['ComputerName'] = $script:ADConnection.Server
                     }
 
                     foreach ($zoneName in @($zone.Forward, $zone.Reverse)) {
-                        if (-not (Get-DnsServerZone -Name $zoneName @dnsTarget -ErrorAction SilentlyContinue)) { continue }
+                        if (-not (Get-DnsServerZone -Name $zoneName @dnsTarget -ErrorAction SilentlyContinue)) {
+                            continue
+                        }
 
-                        $zoneObject = Get-ADTestDnsZoneObject -ZoneName $zoneName -DomainDN $domain.DomainDN -ForestDN $domain.ForestDN
+                        $adTestDnsZoneObjectArgs = @{
+                            ZoneName = $zoneName
+                            DomainDN = $domain.DomainDN
+                            ForestDN = $domain.ForestDN
+                        }
+                        $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
                         if (-not $zoneObject -or $zoneObject.adminDescription -ne $seedTag) {
                             Write-Warning ("The DNS zone '$zoneName' exists but does not carry $seedTag in " +
                                 'adminDescription, so this module cannot prove it created it. Leaving it alone.')
@@ -503,7 +537,8 @@
                                 # is an NS record in the domain's own zone pointing at a zone
                                 # that no longer exists, which is exactly the kind of litter
                                 # this module promises not to leave.
-                                if ($zoneName.EndsWith(".$($domain.DNSName)", [StringComparison]::OrdinalIgnoreCase)) {
+                                $domainSuffix = ".$($domain.DNSName)"
+                                if ($zoneName.EndsWith($domainSuffix, [StringComparison]::OrdinalIgnoreCase)) {
                                     $label = $zoneName.Substring(0, $zoneName.Length - $domain.DNSName.Length - 1)
                                     try {
                                         $findArgs = @{
@@ -522,7 +557,8 @@
                                                 ErrorAction = 'Stop'
                                             }
                                             Remove-DnsServerResourceRecord @removeArgs @dnsTarget
-                                            Write-Verbose "Removed the delegation for $label from $($domain.DNSName)"
+                                            Write-Verbose ("Removed the delegation for $label from " +
+                                                "$($domain.DNSName)")
                                         }
                                     } catch {
                                         Write-Warning ("The zone $zoneName was removed but its delegation in " +
@@ -548,19 +584,19 @@
                     try {
                         # Remove OUs in reverse hierarchical order
                         $ouRemovalOrder = @(
-                            "OU=Administrative,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Device,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Location,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Role,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Department,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Workstations,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Servers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Printers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Mobile,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                            "OU=Administrative,OU=Groups,$seedRoot",
+                            "OU=Resource,OU=Groups,$seedRoot",
+                            "OU=Device,OU=Groups,$seedRoot",
+                            "OU=Location,OU=Groups,$seedRoot",
+                            "OU=Role,OU=Groups,$seedRoot",
+                            "OU=Department,OU=Groups,$seedRoot",
+                            "OU=Groups,$seedRoot",
+                            "OU=Workstations,OU=Devices,$seedRoot",
+                            "OU=Servers,OU=Devices,$seedRoot",
+                            "OU=Printers,OU=Devices,$seedRoot",
+                            "OU=Mobile,OU=Devices,$seedRoot",
+                            "OU=Devices,$seedRoot",
+                            "OU=ServiceAccounts,$seedRoot"
                         )
 
                         # Add edge case OUs (dynamically discovered, deepest first).
@@ -572,7 +608,7 @@
                         # than hardcoded so an edge case added later is still cleaned up, and
                         # sorted by depth so children are removed before their parents.
                         try {
-                            $edgeCaseRoot = "OU=EdgeCases,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                            $edgeCaseRoot = "OU=EdgeCases,$seedRoot"
 
                             # -SearchBase includes the base itself, so this returns the
                             # EdgeCases root along with its children and no separate entry
@@ -600,12 +636,12 @@
                         try {
                             $userOUQuery = @{
                                 Filter = '*'
-                                SearchBase = "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                                SearchBase = "OU=Users,$seedRoot"
                                 ErrorAction = 'SilentlyContinue'
                             }
                             $userOUs = Get-ADOrganizationalUnit @userOUQuery
                             foreach ($userOU in $userOUs) {
-                                if ($userOU.DistinguishedName -ne "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)") {
+                                if ($userOU.DistinguishedName -ne "OU=Users,$seedRoot") {
                                     $ouRemovalOrder = @($userOU.DistinguishedName) + $ouRemovalOrder
                                 }
                             }
@@ -615,8 +651,8 @@
 
                         # Add the main structure OUs
                         $ouRemovalOrder += @(
-                            "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                            "OU=Users,$seedRoot",
+                            $seedRoot
                         )
 
                         foreach ($ouPath in $ouRemovalOrder) {
@@ -639,8 +675,14 @@
                                     # deleted production group is not.
                                     $foreign = @()
                                     if ($ou) {
+                                        $adObjectArgs = @{
+                                            Filter = '*'
+                                            SearchBase = $ouPath
+                                            Properties = 'adminDescription'
+                                            ErrorAction = 'SilentlyContinue'
+                                        }
                                         $foreign = @(
-                                            Get-ADObject -Filter * -SearchBase $ouPath -Properties adminDescription -ErrorAction SilentlyContinue |
+                                            Get-ADObject @adObjectArgs |
                                                 Where-Object {
                                                     $_.DistinguishedName -ne $ouPath -and
                                                     $_.adminDescription -ne (Get-ADTestSeedMarker).Tag
@@ -649,8 +691,10 @@
                                     }
 
                                     if ($foreign.Count -gt 0) {
-                                        Write-Warning ("Not removing $ouPath : it still holds $($foreign.Count) object(s) " +
-                                            'this module cannot prove it created. Remove them or move them out, then re-run.')
+                                        Write-Warning ("Not removing $ouPath : it still holds " +
+                                            "$($foreign.Count) object(s) " +
+                                            'this module cannot prove it created. Remove them or move them ' +
+                                            'out, then re-run.')
                                         foreach ($item in $foreign) {
                                             Write-Warning "  $($item.ObjectClass): $($item.DistinguishedName)"
                                         }

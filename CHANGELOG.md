@@ -321,6 +321,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Security
 
+- **`Get-ADTestPasswordFromVault -AsPlainText` frees its copy of the password.** It copied the
+  password into unmanaged memory to read it as text and never cleared or freed that copy, so the
+  password stayed in the process until it ended. It now reads the password through the same
+  helper as the other providers, which clears the copy as soon as the text is read.
+
 - **Okta teardown no longer deletes a linked object definition for its name alone.** It deleted
   `labMentor` whenever the org had a definition of that name, and deleting a definition removes
   every link made with it, on every user. The seed now creates the relationship under the prefix,

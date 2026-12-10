@@ -156,7 +156,9 @@
 
                         try {
                             $ownedSecrets = @(Get-SecretInfo -Vault $VaultName -ErrorAction Stop |
-                                    Where-Object { $_.Metadata -and $_.Metadata['Source'] -eq 'ADTestEnvironment' })
+                                    Where-Object {
+                                        $_.Metadata -and $_.Metadata['Source'] -eq 'ADTestEnvironment'
+                                    })
                             Write-Verbose "Vault reports $($ownedSecrets.Count) secret(s) created by this module"
                         } catch {
                             Write-Verbose ("Cannot enumerate vault contents (the store may be locked): " +
