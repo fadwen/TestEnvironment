@@ -1621,6 +1621,123 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'lets a read-only command offer -WhatIf only where an exception says why' {
+        # FUN-31: a command whose verb says it only reads has nothing to confirm, and one that
+        # declares SupportsShouldProcess either returns nothing under -WhatIf or never asks at
+        # all. Where one does guard a real step, the departure is recorded as DOC-22 asks: an
+        # "# Exception to FUN-31:" comment with its reason, directly above the function's
+        # attributes, with no blank line between them.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findReadOnlyShouldProcess = {
+            param($Ast, [string]$Path)
+
+            $readOnlyVerbs = 'Get', 'Test', 'Find', 'Search', 'Read', 'Measure', 'Resolve', 'Compare',
+            'Select'
+            $bindingType = [System.Management.Automation.CmdletBindingAttribute]
+            $lines = $Ast.Extent.Text -split '\r?\n'
+            $functions = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true)
+            foreach ($function in $functions) {
+                if ($readOnlyVerbs -notcontains $function.Name.Split('-')[0]) { continue }
+                $paramBlock = $function.Body.ParamBlock
+                if ($null -eq $paramBlock) { continue }
+
+                $declares = $false
+                foreach ($attribute in $paramBlock.Attributes) {
+                    if ($attribute.TypeName.GetReflectionAttributeType() -ne $bindingType) {
+                        continue
+                    }
+                    foreach ($argument in $attribute.NamedArguments) {
+                        if ($argument.ArgumentName -ne 'SupportsShouldProcess') { continue }
+                        $declares = $argument.ExpressionOmitted -or $argument.Argument.Extent.Text -eq '$true'
+                    }
+                }
+                if (-not $declares) { continue }
+
+                # The comment block that ends on the line above the first attribute. Line
+                # numbers count from 1 and the array from 0, so that line is at index first - 2.
+                # A help block's closing #> ends the block as a blank line does: a help example
+                # line starts with # as well, and DOC-22 asks for a comment outside the help.
+                $first = [int]::MaxValue
+                foreach ($attribute in $paramBlock.Attributes) {
+                    $first = [math]::Min($first, $attribute.Extent.StartLineNumber)
+                }
+                $excused = $false
+                for ($index = $first - 2; $index -ge 0 -and $lines[$index] -match '^\s*#(?!>)'; $index--) {
+                    if ($lines[$index] -match '^\s*# Exception to FUN-31:\s*\S') {
+                        $excused = $true
+                        break
+                    }
+                }
+                if (-not $excused) {
+                    '{0}:{1} {2}' -f $Path, $function.Extent.StartLineNumber, $function.Name
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding every form it must refuse and those it allows.
+        $snippet = @(
+            'function Get-Bare { [CmdletBinding(SupportsShouldProcess)] param() }'
+            'function Test-True { [CmdletBinding(SupportsShouldProcess = $true)] param() }'
+            'function Get-Off { [CmdletBinding(SupportsShouldProcess = $false)] param() }'
+            'function Set-Write { [CmdletBinding(SupportsShouldProcess)] param() }'
+            'function Find-Excused {'
+            '    # Exception to FUN-31: it guards a step that hands back a secret.'
+            '    [OutputType([string])]'
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
+            'function Get-Apart {'
+            '    # Exception to FUN-31: a blank line separates this from the attributes.'
+            ''
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
+            'function Get-NoReason {'
+            '    # Exception to FUN-31:'
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
+            'function Get-InHelp {'
+            '    <#'
+            '    .EXAMPLE'
+            '    Get-InHelp'
+            '    # Exception to FUN-31: this is only a help example line.'
+            '    #>'
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
+            'function Get-AfterHelp {'
+            '    <#'
+            '    .SYNOPSIS'
+            '    Gets a thing.'
+            '    #>'
+            '    # Exception to FUN-31: the comment sits between the help and the attributes.'
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
+            'function Get-OtherRule {'
+            '    # Exception to FUN-30: names another rule.'
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findReadOnlyShouldProcess $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ')[-1] })
+        ($found -join ',') | Should-Be 'Get-Bare,Test-True,Get-Apart,Get-NoReason,Get-InHelp,Get-OtherRule'
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                & $findReadOnlyShouldProcess $source.Ast $source.Path
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'finds a string parameter named for a secret, and no other' {
         $source = @'
 function Set-Example {

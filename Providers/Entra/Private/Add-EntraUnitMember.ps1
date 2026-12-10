@@ -17,8 +17,16 @@
         by the weaker route. Failing the seed over it would leave the object behind anyway,
         with less written down about it.
 
+        It asks ShouldProcess once for the whole placement, so -WhatIf and -Confirm given to the
+        seeding command that calls it reach this write too. A seeding command places the objects
+        it reused as well as those it created, and the reused ones were never asked about.
+
     .PARAMETER UnitId
         Object id of the administrative unit
+
+    .PARAMETER UnitName
+        Display name of the administrative unit, named in the -WhatIf and -Confirm message.
+        The unit id is named when it is omitted.
 
     .PARAMETER ObjectId
         Object ids to place in it
@@ -36,7 +44,7 @@
         None.
 
     .OUTPUTS
-        System.Int32, the number of objects successfully placed.
+        System.Int32, the number of objects successfully placed: 0 when the placement is declined.
 
     .EXAMPLE
         Add-EntraUnitMember -UnitId $unit.Id -ObjectId $createdUserIds
@@ -51,11 +59,14 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([int])]
     param(
         [Parameter(Mandatory = $true)]
         [string]$UnitId,
+
+        [Parameter()]
+        [string]$UnitName,
 
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
@@ -76,6 +87,10 @@
 
     $ids = @($ObjectId | Where-Object { $_ })
     if ($ids.Count -eq 0) { return 0 }
+
+    $unitTarget = $UnitName
+    if (-not $unitTarget) { $unitTarget = "administrative unit $UnitId" }
+    if (-not $PSCmdlet.ShouldProcess($unitTarget, "Place $($ids.Count) object(s)")) { return 0 }
 
     $requests = foreach ($id in $ids) {
         [PSCustomObject]@{
