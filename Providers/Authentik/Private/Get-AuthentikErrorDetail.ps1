@@ -79,7 +79,8 @@ function Get-AuthentikErrorDetail {
         if ($parts) { return ($parts -join ' | ') }
     }
 
-    $firstLine = @($raw -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) | Select-Object -First 1
+    $firstLine = @($raw -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) |
+        Select-Object -First 1
     if ($firstLine) { return $firstLine.Trim() }
     return $ErrorRecord.Exception.Message
 }

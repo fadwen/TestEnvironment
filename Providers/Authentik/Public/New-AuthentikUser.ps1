@@ -53,7 +53,9 @@ function New-AuthentikUser {
     $groupPkByKey = @{}
     if (-not $SkipGroups) {
         foreach ($group in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-            if ($group.attributes.PSObject.Properties['labKey']) { $groupPkByKey[[string]$group.attributes.labKey] = [string]$group.pk }
+            if ($group.attributes.PSObject.Properties['labKey']) {
+                $groupPkByKey[[string]$group.attributes.labKey] = [string]$group.pk
+            }
         }
     }
 
@@ -106,7 +108,9 @@ function New-AuthentikUser {
             $attributes['labBadgeId'] = $row.LabBadgeId
             $attributes['labClearanceLevel'] = $row.LabClearanceLevel
             $attributes['labIsContractor'] = ($row.LabIsContractor -eq 'TRUE')
-            $attributes['labRiskScore'] = $(if ($row.LabRiskScore -match '^\d+$') { [int]$row.LabRiskScore } else { 0 })
+            $riskScore = 0
+            if ($row.LabRiskScore -match '^\d+$') { $riskScore = [int]$row.LabRiskScore }
+            $attributes['labRiskScore'] = $riskScore
             $attributes['labEntitlements'] = $entitlements
 
             $body = @{
@@ -121,7 +125,9 @@ function New-AuthentikUser {
             }
 
             $existingPk = $null
-            if ($existingByUsername.ContainsKey($row.Username)) { $existingPk = [string]$existingByUsername[$row.Username].pk }
+            if ($existingByUsername.ContainsKey($row.Username)) {
+                $existingPk = [string]$existingByUsername[$row.Username].pk
+            }
             $plans.Add([PSCustomObject]@{ Row = $row; Email = $email; Body = $body; ExistingPk = $existingPk })
         } catch {
             $message = "Failed to create user '$($row.Username)': $($_.Exception.Message)"
@@ -142,9 +148,21 @@ function New-AuthentikUser {
     $answers = @(Invoke-TestParallel @parallelArgs -ScriptBlock {
             param($Item, $Parameter)
             $user = if ($Item.ExistingPk) {
-                Invoke-AuthentikRequest -Method PATCH -Path "/core/users/$($Item.ExistingPk)/" -Body $Item.Body -Connection $Parameter.Connection
+                $request = @{
+                    Method = 'PATCH'
+                    Path = "/core/users/$($Item.ExistingPk)/"
+                    Body = $Item.Body
+                    Connection = $Parameter.Connection
+                }
+                Invoke-AuthentikRequest @request
             } else {
-                Invoke-AuthentikRequest -Method POST -Path '/core/users/' -Body $Item.Body -Connection $Parameter.Connection
+                $request = @{
+                    Method = 'POST'
+                    Path = '/core/users/'
+                    Body = $Item.Body
+                    Connection = $Parameter.Connection
+                }
+                Invoke-AuthentikRequest @request
             }
             $passwordSet = $false
             if ($Parameter.Password) {

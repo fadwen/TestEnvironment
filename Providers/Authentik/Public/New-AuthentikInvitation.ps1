@@ -78,7 +78,8 @@ function New-AuthentikInvitation {
                     $body.flow = $flowPkByKey[$row.Flow]
                     $flowSlug = $row.Flow
                 } else {
-                    $message = "Invitation '$name' is tied to flow '$($row.Flow)', which does not exist. Created for any flow."
+                    $message = ("Invitation '$name' is tied to flow '$($row.Flow)', which does not exist. " +
+                        'Created for any flow.')
                     $result.Errors.Add($message)
                     Write-Warning $message
                 }
@@ -86,11 +87,23 @@ function New-AuthentikInvitation {
 
             $invitation = $null
             if ($existingByName.ContainsKey($name)) {
-                $invitation = Invoke-AuthentikRequest -Method PATCH -Path "/stages/invitation/invitations/$($existingByName[$name].pk)/" -Body $body -Connection $connection
+                $request = @{
+                    Method = 'PATCH'
+                    Path = "/stages/invitation/invitations/$($existingByName[$name].pk)/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $invitation = Invoke-AuthentikRequest @request
                 $result.UpdatedInvitations++
                 Write-Verbose "Updated invitation $name"
             } else {
-                $invitation = Invoke-AuthentikRequest -Method POST -Path '/stages/invitation/invitations/' -Body $body -Connection $connection
+                $request = @{
+                    Method = 'POST'
+                    Path = '/stages/invitation/invitations/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $invitation = Invoke-AuthentikRequest @request
                 $result.CreatedInvitations++
                 Write-Verbose "Created invitation $name"
             }

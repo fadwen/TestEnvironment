@@ -85,7 +85,8 @@ function Get-AuthentikFlow {
     }
 
     if (-not $flow) {
-        throw "No $Designation flow exists in this Authentik instance, so no provider can be created. Create one, or restore the default '$preferredSlug'."
+        throw ("No $Designation flow exists in this Authentik instance, so no provider can be created. Create " +
+            "one, or restore the default '$preferredSlug'.")
     }
 
     Write-Verbose "Using $Designation flow '$($flow.slug)' ($($flow.pk))"

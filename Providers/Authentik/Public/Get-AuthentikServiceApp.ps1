@@ -68,11 +68,19 @@ function Get-AuthentikServiceApp {
         throw 'Not connected. Pass -BaseUrl, or -CredentialPath, or connect first.'
     }
 
-    $existingPath = if ($CredentialPath) { $CredentialPath } elseif ($connection) { $connection.CredentialPath } else { $null }
-    $recordPath = Get-AuthentikCredentialPath -BaseUrl $(if ($resolvedUrl) { $resolvedUrl } else { 'https://unknown' }) -Path $existingPath
+    $existingPath = if ($CredentialPath) {
+        $CredentialPath
+    } elseif ($connection) {
+        $connection.CredentialPath
+    } else {
+        $null
+    }
+    $urlForPath = if ($resolvedUrl) { $resolvedUrl } else { 'https://unknown' }
+    $recordPath = Get-AuthentikCredentialPath -BaseUrl $urlForPath -Path $existingPath
 
     if (-not (Test-Path -LiteralPath $recordPath)) {
-        Write-Warning "No credential record at $recordPath. Run New-TestServiceApp after connecting with an API token."
+        Write-Warning ("No credential record at $recordPath. Run New-TestServiceApp after connecting with an " +
+            'API token.')
         return
     }
 
@@ -81,7 +89,8 @@ function Get-AuthentikServiceApp {
     $accountExists = $null
     if ($connection) {
         try {
-            $null = Invoke-AuthentikRequest -Method GET -Path "/core/users/$($credential.UserPk)/" -Connection $connection
+            $request = @{ Method = 'GET'; Path = "/core/users/$($credential.UserPk)/"; Connection = $connection }
+            $null = Invoke-AuthentikRequest @request
             $accountExists = $true
         } catch {
             $accountExists = $false
@@ -92,7 +101,11 @@ function Get-AuthentikServiceApp {
     $credentialWorks = $null
     if ($TestCredential) {
         try {
-            $probe = @{ BaseUrl = $credential.BaseUrl; AuthorizationHeader = "Bearer $($credential.Token)"; AuthType = 'ServiceAccount' }
+            $probe = @{
+                BaseUrl = $credential.BaseUrl
+                AuthorizationHeader = "Bearer $($credential.Token)"
+                AuthType = 'ServiceAccount'
+            }
             $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $probe
             $credentialWorks = [bool]($me -and $me.user -and $me.user.username -eq $credential.Username)
         } catch {

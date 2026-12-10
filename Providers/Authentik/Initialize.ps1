@@ -11,8 +11,8 @@ $script:AuthentikDefaultSeedDomain = 'authentiklab.example.com'
 # The sections of Get-AuthentikEnvironmentReport, in the order they are rendered and the order
 # the CSV files are written. One list, so the console, CSV and HTML formats cannot drift.
 $script:AuthentikReportSections = @(
-    'Users', 'Groups', 'Roles', 'Applications', 'Outposts', 'Certificates', 'Flows', 'ScopeMappings', 'Entitlements',
-    'Policies', 'NotificationRules', 'Tokens', 'Invitations'
+    'Users', 'Groups', 'Roles', 'Applications', 'Outposts', 'Certificates', 'Flows', 'ScopeMappings',
+    'Entitlements', 'Policies', 'NotificationRules', 'Tokens', 'Invitations'
 )
 
 # Which seed step owns each check Test-AuthentikEnvironment judges, for Repair-TestEnvironment.

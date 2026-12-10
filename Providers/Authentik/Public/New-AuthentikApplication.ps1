@@ -90,22 +90,27 @@ function New-AuthentikApplication {
                     # instance's defaults. Without them an OAuth2 provider issues tokens with no
                     # claims and a SAML provider assertions with no attributes, so a client
                     # cannot sign in. Each provider gets the defaults the UI would give it.
-                    $openId = @('goauthentik.io/providers/oauth2/scope-openid', 'goauthentik.io/providers/oauth2/scope-email', 'goauthentik.io/providers/oauth2/scope-profile')
-                    $samlDefaults = @('goauthentik.io/providers/saml/upn', 'goauthentik.io/providers/saml/name', 'goauthentik.io/providers/saml/email',
-                        'goauthentik.io/providers/saml/username', 'goauthentik.io/providers/saml/uid', 'goauthentik.io/providers/saml/groups')
+                    $openId = @('goauthentik.io/providers/oauth2/scope-openid',
+                        'goauthentik.io/providers/oauth2/scope-email',
+                        'goauthentik.io/providers/oauth2/scope-profile')
+                    $samlDefaults = @('goauthentik.io/providers/saml/upn', 'goauthentik.io/providers/saml/name',
+                        'goauthentik.io/providers/saml/email', 'goauthentik.io/providers/saml/username',
+                        'goauthentik.io/providers/saml/uid', 'goauthentik.io/providers/saml/groups')
 
                     $provider = $null
                     switch ($providerType) {
                         'OAuth2' {
                             $redirect = & $substitute $row.RedirectUri
                             $mode = if ($redirect -match '[\*\[\]\(\)\$\^]') { 'regex' } else { 'strict' }
-                            $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/oauth2/' -Connection $connection -Body @{
+                            $mappingQuery = @{ Kind = 'Scope'; Managed = $openId; Connection = $connection }
+                            $request = @{ Method = 'POST'; Path = '/providers/oauth2/'; Connection = $connection }
+                            $provider = Invoke-AuthentikRequest @request -Body @{
                                 name = $providerName
                                 authorization_flow = $authorization
                                 invalidation_flow = $invalidation
                                 client_type = $row.ClientType
                                 redirect_uris = @(@{ matching_mode = $mode; url = $redirect })
-                                property_mappings = [object[]]@(Get-AuthentikManagedMapping -Kind Scope -Managed $openId -Connection $connection)
+                                property_mappings = [object[]]@(Get-AuthentikManagedMapping @mappingQuery)
                             }
                         }
                         'Proxy' {
@@ -113,29 +118,42 @@ function New-AuthentikApplication {
                             # server in proxy mode: 'Internal host cannot be empty when forward
                             # auth is disabled'. It is the backend the proxy fronts, and stays
                             # as written because it is never a user-facing address.
-                            $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/proxy/' -Connection $connection -Body @{
+                            $mappingQuery = @{
+                                Kind = 'Scope'
+                                Managed = ($openId + 'goauthentik.io/providers/proxy/scope-proxy')
+                                Connection = $connection
+                            }
+                            $request = @{ Method = 'POST'; Path = '/providers/proxy/'; Connection = $connection }
+                            $provider = Invoke-AuthentikRequest @request -Body @{
                                 name = $providerName
                                 authorization_flow = $authorization
                                 invalidation_flow = $invalidation
                                 external_host = (& $substitute $row.ExternalHost)
                                 internal_host = $row.InternalHost
                                 mode = 'proxy'
-                                property_mappings = [object[]]@(Get-AuthentikManagedMapping -Kind Scope -Managed ($openId + 'goauthentik.io/providers/proxy/scope-proxy') -Connection $connection)
+                                property_mappings = [object[]]@(Get-AuthentikManagedMapping @mappingQuery)
                             }
                         }
                         'SAML' {
                             # Signed responses need a keypair the seed owns; borrowing the
                             # instance's would sign lab assertions with a real key and leave
                             # teardown nothing it could remove.
+                            $mappingQuery = @{ Kind = 'Saml'; Managed = $samlDefaults; Connection = $connection }
                             $body = @{
                                 name = $providerName
                                 authorization_flow = $authorization
                                 invalidation_flow = $invalidation
                                 signing_kp = (Get-AuthentikSigningKeypair -Connection $connection)
-                                property_mappings = [object[]]@(Get-AuthentikManagedMapping -Kind Saml -Managed $samlDefaults -Connection $connection)
+                                property_mappings = [object[]]@(Get-AuthentikManagedMapping @mappingQuery)
                             }
                             foreach ($key in $settings.Keys) { $body[$key] = $settings[$key] }
-                            $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/saml/' -Connection $connection -Body $body
+                            $request = @{
+                                Method = 'POST'
+                                Path = '/providers/saml/'
+                                Connection = $connection
+                                Body = $body
+                            }
+                            $provider = Invoke-AuthentikRequest @request
                         }
                         'LDAP' {
                             $body = @{
@@ -144,7 +162,13 @@ function New-AuthentikApplication {
                                 invalidation_flow = $invalidation
                             }
                             foreach ($key in $settings.Keys) { $body[$key] = $settings[$key] }
-                            $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/ldap/' -Connection $connection -Body $body
+                            $request = @{
+                                Method = 'POST'
+                                Path = '/providers/ldap/'
+                                Connection = $connection
+                                Body = $body
+                            }
+                            $provider = Invoke-AuthentikRequest @request
                         }
                         'RADIUS' {
                             # The shared secret is generated here and never written anywhere:
@@ -156,9 +180,19 @@ function New-AuthentikApplication {
                                 shared_secret = (New-TestPassword)
                             }
                             foreach ($key in $settings.Keys) {
-                                $body[$key] = if ($key -eq 'client_networks' -and $settings[$key] -is [array]) { $settings[$key] -join ',' } else { $settings[$key] }
+                                $body[$key] = if ($key -eq 'client_networks' -and $settings[$key] -is [array]) {
+                                    $settings[$key] -join ','
+                                } else {
+                                    $settings[$key]
+                                }
                             }
-                            $provider = Invoke-AuthentikRequest -Method POST -Path '/providers/radius/' -Connection $connection -Body $body
+                            $request = @{
+                                Method = 'POST'
+                                Path = '/providers/radius/'
+                                Connection = $connection
+                                Body = $body
+                            }
+                            $provider = Invoke-AuthentikRequest @request
                         }
                         default { throw "Unknown provider type '$providerType' for '$($row.Name)'." }
                     }
@@ -182,11 +216,23 @@ function New-AuthentikApplication {
 
             $application = $null
             if ($existingBySlug.ContainsKey($slug)) {
-                $application = Invoke-AuthentikRequest -Method PATCH -Path "/core/applications/$slug/" -Body $body -Connection $connection
+                $request = @{
+                    Method = 'PATCH'
+                    Path = "/core/applications/$slug/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $application = Invoke-AuthentikRequest @request
                 $result.UpdatedApplications++
                 Write-Verbose "Updated application $name"
             } else {
-                $application = Invoke-AuthentikRequest -Method POST -Path '/core/applications/' -Body $body -Connection $connection
+                $request = @{
+                    Method = 'POST'
+                    Path = '/core/applications/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $application = Invoke-AuthentikRequest @request
                 $result.CreatedApplications++
                 Write-Verbose "Created application $name"
             }
@@ -210,8 +256,9 @@ function New-AuthentikApplication {
 
     $result.Applications = $applications.ToArray()
 
-    Write-Verbose ("Applications: $($result.CreatedApplications) created, $($result.UpdatedApplications) updated, " +
-        "$($result.ProvidersCreated) providers, $($result.Errors.Count) problems")
+    Write-Verbose ("Applications: $($result.CreatedApplications) created, " +
+        "$($result.UpdatedApplications) updated, $($result.ProvidersCreated) providers, " +
+        "$($result.Errors.Count) problems")
 
     if ($PassThru) { return Complete-TestResult -Result $result }
 }

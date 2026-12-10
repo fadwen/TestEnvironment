@@ -156,7 +156,8 @@ function Connect-AuthentikEnvironment {
 
     $script:AuthentikConnection = $candidate
 
-    Write-Verbose "Connected to $normalisedUrl as $($candidate.Identity), seeding under $($candidate.Prefix) on $($candidate.EmailDomain)"
+    Write-Verbose ("Connected to $normalisedUrl as $($candidate.Identity), seeding under $($candidate.Prefix) " +
+        "on $($candidate.EmailDomain)")
 
     if ($PassThru) {
         return [PSCustomObject]@{

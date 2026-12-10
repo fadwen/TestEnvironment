@@ -76,7 +76,13 @@ function Get-AuthentikAccessToken {
     if ($CredentialPath -or ($connection -and $connection.AuthType -eq 'ServiceAccount') -or (-not $connection)) {
         if (-not $resolvedUrl -and $connection) { $resolvedUrl = $connection.BaseUrl }
         if (-not $resolvedUrl) { throw 'Not connected. Pass -BaseUrl, or -CredentialPath, or connect first.' }
-        $existingPath = if ($CredentialPath) { $CredentialPath } elseif ($connection) { $connection.CredentialPath } else { $null }
+        $existingPath = if ($CredentialPath) {
+            $CredentialPath
+        } elseif ($connection) {
+            $connection.CredentialPath
+        } else {
+            $null
+        }
         $resolvedPath = Get-AuthentikCredentialPath -BaseUrl $resolvedUrl -Path $existingPath
         $credential = Import-AuthentikCredential -Path $resolvedPath -VaultPassword $VaultPassword
         $token = $credential.Token

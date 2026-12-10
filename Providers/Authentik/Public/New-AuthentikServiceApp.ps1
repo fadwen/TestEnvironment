@@ -69,7 +69,7 @@ function New-AuthentikServiceApp {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path to a credential record, not a credential.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The handover banner is an instruction to the person who just bootstrapped, naming the exact command to connect with from now on. It must survive a caller who is capturing the output.')]
+        Justification = 'The handover banner tells the person how to connect; it must survive captured output.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType([PSCustomObject])]
     param(
@@ -110,10 +110,12 @@ function New-AuthentikServiceApp {
     $existing = @(Invoke-AuthentikRequest @requestArgs)
 
     if ($existing.Count -gt 0 -and -not $Force) {
-        throw "'$username' already exists (pk $($existing[0].pk)). Use -Force to replace it and mint a new token, or Get-TestServiceApp to see what is stored."
+        throw ("'$username' already exists (pk $($existing[0].pk)). Use -Force to replace it and mint a new " +
+            'token, or Get-TestServiceApp to see what is stored.')
     }
 
-    if (-not $PSCmdlet.ShouldProcess($username, 'Create a superuser service account with a non-expiring api-intent token')) {
+    $action = 'Create a superuser service account with a non-expiring api-intent token'
+    if (-not $PSCmdlet.ShouldProcess($username, $action)) {
         return
     }
 
@@ -127,11 +129,13 @@ function New-AuthentikServiceApp {
 
     if ($existing.Count -gt 0) {
         Write-Verbose "Replacing service account $username (pk $($existing[0].pk))"
-        $null = Invoke-AuthentikRequest -Method DELETE -Path "/core/users/$($existing[0].pk)/" -Connection $connection
+        $request = @{ Method = 'DELETE'; Path = "/core/users/$($existing[0].pk)/"; Connection = $connection }
+        $null = Invoke-AuthentikRequest @request
     }
 
     # --- Create ------------------------------------------------------------------------------
-    $created = Invoke-AuthentikRequest -Method POST -Path '/core/users/service_account/' -Connection $connection -Body @{
+    $request = @{ Method = 'POST'; Path = '/core/users/service_account/'; Connection = $connection }
+    $created = Invoke-AuthentikRequest @request -Body @{
         name = $username
         create_group = $false
         expiring = $false
@@ -155,7 +159,8 @@ function New-AuthentikServiceApp {
         }
         $leftover = @(Invoke-AuthentikRequest @requestArgs)
         foreach ($item in $leftover) {
-            $null = Invoke-AuthentikRequest -Method DELETE -Path "/core/tokens/$($item.identifier)/" -Connection $connection
+            $request = @{ Method = 'DELETE'; Path = "/core/tokens/$($item.identifier)/"; Connection = $connection }
+            $null = Invoke-AuthentikRequest @request
         }
     } catch {
         Write-Verbose "Could not remove the app-password token: $($_.Exception.Message)"
@@ -169,7 +174,8 @@ function New-AuthentikServiceApp {
         expiring = $false
         description = 'TestEnvironment automation. Safe to delete; teardown removes it with the account.'
     }
-    $key = Invoke-AuthentikRequest -Method GET -Path "/core/tokens/$tokenIdentifier/view_key/" -Connection $connection
+    $request = @{ Method = 'GET'; Path = "/core/tokens/$tokenIdentifier/view_key/"; Connection = $connection }
+    $key = Invoke-AuthentikRequest @request
     if (-not $key -or -not $key.key) {
         throw "Authentik created the token '$tokenIdentifier' but did not return its key."
     }
@@ -229,7 +235,11 @@ function New-AuthentikServiceApp {
     # --- Handover ------------------------------------------------------------------------------
     $handover = $false
     try {
-        $probe = @{ BaseUrl = $connection.BaseUrl; AuthorizationHeader = "Bearer $token"; AuthType = 'ServiceAccount' }
+        $probe = @{
+            BaseUrl = $connection.BaseUrl
+            AuthorizationHeader = "Bearer $token"
+            AuthType = 'ServiceAccount'
+        }
         $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $probe
         $handover = [bool]($me -and $me.user -and $me.user.username -eq $username)
     } catch {
@@ -240,12 +250,15 @@ function New-AuthentikServiceApp {
     Write-Host ''
     Write-Host '  Bootstrap complete. From now on, connect as the service account:' -ForegroundColor Green
     Write-Host ''
-    Write-Host "    Connect-TestEnvironment -Provider Authentik -BaseUrl $($connection.BaseUrl) -ServiceAccount" -ForegroundColor Cyan
+    $command = "    Connect-TestEnvironment -Provider Authentik -BaseUrl $($connection.BaseUrl) -ServiceAccount"
+    Write-Host $command -ForegroundColor Cyan
     Write-Host ''
     if ($UseSecretStore) {
-        Write-Host "    (token in vault '$VaultName'; the account comes from the record at $recordPath)" -ForegroundColor DarkGray
+        $note = "    (token in vault '$VaultName'; the account comes from the record at $recordPath)"
+        Write-Host $note -ForegroundColor DarkGray
     } else {
-        Write-Host "    (token $($stored.Protection)-protected in the record at $recordPath)" -ForegroundColor DarkGray
+        $note = "    (token $($stored.Protection)-protected in the record at $recordPath)"
+        Write-Host $note -ForegroundColor DarkGray
     }
     Write-Host ''
 

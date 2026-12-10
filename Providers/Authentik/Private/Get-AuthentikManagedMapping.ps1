@@ -72,7 +72,15 @@ function Get-AuthentikManagedMapping {
             'Saml' { '/propertymappings/provider/saml/' }
         }
         $byManaged = @{}
-        foreach ($mapping in @(Invoke-AuthentikRequest -Method GET -Path $path -Query @{ managed__isnull = 'false' } -Connection $activeConnection -Paginate)) {
+        $query = @{ managed__isnull = 'false' }
+        $request = @{
+            Method = 'GET'
+            Path = $path
+            Query = $query
+            Connection = $activeConnection
+            Paginate = $true
+        }
+        foreach ($mapping in @(Invoke-AuthentikRequest @request)) {
             if ($mapping.managed) { $byManaged[[string]$mapping.managed] = [string]$mapping.pk }
         }
         $cache[$Kind] = $byManaged

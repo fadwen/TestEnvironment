@@ -114,11 +114,15 @@ function Get-AuthentikEnvironmentReport {
     $outposts = @(Get-AuthentikSeededObject -Type Outposts -Connection $connection)
     $flows = @(Get-AuthentikSeededObject -Type Flows -Connection $connection)
     $stageNameByPk = @{}
-    foreach ($stage in @(Get-AuthentikSeededObject -Type Stages -Connection $connection)) { $stageNameByPk[[string]$stage.pk] = $stage.name }
+    foreach ($stage in @(Get-AuthentikSeededObject -Type Stages -Connection $connection)) {
+        $stageNameByPk[[string]$stage.pk] = $stage.name
+    }
     $keypairs = @(Get-AuthentikSeededObject -Type Certificates -Connection $connection)
     $providerNameByPk = @{}
     foreach ($application in $applications) {
-        if ($application.provider -and $application.provider_obj) { $providerNameByPk[[string]$application.provider] = $application.provider_obj.name }
+        if ($application.provider -and $application.provider_obj) {
+            $providerNameByPk[[string]$application.provider] = $application.provider_obj.name
+        }
     }
     $entitlements = @(Get-AuthentikSeededObject -Type Entitlements -Connection $connection)
     $mappings = @(Get-AuthentikSeededObject -Type ScopeMappings -Connection $connection)
@@ -136,8 +140,20 @@ function Get-AuthentikEnvironmentReport {
     $grantedTo = @{}
     $subjectOf = {
         param($binding)
-        if ($binding.group) { if ($groupNameByPk.ContainsKey([string]$binding.group)) { return $groupNameByPk[[string]$binding.group] } else { return "group $($binding.group)" } }
-        if ($binding.user) { if ($userNameByPk.ContainsKey([string]$binding.user)) { return $userNameByPk[[string]$binding.user] } else { return "user $($binding.user)" } }
+        if ($binding.group) {
+            if ($groupNameByPk.ContainsKey([string]$binding.group)) {
+                return $groupNameByPk[[string]$binding.group]
+            } else {
+                return "group $($binding.group)"
+            }
+        }
+        if ($binding.user) {
+            if ($userNameByPk.ContainsKey([string]$binding.user)) {
+                return $userNameByPk[[string]$binding.user]
+            } else {
+                return "user $($binding.user)"
+            }
+        }
         $null
     }
     $bindingTargets = [System.Collections.Generic.List[hashtable]]::new()
@@ -184,7 +200,26 @@ function Get-AuthentikEnvironmentReport {
         }
     }
 
-    $attribute = { param($object, $name) if ($object.attributes -and $object.attributes.PSObject.Properties[$name]) { $object.attributes.$name } else { $null } }
+    $attribute = {
+        param($object, $name)
+        if ($object.attributes -and $object.attributes.PSObject.Properties[$name]) {
+            $object.attributes.$name
+        } else {
+            $null
+        }
+    }
+    # The names of the objects a list of primary keys points at. A key with no object behind it is
+    # dropped, or with -KeepUnknown written as it is.
+    $namesOf = {
+        param($keys, $nameByPk, [switch]$KeepUnknown)
+        foreach ($key in $keys) {
+            if ($nameByPk.ContainsKey([string]$key)) {
+                $nameByPk[[string]$key]
+            } elseif ($KeepUnknown) {
+                $key
+            }
+        }
+    }
 
     # PowerShell 7 hands an ISO timestamp back from JSON as a DateTime; 5.1 leaves the string.
     $asOffset = {
@@ -192,7 +227,13 @@ function Get-AuthentikEnvironmentReport {
         if ($null -eq $value -or '' -eq $value) { return $null }
         if ($value -is [DateTimeOffset]) { return $value }
         if ($value -is [DateTime]) { return [DateTimeOffset]::new($value.ToUniversalTime(), [TimeSpan]::Zero) }
-        try { return [DateTimeOffset]::Parse([string]$value, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal) } catch { return $null }
+        try {
+            $culture = [Globalization.CultureInfo]::InvariantCulture
+            $style = [Globalization.DateTimeStyles]::AssumeUniversal
+            return [DateTimeOffset]::Parse([string]$value, $culture, $style)
+        } catch {
+            return $null
+        }
     }
 
     $sections = [ordered]@{
@@ -202,7 +243,7 @@ function Get-AuthentikEnvironmentReport {
                     Name = $_.name
                     Type = $_.type
                     Active = [bool]$_.is_active
-                    Groups = (@($_.groups | ForEach-Object { if ($groupNameByPk.ContainsKey([string]$_)) { $groupNameByPk[[string]$_] } }) -join '; ')
+                    Groups = (@(& $namesOf $_.groups $groupNameByPk) -join '; ')
                     Department = (& $attribute $_ 'labDepartment')
                     Clearance = (& $attribute $_ 'labClearanceLevel')
                     Contractor = [bool](& $attribute $_ 'labIsContractor')
@@ -212,10 +253,14 @@ function Get-AuthentikEnvironmentReport {
         Groups = @($groups | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
                     Name = $_.name
-                    Parents = (@($_.parents | ForEach-Object { if ($groupNameByPk.ContainsKey([string]$_)) { $groupNameByPk[[string]$_] } }) -join '; ')
-                    MemberCount = $(if ($memberCountByGroup.ContainsKey([string]$_.pk)) { $memberCountByGroup[[string]$_.pk] } else { 0 })
+                    Parents = (@(& $namesOf $_.parents $groupNameByPk) -join '; ')
+                    MemberCount = $(if ($memberCountByGroup.ContainsKey([string]$_.pk)) {
+                            $memberCountByGroup[[string]$_.pk]
+                        } else {
+                            0
+                        })
                     Category = (& $attribute $_ 'labCategory')
-                    Roles = (@($_.roles | ForEach-Object { if ($roleNameByPk.ContainsKey([string]$_)) { $roleNameByPk[[string]$_] } }) -join '; ')
+                    Roles = (@(& $namesOf $_.roles $roleNameByPk) -join '; ')
                 }
             })
         Roles = @($roles | Sort-Object name | ForEach-Object {
@@ -238,7 +283,7 @@ function Get-AuthentikEnvironmentReport {
                 [PSCustomObject]@{
                     Name = $_.name
                     Type = $_.type
-                    Providers = (@($_.providers | ForEach-Object { if ($providerNameByPk.ContainsKey([string]$_)) { $providerNameByPk[[string]$_] } else { $_ } }) -join '; ')
+                    Providers = (@(& $namesOf $_.providers $providerNameByPk -KeepUnknown) -join '; ')
                     Deployed = [bool]$_.service_connection
                 }
             })
@@ -255,7 +300,7 @@ function Get-AuthentikEnvironmentReport {
                     Name = $_.name
                     Slug = $_.slug
                     Designation = $_.designation
-                    Stages = (@($_.stages | ForEach-Object { if ($stageNameByPk.ContainsKey([string]$_)) { $stageNameByPk[[string]$_] } else { $_ } }) -join ' > ')
+                    Stages = (@(& $namesOf $_.stages $stageNameByPk -KeepUnknown) -join ' > ')
                 }
             })
         ScopeMappings = @($mappings | Sort-Object name | ForEach-Object {
@@ -285,10 +330,13 @@ function Get-AuthentikEnvironmentReport {
                 [PSCustomObject]@{
                     Name = $_.name
                     Severity = $_.severity
-                    Transports = (@($_.transports | ForEach-Object { if ($transportNameByPk.ContainsKey([string]$_)) { $transportNameByPk[[string]$_] } else { $_ } }) -join '; ')
+                    Transports = (@(& $namesOf $_.transports $transportNameByPk -KeepUnknown) -join '; ')
                     Triggers = $(
                         $ruleName = $_.name
-                        (@($policies | Where-Object { @($boundTo[[string]$_.pk] | Where-Object { $_.Slug -eq $ruleName }).Count -gt 0 } | ForEach-Object { $_.name }) -join '; ')
+                        $triggered = @($policies | Where-Object {
+                                @($boundTo[[string]$_.pk] | Where-Object { $_.Slug -eq $ruleName }).Count -gt 0
+                            })
+                        (@($triggered | ForEach-Object { $_.name }) -join '; ')
                     )
                 }
             })
@@ -319,7 +367,12 @@ function Get-AuthentikEnvironmentReport {
         Provider = 'Authentik'
         Target = $connection.BaseUrl
         TypeName = 'AuthentikEnvironmentReport'
-        Property = ([ordered]@{ GeneratedUtc = [DateTime]::UtcNow.ToString('o'); BaseUrl = $connection.BaseUrl; Prefix = $connection.Prefix; AuthType = $connection.AuthType })
+        Property = ([ordered]@{
+                GeneratedUtc = [DateTime]::UtcNow.ToString('o')
+                BaseUrl = $connection.BaseUrl
+                Prefix = $connection.Prefix
+                AuthType = $connection.AuthType
+            })
         Section = $ordered
     }
     $report = New-TestEnvironmentReport @reportArgs

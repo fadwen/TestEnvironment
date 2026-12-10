@@ -31,7 +31,8 @@ function New-AuthentikFlow {
         $flowRows = @($flowRows | Where-Object { $FlowName -contains $_.Name })
         $unknown = @($FlowName | Where-Object { $flowRows.Name -notcontains $_ })
         if ($unknown) { throw "No definition in AuthentikFlows.csv for: $($unknown -join ', ')" }
-        $wantedStages = @($flowRows | ForEach-Object { $_.Stages -split ';' } | Where-Object { $_ } | Sort-Object -Unique)
+        $wantedStages = @($flowRows | ForEach-Object { $_.Stages -split ';' } | Where-Object { $_ } |
+                Sort-Object -Unique)
         $stageRows = @($stageRows | Where-Object { $wantedStages -contains $_.Name })
     }
 
@@ -55,13 +56,19 @@ function New-AuthentikFlow {
     }
     # The flow field a provider holds for each designation, and the endpoint each provider
     # type is edited at.
-    $flowFieldByDesignation = @{ authentication = 'authentication_flow'; authorization = 'authorization_flow'; invalidation = 'invalidation_flow' }
+    $flowFieldByDesignation = @{
+        authentication = 'authentication_flow'
+        authorization = 'authorization_flow'
+        invalidation = 'invalidation_flow'
+    }
     # Settings the API wants as a list even when the CSV holds one item, which the parser
     # would otherwise hand over as a string.
-    $listSettings = @('backends', 'user_fields', 'device_classes', 'sources', 'configuration_stages', 'webauthn_allowed_device_types', 'webauthn_hints')
+    $listSettings = @('backends', 'user_fields', 'device_classes', 'sources', 'configuration_stages',
+        'webauthn_allowed_device_types', 'webauthn_hints')
     # A proxy provider is validated whole on every update, so a partial PATCH that carries
     # only the flow is refused for the hosts it does not mention. These come back from a GET.
-    $providerFieldsToResend = @{ proxy = @('external_host', 'internal_host', 'mode', 'internal_host_ssl_validation') }
+    $providerFieldsToResend = @{ proxy = @('external_host', 'internal_host', 'mode',
+            'internal_host_ssl_validation') }
     $providerPathByComponent = @{
         'ak-provider-oauth2-form' = 'oauth2'
         'ak-provider-proxy-form' = 'proxy'
@@ -126,13 +133,26 @@ function New-AuthentikFlow {
                 $existing = $existingStageByName[$name]
                 $existingType = $stageTypeByModel[[string]$existing.meta_model_name]
                 if ($existingType -and $existingType -ne $row.Type) {
-                    throw "A stage named '$name' already exists as a $existingType stage; the seed defines it as $($row.Type). Remove it first."
+                    throw ("A stage named '$name' already exists as a $existingType stage; the seed defines it " +
+                        "as $($row.Type). Remove it first.")
                 }
-                $stage = Invoke-AuthentikRequest -Method PATCH -Path "/stages/$($stagePath[$row.Type])/$($existing.pk)/" -Body $body -Connection $connection
+                $request = @{
+                    Method = 'PATCH'
+                    Path = "/stages/$($stagePath[$row.Type])/$($existing.pk)/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $stage = Invoke-AuthentikRequest @request
                 $result.StagesUpdated++
                 Write-Verbose "Updated $($row.Type) stage $name"
             } else {
-                $stage = Invoke-AuthentikRequest -Method POST -Path "/stages/$($stagePath[$row.Type])/" -Body $body -Connection $connection
+                $request = @{
+                    Method = 'POST'
+                    Path = "/stages/$($stagePath[$row.Type])/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $stage = Invoke-AuthentikRequest @request
                 $result.StagesCreated++
                 Write-Verbose "Created $($row.Type) stage $name"
             }
@@ -151,7 +171,9 @@ function New-AuthentikFlow {
         $slug = '{0}-{1}' -f $marker.SlugPrefix, $row.Slug
         $name = '{0}{1}' -f $marker.Prefix, $row.Title
 
-        if (-not $PSCmdlet.ShouldProcess("$name ($slug)", "Create Authentik $($row.Designation) flow")) { continue }
+        if (-not $PSCmdlet.ShouldProcess("$name ($slug)", "Create Authentik $($row.Designation) flow")) {
+            continue
+        }
 
         try {
             $body = @{
@@ -166,11 +188,18 @@ function New-AuthentikFlow {
 
             $flow = $null
             if ($existingFlowBySlug.ContainsKey($slug)) {
-                $flow = Invoke-AuthentikRequest -Method PATCH -Path "/flows/instances/$slug/" -Body $body -Connection $connection
+                $request = @{
+                    Method = 'PATCH'
+                    Path = "/flows/instances/$slug/"
+                    Body = $body
+                    Connection = $connection
+                }
+                $flow = Invoke-AuthentikRequest @request
                 $result.UpdatedFlows++
                 Write-Verbose "Updated flow $slug"
             } else {
-                $flow = Invoke-AuthentikRequest -Method POST -Path '/flows/instances/' -Body $body -Connection $connection
+                $request = @{ Method = 'POST'; Path = '/flows/instances/'; Body = $body; Connection = $connection }
+                $flow = Invoke-AuthentikRequest @request
                 $result.CreatedFlows++
                 Write-Verbose "Created flow $slug"
             }
@@ -201,7 +230,8 @@ function New-AuthentikFlow {
                 $stagePk = $stagePkByKey[$stageKey]
                 $existingBinding = @($existingBindings | Where-Object { [string]$_.stage -eq $stagePk })
                 if ($existingBinding.Count -eq 0) {
-                    $null = Invoke-AuthentikRequest -Method POST -Path '/flows/bindings/' -Connection $connection -Body @{
+                    $request = @{ Method = 'POST'; Path = '/flows/bindings/'; Connection = $connection }
+                    $null = Invoke-AuthentikRequest @request -Body @{
                         target = [string]$flow.pk
                         stage = $stagePk
                         order = $order
@@ -228,9 +258,15 @@ function New-AuthentikFlow {
                 foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
                     $applicationSlug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
                     $application = $applicationBySlug[$applicationSlug]
-                    $component = if ($application -and $application.provider_obj) { [string]$application.provider_obj.component } else { '' }
-                    if (-not $application -or -not $application.provider -or -not $providerPathByComponent.ContainsKey($component)) {
-                        $message = "Flow '$slug' names application '$applicationSlug', which does not exist or has no provider the seed can edit. Skipped."
+                    $component = if ($application -and $application.provider_obj) {
+                        [string]$application.provider_obj.component
+                    } else {
+                        ''
+                    }
+                    if (-not $application -or -not $application.provider -or
+                        -not $providerPathByComponent.ContainsKey($component)) {
+                        $message = ("Flow '$slug' names application '$applicationSlug', which does not exist or " +
+                            'has no provider the seed can edit. Skipped.')
                         $result.Errors.Add($message)
                         Write-Warning $message
                         continue
@@ -238,7 +274,12 @@ function New-AuthentikFlow {
                     $providerType = $providerPathByComponent[$component]
                     $patch = @{ $field = [string]$flow.pk }
                     if ($providerFieldsToResend.ContainsKey($providerType)) {
-                        $current = Invoke-AuthentikRequest -Method GET -Path "/providers/$providerType/$($application.provider)/" -Connection $connection
+                        $request = @{
+                            Method = 'GET'
+                            Path = "/providers/$providerType/$($application.provider)/"
+                            Connection = $connection
+                        }
+                        $current = Invoke-AuthentikRequest @request
                         foreach ($resend in $providerFieldsToResend[$providerType]) {
                             if ($current.PSObject.Properties[$resend]) { $patch[$resend] = $current.$resend }
                         }
@@ -254,7 +295,8 @@ function New-AuthentikFlow {
                     $attached.Add($applicationSlug)
                 }
             } elseif (-not $SkipProvider -and $row.Applications) {
-                $message = "Flow '$slug' is a $($row.Designation) flow, which no provider holds a field for. Not attached."
+                $message = ("Flow '$slug' is a $($row.Designation) flow, which no provider holds a field for. " +
+                    'Not attached.')
                 $result.Errors.Add($message)
                 Write-Warning $message
             }

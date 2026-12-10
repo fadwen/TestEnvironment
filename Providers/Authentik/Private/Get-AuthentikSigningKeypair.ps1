@@ -47,13 +47,15 @@ function Get-AuthentikSigningKeypair {
     $marker = Get-AuthentikSeedMarker -Connection $activeConnection
     $name = '{0}SAML Signing' -f $marker.Prefix
 
-    $existing = @(Get-AuthentikSeededObject -Type Certificates -Connection $activeConnection | Where-Object { $_.name -eq $name })
+    $existing = @(Get-AuthentikSeededObject -Type Certificates -Connection $activeConnection |
+            Where-Object { $_.name -eq $name })
     if ($existing.Count -gt 0) {
         Write-Verbose "Reusing signing keypair $name"
         return [string]$existing[0].pk
     }
 
-    $keypair = Invoke-AuthentikRequest -Method POST -Path '/crypto/certificatekeypairs/generate/' -Connection $activeConnection -Body @{
+    $request = @{ Method = 'POST'; Path = '/crypto/certificatekeypairs/generate/'; Connection = $activeConnection }
+    $keypair = Invoke-AuthentikRequest @request -Body @{
         common_name = $name
         validity_days = 365
     }
