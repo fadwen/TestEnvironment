@@ -65,7 +65,7 @@ function Get-TestRuntime {
         None.
 
     .OUTPUTS
-        PSCustomObject of type TestEnvironmentRuntime: Edition, Version, Platform, Preferred,
+        TestEnvironmentRuntime, with Edition, Version, Platform, Preferred,
         Recommendation, Capability (one boolean per detected feature), Http, Parallel.
 
     .NOTES
@@ -74,7 +74,7 @@ function Get-TestRuntime {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentRuntime')]
     param(
         [Parameter()]
         [switch]$Refresh
@@ -103,6 +103,7 @@ function Get-TestRuntime {
     $toCsv = @((Get-Command -Name ConvertTo-Csv -CommandType Cmdlet -ErrorAction Stop).Parameters.Keys)
 
     $capability = [PSCustomObject]@{
+        PSTypeName = 'TestEnvironmentRuntimeCapability'
         SkipHttpErrorCheck = ($webRequest -contains 'SkipHttpErrorCheck')
         HttpTimeouts = ($webRequest -contains 'ConnectionTimeoutSeconds')
         JsonAsHashtable = ($fromJson -contains 'AsHashtable')
@@ -112,6 +113,7 @@ function Get-TestRuntime {
     }
 
     $http = [PSCustomObject]@{
+        PSTypeName = 'TestEnvironmentRuntimeHttp'
         ErrorBody = if ($capability.SkipHttpErrorCheck) { 'SkipHttpErrorCheck' } else { 'ResponseStream' }
         Tls = if ($capability.ModernTls) { 'Default' } else { 'Tls12Added' }
         Encoding = 'Utf8Bytes'

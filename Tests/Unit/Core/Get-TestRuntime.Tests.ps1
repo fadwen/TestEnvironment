@@ -21,6 +21,8 @@ Describe 'Get-TestRuntime' -Tag 'Unit', 'Private' {
         InModuleScope TestEnvironment {
             $runtime = Get-TestRuntime
             $runtime.PSObject.TypeNames[0] | Should-Be 'TestEnvironmentRuntime'
+            $runtime.Capability.PSObject.TypeNames[0] | Should-Be 'TestEnvironmentRuntimeCapability'
+            $runtime.Http.PSObject.TypeNames[0] | Should-Be 'TestEnvironmentRuntimeHttp'
             $runtime.Edition | Should-Be $PSVersionTable.PSEdition
             $runtime.Version | Should-Be ([version]$PSVersionTable.PSVersion)
             (@('Windows', 'Linux', 'macOS') -contains $runtime.Platform) | Should-BeTrue

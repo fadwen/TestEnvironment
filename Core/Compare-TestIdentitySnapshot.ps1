@@ -30,8 +30,10 @@ function Compare-TestIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestEnvironmentComparison, with the two sides, MatchedByKey,
-        MatchedByName, OnlyLeft, OnlyRight, NameMismatch, StateDifference and Passed
+        TestEnvironmentComparison: Left and Right, each with Provider, Target and Count;
+        ComparedOn, the time of the comparison; Matched, MatchedByKey, MatchedByName and
+        NamesCompared; OnlyLeft, OnlyRight, NameMismatch and StateDifference as lists; and
+        Passed, which is $true when every matched pair's names agree.
     .EXAMPLE
         Compare-TestIdentitySnapshot -Left $entra -Right $pingOne
 
@@ -39,7 +41,7 @@ function Compare-TestIdentitySnapshot {
         matched pair's names agree.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentComparison')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidateNotNull()]

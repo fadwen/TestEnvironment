@@ -32,6 +32,7 @@ Describe 'Invoke-TestParallel' -Tag 'Unit', 'Private' {
                 })
 
             $results.Count | Should-Be 3
+            $results | Should-All { $_.PSObject.TypeNames[0] -eq 'TestParallelResult' }
             @($results | ForEach-Object { $_.Index }) | Should-BeCollection @(0, 1, 2)
             @($results | ForEach-Object { $_.Input }) | Should-BeCollection @(3, 1, 2)
             @($results | ForEach-Object { $_.Output[0] }) | Should-BeCollection @(30, 10, 20)
