@@ -1440,12 +1440,14 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
                 # The comment block that ends on the line above the first attribute. Line
                 # numbers count from 1 and the array from 0, so that line is at index first - 2.
+                # A help block's closing #> ends the block as a blank line does: a help example
+                # line starts with # as well, and DOC-22 asks for a comment outside the help.
                 $first = [int]::MaxValue
                 foreach ($attribute in $paramBlock.Attributes) {
                     $first = [math]::Min($first, $attribute.Extent.StartLineNumber)
                 }
                 $excused = $false
-                for ($index = $first - 2; $index -ge 0 -and $lines[$index] -match '^\s*#'; $index--) {
+                for ($index = $first - 2; $index -ge 0 -and $lines[$index] -match '^\s*#(?!>)'; $index--) {
                     if ($lines[$index] -match '^\s*# Exception to FUN-31:\s*\S') {
                         $excused = $true
                         break
@@ -1480,6 +1482,24 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             '    [CmdletBinding(SupportsShouldProcess)]'
             '    param()'
             '}'
+            'function Get-InHelp {'
+            '    <#'
+            '    .EXAMPLE'
+            '    Get-InHelp'
+            '    # Exception to FUN-31: this is only a help example line.'
+            '    #>'
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
+            'function Get-AfterHelp {'
+            '    <#'
+            '    .SYNOPSIS'
+            '    Gets a thing.'
+            '    #>'
+            '    # Exception to FUN-31: the comment sits between the help and the attributes.'
+            '    [CmdletBinding(SupportsShouldProcess)]'
+            '    param()'
+            '}'
             'function Get-OtherRule {'
             '    # Exception to FUN-30: names another rule.'
             '    [CmdletBinding(SupportsShouldProcess)]'
@@ -1488,7 +1508,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ) -join [Environment]::NewLine
         $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
         $found = @(& $findReadOnlyShouldProcess $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ')[-1] })
-        ($found -join ',') | Should-Be 'Get-Bare,Test-True,Get-Apart,Get-NoReason,Get-OtherRule'
+        ($found -join ',') | Should-Be 'Get-Bare,Test-True,Get-Apart,Get-NoReason,Get-InHelp,Get-OtherRule'
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
