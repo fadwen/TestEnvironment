@@ -150,7 +150,8 @@
         $exception = [System.InvalidOperationException]::new(
             "$Method $target $answered. A redirect is not followed, because the request can carry a credential.")
         [System.Management.Automation.ErrorRecord]::new(
-            $exception, 'TestWebRequestRedirectRefused', [System.Management.Automation.ErrorCategory]::SecurityError, $target)
+            $exception, 'TestWebRequestRedirectRefused',
+            [System.Management.Automation.ErrorCategory]::SecurityError, $target)
     }
     if ($runtime.Capability.SkipHttpErrorCheck) { $arguments['SkipHttpErrorCheck'] = $true }
     if ($Headers -and $Headers.Count -gt 0) { $arguments['Headers'] = $Headers }
@@ -183,10 +184,14 @@
         if ($source -is [System.Collections.IDictionary]) {
             foreach ($key in @($source.Keys)) { $table[[string]$key] = (@($source[$key]) -join ', ') }
         } elseif ($source -is [System.Collections.Specialized.NameValueCollection]) {
-            foreach ($key in @($source.AllKeys)) { if ($null -ne $key) { $table[[string]$key] = [string]$source[$key] } }
+            foreach ($key in @($source.AllKeys)) {
+                if ($null -ne $key) { $table[[string]$key] = [string]$source[$key] }
+            }
         } elseif ($source -is [System.Collections.IEnumerable]) {
             foreach ($pair in $source) {
-                if ($null -ne $pair -and $pair.PSObject.Properties['Key']) { $table[[string]$pair.Key] = (@($pair.Value) -join ', ') }
+                if ($null -ne $pair -and $pair.PSObject.Properties['Key']) {
+                    $table[[string]$pair.Key] = (@($pair.Value) -join ', ')
+                }
             }
         }
         return $table
@@ -222,7 +227,9 @@
         }
 
         $errorResponse = $null
-        if ($thrown.Exception.PSObject.Properties['Response'] -and $thrown.Exception.Response) { $errorResponse = $thrown.Exception.Response }
+        if ($thrown.Exception.PSObject.Properties['Response'] -and $thrown.Exception.Response) {
+            $errorResponse = $thrown.Exception.Response
+        }
         if ($null -eq $errorResponse) { throw }
 
         $status = 0
@@ -280,7 +287,11 @@
     # PowerShell 7's way: with -SkipHttpErrorCheck a failed response arrives here like any other,
     # body already decoded from its raw bytes, and becomes the same record the catch above builds.
     if ($statusCode -ge 400) {
-        $description = if ($response.PSObject.Properties['StatusDescription']) { [string]$response.StatusDescription } else { '' }
+        $description = if ($response.PSObject.Properties['StatusDescription']) {
+            [string]$response.StatusDescription
+        } else {
+            ''
+        }
         $errorArgs = @{
             Method = $Method
             Uri = $Uri

@@ -115,11 +115,19 @@ function New-TestEnvironmentCheck {
 
     switch ($PSCmdlet.ParameterSetName) {
         'Identity' {
-            $comparer = if ($IgnoreCase) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
+            $comparer = if ($IgnoreCase) {
+                [System.StringComparer]::OrdinalIgnoreCase
+            } else {
+                [System.StringComparer]::Ordinal
+            }
             $expectedSet = [System.Collections.Generic.HashSet[string]]::new($comparer)
             $foundSet = [System.Collections.Generic.HashSet[string]]::new($comparer)
-            foreach ($item in @($Expected)) { if ($null -ne $item -and $item -ne '') { $null = $expectedSet.Add($item) } }
-            foreach ($item in @($Found)) { if ($null -ne $item -and $item -ne '') { $null = $foundSet.Add($item) } }
+            foreach ($item in @($Expected)) {
+                if ($null -ne $item -and $item -ne '') { $null = $expectedSet.Add($item) }
+            }
+            foreach ($item in @($Found)) {
+                if ($null -ne $item -and $item -ne '') { $null = $foundSet.Add($item) }
+            }
 
             # Sorted by ordinal, so two runs list the same names in the same order and a diff of two
             # results is about the directory rather than enumeration order or the host's culture.

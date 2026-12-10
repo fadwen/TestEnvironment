@@ -119,7 +119,13 @@ function Export-TestCredentialRecord {
 
     if ($UseSecretStore) {
         if ([string]::IsNullOrWhiteSpace($VaultName)) { throw '-UseSecretStore needs -VaultName.' }
-        $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install -Confirm:$false
+        $vaultArguments = @{
+            VaultName = $VaultName
+            VaultPassword = $VaultPassword
+            Install = $true
+            Confirm = $false
+        }
+        $vault = Initialize-TestSecretVault @vaultArguments
         if (-not $vault -or -not $vault.Available) {
             throw "Vault '$VaultName' is not usable, so the secret was not stored."
         }

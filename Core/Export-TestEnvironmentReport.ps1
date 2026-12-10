@@ -127,7 +127,9 @@ function Export-TestEnvironmentReport {
             & $writeUtf8 $OutputPath ($Report | ConvertTo-Json -Depth 10)
         }
         'CSV' {
-            if (-not (Test-Path -LiteralPath $OutputPath)) { $null = New-Item -ItemType Directory -Path $OutputPath -Force }
+            if (-not (Test-Path -LiteralPath $OutputPath)) {
+                $null = New-Item -ItemType Directory -Path $OutputPath -Force
+            }
             foreach ($section in $sections) {
                 $file = Join-Path -Path $OutputPath -ChildPath ('{0}{1}.csv' -f $FilePrefix, $section)
                 $rows = @($Report.$section | ForEach-Object { & $flatten $_ })
@@ -157,7 +159,9 @@ tr:nth-child(even) td { background: #fafbfc; }
 '@
             $meta = [System.Collections.Generic.List[string]]::new()
             if ($Report.Target) { $meta.Add(('Target {0}' -f (& $encode $Report.Target))) }
-            if ($Report.PSObject.Properties['Prefix'] -and $Report.Prefix) { $meta.Add(('Prefix {0}' -f (& $encode $Report.Prefix))) }
+            if ($Report.PSObject.Properties['Prefix'] -and $Report.Prefix) {
+                $meta.Add(('Prefix {0}' -f (& $encode $Report.Prefix)))
+            }
             $meta.Add(('Generated {0}' -f (& $encode $Report.GeneratedOn)))
 
             $body = [System.Collections.Generic.List[string]]::new()
@@ -173,7 +177,8 @@ tr:nth-child(even) td { background: #fafbfc; }
                 if ($rows.Count -gt 0) { $body.Add((($rows | ConvertTo-Html -Fragment) -join "`n")) }
             }
             $html = @(
-                '<!DOCTYPE html>', '<html><head><meta charset="utf-8">', ('<title>{0}</title>' -f (& $encode $reportTitle)), $style, '</head><body>'
+                '<!DOCTYPE html>', '<html><head><meta charset="utf-8">'
+                ('<title>{0}</title>' -f (& $encode $reportTitle)), $style, '</head><body>'
                 $body.ToArray()
                 '</body></html>'
             ) -join "`n"

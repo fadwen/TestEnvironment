@@ -95,8 +95,8 @@ foreach ($providerFolder in $providerFolders) {
             try {
                 . $function.FullName
             } catch {
-                throw [System.InvalidOperationException]::new(
-                    "TestEnvironment could not load '$($function.FullName)': $($_.Exception.Message)", $_.Exception)
+                $message = "TestEnvironment could not load '$($function.FullName)': $($_.Exception.Message)"
+                throw [System.InvalidOperationException]::new($message, $_.Exception)
             }
         }
     }

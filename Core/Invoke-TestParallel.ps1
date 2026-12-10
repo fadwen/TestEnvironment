@@ -80,7 +80,8 @@ function Invoke-TestParallel {
     $manifest = Join-Path -Path $script:TestEnvironmentModuleRoot -ChildPath 'TestEnvironment.psd1'
     $initial = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
     $initial.ImportPSModule($manifest)
-    $pool = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspacePool(1, $ThrottleLimit, $initial, $Host)
+    $pool = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspacePool(
+        1, $ThrottleLimit, $initial, $Host)
     $pool.Open()
 
     # The block travels as text and is rebuilt in the worker, then run inside the module there,
@@ -98,7 +99,8 @@ if (-not $module) { throw "The $ModuleName module did not load in the worker run
         for ($i = 0; $i -lt $items.Count; $i++) {
             $shell = [System.Management.Automation.PowerShell]::Create()
             $shell.RunspacePool = $pool
-            $null = $shell.AddScript($runner).AddArgument('TestEnvironment').AddArgument($body).AddArgument($items[$i]).AddArgument($Parameter)
+            $null = $shell.AddScript($runner).AddArgument('TestEnvironment').AddArgument($body)
+            $null = $shell.AddArgument($items[$i]).AddArgument($Parameter)
             $jobs.Add([PSCustomObject]@{ Index = $i; Shell = $shell; Handle = $shell.BeginInvoke() })
         }
 
@@ -112,7 +114,11 @@ if (-not $module) { throw "The $ModuleName module did not load in the worker run
                 $exception = $_.Exception
                 # The worker's own exception is wrapped in the invocation's; the inner one is the
                 # message the block threw.
-                while ($exception.InnerException -and $exception -is [System.Management.Automation.RuntimeException] -and $exception.Message -match 'Exception calling') { $exception = $exception.InnerException }
+                while ($exception.InnerException -and
+                    $exception -is [System.Management.Automation.RuntimeException] -and
+                    $exception.Message -match 'Exception calling') {
+                    $exception = $exception.InnerException
+                }
                 $failure = $exception.Message
             }
             if (-not $failure -and $job.Shell.Streams.Error.Count -gt 0) {

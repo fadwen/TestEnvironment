@@ -50,7 +50,8 @@
     # the old per-module folder. Reading falls back to it so an existing bootstrap keeps working
     # rather than being silently orphaned - the credential is still perfectly valid, and the
     # alternative is telling somebody to re-bootstrap because a folder was renamed.
-    $legacyPath = Join-Path -Path (Join-Path -Path (Split-Path -Path $root -Parent) -ChildPath '.entratestenvironment') -ChildPath "$TenantId.serviceapp.json"
+    $legacyRoot = Join-Path -Path (Split-Path -Path $root -Parent) -ChildPath '.entratestenvironment'
+    $legacyPath = Join-Path -Path $legacyRoot -ChildPath "$TenantId.serviceapp.json"
     $currentPath = Join-Path -Path $root -ChildPath "$TenantId.serviceapp.json"
     if (-not (Test-Path -LiteralPath $currentPath) -and (Test-Path -LiteralPath $legacyPath)) {
         Write-Verbose "Using the pre-consolidation credential record at $legacyPath"

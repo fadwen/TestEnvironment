@@ -56,7 +56,8 @@
     # The password protects the PFX only while it is in memory between these two calls, and
     # the bytes are cleared immediately afterwards.
     $transitPassword = New-TestPassword -Length 48
-    $pfx = $Certificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $transitPassword)
+    $contentType = [System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx
+    $pfx = $Certificate.Export($contentType, $transitPassword)
 
     try {
         $persistable = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(

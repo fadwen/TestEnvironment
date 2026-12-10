@@ -99,7 +99,8 @@ function New-TestEnvironmentVerification {
         } elseif ($failed.Count -eq 0) {
             Write-TestMessage -Message ('Verified: all {0} checks passed.' -f $judged.Count) -Type Success
         } else {
-            Write-TestMessage -Message ('Not verified: {0} of {1} checks failed.' -f $failed.Count, $judged.Count) -Type Error
+            $line = 'Not verified: {0} of {1} checks failed.' -f $failed.Count, $judged.Count
+            Write-TestMessage -Message $line -Type Error
         }
     }
 

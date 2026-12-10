@@ -45,7 +45,10 @@
     switch ($padded.Length % 4) {
         2 { $padded += '==' }
         3 { $padded += '=' }
-        1 { Write-Error "Not valid base64url: length $($Text.Length) leaves one character over." -ErrorAction Stop; return }
+        1 {
+            Write-Error "Not valid base64url: length $($Text.Length) leaves one character over." -ErrorAction Stop
+            return
+        }
     }
 
     return [Convert]::FromBase64String($padded)
