@@ -74,7 +74,7 @@ $sets = [ordered]@{
         'Get-ADObject', 'Get-ADOrganizationalUnit', 'Get-ADUser', 'New-ADComputer'
         'New-ADFineGrainedPasswordPolicy', 'New-ADGroup', 'New-ADObject'
         'New-ADOrganizationalUnit', 'New-ADUser', 'Remove-ADComputer'
-        'Remove-ADFineGrainedPasswordPolicy', 'Remove-ADGroup', 'Remove-ADOrganizationalUnit'
+        'Remove-ADFineGrainedPasswordPolicy', 'Remove-ADGroup', 'Remove-ADObject', 'Remove-ADOrganizationalUnit'
         'Remove-ADUser', 'Set-ADComputer', 'Set-ADFineGrainedPasswordPolicy', 'Set-ADGroup', 'Set-ADObject'
         'Set-ADOrganizationalUnit', 'Set-ADUser'
     )

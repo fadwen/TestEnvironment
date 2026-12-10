@@ -318,6 +318,12 @@ All notable changes to this module are recorded here. Format follows
 - **`New-OktaLinkedObject -WhatIf` previews each link and makes none.** The links were made with
   no confirmation of their own, so under `-Confirm` a yes to the definition made every link, and
   `-WhatIf` showed the definition alone. Each link is now confirmed on its own. (#120)
+- **`Remove-TestEnvironment -Provider AD` removes the seeded contact without `-RemoveOUs`.** The
+  edge case contact is neither a user nor a computer, so no sweep found it, and it was removed
+  only when `-RemoveOUs` deleted its OU. Teardown now removes every tagged contact under the seed
+  OU, keeps them with `-Keep Users`, and reports them as `ContactsRemoved`.
+  `Test-TestEnvironment -Provider AD` counts them on a `Contacts` line, so a contact left after
+  a teardown shows. (#226)
 
 ### Security
 

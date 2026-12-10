@@ -119,6 +119,20 @@ function Test-ADEnvironment {
     $found = @($groups | ForEach-Object { [string]$_.Name })
     $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found -IgnoreCase))
 
+    # Contacts are counted, not judged: the seed makes one only with -IncludeEdgeCase. The count
+    # is what shows a contact left behind after a teardown, which no other check here can see.
+    $contactCount = 0
+    if ($rootExists) {
+        $contactQuery = @{
+            LDAPFilter = '(objectClass=contact)'
+            SearchBase = $seedRoot
+            Properties = 'adminDescription'
+            ErrorAction = 'Stop'
+        }
+        $contactCount = @(Get-ADObject @contactQuery | Select-ADTestOwnedObject -Kind contact).Count
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'Contacts' -FoundCount $contactCount))
+
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership -and $rootExists) {
         $groupByName = @{}

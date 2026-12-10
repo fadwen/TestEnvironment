@@ -9,9 +9,10 @@
 
     .PARAMETER Keep
         Object types to leave in place: Users, Devices, ServiceAccounts, Groups,
-        PasswordPolicies, GroupPolicies, Dns. Every other provider in this module has this
-        parameter and Active Directory did not, so `Remove-TestEnvironment -Keep Users`
-        worked against four directories and not the fifth.
+        PasswordPolicies, GroupPolicies, Dns. Users also keeps the seeded contacts, the
+        directory entries for people that are not accounts. Every other provider in this
+        module has this parameter and Active Directory did not, so
+        `Remove-TestEnvironment -Keep Users` worked against four directories and not the fifth.
 
     .PARAMETER RemoveOUs
         Also removes the test OU structure (WARNING: This is destructive)
@@ -169,6 +170,7 @@
 
         # Counters
         $script:UsersRemoved = 0
+        $script:ContactsRemoved = 0
         $script:DevicesRemoved = 0
         $script:GroupsRemoved = 0
         $script:OUsRemoved = 0
@@ -193,6 +195,7 @@
                     CorrelationId = $correlationId
                     Cancelled = $true
                     UsersRemoved = 0
+                    ContactsRemoved = 0
                     DevicesRemoved = 0
                     GroupsRemoved = 0
                     OUsRemoved = 0
@@ -383,6 +386,42 @@
                         Write-Warning "Error searching for test groups: $($_.Exception.Message)"
                     }
                     $script:Errors.Add("Group search error: $($_.Exception.Message)")
+                }
+            }
+
+            # Step 4a: Remove seeded contacts
+            #
+            # A contact is neither a user nor a computer, so no sweep above finds it, and the
+            # edge case contact used to go only when -RemoveOUs deleted its OU recursively. A
+            # teardown without -RemoveOUs left it behind, a member of a group that was gone.
+            # Kept with the users, because a contact is a person's entry in the directory.
+            if ('Users' -notin $Keep) {
+                Write-TestMessage -Message "Removing test contacts..." -Type Info
+                try {
+                    $contactQuery = @{
+                        LDAPFilter = '(objectClass=contact)'
+                        SearchBase = $seedRoot
+                        Properties = 'adminDescription'
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $testContacts = @(Get-ADObject @contactQuery |
+                            Select-ADTestOwnedObject -Kind contact)
+
+                    foreach ($contact in $testContacts) {
+                        if ($PSCmdlet.ShouldProcess($contact.Name, "Remove AD Contact")) {
+                            try {
+                                Remove-ADObject -Identity $contact.DistinguishedName -Confirm:$false
+                                Write-Verbose "Removed contact: $($contact.Name)"
+                                $script:ContactsRemoved++
+                            } catch {
+                                Write-Warning "Failed to remove contact $($contact.Name): $($_.Exception.Message)"
+                                $script:Errors.Add("Contact removal error: $($contact.Name)")
+                            }
+                        }
+                    }
+                } catch {
+                    Write-Warning "Error searching for test contacts: $($_.Exception.Message)"
+                    $script:Errors.Add("Contact search error: $($_.Exception.Message)")
                 }
             }
 
@@ -787,6 +826,7 @@
                 # know which shape it was handed.
                 Cancelled = $false
                 UsersRemoved = $script:UsersRemoved
+                ContactsRemoved = $script:ContactsRemoved
                 DevicesRemoved = $script:DevicesRemoved
                 GroupsRemoved = $script:GroupsRemoved
                 OUsRemoved = $script:OUsRemoved
@@ -800,7 +840,7 @@
                 # Every removed object that the summary lists above it. The password settings
                 # objects, DNS zones and Group Policy object were once left out, so a full
                 # teardown printed a total six lower than its own lines added up to.
-                TotalRemoved = ($script:UsersRemoved + $script:DevicesRemoved +
+                TotalRemoved = ($script:UsersRemoved + $script:ContactsRemoved + $script:DevicesRemoved +
                     $script:GroupsRemoved + $script:OUsRemoved +
                     $script:PoliciesRemoved + $script:DnsZonesRemoved +
                     $script:GroupPoliciesRemoved + $script:VaultsRemoved)
@@ -809,6 +849,9 @@
             # Display summary
             Write-TestMessage -Message "Test Environment Removal Summary" -Type Success
             Write-Host "  Users Removed: $($results.UsersRemoved)" -ForegroundColor Green
+            if ($results.ContactsRemoved -gt 0) {
+                Write-Host "  Contacts Removed: $($results.ContactsRemoved)" -ForegroundColor Green
+            }
             Write-Host "  Devices Removed: $($results.DevicesRemoved)" -ForegroundColor Green
             Write-Host "  Groups Removed: $($results.GroupsRemoved)" -ForegroundColor Green
             if ($RemoveOUs) {
