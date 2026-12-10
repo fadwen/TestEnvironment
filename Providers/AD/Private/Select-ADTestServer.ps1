@@ -26,7 +26,9 @@ function Select-ADTestServer {
         only the third one matters.
 
     .PARAMETER Server
-        A specific domain controller to use. Tried first, and its failure is fatal.
+        A specific domain controller to use. Tried first, and its failure is fatal. Surrounding
+        whitespace is ignored; an empty string means none was named, and a value of only
+        whitespace is an error.
 
     .PARAMETER Credential
         The credential to test with, if the caller supplied one.
@@ -62,6 +64,19 @@ function Select-ADTestServer {
         $Credential
     )
 
+    # An empty -Server is how a caller says "choose one"; a value of only whitespace is a name
+    # gone wrong, such as an unset variable padded by a template, and is refused rather than
+    # sent to Get-ADDomain, which would report it as a domain controller that did not answer.
+    $requestedServer = $Server.Trim()
+    if ($Server -and -not $requestedServer) {
+        $message = '-Server is only whitespace. Name a domain controller, or omit -Server to let ' +
+            'the provider choose one.'
+        $exception = [System.ArgumentException]::new($message)
+        $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+        $PSCmdlet.ThrowTerminatingError(
+            [System.Management.Automation.ErrorRecord]::new($exception, 'ServerIsWhitespace', $category, $null))
+    }
+
     $common = @{ ErrorAction = 'Stop' }
     if ($Credential) { $common['Credential'] = $Credential }
 
@@ -78,9 +93,9 @@ function Select-ADTestServer {
         }
     }
 
-    if ($Server) {
-        if (& $answers $Server) { return $Server }
-        throw ("The domain controller '$Server' did not answer. It was named explicitly, so no " +
+    if ($requestedServer) {
+        if (& $answers $requestedServer) { return $requestedServer }
+        throw ("The domain controller '$requestedServer' did not answer. It was named explicitly, so no " +
             'other one was tried; omit -Server to let the provider choose one that is running.')
     }
 

@@ -56,6 +56,27 @@ Describe 'Select-ADTestServer' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
+    It 'asks for and returns the named server without the whitespace around it' {
+        InModuleScope TestEnvironment {
+            Select-ADTestServer -Server '  dc03.contoso.com ' | Should-Be 'dc03.contoso.com'
+            Should-Invoke Get-ADDomain -Times 1 -Exactly -ParameterFilter { $Server -ceq 'dc03.contoso.com' }
+        }
+    }
+
+    It 'refuses a server name of only whitespace before asking any controller' {
+        InModuleScope TestEnvironment {
+            { Select-ADTestServer -Server '   ' } |
+                Should-Throw -FullyQualifiedErrorId 'ServerIsWhitespace,Select-ADTestServer'
+            Should-Invoke Get-ADDomain -Times 0 -Exactly
+        }
+    }
+
+    It 'treats an empty server name as none, and chooses one' {
+        InModuleScope TestEnvironment {
+            Select-ADTestServer -Server '' | Should-Be 'pdc.contoso.com'
+        }
+    }
+
     It 'prefers the PDC emulator when nothing was asked for' {
         InModuleScope TestEnvironment {
             Select-ADTestServer | Should-Be 'pdc.contoso.com'

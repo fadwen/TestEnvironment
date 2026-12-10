@@ -25,7 +25,8 @@
         needed, and its absence is reported as a sentence rather than a binding error.
 
     .PARAMETER Server
-        Domain controller to work against. Defaults to whichever the machine would choose.
+        Domain controller to work against. Defaults to whichever the machine would choose. Surrounding
+        whitespace is ignored, and a value of only whitespace is an error.
 
     .PARAMETER Credential
         Alternate credentials. Rarely wanted: the RSAT cmdlets use the caller's identity, and
@@ -97,6 +98,19 @@
         [switch]$PassThru
     )
 
+    # Checked before anything else, so a name gone wrong is refused before RSAT is imported or
+    # installed and before the existing connection is dropped. Binding already refuses an empty
+    # string; a value of only whitespace is refused here, and only the trimmed value is passed on.
+    $requestedServer = $Server.Trim()
+    if ($Server -and -not $requestedServer) {
+        $exception = [System.ArgumentException]::new(
+            '-Server is only whitespace. Name a domain controller, or omit -Server to let the provider choose one.')
+        $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+        $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+            $exception, 'ServerIsWhitespace', $category, $null)
+        $PSCmdlet.ThrowTerminatingError($errorRecord)
+    }
+
     # Windows only, and worth saying plainly. The RSAT modules do not exist elsewhere, and the
     # error from a failed import would otherwise be about a missing module rather than a
     # platform that was never going to work.
@@ -143,7 +157,7 @@
     # has been switched off; pinning to a live one here is what stops a seed working for
     # twenty minutes and then failing halfway with a half-built directory behind it.
     try {
-        $selectedServer = Select-ADTestServer -Server $Server -Credential $Credential
+        $selectedServer = Select-ADTestServer -Server $requestedServer -Credential $Credential
     } catch {
         Write-Error "Could not reach a domain: $($_.Exception.Message)" -ErrorAction Stop
         return

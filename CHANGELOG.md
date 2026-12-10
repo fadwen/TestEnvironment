@@ -135,6 +135,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Connect-TestEnvironment -Provider AD -Server` and `-Provider Entra -UpnSuffix` ignore the
+  whitespace around a value.** A domain controller named with a space around it was reported as
+  one that did not answer, and a padded UPN suffix as a domain the tenant had not verified. Both
+  are now trimmed, and a value of only whitespace is refused with an error that names the
+  parameter, before anything is sent. An empty `-Server` still lets the provider choose.
+
 - **A credential record encrypted with DPAPI is no longer, at random, written unencrypted.**
   The check that DPAPI really encrypted a secret asked whether the result, read as text,
   contained the secret. A real encrypted value did so about once in a thousand times for a
