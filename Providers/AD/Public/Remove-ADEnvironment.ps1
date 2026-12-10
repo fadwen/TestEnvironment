@@ -124,6 +124,7 @@
 
         # Get domain information
         $domain = Get-ADTestDomain
+        $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
 
         # Safety check - confirm this is a test environment.
         #
@@ -221,10 +222,9 @@
             # they are only ever reported here - removal still happens in the typed sweeps below,
             # which know how to deal with each class.
             $strayFilter = "(adminDescription=$((Get-ADTestSeedMarker).Tag))"
-            $seedRootDn = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
             $strays = @(
                 Get-ADObject -LDAPFilter $strayFilter -SearchBase $domain.DomainDN -ErrorAction SilentlyContinue |
-                    Where-Object { $_.DistinguishedName -notlike "*$seedRootDn" }
+                    Where-Object { $_.DistinguishedName -notlike "*$seedRoot" }
             )
 
             if ($strays.Count -gt 0) {
@@ -241,10 +241,9 @@
                 Write-TestMessage -Message "Removing test users..." -Type Info
                 try {
                     # Remove all users from TestData OU structure (excluding built-in accounts)
-                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                     $ownedQuery = @{
                         Filter = '*'
-                        SearchBase = $searchBase
+                        SearchBase = $seedRoot
                         Properties = 'adminDescription'
                         ErrorAction = 'SilentlyContinue'
                     }
@@ -278,10 +277,9 @@
                 Write-TestMessage -Message "Removing test devices..." -Type Info
                 try {
                     # Remove all devices from TestData OU structure
-                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                     $ownedQuery = @{
                         Filter = '*'
-                        SearchBase = $searchBase
+                        SearchBase = $seedRoot
                         Properties = 'adminDescription'
                         ErrorAction = 'SilentlyContinue'
                     }
@@ -317,7 +315,7 @@
                     # Remove all service accounts from ServiceAccounts OU
                     $svcQuery = @{
                         Filter = '*'
-                        SearchBase = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                        SearchBase = "OU=ServiceAccounts,$seedRoot"
                         ErrorAction = 'SilentlyContinue'
                         Properties = 'adminDescription'
                     }
@@ -357,10 +355,9 @@
                     # living outside OU=Groups survived a teardown that was not given -RemoveOUs.
                     # The edge case groups are the concrete case - they sit under OU=EdgeCases -
                     # but it applies to anything placed elsewhere in the tree later.
-                    $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                     $ownedQuery = @{
                         Filter = '*'
-                        SearchBase = $searchBase
+                        SearchBase = $seedRoot
                         Properties = 'adminDescription'
                         ErrorAction = 'SilentlyContinue'
                     }
@@ -587,19 +584,19 @@
                     try {
                         # Remove OUs in reverse hierarchical order
                         $ouRemovalOrder = @(
-                            "OU=Administrative,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Resource,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Device,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Location,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Role,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Department,OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Workstations,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Servers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Printers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Mobile,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                            "OU=Administrative,OU=Groups,$seedRoot",
+                            "OU=Resource,OU=Groups,$seedRoot",
+                            "OU=Device,OU=Groups,$seedRoot",
+                            "OU=Location,OU=Groups,$seedRoot",
+                            "OU=Role,OU=Groups,$seedRoot",
+                            "OU=Department,OU=Groups,$seedRoot",
+                            "OU=Groups,$seedRoot",
+                            "OU=Workstations,OU=Devices,$seedRoot",
+                            "OU=Servers,OU=Devices,$seedRoot",
+                            "OU=Printers,OU=Devices,$seedRoot",
+                            "OU=Mobile,OU=Devices,$seedRoot",
+                            "OU=Devices,$seedRoot",
+                            "OU=ServiceAccounts,$seedRoot"
                         )
 
                         # Add edge case OUs (dynamically discovered, deepest first).
@@ -611,7 +608,7 @@
                         # than hardcoded so an edge case added later is still cleaned up, and
                         # sorted by depth so children are removed before their parents.
                         try {
-                            $edgeCaseRoot = "OU=EdgeCases,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                            $edgeCaseRoot = "OU=EdgeCases,$seedRoot"
 
                             # -SearchBase includes the base itself, so this returns the
                             # EdgeCases root along with its children and no separate entry
@@ -639,13 +636,12 @@
                         try {
                             $userOUQuery = @{
                                 Filter = '*'
-                                SearchBase = "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                                SearchBase = "OU=Users,$seedRoot"
                                 ErrorAction = 'SilentlyContinue'
                             }
                             $userOUs = Get-ADOrganizationalUnit @userOUQuery
-                            $usersRootDn = "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)"
                             foreach ($userOU in $userOUs) {
-                                if ($userOU.DistinguishedName -ne $usersRootDn) {
+                                if ($userOU.DistinguishedName -ne "OU=Users,$seedRoot") {
                                     $ouRemovalOrder = @($userOU.DistinguishedName) + $ouRemovalOrder
                                 }
                             }
@@ -655,8 +651,8 @@
 
                         # Add the main structure OUs
                         $ouRemovalOrder += @(
-                            "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)",
-                            "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                            "OU=Users,$seedRoot",
+                            $seedRoot
                         )
 
                         foreach ($ouPath in $ouRemovalOrder) {
@@ -679,13 +675,13 @@
                                     # deleted production group is not.
                                     $foreign = @()
                                     if ($ou) {
+                                        $adObjectArgs = @{
+                                            Filter = '*'
+                                            SearchBase = $ouPath
+                                            Properties = 'adminDescription'
+                                            ErrorAction = 'SilentlyContinue'
+                                        }
                                         $foreign = @(
-                                            $adObjectArgs = @{
-                                                Filter = '*'
-                                                SearchBase = $ouPath
-                                                Properties = 'adminDescription'
-                                                ErrorAction = 'SilentlyContinue'
-                                            }
                                             Get-ADObject @adObjectArgs |
                                                 Where-Object {
                                                     $_.DistinguishedName -ne $ouPath -and

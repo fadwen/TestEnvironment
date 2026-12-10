@@ -55,6 +55,9 @@
 
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([PSCustomObject])]
+    # Declared so -WhatIf and -Confirm bind and forward. Set-TestVaultSecret calls ShouldProcess
+    # once per secret, which is the granularity worth confirming; prompting here as well would ask
+    # twice for one write.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Forwards -WhatIf and -Confirm; Set-TestVaultSecret asks ShouldProcess per secret.')]
     param(

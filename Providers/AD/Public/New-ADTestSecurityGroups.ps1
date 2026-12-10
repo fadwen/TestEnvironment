@@ -90,20 +90,19 @@
                     }
 
                     # Determine OU path based on category
-                    $rootDn = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                     $ouPath = switch ($group.Category) {
-                        'Administrative' { "OU=Administrative,OU=Groups,$rootDn" }
-                        'Access Control' { "OU=Resource,OU=Groups,$rootDn" }
-                        'Departmental' { "OU=Department,OU=Groups,$rootDn" }
-                        'Device Access' { "OU=Device,OU=Groups,$rootDn" }
-                        'Application Access' { "OU=Resource,OU=Groups,$rootDn" }
-                        'Employment Type' { "OU=Role,OU=Groups,$rootDn" }
-                        'Geographic' { "OU=Location,OU=Groups,$rootDn" }
-                        'Management Level' { "OU=Role,OU=Groups,$rootDn" }
-                        'Organizational' { "OU=Role,OU=Groups,$rootDn" }
-                        'Physical Access' { "OU=Resource,OU=Groups,$rootDn" }
-                        'Resource Access' { "OU=Resource,OU=Groups,$rootDn" }
-                        default { "OU=Groups,$rootDn" }
+                        'Administrative' { "OU=Administrative,OU=Groups,$seedRoot" }
+                        'Access Control' { "OU=Resource,OU=Groups,$seedRoot" }
+                        'Departmental' { "OU=Department,OU=Groups,$seedRoot" }
+                        'Device Access' { "OU=Device,OU=Groups,$seedRoot" }
+                        'Application Access' { "OU=Resource,OU=Groups,$seedRoot" }
+                        'Employment Type' { "OU=Role,OU=Groups,$seedRoot" }
+                        'Geographic' { "OU=Location,OU=Groups,$seedRoot" }
+                        'Management Level' { "OU=Role,OU=Groups,$seedRoot" }
+                        'Organizational' { "OU=Role,OU=Groups,$seedRoot" }
+                        'Physical Access' { "OU=Resource,OU=Groups,$seedRoot" }
+                        'Resource Access' { "OU=Resource,OU=Groups,$seedRoot" }
+                        default { "OU=Groups,$seedRoot" }
                     }
 
                     # Verify OU exists, skip group creation if not found

@@ -419,8 +419,10 @@
                     Target = 'Password Policies'; Action = 'Create AD Fine-Grained Password Policies'
                     Run = { New-ADTestPasswordPolicy -PassThru }
                     Failed = 'Password policy creation'; Lost = 'the password policies'; ByErrors = $true
-                    Report = { param($r) ("Created $($r.CreatedPolicies) policies, applied to " +
-                            "$($r.SubjectsApplied) groups") }
+                    Report = {
+                        param($r)
+                        "Created $($r.CreatedPolicies) policies, applied to $($r.SubjectsApplied) groups"
+                    }
                 }
                 # After the devices, because a record is written for every device that carries
                 # an address. A domain without the integrated DNS role reports a warning here

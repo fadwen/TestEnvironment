@@ -380,6 +380,7 @@
                 Write-TestMessage -Message ("Retrying $($transientErrors.Count) devices with transient " +
                     "connection errors...") -Type Info
 
+                $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                 foreach ($transientError in $transientErrors) {
                     $deviceName = $transientError.DeviceName
                     $device = $devices | Where-Object { $_.DeviceName -eq $deviceName }
@@ -403,20 +404,19 @@
                             }
 
                             # Determine OU path based on device type
-                            $rootDn = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                             $ouPath = switch ($device.DeviceType) {
-                                'Workstation' { "OU=Workstations,OU=Devices,$rootDn" }
-                                'Database Server' { "OU=Servers,OU=Devices,$rootDn" }
-                                'Domain Controller' { "OU=Servers,OU=Devices,$rootDn" }
-                                'Exchange Server' { "OU=Servers,OU=Devices,$rootDn" }
-                                'File Server' { "OU=Servers,OU=Devices,$rootDn" }
-                                'Server' { "OU=Servers,OU=Devices,$rootDn" }
-                                'Mobile Device' { "OU=Mobile,OU=Devices,$rootDn" }
-                                'Mobile' { "OU=Mobile,OU=Devices,$rootDn" }
-                                'Printer' { "OU=Printers,OU=Devices,$rootDn" }
-                                'Laptop' { "OU=Workstations,OU=Devices,$rootDn" }
-                                'Tablet' { "OU=Mobile,OU=Devices,$rootDn" }
-                                default { "OU=Devices,$rootDn" }
+                                'Workstation' { "OU=Workstations,OU=Devices,$seedRoot" }
+                                'Database Server' { "OU=Servers,OU=Devices,$seedRoot" }
+                                'Domain Controller' { "OU=Servers,OU=Devices,$seedRoot" }
+                                'Exchange Server' { "OU=Servers,OU=Devices,$seedRoot" }
+                                'File Server' { "OU=Servers,OU=Devices,$seedRoot" }
+                                'Server' { "OU=Servers,OU=Devices,$seedRoot" }
+                                'Mobile Device' { "OU=Mobile,OU=Devices,$seedRoot" }
+                                'Mobile' { "OU=Mobile,OU=Devices,$seedRoot" }
+                                'Printer' { "OU=Printers,OU=Devices,$seedRoot" }
+                                'Laptop' { "OU=Workstations,OU=Devices,$seedRoot" }
+                                'Tablet' { "OU=Mobile,OU=Devices,$seedRoot" }
+                                default { "OU=Devices,$seedRoot" }
                             }
 
                             # Prepare device parameters
@@ -472,7 +472,7 @@
                                         $escapedAssignedUser = $device.AssignedUser -replace "'", "''"
                                         $assignedUserArgs = @{
                                             Filter = "Name -eq '$escapedAssignedUser'"
-                                            SearchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                                            SearchBase = $seedRoot
                                             ErrorAction = 'SilentlyContinue'
                                         }
                                         $assignedUser = Get-ADUser @assignedUserArgs

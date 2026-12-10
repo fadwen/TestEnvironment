@@ -143,8 +143,7 @@
 
                 if ($AsPlainText) {
                     Write-Warning "Returning password as plain text - ensure secure handling"
-                    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
-                    return [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+                    return ConvertFrom-TestSecureString -SecureString $password
                 } else {
                     return $password
                 }
@@ -176,8 +175,7 @@
 
                 if ($AsPlainText) {
                     Write-Warning "Returning password as plain text - ensure secure handling"
-                    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
-                    return [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+                    return ConvertFrom-TestSecureString -SecureString $password
                 } else {
                     return $password
                 }

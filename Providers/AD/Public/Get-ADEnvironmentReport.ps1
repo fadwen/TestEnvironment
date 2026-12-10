@@ -288,28 +288,29 @@
             if ($OutputFormat -eq 'Console') {
                 if ($report.Counts.OrganizationalUnits -gt 0) {
                     Write-Host "=== ORGANIZATIONAL UNITS ===" -ForegroundColor Yellow
-                    $report.OrganizationalUnits | Format-Table Name, Description,
-                        ProtectedFromAccidentalDeletion -AutoSize | Out-String -Width 200 | Write-Host
+                    $report.OrganizationalUnits |
+                        Format-Table Name, Description, ProtectedFromAccidentalDeletion -AutoSize |
+                        Out-String -Width 200 | Write-Host
                 }
                 if ($report.Counts.Users -gt 0) {
                     Write-Host "=== USERS ===" -ForegroundColor Yellow
-                    $report.Users | Format-Table Name, Department, Title,
-                        Enabled -AutoSize | Out-String -Width 200 | Write-Host
+                    $report.Users | Format-Table Name, Department, Title, Enabled -AutoSize |
+                        Out-String -Width 200 | Write-Host
                 }
                 if ($report.Counts.ServiceAccounts -gt 0) {
                     Write-Host "=== SERVICE ACCOUNTS ===" -ForegroundColor Yellow
-                    $report.ServiceAccounts | Format-Table Name, SamAccountName, Description,
-                        Enabled -AutoSize | Out-String -Width 200 | Write-Host
+                    $report.ServiceAccounts | Format-Table Name, SamAccountName, Description, Enabled -AutoSize |
+                        Out-String -Width 200 | Write-Host
                 }
                 if ($report.Counts.Devices -gt 0) {
                     Write-Host "=== DEVICES ===" -ForegroundColor Yellow
-                    $report.Devices | Format-Table Name, OperatingSystem,
-                        Enabled -AutoSize | Out-String -Width 200 | Write-Host
+                    $report.Devices | Format-Table Name, OperatingSystem, Enabled -AutoSize |
+                        Out-String -Width 200 | Write-Host
                 }
                 if ($report.Counts.Groups -gt 0) {
                     Write-Host "=== SECURITY GROUPS ===" -ForegroundColor Yellow
-                    $report.Groups | Format-Table Name, GroupScope,
-                        MemberCount -AutoSize | Out-String -Width 200 | Write-Host
+                    $report.Groups | Format-Table Name, GroupScope, MemberCount -AutoSize |
+                        Out-String -Width 200 | Write-Host
                 }
                 Write-TestMessage -Message "Active Directory Test Data Report" -Type Success
                 Write-Host ""
