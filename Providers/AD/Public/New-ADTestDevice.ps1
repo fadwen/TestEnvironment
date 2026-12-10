@@ -132,7 +132,8 @@
                 Write-Verbose "Starting batch $batchNumber with $($batch.Count) devices"
 
                 $job = Start-Job -Name $jobName -ScriptBlock {
-                    param($DeviceBatch, $Domain, $WhatIfPreference, $VerbosePreference, $RootName, $SeedPrefix, $SeedTag)
+                    param($DeviceBatch, $Domain, $WhatIfPreference, $VerbosePreference, $RootName, $SeedPrefix,
+                        $SeedTag)
 
                     # Import required modules in job
                     Import-Module ActiveDirectory -Verbose:$false
@@ -262,8 +263,12 @@
                                         $escapedAssignedUser = $device.AssignedUser -replace "'", "''"
                                         # Scoped to the seed OU: a real account of the same
                                         # display name must never become a seeded device's owner.
-                                        $assignedUser = Get-ADUser -Filter ("Name -eq " +
-                                            "'$escapedAssignedUser'") -SearchBase "OU=$RootName,$($Domain.DomainDN)" -ErrorAction SilentlyContinue
+                                        $assignedUserArgs = @{
+                                            Filter = "Name -eq '$escapedAssignedUser'"
+                                            SearchBase = "OU=$RootName,$($Domain.DomainDN)"
+                                            ErrorAction = 'SilentlyContinue'
+                                        }
+                                        $assignedUser = Get-ADUser @assignedUserArgs
                                         if ($assignedUser) {
                                             $setADComputerArgs1 = @{
                                                 Identity = $device.DeviceName
@@ -294,7 +299,8 @@
                     }
 
                     return $batchResults
-                } -ArgumentList $batch, $domain, $WhatIfPreference, $VerbosePreference, $script:ADTestRootName, $seedMarker.Prefix, $seedMarker.Tag
+                } -ArgumentList $batch, $domain, $WhatIfPreference, $VerbosePreference, $script:ADTestRootName,
+                    $seedMarker.Prefix, $seedMarker.Tag
 
                 $script:ProcessingJobs.Add($job)
             }
@@ -397,19 +403,20 @@
                             }
 
                             # Determine OU path based on device type
+                            $rootDn = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
                             $ouPath = switch ($device.DeviceType) {
-                                'Workstation' { "OU=Workstations,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Database Server' { "OU=Servers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Domain Controller' { "OU=Servers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Exchange Server' { "OU=Servers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'File Server' { "OU=Servers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Server' { "OU=Servers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Mobile Device' { "OU=Mobile,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Mobile' { "OU=Mobile,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Printer' { "OU=Printers,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Laptop' { "OU=Workstations,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                'Tablet' { "OU=Mobile,OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
-                                default { "OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)" }
+                                'Workstation' { "OU=Workstations,OU=Devices,$rootDn" }
+                                'Database Server' { "OU=Servers,OU=Devices,$rootDn" }
+                                'Domain Controller' { "OU=Servers,OU=Devices,$rootDn" }
+                                'Exchange Server' { "OU=Servers,OU=Devices,$rootDn" }
+                                'File Server' { "OU=Servers,OU=Devices,$rootDn" }
+                                'Server' { "OU=Servers,OU=Devices,$rootDn" }
+                                'Mobile Device' { "OU=Mobile,OU=Devices,$rootDn" }
+                                'Mobile' { "OU=Mobile,OU=Devices,$rootDn" }
+                                'Printer' { "OU=Printers,OU=Devices,$rootDn" }
+                                'Laptop' { "OU=Workstations,OU=Devices,$rootDn" }
+                                'Tablet' { "OU=Mobile,OU=Devices,$rootDn" }
+                                default { "OU=Devices,$rootDn" }
                             }
 
                             # Prepare device parameters
@@ -463,8 +470,12 @@
                                 if (-not [string]::IsNullOrWhiteSpace($device.AssignedUser)) {
                                     try {
                                         $escapedAssignedUser = $device.AssignedUser -replace "'", "''"
-                                        $assignedUser = Get-ADUser -Filter ("Name -eq " +
-                                            "'$escapedAssignedUser'") -SearchBase "OU=$($script:ADTestRootName),$($domain.DomainDN)" -ErrorAction SilentlyContinue
+                                        $assignedUserArgs = @{
+                                            Filter = "Name -eq '$escapedAssignedUser'"
+                                            SearchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+                                            ErrorAction = 'SilentlyContinue'
+                                        }
+                                        $assignedUser = Get-ADUser @assignedUserArgs
                                         if ($assignedUser) {
                                             $setADComputerArgs3 = @{
                                                 Identity = $device.DeviceName

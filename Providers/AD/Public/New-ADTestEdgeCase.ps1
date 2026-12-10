@@ -71,7 +71,12 @@
                     $delegatedOU = (New-ADTestOU @ouArgs).DistinguishedName
 
                     $delegateName = 'EdgeCase Delegated Admins'
-                    $delegate = Get-ADGroup -Filter "Name -eq '$delegateName'" -SearchBase $edgeOU -ErrorAction SilentlyContinue
+                    $adGroupArgs = @{
+                        Filter = "Name -eq '$delegateName'"
+                        SearchBase = $edgeOU
+                        ErrorAction = 'SilentlyContinue'
+                    }
+                    $delegate = Get-ADGroup @adGroupArgs
 
                     if (-not $delegate) {
                         $groupArgs = @{
@@ -807,8 +812,17 @@
             # The password settings object is named separately because it lives in the Password
             # Settings Container, not with the objects it applies to.
             if (-not $WhatIfPreference) {
-                $pso = Get-ADFineGrainedPasswordPolicy -Filter "Name -eq 'EdgeCase Short Expiry'" -ErrorAction SilentlyContinue
-                $stamped = Set-ADTestSeedTag -SearchBase $edgeOU -Identity @($pso.DistinguishedName) -Confirm:$false
+                $adFineGrainedPasswordPolicyArgs = @{
+                    Filter = "Name -eq 'EdgeCase Short Expiry'"
+                    ErrorAction = 'SilentlyContinue'
+                }
+                $pso = Get-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
+                $adTestSeedTagArgs = @{
+                    SearchBase = $edgeOU
+                    Identity = @($pso.DistinguishedName)
+                    Confirm = $false
+                }
+                $stamped = Set-ADTestSeedTag @adTestSeedTagArgs
                 Write-Verbose "Stamped the seed tag on $stamped edge case object(s)"
             }
             if ($script:EdgeErrors.Count -gt 0) {

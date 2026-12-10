@@ -32,7 +32,13 @@ function Get-ADIdentitySnapshot {
     }
     $rootExists = @(Get-ADOrganizationalUnit @unitArgs).Count -gt 0
     if ($rootExists) {
-        $identities = foreach ($user in @(Get-ADUser -Filter '*' -SearchBase "OU=Users,$seedRoot" -Properties adminDescription, DisplayName, GivenName, Surname -ErrorAction Stop |
+        $userArgs = @{
+            Filter = '*'
+            SearchBase = "OU=Users,$seedRoot"
+            Properties = 'adminDescription', 'DisplayName', 'GivenName', 'Surname'
+            ErrorAction = 'Stop'
+        }
+        $identities = foreach ($user in @(Get-ADUser @userArgs |
                     Select-ADTestOwnedObject -Kind user)) {
             $identityArgs = @{
                 Provider = 'AD'

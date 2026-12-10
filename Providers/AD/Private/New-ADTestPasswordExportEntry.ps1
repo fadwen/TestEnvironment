@@ -50,7 +50,7 @@
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Builds and returns an object. Nothing is created, written or changed, so there is nothing for ShouldProcess to guard.')]
+        Justification = 'Builds and returns an object; nothing is created, written or changed.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$ServiceAccountName,

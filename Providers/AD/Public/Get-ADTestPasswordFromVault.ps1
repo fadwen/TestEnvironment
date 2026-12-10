@@ -41,7 +41,8 @@
         try {
             # Check if SecretManagement module is available
             if (-not (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretManagement)) {
-                throw "Microsoft.PowerShell.SecretManagement module is not installed. Install it using: Install-Module Microsoft.PowerShell.SecretManagement"
+                throw ('Microsoft.PowerShell.SecretManagement module is not installed. Install it using: ' +
+                    'Install-Module Microsoft.PowerShell.SecretManagement')
             }
 
             Import-Module Microsoft.PowerShell.SecretManagement -Force
@@ -130,7 +131,8 @@
                 }
 
                 if (-not $secrets) {
-                    throw "No non-expired secrets found for service account '$ServiceAccountName' in vault '$VaultName'. Use -IncludeExpired to include expired secrets."
+                    throw ("No non-expired secrets found for service account '$ServiceAccountName' in vault " +
+                        "'$VaultName'. Use -IncludeExpired to include expired secrets.")
                 }
 
                 # Get the most recent secret (by name which includes timestamp)
@@ -141,7 +143,8 @@
 
                 if ($AsPlainText) {
                     Write-Warning "Returning password as plain text - ensure secure handling"
-                    return [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($password))
+                    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
+                    return [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
                 } else {
                     return $password
                 }
@@ -160,7 +163,9 @@
                     try {
                         $expirationDate = [DateTime]::Parse($secretInfo.Metadata.ExpirationDate)
                         if ($expirationDate -lt (Get-Date)) {
-                            throw "Secret '$SecretName' has expired on $($expirationDate.ToString('yyyy-MM-dd HH:mm:ss')). Use -IncludeExpired to retrieve expired secrets."
+                            throw ("Secret '$SecretName' has expired on " +
+                                "$($expirationDate.ToString('yyyy-MM-dd HH:mm:ss')). Use -IncludeExpired to " +
+                                'retrieve expired secrets.')
                         }
                     } catch [System.FormatException] {
                         Write-Verbose "Could not parse expiration date for secret: $SecretName"
@@ -171,7 +176,8 @@
 
                 if ($AsPlainText) {
                     Write-Warning "Returning password as plain text - ensure secure handling"
-                    return [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($password))
+                    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
+                    return [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
                 } else {
                     return $password
                 }

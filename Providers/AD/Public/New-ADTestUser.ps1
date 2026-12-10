@@ -90,7 +90,8 @@
             # the tier and the managers-first order are decided, and tested, without a job.
             $selection = Select-ADTestSeedUser -Path $usersCSV -Tier $Tier
             $sortedUsers = @($selection.Users)
-            Write-Verbose "Loaded $($sortedUsers.Count) users from CSV$(if ($Tier) { ' in tier ' + ($Tier -join ', ') })"
+            Write-Verbose ("Loaded $($sortedUsers.Count) users from " +
+                "CSV$(if ($Tier) { ' in tier ' + ($Tier -join ', ') })")
 
             $totalUsers = $sortedUsers.Count
             Write-TestMessage -Message "Processing $totalUsers users in batches of $BatchSize..." -Type Info
@@ -247,7 +248,10 @@
                                 # adminDescription carries the seed tag. The seeded people are the
                                 # one thing this module does not prefix, so this attribute is what
                                 # proves the account is ours once it is out of its container.
-                                OtherAttributes = @{ EmployeeType = $user.EmployeeType; adminDescription = $SeedTag }
+                                OtherAttributes = @{
+                                    EmployeeType = $user.EmployeeType
+                                    adminDescription = $SeedTag
+                                }
                                 Path = $ouPath
                                 Enabled = if ([string]::IsNullOrWhiteSpace($user.Enabled)) {
                                     $true
@@ -437,8 +441,12 @@
                                     $managerName = $user.Manager -replace "^CN=", ""
                                     # Escape single quotes in the name for AD filter
                                     $escapedManagerName = $managerName -replace "'", "''"
-                                    $managerUser = Get-ADUser -Filter ("Name -eq " +
-                                        "'$escapedManagerName'") -SearchBase $SeedRoot -ErrorAction SilentlyContinue
+                                    $managerArgs = @{
+                                        Filter = "Name -eq '$escapedManagerName'"
+                                        SearchBase = $SeedRoot
+                                        ErrorAction = 'SilentlyContinue'
+                                    }
+                                    $managerUser = Get-ADUser @managerArgs
 
                                     if ($managerUser) {
                                         $setADUserArgs1 = @{
@@ -449,7 +457,8 @@
                                         Write-Verbose "Set manager for $($user.Name): $managerName"
                                         $batchResults.ManagersSet++
                                     } else {
-                                        $batchResults.Errors.Add("Manager not found for $($user.Name): $managerName")
+                                        $batchResults.Errors.Add(("Manager not found for $($user.Name): " +
+                                                "$managerName"))
                                     }
                                 } catch {
                                     $batchResults.Errors.Add("Manager assignment error for $($user.Name): " +

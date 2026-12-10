@@ -68,7 +68,13 @@ function Test-ADEnvironment {
     $search = {
         param($Command, $Container, $Kind)
         if (-not $rootExists) { return @() }
-        @(& $Command -Filter '*' -SearchBase "OU=$Container,$seedRoot" -Properties adminDescription, DisplayName -ErrorAction Stop |
+        $query = @{
+            Filter = '*'
+            SearchBase = "OU=$Container,$seedRoot"
+            Properties = 'adminDescription', 'DisplayName'
+            ErrorAction = 'Stop'
+        }
+        @(& $Command @query |
                 Select-ADTestOwnedObject -Kind $Kind)
     }
 
@@ -80,7 +86,9 @@ function Test-ADEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
 
     $userBySam = @{}
-    foreach ($user in $users) { if ($user.SamAccountName) { $userBySam[([string]$user.SamAccountName).ToLowerInvariant()] = $user } }
+    foreach ($user in $users) {
+        if ($user.SamAccountName) { $userBySam[([string]$user.SamAccountName).ToLowerInvariant()] = $user }
+    }
     $compared = 0
     $mismatch = foreach ($row in $userRows) {
         $user = $userBySam[([string]$row.SamAccountName).ToLowerInvariant()]
@@ -114,7 +122,9 @@ function Test-ADEnvironment {
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership -and $rootExists) {
         $groupByName = @{}
-        foreach ($group in $groups) { if ($group.Name) { $groupByName[([string]$group.Name).ToLowerInvariant()] = $group } }
+        foreach ($group in $groups) {
+            if ($group.Name) { $groupByName[([string]$group.Name).ToLowerInvariant()] = $group }
+        }
 
         $expectedPairs = [System.Collections.Generic.List[string]]::new()
         $foundPairs = [System.Collections.Generic.List[string]]::new()
@@ -126,7 +136,9 @@ function Test-ADEnvironment {
             if (-not $group) { return }
             try {
                 foreach ($member in @(Get-ADGroupMember -Identity $group.DistinguishedName -ErrorAction Stop)) {
-                    if ($member.DistinguishedName) { $foundPairs.Add(('{0} <- {1}' -f $GroupName, [string]$member.DistinguishedName)) }
+                    if ($member.DistinguishedName) {
+                        $foundPairs.Add(('{0} <- {1}' -f $GroupName, [string]$member.DistinguishedName))
+                    }
                 }
             } catch {
                 Write-Warning ("Could not read the members of '$GroupName': " +
@@ -139,20 +151,36 @@ function Test-ADEnvironment {
 
             # The rule, evaluated over the seeded directory exactly as the seed evaluated it.
             $ruleMembers = @(Resolve-ADTestGroupMember -Rule $row -SeedRoot $seedRoot)
-            foreach ($member in $ruleMembers) { $expectedPairs.Add(('{0} <- {1}' -f $groupName, [string]$member.DistinguishedName)) }
+            foreach ($member in $ruleMembers) {
+                $expectedPairs.Add(('{0} <- {1}' -f $groupName, [string]$member.DistinguishedName))
+            }
             if ($ruleMembers.Count -gt 0) { & $collect $groupName }
 
             # Nesting, from the child's row: the child group is a member of each parent it names.
             $child = $groupByName[$groupName.ToLowerInvariant()]
-            foreach ($parentName in @([string]$row.MemberOfGroup -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+            $parentNames = @([string]$row.MemberOfGroup -split ';' | ForEach-Object { $_.Trim() } |
+                    Where-Object { $_ })
+            foreach ($parentName in $parentNames) {
                 $parentGroupName = & $prefixed $parentName
-                $childDn = if ($child) { [string]$child.DistinguishedName } else { "CN=$groupName,OU=Groups,$seedRoot" }
+                $childDn = if ($child) {
+                    [string]$child.DistinguishedName
+                } else {
+                    "CN=$groupName,OU=Groups,$seedRoot"
+                }
                 $expectedPairs.Add(('{0} <- {1}' -f $parentGroupName, $childDn))
                 & $collect $parentGroupName
             }
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -IgnoreCase -MissingOnly))
+        # -Name stays on the call: Repair-TestEnvironment's tests read the judged check names from it.
+        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
     }
 
-    return New-TestEnvironmentVerification -Provider 'AD' -Target $domain.DNSName -Check $checks.ToArray() -Quiet:$Quiet
+    $verification = @{
+        Provider = 'AD'
+        Target = $domain.DNSName
+        Check = $checks.ToArray()
+        Quiet = $Quiet
+    }
+    return New-TestEnvironmentVerification @verification
 }

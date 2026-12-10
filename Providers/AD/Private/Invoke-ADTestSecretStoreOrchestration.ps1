@@ -130,7 +130,12 @@
 
             # Step 3: Store passwords in vault
             Write-Verbose "Storing $($PasswordData.Count) passwords in SecretStore vault..."
-            $secretResult = Set-ADTestPasswordSecret -PasswordData $PasswordData -VaultName $VaultName -CorrelationId $CorrelationId
+            $adTestPasswordSecretArgs = @{
+                PasswordData = $PasswordData
+                VaultName = $VaultName
+                CorrelationId = $CorrelationId
+            }
+            $secretResult = Set-ADTestPasswordSecret @adTestPasswordSecretArgs
             $result.SecretResult = $secretResult
             # Before the error check, so a run that stored some and failed others still says
             # how many the vault holds.

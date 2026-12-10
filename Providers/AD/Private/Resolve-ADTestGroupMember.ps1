@@ -65,14 +65,24 @@ function Resolve-ADTestGroupMember {
         return
     }
 
-    $source = if ($Rule.PSObject.Properties['MemberSource'] -and $Rule.MemberSource) { [string]$Rule.MemberSource } else { 'User' }
+    $source = if ($Rule.PSObject.Properties['MemberSource'] -and $Rule.MemberSource) {
+        [string]$Rule.MemberSource
+    } else {
+        'User'
+    }
 
     $members = switch ($source) {
         'DeviceOwner' {
             # The filter picks computers; the members are the people those computers are
             # managed by. -Identity cannot be combined with -SearchBase, so an owner outside
             # the seed OU is dropped by its distinguished name instead.
-            $owners = @(Get-ADComputer -Filter $filter -SearchBase $SeedRoot -Properties ManagedBy -ErrorAction Stop |
+            $computerArgs = @{
+                Filter = $filter
+                SearchBase = $SeedRoot
+                Properties = 'ManagedBy'
+                ErrorAction = 'Stop'
+            }
+            $owners = @(Get-ADComputer @computerArgs |
                     Where-Object { $_.ManagedBy } | ForEach-Object { $_.ManagedBy } | Sort-Object -Unique)
             foreach ($owner in $owners) {
                 if ($owner -notlike "*,$SeedRoot") { continue }
@@ -87,9 +97,11 @@ function Resolve-ADTestGroupMember {
         }
     }
 
-    $members = @($members | Where-Object { $_ -and $_.DistinguishedName } | Sort-Object -Property DistinguishedName -Unique)
+    $members = @($members | Where-Object { $_ -and $_.DistinguishedName } |
+            Sort-Object -Property DistinguishedName -Unique)
 
-    if ($Rule.PSObject.Properties['MemberLimit'] -and -not [string]::IsNullOrWhiteSpace([string]$Rule.MemberLimit)) {
+    if ($Rule.PSObject.Properties['MemberLimit'] -and
+        -not [string]::IsNullOrWhiteSpace([string]$Rule.MemberLimit)) {
         $limit = [int]$Rule.MemberLimit
         # Ordered by account name first, so the limit picks the same people on every run rather
         # than whichever the directory happened to return first.

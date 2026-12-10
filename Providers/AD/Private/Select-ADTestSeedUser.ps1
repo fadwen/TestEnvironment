@@ -74,7 +74,8 @@ function Select-ADTestSeedUser {
         } | Where-Object {
             $managerName = $_.Manager -replace '^CN=', ''
             if ($createdNames.ContainsKey($managerName)) { return $true }
-            Write-Verbose "Not setting the manager of $($_.Name): $managerName is not among the users being created"
+            Write-Verbose ("Not setting the manager of $($_.Name): $managerName is not among the users being " +
+                'created')
             $false
         })
 

@@ -321,23 +321,34 @@
                     Target = 'User Accounts'; Action = 'Create AD Test Users'
                     Run = { New-ADTestUser @userArguments }
                     Failed = 'User creation'; Lost = 'the users'
-                    Report = { param($r) "Processed $($r.TotalUsers) users"; "Created $($r.CreatedUsers) new users" }
+                    Report = {
+                        param($r)
+                        "Processed $($r.TotalUsers) users"
+                        "Created $($r.CreatedUsers) new users"
+                    }
                 }
                 @{
                     Key = 'Devices'; Title = 'Step 3: Creating Device Objects'; Skipped = 'Device Objects'
                     Target = 'Device Objects'; Action = 'Create AD Test Devices'
                     Run = { New-ADTestDevice -PassThru }
                     Failed = 'Device creation'; Lost = 'the devices'
-                    Report = { param($r) "Processed $($r.TotalDevices) devices"; "Created $($r.CreatedDevices) new devices" }
+                    Report = {
+                        param($r)
+                        "Processed $($r.TotalDevices) devices"
+                        "Created $($r.CreatedDevices) new devices"
+                    }
                 }
                 @{
-                    Key = 'ServiceAccounts'; Title = 'Step 4: Creating Service Accounts'; Skipped = 'Service Accounts'
+                    Key = 'ServiceAccounts'; Title = 'Step 4: Creating Service Accounts'
+                    Skipped = 'Service Accounts'
                     Target = 'Service Accounts'; Action = 'Create AD Test Service Accounts'
                     Run = {
                         $serviceAccountResults = New-ADTestServiceAccount @serviceAccountArguments
                         # This step collects its failures rather than throwing, so a directory
                         # that went away during it is only visible by asking.
-                        if (-not (Test-ADTestDirectoryReachable)) { $null = & $abortIfDirectoryLost 'the service accounts' }
+                        if (-not (Test-ADTestDirectoryReachable)) {
+                            $null = & $abortIfDirectoryLost 'the service accounts'
+                        }
 
                         # The step is always asked for its result, so its own warning says the
                         # passwords are in that result. Without -PassThru here the result goes
@@ -403,11 +414,13 @@
                 # After the groups, because each policy is applied to one and a policy applied
                 # to nothing governs nobody.
                 @{
-                    Key = 'PasswordPolicies'; Title = 'Step 6: Creating Password Policies'; Skipped = 'Password Policies'
+                    Key = 'PasswordPolicies'; Title = 'Step 6: Creating Password Policies'
+                    Skipped = 'Password Policies'
                     Target = 'Password Policies'; Action = 'Create AD Fine-Grained Password Policies'
                     Run = { New-ADTestPasswordPolicy -PassThru }
                     Failed = 'Password policy creation'; Lost = 'the password policies'; ByErrors = $true
-                    Report = { param($r) "Created $($r.CreatedPolicies) policies, applied to $($r.SubjectsApplied) groups" }
+                    Report = { param($r) ("Created $($r.CreatedPolicies) policies, applied to " +
+                            "$($r.SubjectsApplied) groups") }
                 }
                 # After the devices, because a record is written for every device that carries
                 # an address. A domain without the integrated DNS role reports a warning here
@@ -445,7 +458,11 @@
                     continue
                 }
                 if ($step.Key -in $Skip) {
-                    Write-TestMessage -Message "Step $stepNumber`: Skipping $($step.Skipped) (as requested)" -Type Warning
+                    $testMessageArgs = @{
+                        Message = "Step $stepNumber`: Skipping $($step.Skipped) (as requested)"
+                        Type = 'Warning'
+                    }
+                    Write-TestMessage @testMessageArgs
                     continue
                 }
                 if ($seedState.DirectoryLost) {
@@ -462,7 +479,11 @@
                     if ($PSCmdlet.ShouldProcess($step.Target, $step.Action)) {
                         $stepResult = & $step.Run
                         $operation.Results = $stepResult
-                        $operation.Success = if ($step.ByErrors) { @($stepResult.Errors).Count -eq 0 } else { $true }
+                        $operation.Success = if ($step.ByErrors) {
+                            @($stepResult.Errors).Count -eq 0
+                        } else {
+                            $true
+                        }
                         if ($operation.Success) {
                             $results.Summary.SuccessfulOperations++
                         } else {

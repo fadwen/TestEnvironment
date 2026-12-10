@@ -60,7 +60,11 @@ function New-ADTestPasswordPolicy {
                 LockoutDuration = & $minutes $row.LockoutDurationMinutes
             }
 
-            $existing = Get-ADFineGrainedPasswordPolicy -Filter "Name -eq '$($name.Replace("'", "''"))'" -ErrorAction SilentlyContinue
+            $adFineGrainedPasswordPolicyArgs = @{
+                Filter = "Name -eq '$($name.Replace("'", "''"))'"
+                ErrorAction = 'SilentlyContinue'
+            }
+            $existing = Get-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
             if ($existing) {
                 Set-ADFineGrainedPasswordPolicy -Identity $existing.DistinguishedName @settings -ErrorAction Stop
                 $result.UpdatedPolicies++
@@ -84,12 +88,23 @@ function New-ADTestPasswordPolicy {
             # so a group that is missing is an error on the row rather than a silent pass.
             # Scoped to the seed OU: a policy is applied only to a group in the seed's own tree,
             # never to one elsewhere that happens to carry the name.
-            $group = Get-ADGroup -Filter "Name -eq '$($groupName.Replace("'", "''"))'" -SearchBase $seedRoot -ErrorAction SilentlyContinue
+            $adGroupArgs = @{
+                Filter = "Name -eq '$($groupName.Replace("'", "''"))'"
+                SearchBase = $seedRoot
+                ErrorAction = 'SilentlyContinue'
+            }
+            $group = Get-ADGroup @adGroupArgs
             if ($group) {
-                Add-ADFineGrainedPasswordPolicySubject -Identity $name -Subjects $group.DistinguishedName -ErrorAction Stop
+                $adFineGrainedPasswordPolicySubjectArgs = @{
+                    Identity = $name
+                    Subjects = $group.DistinguishedName
+                    ErrorAction = 'Stop'
+                }
+                Add-ADFineGrainedPasswordPolicySubject @adFineGrainedPasswordPolicySubjectArgs
                 $result.SubjectsApplied++
             } else {
-                $message = "Password policy '$name' names the group '$groupName', which does not exist. Applied to nobody."
+                $message = ("Password policy '$name' names the group '$groupName', which does not exist. " +
+                    'Applied to nobody.')
                 $result.Errors.Add($message)
                 Write-Error $message
             }

@@ -61,7 +61,13 @@ function Set-ADTestSeedTag {
     $targets = [System.Collections.Generic.List[object]]::new()
 
     if ($SearchBase) {
-        foreach ($object in @(Get-ADObject -Filter * -SearchBase $SearchBase -Properties adminDescription -ErrorAction SilentlyContinue)) {
+        $objectArgs = @{
+            Filter = '*'
+            SearchBase = $SearchBase
+            Properties = 'adminDescription'
+            ErrorAction = 'SilentlyContinue'
+        }
+        foreach ($object in @(Get-ADObject @objectArgs)) {
             $targets.Add($object)
         }
     }
@@ -76,7 +82,12 @@ function Set-ADTestSeedTag {
 
         if ($PSCmdlet.ShouldProcess($object.DistinguishedName, "Stamp the seed tag $tag")) {
             try {
-                Set-ADObject -Identity $object.DistinguishedName -Replace @{ adminDescription = $tag } -ErrorAction Stop
+                $adObjectArgs = @{
+                    Identity = $object.DistinguishedName
+                    Replace = @{ adminDescription = $tag }
+                    ErrorAction = 'Stop'
+                }
+                Set-ADObject @adObjectArgs
                 $stamped++
             } catch {
                 # A failure here costs ownership proof rather than the object, so it is worth
