@@ -60,8 +60,6 @@
     }
 
     Write-Verbose "Licensing with $($sku.skuPartNumber) ($($sku.skuId))"
-    $results = [System.Collections.Generic.List[object]]::new()
-
     # Group-based first. Every member inherits it, which is the path the direct assignment
     # below then duplicates for one of them.
     $groupId = Resolve-EntraSeededId -Key 'lic-powerbi' -Kind Group -Cache $cache -Connection $connection
@@ -69,25 +67,28 @@
         Write-Warning "The seeded licence group does not exist, so no group-based assignment was made."
     } elseif ($PSCmdlet.ShouldProcess("Group lic-powerbi", "Assign $($sku.skuPartNumber)")) {
         Write-TestProgress -Activity 'Assigning licences' -Status 'group-based' -PercentComplete 33 -ShowProgress:$ShowProgress
+        $groupAssignment = $null
         try {
             Invoke-EntraRequest -Method POST -Path "/groups/$groupId/assignLicense" -RetryOnNotFound -Body @{
                 addLicenses = @(@{ skuId = $sku.skuId; disabledPlans = @() })
                 removeLicenses = @()
             } | Out-Null
 
-            $results.Add([PSCustomObject]@{
-                    PSTypeName = 'EntraLicenseAssignment'
-                    Target = 'lic-powerbi'
-                    TargetType = 'Group'
-                    SkuPartNumber = $sku.skuPartNumber
-                    Path = 'Group-based'
-                    Succeeded = $true
-                    Detail = 'Members inherit this licence'
-                })
+            $groupAssignment = [PSCustomObject]@{
+                PSTypeName = 'EntraLicenseAssignment'
+                Target = 'lic-powerbi'
+                TargetType = 'Group'
+                SkuPartNumber = $sku.skuPartNumber
+                Path = 'Group-based'
+                Succeeded = $true
+                Detail = 'Members inherit this licence'
+            }
             Write-Verbose "Assigned $($sku.skuPartNumber) to the seeded licence group"
         } catch {
             Write-Warning "Group licence assignment failed: $($_.Exception.Message)"
         }
+
+        if ($PassThru -and $null -ne $groupAssignment) { $groupAssignment }
     }
 
     # Direct assignments. Priya duplicates what she already inherits; Owen fails because he
@@ -116,40 +117,41 @@
 
         if (-not $PSCmdlet.ShouldProcess($target.Key, "Assign $($sku.skuPartNumber) directly")) { continue }
 
+        $assignment = $null
         try {
             Invoke-EntraRequest -Method POST -Path "/users/$userId/assignLicense" -RetryOnNotFound -Body @{
                 addLicenses = @(@{ skuId = $sku.skuId; disabledPlans = @() })
                 removeLicenses = @()
             } | Out-Null
 
-            $results.Add([PSCustomObject]@{
-                    PSTypeName = 'EntraLicenseAssignment'
-                    Target = $target.Key
-                    TargetType = 'User'
-                    SkuPartNumber = $sku.skuPartNumber
-                    Path = 'Direct'
-                    Succeeded = $true
-                    Detail = $target.Note
-                })
+            $assignment = [PSCustomObject]@{
+                PSTypeName = 'EntraLicenseAssignment'
+                Target = $target.Key
+                TargetType = 'User'
+                SkuPartNumber = $sku.skuPartNumber
+                Path = 'Direct'
+                Succeeded = $true
+                Detail = $target.Note
+            }
             Write-Verbose "Assigned $($sku.skuPartNumber) directly to '$($target.Key)'"
         } catch {
             # Owen is expected to land here. Reported rather than thrown, because a seeding
             # step that stops the run over a failure it was designed to produce is worse than
             # useless.
             Write-Warning "Direct licence assignment to '$($target.Key)' failed: $($_.Exception.Message)"
-            $results.Add([PSCustomObject]@{
-                    PSTypeName = 'EntraLicenseAssignment'
-                    Target = $target.Key
-                    TargetType = 'User'
-                    SkuPartNumber = $sku.skuPartNumber
-                    Path = 'Direct'
-                    Succeeded = $false
-                    Detail = $_.Exception.Message
-                })
+            $assignment = [PSCustomObject]@{
+                PSTypeName = 'EntraLicenseAssignment'
+                Target = $target.Key
+                TargetType = 'User'
+                SkuPartNumber = $sku.skuPartNumber
+                Path = 'Direct'
+                Succeeded = $false
+                Detail = $_.Exception.Message
+            }
         }
+
+        if ($PassThru) { $assignment }
     }
 
     Write-TestProgress -Activity 'Assigning licences' -Completed -ShowProgress:$ShowProgress
-
-    if ($PassThru) { return $results.ToArray() }
 }

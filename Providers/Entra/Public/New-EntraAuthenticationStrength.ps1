@@ -32,7 +32,6 @@
     }
 
     $existing = @(Get-EntraSeededObject -Type AuthenticationStrengths -Connection $connection)
-    $created = [System.Collections.Generic.List[object]]::new()
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -50,14 +49,16 @@
         $already = $existing | Where-Object { $_.displayName -eq $displayName } | Select-Object -First 1
         if ($already) {
             Write-Verbose "Authentication strength '$displayName' already exists"
-            $created.Add([PSCustomObject]@{
+            if ($PassThru) {
+                [PSCustomObject]@{
                     PSTypeName = 'EntraAuthenticationStrength'
                     Key = $definition.Key
                     Id = $already.id
                     DisplayName = $displayName
                     AllowedCombinations = @($already.allowedCombinations)
                     Purpose = $definition.Purpose
-                })
+                }
+            }
             continue
         }
 
@@ -100,19 +101,19 @@
             continue
         }
 
-        $created.Add([PSCustomObject]@{
+        if ($PassThru) {
+            [PSCustomObject]@{
                 PSTypeName = 'EntraAuthenticationStrength'
                 Key = $definition.Key
                 Id = $strength.id
                 DisplayName = $displayName
                 AllowedCombinations = $combinations
                 Purpose = $definition.Purpose
-            })
+            }
+        }
 
         Write-Verbose "Created authentication strength '$displayName' ($($strength.id))"
     }
 
     Write-TestProgress -Activity 'Seeding authentication strengths' -Completed -ShowProgress:$ShowProgress
-
-    if ($PassThru) { return $created.ToArray() }
 }

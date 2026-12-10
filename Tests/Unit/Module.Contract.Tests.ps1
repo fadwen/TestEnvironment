@@ -1402,6 +1402,79 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'writes what -PassThru asks for as each object is made, not as a list at the end' {
+        # FUN-11: a command that holds every object it made until the end returns nothing to a
+        # caller that stops it halfway, and makes the caller wait for the whole set. The form
+        # refused is 'if ($PassThru) { return $list.ToArray() }'. A command that reduces its work
+        # to one summary object is a different shape, and is not matched.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        # Each still collects, for a reason a later change removes:
+        # - New-EntraApplication and Update-EntraContainment also read the list after the loop,
+        #   and both are being changed by the -WhatIf fix for #210; they follow it.
+        # - New-EntraDirectoryExtension returns only the extensions Graph confirmed afterwards,
+        #   so its output is not known until the end.
+        $pending = @('New-EntraApplication', 'New-EntraDirectoryExtension', 'Update-EntraContainment')
+
+        $findCollectedPassThru = {
+            param($Ast, [string]$Path)
+
+            $returns = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.ReturnStatementAst] -and
+                    $null -ne $node.Pipeline -and
+                    $node.Pipeline.Extent.Text -match '^\$\w+\.ToArray\(\)$'
+                }, $true)
+            foreach ($return in $returns) {
+                $underPassThru = $false
+                $function = $null
+                $parent = $return.Parent
+                while ($null -ne $parent) {
+                    if ($parent -is [System.Management.Automation.Language.IfStatementAst] -and
+                        @($parent.Clauses | Where-Object { $_.Item1.Extent.Text -eq '$PassThru' }).Count -gt 0) {
+                        $underPassThru = $true
+                    }
+                    if ($parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                        $function = $parent
+                        break
+                    }
+                    $parent = $parent.Parent
+                }
+                if ($underPassThru -and $null -ne $function) {
+                    '{0}:{1} {2}' -f $Path, $return.Extent.StartLineNumber, $function.Name
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding the form it refuses and those it leaves alone.
+        $snippet = @(
+            'function New-Held {'
+            '    param([switch]$PassThru)'
+            '    $made = [System.Collections.Generic.List[object]]::new()'
+            '    if ($PassThru) { return $made.ToArray() }'
+            '}'
+            'function New-Streamed { param([switch]$PassThru) if ($PassThru) { [PSCustomObject]@{ Id = 1 } } }'
+            'function New-Summary {'
+            '    param()'
+            '    $made = [System.Collections.Generic.List[object]]::new()'
+            '    return $made.ToArray()'
+            '}'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findCollectedPassThru $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
+        ($found -join ',') | Should-Be 'New-Held'
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                & $findCollectedPassThru $source.Ast $source.Path
+            }
+        )
+        $names = @($offending | ForEach-Object { ($_ -split ' ', 2)[-1] } | Sort-Object -Unique)
+
+        # A command that no longer collects comes off the list, so the list cannot hide a new one.
+        ($names -join ',') | Should-Be ($pending -join ',')
+    }
+
     It 'finds a string parameter named for a secret, and no other' {
         $source = @'
 function Set-Example {

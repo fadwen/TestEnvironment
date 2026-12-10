@@ -38,7 +38,6 @@
         $existingByName[$location.displayName] = $location
     }
 
-    $created = [System.Collections.Generic.List[object]]::new()
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -55,7 +54,8 @@
 
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Named location '$displayName' already exists; reusing it"
-            $created.Add([PSCustomObject]@{
+            if ($PassThru) {
+                [PSCustomObject]@{
                     PSTypeName = 'EntraNamedLocation'
                     Key = $definition.Key
                     Id = $existingByName[$displayName].id
@@ -64,7 +64,8 @@
                     Values = @($definition.Value -split ';' | Where-Object { $_ })
                     IsTrusted = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
                     Purpose = $definition.Purpose
-                })
+                }
+            }
             continue
         }
 
@@ -104,7 +105,8 @@
             continue
         }
 
-        $created.Add([PSCustomObject]@{
+        if ($PassThru) {
+            [PSCustomObject]@{
                 PSTypeName = 'EntraNamedLocation'
                 Key = $definition.Key
                 Id = $location.id
@@ -113,12 +115,11 @@
                 Values = $values
                 IsTrusted = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
                 Purpose = $definition.Purpose
-            })
+            }
+        }
 
         Write-Verbose "Created named location '$displayName' ($($location.id))"
     }
 
     Write-TestProgress -Activity 'Seeding named locations' -Completed -ShowProgress:$ShowProgress
-
-    if ($PassThru) { return $created.ToArray() }
 }
