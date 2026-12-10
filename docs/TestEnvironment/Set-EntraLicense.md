@@ -66,7 +66,7 @@ Use case: Called by New-TestEnvironment with Entra the connected provider
 Set-EntraLicense -SkuPartNumber POWER_BI_STANDARD -PassThru
 ```
 
-Output: The group and user assignments made
+Output: The group assignment and each direct assignment attempted; the one to ofitzgerald, who has no usage location, has Succeeded set to $false
 
 Use case: Reproducing a licence path against a SKU your own scripts care about
 

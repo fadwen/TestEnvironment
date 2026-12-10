@@ -7546,7 +7546,7 @@ Global Administrator does not hold by default.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the extensions Graph confirms are present at the end of the run</maml:para>
+          <maml:para>Returns the extension attributes this run created or found already present. After a run that creates any, the attributes are listed back and any that Graph does not return are left out; under -WhatIf, or when that listing fails, nothing is left out</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -7596,7 +7596,7 @@ Global Administrator does not hold by default.</maml:para>
           <maml:name>EntraDirectoryExtension</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per extension attribute that Graph confirms is present at the end of the run, whether this run created it or it existed already. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per extension attribute that this run created or found already present. After a run that creates any, the command lists the attributes back and leaves out any that Graph does not return; under -WhatIf, or when that listing fails, nothing is left out. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -8339,7 +8339,7 @@ New-EntraGuestUser
 New-EntraGuestUser -GuestKey gpending -PassThru
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: The created guest, with its mangled UPN and externalUserState</maml:para>
+          <maml:para>Output: One object per guest, created or found already present, with its Method, UserType and InvitedMail</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Reproducing the enabled-but-cannot-sign-in case on its own</maml:para>
         </maml:introduction>
@@ -19900,7 +19900,7 @@ Set-EntraLicense
 Set-EntraLicense -SkuPartNumber POWER_BI_STANDARD -PassThru
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: The group and user assignments made</maml:para>
+          <maml:para>Output: The group assignment and each direct assignment attempted; the one to ofitzgerald, who has no usage location, has Succeeded set to $false</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Reproducing a licence path against a SKU your own scripts care about</maml:para>
         </maml:introduction>

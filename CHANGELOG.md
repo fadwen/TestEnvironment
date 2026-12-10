@@ -150,8 +150,10 @@ All notable changes to this module are recorded here. Format follows
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
   `New-EntraAdministrativeUnit` says which is which in `Created`. `New-EntraDirectoryExtension`
-  returns the extensions Graph confirms at the end of the run, and `Set-EntraLicense` returns
-  every direct assignment it attempted, with `Succeeded` saying whether it took. (#227)
+  leaves out an extension Graph does not list back after a run that created one, and
+  `Set-EntraLicense` returns every direct assignment it attempted, with `Succeeded` saying
+  whether it took. The help of `New-TestEnvironment -Provider Entra` says the same of each
+  step's `Count`. (#227)
 
 - **`New-TestEnvironment -Provider Entra -WhatIf` no longer writes to the tenant when the objects
   it seeds already exist.** `New-EntraGroup`, `New-EntraGuestUser` and `New-EntraApplication` took

@@ -65,7 +65,9 @@
         Draws a progress bar
 
     .PARAMETER PassThru
-        Returns a summary of everything created
+        Returns a summary of each step. A step's Count is the number of objects it wrote, which
+        includes the objects it found already present, so a re-run reports much the same counts
+        as the first run.
 
     .INPUTS
         None.

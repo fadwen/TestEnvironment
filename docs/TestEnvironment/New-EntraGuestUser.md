@@ -83,7 +83,7 @@ Use case: Called by New-TestEnvironment with Entra the connected provider
 New-EntraGuestUser -GuestKey gpending -PassThru
 ```
 
-Output: The created guest, with its mangled UPN and externalUserState
+Output: One object per guest, created or found already present, with its Method, UserType and InvitedMail
 
 Use case: Reproducing the enabled-but-cannot-sign-in case on its own
 
