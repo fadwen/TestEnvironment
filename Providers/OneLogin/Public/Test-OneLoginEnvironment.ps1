@@ -29,7 +29,7 @@ function Test-OneLoginEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
+        TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
         Test-OneLoginEnvironment
 
@@ -40,7 +40,7 @@ function Test-OneLoginEnvironment {
         The object checks alone, as objects.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentVerification')]
     param(
         [Parameter()]
         [switch]$SkipMembership,

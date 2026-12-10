@@ -29,7 +29,7 @@ function Get-AuthentikAccessToken {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Identity, Token, AuthType and CredentialPath; or with
+        AuthentikAccessToken, with BaseUrl, Identity, Token, AuthType and CredentialPath; or with
         -AsPlainText, the token as a string.
 
     .EXAMPLE
@@ -50,7 +50,7 @@ function Get-AuthentikAccessToken {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
         Justification = 'The token is already in memory; the SecureString is the safer return shape.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject], [string])]
+    [OutputType('AuthentikAccessToken', [string])]
     param(
         [Parameter()]
         [string]$CredentialPath,

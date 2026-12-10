@@ -65,7 +65,7 @@ function Connect-OneLoginEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject describing the connection, when -PassThru is used.
+        OneLoginConnection, describing the connection, when -PassThru is used.
 
     .EXAMPLE
         $secret = Read-Host 'Client secret' -AsSecureString
@@ -95,7 +95,7 @@ function Connect-OneLoginEnvironment {
     #>
 
     [CmdletBinding(DefaultParameterSetName = 'Secret')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginConnection')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Subdomain,

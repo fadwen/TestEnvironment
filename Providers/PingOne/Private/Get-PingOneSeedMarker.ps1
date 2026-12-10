@@ -30,7 +30,7 @@ function Get-PingOneSeedMarker {
         None.
 
     .OUTPUTS
-        PSCustomObject with Prefix and Tag.
+        TestSeedMarker, with Prefix, Tag, Description and DescriptionPattern.
 
     .EXAMPLE
         Get-PingOneSeedMarker
@@ -46,7 +46,7 @@ function Get-PingOneSeedMarker {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestSeedMarker')]
     param(
         [Parameter()]
         [string]$Prefix

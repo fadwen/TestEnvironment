@@ -28,7 +28,7 @@ function Get-OneLoginSeedMarker {
         None.
 
     .OUTPUTS
-        PSCustomObject with Prefix, Tag, Description and DescriptionPattern.
+        TestSeedMarker, with Prefix, Tag, Description and DescriptionPattern.
 
     .EXAMPLE
         Get-OneLoginSeedMarker
@@ -44,7 +44,7 @@ function Get-OneLoginSeedMarker {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestSeedMarker')]
     param(
         [Parameter()]
         [string]$Prefix

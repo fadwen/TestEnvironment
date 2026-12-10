@@ -27,7 +27,7 @@ function Invoke-FreeIPABatch {
         None.
 
     .OUTPUTS
-        PSCustomObject typed FreeIPABatchResult, one per command, in order
+        FreeIPABatchResult, one per command, in order
     .EXAMPLE
         $command = @{ Method = 'user_add'; Arguments = @('jnino'); Options = $options; Tag = 'jnino' }
         Invoke-FreeIPABatch -Command @($command)
@@ -35,7 +35,7 @@ function Invoke-FreeIPABatch {
         One user, one answer, with Success and the entry.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPABatchResult')]
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]

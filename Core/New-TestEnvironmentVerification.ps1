@@ -21,7 +21,7 @@ function New-TestEnvironmentVerification {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestEnvironmentVerification, with Provider, Target, VerifiedOn,
+        TestEnvironmentVerification, with Provider, Target, VerifiedOn,
         Checks, Failed and Passed.
     .EXAMPLE
         New-TestEnvironmentVerification -Provider Okta -Target 'https://dev-1.okta.com' -Check $checks
@@ -31,7 +31,7 @@ function New-TestEnvironmentVerification {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds a result object in memory and changes nothing outside it.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentVerification')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Provider,

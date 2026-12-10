@@ -56,7 +56,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType('EntraAccessToken')]
+    [OutputType('EntraAccessToken', [string])]
     param(
         [Parameter()]
         [switch]$Force,
