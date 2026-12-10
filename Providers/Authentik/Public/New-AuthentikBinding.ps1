@@ -119,13 +119,13 @@ function New-AuthentikBinding {
                     negate = ($row.Negate -eq 'TRUE')
                 }
                 foreach ($k in $subject.Keys) { $body[$k] = $subject[$k] }
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/policies/bindings/'
                     Body = $body
                     Connection = $connection
                 }
-                $binding = Invoke-AuthentikRequest @request
+                $binding = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedBindings++
                 Write-Verbose "Created binding $label"
             }

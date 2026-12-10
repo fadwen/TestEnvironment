@@ -169,8 +169,8 @@ function Remove-AuthentikEnvironment {
         }
         foreach ($answer in @(Invoke-TestParallel @parallel -ScriptBlock {
                     param($Item, $Parameter)
-                    $request = @{ Method = 'DELETE'; Path = $Item.Path; Connection = $Parameter.Connection }
-                    $null = Invoke-AuthentikRequest @request
+                    $requestArgs = @{ Method = 'DELETE'; Path = $Item.Path; Connection = $Parameter.Connection }
+                    $null = Invoke-AuthentikRequest @requestArgs
                 })) {
             $name = $answer.Input.Name
             if ($answer.Success) { $results.$key.Removed.Add($name) } else {

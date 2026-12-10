@@ -68,6 +68,8 @@ function New-AuthentikServiceApp {
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path to a credential record, not a credential.')]
+    # The handover banner is an instruction to the person who just bootstrapped, naming the exact
+    # command to connect with from now on. It must survive a caller who is capturing the output.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The handover banner tells the person how to connect; it must survive captured output.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
@@ -129,13 +131,13 @@ function New-AuthentikServiceApp {
 
     if ($existing.Count -gt 0) {
         Write-Verbose "Replacing service account $username (pk $($existing[0].pk))"
-        $request = @{ Method = 'DELETE'; Path = "/core/users/$($existing[0].pk)/"; Connection = $connection }
-        $null = Invoke-AuthentikRequest @request
+        $requestArgs = @{ Method = 'DELETE'; Path = "/core/users/$($existing[0].pk)/"; Connection = $connection }
+        $null = Invoke-AuthentikRequest @requestArgs
     }
 
     # --- Create ------------------------------------------------------------------------------
-    $request = @{ Method = 'POST'; Path = '/core/users/service_account/'; Connection = $connection }
-    $created = Invoke-AuthentikRequest @request -Body @{
+    $requestArgs = @{ Method = 'POST'; Path = '/core/users/service_account/'; Connection = $connection }
+    $created = Invoke-AuthentikRequest @requestArgs -Body @{
         name = $username
         create_group = $false
         expiring = $false
@@ -159,8 +161,12 @@ function New-AuthentikServiceApp {
         }
         $leftover = @(Invoke-AuthentikRequest @requestArgs)
         foreach ($item in $leftover) {
-            $request = @{ Method = 'DELETE'; Path = "/core/tokens/$($item.identifier)/"; Connection = $connection }
-            $null = Invoke-AuthentikRequest @request
+            $requestArgs = @{
+                Method = 'DELETE'
+                Path = "/core/tokens/$($item.identifier)/"
+                Connection = $connection
+            }
+            $null = Invoke-AuthentikRequest @requestArgs
         }
     } catch {
         Write-Verbose "Could not remove the app-password token: $($_.Exception.Message)"
@@ -174,8 +180,8 @@ function New-AuthentikServiceApp {
         expiring = $false
         description = 'TestEnvironment automation. Safe to delete; teardown removes it with the account.'
     }
-    $request = @{ Method = 'GET'; Path = "/core/tokens/$tokenIdentifier/view_key/"; Connection = $connection }
-    $key = Invoke-AuthentikRequest @request
+    $requestArgs = @{ Method = 'GET'; Path = "/core/tokens/$tokenIdentifier/view_key/"; Connection = $connection }
+    $key = Invoke-AuthentikRequest @requestArgs
     if (-not $key -or -not $key.key) {
         throw "Authentik created the token '$tokenIdentifier' but did not return its key."
     }

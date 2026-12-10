@@ -84,18 +84,18 @@ function New-AuthentikToken {
             # The response is discarded on purpose: it never carries the secret, and nothing
             # here needs the object back.
             if ($existingByIdentifier.ContainsKey($tokenIdentifier)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/core/tokens/$tokenIdentifier/"
                     Body = $body
                     Connection = $connection
                 }
-                $null = Invoke-AuthentikRequest @request
+                $null = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedTokens++
                 Write-Verbose "Updated token $tokenIdentifier"
             } else {
-                $request = @{ Method = 'POST'; Path = '/core/tokens/'; Body = $body; Connection = $connection }
-                $null = Invoke-AuthentikRequest @request
+                $requestArgs = @{ Method = 'POST'; Path = '/core/tokens/'; Body = $body; Connection = $connection }
+                $null = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedTokens++
                 Write-Verbose "Created token $tokenIdentifier"
             }

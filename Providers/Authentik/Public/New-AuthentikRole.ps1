@@ -68,13 +68,13 @@ function New-AuthentikRole {
                 $result.UpdatedRoles++
                 Write-Verbose "Role $name already exists"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/rbac/roles/'
                     Body = @{ name = $name }
                     Connection = $connection
                 }
-                $role = Invoke-AuthentikRequest @request
+                $role = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedRoles++
                 Write-Verbose "Created role $name"
             }

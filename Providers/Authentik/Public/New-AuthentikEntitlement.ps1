@@ -80,23 +80,23 @@ function New-AuthentikEntitlement {
 
             $entitlement = $null
             if ($existingByKey.ContainsKey($key)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/core/application_entitlements/$($existingByKey[$key].pbm_uuid)/"
                     Body = $body
                     Connection = $connection
                 }
-                $entitlement = Invoke-AuthentikRequest @request
+                $entitlement = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedEntitlements++
                 Write-Verbose "Updated entitlement $key"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/core/application_entitlements/'
                     Body = $body
                     Connection = $connection
                 }
-                $entitlement = Invoke-AuthentikRequest @request
+                $entitlement = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedEntitlements++
                 Write-Verbose "Created entitlement $key"
             }

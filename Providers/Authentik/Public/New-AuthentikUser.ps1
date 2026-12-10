@@ -148,21 +148,21 @@ function New-AuthentikUser {
     $answers = @(Invoke-TestParallel @parallelArgs -ScriptBlock {
             param($Item, $Parameter)
             $user = if ($Item.ExistingPk) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/core/users/$($Item.ExistingPk)/"
                     Body = $Item.Body
                     Connection = $Parameter.Connection
                 }
-                Invoke-AuthentikRequest @request
+                Invoke-AuthentikRequest @requestArgs
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/core/users/'
                     Body = $Item.Body
                     Connection = $Parameter.Connection
                 }
-                Invoke-AuthentikRequest @request
+                Invoke-AuthentikRequest @requestArgs
             }
             $passwordSet = $false
             if ($Parameter.Password) {

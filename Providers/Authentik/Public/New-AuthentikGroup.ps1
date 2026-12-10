@@ -112,18 +112,18 @@ function New-AuthentikGroup {
 
             $group = $null
             if ($pkByKey.ContainsKey($row.Name)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/core/groups/$($pkByKey[$row.Name])/"
                     Body = $body
                     Connection = $connection
                 }
-                $group = Invoke-AuthentikRequest @request
+                $group = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedGroups++
                 Write-Verbose "Updated group $name"
             } else {
-                $request = @{ Method = 'POST'; Path = '/core/groups/'; Body = $body; Connection = $connection }
-                $group = Invoke-AuthentikRequest @request
+                $requestArgs = @{ Method = 'POST'; Path = '/core/groups/'; Body = $body; Connection = $connection }
+                $group = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedGroups++
                 Write-Verbose "Created group $name"
             }

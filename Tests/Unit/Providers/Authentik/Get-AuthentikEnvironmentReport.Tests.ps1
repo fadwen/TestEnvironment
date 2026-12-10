@@ -138,6 +138,31 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'writes a provider, stage or transport it cannot name as its key, and drops a group or role' {
+        # A provider, stage or transport may be one the seed did not make, and its key is still
+        # worth seeing. A group or role key with no name behind it is not one of ours, so it is
+        # left out rather than shown as a bare number.
+        InModuleScope TestEnvironment {
+            $script:Fixture.Outposts[0].providers = @(7, 99)
+            $script:Fixture.Flows[0].stages = @('s-1', 's-gone')
+            $script:Fixture.NotificationRules[0].transports = @('t-1', 't-gone')
+            $script:Fixture.Groups[0].parents = @('g-all', 'g-gone')
+            $script:Fixture.Groups[0].roles = @('role-1', 'role-gone')
+            $script:Fixture.Users[0].groups = @('g-eng', 'g-gone')
+
+            $r = Get-AuthentikEnvironmentReport -PassThru
+
+            ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Providers |
+                Should-Be 'ZZ-TEST-Wiki Provider; 99'
+            $r.Flows[0].Stages | Should-Be 'ZZ-TEST-Identify > s-gone'
+            $r.NotificationRules[0].Transports | Should-Be 'ZZ-TEST-Alert Webhook; t-gone'
+            $eng = $r.Groups | Where-Object Name -eq 'ZZ-TEST-Department Engineering'
+            $eng.Parents | Should-Be 'ZZ-TEST-All Staff'
+            $eng.Roles | Should-Be 'ZZ-TEST-Application Auditor'
+            ($r.Users | Where-Object Username -eq 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
+        }
+    }
+
     It 'includes the service account among the users it reports, and only what discovery returned' {
         InModuleScope TestEnvironment {
             $null = Get-AuthentikEnvironmentReport -PassThru

@@ -54,8 +54,12 @@ function Get-AuthentikSigningKeypair {
         return [string]$existing[0].pk
     }
 
-    $request = @{ Method = 'POST'; Path = '/crypto/certificatekeypairs/generate/'; Connection = $activeConnection }
-    $keypair = Invoke-AuthentikRequest @request -Body @{
+    $requestArgs = @{
+        Method = 'POST'
+        Path = '/crypto/certificatekeypairs/generate/'
+        Connection = $activeConnection
+    }
+    $keypair = Invoke-AuthentikRequest @requestArgs -Body @{
         common_name = $name
         validity_days = 365
     }

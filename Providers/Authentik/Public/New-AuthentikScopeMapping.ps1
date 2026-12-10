@@ -70,23 +70,23 @@ function New-AuthentikScopeMapping {
 
             $mapping = $null
             if ($existingByName.ContainsKey($name)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/propertymappings/provider/scope/$($existingByName[$name].pk)/"
                     Body = $body
                     Connection = $connection
                 }
-                $mapping = Invoke-AuthentikRequest @request
+                $mapping = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedMappings++
                 Write-Verbose "Updated scope mapping $name"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/propertymappings/provider/scope/'
                     Body = $body
                     Connection = $connection
                 }
-                $mapping = Invoke-AuthentikRequest @request
+                $mapping = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedMappings++
                 Write-Verbose "Created scope mapping $name"
             }
@@ -108,12 +108,12 @@ function New-AuthentikScopeMapping {
                     $providerPk = $providerBySlug[$slug]
                     $provider = $null
                     try {
-                        $request = @{
+                        $requestArgs = @{
                             Method = 'GET'
                             Path = "/providers/oauth2/$providerPk/"
                             Connection = $connection
                         }
-                        $provider = Invoke-AuthentikRequest @request
+                        $provider = Invoke-AuthentikRequest @requestArgs
                     } catch {
                         $message = ("Scope mapping '$name' names application '$slug', whose provider is not " +
                             'OAuth2. Skipped.')

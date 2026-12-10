@@ -67,8 +67,9 @@ function New-AuthentikFlow {
         'webauthn_allowed_device_types', 'webauthn_hints')
     # A proxy provider is validated whole on every update, so a partial PATCH that carries
     # only the flow is refused for the hosts it does not mention. These come back from a GET.
-    $providerFieldsToResend = @{ proxy = @('external_host', 'internal_host', 'mode',
-            'internal_host_ssl_validation') }
+    $providerFieldsToResend = @{
+        proxy = @('external_host', 'internal_host', 'mode', 'internal_host_ssl_validation')
+    }
     $providerPathByComponent = @{
         'ak-provider-oauth2-form' = 'oauth2'
         'ak-provider-proxy-form' = 'proxy'
@@ -136,23 +137,23 @@ function New-AuthentikFlow {
                     throw ("A stage named '$name' already exists as a $existingType stage; the seed defines it " +
                         "as $($row.Type). Remove it first.")
                 }
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/stages/$($stagePath[$row.Type])/$($existing.pk)/"
                     Body = $body
                     Connection = $connection
                 }
-                $stage = Invoke-AuthentikRequest @request
+                $stage = Invoke-AuthentikRequest @requestArgs
                 $result.StagesUpdated++
                 Write-Verbose "Updated $($row.Type) stage $name"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = "/stages/$($stagePath[$row.Type])/"
                     Body = $body
                     Connection = $connection
                 }
-                $stage = Invoke-AuthentikRequest @request
+                $stage = Invoke-AuthentikRequest @requestArgs
                 $result.StagesCreated++
                 Write-Verbose "Created $($row.Type) stage $name"
             }
@@ -188,18 +189,23 @@ function New-AuthentikFlow {
 
             $flow = $null
             if ($existingFlowBySlug.ContainsKey($slug)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/flows/instances/$slug/"
                     Body = $body
                     Connection = $connection
                 }
-                $flow = Invoke-AuthentikRequest @request
+                $flow = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedFlows++
                 Write-Verbose "Updated flow $slug"
             } else {
-                $request = @{ Method = 'POST'; Path = '/flows/instances/'; Body = $body; Connection = $connection }
-                $flow = Invoke-AuthentikRequest @request
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/flows/instances/'
+                    Body = $body
+                    Connection = $connection
+                }
+                $flow = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedFlows++
                 Write-Verbose "Created flow $slug"
             }
@@ -230,8 +236,8 @@ function New-AuthentikFlow {
                 $stagePk = $stagePkByKey[$stageKey]
                 $existingBinding = @($existingBindings | Where-Object { [string]$_.stage -eq $stagePk })
                 if ($existingBinding.Count -eq 0) {
-                    $request = @{ Method = 'POST'; Path = '/flows/bindings/'; Connection = $connection }
-                    $null = Invoke-AuthentikRequest @request -Body @{
+                    $requestArgs = @{ Method = 'POST'; Path = '/flows/bindings/'; Connection = $connection }
+                    $null = Invoke-AuthentikRequest @requestArgs -Body @{
                         target = [string]$flow.pk
                         stage = $stagePk
                         order = $order
@@ -274,12 +280,12 @@ function New-AuthentikFlow {
                     $providerType = $providerPathByComponent[$component]
                     $patch = @{ $field = [string]$flow.pk }
                     if ($providerFieldsToResend.ContainsKey($providerType)) {
-                        $request = @{
+                        $requestArgs = @{
                             Method = 'GET'
                             Path = "/providers/$providerType/$($application.provider)/"
                             Connection = $connection
                         }
-                        $current = Invoke-AuthentikRequest @request
+                        $current = Invoke-AuthentikRequest @requestArgs
                         foreach ($resend in $providerFieldsToResend[$providerType]) {
                             if ($current.PSObject.Properties[$resend]) { $patch[$resend] = $current.$resend }
                         }

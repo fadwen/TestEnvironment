@@ -87,23 +87,23 @@ function New-AuthentikInvitation {
 
             $invitation = $null
             if ($existingByName.ContainsKey($name)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/stages/invitation/invitations/$($existingByName[$name].pk)/"
                     Body = $body
                     Connection = $connection
                 }
-                $invitation = Invoke-AuthentikRequest @request
+                $invitation = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedInvitations++
                 Write-Verbose "Updated invitation $name"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/stages/invitation/invitations/'
                     Body = $body
                     Connection = $connection
                 }
-                $invitation = Invoke-AuthentikRequest @request
+                $invitation = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedInvitations++
                 Write-Verbose "Created invitation $name"
             }

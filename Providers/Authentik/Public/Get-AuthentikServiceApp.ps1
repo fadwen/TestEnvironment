@@ -89,8 +89,12 @@ function Get-AuthentikServiceApp {
     $accountExists = $null
     if ($connection) {
         try {
-            $request = @{ Method = 'GET'; Path = "/core/users/$($credential.UserPk)/"; Connection = $connection }
-            $null = Invoke-AuthentikRequest @request
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/core/users/$($credential.UserPk)/"
+                Connection = $connection
+            }
+            $null = Invoke-AuthentikRequest @requestArgs
             $accountExists = $true
         } catch {
             $accountExists = $false

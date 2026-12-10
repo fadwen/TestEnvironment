@@ -103,8 +103,12 @@ function New-AuthentikApplication {
                             $redirect = & $substitute $row.RedirectUri
                             $mode = if ($redirect -match '[\*\[\]\(\)\$\^]') { 'regex' } else { 'strict' }
                             $mappingQuery = @{ Kind = 'Scope'; Managed = $openId; Connection = $connection }
-                            $request = @{ Method = 'POST'; Path = '/providers/oauth2/'; Connection = $connection }
-                            $provider = Invoke-AuthentikRequest @request -Body @{
+                            $requestArgs = @{
+                                Method = 'POST'
+                                Path = '/providers/oauth2/'
+                                Connection = $connection
+                            }
+                            $provider = Invoke-AuthentikRequest @requestArgs -Body @{
                                 name = $providerName
                                 authorization_flow = $authorization
                                 invalidation_flow = $invalidation
@@ -123,8 +127,12 @@ function New-AuthentikApplication {
                                 Managed = ($openId + 'goauthentik.io/providers/proxy/scope-proxy')
                                 Connection = $connection
                             }
-                            $request = @{ Method = 'POST'; Path = '/providers/proxy/'; Connection = $connection }
-                            $provider = Invoke-AuthentikRequest @request -Body @{
+                            $requestArgs = @{
+                                Method = 'POST'
+                                Path = '/providers/proxy/'
+                                Connection = $connection
+                            }
+                            $provider = Invoke-AuthentikRequest @requestArgs -Body @{
                                 name = $providerName
                                 authorization_flow = $authorization
                                 invalidation_flow = $invalidation
@@ -147,13 +155,13 @@ function New-AuthentikApplication {
                                 property_mappings = [object[]]@(Get-AuthentikManagedMapping @mappingQuery)
                             }
                             foreach ($key in $settings.Keys) { $body[$key] = $settings[$key] }
-                            $request = @{
+                            $requestArgs = @{
                                 Method = 'POST'
                                 Path = '/providers/saml/'
                                 Connection = $connection
                                 Body = $body
                             }
-                            $provider = Invoke-AuthentikRequest @request
+                            $provider = Invoke-AuthentikRequest @requestArgs
                         }
                         'LDAP' {
                             $body = @{
@@ -162,13 +170,13 @@ function New-AuthentikApplication {
                                 invalidation_flow = $invalidation
                             }
                             foreach ($key in $settings.Keys) { $body[$key] = $settings[$key] }
-                            $request = @{
+                            $requestArgs = @{
                                 Method = 'POST'
                                 Path = '/providers/ldap/'
                                 Connection = $connection
                                 Body = $body
                             }
-                            $provider = Invoke-AuthentikRequest @request
+                            $provider = Invoke-AuthentikRequest @requestArgs
                         }
                         'RADIUS' {
                             # The shared secret is generated here and never written anywhere:
@@ -186,13 +194,13 @@ function New-AuthentikApplication {
                                     $settings[$key]
                                 }
                             }
-                            $request = @{
+                            $requestArgs = @{
                                 Method = 'POST'
                                 Path = '/providers/radius/'
                                 Connection = $connection
                                 Body = $body
                             }
-                            $provider = Invoke-AuthentikRequest @request
+                            $provider = Invoke-AuthentikRequest @requestArgs
                         }
                         default { throw "Unknown provider type '$providerType' for '$($row.Name)'." }
                     }
@@ -216,23 +224,23 @@ function New-AuthentikApplication {
 
             $application = $null
             if ($existingBySlug.ContainsKey($slug)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/core/applications/$slug/"
                     Body = $body
                     Connection = $connection
                 }
-                $application = Invoke-AuthentikRequest @request
+                $application = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedApplications++
                 Write-Verbose "Updated application $name"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/core/applications/'
                     Body = $body
                     Connection = $connection
                 }
-                $application = Invoke-AuthentikRequest @request
+                $application = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedApplications++
                 Write-Verbose "Created application $name"
             }

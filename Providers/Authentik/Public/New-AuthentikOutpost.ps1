@@ -100,23 +100,23 @@ function New-AuthentikOutpost {
 
             $outpost = $null
             if ($existingByName.ContainsKey($name)) {
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/outposts/instances/$($existingByName[$name].pk)/"
                     Body = $body
                     Connection = $connection
                 }
-                $outpost = Invoke-AuthentikRequest @request
+                $outpost = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedOutposts++
                 Write-Verbose "Updated outpost $name"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = '/outposts/instances/'
                     Body = $body
                     Connection = $connection
                 }
-                $outpost = Invoke-AuthentikRequest @request
+                $outpost = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedOutposts++
                 Write-Verbose "Created outpost $name"
             }

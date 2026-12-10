@@ -100,23 +100,23 @@ function New-AuthentikPolicy {
                     throw ("A policy named '$name' already exists as a $existingType policy; the seed defines " +
                         "it as $type. Remove it first.")
                 }
-                $request = @{
+                $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/policies/$($typePath[$type])/$($existing.pk)/"
                     Body = $body
                     Connection = $connection
                 }
-                $policy = Invoke-AuthentikRequest @request
+                $policy = Invoke-AuthentikRequest @requestArgs
                 $result.UpdatedPolicies++
                 Write-Verbose "Updated $type policy $name"
             } else {
-                $request = @{
+                $requestArgs = @{
                     Method = 'POST'
                     Path = "/policies/$($typePath[$type])/"
                     Body = $body
                     Connection = $connection
                 }
-                $policy = Invoke-AuthentikRequest @request
+                $policy = Invoke-AuthentikRequest @requestArgs
                 $result.CreatedPolicies++
                 Write-Verbose "Created $type policy $name"
             }
@@ -141,8 +141,8 @@ function New-AuthentikPolicy {
                     }
                     $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
                     if ($existingBindings.Count -eq 0) {
-                        $request = @{ Method = 'POST'; Path = '/policies/bindings/'; Connection = $connection }
-                        $null = Invoke-AuthentikRequest @request -Body @{
+                        $requestArgs = @{ Method = 'POST'; Path = '/policies/bindings/'; Connection = $connection }
+                        $null = Invoke-AuthentikRequest @requestArgs -Body @{
                             policy = [string]$policy.pk
                             target = $target
                             order = [int]$row.Order

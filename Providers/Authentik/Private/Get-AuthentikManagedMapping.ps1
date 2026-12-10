@@ -73,14 +73,14 @@ function Get-AuthentikManagedMapping {
         }
         $byManaged = @{}
         $query = @{ managed__isnull = 'false' }
-        $request = @{
+        $requestArgs = @{
             Method = 'GET'
             Path = $path
             Query = $query
             Connection = $activeConnection
             Paginate = $true
         }
-        foreach ($mapping in @(Invoke-AuthentikRequest @request)) {
+        foreach ($mapping in @(Invoke-AuthentikRequest @requestArgs)) {
             if ($mapping.managed) { $byManaged[[string]$mapping.managed] = [string]$mapping.pk }
         }
         $cache[$Kind] = $byManaged
