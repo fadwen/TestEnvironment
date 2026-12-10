@@ -50,7 +50,7 @@
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-        Justification = 'Default lab vault password, overridable with -VaultPassword. It protects a lab credential on a machine the caller already controls, and prompting for it would deadlock every unattended run.')]
+        Justification = 'Lab default, overridable; a prompt here would deadlock every unattended run.')]
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     [OutputType('TestVaultState')]
     param(
@@ -75,8 +75,9 @@
         if (Get-Module -ListAvailable -Name $required) { continue }
 
         if (-not $Install) {
-            Write-Error ("$required is not installed. Re-run with -UseSecretStore to have it installed " +
-                "automatically, or install it yourself with Install-Module $required -Scope CurrentUser.") -ErrorAction Stop
+            $message = ("$required is not installed. Re-run with -UseSecretStore to have it installed " +
+                "automatically, or install it yourself with Install-Module $required -Scope CurrentUser.")
+            Write-Error $message -ErrorAction Stop
             return $result
         }
 
@@ -111,7 +112,8 @@
     $state = Get-TestSecretStoreState
 
     if (-not $state.Configured) {
-        if (-not $PSCmdlet.ShouldProcess('SecretStore', 'Configure for password authentication without prompting')) {
+        $action = 'Configure for password authentication without prompting'
+        if (-not $PSCmdlet.ShouldProcess('SecretStore', $action)) {
             return $result
         }
 
@@ -131,7 +133,8 @@
         # Never reconfigured. SecretStore configuration is per USER and shared with every other
         # module using it - ADTestEnvironment and OktaTestEnvironment both do - so changing it
         # here would change it for them. Whatever the store already is, this adapts to it.
-        Write-Verbose "SecretStore is already configured (Authentication: $($state.Authentication)); leaving it alone"
+        $authentication = $state.Authentication
+        Write-Verbose "SecretStore is already configured (Authentication: $authentication); leaving it alone"
     }
 
     if ($state.Authentication -eq 'Password') {

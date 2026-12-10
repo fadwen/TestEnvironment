@@ -99,7 +99,11 @@ function New-TestWebRequestError {
     $reason = if ([string]::IsNullOrWhiteSpace($StatusDescription)) { '' } else { " $StatusDescription" }
     $message = "$Method $Uri answered HTTP $StatusCode$reason"
 
-    $exception = if ($InnerException) { [System.Exception]::new($message, $InnerException) } else { [System.Exception]::new($message) }
+    $exception = if ($InnerException) {
+        [System.Exception]::new($message, $InnerException)
+    } else {
+        [System.Exception]::new($message)
+    }
     $response = [PSCustomObject]@{
         PSTypeName = 'TestWebResponse'
         StatusCode = $StatusCode
@@ -121,7 +125,8 @@ function New-TestWebRequestError {
         [System.Management.Automation.ErrorCategory]::InvalidOperation
     }
 
-    $record = [System.Management.Automation.ErrorRecord]::new($exception, "TestWebRequest.HTTP$StatusCode", $category, $Uri)
+    $record = [System.Management.Automation.ErrorRecord]::new(
+        $exception, "TestWebRequest.HTTP$StatusCode", $category, $Uri)
     if (-not [string]::IsNullOrEmpty($Body)) {
         $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new($Body)
     }

@@ -53,12 +53,17 @@ function Compare-TestIdentitySnapshot {
     $leftIdentities = @($Left.Identities | Where-Object { $null -ne $_ })
     $rightIdentities = @($Right.Identities | Where-Object { $null -ne $_ })
 
-    $describe = { param($identity) if ($identity.DisplayName) { '{0} ({1})' -f $identity.Key, $identity.DisplayName } else { $identity.Key } }
+    $describe = {
+        param($identity)
+        if ($identity.DisplayName) { '{0} ({1})' -f $identity.Key, $identity.DisplayName } else { $identity.Key }
+    }
 
     # By key first.
     $rightByKey = @{}
     foreach ($identity in $rightIdentities) {
-        if ($identity.Key -and -not $rightByKey.ContainsKey($identity.Key)) { $rightByKey[[string]$identity.Key] = $identity }
+        if ($identity.Key -and -not $rightByKey.ContainsKey($identity.Key)) {
+            $rightByKey[[string]$identity.Key] = $identity
+        }
     }
     $pairs = [System.Collections.Generic.List[object]]::new()
     $matchedRight = [System.Collections.Generic.HashSet[object]]::new()
@@ -92,7 +97,9 @@ function Compare-TestIdentitySnapshot {
             $null = $matchedRight.Add($other)
         } else { $onlyLeft.Add((& $describe $identity)) }
     }
-    $onlyRight = @($rightIdentities | Where-Object { -not $matchedRight.Contains($_) } | ForEach-Object { & $describe $_ })
+    $onlyRight = @($rightIdentities |
+            Where-Object { -not $matchedRight.Contains($_) } |
+            ForEach-Object { & $describe $_ })
 
     $nameMismatch = [System.Collections.Generic.List[string]]::new()
     $stateDifference = [System.Collections.Generic.List[string]]::new()
@@ -107,28 +114,43 @@ function Compare-TestIdentitySnapshot {
         if ($pair.Left.DisplayName -and $pair.Right.DisplayName) {
             $leftName = [string]$pair.Left.DisplayName
             $rightName = [string]$pair.Right.DisplayName
-        } elseif (($pair.Left.GivenName -or $pair.Left.Surname) -and ($pair.Right.GivenName -or $pair.Right.Surname)) {
+        } elseif (($pair.Left.GivenName -or $pair.Left.Surname) -and
+            ($pair.Right.GivenName -or $pair.Right.Surname)) {
             $leftName = ('{0} {1}' -f $pair.Left.GivenName, $pair.Left.Surname).Trim()
             $rightName = ('{0} {1}' -f $pair.Right.GivenName, $pair.Right.Surname).Trim()
         }
         if ($null -ne $leftName) {
             $namesCompared++
             if (-not [string]::Equals($leftName, $rightName, [StringComparison]::Ordinal)) {
-                $nameMismatch.Add(("{0}: {1} has '{2}', {3} has '{4}'" -f $pair.Left.Key, $Left.Provider, $leftName, $Right.Provider, $rightName))
+                $nameMismatch.Add(("{0}: {1} has '{2}', {3} has '{4}'" -f
+                        $pair.Left.Key, $Left.Provider, $leftName, $Right.Provider, $rightName))
             }
         }
-        if ($null -ne $pair.Left.Enabled -and $null -ne $pair.Right.Enabled -and ([bool]$pair.Left.Enabled) -ne ([bool]$pair.Right.Enabled)) {
+        $bothKnown = $null -ne $pair.Left.Enabled -and $null -ne $pair.Right.Enabled
+        if ($bothKnown -and ([bool]$pair.Left.Enabled) -ne ([bool]$pair.Right.Enabled)) {
             $state = { param($enabled) if ($enabled) { 'enabled' } else { 'disabled' } }
-            $stateDifference.Add(("{0}: {1} in {2}, {3} in {4}" -f $pair.Left.Key, (& $state $pair.Left.Enabled), $Left.Provider, (& $state $pair.Right.Enabled), $Right.Provider))
+            $leftState = & $state $pair.Left.Enabled
+            $rightState = & $state $pair.Right.Enabled
+            $stateDifference.Add(("{0}: {1} in {2}, {3} in {4}" -f
+                    $pair.Left.Key, $leftState, $Left.Provider, $rightState, $Right.Provider))
         }
     }
 
-    $sort = { param($list) $array = [string[]]@($list); [Array]::Sort($array, [System.StringComparer]::Ordinal); $array }
+    $sort = {
+        param($list)
+        $array = [string[]]@($list)
+        [Array]::Sort($array, [System.StringComparer]::Ordinal)
+        $array
+    }
 
     return [PSCustomObject]@{
         PSTypeName = 'TestEnvironmentComparison'
         Left = [PSCustomObject]@{ Provider = $Left.Provider; Target = $Left.Target; Count = $leftIdentities.Count }
-        Right = [PSCustomObject]@{ Provider = $Right.Provider; Target = $Right.Target; Count = $rightIdentities.Count }
+        Right = [PSCustomObject]@{
+            Provider = $Right.Provider
+            Target = $Right.Target
+            Count = $rightIdentities.Count
+        }
         ComparedOn = Get-Date
         Matched = $pairs.Count
         MatchedByKey = @($pairs | Where-Object { $_.By -eq 'Key' }).Count

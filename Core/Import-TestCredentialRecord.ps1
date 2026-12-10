@@ -109,7 +109,11 @@ function Import-TestCredentialRecord {
         }
     }
 
-    $protection = if ($record.PSObject.Properties['protection'] -and $record.protection) { [string]$record.protection } else { 'None' }
+    $protection = if ($record.PSObject.Properties['protection'] -and $record.protection) {
+        [string]$record.protection
+    } else {
+        'None'
+    }
 
     $secret = switch ($protection) {
         'SecretStore' {

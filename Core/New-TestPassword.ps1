@@ -62,7 +62,7 @@
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Changes no state. It computes a value in memory and returns it; the New verb describes constructing an object, not modifying anything.')]
+        Justification = 'Changes no state: it computes a value in memory and returns it.')]
     [CmdletBinding()]
     [OutputType([string])]
     param(

@@ -62,7 +62,8 @@ function Confirm-TestTeardown {
     try {
         return [bool]$Cmdlet.ShouldContinue($Question, $Caption)
     } catch {
-        Write-Verbose "The confirmation could not be asked, so the teardown is treated as refused: $($_.Exception.Message)"
+        $reason = $_.Exception.Message
+        Write-Verbose "The confirmation could not be asked, so the teardown is treated as refused: $reason"
         return $false
     }
 }

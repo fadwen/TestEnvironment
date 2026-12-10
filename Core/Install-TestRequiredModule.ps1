@@ -72,7 +72,13 @@ function Install-TestRequiredModule {
             Write-Verbose "Installing $Name with Install-PSResource"
             # The repository is named: -TrustRepository alone trusts every registered feed, and
             # the first one that has a package of this name would supply it.
-            $null = Install-PSResource -Name $Name -Repository 'PSGallery' -Scope $Scope -TrustRepository -ErrorAction Stop
+            $installArguments = @{
+                Name = $Name
+                Repository = 'PSGallery'
+                Scope = $Scope
+                TrustRepository = $true
+            }
+            $null = Install-PSResource @installArguments -ErrorAction Stop
         } else {
             Write-Verbose "Installing $Name with Install-Module"
             $arguments = @{

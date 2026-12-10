@@ -66,9 +66,14 @@ function Protect-TestFile {
             # bind as instance members, so they are called by class where that class exists.
             $sections = [System.Security.AccessControl.AccessControlSections]::Access
             $extensions = 'System.IO.FileSystemAclExtensions' -as [type]
-            $acl = if ($extensions) { $extensions::GetAccessControl($item, $sections) } else { $item.GetAccessControl($sections) }
+            $acl = if ($extensions) {
+                $extensions::GetAccessControl($item, $sections)
+            } else {
+                $item.GetAccessControl($sections)
+            }
             $acl.SetAccessRuleProtection($true, $false)
-            foreach ($rule in @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))) {
+            $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+            foreach ($rule in $rules) {
                 $null = $acl.RemoveAccessRule($rule)
             }
             $inheritance = if ($isContainer) { 'ContainerInherit, ObjectInherit' } else { 'None' }

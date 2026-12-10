@@ -93,7 +93,8 @@
                     [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($full)
                 }
             } catch {
-                throw ([System.Exception]::new("Could not load the certificate at ${full}: $($_.Exception.Message)", $_.Exception))
+                $message = "Could not load the certificate at ${full}: $($_.Exception.Message)"
+                throw ([System.Exception]::new($message, $_.Exception))
             }
         }
 
@@ -102,7 +103,9 @@
             # displays them uppercase; accept whatever was pasted.
             $wanted = ($Thumbprint -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
             if ($wanted.Length -ne 40) {
-                Write-Error "A SHA-1 thumbprint is 40 hex characters; got $($wanted.Length) after stripping separators." -ErrorAction Stop
+                $message = "A SHA-1 thumbprint is 40 hex characters; got $($wanted.Length) after stripping " +
+                    'separators.'
+                Write-Error $message -ErrorAction Stop
                 return
             }
 
@@ -139,7 +142,8 @@
         return
     }
     if ($now -lt $resolved.NotBefore) {
-        Write-Error ("Certificate $($resolved.Thumbprint) is not valid until $($resolved.NotBefore).") -ErrorAction Stop
+        $message = "Certificate $($resolved.Thumbprint) is not valid until $($resolved.NotBefore)."
+        Write-Error $message -ErrorAction Stop
         return
     }
 
@@ -148,7 +152,8 @@
     # cryptographic operation rather than the certificate that cannot do it.
     $rsa = $null
     try {
-        $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($resolved)
+        $extensions = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]
+        $rsa = $extensions::GetRSAPrivateKey($resolved)
     } catch {
         Write-Verbose "GetRSAPrivateKey threw: $($_.Exception.Message)"
     }

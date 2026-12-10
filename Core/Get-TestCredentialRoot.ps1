@@ -38,7 +38,9 @@ function Get-TestCredentialRoot {
     param()
 
     $profileFolder = $HOME
-    if ([string]::IsNullOrWhiteSpace($profileFolder)) { $profileFolder = [Environment]::GetFolderPath('UserProfile') }
+    if ([string]::IsNullOrWhiteSpace($profileFolder)) {
+        $profileFolder = [Environment]::GetFolderPath('UserProfile')
+    }
     if ([string]::IsNullOrWhiteSpace($profileFolder)) { $profileFolder = $env:HOME }
     if ([string]::IsNullOrWhiteSpace($profileFolder)) {
         throw 'Could not determine the user profile folder. Pass -CredentialPath explicitly.'
