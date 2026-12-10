@@ -152,8 +152,8 @@
     # cryptographic operation rather than the certificate that cannot do it.
     $rsa = $null
     try {
-        $extensions = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]
-        $rsa = $extensions::GetRSAPrivateKey($resolved)
+        $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey(
+            $resolved)
     } catch {
         Write-Verbose "GetRSAPrivateKey threw: $($_.Exception.Message)"
     }

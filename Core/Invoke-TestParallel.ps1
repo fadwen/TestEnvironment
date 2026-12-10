@@ -80,8 +80,8 @@ function Invoke-TestParallel {
     $manifest = Join-Path -Path $script:TestEnvironmentModuleRoot -ChildPath 'TestEnvironment.psd1'
     $initial = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
     $initial.ImportPSModule($manifest)
-    $factory = [System.Management.Automation.Runspaces.RunspaceFactory]
-    $pool = $factory::CreateRunspacePool(1, $ThrottleLimit, $initial, $Host)
+    $pool = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspacePool(
+        1, $ThrottleLimit, $initial, $Host)
     $pool.Open()
 
     # The block travels as text and is rebuilt in the worker, then run inside the module there,

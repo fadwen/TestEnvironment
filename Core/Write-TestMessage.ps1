@@ -51,6 +51,8 @@ function Write-TestMessage {
 
     [CmdletBinding()]
     [OutputType([void])]
+    # Console commentary is the entire purpose of this function. Write-Output would put it in the
+    # pipeline, where a caller assigning a result would silently collect it.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Console commentary is its purpose; Write-Output would land in a result.')]
     param(

@@ -61,6 +61,8 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
+    # Changes no state. It computes a value in memory and returns it; the New verb describes
+    # constructing an object, not modifying anything.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Changes no state: it computes a value in memory and returns it.')]
     [CmdletBinding()]

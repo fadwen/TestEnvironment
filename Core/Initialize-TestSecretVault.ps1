@@ -49,6 +49,9 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
+    # The default lab vault password, overridable with -VaultPassword. It protects a lab credential
+    # on a machine the caller already controls, and prompting for it would deadlock every unattended
+    # run.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
         Justification = 'Lab default, overridable; a prompt here would deadlock every unattended run.')]
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
