@@ -72,7 +72,7 @@ function Remove-PingOneEnvironment {
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The teardown summary is written for the person watching the run; the result object carries the same data for scripts.')]
+        Justification = 'The summary is for the person watching; the result carries it for scripts.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType([PSCustomObject])]
     param(
@@ -126,7 +126,8 @@ function Remove-PingOneEnvironment {
         # teardown has to say -Force. Confirm-TestTeardown is where that rule lives.
         $confirmed = $Force
         if (-not $confirmed) {
-            $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $question -Caption 'Remove PingOne test environment'
+            $caption = 'Remove PingOne test environment'
+            $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $question -Caption $caption
         }
 
         if (-not $confirmed) {
@@ -147,7 +148,10 @@ function Remove-PingOneEnvironment {
         param([string]$Type, [string]$Path, [string]$Label)
         if (-not $PSCmdlet.ShouldProcess($Label, "Delete PingOne $Type")) { return }
         try {
-            $null = Invoke-PingOneRequest -Method DELETE -Path $Path -Connection $connection -IgnoreError 'NOT_FOUND'
+            $requestArgs = @{
+                Method = 'DELETE'; Path = $Path; Connection = $connection; IgnoreError = 'NOT_FOUND'
+            }
+            $null = Invoke-PingOneRequest @requestArgs
             $removed[$Type]++
         } catch {
             $errors.Add("Could not delete $Type '${Label}': $($_.Exception.Message)")
@@ -192,7 +196,8 @@ function Remove-PingOneEnvironment {
     # therefore refused up front rather than failing object by object.
     if ($Keep -notcontains 'Populations') {
         if ($Keep -contains 'Users') {
-            $errors.Add('Populations were not removed: -Keep Users leaves them holding people, and PingOne only deletes an empty population.')
+            $errors.Add(('Populations were not removed: -Keep Users leaves them holding people, ' +
+                    'and PingOne only deletes an empty population.'))
         } else {
             Write-Host 'Removing populations'
             foreach ($population in (Get-PingOneSeededObject -Type Populations -Connection $connection)) {

@@ -16,13 +16,16 @@ function New-PingOnePopulation {
     )
 
     $connection = Get-PingOneConnection
+    # Every listing below is a paged GET on this connection.
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv') -Encoding UTF8)
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv'
+    $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $existing = @{}
-    foreach ($population in (Invoke-PingOneRequest -Method GET -Path 'populations' -Paginate -Connection $connection)) {
+    foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
         $existing[[string]$population.name] = $population
     }
 

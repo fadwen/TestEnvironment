@@ -193,7 +193,8 @@
         # The authorization header goes only to the origin that was asked. A next link that
         # points anywhere else ends the request before the credential is sent there.
         if (-not (Test-TestSameOrigin -Uri $next -Reference $uri)) {
-            throw "PingOne $Method $Path returned a next-page link that is not an absolute address on the origin that was asked, and it is not followed."
+            throw ("PingOne $Method $Path returned a next-page link that is not an absolute address on " +
+                'the origin that was asked, and it is not followed.')
         }
         $uri = $next
     }

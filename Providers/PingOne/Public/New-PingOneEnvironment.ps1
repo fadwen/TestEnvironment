@@ -80,7 +80,7 @@ function New-PingOneEnvironment {
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The step summary is written for the person watching the seed run; the result object carries the same data for scripts.')]
+        Justification = 'The step summary is for the person watching; the result carries it for scripts.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
@@ -118,12 +118,21 @@ function New-PingOneEnvironment {
     # Each step is a name and the call that performs it. Held as data so the order is written
     # once and the loop below cannot drift from it.
     $plan = @(
-        @{ Name = 'Attributes'; Label = 'Creating custom user attributes'; Run = { New-PingOneProfileAttribute -PassThru } }
+        @{
+            Name = 'Attributes'; Label = 'Creating custom user attributes'
+            Run = { New-PingOneProfileAttribute -PassThru }
+        }
         @{ Name = 'Populations'; Label = 'Creating populations'; Run = { New-PingOnePopulation -PassThru } }
         @{ Name = 'Groups'; Label = 'Creating groups and nesting them'; Run = { New-PingOneGroup -PassThru } }
-        @{ Name = 'Users'; Label = 'Creating users and their memberships'; Run = { New-PingOneUser @userArguments } }
+        @{
+            Name = 'Users'; Label = 'Creating users and their memberships'
+            Run = { New-PingOneUser @userArguments }
+        }
         @{ Name = 'Resources'; Label = 'Creating resources and scopes'; Run = { New-PingOneResource -PassThru } }
-        @{ Name = 'Applications'; Label = 'Creating applications and granting scopes'; Run = { New-PingOneApplication -PassThru } }
+        @{
+            Name = 'Applications'; Label = 'Creating applications and granting scopes'
+            Run = { New-PingOneApplication -PassThru }
+        }
     )
 
     $steps = [System.Collections.Generic.List[object]]::new()
@@ -133,7 +142,13 @@ function New-PingOneEnvironment {
         $number++
         if ($Skip -contains $step.Name) {
             Write-Host ("Step {0}: Skipping {1}" -f $number, $step.Name.ToLowerInvariant())
-            $steps.Add([PSCustomObject]@{ Name = $step.Name; Attempted = $false; Success = $false; Result = $null; Errors = @() })
+            $steps.Add([PSCustomObject]@{
+                    Name = $step.Name
+                    Attempted = $false
+                    Success = $false
+                    Result = $null
+                    Errors = @()
+                })
             continue
         }
 

@@ -16,13 +16,16 @@ function New-PingOneResource {
     )
 
     $connection = Get-PingOneConnection
+    # Every listing below is a paged GET on this connection.
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
-    $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneResources.csv') -Encoding UTF8)
+    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneResources.csv'
+    $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
     $existing = @{}
-    foreach ($resource in (Invoke-PingOneRequest -Method GET -Path 'resources' -Paginate -Connection $connection)) {
+    foreach ($resource in (Invoke-PingOneRequest @listing -Path 'resources')) {
         $existing[[string]$resource.name] = $resource
     }
 
@@ -52,7 +55,8 @@ function New-PingOneResource {
             }
 
             try {
-                $resource = Invoke-PingOneRequest -Method POST -Path 'resources' -Body $body -Connection $connection
+                $requestArgs = @{ Method = 'POST'; Path = 'resources'; Body = $body; Connection = $connection }
+                $resource = Invoke-PingOneRequest @requestArgs
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $resource.id })
                 Write-Verbose "Created resource $name"
             } catch {
@@ -63,7 +67,7 @@ function New-PingOneResource {
         }
 
         $existingScopes = @{}
-        foreach ($scope in (Invoke-PingOneRequest -Method GET -Path "resources/$($resource.id)/scopes" -Paginate -Connection $connection)) {
+        foreach ($scope in (Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")) {
             $existingScopes[[string]$scope.name] = $scope
         }
 

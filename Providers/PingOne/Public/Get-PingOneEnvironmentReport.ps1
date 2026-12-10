@@ -59,7 +59,7 @@ function Get-PingOneEnvironmentReport {
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The summary is written for a person reading it; -PassThru returns the object for scripts.')]
+        Justification = 'The summary is for a person reading it; -PassThru returns the object for scripts.')]
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param(
@@ -96,7 +96,13 @@ function Get-PingOneEnvironmentReport {
     }
 
     $groupRows = foreach ($group in ($groups | Sort-Object name)) {
-        $kind = if ($group.userFilter) { 'Dynamic' } elseif ($group.population) { 'Population-scoped' } else { 'Static' }
+        $kind = if ($group.userFilter) {
+            'Dynamic'
+        } elseif ($group.population) {
+            'Population-scoped'
+        } else {
+            'Static'
+        }
         [PSCustomObject]@{
             Name = $group.name
             Kind = $kind
@@ -135,7 +141,12 @@ function Get-PingOneEnvironmentReport {
         [PSCustomObject]@{ Name = $resource.name; Audience = $resource.audience; Type = $resource.type }
     }
     $attributeRows = foreach ($attribute in ($attributes | Sort-Object name)) {
-        [PSCustomObject]@{ Name = $attribute.name; Type = $attribute.type; Required = [bool]$attribute.required; Unique = [bool]$attribute.unique }
+        [PSCustomObject]@{
+            Name = $attribute.name
+            Type = $attribute.type
+            Required = [bool]$attribute.required
+            Unique = [bool]$attribute.unique
+        }
     }
 
     $reportArgs = @{
@@ -162,7 +173,8 @@ function Get-PingOneEnvironmentReport {
     $report = New-TestEnvironmentReport @reportArgs
 
     if ($OutputFormat -eq 'Console') {
-        Write-TestMessage -Message ("PingOne Test Environment Report ({0})" -f $connection.EnvironmentName) -Type Header
+        $header = 'PingOne Test Environment Report ({0})' -f $connection.EnvironmentName
+        Write-TestMessage -Message $header -Type Header
         Write-Host 'Counts'
         foreach ($property in $report.Counts.PSObject.Properties) {
             Write-Host ("  {0,-14} {1}" -f $property.Name, $property.Value)

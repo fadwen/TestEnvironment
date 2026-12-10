@@ -25,8 +25,18 @@ function Get-PingOneIdentitySnapshot {
     $identities = foreach ($user in @(Get-PingOneSeededObject -Type Users -Connection $connection)) {
         $login = [string]$user.username
         $key = $login
-        if ($key.StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)) { $key = $key.Substring($marker.Prefix.Length) }
-        New-TestIdentity -Provider 'PingOne' -Login $login -Key $key -GivenName ([string]$user.name.given) -Surname ([string]$user.name.family) -Enabled $user.enabled
+        if ($key.StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            $key = $key.Substring($marker.Prefix.Length)
+        }
+        $identity = @{
+            Provider = 'PingOne'
+            Login = $login
+            Key = $key
+            GivenName = [string]$user.name.given
+            Surname = [string]$user.name.family
+            Enabled = $user.enabled
+        }
+        New-TestIdentity @identity
     }
     [PSCustomObject]@{ Provider = 'PingOne'; Target = $connection.EnvironmentId; Identities = @($identities) }
 }
