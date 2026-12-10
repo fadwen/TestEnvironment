@@ -264,6 +264,8 @@
             Write-Verbose "$($absent.Count) extension(s) did not survive creation; creating them again (attempt $attempt)"
             foreach ($missingExtension in $absent) {
                 $definition = $definitions | Where-Object { $_.Key -eq $missingExtension.Key } | Select-Object -First 1
+                $again = "Create $($definition.DataType) extension on $($definition.TargetObject) again"
+                if (-not $PSCmdlet.ShouldProcess($definition.Name, $again)) { continue }
                 try {
                     $requestArgs = @{
                         Method = 'POST'
@@ -323,7 +325,17 @@
     #
     # That endpoint is the authoritative answer, so it is polled rather than the application's
     # own list, which reports the attribute as present long before it can be used.
-    if (-not $SkipValues -and $created.Count -gt 0 -and -not $WhatIfPreference) {
+    #
+    # One question covers the values write and this wait, which exists only to serve it, so
+    # declining at -WhatIf or -Confirm skips both. An extension found already present reaches
+    # this point without having been asked about, so the write cannot rely on that question.
+    $writeValues = $false
+    if (-not $SkipValues -and $created.Count -gt 0) {
+        $valuesTarget = "$($created.Count) extension attribute(s) on the seeded users, groups and devices"
+        $writeValues = $PSCmdlet.ShouldProcess($valuesTarget, 'Write directory extension values')
+    }
+
+    if ($writeValues) {
         $usable = @{}
         foreach ($delay in 10, 15, 20, 30, 30, 45) {
             try {
@@ -366,7 +378,7 @@
     }
 
     # --- Values ------------------------------------------------------------------------
-    if (-not $SkipValues -and $created.Count -gt 0) {
+    if ($writeValues -and $created.Count -gt 0) {
         $requests = [System.Collections.Generic.List[object]]::new()
 
         foreach ($target in 'User', 'Group', 'Device') {

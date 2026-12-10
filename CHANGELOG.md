@@ -139,9 +139,12 @@ All notable changes to this module are recorded here. Format follows
   it seeds already exist.** `New-EntraGroup`, `New-EntraGuestUser` and `New-EntraApplication` took
   a group, external identity or application that an earlier run had seeded into their working set
   without asking, and then added its group memberships and placed it in its administrative unit,
-  so a preview over an existing lab made changes, and `-Confirm` never asked about them. Placing
-  objects in an administrative unit and adding group memberships now follow `-WhatIf` and
-  `-Confirm` like every other write, with one question for each batch. (#210)
+  so a preview over an existing lab made changes, and `-Confirm` never asked about them.
+  `New-EntraDirectoryExtension` did the same with an extension attribute it found already
+  defined, and wrote its values to every seeded user, group and Windows device. Placing objects
+  in an administrative unit, adding group memberships, writing extension values and creating an
+  extension again after it failed to appear now follow `-WhatIf` and `-Confirm` like every other
+  write, with one question for each batch. (#210)
 
 - **`Connect-TestEnvironment -Provider AD -Server` and `-Provider Entra -UpnSuffix` ignore the
   whitespace around a value.** A domain controller named with a space around it was reported as

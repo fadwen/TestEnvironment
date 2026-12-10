@@ -14,8 +14,16 @@
     by accident.
 #>
 
+BeforeDiscovery {
+    $script:ReusedObjectCases = @(
+        @{ Command = 'New-EntraGroup'; Arguments = @{ GroupKey = 'nested-tier2', 'nested-tier3' } }
+        @{ Command = 'New-EntraGuestUser'; Arguments = @{ GuestKey = 'gmember' } }
+        @{ Command = 'New-EntraApplication'; Arguments = @{ ApplicationKey = 'app-assigned' } }
+    )
+}
+
 BeforeAll {
-    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    $moduleRoot = (Resolve-Path -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath '../../../..')).Path
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
@@ -51,7 +59,12 @@ Describe 'Add-EntraUnitMember' -Tag 'Unit', 'Private', 'Safety' {
                         [PSCustomObject]@{ id = 'existing-tier3'; displayName = 'ENTRALAB-Nested Tier 3' }
                     }
                     'Applications' {
-                        [PSCustomObject]@{ id = 'existing-app'; appId = 'app-1'; displayName = 'ENTRALAB-Expense Portal'; tags = @() }
+                        [PSCustomObject]@{
+                            id = 'existing-app'
+                            appId = 'app-1'
+                            displayName = 'ENTRALAB-Expense Portal'
+                            tags = @()
+                        }
                     }
                     'AdministrativeUnits' {
                         foreach ($unitType in 'Groups', 'Users', 'Applications') {
@@ -95,11 +108,8 @@ Describe 'Add-EntraUnitMember' -Tag 'Unit', 'Private', 'Safety' {
     }
 
     Context 'Core Functionality' {
-        It '<Command> sends no write under -WhatIf over objects that already exist, and does without it' -ForEach @(
-            @{ Command = 'New-EntraGroup'; Arguments = @{ GroupKey = 'nested-tier2', 'nested-tier3' } }
-            @{ Command = 'New-EntraGuestUser'; Arguments = @{ GuestKey = 'gmember' } }
-            @{ Command = 'New-EntraApplication'; Arguments = @{ ApplicationKey = 'app-assigned' } }
-        ) {
+        # Without -WhatIf the same run must write, so a recorder that saw nothing cannot pass.
+        It '<Command> writes nothing under -WhatIf to objects already seeded' -ForEach $script:ReusedObjectCases {
             InModuleScope TestEnvironment -Parameters @{ Command = $Command; Arguments = $Arguments } {
                 $null = & $Command @Arguments -WhatIf -WarningAction SilentlyContinue
                 $script:TestWrites.Count | Should-Be 0
@@ -111,7 +121,8 @@ Describe 'Add-EntraUnitMember' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'Add-EntraUnitMember places nothing and reports none placed under -WhatIf' {
             InModuleScope TestEnvironment {
-                $placed = Add-EntraUnitMember -UnitId 'au-Groups' -UnitName 'ENTRALAB-Groups' -ObjectId 'one', 'two' -WhatIf
+                $memberArgs = @{ UnitId = 'au-Groups'; UnitName = 'ENTRALAB-Groups'; ObjectId = 'one', 'two' }
+                $placed = Add-EntraUnitMember @memberArgs -WhatIf
 
                 $placed | Should-Be 0
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly

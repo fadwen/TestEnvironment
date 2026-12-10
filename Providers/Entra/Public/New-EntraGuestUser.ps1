@@ -241,8 +241,8 @@ function New-EntraGuestUser {
 
         # Asked here as well as at creation, because an identity reused from an earlier run was
         # never asked about, and its memberships are written all the same.
-        if ($memberRequests.Count -gt 0 -and
-            $PSCmdlet.ShouldProcess('seeded groups', "Add $($memberRequests.Count) external identity membership(s)")) {
+        $memberAction = "Add $($memberRequests.Count) external identity membership(s)"
+        if ($memberRequests.Count -gt 0 -and $PSCmdlet.ShouldProcess('seeded groups', $memberAction)) {
             $batchArgs = @{
                 Request = $memberRequests.ToArray()
                 Connection = $connection
