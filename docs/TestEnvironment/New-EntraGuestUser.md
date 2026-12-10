@@ -144,7 +144,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created guests
+Returns the external identities this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -244,7 +244,7 @@ This command does not accept pipeline input.
 
 ### EntraGuestUser
 
-One object per guest created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per external identity that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

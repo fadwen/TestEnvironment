@@ -122,7 +122,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created locations
+Returns the locations this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -201,7 +201,7 @@ This command does not accept pipeline input.
 
 ### EntraNamedLocation
 
-One object per named location created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per named location that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

@@ -104,7 +104,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created strengths
+Returns the strengths this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -204,7 +204,7 @@ This command does not accept pipeline input.
 
 ### EntraAuthenticationStrength
 
-One object per authentication strength created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per authentication strength that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

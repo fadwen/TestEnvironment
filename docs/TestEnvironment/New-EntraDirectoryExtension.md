@@ -137,7 +137,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created extensions
+Returns the extensions Graph confirms are present at the end of the run
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -237,7 +237,7 @@ This command does not accept pipeline input.
 
 ### EntraDirectoryExtension
 
-One object per extension attribute created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per extension attribute that Graph confirms is present at the end of the run, whether this run created it or it existed already. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 
