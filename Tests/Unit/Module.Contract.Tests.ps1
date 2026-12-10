@@ -1360,6 +1360,91 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'declares the named type of the module function it returns, not PSCustomObject' {
+        # FUN-10, for a function that builds nothing itself and returns what another function in
+        # the module built: the seven provider verifiers return New-TestEnvironmentVerification.
+        # Where every value it returns comes from one such call, and the called function names
+        # its type, the caller names the same type.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findForwardedOutputType = {
+            param([object[]]$Sources)
+
+            $isFunction = {
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+            }
+            $declared = @{}
+            foreach ($source in $Sources) {
+                foreach ($function in $source.Ast.FindAll($isFunction, $true)) {
+                    $paramBlock = $function.Body.ParamBlock
+                    if ($null -eq $paramBlock) { continue }
+                    $outputType = @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })
+                    if ($outputType.Count -eq 1) { $declared[$function.Name] = $outputType[0].Extent.Text }
+                }
+            }
+
+            foreach ($source in $Sources) {
+                foreach ($function in $source.Ast.FindAll($isFunction, $true)) {
+                    if (-not $declared.ContainsKey($function.Name) -or
+                        $declared[$function.Name] -notmatch '^\[OutputType\(\[PSCustomObject\]\)\]$') {
+                        continue
+                    }
+
+                    $returns = @($function.Body.FindAll({
+                                param($node)
+                                $node -is [System.Management.Automation.Language.ReturnStatementAst] -and
+                                $null -ne $node.Pipeline
+                            }, $true))
+                    $types = @(foreach ($return in $returns) {
+                            $elements = @($return.Pipeline.PipelineElements)
+                            $name = $null
+                            if ($elements.Count -eq 1 -and
+                                $elements[0] -is [System.Management.Automation.Language.CommandAst]) {
+                                $name = $elements[0].GetCommandName()
+                            }
+                            if ($null -ne $name -and $declared.ContainsKey($name) -and
+                                $declared[$name] -match "^\[OutputType\('([^']+)'\)\]$") {
+                                $Matches[1]
+                            } else {
+                                ''
+                            }
+                        })
+                    $distinct = @($types | Sort-Object -Unique)
+                    if ($distinct.Count -eq 1 -and $distinct[0] -ne '') {
+                        '{0}:{1} {2} {3}' -f $source.Path, $function.Extent.StartLineNumber, $function.Name,
+                        $distinct[0]
+                    }
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding the form it refuses and those it leaves alone.
+        $snippet = @(
+            'function New-Named { [OutputType(''Named'')] param() [PSCustomObject]@{ PSTypeName = ''Named'' } }'
+            'function Get-Forward { [OutputType([PSCustomObject])] param() return New-Named }'
+            'function Get-Declared { [OutputType(''Named'')] param() return New-Named }'
+            'function Get-Other {'
+            '    [OutputType([PSCustomObject])] param()'
+            '    if ($true) { return New-Named }'
+            '    return [PSCustomObject]@{ Name = 1 }'
+            '}'
+            'function Get-Piped {'
+            '    [OutputType([PSCustomObject])] param() return New-Named | Select-Object -First 1'
+            '}'
+        ) -join [Environment]::NewLine
+        $snippetSource = [PSCustomObject]@{
+            Path = 'snippet'
+            Ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        }
+        $found = @(& $findForwardedOutputType @($snippetSource) | ForEach-Object { ($_ -split ' ', 2)[-1] })
+        ($found -join ',') | Should-Be 'Get-Forward Named'
+
+        $offending = @(& $findForwardedOutputType $script:ModuleSource)
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'takes a flag as a switch, never as a bool, and lets a PSCredential take a user name' {
         # FUN-20: a [bool] parameter has to be passed as -Name:$false, and one that defaults to
         # $true cannot be turned off any other way; a switch says the same thing and reads as a

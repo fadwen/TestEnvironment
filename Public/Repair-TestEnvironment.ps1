@@ -6,7 +6,7 @@ function Repair-TestEnvironment {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true)]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentRepair')]
     param(
         [Parameter()]
         [switch]$SkipMembership

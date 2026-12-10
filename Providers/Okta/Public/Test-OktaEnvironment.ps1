@@ -27,7 +27,7 @@ function Test-OktaEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
+        TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
         Test-OktaEnvironment
 
@@ -38,7 +38,7 @@ function Test-OktaEnvironment {
         Gates a script on the org matching the data.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentVerification')]
     param(
         [Parameter()]
         [switch]$SkipMembership,

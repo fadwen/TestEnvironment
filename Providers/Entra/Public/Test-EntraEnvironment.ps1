@@ -28,7 +28,7 @@ function Test-EntraEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestEnvironmentVerification. Passed is $true when every check passed.
+        TestEnvironmentVerification. Passed is $true when every check passed.
     .EXAMPLE
         Test-EntraEnvironment
 
@@ -39,7 +39,7 @@ function Test-EntraEnvironment {
         Lists only the checks that failed, with their missing and unexpected names.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentVerification')]
     param(
         [Parameter()]
         [switch]$SkipMembership,
