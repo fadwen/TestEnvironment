@@ -18,7 +18,7 @@ function Disconnect-AuthentikEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl and Identity, when -PassThru is supplied.
+        AuthentikDisconnectResult, with BaseUrl and Identity, when -PassThru is supplied.
 
     .EXAMPLE
         Disconnect-AuthentikEnvironment
@@ -34,7 +34,7 @@ function Disconnect-AuthentikEnvironment {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikDisconnectResult')]
     param(
         [Parameter()]
         [switch]$PassThru

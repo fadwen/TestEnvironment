@@ -33,7 +33,7 @@ function Get-PingOneAccessToken {
         None.
 
     .OUTPUTS
-        PSCustomObject describing the token, or System.String with -AsPlainText.
+        PingOneAccessToken, describing the token, or System.String with -AsPlainText.
 
     .EXAMPLE
         Get-TestAccessToken
@@ -56,7 +56,7 @@ function Get-PingOneAccessToken {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneAccessToken', [string])]
     param(
         [Parameter()]
         [switch]$AsPlainText,

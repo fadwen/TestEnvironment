@@ -27,7 +27,7 @@ function New-TestIdentity {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestIdentity
+        TestIdentity
     .EXAMPLE
         $person = @{ DisplayName = $user.displayName; Enabled = $user.accountEnabled }
         New-TestIdentity -Provider Entra -Login 'ZZ-TEST-jnino@lab.example.com' -Key 'jnino' @person
@@ -35,7 +35,7 @@ function New-TestIdentity {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds an object in memory and changes nothing outside it.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestIdentity')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Provider,

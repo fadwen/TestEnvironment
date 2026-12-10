@@ -6,7 +6,7 @@ function Compare-TestEnvironment {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentComparison')]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
         [ValidateCount(2, 2)]

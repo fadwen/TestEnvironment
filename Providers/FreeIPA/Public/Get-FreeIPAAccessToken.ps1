@@ -21,7 +21,7 @@ function Get-FreeIPAAccessToken {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Identity, AuthType, CookieName, Referer and Token; or
+        FreeIPAAccessToken, with BaseUrl, Identity, AuthType, CookieName, Referer and Token; or
         with -AsPlainText, the cookie value as a string.
 
     .EXAMPLE
@@ -40,7 +40,7 @@ function Get-FreeIPAAccessToken {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
         Justification = 'The cookie is already in memory; the SecureString is the safer return shape.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject], [string])]
+    [OutputType('FreeIPAAccessToken', [string])]
     param(
         [Parameter()]
         [switch]$AsPlainText

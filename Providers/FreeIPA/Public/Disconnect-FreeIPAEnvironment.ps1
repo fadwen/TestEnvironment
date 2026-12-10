@@ -18,7 +18,7 @@ function Disconnect-FreeIPAEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl and Identity, when -PassThru is supplied.
+        FreeIPADisconnectResult, with BaseUrl and Identity, when -PassThru is supplied.
 
     .EXAMPLE
         Disconnect-FreeIPAEnvironment
@@ -34,7 +34,7 @@ function Disconnect-FreeIPAEnvironment {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPADisconnectResult')]
     param(
         [Parameter()]
         [switch]$PassThru

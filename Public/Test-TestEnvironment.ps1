@@ -6,7 +6,7 @@ function Test-TestEnvironment {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentVerification')]
     param()
 
     dynamicparam {

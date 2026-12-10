@@ -28,7 +28,7 @@ function Get-AuthentikServiceApp {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Username, UserPk, Protection, VaultName, SecretName,
+        AuthentikServiceAppStatus, with BaseUrl, Username, UserPk, Protection, VaultName, SecretName,
         CredentialPath, CreatedUtc, AccountExists and CredentialWorks.
 
     .EXAMPLE
@@ -47,7 +47,7 @@ function Get-AuthentikServiceApp {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path to a credential record, not a credential.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikServiceAppStatus')]
     param(
         [Parameter()]
         [string]$CredentialPath,

@@ -89,7 +89,7 @@ function Connect-PingOneEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject describing the connection, when -PassThru is used.
+        PingOneConnection, describing the connection, when -PassThru is used.
 
     .EXAMPLE
         $secret = Read-Host 'Worker secret' -AsSecureString
@@ -121,7 +121,7 @@ function Connect-PingOneEnvironment {
     #>
 
     [CmdletBinding(DefaultParameterSetName = 'Secret')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneConnection')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidatePattern('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')]
