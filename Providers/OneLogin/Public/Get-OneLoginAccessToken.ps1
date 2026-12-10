@@ -52,7 +52,7 @@ function Get-OneLoginAccessToken {
     #>
 
     [CmdletBinding()]
-    [OutputType('OneLoginAccessToken')]
+    [OutputType('OneLoginAccessToken', [string])]
     param(
         [Parameter()]
         [switch]$AsPlainText,

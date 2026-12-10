@@ -56,7 +56,7 @@ function Get-PingOneAccessToken {
     #>
 
     [CmdletBinding()]
-    [OutputType('PingOneAccessToken')]
+    [OutputType('PingOneAccessToken', [string])]
     param(
         [Parameter()]
         [switch]$AsPlainText,

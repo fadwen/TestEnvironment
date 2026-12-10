@@ -1364,7 +1364,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # FUN-10, for a function that builds nothing itself and returns what another function in
         # the module built: the seven provider verifiers return New-TestEnvironmentVerification.
         # Where every value it returns comes from one such call, and the called function names
-        # its type, the caller names the same type.
+        # its type, the caller names the same type: not PSCustomObject, and not a name that
+        # drifted from the called function's.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
 
         $findForwardedOutputType = {
@@ -1386,10 +1387,11 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
             foreach ($source in $Sources) {
                 foreach ($function in $source.Ast.FindAll($isFunction, $true)) {
-                    if (-not $declared.ContainsKey($function.Name) -or
-                        $declared[$function.Name] -notmatch '^\[OutputType\(\[PSCustomObject\]\)\]$') {
-                        continue
-                    }
+                    if (-not $declared.ContainsKey($function.Name)) { continue }
+                    $unnamed = $declared[$function.Name] -match '^\[OutputType\(\[PSCustomObject\]\)\]$'
+                    $ownNames = @([regex]::Matches($declared[$function.Name], "'([^']+)'") |
+                            ForEach-Object { $_.Groups[1].Value })
+                    if (-not $unnamed -and $ownNames.Count -eq 0) { continue }
 
                     $returns = @($function.Body.FindAll({
                                 param($node)
@@ -1411,7 +1413,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                             }
                         })
                     $distinct = @($types | Sort-Object -Unique)
-                    if ($distinct.Count -eq 1 -and $distinct[0] -ne '') {
+                    if ($distinct.Count -eq 1 -and $distinct[0] -ne '' -and
+                        ($unnamed -or $ownNames -notcontains $distinct[0])) {
                         '{0}:{1} {2} {3}' -f $source.Path, $function.Extent.StartLineNumber, $function.Name,
                         $distinct[0]
                     }
@@ -1432,13 +1435,14 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             'function Get-Piped {'
             '    [OutputType([PSCustomObject])] param() return New-Named | Select-Object -First 1'
             '}'
+            'function Get-Drifted { [OutputType(''Old'')] param() return New-Named }'
         ) -join [Environment]::NewLine
         $snippetSource = [PSCustomObject]@{
             Path = 'snippet'
             Ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
         }
         $found = @(& $findForwardedOutputType @($snippetSource) | ForEach-Object { ($_ -split ' ', 2)[-1] })
-        ($found -join ',') | Should-Be 'Get-Forward Named'
+        ($found -join ',') | Should-Be 'Get-Forward Named,Get-Drifted Named'
 
         $offending = @(& $findForwardedOutputType $script:ModuleSource)
 
@@ -1490,7 +1494,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     It 'declares the named type a function emits, not PSCustomObject' {
         # FUN-10: [OutputType([PSCustomObject])] says nothing a caller can use, and where every
         # object a function builds carries one PSTypeName, the attribute can name it. Functions
-        # that also build an unnamed object, or none, are left to the rest of that work.
+        # that also build an unnamed object, or none, are left to the rest of that work. A
+        # declared name is a second copy of the PSTypeName, so where every object carries one
+        # name the declaration must list it, or a renamed PSTypeName leaves a stale declaration.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
 
         $findUnnamedOutputType = {
@@ -1504,9 +1510,14 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 $paramBlock = $function.Body.ParamBlock
                 if ($null -eq $paramBlock) { continue }
                 $outputType = @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })
-                if ($outputType.Count -eq 0 -or $outputType[0].Extent.Text -notmatch '\[PSCustomObject\]') {
-                    continue
-                }
+                if ($outputType.Count -eq 0) { continue }
+                $unnamed = $outputType[0].Extent.Text -match '\[PSCustomObject\]'
+                $ownNames = @(foreach ($argument in $outputType[0].PositionalArguments) {
+                        if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                            $argument.Value
+                        }
+                    })
+                if (-not $unnamed -and $ownNames.Count -eq 0) { continue }
 
                 $literals = @($function.Body.FindAll({
                             param($node)
@@ -1521,7 +1532,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                         if ($pair.Count -eq 0) { '' } else { $pair[0].Item2.Extent.Text }
                     })
                 $distinct = @($typeNames | Sort-Object -Unique)
-                if ($distinct.Count -eq 1 -and $distinct[0] -ne '') {
+                if ($distinct.Count -eq 1 -and $distinct[0] -ne '' -and
+                    ($unnamed -or $ownNames -notcontains $distinct[0].Trim('''', '"'))) {
                     '{0}:{1} {2} {3}' -f $Path, $function.Extent.StartLineNumber, $function.Name, $distinct[0]
                 }
             }
@@ -1543,14 +1555,66 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             '    [PSCustomObject]@{ PSTypeName = ''One'' }'
             '    [PSCustomObject]@{ PSTypeName = ''One'' }'
             '}'
+            'function Get-Drifted { [OutputType(''Old'')] param() [PSCustomObject]@{ PSTypeName = ''New'' } }'
+            'function Get-Also {'
+            '    [OutputType(''One'', [string])] param() [PSCustomObject]@{ PSTypeName = ''One'' }'
+            '}'
         ) -join [Environment]::NewLine
         $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
         $found = @(& $findUnnamedOutputType $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
-        ($found -join ',') | Should-Be "Get-Named 'Named',Get-Two 'One'"
+        ($found -join ',') | Should-Be "Get-Named 'Named',Get-Two 'One',Get-Drifted 'New'"
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
                 & $findUnnamedOutputType $source.Ast $source.Path
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'lists [string] among the declared types where -AsPlainText returns text' {
+        # FUN-10 and DOC-06: -AsPlainText turns a token or a password into a string, so a function
+        # that offers it declares [string] beside the object it returns otherwise, as its help
+        # says, whichever provider it belongs to.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findPlainTextWithoutString = {
+            param($Ast, [string]$Path)
+
+            $functions = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true)
+            foreach ($function in $functions) {
+                $paramBlock = $function.Body.ParamBlock
+                if ($null -eq $paramBlock) { continue }
+                $parameterNames = @($paramBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+                if ($parameterNames -notcontains 'AsPlainText') { continue }
+
+                $declaredTypes = @($paramBlock.Attributes |
+                        Where-Object { $_.TypeName.Name -eq 'OutputType' } |
+                        ForEach-Object { $_.PositionalArguments } |
+                        Where-Object { $_ -is [System.Management.Automation.Language.TypeExpressionAst] } |
+                        ForEach-Object { $_.TypeName.GetReflectionType() })
+                if ($declaredTypes -notcontains [string]) {
+                    '{0}:{1} {2}' -f $Path, $function.Extent.StartLineNumber, $function.Name
+                }
+            }
+        }
+
+        $snippet = @(
+            'function Get-Both { [OutputType(''Token'', [string])] param([switch]$AsPlainText) }'
+            'function Get-Missing { [OutputType(''Token'')] param([switch]$AsPlainText) }'
+            'function Get-Plain { [OutputType(''Token'')] param([switch]$Raw) }'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findPlainTextWithoutString $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ')[-1] })
+        ($found -join ',') | Should-Be 'Get-Missing'
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                & $findPlainTextWithoutString $source.Ast $source.Path
             }
         )
 
