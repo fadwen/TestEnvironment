@@ -1402,6 +1402,76 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'declares the named type a function emits, not PSCustomObject' {
+        # FUN-10: [OutputType([PSCustomObject])] says nothing a caller can use, and where every
+        # object a function builds carries one PSTypeName, the attribute can name it. Functions
+        # that also build an unnamed object, or none, are left to the rest of that work.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findUnnamedOutputType = {
+            param($Ast, [string]$Path)
+
+            $functions = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true)
+            foreach ($function in $functions) {
+                $paramBlock = $function.Body.ParamBlock
+                if ($null -eq $paramBlock) { continue }
+                $outputType = @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })
+                if ($outputType.Count -eq 0 -or $outputType[0].Extent.Text -notmatch '\[PSCustomObject\]') {
+                    continue
+                }
+
+                $literals = @($function.Body.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.ConvertExpressionAst] -and
+                            $node.Type.TypeName.Name -eq 'PSCustomObject' -and
+                            $node.Child -is [System.Management.Automation.Language.HashtableAst]
+                        }, $true))
+                if ($literals.Count -eq 0) { continue }
+                $typeNames = @(foreach ($literal in $literals) {
+                        $pair = @($literal.Child.KeyValuePairs |
+                                Where-Object { $_.Item1.Extent.Text -eq 'PSTypeName' })
+                        if ($pair.Count -eq 0) { '' } else { $pair[0].Item2.Extent.Text }
+                    })
+                $distinct = @($typeNames | Sort-Object -Unique)
+                if ($distinct.Count -eq 1 -and $distinct[0] -ne '') {
+                    '{0}:{1} {2} {3}' -f $Path, $function.Extent.StartLineNumber, $function.Name, $distinct[0]
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding the form it refuses and those it leaves alone.
+        $snippet = @(
+            'function Get-Named {'
+            '    [OutputType([PSCustomObject])] param() [PSCustomObject]@{ PSTypeName = ''Named'' }'
+            '}'
+            'function Get-Declared { [OutputType(''Named'')] param() [PSCustomObject]@{ PSTypeName = ''Named'' } }'
+            'function Get-Unnamed { [OutputType([PSCustomObject])] param() [PSCustomObject]@{ Name = 1 } }'
+            'function Get-Mixed {'
+            '    [OutputType([PSCustomObject])] param()'
+            '    [PSCustomObject]@{ PSTypeName = ''Named''; Inner = [PSCustomObject]@{ Name = 1 } }'
+            '}'
+            'function Get-Two {'
+            '    [OutputType([PSCustomObject], [string])] param()'
+            '    [PSCustomObject]@{ PSTypeName = ''One'' }'
+            '    [PSCustomObject]@{ PSTypeName = ''One'' }'
+            '}'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findUnnamedOutputType $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
+        ($found -join ',') | Should-Be "Get-Named 'Named',Get-Two 'One'"
+
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                & $findUnnamedOutputType $source.Ast $source.Path
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'finds a string parameter named for a secret, and no other' {
         $source = @'
 function Set-Example {

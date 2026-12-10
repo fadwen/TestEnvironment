@@ -21,14 +21,14 @@ function Get-EntraCapability {
         None.
 
     .OUTPUTS
-        PSCustomObject with Known, EntraP1, EntraP2 and Plans, the provisioned plan names
+        EntraCapability, with Known, EntraP1, EntraP2 and Plans, the provisioned plan names
     .EXAMPLE
         Get-EntraCapability -Connection $candidate
 
         Known True, EntraP1 False, EntraP2 False for a tenant on free Entra ID.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('EntraCapability')]
     param(
         [Parameter(Mandatory = $true)]
         [hashtable]$Connection

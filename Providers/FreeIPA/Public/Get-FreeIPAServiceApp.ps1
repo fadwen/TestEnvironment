@@ -29,7 +29,7 @@ function Get-FreeIPAServiceApp {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Username, Protection, VaultName, SecretName, PinnedCa,
+        FreeIPAServiceAppStatus, with BaseUrl, Username, Protection, VaultName, SecretName, PinnedCa,
         CredentialPath, CreatedUtc, AccountExists and CredentialWorks.
 
     .EXAMPLE
@@ -48,7 +48,7 @@ function Get-FreeIPAServiceApp {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path to a credential record, not a credential.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAServiceAppStatus')]
     param(
         [Parameter()]
         [string]$CredentialPath,

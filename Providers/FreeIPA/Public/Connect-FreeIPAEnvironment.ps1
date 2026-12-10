@@ -67,7 +67,7 @@ function Connect-FreeIPAEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject. The connection, when -PassThru is supplied.
+        FreeIPAConnection. The connection, when -PassThru is supplied.
 
     .EXAMPLE
         $realm = @{ BaseUrl = 'https://ipa.example.com'; CertificateAuthorityPath = './ca.crt' }
@@ -95,7 +95,7 @@ function Connect-FreeIPAEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'ServiceAccount',
         Justification = 'Selects the parameter set; the set name is what the body switches on.')]
     [CmdletBinding(DefaultParameterSetName = 'Credential')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAConnection')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidatePattern('^https?://')]

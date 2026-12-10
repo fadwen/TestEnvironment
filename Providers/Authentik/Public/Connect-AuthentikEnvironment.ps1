@@ -49,7 +49,7 @@ function Connect-AuthentikEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject. The connection, when -PassThru is supplied.
+        AuthentikConnection. The connection, when -PassThru is supplied.
 
     .EXAMPLE
         Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $token
@@ -76,7 +76,7 @@ function Connect-AuthentikEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'ServiceAccount',
         Justification = 'Selects the parameter set; the set name is what the body switches on.')]
     [CmdletBinding(DefaultParameterSetName = 'ApiToken')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikConnection')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidatePattern('^https?://')]

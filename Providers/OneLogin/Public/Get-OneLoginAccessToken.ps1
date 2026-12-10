@@ -29,7 +29,7 @@ function Get-OneLoginAccessToken {
         None.
 
     .OUTPUTS
-        PSCustomObject describing the token, or System.String with -AsPlainText.
+        OneLoginAccessToken, describing the token, or System.String with -AsPlainText.
 
     .EXAMPLE
         Get-TestAccessToken
@@ -52,7 +52,7 @@ function Get-OneLoginAccessToken {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginAccessToken')]
     param(
         [Parameter()]
         [switch]$AsPlainText,

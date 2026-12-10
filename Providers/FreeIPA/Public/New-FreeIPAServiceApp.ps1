@@ -43,7 +43,7 @@ function New-FreeIPAServiceApp {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Username, AdminGroup, CredentialPath, Protection,
+        FreeIPAServiceApp, with BaseUrl, Username, AdminGroup, CredentialPath, Protection,
         VaultName, HandoverVerified and Warnings.
 
     .EXAMPLE
@@ -71,7 +71,7 @@ function New-FreeIPAServiceApp {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The handover banner is an instruction to the person who just bootstrapped, naming the exact command to connect with from now on. It must survive a caller who is capturing the output.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAServiceApp')]
     param(
         [Parameter()]
         [string]$CredentialPath,
