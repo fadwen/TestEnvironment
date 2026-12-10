@@ -8,6 +8,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`Remove-TestEnvironment -Provider Entra` asks once, naming the tenant.** It asked about each
+  object it was about to delete, so an interactive teardown asked hundreds of questions and none
+  of them said which tenant was about to be emptied, and an unattended run without `-Force` failed
+  on a prompt nobody could answer. It now asks one question through the same rule as every other
+  provider: `-Force` skips it, `-WhatIf` asks nothing, and a session that cannot answer is a
+  refusal. A refusal deletes nothing, and under `-PassThru` the result says `Cancelled`. (#209)
+
 - **Seven Entra commands write each object under `-PassThru` as they make it.**
   `New-EntraAdministrativeUnit`, `New-EntraAuthenticationStrength`,
   `New-EntraConditionalAccessPolicy`, `New-EntraDirectoryRole`, `New-EntraNamedLocation`,

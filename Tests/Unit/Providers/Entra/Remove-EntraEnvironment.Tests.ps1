@@ -210,6 +210,89 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
         }
     }
 
+    Context 'One question for the whole run' {
+        # Every teardown asks once through Confirm-TestTeardown, naming the target. Entra used
+        # to ask about each object, and an unattended run without -Force failed on a prompt
+        # it could not answer instead of being refused.
+
+        It 'asks once, naming the tenant and the prefix, then deletes without asking again' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+
+                $result = Remove-EntraEnvironment -PassThru
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $Question -like "*'ENTRALAB-'*" -and $Question -like '*Contoso (00000000-0000-0000-0000-000000000001)*' -and
+                    $Caption -eq 'Remove Entra test environment'
+                }
+                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-BeGreaterThan 0
+                $result.Cancelled | Should-BeFalse
+            }
+        }
+
+        It 'deletes nothing when the answer is no, and says it was cancelled' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $result = Remove-EntraEnvironment -PassThru
+
+                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-Be 0
+                Should-NotInvoke Get-EntraSeededObject
+                $result | Should-HaveType 'EntraTeardownResult'
+                $result.Cancelled | Should-BeTrue
+                $result.RemovedCount | Should-Be 0
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Teardown cancelled.' }
+            }
+        }
+
+        It 'writes nothing to the pipeline on a refusal without -PassThru' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                @(Remove-EntraEnvironment) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'does not ask under -Force' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+
+                Remove-EntraEnvironment -Force | Out-Null
+
+                Should-NotInvoke Confirm-TestTeardown
+                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-BeGreaterThan 0
+            }
+        }
+
+        It 'asks nothing under -WhatIf, with or without -Force, and deletes nothing' -ForEach @(
+            @{ Label = '-WhatIf'; WithForce = $false }
+            @{ Label = '-WhatIf -Force'; WithForce = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ WithForce = $WithForce } {
+                param($WithForce)
+                Mock Confirm-TestTeardown { $true }
+
+                Remove-EntraEnvironment -WhatIf -Force:$WithForce | Out-Null
+
+                Should-NotInvoke Confirm-TestTeardown
+                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-Be 0
+            }
+        }
+
+        It 'names the recycle bin purge in the question when -PurgeRecycleBin is given' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $null = Remove-EntraEnvironment -PurgeRecycleBin
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter { $Question -like '*-PurgeRecycleBin*cannot be undone*' }
+            }
+        }
+    }
+
     Context 'Keep' {
 
         It 'leaves a kept layer entirely alone' {

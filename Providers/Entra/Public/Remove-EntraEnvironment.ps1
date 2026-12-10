@@ -56,7 +56,10 @@
         the judgement altogether.
 
     .PARAMETER Force
-        Suppresses the confirmation prompt
+        Skips the one confirmation question. Without it the command asks once, naming the
+        tenant, whether to go ahead, and a session that cannot answer, such as a scheduled task
+        or a CI runner, is taken as a refusal, so an unattended teardown needs -Force. -WhatIf
+        still wins: with both, nothing is deleted.
 
     .PARAMETER ShowProgress
         Draws a progress bar
@@ -136,15 +139,52 @@
     $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
 
-    # -Force must not override -WhatIf. ShouldProcess already handles this, but ConfirmPreference
-    # is what suppresses the prompt, and setting it unconditionally would make -Force silently
-    # win over a -WhatIf passed alongside it.
-    if ($Force -and -not $WhatIfPreference) {
-        $ConfirmPreference = 'None'
-    }
-
     $removed = [System.Collections.Generic.List[object]]::new()
     $skipped = [System.Collections.Generic.List[object]]::new()
+
+    # One shape for a finished run and a cancelled one, so a caller branches on Cancelled alone.
+    $newResult = {
+        param([bool]$Cancelled)
+        [PSCustomObject]@{
+            PSTypeName = 'EntraTeardownResult'
+            TenantId = $connection.TenantId
+            TenantName = $connection.TenantName
+            Prefix = $marker.Prefix
+            Cancelled = $Cancelled
+            RemovedCount = $removed.Count
+            SkippedCount = $skipped.Count
+            Removed = $removed.ToArray()
+            Skipped = $skipped.ToArray()
+        }
+    }
+
+    # The one question, asked once for the run and never under -WhatIf, which deletes nothing.
+    # A yes, or -Force, clears ConfirmPreference so the per-object ShouldProcess calls below
+    # stay the gate for -WhatIf without asking again: ConfirmImpact = High would otherwise ask
+    # about every object. Never under -WhatIf, or -Force would win over it.
+    $isWhatIf = [bool]$WhatIfPreference
+    if (-not $Force -and -not $isWhatIf) {
+        $tenant = if ($connection.TenantName) {
+            '{0} ({1})' -f $connection.TenantName, $connection.TenantId
+        } else {
+            $connection.TenantId
+        }
+        $prompt = ("This deletes every object tagged '$($marker.Prefix)' in tenant $tenant. Users, " +
+            'groups and applications go to the recycle bin for 30 days; devices, named locations ' +
+            'and Conditional Access policies cannot be restored.')
+        if ($PurgeRecycleBin) {
+            $prompt += ' -PurgeRecycleBin then purges the recycle bin, which cannot be undone.'
+        }
+        $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Entra test environment'
+        if (-not $confirmed) {
+            Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
+            if ($PassThru) { return (& $newResult $true) }
+            return
+        }
+    }
+    if (-not $isWhatIf) {
+        $ConfirmPreference = 'None'
+    }
 
     $shouldRun = { param($Layer) $Keep -notcontains $Layer }
 
@@ -671,16 +711,7 @@
 
     Write-TestProgress -Activity 'Removing environment' -Completed -ShowProgress:$ShowProgress
 
-    $result = [PSCustomObject]@{
-        PSTypeName = 'EntraTeardownResult'
-        TenantId = $connection.TenantId
-        TenantName = $connection.TenantName
-        Prefix = $marker.Prefix
-        RemovedCount = $removed.Count
-        SkippedCount = $skipped.Count
-        Removed = $removed.ToArray()
-        Skipped = $skipped.ToArray()
-    }
+    $result = & $newResult $false
 
     if ($skipped.Count -gt 0) {
         Write-Warning ("$($skipped.Count) object(s) were not removed. Inspect the Skipped collection with " +
