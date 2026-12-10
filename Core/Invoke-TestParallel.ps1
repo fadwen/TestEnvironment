@@ -39,7 +39,7 @@ function Invoke-TestParallel {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestParallelResult per item: Index, Input, Output, Error, Success
+        TestParallelResult, one per item, with Index, Input, Output, Error, Success
     .EXAMPLE
         Invoke-TestParallel -InputObject $rows -Parameter @{ Connection = $connection } -ScriptBlock {
                 param($Item, $Parameter)
@@ -50,7 +50,7 @@ function Invoke-TestParallel {
         Creates the users four at a time and returns one result per row, in row order.
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestParallelResult')]
     param(
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
