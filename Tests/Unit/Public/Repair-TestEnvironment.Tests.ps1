@@ -19,6 +19,119 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Helpers\CommandAst.ps1')
+
+    function Get-TestVerifierCheck {
+        <#
+        .SYNOPSIS
+        Sorts the New-TestEnvironmentCheck calls in a verifier's source by what they build.
+
+        .DESCRIPTION
+        Reads every New-TestEnvironmentCheck call in a parsed source, with its arguments on the
+        call and in any table it splats, and emits one object per call. Kind is Count for an
+        observational count (-FoundCount and no -ExpectedCount), Judged for every other check,
+        with the literal -Name in Name, and Unreadable for a call whose arguments or name cannot
+        be read from the source: a splat with no hashtable before it, an argument with no
+        parameter name, or a judged check whose -Name is not a string constant. A judged check
+        the repair map must cover is never left out without saying so.
+
+        .PARAMETER Ast
+        The parsed verifier.
+
+        .PARAMETER Path
+        The file the source came from, written into each object.
+
+        .EXAMPLE
+        Get-TestVerifierCheck -Ast $ast -Path $file
+
+        Emits one object for each New-TestEnvironmentCheck call in the file.
+
+        .INPUTS
+        None.
+
+        .OUTPUTS
+        TestEnvironment.Tests.VerifierCheck, with Kind, Name, Location and Reason.
+        #>
+        [CmdletBinding()]
+        [OutputType('TestEnvironment.Tests.VerifierCheck')]
+        param(
+            [Parameter(Mandatory)]
+            [System.Management.Automation.Language.Ast]$Ast,
+
+            [Parameter(Mandatory)]
+            [string]$Path
+        )
+
+        $switches = 'IgnoreCase', 'MissingOnly'
+        $calls = $Ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -eq 'New-TestEnvironmentCheck'
+            }, $true)
+        foreach ($call in $calls) {
+            $location = '{0}:{1}' -f $Path, $call.Extent.StartLineNumber
+            $arguments = @{}
+            $problem = $null
+
+            $elements = @($call.CommandElements)
+            for ($index = 1; $index -lt $elements.Count; $index++) {
+                $element = $elements[$index]
+                if ($element -is [System.Management.Automation.Language.CommandParameterAst]) {
+                    $value = $element.Argument
+                    if ($null -eq $value -and $switches -notcontains $element.ParameterName -and
+                        $index + 1 -lt $elements.Count) {
+                        $index++
+                        $value = $elements[$index]
+                    }
+                    $arguments[$element.ParameterName] = $value
+                } elseif ($element -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $element.Splatted) {
+                    # Resolved by Get-TestSplatTable below.
+                    continue
+                } else {
+                    $problem = "an argument with no parameter name: $($element.Extent.Text)"
+                }
+            }
+
+            foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $Ast)) {
+                if ($null -eq $splat.Table) {
+                    $problem = "@$($splat.Name) is splatted, and no hashtable is assigned to it before the call"
+                    continue
+                }
+                foreach ($pair in $splat.Table.KeyValuePairs) {
+                    $value = $pair.Item2
+                    $isOneExpression = $value -is [System.Management.Automation.Language.PipelineAst] -and
+                        @($value.PipelineElements).Count -eq 1 -and
+                        $value.PipelineElements[0] -is [System.Management.Automation.Language.CommandExpressionAst]
+                    if ($isOneExpression) {
+                        $value = $value.PipelineElements[0].Expression
+                    }
+                    $arguments[$pair.Item1.Extent.Text.Trim('''', '"')] = $value
+                }
+            }
+
+            $kind = 'Judged'
+            $name = $null
+            if ($null -ne $problem) {
+                $kind = 'Unreadable'
+            } elseif ($arguments.ContainsKey('FoundCount') -and -not $arguments.ContainsKey('ExpectedCount')) {
+                $kind = 'Count'
+            } elseif ($arguments['Name'] -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                $name = $arguments['Name'].Value
+            } else {
+                $kind = 'Unreadable'
+                $problem = 'a judged check whose -Name is not a string constant'
+            }
+
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.VerifierCheck'
+                Kind = $kind
+                Name = $name
+                Location = $location
+                Reason = $problem
+            }
+        }
+    }
 }
 
 Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
@@ -108,23 +221,51 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'reads every check call it can, and names the one it cannot' {
+        # The rule itself, on one snippet: a literal name, one from a splatted table, an
+        # observational count by name or by splat, and the three calls a repair map could not
+        # be held to, each reported with its line.
+        $snippet = @(
+            '$checks.Add((New-TestEnvironmentCheck -Name ''Users'' -Expected $a -Found $b))'
+            '$pairs = @{ Name = ''Groups''; Expected = $a; Found = $b; IgnoreCase = $true }'
+            '$checks.Add((New-TestEnvironmentCheck @pairs))'
+            '$checks.Add((New-TestEnvironmentCheck -Name $type -FoundCount $count))'
+            '$counted = @{ FoundCount = $count }'
+            '$checks.Add((New-TestEnvironmentCheck -Name $type @counted))'
+            '$checks.Add((New-TestEnvironmentCheck -Name $label -Expected $a -Found $b))'
+            '$judgedCount = @{ ExpectedCount = 3 }'
+            '$checks.Add((New-TestEnvironmentCheck -Name $label -FoundCount $count @judgedCount))'
+            '$checks.Add((New-TestEnvironmentCheck -Name ''Roles'' @neverAssigned))'
+        ) -join [Environment]::NewLine
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' |
+                ForEach-Object { '{0} {1} {2}' -f $_.Kind, $_.Name, $_.Location })
+
+        ($found -join '; ') | Should-Be (@(
+                'Judged Users snippet:1', 'Judged Groups snippet:3', 'Count  snippet:4', 'Count  snippet:6',
+                'Unreadable  snippet:7', 'Unreadable  snippet:9', 'Unreadable  snippet:10'
+            ) -join '; ')
+    }
+
     It 'the <Name> provider''s repair map covers every check its verifier judges, with steps the orchestrator knows' -ForEach $script:Provider {
-        InModuleScope TestEnvironment -Parameters @{ Provider = $Name; ModuleRoot = $script:ModuleRoot } {
-            param($Provider, $ModuleRoot)
+        # Every judged check the verifier builds, read from its source with the arguments it
+        # splats. A call that cannot be read fails here, naming its line, rather than being left
+        # out of the map without a word.
+        $file = Join-Path -Path $script:ModuleRoot -ChildPath ('Providers\{0}\Public\Test-{0}Environment.ps1' -f $Name)
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
+        $checks = @(Get-TestVerifierCheck -Ast $ast -Path $file)
+        $unreadable = @($checks | Where-Object { $_.Kind -eq 'Unreadable' } |
+                ForEach-Object { '{0}: {1}' -f $_.Location, $_.Reason })
+        ($unreadable -join '; ') | Should-Be ''
+        $judgedNames = @($checks | Where-Object { $_.Kind -eq 'Judged' } | ForEach-Object { $_.Name })
+
+        InModuleScope TestEnvironment -Parameters @{ Provider = $Name; Judged = $judgedNames } {
+            param($Provider, $Judged)
             $map = Get-Variable -Name ('{0}RepairStep' -f $Provider) -Scope Script -ValueOnly -ErrorAction SilentlyContinue
             $map | Should-NotBeNull
 
-            # Every judged check the verifier builds: a New-TestEnvironmentCheck call with a
-            # literal -Name that is not an observational count (-FoundCount with no -ExpectedCount).
-            $file = Join-Path -Path $ModuleRoot -ChildPath ('Providers\{0}\Public\Test-{0}Environment.ps1' -f $Provider)
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
-            $judged = foreach ($call in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'New-TestEnvironmentCheck' }, $true)) {
-                $parameters = @($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } | ForEach-Object { $_.ParameterName })
-                if ($parameters -contains 'FoundCount' -and $parameters -notcontains 'ExpectedCount') { continue }
-                $nameIndex = [array]::IndexOf(@($call.CommandElements | ForEach-Object { if ($_ -is [System.Management.Automation.Language.CommandParameterAst]) { $_.ParameterName } else { $null } }), 'Name')
-                $value = $call.CommandElements[$nameIndex + 1]
-                if ($value -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $value.Value }
-            }
+            $judged = $Judged
             @($judged).Count | Should-BeGreaterThan 0
             $uncovered = @($judged | Where-Object { -not $map.Step.ContainsKey($_) })
             ($uncovered -join ', ') | Should-Be ''
