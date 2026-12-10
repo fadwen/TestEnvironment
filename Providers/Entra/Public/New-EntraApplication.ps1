@@ -215,6 +215,7 @@
         if ($unit) {
             $memberArgs = @{
                 UnitId = $unit.id
+                UnitName = $unit.displayName
                 ObjectId = @($created.Id)
                 Connection = $connection
                 Activity = 'Placing applications in their administrative unit'
