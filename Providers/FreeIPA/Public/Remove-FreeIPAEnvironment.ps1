@@ -51,7 +51,10 @@ function Remove-FreeIPAEnvironment {
         names.
 
     .PARAMETER Force
-        Do not prompt. Has no effect under -WhatIf.
+        Skips the one confirmation question. Without it the command asks once whether to go
+        ahead, and a session that cannot answer, such as a scheduled task or a CI runner, is
+        taken as a refusal, so an unattended teardown needs -Force. -WhatIf still wins: with
+        both, nothing is deleted.
 
     .PARAMETER PassThru
         Returns the result object.
@@ -145,12 +148,6 @@ function Remove-FreeIPAEnvironment {
     # without also skipping the preview.
     $isWhatIf = $WhatIfPreference
 
-    # -Force sets the preference rather than short-circuiting ShouldProcess, which is what
-    # keeps -WhatIf working: ShouldProcess is still called and still returns false under it.
-    if ($Force -and -not $isWhatIf) {
-        $ConfirmPreference = 'None'
-    }
-
     if (-not $Force -and -not $isWhatIf) {
         $prompt = ("This permanently deletes every certificate mapping rule, SELinux map, automount location, automember rule, " +
             "token, ID view, service, delegation rule, password policy, role, privilege, permission, " +
@@ -161,6 +158,14 @@ function Remove-FreeIPAEnvironment {
             if ($PassThru) { return Complete-TestResult -Result $results }
             return
         }
+    }
+
+    # Asked once, or told not to ask by -Force: under ConfirmImpact = High the ShouldProcess
+    # call for each object below would otherwise ask again. Setting the preference rather than
+    # short-circuiting ShouldProcess is what keeps -WhatIf working: ShouldProcess is still
+    # called, and still returns false under it.
+    if (-not $isWhatIf) {
+        $ConfirmPreference = 'None'
     }
 
     $first = { param($value) if ($value -is [array]) { if ($value.Count -gt 0) { [string]$value[0] } else { '' } } else { [string]$value } }

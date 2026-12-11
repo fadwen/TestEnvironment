@@ -273,4 +273,50 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'One question' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the user is found, and only once the preference has been reset. Without the
+                # reset there is nothing to delete, so the test fails on the missing delete rather
+                # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{ pk = 11; username = 'awhitfield' })
+                }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-AuthentikRequest {
+                    if ($Method -eq 'GET') { return @() }
+                    $script:Deleted.Add($Path)
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    return $null
+                }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+
+                $null = Remove-AuthentikEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                @($script:Deleted) | Should-BeCollection @('/core/users/11/')
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+
+        It 'deletes nothing when the question is answered no' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+
+                $null = Remove-AuthentikEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-NotInvoke Get-AuthentikSeededObject
+                $script:Deleted | Should-BeCollection -Count 0
+            }
+        }
+    }
 }

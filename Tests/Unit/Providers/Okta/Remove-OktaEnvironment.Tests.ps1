@@ -519,4 +519,58 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'One question' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the user is found, and only once the preference has been reset. Without the
+                # reset there is nothing to delete, so the test fails on the missing delete rather
+                # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                Mock Get-OktaSeededUser {
+                    if ($ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{
+                            id = 'u1'
+                            status = 'ACTIVE'
+                            profile = [PSCustomObject]@{ login = 'awhitfield@oktalab.example.com' }
+                        })
+                }
+                Mock Get-OktaSeededGroup { @() }
+                Mock Get-OktaSeededApp { @() }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET') { return @() }
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    return $null
+                }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+
+                $null = Remove-OktaEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                }
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+
+        It 'deletes nothing when the question is answered no' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+
+                $result = Remove-OktaEnvironment -PassThru
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
+                Should-NotInvoke Get-OktaSeededUser
+                $result | Should-NotBeNull
+            }
+        }
+    }
 }

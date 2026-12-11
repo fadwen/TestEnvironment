@@ -158,6 +158,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta, Authentik and FreeIPA teardowns ask once.** Answering their one question with yes
+  did not end the asking: each then asked again about every object it deleted, often hundreds,
+  unless `-Force` was passed or the operator answered "Yes to All". After a yes they now go ahead
+  without another question, as the Active Directory, Entra, PingOne and OneLogin teardowns do.
+  `-WhatIf` still deletes nothing, and the help of `-Force` says that an unattended teardown
+  needs it. (#231)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and

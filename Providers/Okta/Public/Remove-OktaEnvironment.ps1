@@ -49,7 +49,10 @@
         do without being asked.
 
     .PARAMETER Force
-        Skip the confirmation prompt. Has no effect under -WhatIf.
+        Skips the one confirmation question. Without it the command asks once whether to go
+        ahead, and a session that cannot answer, such as a scheduled task or a CI runner, is
+        taken as a refusal, so an unattended teardown needs -Force. -WhatIf still wins: with
+        both, nothing is deleted.
 
     .PARAMETER PassThru
         Return the detailed results object
@@ -140,15 +143,6 @@
     # the prompt without also skipping the preview.
     $isWhatIf = $WhatIfPreference
 
-    # -Force has to suppress the per-object ShouldProcess prompts as well as the single
-    # ShouldContinue below, or ConfirmImpact = High makes it prompt for every user anyway and
-    # the switch does not mean what it says. Setting the preference rather than short-
-    # circuiting ShouldProcess is the part that keeps -WhatIf working: ShouldProcess is still
-    # called, and still returns false under -WhatIf.
-    if ($Force -and -not $isWhatIf) {
-        $ConfirmPreference = 'None'
-    }
-
     if (-not $Force -and -not $isWhatIf) {
         $prompt = ("This permanently deletes every user, group and group rule tagged " +
             "'$($connection.Prefix)' in $($connection.OrgUrl). Okta has no undo.")
@@ -159,6 +153,14 @@
             if ($PassThru) { return Complete-TestResult -Result $results }
             return
         }
+    }
+
+    # Asked once, or told not to ask by -Force: under ConfirmImpact = High the ShouldProcess
+    # call for each object below would otherwise ask again. Setting the preference rather than
+    # short-circuiting ShouldProcess is what keeps -WhatIf working: ShouldProcess is still
+    # called, and still returns false under it.
+    if (-not $isWhatIf) {
+        $ConfirmPreference = 'None'
     }
 
     # --- 0. Outbound integrations, policies and zones -----------------------------------

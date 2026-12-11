@@ -223,4 +223,51 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             $r.ServiceAccount.Removed | Should-ContainCollection $record
         }
     }
+
+    Context 'One question' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the users are found, and only once the preference has been reset. Without
+                # the reset there is nothing to delete, so the test fails on the missing delete
+                # rather than stopping at a ShouldProcess prompt that an attached console would
+                # wait on.
+                Mock Get-FreeIPASeededObject {
+                    if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{ uid = @('awhitfield') }, [PSCustomObject]@{ uid = @('talvarez') })
+                }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-FreeIPARequest {
+                    $script:Deleted.Add(@{ Method = $Method; Arguments = @($Arguments); Options = $Options })
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    [PSCustomObject]@{ result = [PSCustomObject]@{ failed = @() }; value = @($Arguments) }
+                }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+
+                $r = Remove-FreeIPAEnvironment -PassThru
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'user_del' }
+                @($r.Users.Removed) | Should-BeCollection -Count 2
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+
+        It 'deletes nothing when the question is answered no' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+
+                $null = Remove-FreeIPAEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-NotInvoke Get-FreeIPASeededObject
+                Should-NotInvoke Invoke-FreeIPARequest
+            }
+        }
+    }
 }
