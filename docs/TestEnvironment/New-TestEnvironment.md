@@ -132,6 +132,8 @@ This command does not accept pipeline input.
 
 The provider's seed result when -PassThru is mirrored through and supplied: counts per object type and any errors. Nothing is written to the pipeline otherwise.
 
+For Entra, the result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

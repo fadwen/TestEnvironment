@@ -152,8 +152,9 @@ All notable changes to this module are recorded here. Format follows
   `New-EntraAdministrativeUnit` says which is which in `Created`. `New-EntraDirectoryExtension`
   leaves out an extension Graph does not list back after a run that created one, and
   `Set-EntraLicense` returns every direct assignment it attempted, with `Succeeded` saying
-  whether it took. The help of `New-TestEnvironment -Provider Entra` says the same of each
-  step's `Count`. (#227)
+  whether it took. The help of `New-TestEnvironment` says what each Entra step's `Count`
+  includes: most steps count the objects found already present, while Users and Devices count
+  only what they created and report 0 on a re-run. (#227)
 
 - **`New-TestEnvironment -Provider Entra -WhatIf` no longer writes to the tenant when the objects
   it seeds already exist.** `New-EntraGroup`, `New-EntraGuestUser` and `New-EntraApplication` took
