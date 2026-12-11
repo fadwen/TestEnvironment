@@ -34,8 +34,9 @@
         thirty days, and they behave differently there: a deleted user has its UPN rewritten
         to free the original for reuse, while a deleted group keeps its displayName and
         mailNickname reserved. So a tear-down-then-immediately-re-seed collides on groups and
-        not on users unless -PurgeRecycleBin is used. Devices, named locations and
-        Conditional Access policies are not soft-deleted at all.
+        not on users unless -PurgeRecycleBin is used. Devices, named locations, Conditional
+        Access policies, authentication strengths and custom role definitions are not
+        soft-deleted at all, and role eligibilities are withdrawn rather than deleted.
 
         -WhatIf beats -Force. If both are passed, nothing is deleted.
 
@@ -50,7 +51,8 @@
         Attempt every layer without first judging whether the identity can remove it. By
         default the token's permissions and the identity's directory roles are read up front,
         and a layer the identity cannot delete is set aside with one warning rather than
-        prompted for object by object and refused object by object. The judgement errs
+        attempted and refused object by object, with a warning and a wasted request for each.
+        The judgement errs
         towards attempting - an identity whose rights cannot be read is not refused - but a
         tenant with rights granted some way this module does not read can pass this to skip
         the judgement altogether.
@@ -169,9 +171,20 @@
         } else {
             $connection.TenantId
         }
-        $prompt = ("This deletes every object tagged '$($marker.Prefix)' in tenant $tenant. Users, " +
-            'groups and applications go to the recycle bin for 30 days; devices, named locations ' +
-            'and Conditional Access policies cannot be restored.')
+        $scope = if ($null -ne $Keep -and @($Keep).Count -gt 0) {
+            "every object tagged '$($marker.Prefix)' in tenant $tenant, except the kept layers " +
+            "($((@($Keep) | Sort-Object) -join ', '))"
+        } else {
+            "every object tagged '$($marker.Prefix)' in tenant $tenant"
+        }
+        $prompt = ("This deletes $scope. Users, groups and applications go to the recycle bin for " +
+            '30 days; devices, named locations, Conditional Access policies, authentication ' +
+            'strengths and custom role definitions cannot be restored, and role eligibilities ' +
+            'are withdrawn.')
+        if ($RemoveServiceApp) {
+            $prompt += (' -RemoveServiceApp also deletes the service app this module signs in ' +
+                'with, so the tenant cannot be reached until New-EntraServiceApp is run again.')
+        }
         if ($PurgeRecycleBin) {
             $prompt += ' -PurgeRecycleBin then purges the recycle bin, which cannot be undone.'
         }
@@ -332,9 +345,9 @@
         }
     }
 
-    # --- What this identity can remove, judged once, before anything is prompted for --------
-    # A run that asked for confirmation on every service principal and then refused every
-    # one with a 403 is what this replaces. The judgement reads the token's permissions and
+    # --- What this identity can remove, judged once, before anything is attempted ------------
+    # A run that attempted every service principal and was refused every one with a 403,
+    # each with its own warning, is what this replaces. The judgement reads the token's permissions and
     # the identity's directory roles; a layer it cannot delete is recorded and skipped with
     # one warning, and never reaches ShouldProcess. An identity whose rights cannot be read
     # at all is allowed everything, because refusing on no evidence is the worse failure.
@@ -545,7 +558,7 @@
 
         # Under Application.ReadWrite.OwnedBy the delete is refused for anything this identity
         # does not own, so the owners are read first and the rest set aside with the reason,
-        # before any of them is prompted for.
+        # before any of them is attempted.
         if ($capability -and $capability.ApplicationsOwnedOnly -and $capability.IdentityObjectId) {
             $splitPrincipals = Split-EntraOwnedObject -Object $principals -Type ServicePrincipals -IdentityObjectId $capability.IdentityObjectId -Connection $connection
             $splitApplications = Split-EntraOwnedObject -Object $applications -Type Applications -IdentityObjectId $capability.IdentityObjectId -Connection $connection

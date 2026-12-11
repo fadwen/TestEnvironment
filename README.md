@@ -171,8 +171,8 @@ carrying the tag, and OneLogin proves a person by the tag in a custom field and 
 mapping by holding seeded people and nothing else. Nothing is deleted for merely matching a name, and the fallback paths
 that run when a container is gone still refuse objects that are not ours.
 
-**Rights are judged before anything is prompted for.** A layer the identity cannot delete is set
-aside with one warning rather than confirmed object by object and refused object by object; the
+**Rights are judged before anything is attempted.** A layer the identity cannot delete is set
+aside with one warning rather than attempted and refused object by object; the
 [Entra README](Providers/Entra/README.md) describes how that judgement is made.
 
 **`-WhatIf` beats `-Force`.** Somebody passing both is asking what would happen, not asking to be

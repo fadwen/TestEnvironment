@@ -64,8 +64,10 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 }
             }
 
+            # Confirm records the caller's ConfirmPreference at each request, so a test can pin
+            # that one answer clears it for the per-object ShouldProcess calls.
             Mock Invoke-EntraRequest {
-                $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body; Confirm = $ConfirmPreference })
                 if ($Path -like '/directory/deletedItems/microsoft.graph.*') { return @() }
                 return $null
             }
@@ -75,7 +77,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
             # across both paths, which is the property they are actually testing.
             Mock Invoke-EntraBatch {
                 @(foreach ($item in $Request) {
-                        $script:Calls.Add([PSCustomObject]@{ Method = $item.Method; Path = $item.Url; Body = $item.Body })
+                        $script:Calls.Add([PSCustomObject]@{ Method = $item.Method; Path = $item.Url; Body = $item.Body; Confirm = $ConfirmPreference })
                         [PSCustomObject]@{
                             PSTypeName = 'EntraBatchResult'
                             Reference = $item.Reference
@@ -225,7 +227,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                     $Question -like "*'ENTRALAB-'*" -and $Question -like '*Contoso (00000000-0000-0000-0000-000000000001)*' -and
                     $Caption -eq 'Remove Entra test environment'
                 }
-                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-BeGreaterThan 0
+                $deletes = @($script:Calls | Where-Object { $_.Method -eq 'DELETE' })
+                $deletes.Count | Should-BeGreaterThan 0
+                $deletes | Should-All { $_.Confirm -eq 'None' }
                 $result.Cancelled | Should-BeFalse
             }
         }
@@ -262,7 +266,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 Remove-EntraEnvironment -Force | Out-Null
 
                 Should-NotInvoke Confirm-TestTeardown
-                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-BeGreaterThan 0
+                $deletes = @($script:Calls | Where-Object { $_.Method -eq 'DELETE' })
+                $deletes.Count | Should-BeGreaterThan 0
+                $deletes | Should-All { $_.Confirm -eq 'None' }
             }
         }
 
@@ -273,11 +279,16 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ WithForce = $WithForce } {
                 param($WithForce)
                 Mock Confirm-TestTeardown { $true }
+                $script:ConfirmAtRead = [System.Collections.Generic.List[string]]::new()
+                Mock Get-EntraSeededObject { $script:ConfirmAtRead.Add([string]$ConfirmPreference); @() }
 
                 Remove-EntraEnvironment -WhatIf -Force:$WithForce | Out-Null
 
                 Should-NotInvoke Confirm-TestTeardown
                 @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-Be 0
+                # -WhatIf must not be overridden: the preference is left as the session had it.
+                $script:ConfirmAtRead.Count | Should-BeGreaterThan 0
+                $script:ConfirmAtRead | Should-All { $_ -ne 'None' }
             }
         }
 
@@ -289,6 +300,34 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 $null = Remove-EntraEnvironment -PurgeRecycleBin
 
                 Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter { $Question -like '*-PurgeRecycleBin*cannot be undone*' }
+            }
+        }
+
+        It 'names what cannot be restored, the kept layers and the service app in the question' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $null = Remove-EntraEnvironment -Keep Users, Groups -RemoveServiceApp
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $Question -like '*except the kept layers (Groups, Users)*' -and
+                    $Question -like '*authentication strengths and custom role definitions cannot be restored*' -and
+                    $Question -like '*-RemoveServiceApp*New-EntraServiceApp*'
+                }
+            }
+        }
+
+        It 'does not name kept layers or the service app when neither is asked for' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $null = Remove-EntraEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $Question -notlike '*kept layers*' -and $Question -notlike '*-RemoveServiceApp*'
+                }
             }
         }
     }

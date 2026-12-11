@@ -13,7 +13,12 @@ All notable changes to this module are recorded here. Format follows
   of them said which tenant was about to be emptied, and an unattended run without `-Force` failed
   on a prompt nobody could answer. It now asks one question through the same rule as every other
   provider: `-Force` skips it, `-WhatIf` asks nothing, and a session that cannot answer is a
-  refusal. A refusal deletes nothing, and under `-PassThru` the result says `Cancelled`. (#209)
+  refusal. A refusal deletes nothing, and under `-PassThru` the result says `Cancelled`. The
+  question names the layers kept by `-Keep`, what cannot be restored, and what
+  `-RemoveServiceApp` and `-PurgeRecycleBin` add. `-Confirm:$false` no longer runs an Entra
+  teardown unattended, because it does not answer the question: a script or scheduled task that
+  relied on it now deletes nothing and says `Teardown cancelled.`, and has to pass `-Force`
+  instead. (#209)
 
 - **Seven Entra commands write each object under `-PassThru` as they make it.**
   `New-EntraAdministrativeUnit`, `New-EntraAuthenticationStrength`,
