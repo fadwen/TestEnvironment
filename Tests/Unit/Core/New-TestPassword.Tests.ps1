@@ -32,7 +32,7 @@ BeforeAll {
 
 Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
 
-    Context 'Parameter validation' {
+    Context 'Parameter Validation' {
 
         It 'rejects a length below the documented minimum of 16' {
             # The AD provider generated from 8 characters upward; Core starts at 16. Nothing
@@ -48,15 +48,15 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
                 { New-TestPassword -Length 129 } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,New-TestPassword'
             }
         }
+    }
+
+    Context 'Core Functionality' {
 
         It 'defaults to 32 characters' {
             InModuleScope TestEnvironment {
                 (New-TestPassword).Length | Should-Be 32
             }
         }
-    }
-
-    Context 'Core functionality' {
 
         It 'honours the requested length' -ForEach @(
             @{ Length = 16 }, @{ Length = 24 }, @{ Length = 32 }, @{ Length = 128 }
@@ -77,9 +77,6 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
         It 'never returns the same password twice' {
             @($script:Sample | Sort-Object -Unique).Count | Should-Be $script:Sample.Count
         }
-    }
-
-    Context 'Complexity requirements' {
 
         It 'every password contains an uppercase character' {
             @($script:Sample | Where-Object { $_ -cnotmatch '[A-Z]' }).Count | Should-Be 0
@@ -111,9 +108,6 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
 
             $bad.Count | Should-Be 0
         }
-    }
-
-    Context 'Shuffle quality' {
 
         It 'does not always place the guaranteed uppercase character first' {
             # The previous implementation shuffled with Sort-Object on a random key. That is
@@ -128,9 +122,6 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
             $thirdAlwaysDigit = @($script:Sample | Where-Object { $_.Substring(2, 1) -match '\d' }).Count
             $thirdAlwaysDigit | Should-BeLessThan $script:Sample.Count
         }
-    }
-
-    Context 'Forbidden substrings' {
 
         # Windows password complexity refuses any password containing the account's
         # sAMAccountName, or a token of its display name three characters or longer. Active
@@ -205,26 +196,10 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
             $length | Should-Be 16
         }
 
-        It 'throws rather than hanging when the request cannot be satisfied' {
-            # Forbidding most of the alphabet one character at a time cannot be satisfied.
-            # Better a clear error than a seed that never returns.
-            {
-                InModuleScope TestEnvironment {
-                    New-TestPassword -Length 16 -NotContaining ([string[]](
-                            'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p', 'q',
-                            'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '2', '3', '4', '5', '6',
-                            '7', '8', '9', '!', '#', '$', '%', '*', '+', '-', '=', '?', '@'))
-                }
-            } | Should-Throw -ExceptionMessage '*Could not generate a password avoiding*'
-        }
-
         It 'behaves as before when no substrings are given' {
             $length = InModuleScope TestEnvironment { (New-TestPassword -Length 24).Length }
             $length | Should-Be 24
         }
-    }
-
-    Context 'Implementation constraints' {
 
         It 'does not use the obsolete RNGCryptoServiceProvider' {
             # Obsolete from .NET 6. Still functional, so nothing fails loudly if it comes
@@ -246,6 +221,22 @@ Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
             $code = ($tokens | Where-Object { $_.Kind -ne 'Comment' } | ForEach-Object { $_.Text }) -join ' '
 
             $code | Should-NotMatchString 'RNGCryptoServiceProvider'
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'throws rather than hanging when the request cannot be satisfied' {
+            # Forbidding most of the alphabet one character at a time cannot be satisfied.
+            # Better a clear error than a seed that never returns.
+            {
+                InModuleScope TestEnvironment {
+                    New-TestPassword -Length 16 -NotContaining ([string[]](
+                            'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j', 'k', 'm', 'n', 'p', 'q',
+                            'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '2', '3', '4', '5', '6',
+                            '7', '8', '9', '!', '#', '$', '%', '*', '+', '-', '=', '?', '@'))
+                }
+            } | Should-Throw -ExceptionMessage '*Could not generate a password avoiding*'
         }
     }
 }
