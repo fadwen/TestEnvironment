@@ -16,7 +16,9 @@ read the module's source and data, and the decisions of the run itself. `Command
 script blocks a command call is given, on the call or in a splatted table, and the splats whose
 table it cannot read: one it cannot find, one built from another table, one changed or assigned
 again after its literal where that can run before the call, a block given to `ForEach-Object` or
-`Where-Object` counting as the code around it, and one assigned only in a loop that may not run; the
+`Where-Object` counting as the code around it, and one assigned only in a loop that may not run. A
+splat assigned in the branches of an `if` or a `switch` gives one table for each branch, and the
+one from before the statement where a path skips every assignment, and each is judged; the
 contract suite and `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to
 read a splatted table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV
 file whose field count differs from the header's, which `Import-Csv` passes without a word:

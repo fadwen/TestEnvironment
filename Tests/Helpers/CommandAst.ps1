@@ -149,9 +149,14 @@ function Get-TestSplatTable {
     elements. A parameter passed through a splatted table is not among them, so a suite that
     looks only at the call misses it and passes with nothing to judge.
 
-    For each splatted variable on the call, this finds the hashtable the call would splat: the
-    last assignment to that variable that ends before the call starts, among the assignments the
-    call can see. An assignment is visible when it is written in the script block the call is in
+    For each splatted variable on the call, this finds every hashtable the call can splat. That is
+    the last assignment to the variable that ends before the call starts, among the assignments
+    the call can see, and, when that assignment sits in a branch of an if or a switch that does
+    not hold the call, the last assignment in each other branch as well. A branch with none, and
+    an if with no else or a switch with no default, let the value from before the statement
+    through, so the last assignment before the statement is found too, and so on outwards. An
+    assignment in a branch the call is not in is never the one before the call for code outside
+    that branch. An assignment is visible when it is written in the script block the call is in
     or in one that encloses it; one in a sibling function, or inside a nested script block such as
     another job's body, sets a variable the call never sees. A step reuses one name for several
     tables, which is why the last one before the call is the one that counts.
@@ -165,11 +170,12 @@ function Get-TestSplatTable {
     A variable lives in the scope of the script block its assignment is written in, which for a
     block given to ForEach-Object, Where-Object, ForEach() or Where(), or dot-sourced, is the scope
     around it (Get-TestVariableScope). An assignment written in a loop or a per-item block that does
-    not also hold the call may run no times, and the table is not read. Of the literals in the
-    branches of an if or a switch, the last one written is read. A change anywhere in the variable's
-    scope counts, in a nested block too, unless that block has a scope of its own and assigns the
-    name itself first, as a sibling function does; so does a second assignment to the name in that
-    scope. A change counts when it can run between the assignment and the call: written between
+    not also hold the call may run no times, and the table is not read. A change anywhere in the
+    variable's scope counts, in a nested block too, unless that block has a scope of its own and
+    assigns the name itself first, as a sibling function does, or the change is in another branch
+    of an if or a switch than the assignment; so does a second assignment to the name in that
+    scope that is not itself one of the tables found. A change counts when it can run between the
+    assignment and the call: written between
     them; written after the call inside a loop or per-item block that holds the call and the change
     but not the assignment, so it runs before the next call; or written anywhere after the
     assignment when the call is in a function defined in that scope, which may run at any later
@@ -178,9 +184,10 @@ function Get-TestSplatTable {
     What a reader of the source cannot see is not looked for: the same table changed through
     another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to.
 
-    A splatted variable whose table cannot be read this way, or that has no assignment at all, is
-    emitted with an empty Table, so the caller can report a call it cannot read instead of
-    judging it by keys that are not all there.
+    One object is emitted for each table found, so a variable given a table in each branch of an
+    if is emitted once for each. A table that cannot be read this way, and a path to the call on
+    which the variable has no assignment at all, are emitted with an empty Table, so the caller
+    can report a call it cannot read instead of judging it by keys that are not all there.
 
     .PARAMETER Command
     The command call whose splatted variables are resolved.
@@ -198,8 +205,9 @@ function Get-TestSplatTable {
     None.
 
     .OUTPUTS
-    TestEnvironment.Tests.SplatTable. Name is the variable name without the @, and Table is the
-    HashtableAst, or $null when the table cannot be read as the description says.
+    TestEnvironment.Tests.SplatTable, one for each table a splatted variable can hold at the call.
+    Name is the variable name without the @, and Table is the HashtableAst, or $null when the
+    table cannot be read as the description says.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.SplatTable')]
@@ -249,6 +257,33 @@ function Get-TestSplatTable {
             $inner.Extent.EndOffset -le $outer.Extent.EndOffset
     }
 
+    # The branch blocks of an if or a switch statement.
+    $branchesOf = {
+        param($statement)
+        if ($statement -is [System.Management.Automation.Language.IfStatementAst]) {
+            @($statement.Clauses | ForEach-Object { $_.Item2 }) + @($statement.ElseClause | Where-Object { $_ })
+        } else {
+            @($statement.Clauses | ForEach-Object { $_.Item2 }) + @($statement.Default | Where-Object { $_ })
+        }
+    }
+
+    # Whether one node sits in a branch of an if or a switch that the other is outside of, while
+    # the statement holds them both: then at most one of the two runs on any pass through it.
+    $isExclusive = {
+        param($node, $other)
+        $walk = $node.Parent
+        while ($null -ne $walk) {
+            $isBranch = $walk -is [System.Management.Automation.Language.StatementBlockAst] -and (
+                $walk.Parent -is [System.Management.Automation.Language.IfStatementAst] -or
+                $walk.Parent -is [System.Management.Automation.Language.SwitchStatementAst])
+            if ($isBranch -and (& $contains $walk.Parent $other) -and -not (& $contains $walk $other)) {
+                return $true
+            }
+            $walk = $walk.Parent
+        }
+        $false
+    }
+
     foreach ($element in $Command.CommandElements) {
         $isSplat = $element -is [System.Management.Automation.Language.VariableExpressionAst] -and
             $element.Splatted
@@ -257,130 +292,212 @@ function Get-TestSplatTable {
         }
 
         $name = $element.VariablePath.UserPath
-        $last = $null
-        foreach ($assignment in $assignments) {
-            $end = $assignment.Extent.EndOffset
-            if ($assignment.Left.VariablePath.UserPath -ne $name -or $end -gt $Command.Extent.StartOffset) {
-                continue
-            }
-            if ($null -ne $last -and $end -le $last.Extent.EndOffset) {
-                continue
-            }
-            if ($visible.Contains((Get-TestVariableScope -Ast $assignment))) {
-                $last = $assignment
-            }
-        }
 
-        # Only = with one hashtable literal, bare or cast, gives a table whose keys are all shown.
-        $table = $null
-        $isPlain = $null -ne $last -and
-            $last.Operator -eq [System.Management.Automation.Language.TokenKind]::Equals -and
-            $last.Right -is [System.Management.Automation.Language.CommandExpressionAst]
-        if ($isPlain) {
-            $expression = $last.Right.Expression
-            if ($expression -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                $expression = $expression.Child
-            }
-            if ($expression -is [System.Management.Automation.Language.HashtableAst]) {
-                $table = $expression
-            }
-        }
-
-        if ($null -ne $table) {
-            # The block the variable lives in. Between it and the call: whether the call is in a
-            # function, which may run any time after the assignment, and the loops that run the
-            # call again after a change written below it.
-            $region = Get-TestVariableScope -Ast $last
-            $callInFunction = $false
-            $loops = [System.Collections.Generic.List[object]]::new()
-            $node = $Command.Parent
-            while ($null -ne $node -and $node -ne $region) {
-                if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
-                    $callInFunction = $true
-                }
-                $isLoop = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
-                    $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
-                    (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
-                if ($isLoop -and -not (& $contains $node $last)) {
-                    $loops.Add($node)
-                }
-                $node = $node.Parent
-            }
-
-            # The assignment has to run whenever the call does. One in a loop or a per-item block
-            # that does not also hold the call may run no times, and then the call splats whatever
-            # the variable held before. A branch of an if or a switch is not judged here: the
-            # last literal written is read, as it was before per-item blocks were.
-            $node = $last.Parent
-            while ($null -ne $node -and $node -ne $region -and $null -ne $table) {
-                $isConditional = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
-                        $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
-                        (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
-                if ($isConditional -and -not (& $contains $node $Command)) {
-                    $table = $null
-                }
-                $node = $node.Parent
-            }
-
-            # A second assignment to the name in the same scope replaces the table as a change
-            # does. One in a nested block with a scope of its own sets that block's variable.
-            $sameScopeAssignments = @($assignments | Where-Object {
-                    $_ -ne $last -and $_.Left.VariablePath.UserPath -eq $name -and
-                    (Get-TestVariableScope -Ast $_) -eq $region
-                })
-
-            foreach ($change in @(@($changes) + $sameScopeAssignments)) {
-                if ($null -eq $table) {
-                    break
-                }
-                $target = if ($change -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-                    if ($change.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
-                        $change.Left.Expression
-                    } elseif ($change.Left -is [System.Management.Automation.Language.IndexExpressionAst]) {
-                        $change.Left.Target
-                    } else {
-                        $change.Left
-                    }
-                } else {
-                    $change.Expression
-                }
-                if ($target.VariablePath.UserPath -ne $name -or -not (& $contains $region $change)) {
+        # The last visible assignment to the name that ends before a node starts, leaving out one
+        # in a branch the node is not in, and, when Within is given, one outside that block.
+        $lastBefore = {
+            param($Before, $Within)
+            $found = $null
+            foreach ($assignment in $assignments) {
+                $end = $assignment.Extent.EndOffset
+                if ($assignment.Left.VariablePath.UserPath -ne $name -or $end -gt $Before.Extent.StartOffset) {
                     continue
                 }
+                if ($null -ne $found -and $end -le $found.Extent.EndOffset) {
+                    continue
+                }
+                if ($null -ne $Within -and -not (& $contains $Within $assignment)) {
+                    continue
+                }
+                if ($null -eq $Within -and (& $isExclusive $assignment $Before)) {
+                    continue
+                }
+                if ($visible.Contains((Get-TestVariableScope -Ast $assignment))) {
+                    $found = $assignment
+                }
+            }
+            $found
+        }
 
-                # A nested block with a scope of its own that assigns the name before this change
-                # has a table of its own.
-                $isShadowed = $false
-                $block = Get-TestVariableScope -Ast $change
-                while ($null -ne $block -and $block -ne $region -and -not $isShadowed) {
-                    foreach ($assignment in $assignments) {
-                        if ($assignment.Left.VariablePath.UserPath -eq $name -and
-                            $assignment.Extent.EndOffset -le $change.Extent.StartOffset -and
-                            (Get-TestVariableScope -Ast $assignment) -eq $block) {
-                            $isShadowed = $true
-                            break
+        # Every assignment whose table can reach the call: the last one before it, and for each
+        # if or switch that assignment is in a branch of, without holding the call, the last one
+        # in every other branch, and the one before the statement when a path skips them all.
+        $reaching = [System.Collections.Generic.List[object]]::new()
+        $isMissing = $false
+        $pending = [System.Collections.Generic.Queue[object]]::new()
+        $first = & $lastBefore $Command $null
+        if ($null -eq $first) {
+            $isMissing = $true
+        } else {
+            $pending.Enqueue($first)
+        }
+        while ($pending.Count -gt 0) {
+            $candidate = $pending.Dequeue()
+            if ($reaching.Contains($candidate)) {
+                continue
+            }
+            $reaching.Add($candidate)
+            $walk = $candidate.Parent
+            while ($null -ne $walk) {
+                $statement = $walk.Parent
+                $isBranch = $walk -is [System.Management.Automation.Language.StatementBlockAst] -and (
+                    $statement -is [System.Management.Automation.Language.IfStatementAst] -or
+                    $statement -is [System.Management.Automation.Language.SwitchStatementAst])
+                if ($isBranch -and -not (& $contains $statement $Command)) {
+                    $skipped = if ($statement -is [System.Management.Automation.Language.IfStatementAst]) {
+                        $null -eq $statement.ElseClause
+                    } else {
+                        $null -eq $statement.Default
+                    }
+                    foreach ($branch in @(& $branchesOf $statement)) {
+                        if ($branch -eq $walk) {
+                            continue
+                        }
+                        $inBranch = & $lastBefore $Command $branch
+                        if ($null -eq $inBranch) {
+                            $skipped = $true
+                        } else {
+                            $pending.Enqueue($inBranch)
                         }
                     }
-                    $block = Get-TestVariableScope -Ast $block
+                    if ($skipped) {
+                        $before = & $lastBefore $statement $null
+                        if ($null -eq $before) {
+                            $isMissing = $true
+                        } else {
+                            $pending.Enqueue($before)
+                        }
+                    }
                 }
-                if ($isShadowed) {
-                    continue
-                }
-
-                $isAfterAssignment = $change.Extent.StartOffset -ge $last.Extent.EndOffset
-                $isBeforeCall = $change.Extent.EndOffset -le $Command.Extent.StartOffset
-                $isRepeated = @($loops | Where-Object { & $contains $_ $change }).Count -gt 0
-                if ($isAfterAssignment -and ($isBeforeCall -or $callInFunction -or $isRepeated)) {
-                    $table = $null
-                    break
-                }
+                $walk = $walk.Parent
             }
         }
 
-        [PSCustomObject]@{
-            PSTypeName = 'TestEnvironment.Tests.SplatTable'
-            Name = $name
-            Table = $table
+        if ($isMissing) {
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.SplatTable'
+                Name = $name
+                Table = $null
+            }
+        }
+
+        foreach ($last in $reaching) {
+                # Only = with one hashtable literal, bare or cast, gives a table whose keys are all shown.
+            $table = $null
+            $isPlain = $null -ne $last -and
+                $last.Operator -eq [System.Management.Automation.Language.TokenKind]::Equals -and
+                $last.Right -is [System.Management.Automation.Language.CommandExpressionAst]
+            if ($isPlain) {
+                $expression = $last.Right.Expression
+                if ($expression -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                    $expression = $expression.Child
+                }
+                if ($expression -is [System.Management.Automation.Language.HashtableAst]) {
+                    $table = $expression
+                }
+            }
+
+            if ($null -ne $table) {
+                # The block the variable lives in. Between it and the call: whether the call is in a
+                # function, which may run any time after the assignment, and the loops that run the
+                # call again after a change written below it.
+                $region = Get-TestVariableScope -Ast $last
+                $callInFunction = $false
+                $loops = [System.Collections.Generic.List[object]]::new()
+                $node = $Command.Parent
+                while ($null -ne $node -and $node -ne $region) {
+                    if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                        $callInFunction = $true
+                    }
+                    $isLoop = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
+                        $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
+                        (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
+                    if ($isLoop -and -not (& $contains $node $last)) {
+                        $loops.Add($node)
+                    }
+                    $node = $node.Parent
+                }
+
+                # A loop or a per-item block that holds the assignment and not the call may run no
+                # times, and then the call splats whatever the variable held before, which is not
+                # among the tables found. A branch of an if or a switch is not judged here: the
+                # tables of the other branches, and the one from before, were found above.
+                $node = $last.Parent
+                while ($null -ne $node -and $node -ne $region -and $null -ne $table) {
+                    $isConditional = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
+                            $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
+                            (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
+                    if ($isConditional -and -not (& $contains $node $Command)) {
+                        $table = $null
+                    }
+                    $node = $node.Parent
+                }
+
+                # A second assignment to the name in the same scope replaces the table as a change
+                # does, unless it is one of the tables found, which is judged on its own. One in a
+                # nested block with a scope of its own sets that block's variable.
+                $sameScopeAssignments = @($assignments | Where-Object {
+                        -not $reaching.Contains($_) -and $_.Left.VariablePath.UserPath -eq $name -and
+                        (Get-TestVariableScope -Ast $_) -eq $region
+                    })
+
+                foreach ($change in @(@($changes) + $sameScopeAssignments)) {
+                    if ($null -eq $table) {
+                        break
+                    }
+                    $target = if ($change -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                        if ($change.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
+                            $change.Left.Expression
+                        } elseif ($change.Left -is [System.Management.Automation.Language.IndexExpressionAst]) {
+                            $change.Left.Target
+                        } else {
+                            $change.Left
+                        }
+                    } else {
+                        $change.Expression
+                    }
+                    if ($target.VariablePath.UserPath -ne $name -or -not (& $contains $region $change)) {
+                        continue
+                    }
+                    # A change in another branch than the assignment never runs after it on one pass.
+                    if (& $isExclusive $change $last) {
+                        continue
+                    }
+
+                    # A nested block with a scope of its own that assigns the name before this change
+                    # has a table of its own.
+                    $isShadowed = $false
+                    $block = Get-TestVariableScope -Ast $change
+                    while ($null -ne $block -and $block -ne $region -and -not $isShadowed) {
+                        foreach ($assignment in $assignments) {
+                            if ($assignment.Left.VariablePath.UserPath -eq $name -and
+                                $assignment.Extent.EndOffset -le $change.Extent.StartOffset -and
+                                (Get-TestVariableScope -Ast $assignment) -eq $block) {
+                                $isShadowed = $true
+                                break
+                            }
+                        }
+                        $block = Get-TestVariableScope -Ast $block
+                    }
+                    if ($isShadowed) {
+                        continue
+                    }
+
+                    $isAfterAssignment = $change.Extent.StartOffset -ge $last.Extent.EndOffset
+                    $isBeforeCall = $change.Extent.EndOffset -le $Command.Extent.StartOffset
+                    $isRepeated = @($loops | Where-Object { & $contains $_ $change }).Count -gt 0
+                    if ($isAfterAssignment -and ($isBeforeCall -or $callInFunction -or $isRepeated)) {
+                        $table = $null
+                        break
+                    }
+                }
+            }
+
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.SplatTable'
+                Name = $name
+                Table = $table
+            }
         }
     }
 }
@@ -442,7 +559,9 @@ function Get-TestCommandScriptBlock {
 
     foreach ($splat in @(Get-TestSplatTable -Command $Command -Scope $Scope)) {
         if ($null -eq $splat.Table) {
-            $unread.Add($splat.Name)
+            if (-not $unread.Contains($splat.Name)) {
+                $unread.Add($splat.Name)
+            }
             continue
         }
         foreach ($pair in $splat.Table.KeyValuePairs) {

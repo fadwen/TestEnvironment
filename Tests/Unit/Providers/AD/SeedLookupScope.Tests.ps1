@@ -70,11 +70,12 @@ BeforeAll {
     }
 
     # Every search inside a Start-Job script block, or with -WholeFile every search in the file:
-    # the command, whether it is scoped, and why.
+    # the command, whether it is scoped, and why. -ParsedSource reads a parsed source in place of
+    # a file.
     $script:GetJobSearch = {
-        param([string]$Name, [switch]$WholeFile)
+        param([string]$Name, [switch]$WholeFile, [System.Management.Automation.Language.Ast]$ParsedSource)
 
-        $ast = & $script:ParseSeedFile $Name
+        $ast = if ($null -ne $ParsedSource) { $ParsedSource } else { & $script:ParseSeedFile $Name }
 
         # A job's body is found wherever it was written, on the call or in a splatted table.
         $scopes = if ($WholeFile) { @($ast) } else {
@@ -93,7 +94,8 @@ BeforeAll {
                 # A splat with no table assigned before the call cannot be read, and a call that
                 # cannot be read is reported rather than judged on the rest of its text. A step
                 # reuses one name for several tables, so the table assigned last before the call
-                # is the one that counts, which is the rule Get-TestSplatTable applies.
+                # is the one that counts, with every other one a branch of an if or a switch can
+                # leave there, which is the rule Get-TestSplatTable applies.
                 $unread = [System.Collections.Generic.List[string]]::new()
                 $splats = @(foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $body)) {
                         if ($null -eq $splat.Table) {
@@ -103,6 +105,7 @@ BeforeAll {
                         $keys = @($splat.Table.KeyValuePairs |
                                 ForEach-Object { $_.Item1.Extent.Text.Trim("'", '"') })
                         [PSCustomObject]@{
+                            Name = $splat.Name
                             SearchBase = $keys -contains 'SearchBase'
                             Filter = $keys -contains 'Filter' -or $keys -contains 'LDAPFilter'
                             Text = $splat.Table.Extent.Text
@@ -121,7 +124,10 @@ BeforeAll {
                     Unread = ($unread -join ', ')
                     Searches = (-not $uniquenessCheck) -and ($parameters -contains 'Filter' -or $parameters -contains 'LDAPFilter' -or
                         @($splats | Where-Object { $_.Filter }).Count -gt 0)
-                    Scoped = ($parameters -contains 'SearchBase' -or @($splats | Where-Object { $_.SearchBase }).Count -gt 0)
+                    # Scoped through a splat only when every table that variable can hold scopes
+                    # it: one branch's table with a SearchBase does not scope the other branch.
+                    Scoped = ($parameters -contains 'SearchBase' -or @($splats | Group-Object -Property Name |
+                                Where-Object { @($_.Group | Where-Object { -not $_.SearchBase }).Count -eq 0 }).Count -gt 0)
                 }
             }
         }
@@ -161,6 +167,42 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
 
         $lookups.Count | Should-Be $LookupCount
         @($lookups | Where-Object { -not $_.Scoped } | ForEach-Object Text) | Should-BeCollection -Count 0
+    }
+
+    It 'counts a search splatted from a branch as scoped only when every branch scopes it: <Case>' -ForEach @(
+        @{
+            Case = 'the first branch without SearchBase'
+            Source = @(
+                'if ($byName) {'
+                '    $query = @{ Filter = "Name -eq ''x''" }'
+                '} else {'
+                '    $query = @{ Filter = "Name -eq ''y''"; SearchBase = $SeedRoot }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $false
+        }
+        @{
+            Case = 'SearchBase in both branches'
+            Source = @(
+                'if ($byName) {'
+                '    $query = @{ Filter = "Name -eq ''x''"; SearchBase = $SeedRoot }'
+                '} else {'
+                '    $query = @{ Filter = "Name -eq ''y''"; SearchBase = $SeedRoot }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $true
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput(
+            ($Source -join "`n"), [ref]$null, [ref]$null)
+
+        $searches = @(& $script:GetJobSearch -WholeFile -ParsedSource $ast)
+
+        $searches | Should-BeCollection -Count 1
+        $searches[0].Searches | Should-BeTrue
+        $searches[0].Scoped | Should-Be $Scoped
     }
 
     It 'passes the seed root OU into the manager job' {

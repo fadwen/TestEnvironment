@@ -1179,6 +1179,96 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             Expected = @('uses $script:Shown')
         }
         @{
+            Case = 'a table in each branch of an if and its else'
+            Source = @(
+                'if ($a) {'
+                '    $jobArgs = @{ ScriptBlock = { $script:First } }'
+                '} else {'
+                '    $jobArgs = @{ ScriptBlock = { $script:Second } }'
+                '}'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Second', 'uses $script:First')
+        }
+        @{
+            Case = 'a table in each clause and the default of a switch'
+            Source = @(
+                'switch ($kind) {'
+                '    ''a'' { $jobArgs = @{ ScriptBlock = { $script:First } } }'
+                '    ''b'' { $jobArgs = @{ ScriptBlock = { 1 } } }'
+                '    default { $jobArgs = @{ ScriptBlock = { $script:Third } } }'
+                '}'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Third', 'uses $script:First')
+        }
+        @{
+            Case = 'an if with no else, which lets the table before it through'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'if ($a) { $jobArgs = @{ ScriptBlock = { $script:Inside } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Inside', 'uses $script:Before')
+        }
+        @{
+            Case = 'an if with no else and no table before it'
+            Source = @(
+                'if ($a) { $jobArgs = @{ ScriptBlock = { $script:Inside } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Inside')
+        }
+        @{
+            Case = 'a branch whose table is built from another'
+            Source = @(
+                'if ($a) {'
+                '    $jobArgs = @{ ScriptBlock = { $script:First } }'
+                '} else {'
+                '    $jobArgs = $base + @{ ScriptBlock = { 1 } }'
+                '}'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:First')
+        }
+        @{
+            Case = 'a change in one branch, which spoils that branch''s table only'
+            Source = @(
+                'if ($a) {'
+                '    $jobArgs = @{ ScriptBlock = { $script:Kept } }'
+                '} else {'
+                '    $jobArgs = @{ ScriptBlock = { 1 } }'
+                '    $jobArgs.Name = ''x'''
+                '}'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Kept')
+        }
+        @{
+            Case = 'a table in the other branch from the call'
+            Source = @(
+                'if ($a) {'
+                '    $jobArgs = @{ ScriptBlock = { $script:Elsewhere } }'
+                '} else {'
+                '    Start-Job @jobArgs'
+                '}'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'an if with no else nested in a branch'
+            Source = @(
+                'if ($a) {'
+                '    $jobArgs = @{ ScriptBlock = { $script:Outer } }'
+                '    if ($b) { $jobArgs = @{ ScriptBlock = { $script:Inner } } }'
+                '} else {'
+                '    $jobArgs = @{ ScriptBlock = { $script:Else } }'
+                '}'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Else', 'uses $script:Inner', 'uses $script:Outer')
+        }
+        @{
             Case = 'an ordered literal, a read of a key, and a change after the call'
             Source = @(
                 '$jobArgs = [ordered]@{ ScriptBlock = { $script:Shown } }'
@@ -1190,9 +1280,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         }
     ) {
         # The two tests above judge the blocks the module's calls are given. These pin the rules
-        # that find them: a block in a splatted table is read whatever its key, the table is the
-        # last one the call can see before it, and a splat or a call that cannot be read is a
-        # finding rather than something to pass over.
+        # that find them: a block in a splatted table is read whatever its key, the tables are the
+        # last one the call can see before it and every other one a branch of an if or a switch
+        # can leave there, and a splat or a call that cannot be read is a finding rather than
+        # something to pass over.
         $ast = [System.Management.Automation.Language.Parser]::ParseInput(
             ($Source -join "`n"), [ref]$null, [ref]$null)
         $calls = @(& $script:FindIsolatedCall -CommandName 'Start-Job' -Ast $ast)
