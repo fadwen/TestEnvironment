@@ -31,39 +31,48 @@ Describe 'Test-TestEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment { $script:ActiveProvider = $null }
     }
 
-    It 'refuses to run before anything is connected' {
-        InModuleScope TestEnvironment {
-            $script:ActiveProvider = $null
-            { Test-TestEnvironment } | Should-Throw -ExceptionMessage '*Not connected*'
+    Context 'Parameter Validation' {
+
+        It 'rejects a parameter the provider does not have at binding' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = 'Okta'
+                Mock Test-OktaEnvironment { }
+                { Test-TestEnvironment -NoSuchSwitch } | Should-Throw -FullyQualifiedErrorId 'NamedParameterNotFound,Test-TestEnvironment'
+                Should-NotInvoke Test-OktaEnvironment
+            }
         }
     }
 
-    It 'forwards to the connected provider with the mirrored parameters bound' {
-        InModuleScope TestEnvironment {
-            $script:ActiveProvider = 'Okta'
-            Mock Test-OktaEnvironment { [PSCustomObject]@{ PSTypeName = 'TestEnvironmentVerification'; Provider = 'Okta'; Passed = $true } }
+    Context 'Core Functionality' {
 
-            $result = Test-TestEnvironment -SkipMembership -Quiet
-            $result.Provider | Should-Be 'Okta'
-            Should-Invoke Test-OktaEnvironment -Times 1 -Exactly -ParameterFilter { $SkipMembership -and $Quiet }
+        It 'forwards to the connected provider with the mirrored parameters bound' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = 'Okta'
+                Mock Test-OktaEnvironment { [PSCustomObject]@{ PSTypeName = 'TestEnvironmentVerification'; Provider = 'Okta'; Passed = $true } }
+
+                $result = Test-TestEnvironment -SkipMembership -Quiet
+                $result.Provider | Should-Be 'Okta'
+                Should-Invoke Test-OktaEnvironment -Times 1 -Exactly -ParameterFilter { $SkipMembership -and $Quiet }
+            }
+        }
+
+        It 'the <Name> provider implements Test-<Name>Environment with -SkipMembership and -Quiet' -ForEach $script:Provider {
+            InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
+                param($Provider)
+                $command = Get-Command -Name ('Test-{0}Environment' -f $Provider) -ErrorAction SilentlyContinue
+                $command | Should-NotBeNull
+                $command.Parameters.Keys | Should-ContainCollection @('SkipMembership', 'Quiet')
+            }
         }
     }
 
-    It 'rejects a parameter the provider does not have at binding' {
-        InModuleScope TestEnvironment {
-            $script:ActiveProvider = 'Okta'
-            Mock Test-OktaEnvironment { }
-            { Test-TestEnvironment -NoSuchSwitch } | Should-Throw -FullyQualifiedErrorId 'NamedParameterNotFound,Test-TestEnvironment'
-            Should-NotInvoke Test-OktaEnvironment
-        }
-    }
+    Context 'Error Handling' {
 
-    It 'the <Name> provider implements Test-<Name>Environment with -SkipMembership and -Quiet' -ForEach $script:Provider {
-        InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
-            param($Provider)
-            $command = Get-Command -Name ('Test-{0}Environment' -f $Provider) -ErrorAction SilentlyContinue
-            $command | Should-NotBeNull
-            $command.Parameters.Keys | Should-ContainCollection @('SkipMembership', 'Quiet')
+        It 'refuses to run before anything is connected' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = $null
+                { Test-TestEnvironment } | Should-Throw -ExceptionMessage '*Not connected*'
+            }
         }
     }
 }

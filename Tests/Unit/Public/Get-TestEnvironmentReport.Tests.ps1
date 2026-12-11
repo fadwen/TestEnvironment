@@ -60,24 +60,30 @@ Describe 'Get-TestEnvironmentReport' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment { $script:ActiveProvider = $null }
     }
 
-    It 'refuses to run before anything is connected' {
-        InModuleScope TestEnvironment {
-            $script:ActiveProvider = $null
-            { Get-TestEnvironmentReport } | Should-Throw -ExceptionMessage '*Not connected*'
+    Context 'Core Functionality' {
+
+        It 'forwards the shared parameters to the connected provider, by their shared names and by the Entra aliases' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = 'Entra'
+                Mock Get-EntraEnvironmentReport { }
+
+                Get-TestEnvironmentReport -OutputFormat JSON -OutputPath 'x.json' -PassThru
+                Should-Invoke Get-EntraEnvironmentReport -Times 1 -Exactly -ParameterFilter { $OutputFormat -eq 'JSON' -and $OutputPath -eq 'x.json' -and $PassThru }
+
+                # The names the Entra report had before the surface was unified still bind.
+                Get-TestEnvironmentReport -Format HTML -Path 'x.html'
+                Should-Invoke Get-EntraEnvironmentReport -Times 1 -Exactly -ParameterFilter { $OutputFormat -eq 'HTML' -and $OutputPath -eq 'x.html' }
+            }
         }
     }
 
-    It 'forwards the shared parameters to the connected provider, by their shared names and by the Entra aliases' {
-        InModuleScope TestEnvironment {
-            $script:ActiveProvider = 'Entra'
-            Mock Get-EntraEnvironmentReport { }
+    Context 'Error Handling' {
 
-            Get-TestEnvironmentReport -OutputFormat JSON -OutputPath 'x.json' -PassThru
-            Should-Invoke Get-EntraEnvironmentReport -Times 1 -Exactly -ParameterFilter { $OutputFormat -eq 'JSON' -and $OutputPath -eq 'x.json' -and $PassThru }
-
-            # The names the Entra report had before the surface was unified still bind.
-            Get-TestEnvironmentReport -Format HTML -Path 'x.html'
-            Should-Invoke Get-EntraEnvironmentReport -Times 1 -Exactly -ParameterFilter { $OutputFormat -eq 'HTML' -and $OutputPath -eq 'x.html' }
+        It 'refuses to run before anything is connected' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = $null
+                { Get-TestEnvironmentReport } | Should-Throw -ExceptionMessage '*Not connected*'
+            }
         }
     }
 }
@@ -88,18 +94,21 @@ Describe 'Connect-TestEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment { $script:ActiveProvider = $null }
     }
 
-    It 'binds -UseStoredCredential to the provider''s own switch for it' {
-        InModuleScope TestEnvironment {
-            # The dispatcher treats an empty return as a failed connection, so the mocks hand back one.
-            Mock Connect-PingOneEnvironment { [PSCustomObject]@{ PSTypeName = 'PingOneConnection'; EnvironmentId = $EnvironmentId } }
-            Mock Connect-AuthentikEnvironment { [PSCustomObject]@{ PSTypeName = 'AuthentikConnection'; BaseUrl = $BaseUrl } }
+    Context 'Core Functionality' {
 
-            $environment = '0e2469df-9492-43bf-b8d6-8b9023795e55'
-            Connect-TestEnvironment -Provider PingOne -EnvironmentId $environment -ClientId 'bb016fd3-0157-40ac-8ca3-74eda168d0d9' -UseStoredCredential
-            Should-Invoke Connect-PingOneEnvironment -Times 1 -Exactly -ParameterFilter { $UseStoredSecret -and $EnvironmentId -eq $environment }
+        It 'binds -UseStoredCredential to the provider''s own switch for it' {
+            InModuleScope TestEnvironment {
+                # The dispatcher treats an empty return as a failed connection, so the mocks hand back one.
+                Mock Connect-PingOneEnvironment { [PSCustomObject]@{ PSTypeName = 'PingOneConnection'; EnvironmentId = $EnvironmentId } }
+                Mock Connect-AuthentikEnvironment { [PSCustomObject]@{ PSTypeName = 'AuthentikConnection'; BaseUrl = $BaseUrl } }
 
-            Connect-TestEnvironment -Provider Authentik -BaseUrl 'https://auth.example.com' -UseStoredCredential
-            Should-Invoke Connect-AuthentikEnvironment -Times 1 -Exactly -ParameterFilter { $ServiceAccount }
+                $environment = '0e2469df-9492-43bf-b8d6-8b9023795e55'
+                Connect-TestEnvironment -Provider PingOne -EnvironmentId $environment -ClientId 'bb016fd3-0157-40ac-8ca3-74eda168d0d9' -UseStoredCredential
+                Should-Invoke Connect-PingOneEnvironment -Times 1 -Exactly -ParameterFilter { $UseStoredSecret -and $EnvironmentId -eq $environment }
+
+                Connect-TestEnvironment -Provider Authentik -BaseUrl 'https://auth.example.com' -UseStoredCredential
+                Should-Invoke Connect-AuthentikEnvironment -Times 1 -Exactly -ParameterFilter { $ServiceAccount }
+            }
         }
     }
 }
