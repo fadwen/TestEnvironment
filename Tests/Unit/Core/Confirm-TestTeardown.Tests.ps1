@@ -21,36 +21,42 @@ BeforeAll {
 
 Describe 'Confirm-TestTeardown' -Tag 'Unit', 'Private', 'Safety' {
 
-    It 'passes the question and caption to the cmdlet and returns its answer' -ForEach @(
-        @{ Answer = $true }
-        @{ Answer = $false }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Answer = $Answer } {
-            param($Answer)
-            $asked = @{}
-            $cmdlet = [PSCustomObject]@{ Answer = $Answer }
-            $cmdlet | Add-Member -MemberType ScriptMethod -Name ShouldContinue -Value {
-                param($q, $c)
-                $asked['Question'] = $q; $asked['Caption'] = $c
-                $this.Answer
+    Context 'Core Functionality' {
+
+        It 'passes the question and caption to the cmdlet and returns its answer' -ForEach @(
+            @{ Answer = $true }
+            @{ Answer = $false }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Answer = $Answer } {
+                param($Answer)
+                $asked = @{}
+                $cmdlet = [PSCustomObject]@{ Answer = $Answer }
+                $cmdlet | Add-Member -MemberType ScriptMethod -Name ShouldContinue -Value {
+                    param($q, $c)
+                    $asked['Question'] = $q; $asked['Caption'] = $c
+                    $this.Answer
+                }
+
+                $result = Confirm-TestTeardown -Cmdlet $cmdlet -Question 'Remove everything?' -Caption 'Remove test environment'
+
+                $result | Should-Be $Answer
+                $asked['Question'] | Should-Be 'Remove everything?'
+                $asked['Caption'] | Should-Be 'Remove test environment'
             }
-
-            $result = Confirm-TestTeardown -Cmdlet $cmdlet -Question 'Remove everything?' -Caption 'Remove test environment'
-
-            $result | Should-Be $Answer
-            $asked['Question'] | Should-Be 'Remove everything?'
-            $asked['Caption'] | Should-Be 'Remove test environment'
         }
     }
 
-    It 'treats a host that cannot ask as a refusal, never as a yes' {
-        InModuleScope TestEnvironment {
-            $cmdlet = [PSCustomObject]@{}
-            $cmdlet | Add-Member -MemberType ScriptMethod -Name ShouldContinue -Value {
-                throw 'A command that prompts the user failed because the host program or the command type does not support user interaction.'
-            }
+    Context 'Error Handling' {
 
-            Confirm-TestTeardown -Cmdlet $cmdlet -Question 'q' -Caption 'c' | Should-BeFalse
+        It 'treats a host that cannot ask as a refusal, never as a yes' {
+            InModuleScope TestEnvironment {
+                $cmdlet = [PSCustomObject]@{}
+                $cmdlet | Add-Member -MemberType ScriptMethod -Name ShouldContinue -Value {
+                    throw 'A command that prompts the user failed because the host program or the command type does not support user interaction.'
+                }
+
+                Confirm-TestTeardown -Cmdlet $cmdlet -Question 'q' -Caption 'c' | Should-BeFalse
+            }
         }
     }
 }

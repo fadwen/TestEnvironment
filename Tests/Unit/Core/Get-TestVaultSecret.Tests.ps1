@@ -66,78 +66,84 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
         }
     }
 
-    It 'opens a store configured by an earlier module, trying the current default first' {
-        InModuleScope TestEnvironment {
-            $result = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
+    Context 'Core Functionality' {
 
-            $result | Should-Be 'c2VjcmV0'
-            $script:Attempts | Should-BeCollection @('TestEnvironmentPassword', 'OktaTestEnvironmentPassword')
+        It 'opens a store configured by an earlier module, trying the current default first' {
+            InModuleScope TestEnvironment {
+                $result = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
+
+                $result | Should-Be 'c2VjcmV0'
+                $script:Attempts | Should-BeCollection @('TestEnvironmentPassword', 'OktaTestEnvironmentPassword')
+            }
+        }
+
+        It 'stops at the first password that opens the store' {
+            InModuleScope TestEnvironment {
+                $script:Opens = 'TestEnvironmentPassword'
+
+                Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' | Out-Null
+
+                $script:Attempts | Should-BeCollection @('TestEnvironmentPassword')
+            }
         }
     }
 
-    It 'keeps the vault''s own error as the inner exception of a read that failed, when its message <Case>' -ForEach @(
-        @{ Case = 'ends with a period'; Inner = 'The vault is locked.' }
-        @{ Case = 'has no period'; Inner = 'The vault is locked' }
-    ) {
-        # The message is a concatenation. Built by New-Object, the concatenation and the inner
-        # exception were bound as one argument: the message ended with the type and text of the
-        # inner exception after the advice, and InnerException was null. The vault's sentence
-        # ends with one period whether or not the vault's own text brought one.
-        InModuleScope TestEnvironment -Parameters @{ Inner = $Inner } {
-            Mock Get-Secret { throw [System.InvalidOperationException]::new($Inner) }
+    Context 'Error Handling' {
 
-            $thrown = $null
-            try {
-                $null = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
-            } catch { $thrown = $_ }
+        It 'keeps the vault''s own error as the inner exception of a read that failed, when its message <Case>' -ForEach @(
+            @{ Case = 'ends with a period'; Inner = 'The vault is locked.' }
+            @{ Case = 'has no period'; Inner = 'The vault is locked' }
+        ) {
+            # The message is a concatenation. Built by New-Object, the concatenation and the inner
+            # exception were bound as one argument: the message ended with the type and text of the
+            # inner exception after the advice, and InnerException was null. The vault's sentence
+            # ends with one period whether or not the vault's own text brought one.
+            InModuleScope TestEnvironment -Parameters @{ Inner = $Inner } {
+                Mock Get-Secret { throw [System.InvalidOperationException]::new($Inner) }
 
-            $thrown | Should-NotBeNull
-            $thrown.Exception.InnerException | Should-HaveType ([System.InvalidOperationException])
-            $thrown.Exception.InnerException.Message | Should-Be $Inner
-            $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked. " +
-                'If the vault is locked, unlock it with Unlock-SecretStore.'
-            $thrown.Exception.Message | Should-Be $expected
+                $thrown = $null
+                try {
+                    $null = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
+                } catch { $thrown = $_ }
+
+                $thrown | Should-NotBeNull
+                $thrown.Exception.InnerException | Should-HaveType ([System.InvalidOperationException])
+                $thrown.Exception.InnerException.Message | Should-Be $Inner
+                $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked. " +
+                    'If the vault is locked, unlock it with Unlock-SecretStore.'
+                $thrown.Exception.Message | Should-Be $expected
+            }
         }
-    }
 
-    It 'tries every published default before giving up' {
-        InModuleScope TestEnvironment {
-            $script:Opens = 'none-of-them'
-            Mock Get-Secret { throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.' }
+        It 'tries every published default before giving up' {
+            InModuleScope TestEnvironment {
+                $script:Opens = 'none-of-them'
+                Mock Get-Secret { throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.' }
 
-            { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' } |
-                Should-Throw -ExceptionMessage '*Unlock-SecretStore*'
+                { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' } |
+                    Should-Throw -ExceptionMessage '*Unlock-SecretStore*'
 
-            $script:Attempts | Should-BeCollection @(
-                'TestEnvironmentPassword', 'OktaTestEnvironmentPassword',
-                'ADTestEnvironmentPassword', 'EntraTestEnvironmentPassword'
-            )
+                $script:Attempts | Should-BeCollection @(
+                    'TestEnvironmentPassword', 'OktaTestEnvironmentPassword',
+                    'ADTestEnvironmentPassword', 'EntraTestEnvironmentPassword'
+                )
+            }
         }
-    }
 
-    It 'offers only the caller''s password when one is supplied' {
-        # The defaults are a fallback for the unattended case, never an override of an
-        # explicit choice: a caller who names a password that does not open the store must
-        # hear that, not have the store quietly opened with something else.
-        InModuleScope TestEnvironment {
-            $script:Opens = 'none-of-them'
-            Mock Get-Secret { throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.' }
-            $own = ConvertTo-SecureString -String 'MyOwnPassword' -AsPlainText -Force
+        It 'offers only the caller''s password when one is supplied' {
+            # The defaults are a fallback for the unattended case, never an override of an
+            # explicit choice: a caller who names a password that does not open the store must
+            # hear that, not have the store quietly opened with something else.
+            InModuleScope TestEnvironment {
+                $script:Opens = 'none-of-them'
+                Mock Get-Secret { throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.' }
+                $own = ConvertTo-SecureString -String 'MyOwnPassword' -AsPlainText -Force
 
-            { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' -VaultPassword $own } |
-                Should-Throw -ExceptionMessage "*Could not read secret 'key' from vault 'EntraEnvironment'*"
+                { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' -VaultPassword $own } |
+                    Should-Throw -ExceptionMessage "*Could not read secret 'key' from vault 'EntraEnvironment'*"
 
-            $script:Attempts | Should-BeCollection @('MyOwnPassword')
-        }
-    }
-
-    It 'stops at the first password that opens the store' {
-        InModuleScope TestEnvironment {
-            $script:Opens = 'TestEnvironmentPassword'
-
-            Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' | Out-Null
-
-            $script:Attempts | Should-BeCollection @('TestEnvironmentPassword')
+                $script:Attempts | Should-BeCollection @('MyOwnPassword')
+            }
         }
     }
 }

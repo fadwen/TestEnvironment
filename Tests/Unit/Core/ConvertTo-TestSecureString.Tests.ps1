@@ -42,7 +42,7 @@ BeforeAll {
 
 Describe 'ConvertTo-TestSecureString' -Tag 'Unit', 'Private' {
 
-    Context 'Parameter validation' {
+    Context 'Parameter Validation' {
 
         It 'rejects an empty string' {
             InModuleScope TestEnvironment {
@@ -57,7 +57,7 @@ Describe 'ConvertTo-TestSecureString' -Tag 'Unit', 'Private' {
         }
     }
 
-    Context 'Core functionality' {
+    Context 'Core Functionality' {
 
         It 'returns a SecureString' {
             $result = InModuleScope TestEnvironment { ConvertTo-TestSecureString -PlainText 'abc' }
