@@ -72,7 +72,7 @@
         Also deletes the bootstrapped service app, the one carrying the prefix and the
         EntraEnvironmentServiceApp tag, and its service principal, after every other directory
         object. Off by default, because it is the credential the module authenticates with: the
-        session cannot reach the tenant afterwards until New-EntraServiceApp is run again.
+        session cannot reach the tenant afterwards until New-TestServiceApp is run again.
 
     .INPUTS
         None.
@@ -182,7 +182,7 @@
             'are withdrawn.')
         if ($RemoveServiceApp) {
             $prompt += (' -RemoveServiceApp also deletes the service app this module signs in ' +
-                'with, so the tenant cannot be reached until New-EntraServiceApp is run again.')
+                'with, so the tenant cannot be reached until New-TestServiceApp is run again.')
         }
         if ($PurgeRecycleBin) {
             $prompt += ' -PurgeRecycleBin then purges the recycle bin, which cannot be undone.'
