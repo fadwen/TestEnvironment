@@ -22,11 +22,6 @@ BeforeAll {
 
 Describe 'Test-TestEnvironment' -Tag 'Unit', 'Public' {
 
-    BeforeDiscovery {
-        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
-                ForEach-Object { @{ Name = $_.Name } })
-    }
-
     AfterEach {
         InModuleScope TestEnvironment { $script:ActiveProvider = $null }
     }
@@ -55,15 +50,6 @@ Describe 'Test-TestEnvironment' -Tag 'Unit', 'Public' {
                 Should-Invoke Test-OktaEnvironment -Times 1 -Exactly -ParameterFilter { $SkipMembership -and $Quiet }
             }
         }
-
-        It 'the <Name> provider implements Test-<Name>Environment with -SkipMembership and -Quiet' -ForEach $script:Provider {
-            InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
-                param($Provider)
-                $command = Get-Command -Name ('Test-{0}Environment' -f $Provider) -ErrorAction SilentlyContinue
-                $command | Should-NotBeNull
-                $command.Parameters.Keys | Should-ContainCollection @('SkipMembership', 'Quiet')
-            }
-        }
     }
 
     Context 'Error Handling' {
@@ -73,6 +59,24 @@ Describe 'Test-TestEnvironment' -Tag 'Unit', 'Public' {
                 $script:ActiveProvider = $null
                 { Test-TestEnvironment } | Should-Throw -ExceptionMessage '*Not connected*'
             }
+        }
+    }
+}
+
+
+Describe 'The verifiers' -Tag 'Unit', 'Contract' {
+
+    BeforeDiscovery {
+        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
+                ForEach-Object { @{ Name = $_.Name } })
+    }
+
+    It 'the <Name> provider implements Test-<Name>Environment with -SkipMembership and -Quiet' -ForEach $script:Provider {
+        InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
+            param($Provider)
+            $command = Get-Command -Name ('Test-{0}Environment' -f $Provider) -ErrorAction SilentlyContinue
+            $command | Should-NotBeNull
+            $command.Parameters.Keys | Should-ContainCollection @('SkipMembership', 'Quiet')
         }
     }
 }

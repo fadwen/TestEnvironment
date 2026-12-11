@@ -22,11 +22,6 @@ BeforeAll {
 
 Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
 
-    BeforeDiscovery {
-        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
-                ForEach-Object { @{ Name = $_.Name } })
-    }
-
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
@@ -87,13 +82,6 @@ Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
                 Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Success' -and $Message -like 'Names agree*' }
             }
         }
-
-        It 'the <Name> provider implements Get-<Name>IdentitySnapshot' -ForEach $script:Provider {
-            InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
-                param($Provider)
-                Get-Command -Name ('Get-{0}IdentitySnapshot' -f $Provider) -ErrorAction SilentlyContinue | Should-NotBeNull
-            }
-        }
     }
 
     Context 'Error Handling' {
@@ -103,6 +91,22 @@ Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
                 Mock Get-PingOneIdentitySnapshot { throw 'Not connected to PingOne. Run Connect-PingOneEnvironment first.' }
                 { Compare-TestEnvironment -Provider Entra, PingOne -Quiet } | Should-Throw -ExceptionMessage '*Both providers must be connected in this session*Not connected to PingOne*'
             }
+        }
+    }
+}
+
+
+Describe 'The snapshot readers' -Tag 'Unit', 'Contract' {
+
+    BeforeDiscovery {
+        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
+                ForEach-Object { @{ Name = $_.Name } })
+    }
+
+    It 'the <Name> provider implements Get-<Name>IdentitySnapshot' -ForEach $script:Provider {
+        InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
+            param($Provider)
+            Get-Command -Name ('Get-{0}IdentitySnapshot' -f $Provider) -ErrorAction SilentlyContinue | Should-NotBeNull
         }
     }
 }
