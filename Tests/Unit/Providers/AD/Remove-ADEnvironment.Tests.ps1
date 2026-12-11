@@ -139,6 +139,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
                 Mock Get-ADUser {
+                    # u1 is a person, so OU=ServiceAccounts does not hold it.
+                    if ($SearchBase -like "OU=ServiceAccounts,*") { return }
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADComputer {
@@ -233,6 +235,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
 
                 Mock Get-ADUser {
+                    # u1 is a person, so OU=ServiceAccounts does not hold it.
+                    if ($SearchBase -like "OU=ServiceAccounts,*") { return }
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADComputer { @() }
@@ -253,15 +257,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'removes users when -Force is given without -WhatIf' {
             # The counterpart to the tests above: proving -WhatIf is honoured is worthless
             # if the real path stopped working too.
-            #
-            # Twice, not once. Two sweeps delete users - one across all of OU=TestData and
-            # one scoped to OU=ServiceAccounts, which sits inside it - so a service account
-            # is passed to Remove-ADUser twice. The second call is harmless because the
-            # object is already gone, but it is real behaviour and the count reflects it
-            # rather than pretending otherwise.
             InModuleScope TestEnvironment {
                 $null = Remove-ADEnvironment -Force
-                Should-Invoke Remove-ADUser -Times 2 -Exactly
+                Should-Invoke Remove-ADUser -Times 1 -Exactly
             }
         }
 
@@ -287,6 +285,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
 
                 Mock Get-ADUser {
+                    # u1 is a person, so OU=ServiceAccounts does not hold it.
+                    if ($SearchBase -like "OU=ServiceAccounts,*") { return }
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADComputer { @() }
@@ -370,7 +370,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $null = Remove-ADEnvironment
                 $second = Remove-ADEnvironment -Force -PassThru
                 $second.Cancelled | Should-BeFalse
-                Should-Invoke Remove-ADUser -Times 2 -Exactly
+                Should-Invoke Remove-ADUser -Times 1 -Exactly
             }
         }
     }
@@ -480,6 +480,74 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
                 Should-NotInvoke Remove-ADUser
                 Should-Invoke Remove-ADComputer -Times 1 -Exactly
+            }
+        }
+    }
+
+    Context 'Service accounts are removed by their own step' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                $script:SeedRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                # Answers as the directory would: the whole seed root holds the person and the
+                # service account, and OU=ServiceAccounts holds the service account alone.
+                Mock Get-ADUser {
+                    $serviceAccount = [PSCustomObject]@{
+                        Name = 'ZZ-TEST-svc'
+                        adminDescription = 'ZZ-TEST-seed'
+                        DistinguishedName = "CN=ZZ-TEST-svc,OU=ServiceAccounts,$script:SeedRoot"
+                    }
+                    if ($SearchBase -eq "OU=ServiceAccounts,$script:SeedRoot") {
+                        return $serviceAccount
+                    }
+                    [PSCustomObject]@{
+                        Name = 'ZZ-TEST-person'
+                        adminDescription = 'ZZ-TEST-seed'
+                        DistinguishedName = "CN=ZZ-TEST-person,OU=Users,$script:SeedRoot"
+                    }
+                    $serviceAccount
+                }
+                Mock Get-ADComputer { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADOrganizationalUnit { @() }
+                Mock Get-ADFineGrainedPasswordPolicy { @() }
+                Mock Get-ADObject { @() }
+                Mock Remove-ADUser { }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+            }
+        }
+
+        It 'keeps a service account under -Keep ServiceAccounts while it removes the users' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -Force -Keep ServiceAccounts -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADUser -Times 1 -Exactly -ParameterFilter {
+                    $Identity -eq "CN=ZZ-TEST-person,OU=Users,$script:SeedRoot"
+                }
+                Should-NotInvoke Remove-ADUser -ParameterFilter { $Identity -like 'CN=ZZ-TEST-svc,*' }
+                $result.UsersRemoved | Should-Be 1
+            }
+        }
+
+        It 'removes each service account once, and counts it once' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADUser -Times 1 -Exactly -ParameterFilter { $Identity -like 'CN=ZZ-TEST-svc,*' }
+                Should-Invoke Remove-ADUser -Times 2 -Exactly
+                $result.UsersRemoved | Should-Be 2
+            }
+        }
+
+        It 'removes the service accounts under -Keep Users' {
+            InModuleScope TestEnvironment {
+                $null = Remove-ADEnvironment -Force -Keep Users -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADUser -Times 1 -Exactly
+                Should-Invoke Remove-ADUser -Times 1 -Exactly -ParameterFilter { $Identity -like 'CN=ZZ-TEST-svc,*' }
             }
         }
     }

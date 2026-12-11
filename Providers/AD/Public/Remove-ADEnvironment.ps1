@@ -250,8 +250,17 @@
                         Properties = 'adminDescription'
                         ErrorAction = 'SilentlyContinue'
                     }
+                    # A service account is a user object under OU=ServiceAccounts inside the seed
+                    # root. Step 3 removes those and honours -Keep ServiceAccounts, so this sweep
+                    # leaves them out: it would otherwise delete a kept account, and delete every
+                    # other one twice and count it twice.
+                    $serviceAccountSuffix = ",OU=ServiceAccounts,$seedRoot"
                     $testUsers = @(Get-ADUser @ownedQuery |
-                            Select-ADTestOwnedObject -Kind user)
+                            Select-ADTestOwnedObject -Kind user |
+                            Where-Object {
+                                -not $_.DistinguishedName.EndsWith($serviceAccountSuffix,
+                                    [System.StringComparison]::OrdinalIgnoreCase)
+                            })
 
                     foreach ($user in $testUsers) {
                         if ($PSCmdlet.ShouldProcess($user.Name, "Remove AD User")) {
