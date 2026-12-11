@@ -132,7 +132,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created applications
+Returns the applications this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -232,7 +232,7 @@ This command does not accept pipeline input.
 
 ### EntraApplication
 
-One object per application created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per application that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

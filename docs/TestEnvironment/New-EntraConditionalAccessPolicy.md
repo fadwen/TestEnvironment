@@ -114,7 +114,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created policies
+Returns the policies this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -214,7 +214,7 @@ This command does not accept pipeline input.
 
 ### EntraConditionalAccessPolicy
 
-One object per policy created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per policy that this run created or found already present; State is the state the tenant holds. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

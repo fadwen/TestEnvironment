@@ -111,7 +111,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created units
+Returns the units this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -211,7 +211,7 @@ This command does not accept pipeline input.
 
 ### EntraAdministrativeUnit
 
-One object per administrative unit created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per administrative unit that this run created or found already present: Created is $true for one it created and $false for one that existed. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

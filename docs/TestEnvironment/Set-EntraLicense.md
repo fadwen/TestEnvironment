@@ -66,7 +66,7 @@ Use case: Called by New-TestEnvironment with Entra the connected provider
 Set-EntraLicense -SkuPartNumber POWER_BI_STANDARD -PassThru
 ```
 
-Output: The group and user assignments made
+Output: The group assignment and each direct assignment attempted; the one to ofitzgerald, who has no usage location, has Succeeded set to $false
 
 Use case: Reproducing a licence path against a SKU your own scripts care about
 
@@ -106,7 +106,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns what was assigned
+Returns the group assignment when it succeeds and every direct assignment attempted
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -207,7 +207,7 @@ This command does not accept pipeline input.
 
 ### EntraLicenseAssignment
 
-One object per group and per direct assignment made, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object for the group assignment when it succeeds, and one for each direct assignment attempted, whether it succeeded or not: Succeeded tells them apart, and Detail holds the reason a failed one gives. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

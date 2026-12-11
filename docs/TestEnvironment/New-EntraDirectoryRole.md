@@ -100,7 +100,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created role definitions
+Returns the role definitions this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -200,7 +200,7 @@ This command does not accept pipeline input.
 
 ### EntraDirectoryRole
 
-One object per role definition created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per role definition that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

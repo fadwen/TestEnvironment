@@ -154,7 +154,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created eligibility schedules
+Returns the eligibility schedules this run created or found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -233,7 +233,7 @@ This command does not accept pipeline input.
 
 ### EntraRoleEligibility
 
-One object per eligibility created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per eligibility that this run created or found already present. When Graph answers that an eligibility exists without returning it, Id is $null. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

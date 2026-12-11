@@ -6386,7 +6386,7 @@ authenticates with, which turns a lab environment into one that cannot tear itse
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created units</maml:para>
+          <maml:para>Returns the units this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -6437,7 +6437,7 @@ authenticates with, which turns a lab environment into one that cannot tear itse
           <maml:name>EntraAdministrativeUnit</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per administrative unit created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per administrative unit that this run created or found already present: Created is $true for one it created and $false for one that existed. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6627,7 +6627,7 @@ defines no roles of its own.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created applications</maml:para>
+          <maml:para>Returns the applications this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -6677,7 +6677,7 @@ defines no roles of its own.</maml:para>
           <maml:name>EntraApplication</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per application created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per application that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6843,7 +6843,7 @@ this module did not create and cannot vary.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created strengths</maml:para>
+          <maml:para>Returns the strengths this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -6894,7 +6894,7 @@ this module did not create and cannot vary.</maml:para>
           <maml:name>EntraAuthenticationStrength</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per authentication strength created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per authentication strength that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -7061,7 +7061,7 @@ name - which is exactly the case a baseline is supposed to catch.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created policies</maml:para>
+          <maml:para>Returns the policies this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -7112,7 +7112,7 @@ name - which is exactly the case a baseline is supposed to catch.</maml:para>
           <maml:name>EntraConditionalAccessPolicy</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per policy created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per policy that this run created or found already present; State is the state the tenant holds. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -7553,7 +7553,7 @@ Global Administrator does not hold by default.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created extensions</maml:para>
+          <maml:para>Returns the extension attributes this run created or found already present. After a run that creates any, the attributes are listed back and any that Graph does not return are left out; under -WhatIf, or when that listing fails, nothing is left out</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -7603,7 +7603,7 @@ Global Administrator does not hold by default.</maml:para>
           <maml:name>EntraDirectoryExtension</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per extension attribute created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per extension attribute that this run created or found already present. After a run that creates any, the command lists the attributes back and leaves out any that Graph does not return; under -WhatIf, or when that listing fails, nothing is left out. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -7763,7 +7763,7 @@ string Entra does not interpret, so anything treating it as a number is guessing
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created role definitions</maml:para>
+          <maml:para>Returns the role definitions this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -7814,7 +7814,7 @@ string Entra does not interpret, so anything treating it as a number is guessing
           <maml:name>EntraDirectoryRole</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per role definition created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per role definition that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -8000,7 +8000,7 @@ and Entra immediately put two real external accounts into a seeded group.</maml:
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created groups</maml:para>
+          <maml:para>Returns the groups this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -8060,7 +8060,7 @@ and Entra immediately put two real external accounts into a seeded group.</maml:
           <maml:name>EntraGroup</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per group created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per group that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -8263,7 +8263,7 @@ other seeded user.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created guests</maml:para>
+          <maml:para>Returns the external identities this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -8313,7 +8313,7 @@ other seeded user.</maml:para>
           <maml:name>EntraGuestUser</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per guest created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per external identity that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -8346,7 +8346,7 @@ New-EntraGuestUser
 New-EntraGuestUser -GuestKey gpending -PassThru
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: The created guest, with its mangled UPN and externalUserState</maml:para>
+          <maml:para>Output: One object per guest, created or found already present, with its Method, UserType and InvitedMail</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Reproducing the enabled-but-cannot-sign-in case on its own</maml:para>
         </maml:introduction>
@@ -8482,7 +8482,7 @@ you nothing when it fails to fire.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created locations</maml:para>
+          <maml:para>Returns the locations this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -8523,7 +8523,7 @@ you nothing when it fails to fire.</maml:para>
           <maml:name>EntraNamedLocation</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per named location created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per named location that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -8720,7 +8720,7 @@ that plainly rather than failing in a way that reads like a bug.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created eligibility schedules</maml:para>
+          <maml:para>Returns the eligibility schedules this run created or found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -8761,7 +8761,7 @@ that plainly rather than failing in a way that reads like a bug.</maml:para>
           <maml:name>EntraRoleEligibility</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per eligibility created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per eligibility that this run created or found already present. When Graph answers that an eligibility exists without returning it, Id is $null. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19133,7 +19133,9 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>TestEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The provider's seed result when -PassThru is mirrored through and supplied: counts per object type and any errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>The provider's seed result when -PassThru is mirrored through and supplied: counts per object type and any errors. Nothing is written to the pipeline otherwise.
+
+For Entra, the result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19822,7 +19824,7 @@ that has nothing to do with this module.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns what was assigned</maml:para>
+          <maml:para>Returns the group assignment when it succeeds and every direct assignment attempted</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -19874,7 +19876,7 @@ tenant is most likely to have spare.</maml:para>
           <maml:name>EntraLicenseAssignment</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per group and per direct assignment made, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object for the group assignment when it succeeds, and one for each direct assignment attempted, whether it succeeded or not: Succeeded tells them apart, and Detail holds the reason a failed one gives. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19907,7 +19909,7 @@ Set-EntraLicense
 Set-EntraLicense -SkuPartNumber POWER_BI_STANDARD -PassThru
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: The group and user assignments made</maml:para>
+          <maml:para>Output: The group assignment and each direct assignment attempted; the one to ofitzgerald, who has no usage location, has Succeeded set to $false</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Reproducing a licence path against a SKU your own scripts care about</maml:para>
         </maml:introduction>
