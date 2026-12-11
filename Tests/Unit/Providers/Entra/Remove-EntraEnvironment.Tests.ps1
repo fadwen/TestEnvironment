@@ -382,6 +382,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 # somebody may still want to restore.
                 Mock Invoke-EntraRequest {
                     $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($Path -eq '/directory/deletedItems/microsoft.graph.group') {
                         return @(
                             [PSCustomObject]@{ id = 'binned-ours'; displayName = 'ENTRALAB-Department Finance' }
@@ -410,6 +411,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
                 Mock Invoke-EntraRequest {
                     $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($Path -eq '/directory/deletedItems/microsoft.graph.user') {
                         return @(
                             [PSCustomObject]@{
