@@ -40,7 +40,9 @@ The rules are data, so adding a group is a change to the file and never to the c
 that asks for members and names no rule fails a test rather than ending up quietly empty. Every
 search is scoped to the seed OU: a real account of the same name as a seeded person, or an
 enabled account elsewhere in the domain, is never added to a seeded group. A person a rule matches
-twice is added once.
+twice is added once. The accounts New-ADTestEdgeCase makes under OU=EdgeCases are left out of every
+rule, before MemberLimit is applied, so a rule such as every enabled account holds only the
+ordinary seeded people.
 
 The CSV also drives four attributes that scripts operating on the directory expect to find
 populated, and which an environment built only from names cannot exercise:

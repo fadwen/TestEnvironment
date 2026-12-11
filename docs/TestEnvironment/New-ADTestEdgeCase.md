@@ -41,6 +41,11 @@ these states (a delegated ACE and a planted orphaned SID) are written into secur
 rather than being objects in their own right, and would otherwise outlive the objects they were
 attached to.
 
+The accounts made here join no seeded security group: every membership rule leaves out
+OU=EdgeCases, so a group review does not mistake a disposable edge-case state for an ordinary
+person, and a group holds the same members whether or not this function has run. An audit that needs
+one of these accounts in a group adds it itself.
+
 This function is opt-in: New-TestEnvironment, with AD the connected provider, calls it only when
 -IncludeEdgeCase is passed.
 Planting an unresolvable SID in an ACL is not something that should ever happen implicitly.

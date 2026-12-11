@@ -2026,6 +2026,11 @@ these states (a delegated ACE and a planted orphaned SID) are written into secur
 rather than being objects in their own right, and would otherwise outlive the objects they were
 attached to.
 
+The accounts made here join no seeded security group: every membership rule leaves out
+OU=EdgeCases, so a group review does not mistake a disposable edge-case state for an ordinary
+person, and a group holds the same members whether or not this function has run. An audit that needs
+one of these accounts in a group adds it itself.
+
 This function is opt-in: New-TestEnvironment, with AD the connected provider, calls it only when
 -IncludeEdgeCase is passed.
 Planting an unresolvable SID in an ACL is not something that should ever happen implicitly.</maml:para>
@@ -2811,7 +2816,9 @@ The rules are data, so adding a group is a change to the file and never to the c
 that asks for members and names no rule fails a test rather than ending up quietly empty. Every
 search is scoped to the seed OU: a real account of the same name as a seeded person, or an
 enabled account elsewhere in the domain, is never added to a seeded group. A person a rule matches
-twice is added once.
+twice is added once. The accounts New-ADTestEdgeCase makes under OU=EdgeCases are left out of every
+rule, before MemberLimit is applied, so a rule such as every enabled account holds only the
+ordinary seeded people.
 
 The CSV also drives four attributes that scripts operating on the directory expect to find
 populated, and which an environment built only from names cannot exercise:
