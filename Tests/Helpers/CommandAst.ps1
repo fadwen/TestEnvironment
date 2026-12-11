@@ -164,16 +164,16 @@ function Get-TestSplatTable {
 
     A variable lives in the scope of the script block its assignment is written in, which for a
     block given to ForEach-Object, Where-Object, ForEach() or Where(), or dot-sourced, is the scope
-    around it (Get-TestVariableScope). An assignment written in a loop or a per-item block that
-    does not also hold the call may run no times, and the table is not read. Of the literals in
-    the branches of an if or a switch, the last one written is read. A change anywhere in the
-    variable's scope counts,
-    in a nested block too, unless that block has a scope of its own and assigns the name itself
-    first, as a sibling function does; so does a second assignment to the name in that scope. A
-    change counts when it can run between the assignment and the call: written between them;
-    written after the call inside a loop or per-item block that holds the call and the change but
-    not the assignment, so it runs before the next call; or written anywhere after the assignment
-    when the call is in a function defined in that scope, which may run at any later time.
+    around it (Get-TestVariableScope). An assignment written in a loop or a per-item block that does
+    not also hold the call may run no times, and the table is not read. Of the literals in the
+    branches of an if or a switch, the last one written is read. A change anywhere in the variable's
+    scope counts, in a nested block too, unless that block has a scope of its own and assigns the
+    name itself first, as a sibling function does; so does a second assignment to the name in that
+    scope. A change counts when it can run between the assignment and the call: written between
+    them; written after the call inside a loop or per-item block that holds the call and the change
+    but not the assignment, so it runs before the next call; or written anywhere after the
+    assignment when the call is in a function defined in that scope, which may run at any later
+    time.
 
     What a reader of the source cannot see is not looked for: the same table changed through
     another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to.
