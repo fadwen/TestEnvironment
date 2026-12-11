@@ -698,4 +698,42 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'A yes is not followed by a question per object' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                # Only the user is found, and only once the preference has been reset. Without the
+                # reset there is nothing to delete, so the test fails on the missing delete rather
+                # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                Mock Get-ADUser {
+                    if ($ConfirmPreference -ne 'None' -or $SearchBase -like 'OU=ServiceAccounts,*') { return @() }
+                    @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
+                }
+                Mock Get-ADComputer { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADOrganizationalUnit { @() }
+                Mock Get-ADFineGrainedPasswordPolicy { @() }
+                Mock Get-ADObject { @() }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Remove-ADUser { $script:ConfirmSeen.Add([string]$ConfirmPreference) }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+                Mock Confirm-TestTeardown { $true }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                $result.Cancelled | Should-BeFalse
+                Should-Invoke Remove-ADUser -Times 1 -Exactly -ParameterFilter { $Identity -eq 'CN=u1,DC=contoso,DC=com' }
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+    }
 }
