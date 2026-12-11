@@ -171,8 +171,6 @@ function Test-ADEnvironment {
                 & $collect $parentGroupName
             }
         }
-        # -Name stays on the call: Repair-TestEnvironment's tests read the judged check names from it
-        # and report a splatted one under the command's name instead (#228).
         $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
     }
