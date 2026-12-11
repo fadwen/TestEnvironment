@@ -15,7 +15,9 @@
         `Remove-TestEnvironment -Keep Users` worked against four directories and not the fifth.
 
     .PARAMETER RemoveOUs
-        Also removes the test OU structure (WARNING: This is destructive)
+        Also removes the test OU structure (WARNING: This is destructive). An OU that still
+        holds an object this module cannot prove it created, or an object of a type -Keep names,
+        is left standing with a warning, and so is every OU above it.
 
     .PARAMETER VaultName
         Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment"
@@ -703,6 +705,27 @@
                             $seedRoot
                         )
 
+                        # -Keep has to hold here as well: -Recursive deletes a kept object with
+                        # its container just as it deletes a foreign one, and a kept object
+                        # carries the tag, so the ownership check below lets it through. A kept
+                        # object is one of the kinds the steps above leave alone for that -Keep
+                        # value: Users keeps people and contacts, ServiceAccounts the user
+                        # objects under OU=ServiceAccounts, Devices computers, Groups groups.
+                        $seedTag = (Get-ADTestSeedMarker).Tag
+                        $serviceAccountOU = ",OU=ServiceAccounts,$seedRoot"
+                        $isKept = {
+                            param($item)
+                            $classProperty = $item.PSObject.Properties['ObjectClass']
+                            $class = if ($null -ne $classProperty) { [string]$classProperty.Value } else { '' }
+                            $isServiceAccount = $class -eq 'user' -and $item.DistinguishedName.EndsWith(
+                                $serviceAccountOU, [System.StringComparison]::OrdinalIgnoreCase)
+                            ($isServiceAccount -and 'ServiceAccounts' -in $Keep) -or
+                            ($class -eq 'user' -and -not $isServiceAccount -and 'Users' -in $Keep) -or
+                            ($class -eq 'contact' -and 'Users' -in $Keep) -or
+                            ($class -eq 'computer' -and 'Devices' -in $Keep) -or
+                            ($class -eq 'group' -and 'Groups' -in $Keep)
+                        }
+
                         foreach ($ouPath in $ouRemovalOrder) {
                             if ($PSCmdlet.ShouldProcess($ouPath, "Remove AD Organizational Unit")) {
                                 try {
@@ -722,6 +745,7 @@
                                     # correct trade: an incomplete teardown is recoverable and a
                                     # deleted production group is not.
                                     $foreign = @()
+                                    $keptHere = @()
                                     if ($ou) {
                                         $adObjectArgs = @{
                                             Filter = '*'
@@ -729,13 +753,14 @@
                                             Properties = 'adminDescription'
                                             ErrorAction = 'SilentlyContinue'
                                         }
-                                        $foreign = @(
+                                        $contents = @(
                                             Get-ADObject @adObjectArgs |
-                                                Where-Object {
-                                                    $_.DistinguishedName -ne $ouPath -and
-                                                    $_.adminDescription -ne (Get-ADTestSeedMarker).Tag
-                                                }
+                                                Where-Object { $_.DistinguishedName -ne $ouPath }
                                         )
+                                        $foreign = @($contents | Where-Object { $_.adminDescription -ne $seedTag })
+                                        $keptHere = @($contents | Where-Object {
+                                                $_.adminDescription -eq $seedTag -and (& $isKept $_)
+                                            })
                                     }
 
                                     if ($foreign.Count -gt 0) {
@@ -746,6 +771,12 @@
                                         foreach ($item in $foreign) {
                                             Write-Warning "  $($item.ObjectClass): $($item.DistinguishedName)"
                                         }
+                                        continue
+                                    }
+
+                                    if ($keptHere.Count -gt 0) {
+                                        Write-Warning ("Not removing $ouPath : it still holds " +
+                                            "$($keptHere.Count) object(s) of a type -Keep names.")
                                         continue
                                     }
 

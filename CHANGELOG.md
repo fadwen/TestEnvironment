@@ -162,7 +162,10 @@ All notable changes to this module are recorded here. Format follows
   users sweep searched the whole seed OU, `OU=ServiceAccounts` included, so it deleted every
   seeded service account whatever `-Keep` said, unless `-Keep Users` was passed too. Without
   `-Keep` each service account was deleted twice and counted twice in `UsersRemoved`. The users
-  sweep now leaves that OU to the service account step. (#237)
+  sweep now leaves that OU to the service account step. `-RemoveOUs` also overrode every `-Keep`
+  type, because it deletes each OU with its contents and a kept object carries the seed tag; an
+  OU that still holds a kept user, service account, contact, computer or group is now left
+  standing with a warning, with the OUs above it. (#237)
 
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each

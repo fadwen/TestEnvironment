@@ -552,6 +552,89 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         }
     }
 
+    Context 'An organisational unit that holds a kept object stays' {
+        # -RemoveOUs deletes each container with -Recursive. A kept object carries the tag, so the
+        # ownership check before that delete let it through, and -Keep lost to -RemoveOUs.
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                $script:SeedRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                Mock Get-ADUser { @() }
+                Mock Get-ADComputer { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADFineGrainedPasswordPolicy { @() }
+                # Every container on the list exists; none is found by a search, so the list is
+                # the fixed one.
+                Mock Get-ADOrganizationalUnit {
+                    if ($null -ne $Identity) { [PSCustomObject]@{ DistinguishedName = [string]$Identity } }
+                }
+                # What is still inside, as the directory would answer for each container: a
+                # seeded service account and a seeded group, the sweeps having kept both.
+                Mock Get-ADObject {
+                    if ($Filter -ne '*') { return }
+                    @(
+                        [PSCustomObject]@{ ObjectClass = 'user'; adminDescription = 'ZZ-TEST-seed'
+                            DistinguishedName = "CN=ZZ-TEST-svc,OU=ServiceAccounts,$script:SeedRoot"
+                        }
+                        [PSCustomObject]@{ ObjectClass = 'group'; adminDescription = 'ZZ-TEST-seed'
+                            DistinguishedName = "CN=ZZ-TEST-Finance,OU=Department,OU=Groups,$script:SeedRoot"
+                        }
+                    ) | Where-Object { $_.DistinguishedName.EndsWith(",$SearchBase") }
+                }
+                Mock Set-ADOrganizationalUnit { }
+                Mock Remove-ADOrganizationalUnit { }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+            }
+        }
+
+        It 'keeps the service accounts and every container above them under -Keep ServiceAccounts' {
+            InModuleScope TestEnvironment {
+                $warnings = @()
+                $params = @{ Keep = 'ServiceAccounts'; RemoveOUs = $true; Force = $true }
+                $null = Remove-ADEnvironment @params -WarningVariable warnings -WarningAction SilentlyContinue
+
+                Should-NotInvoke Remove-ADOrganizationalUnit -ParameterFilter {
+                    $Identity -eq "OU=ServiceAccounts,$script:SeedRoot" -or $Identity -eq $script:SeedRoot
+                }
+                Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
+                    $Identity -eq "OU=Department,OU=Groups,$script:SeedRoot"
+                }
+                ($warnings -join ' ') | Should-MatchString 'Not removing OU=ServiceAccounts'
+            }
+        }
+
+        It 'keeps the groups and every container above them under -Keep Groups' {
+            InModuleScope TestEnvironment {
+                $params = @{ Keep = 'Groups'; RemoveOUs = $true; Force = $true }
+                $null = Remove-ADEnvironment @params -WarningAction SilentlyContinue
+
+                Should-NotInvoke Remove-ADOrganizationalUnit -ParameterFilter {
+                    $Identity -in @("OU=Department,OU=Groups,$script:SeedRoot", "OU=Groups,$script:SeedRoot",
+                        $script:SeedRoot)
+                }
+                Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
+                    $Identity -eq "OU=ServiceAccounts,$script:SeedRoot"
+                }
+            }
+        }
+
+        It 'removes every container when nothing is kept' {
+            InModuleScope TestEnvironment {
+                $null = Remove-ADEnvironment -RemoveOUs -Force -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
+                    $Identity -eq "OU=ServiceAccounts,$script:SeedRoot"
+                }
+                Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
+                    $Identity -eq $script:SeedRoot
+                }
+            }
+        }
+    }
+
     Context 'Ownership is proved before anything is deleted' {
 
         BeforeEach {
