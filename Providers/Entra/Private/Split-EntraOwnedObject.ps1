@@ -8,9 +8,9 @@ function Split-EntraOwnedObject {
         service principals it owns. The grant is the permission the bootstrapped service app
         holds, deliberately, so a teardown running as that app can meet seeded applications it
         did not create - by a human, or by a service app since replaced - and cannot delete.
-        Asking the person to confirm each of those and then failing each with a 403 is what
-        this exists to prevent: the owners are read first, and the objects the identity does
-        not own are set aside with a reason before anything is prompted for.
+        Attempting each of those and failing each with a 403 is what this exists to prevent:
+        the owners are read first, and the objects the identity does not own are set aside
+        with a reason before anything is attempted.
 
         An owners read that fails leaves the object in the owned list. Refusing to try on no
         evidence is worse than one failed delete that reports itself.

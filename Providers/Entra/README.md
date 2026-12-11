@@ -844,7 +844,7 @@ SHA-256 hash of the object's own key rather than `Get-Random`, so regenerating p
 
 ## 🧹 Teardown order, and the recycle bin
 
-The shared teardown rules - ownership proven first, rights judged before any prompt, `-WhatIf`
+The shared teardown rules - ownership proven first, rights judged before any delete, `-WhatIf`
 beating `-Force` - are described in the [module README](../../README.md#-teardown). What is
 specific to Entra is the order, and what happens after a delete.
 

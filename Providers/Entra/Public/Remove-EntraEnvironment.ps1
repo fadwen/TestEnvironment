@@ -34,8 +34,9 @@
         thirty days, and they behave differently there: a deleted user has its UPN rewritten
         to free the original for reuse, while a deleted group keeps its displayName and
         mailNickname reserved. So a tear-down-then-immediately-re-seed collides on groups and
-        not on users unless -PurgeRecycleBin is used. Devices, named locations and
-        Conditional Access policies are not soft-deleted at all.
+        not on users unless -PurgeRecycleBin is used. Devices, named locations, Conditional
+        Access policies, authentication strengths and custom role definitions are not
+        soft-deleted at all, and role eligibilities are withdrawn rather than deleted.
 
         -WhatIf beats -Force. If both are passed, nothing is deleted.
 
@@ -50,13 +51,16 @@
         Attempt every layer without first judging whether the identity can remove it. By
         default the token's permissions and the identity's directory roles are read up front,
         and a layer the identity cannot delete is set aside with one warning rather than
-        prompted for object by object and refused object by object. The judgement errs
-        towards attempting - an identity whose rights cannot be read is not refused - but a
-        tenant with rights granted some way this module does not read can pass this to skip
-        the judgement altogether.
+        attempted and refused object by object, with a warning and a wasted request for
+        each. The judgement errs towards attempting - an identity whose rights cannot be read
+        is not refused - but a tenant with rights granted some way this module does not read
+        can pass this to skip the judgement altogether.
 
     .PARAMETER Force
-        Suppresses the confirmation prompt
+        Skips the one confirmation question. Without it the command asks once, naming the
+        tenant, whether to go ahead, and a session that cannot answer, such as a scheduled task
+        or a CI runner, is taken as a refusal, so an unattended teardown needs -Force. -WhatIf
+        still wins: with both, nothing is deleted.
 
     .PARAMETER ShowProgress
         Draws a progress bar
@@ -68,7 +72,7 @@
         Also deletes the bootstrapped service app, the one carrying the prefix and the
         EntraEnvironmentServiceApp tag, and its service principal, after every other directory
         object. Off by default, because it is the credential the module authenticates with: the
-        session cannot reach the tenant afterwards until New-EntraServiceApp is run again.
+        session cannot reach the tenant afterwards until New-TestServiceApp is run again.
 
     .INPUTS
         None.
@@ -136,15 +140,63 @@
     $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
 
-    # -Force must not override -WhatIf. ShouldProcess already handles this, but ConfirmPreference
-    # is what suppresses the prompt, and setting it unconditionally would make -Force silently
-    # win over a -WhatIf passed alongside it.
-    if ($Force -and -not $WhatIfPreference) {
-        $ConfirmPreference = 'None'
-    }
-
     $removed = [System.Collections.Generic.List[object]]::new()
     $skipped = [System.Collections.Generic.List[object]]::new()
+
+    # One shape for a finished run and a cancelled one, so a caller branches on Cancelled alone.
+    $newResult = {
+        param([bool]$Cancelled)
+        [PSCustomObject]@{
+            PSTypeName = 'EntraTeardownResult'
+            TenantId = $connection.TenantId
+            TenantName = $connection.TenantName
+            Prefix = $marker.Prefix
+            Cancelled = $Cancelled
+            RemovedCount = $removed.Count
+            SkippedCount = $skipped.Count
+            Removed = $removed.ToArray()
+            Skipped = $skipped.ToArray()
+        }
+    }
+
+    # The one question, asked once for the run and never under -WhatIf, which deletes nothing.
+    # A yes, or -Force, clears ConfirmPreference so the per-object ShouldProcess calls below
+    # stay the gate for -WhatIf without asking again: ConfirmImpact = High would otherwise ask
+    # about every object. Never under -WhatIf, or -Force would win over it.
+    $isWhatIf = [bool]$WhatIfPreference
+    if (-not $Force -and -not $isWhatIf) {
+        $tenant = if ($connection.TenantName) {
+            '{0} ({1})' -f $connection.TenantName, $connection.TenantId
+        } else {
+            $connection.TenantId
+        }
+        $scope = if ($null -ne $Keep -and @($Keep).Count -gt 0) {
+            "every object tagged '$($marker.Prefix)' in tenant $tenant, except the kept layers " +
+            "($((@($Keep) | Sort-Object) -join ', '))"
+        } else {
+            "every object tagged '$($marker.Prefix)' in tenant $tenant"
+        }
+        $prompt = ("This deletes $scope. Users, groups and applications go to the recycle bin for " +
+            '30 days; devices, named locations, Conditional Access policies, authentication ' +
+            'strengths and custom role definitions cannot be restored, and role eligibilities ' +
+            'are withdrawn.')
+        if ($RemoveServiceApp) {
+            $prompt += (' -RemoveServiceApp also deletes the service app this module signs in ' +
+                'with, so the tenant cannot be reached until New-TestServiceApp is run again.')
+        }
+        if ($PurgeRecycleBin) {
+            $prompt += ' -PurgeRecycleBin then purges the recycle bin, which cannot be undone.'
+        }
+        $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Entra test environment'
+        if (-not $confirmed) {
+            Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
+            if ($PassThru) { return (& $newResult $true) }
+            return
+        }
+    }
+    if (-not $isWhatIf) {
+        $ConfirmPreference = 'None'
+    }
 
     $shouldRun = { param($Layer) $Keep -notcontains $Layer }
 
@@ -292,12 +344,13 @@
         }
     }
 
-    # --- What this identity can remove, judged once, before anything is prompted for --------
-    # A run that asked for confirmation on every service principal and then refused every
-    # one with a 403 is what this replaces. The judgement reads the token's permissions and
-    # the identity's directory roles; a layer it cannot delete is recorded and skipped with
-    # one warning, and never reaches ShouldProcess. An identity whose rights cannot be read
-    # at all is allowed everything, because refusing on no evidence is the worse failure.
+    # --- What this identity can remove, judged once, before anything is attempted ------------
+    # A run that attempted every service principal and was refused every one with a 403,
+    # each with its own warning, is what this replaces. The judgement reads the token's
+    # permissions and the identity's directory roles; a layer it cannot delete is recorded
+    # and skipped with one warning, and never reaches ShouldProcess. An identity whose rights
+    # cannot be read at all is allowed everything, because refusing on no evidence is the
+    # worse failure.
     $capability = $null
     if (-not $SkipPermissionCheck) {
         try {
@@ -505,7 +558,7 @@
 
         # Under Application.ReadWrite.OwnedBy the delete is refused for anything this identity
         # does not own, so the owners are read first and the rest set aside with the reason,
-        # before any of them is prompted for.
+        # before any of them is attempted.
         if ($capability -and $capability.ApplicationsOwnedOnly -and $capability.IdentityObjectId) {
             $splitPrincipals = Split-EntraOwnedObject -Object $principals -Type ServicePrincipals -IdentityObjectId $capability.IdentityObjectId -Connection $connection
             $splitApplications = Split-EntraOwnedObject -Object $applications -Type Applications -IdentityObjectId $capability.IdentityObjectId -Connection $connection
@@ -671,16 +724,7 @@
 
     Write-TestProgress -Activity 'Removing environment' -Completed -ShowProgress:$ShowProgress
 
-    $result = [PSCustomObject]@{
-        PSTypeName = 'EntraTeardownResult'
-        TenantId = $connection.TenantId
-        TenantName = $connection.TenantName
-        Prefix = $marker.Prefix
-        RemovedCount = $removed.Count
-        SkippedCount = $skipped.Count
-        Removed = $removed.ToArray()
-        Skipped = $skipped.ToArray()
-    }
+    $result = & $newResult $false
 
     if ($skipped.Count -gt 0) {
         Write-Warning ("$($skipped.Count) object(s) were not removed. Inspect the Skipped collection with " +

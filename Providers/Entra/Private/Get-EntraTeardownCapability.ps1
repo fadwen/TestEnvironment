@@ -218,7 +218,7 @@ function Get-EntraTeardownCapability {
     }
 
     # OwnedBy is a narrower yes for applications: not a reason to skip the layer, a reason to
-    # filter it by ownership so nothing is prompted for that the delete would refuse anyway.
+    # filter it by ownership so nothing is attempted that the delete would refuse anyway.
     $ownedOnly = $false
     if (-not $layers['Applications'].Allowed -and ($permissions -contains 'Application.ReadWrite.OwnedBy')) {
         $layers['Applications'] = [PSCustomObject]@{ Allowed = $true; Reason = 'permission Application.ReadWrite.OwnedBy, owned objects only' }

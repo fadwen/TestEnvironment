@@ -46,6 +46,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
             Mock Get-EntraTeardownCapability { $null }
 
             Mock Get-EntraSeededObject {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 switch ($Type) {
                     'Users' { @([PSCustomObject]@{ id = 'u1'; userPrincipalName = 'ENTRALAB-a@contoso.onmicrosoft.com'; displayName = 'ENTRALAB-A' }) }
                     'Groups' {
@@ -64,8 +67,10 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 }
             }
 
+            # Confirm records the caller's ConfirmPreference at each request, so a test can pin
+            # that one answer clears it for the per-object ShouldProcess calls.
             Mock Invoke-EntraRequest {
-                $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body; Confirm = $ConfirmPreference })
                 if ($Path -like '/directory/deletedItems/microsoft.graph.*') { return @() }
                 return $null
             }
@@ -75,7 +80,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
             # across both paths, which is the property they are actually testing.
             Mock Invoke-EntraBatch {
                 @(foreach ($item in $Request) {
-                        $script:Calls.Add([PSCustomObject]@{ Method = $item.Method; Path = $item.Url; Body = $item.Body })
+                        $script:Calls.Add([PSCustomObject]@{ Method = $item.Method; Path = $item.Url; Body = $item.Body; Confirm = $ConfirmPreference })
                         [PSCustomObject]@{
                             PSTypeName = 'EntraBatchResult'
                             Reference = $item.Reference
@@ -210,6 +215,124 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
         }
     }
 
+    Context 'One question for the whole run' {
+        # Every teardown asks once through Confirm-TestTeardown, naming the target. Entra used
+        # to ask about each object, and an unattended run without -Force failed on a prompt
+        # it could not answer instead of being refused.
+
+        It 'asks once, naming the tenant and the prefix, then deletes without asking again' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+                $result = Remove-EntraEnvironment -PassThru
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $Question -like "*'ENTRALAB-'*" -and $Question -like '*Contoso (00000000-0000-0000-0000-000000000001)*' -and
+                    $Caption -eq 'Remove Entra test environment'
+                }
+                $deletes = @($script:Calls | Where-Object { $_.Method -eq 'DELETE' })
+                $deletes.Count | Should-BeGreaterThan 0
+                $deletes | Should-All { $_.Confirm -eq 'None' }
+                $result.Cancelled | Should-BeFalse
+            }
+        }
+
+        It 'deletes nothing when the answer is no, and says it was cancelled' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $result = Remove-EntraEnvironment -PassThru
+
+                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-Be 0
+                Should-NotInvoke Get-EntraSeededObject
+                $result | Should-HaveType 'EntraTeardownResult'
+                $result.Cancelled | Should-BeTrue
+                $result.RemovedCount | Should-Be 0
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Teardown cancelled.' }
+            }
+        }
+
+        It 'writes nothing to the pipeline on a refusal without -PassThru' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                @(Remove-EntraEnvironment) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'does not ask under -Force' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Remove-EntraEnvironment -Force | Out-Null
+
+                Should-NotInvoke Confirm-TestTeardown
+                $deletes = @($script:Calls | Where-Object { $_.Method -eq 'DELETE' })
+                $deletes.Count | Should-BeGreaterThan 0
+                $deletes | Should-All { $_.Confirm -eq 'None' }
+            }
+        }
+
+        It 'asks nothing under -WhatIf, with or without -Force, and deletes nothing' -ForEach @(
+            @{ Label = '-WhatIf'; WithForce = $false }
+            @{ Label = '-WhatIf -Force'; WithForce = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ WithForce = $WithForce } {
+                param($WithForce)
+                Mock Confirm-TestTeardown { $true }
+                $script:ConfirmAtRead = [System.Collections.Generic.List[string]]::new()
+                Mock Get-EntraSeededObject { $script:ConfirmAtRead.Add([string]$ConfirmPreference); @() }
+
+                Remove-EntraEnvironment -WhatIf -Force:$WithForce | Out-Null
+
+                Should-NotInvoke Confirm-TestTeardown
+                @($script:Calls | Where-Object { $_.Method -eq 'DELETE' }).Count | Should-Be 0
+                # -WhatIf must not be overridden: the preference is left as the session had it.
+                $script:ConfirmAtRead.Count | Should-BeGreaterThan 0
+                $script:ConfirmAtRead | Should-All { $_ -ne 'None' }
+            }
+        }
+
+        It 'names the recycle bin purge in the question when -PurgeRecycleBin is given' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $null = Remove-EntraEnvironment -PurgeRecycleBin
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter { $Question -like '*-PurgeRecycleBin*cannot be undone*' }
+            }
+        }
+
+        It 'names what cannot be restored, the kept layers and the service app in the question' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $null = Remove-EntraEnvironment -Keep Users, Groups -RemoveServiceApp
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $Question -like '*except the kept layers (Groups, Users)*' -and
+                    $Question -like '*authentication strengths and custom role definitions cannot be restored*' -and
+                    $Question -like '*-RemoveServiceApp*New-TestServiceApp*'
+                }
+            }
+        }
+
+        It 'does not name kept layers or the service app when neither is asked for' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+                Mock Write-TestMessage { }
+
+                $null = Remove-EntraEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $Question -notlike '*kept layers*' -and $Question -notlike '*-RemoveServiceApp*'
+                }
+            }
+        }
+    }
+
     Context 'Keep' {
 
         It 'leaves a kept layer entirely alone' {
@@ -259,6 +382,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 # somebody may still want to restore.
                 Mock Invoke-EntraRequest {
                     $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($Path -eq '/directory/deletedItems/microsoft.graph.group') {
                         return @(
                             [PSCustomObject]@{ id = 'binned-ours'; displayName = 'ENTRALAB-Department Finance' }
@@ -287,6 +411,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
                 Mock Invoke-EntraRequest {
                     $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($Path -eq '/directory/deletedItems/microsoft.graph.user') {
                         return @(
                             [PSCustomObject]@{
@@ -323,10 +448,16 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
             # good - there is no name or tag to find them by afterwards.
             InModuleScope TestEnvironment {
                 Mock Get-EntraSeededObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     Write-Error 'Could not read the role eligibility schedules' -ErrorAction Stop
                 } -ParameterFilter { $Type -eq 'RoleEligibilities' }
 
                 Mock Get-EntraSeededObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ id = 'role-1'; displayName = 'ENTRALAB-Lab Group Reader' })
                 } -ParameterFilter { $Type -eq 'DirectoryRoles' }
 
@@ -348,6 +479,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
         BeforeEach {
             InModuleScope TestEnvironment {
                 Mock Get-EntraSeededObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($Type -eq 'AuthenticationStrengths') {
                         throw 'Graph GET v1.0/identity/conditionalAccess/authenticationStrength/policies failed with HTTP 403: accessDenied'
                     }
@@ -392,6 +526,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
             # must keep the definitions, not merely skip the eligibility step.
             InModuleScope TestEnvironment {
                 Mock Get-EntraSeededObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($Type -eq 'RoleEligibilities') { throw 'AadPremiumLicenseRequired' }
                     if ($Type -eq 'DirectoryRoles') { return @([PSCustomObject]@{ id = 'r1'; displayName = 'ENTRALAB-Role' }) }
                     @()
@@ -463,6 +600,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                     [PSCustomObject]@{ Known = $true; IdentityKind = 'Application'; IdentityObjectId = 'sp-me'; Permissions = @('Application.ReadWrite.OwnedBy'); DirectoryRoles = @(); Layers = $script:Verdict; ApplicationsOwnedOnly = $true }
                 }
                 Mock Get-EntraSeededObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     switch ($Type) {
                         'Applications' { @([PSCustomObject]@{ id = 'a-mine'; displayName = 'ENTRALAB-Mine' }, [PSCustomObject]@{ id = 'a-theirs'; displayName = 'ENTRALAB-Theirs' }) }
                         'ServicePrincipals' { @([PSCustomObject]@{ id = 'sp-theirs'; displayName = 'ENTRALAB-Theirs' }) }
