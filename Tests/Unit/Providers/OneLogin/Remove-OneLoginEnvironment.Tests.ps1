@@ -167,4 +167,37 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'A yes is not followed by a question per object' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the user is found, and only once the preference has been reset. Without the
+                # reset there is nothing to delete, so the test fails on the missing delete rather
+                # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                # Defined after the filtered mocks above, so Pester tries it first.
+                Mock Get-OneLoginSeededObject -ParameterFilter { $true } {
+                    if ($Unproven -or $Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return }
+                    [PSCustomObject]@{ id = 10; username = 'zz-test-jnino' }
+                }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' } {
+                    $script:Events.Add("delete $Path")
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                }
+                Mock Confirm-TestTeardown { $true }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                $result = Remove-OneLoginEnvironment -PassThru
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                $result.Cancelled | Should-BeFalse
+                @($script:Events | Where-Object { $_ -like 'delete *users/10' }) | Should-BeCollection -Count 1
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+    }
 }

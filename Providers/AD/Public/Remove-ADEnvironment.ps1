@@ -822,10 +822,26 @@
             try {
                 Write-TestMessage -Message "Checking for SecretStore vault removal..." -Type Info
 
+                # Asked about only when there is something to do: a vault to remove, or the store
+                # to reset under -ResetSecretStore, which Remove-ADTestSecretVault does whether or
+                # not the vault is still there. The question is not gated by anything discovery
+                # found, so on a machine with no vault it was the one ShouldProcess a run reached
+                # whatever the domain held. The lookup is the one Remove-ADTestSecretVault makes.
+                $existingVault = $null
+                if (Get-Command -Name Get-SecretVault -ErrorAction SilentlyContinue) {
+                    $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+                }
+
                 # Same fix as the AD guards above. This one mattered doubly: with -Force the
                 # short-circuit meant Remove-ADTestSecretVault was invoked for real under
                 # -WhatIf, destroying stored secrets during what was meant to be a preview.
-                if ($PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", "Remove Secret Vault")) {
+                $vaultAction = 'Remove Secret Vault'
+                if ($null -eq $existingVault) {
+                    Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
+                    $vaultAction = 'Reset SecretStore configuration'
+                }
+                $hasVaultWork = $null -ne $existingVault -or $ResetSecretStore
+                if ($hasVaultWork -and $PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", $vaultAction)) {
                     $removeADTestSecretVaultArgs2 = @{
                         VaultName = $VaultName
                         Force = $Force
@@ -839,12 +855,12 @@
                         $script:SecretsRemoved += $vaultResult.SecretsRemoved
                         Write-Host "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
                         Write-Host "  Removed $($vaultResult.SecretsRemoved) stored secrets" -ForegroundColor Green
-
-                        if ($vaultResult.SecretStoreReset) {
-                            Write-Host "  Reset SecretStore configuration to defaults" -ForegroundColor Green
-                        }
-                    } elseif ($vaultResult.VaultExists -eq $false) {
-                        Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
+                    }
+                    # Reported on its own: under -ResetSecretStore the store is reset whether or
+                    # not there was a vault to remove. A vault that was not found has been
+                    # reported above, before the question.
+                    if ($vaultResult.SecretStoreReset) {
+                        Write-Host "  Reset SecretStore configuration to defaults" -ForegroundColor Green
                     }
 
                     if ($vaultResult.Errors.Count -gt 0) {

@@ -167,4 +167,36 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'A yes is not followed by a question per object' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the user is found, and only once the preference has been reset. Without the
+                # reset there is nothing to delete, so the test fails on the missing delete rather
+                # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                # Defined after the filtered mocks above, so Pester tries it first.
+                Mock Get-PingOneSeededObject -ParameterFilter { $true } {
+                    if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{ id = 'u1'; username = 'zz-test-ada' })
+                }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' } {
+                    $script:Deleted.Add($Path)
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                }
+                Mock Confirm-TestTeardown { $true }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                $null = Remove-PingOneEnvironment 6>$null
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                @($script:Deleted | Where-Object { $_ -like '*users/u1' }) | Should-BeCollection -Count 1
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+    }
 }

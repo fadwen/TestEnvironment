@@ -176,6 +176,12 @@ All notable changes to this module are recorded here. Format follows
   OU that still holds a kept user, service account, contact, computer or group is now left
   standing with a warning, with the OUs above it. (#237)
 
+- **The Active Directory teardown asks about the SecretStore vault only when there is work to do.**
+  It put the vault to `ShouldProcess` on every run, whatever the domain held, and only then found
+  that there was no vault, so a run under `-Confirm` was asked to remove a vault that did not
+  exist. It now looks the vault up first, as the removal itself does, and when there is none it
+  says so without asking, unless `-ResetSecretStore` still has the store to reset. (#236)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
