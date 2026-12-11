@@ -49,13 +49,21 @@ function Get-TestSplatTable {
     looks only at the call misses it and passes with nothing to judge.
 
     For each splatted variable on the call, this finds the hashtable the call would splat: the
-    last assignment of a hashtable to that variable that ends before the call starts, among the
-    assignments the call can see. An assignment is visible when it is written in the script block
-    the call is in or in one that encloses it; one in a sibling function, or inside a nested
-    script block such as another job's body, sets a variable the call never sees. A step reuses
-    one name for several tables, which is why the last one before the call is the one that
-    counts. A splatted variable with no such assignment is emitted with an empty Table, so the
-    caller can report a call it cannot read instead of judging the rest of it.
+    last assignment to that variable that ends before the call starts, among the assignments the
+    call can see. An assignment is visible when it is written in the script block the call is in
+    or in one that encloses it; one in a sibling function, or inside a nested script block such as
+    another job's body, sets a variable the call never sees. A step reuses one name for several
+    tables, which is why the last one before the call is the one that counts.
+
+    The table is read only when that last assignment gives the variable one hashtable literal, as
+    in $t = @{ ... } or $t = [ordered]@{ ... }, and nothing changes it before the call. A table
+    built from another, such as $t = $base + @{ ... } or $t = $base.Clone(), holds keys no literal
+    shows, and so does one changed after its literal by $t.Key = ..., $t['Key'] = ..., or a call
+    of its Add, Remove or Clear method. A change counts when it is written in the function the
+    call is in, in a script block nested there too, because a nested block changes the same
+    table. A splatted variable that cannot be read this way, or has no assignment at all, is
+    emitted with an empty Table, so the caller can report a call it cannot read instead of
+    judging it by keys that are not all there.
 
     .PARAMETER Command
     The command call whose splatted variables are resolved.
@@ -74,7 +82,7 @@ function Get-TestSplatTable {
 
     .OUTPUTS
     TestEnvironment.Tests.SplatTable. Name is the variable name without the @, and Table is the
-    HashtableAst, or $null when no visible assignment of a hashtable precedes the call.
+    HashtableAst, or $null when the table cannot be read as the description says.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.SplatTable')]
@@ -100,6 +108,36 @@ function Get-TestSplatTable {
                 $node.Left -is [System.Management.Automation.Language.VariableExpressionAst]
             }, $true))
 
+    # What changes a table in place: an assignment to one of its keys, and its mutating methods.
+    $changes = @($Scope.FindAll({
+                param($node)
+                $target = $null
+                if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                    if ($node.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
+                        $target = $node.Left.Expression
+                    } elseif ($node.Left -is [System.Management.Automation.Language.IndexExpressionAst]) {
+                        $target = $node.Left.Target
+                    }
+                } elseif ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                    $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                    @('Add', 'Remove', 'Clear') -contains $node.Member.Value) {
+                    $target = $node.Expression
+                }
+                $target -is [System.Management.Automation.Language.VariableExpressionAst]
+            }, $true))
+
+    # The function the call is in, or the whole scope when it is in none. A change written
+    # anywhere inside it reaches the call's table, nested script blocks included, because they
+    # change the same object; a change in another function does not.
+    $callFunction = $Command.Parent
+    while ($null -ne $callFunction -and
+        $callFunction -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) {
+        $callFunction = $callFunction.Parent
+    }
+    if ($null -eq $callFunction) {
+        $callFunction = $Scope
+    }
+
     foreach ($element in $Command.CommandElements) {
         $isSplat = $element -is [System.Management.Automation.Language.VariableExpressionAst] -and
             $element.Splatted
@@ -108,23 +146,54 @@ function Get-TestSplatTable {
         }
 
         $name = $element.VariablePath.UserPath
-        $table = $null
-        $tableEnd = -1
+        $last = $null
         foreach ($assignment in $assignments) {
             $end = $assignment.Extent.EndOffset
-            if ($assignment.Left.VariablePath.UserPath -ne $name -or $end -gt $Command.Extent.StartOffset -or
-                $end -le $tableEnd) {
+            if ($assignment.Left.VariablePath.UserPath -ne $name -or $end -gt $Command.Extent.StartOffset) {
                 continue
             }
-            if (-not $visible.Contains((Get-TestEnclosingScriptBlock -Ast $assignment))) {
+            if ($null -ne $last -and $end -le $last.Extent.EndOffset) {
                 continue
             }
-            $candidate = $assignment.Right.Find({
-                    param($node) $node -is [System.Management.Automation.Language.HashtableAst]
-                }, $true)
-            if ($null -ne $candidate) {
-                $table = $candidate
-                $tableEnd = $end
+            if ($visible.Contains((Get-TestEnclosingScriptBlock -Ast $assignment))) {
+                $last = $assignment
+            }
+        }
+
+        # Only = with one hashtable literal, bare or cast, gives a table whose keys are all shown.
+        $table = $null
+        $isPlain = $null -ne $last -and
+            $last.Operator -eq [System.Management.Automation.Language.TokenKind]::Equals -and
+            $last.Right -is [System.Management.Automation.Language.CommandExpressionAst]
+        if ($isPlain) {
+            $expression = $last.Right.Expression
+            if ($expression -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+                $expression = $expression.Child
+            }
+            if ($expression -is [System.Management.Automation.Language.HashtableAst]) {
+                $table = $expression
+            }
+        }
+
+        if ($null -ne $table) {
+            foreach ($change in $changes) {
+                $target = if ($change -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                    if ($change.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
+                        $change.Left.Expression
+                    } else {
+                        $change.Left.Target
+                    }
+                } else {
+                    $change.Expression
+                }
+                $isBetween = $change.Extent.StartOffset -ge $last.Extent.EndOffset -and
+                    $change.Extent.EndOffset -le $Command.Extent.StartOffset
+                $isInCallFunction = $change.Extent.StartOffset -ge $callFunction.Extent.StartOffset -and
+                    $change.Extent.EndOffset -le $callFunction.Extent.EndOffset
+                if ($target.VariablePath.UserPath -eq $name -and $isBetween -and $isInCallFunction) {
+                    $table = $null
+                    break
+                }
             }
         }
 

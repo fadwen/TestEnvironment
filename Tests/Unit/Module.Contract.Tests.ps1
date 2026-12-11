@@ -952,6 +952,70 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             Source = @('Start-Job -Name x')
             Expected = @('passes no script block this test can read')
         }
+        @{
+            Case = 'a key set by member after the literal'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs.InitializationScript = { $script:Hidden }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'a key set by index after the literal'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs[''InitializationScript''] = { $script:Hidden }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'a key added by Add inside a nested block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '1 | ForEach-Object { $jobArgs.Add(''InitializationScript'', { $script:Hidden }) }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'a table built from another'
+            Source = @(
+                '$base = @{ InitializationScript = { $script:Hidden } }'
+                '$jobArgs = $base + @{ ScriptBlock = { 1 } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'a table copied from another'
+            Source = @(
+                '$base = @{ ScriptBlock = { $script:Hidden } }'
+                '$jobArgs = $base.Clone()'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'a literal added to the table'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs += @{ InitializationScript = { $script:Hidden } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot find')
+        }
+        @{
+            Case = 'an ordered literal, a read of a key, and a change after the call'
+            Source = @(
+                '$jobArgs = [ordered]@{ ScriptBlock = { $script:Shown } }'
+                'if ($jobArgs.ContainsKey(''Name'')) { $null = $jobArgs.Name }'
+                'Start-Job @jobArgs'
+                '$jobArgs.Name = ''after'''
+            )
+            Expected = @('uses $script:Shown')
+        }
     ) {
         # The two tests above judge the blocks the module's calls are given. These pin the rules
         # that find them: a block in a splatted table is read whatever its key, the table is the
