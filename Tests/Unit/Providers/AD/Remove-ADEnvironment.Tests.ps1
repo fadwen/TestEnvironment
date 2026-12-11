@@ -488,7 +488,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
         BeforeEach {
             InModuleScope TestEnvironment {
-                $script:SeedRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                $script:TeardownRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
                 # Answers as the directory would: the whole seed root holds the person and the
                 # service account, and OU=ServiceAccounts holds the service account alone.
@@ -496,15 +496,15 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     $serviceAccount = [PSCustomObject]@{
                         Name = 'ZZ-TEST-svc'
                         adminDescription = 'ZZ-TEST-seed'
-                        DistinguishedName = "CN=ZZ-TEST-svc,OU=ServiceAccounts,$script:SeedRoot"
+                        DistinguishedName = "CN=ZZ-TEST-svc,OU=ServiceAccounts,$script:TeardownRoot"
                     }
-                    if ($SearchBase -eq "OU=ServiceAccounts,$script:SeedRoot") {
+                    if ($SearchBase -eq "OU=ServiceAccounts,$script:TeardownRoot") {
                         return $serviceAccount
                     }
                     [PSCustomObject]@{
                         Name = 'ZZ-TEST-person'
                         adminDescription = 'ZZ-TEST-seed'
-                        DistinguishedName = "CN=ZZ-TEST-person,OU=Users,$script:SeedRoot"
+                        DistinguishedName = "CN=ZZ-TEST-person,OU=Users,$script:TeardownRoot"
                     }
                     $serviceAccount
                 }
@@ -525,7 +525,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $result = Remove-ADEnvironment -Force -Keep ServiceAccounts -PassThru -WarningAction SilentlyContinue
 
                 Should-Invoke Remove-ADUser -Times 1 -Exactly -ParameterFilter {
-                    $Identity -eq "CN=ZZ-TEST-person,OU=Users,$script:SeedRoot"
+                    $Identity -eq "CN=ZZ-TEST-person,OU=Users,$script:TeardownRoot"
                 }
                 Should-NotInvoke Remove-ADUser -ParameterFilter { $Identity -like 'CN=ZZ-TEST-svc,*' }
                 $result.UsersRemoved | Should-Be 1
@@ -558,7 +558,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
         BeforeEach {
             InModuleScope TestEnvironment {
-                $script:SeedRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                $script:TeardownRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
                 Mock Get-ADUser { @() }
                 Mock Get-ADComputer { @() }
@@ -575,10 +575,10 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     if ($Filter -ne '*') { return }
                     @(
                         [PSCustomObject]@{ ObjectClass = 'user'; adminDescription = 'ZZ-TEST-seed'
-                            DistinguishedName = "CN=ZZ-TEST-svc,OU=ServiceAccounts,$script:SeedRoot"
+                            DistinguishedName = "CN=ZZ-TEST-svc,OU=ServiceAccounts,$script:TeardownRoot"
                         }
                         [PSCustomObject]@{ ObjectClass = 'group'; adminDescription = 'ZZ-TEST-seed'
-                            DistinguishedName = "CN=ZZ-TEST-Finance,OU=Department,OU=Groups,$script:SeedRoot"
+                            DistinguishedName = "CN=ZZ-TEST-Finance,OU=Department,OU=Groups,$script:TeardownRoot"
                         }
                     ) | Where-Object { $_.DistinguishedName.EndsWith(",$SearchBase") }
                 }
@@ -597,10 +597,10 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $null = Remove-ADEnvironment @params -WarningVariable warnings -WarningAction SilentlyContinue
 
                 Should-NotInvoke Remove-ADOrganizationalUnit -ParameterFilter {
-                    $Identity -eq "OU=ServiceAccounts,$script:SeedRoot" -or $Identity -eq $script:SeedRoot
+                    $Identity -eq "OU=ServiceAccounts,$script:TeardownRoot" -or $Identity -eq $script:TeardownRoot
                 }
                 Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
-                    $Identity -eq "OU=Department,OU=Groups,$script:SeedRoot"
+                    $Identity -eq "OU=Department,OU=Groups,$script:TeardownRoot"
                 }
                 ($warnings -join ' ') | Should-MatchString 'Not removing OU=ServiceAccounts'
             }
@@ -612,11 +612,11 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $null = Remove-ADEnvironment @params -WarningAction SilentlyContinue
 
                 Should-NotInvoke Remove-ADOrganizationalUnit -ParameterFilter {
-                    $Identity -in @("OU=Department,OU=Groups,$script:SeedRoot", "OU=Groups,$script:SeedRoot",
-                        $script:SeedRoot)
+                    $Identity -in @("OU=Department,OU=Groups,$script:TeardownRoot", "OU=Groups,$script:TeardownRoot",
+                        $script:TeardownRoot)
                 }
                 Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
-                    $Identity -eq "OU=ServiceAccounts,$script:SeedRoot"
+                    $Identity -eq "OU=ServiceAccounts,$script:TeardownRoot"
                 }
             }
         }
@@ -626,10 +626,10 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $null = Remove-ADEnvironment -RemoveOUs -Force -WarningAction SilentlyContinue
 
                 Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
-                    $Identity -eq "OU=ServiceAccounts,$script:SeedRoot"
+                    $Identity -eq "OU=ServiceAccounts,$script:TeardownRoot"
                 }
                 Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
-                    $Identity -eq $script:SeedRoot
+                    $Identity -eq $script:TeardownRoot
                 }
             }
         }
