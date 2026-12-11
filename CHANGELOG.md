@@ -158,6 +158,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Active Directory vault removal lets `-WhatIf` beat `-Force` by itself.** Its two steps,
+  deleting the module's secrets with the vault and resetting the SecretStore, were guarded by
+  "`-Force` or `ShouldProcess`", so `-Force` skipped `ShouldProcess` and `-WhatIf` could not stop
+  them. `Remove-ADEnvironment` always asked first, so no teardown was affected, but nothing in the
+  helper kept that true for another caller. `ShouldProcess` is now the only gate, and `-Force`
+  only stops the question. (#244)
+
 - **The Okta, Authentik and FreeIPA teardowns ask once.** Answering their one question with yes
   did not end the asking: each then asked again about every object it deleted, often hundreds,
   unless `-Force` was passed or the operator answered "Yes to All". After a yes they now go ahead

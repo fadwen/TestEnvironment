@@ -11,7 +11,8 @@
         Name of the secret vault to remove. Defaults to "ADTestEnvironment"
 
     .PARAMETER Force
-        Force removal without additional confirmation
+        Removes the vault and resets the store without asking. -WhatIf still wins: under
+        -Force -WhatIf nothing is removed or reset, and each step is reported instead.
 
     .PARAMETER ResetSecretStore
         Also reset the global SecretStore configuration to defaults.
@@ -77,6 +78,15 @@
     )
 
     begin {
+        # -Force means no question, not no ShouldProcess. A guard written as
+        # "$Force -or ShouldProcess(...)" never consults ShouldProcess under -Force, so
+        # -Force -WhatIf deleted the secrets and reset the per-user store that other modules
+        # share. Silencing the question leaves ShouldProcess as the only gate, as
+        # Remove-ADEnvironment does, so -WhatIf always wins.
+        if ($Force) {
+            $ConfirmPreference = 'None'
+        }
+
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting Remove-ADTestSecretVault - CorrelationId: $correlationId"
 
@@ -173,8 +183,8 @@
                             'contents'
                         }
 
-                        if ($Force -or $PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", ("Remove vault " +
-                                    "and $secretCountMsg"))) {
+                        $vaultAction = "Remove vault and $secretCountMsg"
+                        if ($PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", $vaultAction)) {
                             # SecretsRemoved counts what was actually deleted, not what was
                             # found. The two differing is the whole reason this was wrong.
                             foreach ($secret in $ownedSecrets) {
@@ -217,8 +227,8 @@
                         $storeConfig = Get-SecretStoreConfiguration -ErrorAction SilentlyContinue
 
                         if ($storeConfig) {
-                            if ($Force -or $PSCmdlet.ShouldProcess("SecretStore Configuration", ("Reset to no " +
-                                        "authentication"))) {
+                            $resetTarget = 'SecretStore Configuration'
+                            if ($PSCmdlet.ShouldProcess($resetTarget, 'Reset to no authentication')) {
                                 # Reset SecretStore using proper parameters
                                 try {
                                     # Try to reset with the known default password and set to no authentication
