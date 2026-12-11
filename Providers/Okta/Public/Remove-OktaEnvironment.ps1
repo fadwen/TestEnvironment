@@ -144,9 +144,10 @@
     $isWhatIf = $WhatIfPreference
 
     if (-not $Force -and -not $isWhatIf) {
-        $deleted = Join-TestTeardownType -Type $script:OktaTeardownType -Keep $Keep
-        $prompt = ("This permanently deletes the $deleted that this module created under the " +
-            "prefix '$($connection.Prefix)' in $($connection.OrgUrl). Okta has no undo.")
+        $sentence = ("This permanently deletes the {0} that this module created under the " +
+            "prefix '$($connection.Prefix)' in $($connection.OrgUrl).")
+        $prompt = Join-TestTeardownType -Type $script:OktaTeardownType -Keep $Keep -Sentence $sentence
+        $prompt += ' Okta has no undo.'
         $caption = 'Remove Okta test environment'
         $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption $caption
         if (-not $confirmed) {

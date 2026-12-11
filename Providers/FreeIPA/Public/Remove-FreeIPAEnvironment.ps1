@@ -152,15 +152,15 @@ function Remove-FreeIPAEnvironment {
     $isWhatIf = $WhatIfPreference
 
     if (-not $Force -and -not $isWhatIf) {
-        $deleted = Join-TestTeardownType -Type $script:FreeIPATeardownType -Keep $Keep
-        $prompt = ("This permanently deletes the $deleted marked '$($marker.Tag)' in " +
-            "$($connection.BaseUrl). FreeIPA has no undo.")
+        $sentence = "This permanently deletes the {0} marked '$($marker.Tag)' in $($connection.BaseUrl)."
+        $prompt = Join-TestTeardownType -Type $script:FreeIPATeardownType -Keep $Keep -Sentence $sentence
         if ($RemoveServiceAccount) {
             $prompt += ' -RemoveServiceAccount also deletes the service account this module signs in with.'
             if ($RemoveCredentialFile) {
                 $prompt += ' -RemoveCredentialFile deletes its credential record and vault secret as well.'
             }
         }
+        $prompt += ' FreeIPA has no undo.'
         if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove FreeIPA test environment')) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
             if ($PassThru) { return Complete-TestResult -Result $results }

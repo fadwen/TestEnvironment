@@ -133,15 +133,15 @@ function Remove-AuthentikEnvironment {
     $isWhatIf = $WhatIfPreference
 
     if (-not $Force -and -not $isWhatIf) {
-        $deleted = Join-TestTeardownType -Type $script:AuthentikTeardownType -Keep $Keep
-        $prompt = ("This permanently deletes the $deleted tagged '$($marker.Tag)' in " +
-            "$($connection.BaseUrl). Authentik has no undo.")
+        $sentence = "This permanently deletes the {0} tagged '$($marker.Tag)' in $($connection.BaseUrl)."
+        $prompt = Join-TestTeardownType -Type $script:AuthentikTeardownType -Keep $Keep -Sentence $sentence
         if ($RemoveServiceAccount) {
             $prompt += ' -RemoveServiceAccount also deletes the service account this module signs in with.'
             if ($RemoveCredentialFile) {
                 $prompt += ' -RemoveCredentialFile deletes its credential record and vault secret as well.'
             }
         }
+        $prompt += ' Authentik has no undo.'
         $caption = 'Remove Authentik test environment'
         if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption $caption)) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning

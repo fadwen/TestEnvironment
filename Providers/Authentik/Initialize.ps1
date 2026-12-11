@@ -45,5 +45,5 @@ $script:AuthentikTeardownType = [ordered]@{
     Roles = 'roles'
     Users = 'users'
     Groups = 'groups'
-    NotificationRules = 'notification rules'
+    NotificationRules = 'notification rules and their transports'
 }
