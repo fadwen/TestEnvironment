@@ -124,10 +124,11 @@ the pool. A contract test walks every `Start-Job` body for `$script:` reads and 
 calls, and every `Invoke-TestParallel` block for `$script:` reads. Through
 `Tests/Helpers/CommandAst.ps1` it reads every block a call is given, on the call or in a splatted
 table whatever the key, and fails a splat whose table it cannot read as well as a call with no
-block. It reads a table only when its last assignment is one hashtable literal that nothing changes
-before the call: a key added afterwards, or a table built from another, holds keys no literal shows. The module functions it looks for are the ones the module's source defines, not a naming
-pattern. It counts the calls, so adding or removing a job or a worker call means changing that
-count too.
+block. It reads a table only when its last assignment is one hashtable literal that nothing
+changes before the call can run, a later loop pass or a later call of the function included: a
+key added afterwards, or a table built from another, holds keys no literal shows. The module
+functions it looks for are the ones the module's source defines, not a naming pattern. It counts
+the calls, so adding or removing a job or a worker call means changing that count too.
 
 ### The AD commands keep a `Test` infix; the others do not
 

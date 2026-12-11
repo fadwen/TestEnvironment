@@ -59,9 +59,20 @@ function Get-TestSplatTable {
     in $t = @{ ... } or $t = [ordered]@{ ... }, and nothing changes it before the call. A table
     built from another, such as $t = $base + @{ ... } or $t = $base.Clone(), holds keys no literal
     shows, and so does one changed after its literal by $t.Key = ..., $t['Key'] = ..., or a call
-    of its Add, Remove or Clear method. A change counts when it is written in the function the
-    call is in, in a script block nested there too, because a nested block changes the same
-    table. A splatted variable that cannot be read this way, or has no assignment at all, is
+    of its Add, Remove, Clear, Insert or RemoveAt method.
+
+    The variable lives in the script block its assignment is written in, so a change anywhere in
+    that block counts, in a script block nested there too, unless the nested block assigns the
+    name itself first and so has a table of its own, as a sibling function does. A change counts
+    when it can run between the assignment and the call: written between them; written after the
+    call inside a loop that holds the call and the change but not the assignment, so it runs
+    before the next call; or written anywhere after the assignment when the call is in a function
+    defined in that block, which may run at any later time.
+
+    What a reader of the source cannot see is not looked for: the same table changed through
+    another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to.
+
+    A splatted variable whose table cannot be read this way, or that has no assignment at all, is
     emitted with an empty Table, so the caller can report a call it cannot read instead of
     judging it by keys that are not all there.
 
@@ -120,22 +131,16 @@ function Get-TestSplatTable {
                     }
                 } elseif ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
                     $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
-                    @('Add', 'Remove', 'Clear') -contains $node.Member.Value) {
+                    @('Add', 'Remove', 'Clear', 'Insert', 'RemoveAt') -contains $node.Member.Value) {
                     $target = $node.Expression
                 }
                 $target -is [System.Management.Automation.Language.VariableExpressionAst]
             }, $true))
 
-    # The function the call is in, or the whole scope when it is in none. A change written
-    # anywhere inside it reaches the call's table, nested script blocks included, because they
-    # change the same object; a change in another function does not.
-    $callFunction = $Command.Parent
-    while ($null -ne $callFunction -and
-        $callFunction -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) {
-        $callFunction = $callFunction.Parent
-    }
-    if ($null -eq $callFunction) {
-        $callFunction = $Scope
+    $contains = {
+        param($outer, $inner)
+        $inner.Extent.StartOffset -ge $outer.Extent.StartOffset -and
+            $inner.Extent.EndOffset -le $outer.Extent.EndOffset
     }
 
     foreach ($element in $Command.CommandElements) {
@@ -176,6 +181,27 @@ function Get-TestSplatTable {
         }
 
         if ($null -ne $table) {
+            # The block the variable lives in. Between it and the call: whether the call is in a
+            # function, which may run any time after the assignment, and the loops that run the
+            # call again after a change written below it.
+            $region = Get-TestEnclosingScriptBlock -Ast $last
+            $callInFunction = $false
+            $loops = [System.Collections.Generic.List[object]]::new()
+            $node = $Command.Parent
+            while ($null -ne $node -and $node -ne $region) {
+                if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                    $callInFunction = $true
+                }
+                $isLoop = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
+                    $node -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -and
+                    $node.Parent -is [System.Management.Automation.Language.CommandAst] -and
+                    @('ForEach-Object', 'foreach', '%') -contains $node.Parent.GetCommandName())
+                if ($isLoop -and -not (& $contains $node $last)) {
+                    $loops.Add($node)
+                }
+                $node = $node.Parent
+            }
+
             foreach ($change in $changes) {
                 $target = if ($change -is [System.Management.Automation.Language.AssignmentStatementAst]) {
                     if ($change.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
@@ -186,11 +212,32 @@ function Get-TestSplatTable {
                 } else {
                     $change.Expression
                 }
-                $isBetween = $change.Extent.StartOffset -ge $last.Extent.EndOffset -and
-                    $change.Extent.EndOffset -le $Command.Extent.StartOffset
-                $isInCallFunction = $change.Extent.StartOffset -ge $callFunction.Extent.StartOffset -and
-                    $change.Extent.EndOffset -le $callFunction.Extent.EndOffset
-                if ($target.VariablePath.UserPath -eq $name -and $isBetween -and $isInCallFunction) {
+                if ($target.VariablePath.UserPath -ne $name -or -not (& $contains $region $change)) {
+                    continue
+                }
+
+                # A nested block that assigns the name before this change has a table of its own.
+                $isShadowed = $false
+                $block = Get-TestEnclosingScriptBlock -Ast $change
+                while ($null -ne $block -and $block -ne $region -and -not $isShadowed) {
+                    foreach ($assignment in $assignments) {
+                        if ($assignment.Left.VariablePath.UserPath -eq $name -and
+                            $assignment.Extent.EndOffset -le $change.Extent.StartOffset -and
+                            (Get-TestEnclosingScriptBlock -Ast $assignment) -eq $block) {
+                            $isShadowed = $true
+                            break
+                        }
+                    }
+                    $block = Get-TestEnclosingScriptBlock -Ast $block
+                }
+                if ($isShadowed) {
+                    continue
+                }
+
+                $isAfterAssignment = $change.Extent.StartOffset -ge $last.Extent.EndOffset
+                $isBeforeCall = $change.Extent.EndOffset -le $Command.Extent.StartOffset
+                $isRepeated = @($loops | Where-Object { & $contains $_ $change }).Count -gt 0
+                if ($isAfterAssignment -and ($isBeforeCall -or $callInFunction -or $isRepeated)) {
                     $table = $null
                     break
                 }
@@ -217,7 +264,8 @@ function Get-TestCommandScriptBlock {
     Get-TestSplatTable resolves them. A job runs its InitializationScript as well as its
     ScriptBlock, so every block is one to judge.
 
-    A splatted variable whose table cannot be found is listed in Unread. The call may be getting
+    A splatted variable whose table cannot be read, because it was not found or holds keys no
+    literal shows, is listed in Unread. The call may be getting
     a block from it that nobody has read, so a caller should fail on an unread splat as it fails
     on a call that yields no block at all, rather than pass on the blocks it did find.
 
@@ -238,7 +286,7 @@ function Get-TestCommandScriptBlock {
 
     .OUTPUTS
     TestEnvironment.Tests.CommandScriptBlock. Blocks holds the ScriptBlockExpressionAst nodes, and
-    Unread the names of the splatted variables whose table was not found.
+    Unread the names of the splatted variables whose table cannot be read.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.CommandScriptBlock')]
@@ -452,7 +500,7 @@ function Get-TestPathArgument {
     Management, Utility and Security modules, and emits each value it is given for -Path: written
     with the parameter name, bound by position, or as a Path key of a table splatted into the call,
     as Get-TestSplatTable resolves it. Out-File and Tee-Object name the same parameter -FilePath,
-    and it is read the same way. A splat whose table cannot be found is emitted too, because
+    and it is read the same way. A splat whose table cannot be read is emitted too, because
     the path it may carry has not been read. Split-Path is left out: without -Resolve it works on
     the string alone, and its -LiteralPath cannot be combined with -Parent or -Leaf.
 
@@ -534,7 +582,7 @@ function Get-TestPathArgument {
         }
         foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $Ast)) {
             if ($null -eq $splat.Table) {
-                $values.Add('@{0} (table not found)' -f $splat.Name)
+                $values.Add('@{0} (table cannot be read)' -f $splat.Name)
                 continue
             }
             foreach ($pair in $splat.Table.KeyValuePairs) {
