@@ -621,4 +621,81 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'Contacts' {
+        # The edge case contact is neither a user nor a computer, so it used to go only when
+        # -RemoveOUs deleted its OU, and a teardown without that switch left it behind.
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                Mock Get-ADUser { @() }
+                Mock Get-ADComputer { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADOrganizationalUnit { @() }
+                Mock Get-ADFineGrainedPasswordPolicy { @() }
+                Mock Get-GPO { $null }
+                Mock Get-ADObject { @() }
+                Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=contact)' } {
+                    @(
+                        [PSCustomObject]@{ Name = 'EdgeCase Contact'
+                            DistinguishedName = 'CN=EdgeCase Contact,OU=MixedMembership,OU=EdgeCases,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                            adminDescription = 'ZZ-TEST-seed'
+                        }
+                        [PSCustomObject]@{ Name = 'Payroll Vendor'
+                            DistinguishedName = 'CN=Payroll Vendor,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                        }
+                    )
+                }
+                Mock Remove-ADObject { }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+            }
+        }
+
+        It 'removes a tagged contact under the seed OU without -RemoveOUs, and leaves an untagged one' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -Force -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADObject -Times 1 -Exactly
+                Should-Invoke Remove-ADObject -Times 1 -Exactly -ParameterFilter { $Identity -like 'CN=EdgeCase Contact,*' }
+                Should-Invoke Get-ADObject -Times 1 -Exactly -ParameterFilter { $LDAPFilter -eq '(objectClass=contact)' -and $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                $result.ContactsRemoved | Should-Be 1
+                $result.TotalRemoved | Should-Be 1
+                ($warnings -join ' ') | Should-MatchString 'Payroll Vendor'
+            }
+        }
+
+        It 'counts a contact it failed to remove as an error, not as removed' {
+            InModuleScope TestEnvironment {
+                Mock Remove-ADObject { Write-Error 'Access is denied' }
+
+                $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
+
+                $result.ContactsRemoved | Should-Be 0
+                $result.TotalRemoved | Should-Be 0
+                @($result.Errors | Where-Object { $_ -eq 'Contact removal error: EdgeCase Contact' }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
+        It 'keeps the contacts with -Keep Users' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -Keep Users -Force -PassThru -WarningAction SilentlyContinue
+
+                Should-NotInvoke Remove-ADObject
+                $result.ContactsRemoved | Should-Be 0
+            }
+        }
+
+        It 'removes no contact with -Force -WhatIf' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -Force -WhatIf -PassThru -WarningAction SilentlyContinue
+
+                Should-NotInvoke Remove-ADObject
+                $result.ContactsRemoved | Should-Be 0
+            }
+        }
+    }
 }

@@ -97,6 +97,27 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             Mock Get-ADGroup { $script:Groups.ToArray() }
             Mock Resolve-ADTestGroupMember { if ($script:RuleMembers.ContainsKey($Rule.GroupName)) { $script:RuleMembers[$Rule.GroupName] } }
             Mock Get-ADGroupMember { if ($script:MembersByDn.ContainsKey($Identity)) { $script:MembersByDn[$Identity].ToArray() } else { @() } }
+            Mock Get-ADObject { @() }
+        }
+    }
+
+    It 'counts the tagged contacts under the seed OU, without judging them' {
+        InModuleScope TestEnvironment {
+            Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=contact)' -and $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' } {
+                @(
+                    [PSCustomObject]@{ Name = 'EdgeCase Contact'; DistinguishedName = 'CN=EdgeCase Contact,OU=EdgeCases,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' }
+                    [PSCustomObject]@{ Name = 'Payroll Vendor'; DistinguishedName = 'CN=Payroll Vendor,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                )
+            }
+
+            $result = Test-ADEnvironment -Quiet -WarningAction SilentlyContinue
+            $contacts = @($result.Checks | Where-Object { $_.Name -eq 'Contacts' })
+
+            $contacts | Should-BeCollection -Count 1
+            $contacts[0].Kind | Should-Be 'Count'
+            $contacts[0].Found | Should-Be 1
+            $contacts[0].Passed | Should-BeNull
+            $result.Passed | Should-BeTrue
         }
     }
 
