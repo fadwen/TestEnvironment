@@ -18,10 +18,13 @@ function Remove-AuthentikEnvironment {
         -RemoveCredentialFile, and the vault secret the record names is read before the file
         is deleted, or the secret is orphaned.
 
-        -WhatIf wins over -Force. -Force suppresses the prompts by setting the confirm
-        preference rather than by bypassing ShouldProcess, so ShouldProcess still runs and
-        still returns false under -WhatIf. That distinction is pinned by the tests because
-        -Force defeating -WhatIf was the worst defect an earlier module shipped.
+        The run asks one question, which names every type it will delete, and -Force skips
+        it. Once the question is answered yes or skipped, the confirm preference is cleared so
+        that no object is asked about again; under -WhatIf it never is. -WhatIf wins over
+        -Force: ShouldProcess still runs for each object and still returns false under -WhatIf,
+        because -Force works through the preference rather than by bypassing ShouldProcess.
+        That distinction is pinned by the tests because -Force defeating -WhatIf was the worst
+        defect an earlier module shipped.
 
     .PARAMETER Keep
         Object types to leave in place: Policies, Applications, Users, Groups,
@@ -130,9 +133,15 @@ function Remove-AuthentikEnvironment {
     $isWhatIf = $WhatIfPreference
 
     if (-not $Force -and -not $isWhatIf) {
-        $prompt = ('This permanently deletes every user, group, role, application, provider, outpost, ' +
-            'certificate, flow, stage, scope mapping, entitlement, policy, binding, token, invitation and ' +
-            "notification rule tagged '$($marker.Tag)' in $($connection.BaseUrl). Authentik has no undo.")
+        $deleted = Join-TestTeardownType -Type $script:AuthentikTeardownType -Keep $Keep
+        $prompt = ("This permanently deletes the $deleted tagged '$($marker.Tag)' in " +
+            "$($connection.BaseUrl). Authentik has no undo.")
+        if ($RemoveServiceAccount) {
+            $prompt += ' -RemoveServiceAccount also deletes the service account this module signs in with.'
+            if ($RemoveCredentialFile) {
+                $prompt += ' -RemoveCredentialFile deletes its credential record and vault secret as well.'
+            }
+        }
         $caption = 'Remove Authentik test environment'
         if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption $caption)) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning

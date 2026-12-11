@@ -269,5 +269,32 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Should-NotInvoke Invoke-FreeIPARequest
             }
         }
+
+        It 'names every type the run deletes in its one question, and none it keeps' {
+            InModuleScope TestEnvironment {
+                $script:Asked = [System.Collections.Generic.List[string]]::new()
+                Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
+                $types = $script:FreeIPATeardownType
+                $kept = @('Certificates', 'Groups')
+
+                $null = Remove-FreeIPAEnvironment -Keep $kept
+
+                $script:Asked | Should-BeCollection -Count 1
+                $wrong = @(foreach ($name in $types.Keys) {
+                        if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
+                    })
+                ($wrong -join ', ') | Should-Be ''
+            }
+        }
+
+        It 'describes exactly the types -Keep accepts' {
+            InModuleScope TestEnvironment {
+                $keep = (Get-Command -Name Remove-FreeIPAEnvironment).Parameters['Keep']
+                $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
+                $set | Should-BeCollection -Count 1
+                (@($set[0].ValidValues | Sort-Object) -join ', ') |
+                    Should-Be (@($script:FreeIPATeardownType.Keys | Sort-Object) -join ', ')
+            }
+        }
     }
 }

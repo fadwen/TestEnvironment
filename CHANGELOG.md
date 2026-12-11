@@ -162,8 +162,10 @@ All notable changes to this module are recorded here. Format follows
   did not end the asking: each then asked again about every object it deleted, often hundreds,
   unless `-Force` was passed or the operator answered "Yes to All". After a yes they now go ahead
   without another question, as the Active Directory, Entra, PingOne and OneLogin teardowns do.
-  `-WhatIf` still deletes nothing, and the help of `-Force` says that an unattended teardown
-  needs it. (#231)
+  Because that question is now the only one, it names every type of object the run will delete
+  and leaves out the types `-Keep` names: the Okta question used to name only users, groups and
+  group rules, and said nothing of the service app the module signs in with. `-WhatIf` still
+  deletes nothing, and the help of `-Force` says that an unattended teardown needs it. (#231)
 
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each

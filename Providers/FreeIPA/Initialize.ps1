@@ -40,3 +40,29 @@ $script:FreeIPARepairStep = @{
     }
     Always = @()
 }
+
+# What each -Keep type's step deletes, in the order the teardown runs them, for the one question
+# it asks. Join-TestTeardownType leaves out the kept types. The keys are the -Keep set, and a
+# test holds them to it, so a type added to the teardown cannot be left out of the question.
+$script:FreeIPATeardownType = [ordered]@{
+    Certificates = 'certificates (revoked, because a CA cannot delete one)'
+    CaAcls = 'CA ACLs'
+    CertMapRules = 'certificate mapping rules'
+    SelinuxUserMaps = 'SELinux user maps'
+    Automount = 'automount locations'
+    AutomemberRules = 'automember rules'
+    OtpTokens = 'OTP tokens'
+    IdViews = 'ID views'
+    Services = 'services and their delegation rules and targets'
+    PasswordPolicies = 'password policies'
+    Roles = 'roles, privileges and permissions'
+    SudoRules = 'sudo rules, command groups and commands'
+    HbacRules = 'HBAC rules, service groups and services'
+    Netgroups = 'netgroups'
+    Hosts = 'hosts'
+    Dns = 'DNS zones and their records'
+    Hostgroups = 'host groups'
+    Users = 'users, including preserved and staged ones'
+    IdentityProviders = 'RADIUS proxies and external identity providers'
+    Groups = 'user groups'
+}
