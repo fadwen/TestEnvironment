@@ -33,9 +33,15 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
             $script:Events = [System.Collections.Generic.List[string]]::new()
             Mock Get-OneLoginSeededObject -ParameterFilter { $Unproven } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 if ($Type -eq 'Roles') { [PSCustomObject]@{ Type = 'Roles'; Id = '99'; Name = 'ZZ-TEST-Someone else'; Reason = 'It holds 1 user(s) that are not seeded' } }
             }
             Mock Get-OneLoginSeededObject -ParameterFilter { -not $Unproven } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 $script:Events.Add("prove $Type")
                 switch ($Type) {
                     'Users' { [PSCustomObject]@{ id = 10; username = 'zz-test-jnino' } }
