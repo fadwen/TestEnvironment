@@ -22,11 +22,6 @@ BeforeAll {
 
 Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
 
-    BeforeDiscovery {
-        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
-                ForEach-Object { @{ Name = $_.Name } })
-    }
-
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
@@ -46,48 +41,66 @@ Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'reads both providers through their own snapshot readers and returns the comparison' {
-        InModuleScope TestEnvironment {
-            $result = Compare-TestEnvironment -Provider Entra, PingOne -Quiet
+    Context 'Parameter Validation' {
 
-            $result.PSObject.TypeNames[0] | Should-Be 'TestEnvironmentComparison'
-            $result.Left.Provider | Should-Be 'Entra'
-            $result.Right.Provider | Should-Be 'PingOne'
-            $result.Matched | Should-Be 1
-            @($result.OnlyLeft) | Should-BeCollection @('awhitfield (Ada Whitfield)')
-            $result.Passed | Should-BeTrue
-            Should-Invoke Get-EntraIdentitySnapshot -Times 1 -Exactly
-            Should-Invoke Get-PingOneIdentitySnapshot -Times 1 -Exactly
-            Should-NotInvoke Write-TestMessage
+        It 'refuses a provider it does not know, and the same provider twice' {
+            InModuleScope TestEnvironment {
+                { Compare-TestEnvironment -Provider Entra, Nowhere -Quiet } | Should-Throw -ExceptionMessage "*No provider called 'Nowhere'*"
+                { Compare-TestEnvironment -Provider Entra, Entra -Quiet } | Should-Throw -ExceptionMessage '*two different providers*'
+                { Compare-TestEnvironment -Provider Entra -Quiet } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Compare-TestEnvironment'
+            }
         }
     }
 
-    It 'prints the counts, the matches, each side''s own people, the states and the verdict' {
-        InModuleScope TestEnvironment {
-            $null = Compare-TestEnvironment -Provider Entra, PingOne
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' -and $Message -like '*Entra and PingOne*' }
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Entra: 2 people in tenant-1' }
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Matched 1: 1 by login key, 0 by display name' }
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Only in Entra: 1 (awhitfield (Ada Whitfield))' }
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Only in PingOne: none' }
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -like 'Enabled differs for 1*' -and $Type -eq 'Info' }
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Success' -and $Message -like 'Names agree*' }
+    Context 'Core Functionality' {
+
+        It 'reads both providers through their own snapshot readers and returns the comparison' {
+            InModuleScope TestEnvironment {
+                $result = Compare-TestEnvironment -Provider Entra, PingOne -Quiet
+
+                $result.PSObject.TypeNames[0] | Should-Be 'TestEnvironmentComparison'
+                $result.Left.Provider | Should-Be 'Entra'
+                $result.Right.Provider | Should-Be 'PingOne'
+                $result.Matched | Should-Be 1
+                @($result.OnlyLeft) | Should-BeCollection @('awhitfield (Ada Whitfield)')
+                $result.Passed | Should-BeTrue
+                Should-Invoke Get-EntraIdentitySnapshot -Times 1 -Exactly
+                Should-Invoke Get-PingOneIdentitySnapshot -Times 1 -Exactly
+                Should-NotInvoke Write-TestMessage
+            }
+        }
+
+        It 'prints the counts, the matches, each side''s own people, the states and the verdict' {
+            InModuleScope TestEnvironment {
+                $null = Compare-TestEnvironment -Provider Entra, PingOne
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' -and $Message -like '*Entra and PingOne*' }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Entra: 2 people in tenant-1' }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Matched 1: 1 by login key, 0 by display name' }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Only in Entra: 1 (awhitfield (Ada Whitfield))' }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq 'Only in PingOne: none' }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -like 'Enabled differs for 1*' -and $Type -eq 'Info' }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Success' -and $Message -like 'Names agree*' }
+            }
         }
     }
 
-    It 'refuses a provider it does not know, and the same provider twice' {
-        InModuleScope TestEnvironment {
-            { Compare-TestEnvironment -Provider Entra, Nowhere -Quiet } | Should-Throw -ExceptionMessage "*No provider called 'Nowhere'*"
-            { Compare-TestEnvironment -Provider Entra, Entra -Quiet } | Should-Throw -ExceptionMessage '*two different providers*'
-            { Compare-TestEnvironment -Provider Entra -Quiet } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Compare-TestEnvironment'
+    Context 'Error Handling' {
+
+        It 'says that both providers must be connected when one cannot be read' {
+            InModuleScope TestEnvironment {
+                Mock Get-PingOneIdentitySnapshot { throw 'Not connected to PingOne. Run Connect-PingOneEnvironment first.' }
+                { Compare-TestEnvironment -Provider Entra, PingOne -Quiet } | Should-Throw -ExceptionMessage '*Both providers must be connected in this session*Not connected to PingOne*'
+            }
         }
     }
+}
 
-    It 'says that both providers must be connected when one cannot be read' {
-        InModuleScope TestEnvironment {
-            Mock Get-PingOneIdentitySnapshot { throw 'Not connected to PingOne. Run Connect-PingOneEnvironment first.' }
-            { Compare-TestEnvironment -Provider Entra, PingOne -Quiet } | Should-Throw -ExceptionMessage '*Both providers must be connected in this session*Not connected to PingOne*'
-        }
+
+Describe 'The snapshot readers' -Tag 'Unit', 'Contract' {
+
+    BeforeDiscovery {
+        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
+                ForEach-Object { @{ Name = $_.Name } })
     }
 
     It 'the <Name> provider implements Get-<Name>IdentitySnapshot' -ForEach $script:Provider {

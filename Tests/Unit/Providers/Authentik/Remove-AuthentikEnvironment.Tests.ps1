@@ -273,4 +273,77 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'One question' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the user is found, and only once the preference has been reset. Without the
+                # reset there is nothing to delete, so the test fails on the missing delete rather
+                # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{ pk = 11; username = 'awhitfield' })
+                }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-AuthentikRequest {
+                    if ($Method -eq 'GET') { return @() }
+                    $script:Deleted.Add($Path)
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    return $null
+                }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+
+                $null = Remove-AuthentikEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                @($script:Deleted) | Should-BeCollection @('/core/users/11/')
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+
+        It 'deletes nothing when the question is answered no' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+
+                $null = Remove-AuthentikEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-NotInvoke Get-AuthentikSeededObject
+                $script:Deleted | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names every type the run deletes in its one question, and none it keeps' {
+            InModuleScope TestEnvironment {
+                $script:Asked = [System.Collections.Generic.List[string]]::new()
+                Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
+                $types = $script:AuthentikTeardownType
+                $kept = @('Flows', 'Roles')
+
+                $null = Remove-AuthentikEnvironment -Keep $kept
+
+                $script:Asked | Should-BeCollection -Count 1
+                $wrong = @(foreach ($name in $types.Keys) {
+                        if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
+                    })
+                ($wrong -join ', ') | Should-Be ''
+            }
+        }
+
+        It 'describes exactly the types -Keep accepts' {
+            InModuleScope TestEnvironment {
+                $keep = (Get-Command -Name Remove-AuthentikEnvironment).Parameters['Keep']
+                $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
+                $set | Should-BeCollection -Count 1
+                (@($set[0].ValidValues | Sort-Object) -join ', ') |
+                    Should-Be (@($script:AuthentikTeardownType.Keys | Sort-Object) -join ', ')
+            }
+        }
+    }
 }

@@ -32,10 +32,13 @@ function Remove-FreeIPAEnvironment {
         -RemoveCredentialFile, and the vault secret the record names is read before the file
         is deleted, or the secret is orphaned.
 
-        -WhatIf wins over -Force. -Force suppresses the prompts by setting the confirm
-        preference rather than by bypassing ShouldProcess, so ShouldProcess still runs and
-        still returns false under -WhatIf. That distinction is pinned by the tests because
-        -Force defeating -WhatIf was the worst defect an earlier module shipped.
+        The run asks one question, which names every type it will delete, and -Force skips
+        it. Once the question is answered yes or skipped, the confirm preference is cleared so
+        that no object is asked about again; under -WhatIf it never is. -WhatIf wins over
+        -Force: ShouldProcess still runs for each object and still returns false under -WhatIf,
+        because -Force works through the preference rather than by bypassing ShouldProcess.
+        That distinction is pinned by the tests because -Force defeating -WhatIf was the worst
+        defect an earlier module shipped.
 
     .PARAMETER Keep
         Object types to leave in place: Certificates, CaAcls, CertMapRules, SelinuxUserMaps,
@@ -51,7 +54,10 @@ function Remove-FreeIPAEnvironment {
         names.
 
     .PARAMETER Force
-        Do not prompt. Has no effect under -WhatIf.
+        Skips the one confirmation question. Without it the command asks once whether to go
+        ahead, and a session that cannot answer, such as a scheduled task or a CI runner, is
+        taken as a refusal, so an unattended teardown needs -Force. -WhatIf still wins: with
+        both, nothing is deleted.
 
     .PARAMETER PassThru
         Returns the result object.
@@ -145,22 +151,29 @@ function Remove-FreeIPAEnvironment {
     # without also skipping the preview.
     $isWhatIf = $WhatIfPreference
 
-    # -Force sets the preference rather than short-circuiting ShouldProcess, which is what
-    # keeps -WhatIf working: ShouldProcess is still called and still returns false under it.
-    if ($Force -and -not $isWhatIf) {
-        $ConfirmPreference = 'None'
-    }
-
     if (-not $Force -and -not $isWhatIf) {
-        $prompt = ("This permanently deletes every certificate mapping rule, SELinux map, automount location, automember rule, " +
-            "token, ID view, service, delegation rule, password policy, role, privilege, permission, " +
-            "sudo rule, HBAC rule, netgroup, host, host group, user and group tagged '$($marker.Tag)' " +
-            "in $($connection.BaseUrl), including preserved and staged users. FreeIPA has no undo.")
+        $sentence = "This permanently deletes the {0} marked '$($marker.Tag)' in $($connection.BaseUrl)."
+        $prompt = Join-TestTeardownType -Type $script:FreeIPATeardownType -Keep $Keep -Sentence $sentence
+        if ($RemoveServiceAccount) {
+            $prompt += ' -RemoveServiceAccount also deletes the service account this module signs in with.'
+            if ($RemoveCredentialFile) {
+                $prompt += ' -RemoveCredentialFile deletes its credential record and vault secret as well.'
+            }
+        }
+        $prompt += ' FreeIPA has no undo.'
         if (-not (Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove FreeIPA test environment')) {
             Write-TestMessage -Message 'Teardown cancelled.' -Type Warning
             if ($PassThru) { return Complete-TestResult -Result $results }
             return
         }
+    }
+
+    # Asked once, or told not to ask by -Force: under ConfirmImpact = High the ShouldProcess
+    # call for each object below would otherwise ask again. Setting the preference rather than
+    # short-circuiting ShouldProcess is what keeps -WhatIf working: ShouldProcess is still
+    # called, and still returns false under it.
+    if (-not $isWhatIf) {
+        $ConfirmPreference = 'None'
     }
 
     $first = { param($value) if ($value -is [array]) { if ($value.Count -gt 0) { [string]$value[0] } else { '' } } else { [string]$value } }

@@ -519,4 +519,88 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
     }
+
+    Context 'One question' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the user is found, and only once the preference has been reset. Without the
+                # reset there is nothing to delete, so the test fails on the missing delete rather
+                # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                Mock Get-OktaSeededUser {
+                    if ($ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{
+                            id = 'u1'
+                            status = 'ACTIVE'
+                            profile = [PSCustomObject]@{ login = 'awhitfield@oktalab.example.com' }
+                        })
+                }
+                Mock Get-OktaSeededGroup { @() }
+                Mock Get-OktaSeededApp { @() }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET') { return @() }
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    return $null
+                }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+
+                $null = Remove-OktaEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                }
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+
+        It 'deletes nothing when the question is answered no' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+
+                $result = Remove-OktaEnvironment -PassThru
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
+                Should-NotInvoke Get-OktaSeededUser
+                $removed = @(foreach ($property in $result.PSObject.Properties) {
+                        if ($property.Value -is [System.Collections.IDictionary]) { $property.Value['Removed'] }
+                    })
+                $removed | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names every type the run deletes in its one question, and none it keeps' {
+            InModuleScope TestEnvironment {
+                $script:Asked = [System.Collections.Generic.List[string]]::new()
+                Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
+                $types = $script:OktaTeardownType
+                $kept = @('ServiceApp', 'Apps')
+
+                $null = Remove-OktaEnvironment -Keep $kept
+
+                $script:Asked | Should-BeCollection -Count 1
+                $wrong = @(foreach ($name in $types.Keys) {
+                        if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
+                    })
+                ($wrong -join ', ') | Should-Be ''
+            }
+        }
+
+        It 'describes exactly the types -Keep accepts' {
+            InModuleScope TestEnvironment {
+                $keep = (Get-Command -Name Remove-OktaEnvironment).Parameters['Keep']
+                $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
+                $set | Should-BeCollection -Count 1
+                (@($set[0].ValidValues | Sort-Object) -join ', ') |
+                    Should-Be (@($script:OktaTeardownType.Keys | Sort-Object) -join ', ')
+            }
+        }
+    }
 }

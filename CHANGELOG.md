@@ -158,6 +158,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta, Authentik and FreeIPA teardowns ask once.** Answering their one question with yes
+  did not end the asking: each then asked again about every object it deleted, often hundreds,
+  unless `-Force` was passed or the operator answered "Yes to All". After a yes they now go ahead
+  without another question, as the Active Directory, Entra, PingOne and OneLogin teardowns do.
+  Because that question is now the only one, it names every type of object the run will delete
+  and leaves out the types `-Keep` names: the Okta question used to name only users, groups and
+  group rules, and said nothing of the service app the module signs in with. `-WhatIf` still
+  deletes nothing, and the help of `-Force` says that an unattended teardown needs it. (#231)
+
 - **`Remove-TestEnvironment -Provider AD -Keep ServiceAccounts` keeps the service accounts.** The
   users sweep searched the whole seed OU, `OU=ServiceAccounts` included, so it deleted every
   seeded service account whatever `-Keep` said, unless `-Keep Users` was passed too. Without

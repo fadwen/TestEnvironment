@@ -223,4 +223,78 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             $r.ServiceAccount.Removed | Should-ContainCollection $record
         }
     }
+
+    Context 'One question' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # Only the users are found, and only once the preference has been reset. Without
+                # the reset there is nothing to delete, so the test fails on the missing delete
+                # rather than stopping at a ShouldProcess prompt that an attached console would
+                # wait on.
+                Mock Get-FreeIPASeededObject {
+                    if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{ uid = @('awhitfield') }, [PSCustomObject]@{ uid = @('talvarez') })
+                }
+                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-FreeIPARequest {
+                    $script:Deleted.Add(@{ Method = $Method; Arguments = @($Arguments); Options = $Options })
+                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    [PSCustomObject]@{ result = [PSCustomObject]@{ failed = @() }; value = @($Arguments) }
+                }
+            }
+        }
+
+        It 'deletes without asking again about each object once the question is answered yes' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $true }
+
+                $r = Remove-FreeIPAEnvironment -PassThru
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'user_del' }
+                @($r.Users.Removed) | Should-BeCollection -Count 2
+                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+
+        It 'deletes nothing when the question is answered no' {
+            InModuleScope TestEnvironment {
+                Mock Confirm-TestTeardown { $false }
+
+                $null = Remove-FreeIPAEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-NotInvoke Get-FreeIPASeededObject
+                Should-NotInvoke Invoke-FreeIPARequest
+            }
+        }
+
+        It 'names every type the run deletes in its one question, and none it keeps' {
+            InModuleScope TestEnvironment {
+                $script:Asked = [System.Collections.Generic.List[string]]::new()
+                Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
+                $types = $script:FreeIPATeardownType
+                $kept = @('Certificates', 'Groups')
+
+                $null = Remove-FreeIPAEnvironment -Keep $kept
+
+                $script:Asked | Should-BeCollection -Count 1
+                $wrong = @(foreach ($name in $types.Keys) {
+                        if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
+                    })
+                ($wrong -join ', ') | Should-Be ''
+            }
+        }
+
+        It 'describes exactly the types -Keep accepts' {
+            InModuleScope TestEnvironment {
+                $keep = (Get-Command -Name Remove-FreeIPAEnvironment).Parameters['Keep']
+                $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
+                $set | Should-BeCollection -Count 1
+                (@($set[0].ValidValues | Sort-Object) -join ', ') |
+                    Should-Be (@($script:FreeIPATeardownType.Keys | Sort-Object) -join ', ')
+            }
+        }
+    }
 }
