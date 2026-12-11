@@ -157,6 +157,13 @@ All notable changes to this module are recorded here. Format follows
   extension again after it failed to appear now follow `-WhatIf` and `-Confirm` like every other
   write, with one question for each batch. (#210)
 
+- **`Test-TestEnvironment -Provider AD` passes its membership check when edge cases are seeded.**
+  Five groups take "every enabled account", and the seed resolves that rule before the edge case
+  users exist, so they never joined; the verifier resolved it afterwards and expected all fourteen
+  enabled edge case users in each, failing 70 memberships on every run. No group rule reaches the
+  edge cases under `OU=EdgeCases` now, in the seed and the verifier alike, so the edge cases stay
+  out of the seeded groups and the two agree. (#225)
+
 - **`Connect-TestEnvironment -Provider AD -Server` and `-Provider Entra -UpnSuffix` ignore the
   whitespace around a value.** A domain controller named with a space around it was reported as
   one that did not answer, and a padded UPN suffix as a domain the tenant had not verified. Both

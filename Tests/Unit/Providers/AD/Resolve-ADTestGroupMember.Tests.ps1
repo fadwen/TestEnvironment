@@ -67,6 +67,31 @@ Describe 'Resolve-ADTestGroupMember' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
+    It 'leaves out the edge case users, at any depth under OU=EdgeCases, before a limit is applied' {
+        # The edge cases are created after the groups step, so the seed's rules never see them.
+        # A verifier resolving the same rule afterwards once expected all fourteen enabled edge
+        # case users in every "every enabled account" group, and failed 70 memberships.
+        InModuleScope TestEnvironment {
+            Mock Get-ADUser {
+                @(
+                    [PSCustomObject]@{ SamAccountName = 'aaedge'; DistinguishedName = "CN=EdgeCase Mixed User,OU=MixedMembership,OU=EdgeCases,$($script:Root)" }
+                    [PSCustomObject]@{ SamAccountName = 'abcomma'; DistinguishedName = "CN=Nakamura\, Yuki,OU=CommaNames,OU=EdgeCases,$($script:Root)" }
+                    (& $script:TestUser 'bmoore')
+                    (& $script:TestUser 'cdavis')
+                    [PSCustomObject]@{ SamAccountName = 'dlookalike'; DistinguishedName = "CN=dlookalike,OU=EdgeCasesArchive,$($script:Root)" }
+                )
+            }
+            $rule = [PSCustomObject]@{ GroupName = 'WiFi Users'; MemberFilter = "Enabled -eq 'True'"; MemberSource = ''; MemberLimit = '2' }
+
+            @((Resolve-ADTestGroupMember -Rule $rule -SeedRoot $script:Root).SamAccountName) | Should-BeCollection @('bmoore', 'cdavis')
+
+            $rule.MemberLimit = ''
+            $all = @((Resolve-ADTestGroupMember -Rule $rule -SeedRoot $script:Root).SamAccountName)
+            $all | Should-BeCollection -Count 3
+            $all | Should-ContainCollection 'dlookalike'
+        }
+    }
+
     It 'returns nothing, and asks the directory nothing, for a row with no rule' {
         InModuleScope TestEnvironment {
             $rule = [PSCustomObject]@{ GroupName = 'Zürich Site Access'; MemberFilter = ''; MemberSource = ''; MemberLimit = '' }

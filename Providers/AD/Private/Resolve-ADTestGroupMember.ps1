@@ -20,6 +20,11 @@ function Resolve-ADTestGroupMember {
         Administrator among them, into seeded groups. A device owner is looked up by identity,
         which cannot take a search base, so the owner's distinguished name is checked instead.
 
+        No rule reaches the edge cases under OU=EdgeCases. They are created after the groups step,
+        so the seed's rules never saw them, and a verifier that resolved the same rules afterwards
+        expected every enabled edge case user in each "every enabled account" group. They are left
+        out here, in the one place the seed and the verifier both resolve rules, so the two agree.
+
         The result is unique by distinguished name. A rule that matches the same person twice
         used to count that person as two members added.
 
@@ -97,8 +102,11 @@ function Resolve-ADTestGroupMember {
         }
     }
 
-    $members = @($members | Where-Object { $_ -and $_.DistinguishedName } |
-            Sort-Object -Property DistinguishedName -Unique)
+    $edgeCaseSuffix = ',OU={0},{1}' -f $script:ADTestEdgeCaseOUName, $SeedRoot
+    $members = @($members | Where-Object {
+            $_ -and $_.DistinguishedName -and
+            -not ([string]$_.DistinguishedName).EndsWith($edgeCaseSuffix, [System.StringComparison]::OrdinalIgnoreCase)
+        } | Sort-Object -Property DistinguishedName -Unique)
 
     if ($Rule.PSObject.Properties['MemberLimit'] -and
         -not [string]::IsNullOrWhiteSpace([string]$Rule.MemberLimit)) {

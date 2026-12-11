@@ -14,6 +14,12 @@ $script:ADTestRootName = '{0}TestData' -f $script:TestEnvironmentDefaultPrefix
 # provider's reverse zone answering for the other's addresses. See Get-ADTestSeedZone.
 $script:ADTestSeedSubnet = '10.214'
 
+# The OU under the seed root that holds the edge cases. No group membership rule reaches into it:
+# the edge case users are created after the groups step, so a rule such as "every enabled account"
+# that took them in would disagree with what the seed did. Resolve-ADTestGroupMember reads it, for
+# the seed and the verifier alike, and New-ADTestEdgeCase and Remove-ADEnvironment name the OU by it.
+$script:ADTestEdgeCaseOUName = 'EdgeCases'
+
 # Which seed step owns each check Test-ADEnvironment judges, for Repair-TestEnvironment, and the
 # step that runs alongside any repair: the OU structure, so a re-created object has a container.
 # Memberships live on the groups step, which evaluates every rule.

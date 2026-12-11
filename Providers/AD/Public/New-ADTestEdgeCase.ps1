@@ -26,7 +26,7 @@
 
         $domain = Get-ADTestDomain
         $testDataOU = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-        $edgeOU = "OU=EdgeCases,$testDataOU"
+        $edgeOU = "OU=$($script:ADTestEdgeCaseOUName),$testDataOU"
 
         $wanted = { param($name) $EdgeCase -contains 'All' -or $EdgeCase -contains $name }
 
@@ -50,7 +50,7 @@
             }
 
             $ouArgs = @{
-                Name = 'EdgeCases'
+                Name = $script:ADTestEdgeCaseOUName
                 Path = $testDataOU
                 Description = 'Deliberately awkward directory states for script testing'
                 Unprotected = $true

@@ -647,7 +647,7 @@
                         # than hardcoded so an edge case added later is still cleaned up, and
                         # sorted by depth so children are removed before their parents.
                         try {
-                            $edgeCaseRoot = "OU=EdgeCases,$seedRoot"
+                            $edgeCaseRoot = "OU=$($script:ADTestEdgeCaseOUName),$seedRoot"
 
                             # -SearchBase includes the base itself, so this returns the
                             # EdgeCases root along with its children and no separate entry
