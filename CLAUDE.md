@@ -126,7 +126,9 @@ calls, and every `Invoke-TestParallel` block for `$script:` reads. Through
 table whatever the key, and fails a splat whose table it cannot read as well as a call with no
 block. It reads a table only when its last assignment is one hashtable literal that nothing
 changes before the call can run, a later loop pass or a later call of the function included: a
-key added afterwards, or a table built from another, holds keys no literal shows. The module
+key added afterwards, or a table built from another, holds keys no literal shows. A block given to
+`ForEach-Object`, `Where-Object`, `.ForEach()` or `.Where()`, or dot-sourced, runs in the scope
+around it, so an assignment there is one to the outer table. The module
 functions it looks for are the ones the module's source defines, not a naming pattern. It counts
 the calls, so adding or removing a job or a worker call means changing that count too.
 

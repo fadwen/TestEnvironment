@@ -37,6 +37,107 @@ function Get-TestEnclosingScriptBlock {
     $node
 }
 
+function Get-TestInlineBlockKind {
+    <#
+    .SYNOPSIS
+    Says whether a script block runs in its caller's scope, and how often.
+
+    .DESCRIPTION
+    Most nested script blocks get a scope of their own when they run: a function body, a job or
+    worker body, a block run with &. A few run in their caller's scope, so a variable they assign
+    is the caller's variable: the block given to ForEach-Object or Where-Object (and their
+    aliases %, foreach, ? and where), to the ForEach() and Where() methods, and a block
+    dot-sourced with ". { }". Measured on PowerShell 7.6 and Windows PowerShell 5.1.
+
+    EachItem is returned for the blocks that run once for each input item, which may be any
+    number of times, none included; Once for a dot-sourced block; and an empty string for a block
+    with a scope of its own.
+
+    .PARAMETER Block
+    The ScriptBlockAst to judge.
+
+    .EXAMPLE
+    Get-TestInlineBlockKind -Block $scriptBlock
+
+    Returns EachItem for the body of 1..3 | ForEach-Object { ... }.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. EachItem, Once, or an empty string.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Block
+    )
+
+    $expression = $Block.Parent
+    if ($expression -isnot [System.Management.Automation.Language.ScriptBlockExpressionAst]) {
+        return ''
+    }
+
+    $holder = $expression.Parent
+    if ($holder -is [System.Management.Automation.Language.CommandAst]) {
+        $isDotSourced = $holder.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot -and
+            $holder.CommandElements[0] -eq $expression
+        if ($isDotSourced) {
+            return 'Once'
+        }
+        $perItem = @('ForEach-Object', '%', 'foreach', 'Where-Object', '?', 'where')
+        if ($perItem -contains $holder.GetCommandName()) {
+            return 'EachItem'
+        }
+    } elseif ($holder -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+        $holder.Member -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+        @('ForEach', 'Where', 'PSForEach', 'PSWhere') -contains $holder.Member.Value) {
+        return 'EachItem'
+    }
+    ''
+}
+
+
+function Get-TestVariableScope {
+    <#
+    .SYNOPSIS
+    Gets the script block whose scope a variable assigned at a node lives in.
+
+    .DESCRIPTION
+    Walks up from the node to the nearest enclosing script block, and on past every block that
+    runs in its caller's scope, as Get-TestInlineBlockKind judges it. A variable assigned inside
+    1 | ForEach-Object { ... } is the variable of the code around the pipeline, so its scope is
+    the block that code is written in.
+
+    .PARAMETER Ast
+    The node whose variable scope is wanted.
+
+    .EXAMPLE
+    Get-TestVariableScope -Ast $assignment
+
+    Gets the function body, job body or file an assignment's variable lives in.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Management.Automation.Language.ScriptBlockAst.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Management.Automation.Language.ScriptBlockAst])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $block = Get-TestEnclosingScriptBlock -Ast $Ast
+    while ($null -ne $block -and (Get-TestInlineBlockKind -Block $block)) {
+        $block = Get-TestEnclosingScriptBlock -Ast $block
+    }
+    $block
+}
+
 
 function Get-TestSplatTable {
     <#
@@ -61,13 +162,18 @@ function Get-TestSplatTable {
     shows, and so does one changed after its literal by $t.Key = ..., $t['Key'] = ..., or a call
     of its Add, Remove, Clear, Insert or RemoveAt method.
 
-    The variable lives in the script block its assignment is written in, so a change anywhere in
-    that block counts, in a script block nested there too, unless the nested block assigns the
-    name itself first and so has a table of its own, as a sibling function does. A change counts
-    when it can run between the assignment and the call: written between them; written after the
-    call inside a loop that holds the call and the change but not the assignment, so it runs
-    before the next call; or written anywhere after the assignment when the call is in a function
-    defined in that block, which may run at any later time.
+    A variable lives in the scope of the script block its assignment is written in, which for a
+    block given to ForEach-Object, Where-Object, ForEach() or Where(), or dot-sourced, is the scope
+    around it (Get-TestVariableScope). An assignment written in a loop or a per-item block that
+    does not also hold the call may run no times, and the table is not read. Of the literals in
+    the branches of an if or a switch, the last one written is read. A change anywhere in the
+    variable's scope counts,
+    in a nested block too, unless that block has a scope of its own and assigns the name itself
+    first, as a sibling function does; so does a second assignment to the name in that scope. A
+    change counts when it can run between the assignment and the call: written between them;
+    written after the call inside a loop or per-item block that holds the call and the change but
+    not the assignment, so it runs before the next call; or written anywhere after the assignment
+    when the call is in a function defined in that scope, which may run at any later time.
 
     What a reader of the source cannot see is not looked for: the same table changed through
     another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to.
@@ -107,10 +213,10 @@ function Get-TestSplatTable {
 
     # The script blocks whose variables the call can see: its own and every one around it.
     $visible = [System.Collections.Generic.HashSet[object]]::new()
-    $node = Get-TestEnclosingScriptBlock -Ast $Command
+    $node = Get-TestVariableScope -Ast $Command
     while ($null -ne $node) {
         $null = $visible.Add($node)
-        $node = Get-TestEnclosingScriptBlock -Ast $node
+        $node = Get-TestVariableScope -Ast $node
     }
 
     $assignments = @($Scope.FindAll({
@@ -160,7 +266,7 @@ function Get-TestSplatTable {
             if ($null -ne $last -and $end -le $last.Extent.EndOffset) {
                 continue
             }
-            if ($visible.Contains((Get-TestEnclosingScriptBlock -Ast $assignment))) {
+            if ($visible.Contains((Get-TestVariableScope -Ast $assignment))) {
                 $last = $assignment
             }
         }
@@ -184,7 +290,7 @@ function Get-TestSplatTable {
             # The block the variable lives in. Between it and the call: whether the call is in a
             # function, which may run any time after the assignment, and the loops that run the
             # call again after a change written below it.
-            $region = Get-TestEnclosingScriptBlock -Ast $last
+            $region = Get-TestVariableScope -Ast $last
             $callInFunction = $false
             $loops = [System.Collections.Generic.List[object]]::new()
             $node = $Command.Parent
@@ -193,21 +299,47 @@ function Get-TestSplatTable {
                     $callInFunction = $true
                 }
                 $isLoop = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
-                    $node -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -and
-                    $node.Parent -is [System.Management.Automation.Language.CommandAst] -and
-                    @('ForEach-Object', 'foreach', '%') -contains $node.Parent.GetCommandName())
+                    $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
+                    (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
                 if ($isLoop -and -not (& $contains $node $last)) {
                     $loops.Add($node)
                 }
                 $node = $node.Parent
             }
 
-            foreach ($change in $changes) {
+            # The assignment has to run whenever the call does. One in a loop or a per-item block
+            # that does not also hold the call may run no times, and then the call splats whatever
+            # the variable held before. A branch of an if or a switch is not judged here: the
+            # last literal written is read, as it was before per-item blocks were.
+            $node = $last.Parent
+            while ($null -ne $node -and $node -ne $region -and $null -ne $table) {
+                $isConditional = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
+                        $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
+                        (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
+                if ($isConditional -and -not (& $contains $node $Command)) {
+                    $table = $null
+                }
+                $node = $node.Parent
+            }
+
+            # A second assignment to the name in the same scope replaces the table as a change
+            # does. One in a nested block with a scope of its own sets that block's variable.
+            $sameScopeAssignments = @($assignments | Where-Object {
+                    $_ -ne $last -and $_.Left.VariablePath.UserPath -eq $name -and
+                    (Get-TestVariableScope -Ast $_) -eq $region
+                })
+
+            foreach ($change in @(@($changes) + $sameScopeAssignments)) {
+                if ($null -eq $table) {
+                    break
+                }
                 $target = if ($change -is [System.Management.Automation.Language.AssignmentStatementAst]) {
                     if ($change.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
                         $change.Left.Expression
-                    } else {
+                    } elseif ($change.Left -is [System.Management.Automation.Language.IndexExpressionAst]) {
                         $change.Left.Target
+                    } else {
+                        $change.Left
                     }
                 } else {
                     $change.Expression
@@ -216,19 +348,20 @@ function Get-TestSplatTable {
                     continue
                 }
 
-                # A nested block that assigns the name before this change has a table of its own.
+                # A nested block with a scope of its own that assigns the name before this change
+                # has a table of its own.
                 $isShadowed = $false
-                $block = Get-TestEnclosingScriptBlock -Ast $change
+                $block = Get-TestVariableScope -Ast $change
                 while ($null -ne $block -and $block -ne $region -and -not $isShadowed) {
                     foreach ($assignment in $assignments) {
                         if ($assignment.Left.VariablePath.UserPath -eq $name -and
                             $assignment.Extent.EndOffset -le $change.Extent.StartOffset -and
-                            (Get-TestEnclosingScriptBlock -Ast $assignment) -eq $block) {
+                            (Get-TestVariableScope -Ast $assignment) -eq $block) {
                             $isShadowed = $true
                             break
                         }
                     }
-                    $block = Get-TestEnclosingScriptBlock -Ast $block
+                    $block = Get-TestVariableScope -Ast $block
                 }
                 if ($isShadowed) {
                     continue
