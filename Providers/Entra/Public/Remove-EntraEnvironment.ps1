@@ -51,11 +51,10 @@
         Attempt every layer without first judging whether the identity can remove it. By
         default the token's permissions and the identity's directory roles are read up front,
         and a layer the identity cannot delete is set aside with one warning rather than
-        attempted and refused object by object, with a warning and a wasted request for each.
-        The judgement errs
-        towards attempting - an identity whose rights cannot be read is not refused - but a
-        tenant with rights granted some way this module does not read can pass this to skip
-        the judgement altogether.
+        attempted and refused object by object, with a warning and a wasted request for
+        each. The judgement errs towards attempting - an identity whose rights cannot be read
+        is not refused - but a tenant with rights granted some way this module does not read
+        can pass this to skip the judgement altogether.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once, naming the
@@ -347,10 +346,11 @@
 
     # --- What this identity can remove, judged once, before anything is attempted ------------
     # A run that attempted every service principal and was refused every one with a 403,
-    # each with its own warning, is what this replaces. The judgement reads the token's permissions and
-    # the identity's directory roles; a layer it cannot delete is recorded and skipped with
-    # one warning, and never reaches ShouldProcess. An identity whose rights cannot be read
-    # at all is allowed everything, because refusing on no evidence is the worse failure.
+    # each with its own warning, is what this replaces. The judgement reads the token's
+    # permissions and the identity's directory roles; a layer it cannot delete is recorded
+    # and skipped with one warning, and never reaches ShouldProcess. An identity whose rights
+    # cannot be read at all is allowed everything, because refusing on no evidence is the
+    # worse failure.
     $capability = $null
     if (-not $SkipPermissionCheck) {
         try {

@@ -220,7 +220,14 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
         It 'asks once, naming the tenant and the prefix, then deletes without asking again' {
             InModuleScope TestEnvironment {
                 Mock Confirm-TestTeardown { $true }
-
+                # The reset is the gate: an object to delete exists only once ConfirmPreference
+                # is cleared, so a missing reset finds nothing to delete and fails below instead
+                # of stopping at a per-object prompt, on any host.
+                Mock Get-EntraSeededObject {
+                    if ($ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{ id = 'u1'; userPrincipalName = 'ENTRALAB-a@contoso.onmicrosoft.com'; displayName = 'ENTRALAB-A' })
+                } -ParameterFilter { $Type -eq 'Users' }
+                Mock Get-EntraSeededObject { @() } -ParameterFilter { $Type -ne 'Users' }
                 $result = Remove-EntraEnvironment -PassThru
 
                 Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
@@ -262,7 +269,14 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
         It 'does not ask under -Force' {
             InModuleScope TestEnvironment {
                 Mock Confirm-TestTeardown { $false }
-
+                # The reset is the gate: an object to delete exists only once ConfirmPreference
+                # is cleared, so a missing reset finds nothing to delete and fails below instead
+                # of stopping at a per-object prompt, on any host.
+                Mock Get-EntraSeededObject {
+                    if ($ConfirmPreference -ne 'None') { return @() }
+                    @([PSCustomObject]@{ id = 'u1'; userPrincipalName = 'ENTRALAB-a@contoso.onmicrosoft.com'; displayName = 'ENTRALAB-A' })
+                } -ParameterFilter { $Type -eq 'Users' }
+                Mock Get-EntraSeededObject { @() } -ParameterFilter { $Type -ne 'Users' }
                 Remove-EntraEnvironment -Force | Out-Null
 
                 Should-NotInvoke Confirm-TestTeardown
