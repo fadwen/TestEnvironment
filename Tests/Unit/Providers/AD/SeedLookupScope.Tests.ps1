@@ -148,7 +148,7 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
         @($searches | Where-Object { -not $_.Scoped } | ForEach-Object Text) | Should-BeCollection -Count 0
     }
 
-    It '<Name> splats no table into a directory read that this file cannot find' -ForEach $script:SeedFile {
+    It '<Name> splats no table into a directory read that this file cannot read' -ForEach $script:SeedFile {
         $unread = @(& $script:GetJobSearch $Name -WholeFile | Where-Object Unread)
 
         @($unread | ForEach-Object { '{0} in: {1}' -f $_.Unread, $_.Text }) | Should-BeCollection -Count 0
