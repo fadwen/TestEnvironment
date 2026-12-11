@@ -745,6 +745,15 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
+        It 'still resets the store under -ResetSecretStore when no vault is registered' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -ResetSecretStore -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                Should-Invoke Remove-ADTestSecretVault -Times 1 -Exactly -ParameterFilter { $ResetSecretStore }
+                @($result.Errors) | Should-BeCollection -Count 0
+            }
+        }
         It 'removes a registered vault once, under the same answer' {
             InModuleScope TestEnvironment {
                 # Registered only once the preference has been reset, as the user is found: the

@@ -158,11 +158,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
-- **The Active Directory teardown asks about the SecretStore vault only when one is registered.**
+- **The Active Directory teardown asks about the SecretStore vault only when there is work to do.**
   It put the vault to `ShouldProcess` on every run, whatever the domain held, and only then found
   that there was no vault, so a run under `-Confirm` was asked to remove a vault that did not
-  exist. It now looks the vault up first, as the removal itself does, and says it was not found
-  without asking. (#236)
+  exist. It now looks the vault up first, as the removal itself does, and when there is none it
+  says so without asking, unless `-ResetSecretStore` still has the store to reset. (#236)
 
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
