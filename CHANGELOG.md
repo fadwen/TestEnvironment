@@ -167,6 +167,15 @@ All notable changes to this module are recorded here. Format follows
   group rules, and said nothing of the service app the module signs in with. `-WhatIf` still
   deletes nothing, and the help of `-Force` says that an unattended teardown needs it. (#231)
 
+- **`Remove-TestEnvironment -Provider AD -Keep ServiceAccounts` keeps the service accounts.** The
+  users sweep searched the whole seed OU, `OU=ServiceAccounts` included, so it deleted every
+  seeded service account whatever `-Keep` said, unless `-Keep Users` was passed too. Without
+  `-Keep` each service account was deleted twice and counted twice in `UsersRemoved`. The users
+  sweep now leaves that OU to the service account step. `-RemoveOUs` also overrode every `-Keep`
+  type, because it deletes each OU with its contents and a kept object carries the seed tag; an
+  OU that still holds a kept user, service account, contact, computer or group is now left
+  standing with a warning, with the OUs above it. (#237)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
