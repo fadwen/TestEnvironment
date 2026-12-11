@@ -27,3 +27,23 @@ $script:AuthentikRepairStep = @{
     }
     Always = @()
 }
+
+# What each -Keep type's step deletes, in the order the teardown runs them, for the one question
+# it asks. Join-TestTeardownType leaves out the kept types. The keys are the -Keep set, and a
+# test holds them to it, so a type added to the teardown cannot be left out of the question.
+$script:AuthentikTeardownType = [ordered]@{
+    Invitations = 'invitations'
+    Tokens = 'tokens'
+    Bindings = 'policy bindings'
+    Policies = 'policies'
+    Entitlements = 'application entitlements'
+    Outposts = 'outposts'
+    Applications = 'applications and their providers'
+    ScopeMappings = 'scope mappings'
+    Certificates = 'certificates'
+    Flows = 'flows and their stages'
+    Roles = 'roles'
+    Users = 'users'
+    Groups = 'groups'
+    NotificationRules = 'notification rules and their transports'
+}

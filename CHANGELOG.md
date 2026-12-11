@@ -158,6 +158,24 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta, Authentik and FreeIPA teardowns ask once.** Answering their one question with yes
+  did not end the asking: each then asked again about every object it deleted, often hundreds,
+  unless `-Force` was passed or the operator answered "Yes to All". After a yes they now go ahead
+  without another question, as the Active Directory, Entra, PingOne and OneLogin teardowns do.
+  Because that question is now the only one, it names every type of object the run will delete
+  and leaves out the types `-Keep` names: the Okta question used to name only users, groups and
+  group rules, and said nothing of the service app the module signs in with. `-WhatIf` still
+  deletes nothing, and the help of `-Force` says that an unattended teardown needs it. (#231)
+
+- **`Remove-TestEnvironment -Provider AD -Keep ServiceAccounts` keeps the service accounts.** The
+  users sweep searched the whole seed OU, `OU=ServiceAccounts` included, so it deleted every
+  seeded service account whatever `-Keep` said, unless `-Keep Users` was passed too. Without
+  `-Keep` each service account was deleted twice and counted twice in `UsersRemoved`. The users
+  sweep now leaves that OU to the service account step. `-RemoveOUs` also overrode every `-Keep`
+  type, because it deletes each OU with its contents and a kept object carries the seed tag; an
+  OU that still holds a kept user, service account, contact, computer or group is now left
+  standing with a warning, with the OUs above it. (#237)
+
 - **The Active Directory teardown asks about the SecretStore vault only when there is work to do.**
   It put the vault to `ShouldProcess` on every run, whatever the domain held, and only then found
   that there was no vault, so a run under `-Confirm` was asked to remove a vault that did not

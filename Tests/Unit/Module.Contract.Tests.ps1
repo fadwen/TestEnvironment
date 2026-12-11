@@ -185,7 +185,7 @@ BeforeAll {
         )
 
         foreach ($name in $Call.Unread) {
-            'splats @{0}, whose table this test cannot find' -f $name
+            'splats @{0}, whose table this test cannot read' -f $name
         }
         if ($Call.Blocks.Count -eq 0 -and $Call.Unread.Count -eq 0) {
             'passes no script block this test can read'
@@ -914,12 +914,12 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         @{
             Case = 'a splat that was never assigned'
             Source = @('Start-Job @neverAssigned')
-            Expected = @('splats @neverAssigned, whose table this test cannot find')
+            Expected = @('splats @neverAssigned, whose table this test cannot read')
         }
         @{
             Case = 'an unread splat beside a block on the call'
             Source = @('Start-Job -InitializationScript { 1 } @neverAssigned')
-            Expected = @('splats @neverAssigned, whose table this test cannot find')
+            Expected = @('splats @neverAssigned, whose table this test cannot read')
         }
         @{
             Case = 'the last of two tables before the call'
@@ -937,7 +937,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 'function A { $jobArgs = @{ ScriptBlock = { $script:Elsewhere } } }'
                 'function B { param($jobArgs) Start-Job @jobArgs }'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot find')
+            Expected = @('splats @jobArgs, whose table this test cannot read')
         }
         @{
             Case = 'a table assigned inside another job body'
@@ -945,12 +945,248 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 'Start-Job -ScriptBlock { $jobArgs = @{ ScriptBlock = { 1 } } }'
                 'Start-Job @jobArgs'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot find')
+            Expected = @('splats @jobArgs, whose table this test cannot read')
         }
         @{
             Case = 'a call with no block at all'
             Source = @('Start-Job -Name x')
             Expected = @('passes no script block this test can read')
+        }
+        @{
+            Case = 'a key set by member after the literal'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs.InitializationScript = { $script:Hidden }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a key set by index after the literal'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs[''InitializationScript''] = { $script:Hidden }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a key added by Add inside a nested block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '1 | ForEach-Object { $jobArgs.Add(''InitializationScript'', { $script:Hidden }) }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table built from another'
+            Source = @(
+                '$base = @{ InitializationScript = { $script:Hidden } }'
+                '$jobArgs = $base + @{ ScriptBlock = { 1 } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table copied from another'
+            Source = @(
+                '$base = @{ ScriptBlock = { $script:Hidden } }'
+                '$jobArgs = $base.Clone()'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a literal added to the table'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs += @{ InitializationScript = { $script:Hidden } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a key removed by Remove'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 }; Name = ''x'' }'
+                '$jobArgs.Remove(''Name'')'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table emptied by Clear'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs.Clear()'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a key inserted into an ordered table'
+            Source = @(
+                '$jobArgs = [ordered]@{ ScriptBlock = { 1 } }'
+                '$jobArgs.Insert(0, ''InitializationScript'', { $script:Hidden })'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a key removed from an ordered table by position'
+            Source = @(
+                '$jobArgs = [ordered]@{ Name = ''x''; ScriptBlock = { 1 } }'
+                '$jobArgs.RemoveAt(0)'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table changed at file scope and splatted in a function'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs.InitializationScript = { $script:Hidden }'
+                'function Start-Step { Start-Job @jobArgs }'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table changed at file scope after the function that splats it'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                'function Start-Step { Start-Job @jobArgs }'
+                '$jobArgs.InitializationScript = { $script:Hidden }'
+                'Start-Step'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a change after the call in a loop that runs the call again'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                'foreach ($round in 1..2) {'
+                '    Start-Job @jobArgs'
+                '    $jobArgs.InitializationScript = { $script:Hidden }'
+                '}'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a change after the call in a ForEach-Object block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '1..2 | ForEach-Object {'
+                '    Start-Job @jobArgs'
+                '    $jobArgs.Add(''InitializationScript'', { $script:Hidden })'
+                '}'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a loop that assigns the table again before each call'
+            Source = @(
+                'foreach ($round in 1..2) {'
+                '    $jobArgs = @{ ScriptBlock = { $script:Shown } }'
+                '    Start-Job @jobArgs'
+                '    $jobArgs.Name = ''after'''
+                '}'
+            )
+            Expected = @('uses $script:Shown')
+        }
+        @{
+            Case = 'a table of the same name changed in a sibling function'
+            Source = @(
+                'function A { $jobArgs = @{}; $jobArgs.InitializationScript = { $script:Elsewhere } }'
+                'function B { $jobArgs = @{ ScriptBlock = { $script:Shown } }; Start-Job @jobArgs }'
+            )
+            Expected = @('uses $script:Shown')
+        }
+        @{
+            Case = 'a table replaced inside a ForEach-Object block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '1 | ForEach-Object { $jobArgs = @{ InitializationScript = { $script:Hidden }; ScriptBlock = { 1 } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table replaced and changed inside a ForEach-Object block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '1 | ForEach-Object {'
+                '    $jobArgs = @{ ScriptBlock = { 1 } }'
+                '    $jobArgs.InitializationScript = { $script:Hidden }'
+                '}'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table replaced inside a Where-Object block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$null = 1 | Where-Object { $jobArgs = @{ ScriptBlock = { $script:Hidden } }; $true }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table replaced inside a ForEach() method block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$null = (1).ForEach({ $jobArgs = @{ ScriptBlock = { $script:Hidden } } })'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table assigned in a loop that does not hold the call'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                'foreach ($n in $names) { $jobArgs = @{ ScriptBlock = { $script:Hidden } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table replaced in a dot-sourced block'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '. { $jobArgs = @{ ScriptBlock = { $script:Shown } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Shown')
+        }
+        @{
+            Case = 'a table of the same name assigned in a block run with &'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Shown } }'
+                '& { $jobArgs = @{ InitializationScript = { $script:Elsewhere } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Shown')
+        }
+        @{
+            Case = 'a table assigned and splatted in the same ForEach-Object block'
+            Source = @(
+                '1..2 | ForEach-Object {'
+                '    $jobArgs = @{ ScriptBlock = { $script:Shown } }'
+                '    Start-Job @jobArgs'
+                '}'
+            )
+            Expected = @('uses $script:Shown')
+        }
+        @{
+            Case = 'an ordered literal, a read of a key, and a change after the call'
+            Source = @(
+                '$jobArgs = [ordered]@{ ScriptBlock = { $script:Shown } }'
+                'if ($jobArgs.ContainsKey(''Name'')) { $null = $jobArgs.Name }'
+                'Start-Job @jobArgs'
+                '$jobArgs.Name = ''after'''
+            )
+            Expected = @('uses $script:Shown')
         }
     ) {
         # The two tests above judge the blocks the module's calls are given. These pin the rules
@@ -2134,7 +2370,7 @@ Get-Acl -Path "AD:\$distinguishedName"
         $found[1].Argument | Should-Be '$two'
         $found[2].Argument | Should-Be '$three'
         $found[2].Line | Should-Be 4
-        $found[3].Argument | Should-Be '@unknown (table not found)'
+        $found[3].Argument | Should-Be '@unknown (table cannot be read)'
         $found[4].Argument | Should-Be '"$root\*.ps1"'
     }
 

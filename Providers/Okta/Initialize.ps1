@@ -27,3 +27,21 @@ $script:OktaRepairStep = @{
     }
     Always = @()
 }
+
+# What each -Keep type's step deletes, in the order the teardown runs them, for the one question
+# it asks. Join-TestTeardownType leaves out the kept types. The keys are the -Keep set, and a
+# test holds them to it, so a type added to the teardown cannot be left out of the question.
+$script:OktaTeardownType = [ordered]@{
+    EventHooks = 'event hooks'
+    TrustedOrigins = 'trusted origins'
+    Policies = 'sign-on and password policies'
+    NetworkZones = 'network zones'
+    GroupRules = 'group rules'
+    Users = 'users'
+    Groups = 'groups'
+    Apps = 'lab apps'
+    ServiceApp = 'the service app this module signs in with, and its private key'
+    LinkedObjects = 'linked object definitions'
+    Schema = 'custom profile attributes'
+    UserTypes = 'user types'
+}

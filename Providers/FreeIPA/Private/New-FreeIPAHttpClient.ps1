@@ -107,8 +107,17 @@ namespace TestEnvironment.FreeIPA
     }
 }
 '@
-            $addTypeArgs = @{ TypeDefinition = $source; ErrorAction = 'Stop' }
-            if ($runtime.Edition -eq 'Desktop') { $addTypeArgs['ReferencedAssemblies'] = @('System.Net.Http') }
+            # One literal per edition rather than a key added afterwards, so every key the call
+            # is given is written where a reader of the source, or the contract tests, can see it.
+            if ($runtime.Edition -eq 'Desktop') {
+                $addTypeArgs = @{
+                    TypeDefinition = $source
+                    ReferencedAssemblies = @('System.Net.Http')
+                    ErrorAction = 'Stop'
+                }
+            } else {
+                $addTypeArgs = @{ TypeDefinition = $source; ErrorAction = 'Stop' }
+            }
             Add-Type @addTypeArgs
         }
 

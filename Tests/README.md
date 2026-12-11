@@ -12,11 +12,14 @@ under PowerShell 7.6 with coverage, and between 218 and 631 seconds under Window
 depending on the runner.
 
 `Helpers\` holds code the test run shares and that does not ship: what more than one suite needs to
-read the module's source and data, and the decisions of the run itself. `CommandAst.ps1` finds the script blocks a command call is given, on the call or in a
-splatted table, and the splats whose table it cannot find; the contract suite and
-`Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
-table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV file whose field
-count differs from the header's, which `Import-Csv` passes without a word:
+read the module's source and data, and the decisions of the run itself. `CommandAst.ps1` finds the
+script blocks a command call is given, on the call or in a splatted table, and the splats whose
+table it cannot read: one it cannot find, one built from another table, one changed or assigned
+again after its literal where that can run before the call, a block given to `ForEach-Object` or
+`Where-Object` counting as the code around it, and one assigned only in a loop that may not run; the
+contract suite and `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to
+read a splatted table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV
+file whose field count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
 the one line a test asserts is empty. Every provider's seed data suite and
 `Core\SeedPeople.Tests.ps1` dot-source it. `UnitTestGate.ps1` holds every decision
@@ -24,9 +27,9 @@ the one line a test asserts is empty. Every provider's seed data suite and
 budget, the error preference it runs under - as one function each; the script dot-sources it, and
 `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run it should fail. `AnalyzerGate.ps1`
 does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step of the quality gate: it runs
-PSScriptAnalyzer again when the analyzer itself ends with an error, never for a finding, says
-which of the two failed the step, and writes the warning of a run that recovered as an annotation
-GitHub Actions shows. `Unit\AnalyzerGate.Tests.ps1` proves each.
+PSScriptAnalyzer again when the analyzer itself ends with an error, never for a finding, says which
+of the two failed the step, and writes the warning of a run that recovered as an annotation GitHub
+Actions shows. `Unit\AnalyzerGate.Tests.ps1` proves each.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that

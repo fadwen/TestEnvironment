@@ -185,11 +185,6 @@ BeforeAll {
 
 Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
 
-    BeforeDiscovery {
-        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
-                ForEach-Object { @{ Name = $_.Name } })
-    }
-
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:ActiveProvider = 'PingOne'
@@ -212,62 +207,77 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment { $script:ActiveProvider = $null }
     }
 
-    It 'runs nothing when every check passes' {
-        InModuleScope TestEnvironment {
-            $script:Verdicts.Add($script:Passing)
-            $result = Repair-TestEnvironment
-            $result.Repaired | Should-BeTrue
-            @($result.StepsRun) | Should-BeCollection -Count 0
-            Should-NotInvoke New-PingOneEnvironment
-            Should-Invoke Test-PingOneEnvironment -Times 1 -Exactly
+    Context 'Core Functionality' {
+
+        It 'runs nothing when every check passes' {
+            InModuleScope TestEnvironment {
+                $script:Verdicts.Add($script:Passing)
+                $result = Repair-TestEnvironment
+                $result.Repaired | Should-BeTrue
+                @($result.StepsRun) | Should-BeCollection -Count 0
+                Should-NotInvoke New-PingOneEnvironment
+                Should-Invoke Test-PingOneEnvironment -Times 1 -Exactly
+            }
+        }
+
+        It 're-runs only the steps that own what failed, skipping every other step by name, and verifies again' {
+            InModuleScope TestEnvironment {
+                $script:Verdicts.Add($script:Failing)
+                $script:Verdicts.Add($script:Passing)
+
+                $result = Repair-TestEnvironment -SkipMembership
+
+                # Users and Group memberships both belong to the users step on PingOne; Populations passed.
+                @($result.StepsRun) | Should-BeCollection @('Users')
+                Should-Invoke New-PingOneEnvironment -Times 1 -Exactly -ParameterFilter { $PassThru -and (@($Skip | Sort-Object) -join ',') -eq 'Applications,Attributes,Groups,Populations,Resources' }
+                Should-Invoke Test-PingOneEnvironment -Times 2 -Exactly -ParameterFilter { $Quiet -and $SkipMembership }
+                $result.Repaired | Should-BeTrue
+                $result.After.Passed | Should-BeTrue
+                $result.SeedResult.Skipped | Should-ContainCollection 'Groups'
+                # The stray user is reported and left alone.
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Users: 1 object(s) the data does not describe are left alone*zz-test-stray*' }
+            }
+        }
+
+        It 'names the steps and runs none of them under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $script:Verdicts.Add($script:Failing)
+                $result = Repair-TestEnvironment -WhatIf
+                @($result.StepsRun) | Should-BeCollection @('Users')
+                $result.After | Should-BeNull
+                $result.Repaired | Should-BeNull
+                Should-NotInvoke New-PingOneEnvironment
+            }
         }
     }
 
-    It 're-runs only the steps that own what failed, skipping every other step by name, and verifies again' {
-        InModuleScope TestEnvironment {
-            $script:Verdicts.Add($script:Failing)
-            $script:Verdicts.Add($script:Passing)
+    Context 'Error Handling' {
 
-            $result = Repair-TestEnvironment -SkipMembership
+        It 'says so when the second verification still fails' {
+            InModuleScope TestEnvironment {
+                $script:Verdicts.Add($script:Failing)
+                $script:Verdicts.Add($script:Failing)
+                $result = Repair-TestEnvironment
+                $result.Repaired | Should-BeFalse
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Not repaired: 2 check(s) still fail*' }
+            }
+        }
 
-            # Users and Group memberships both belong to the users step on PingOne; Populations passed.
-            @($result.StepsRun) | Should-BeCollection @('Users')
-            Should-Invoke New-PingOneEnvironment -Times 1 -Exactly -ParameterFilter { $PassThru -and (@($Skip | Sort-Object) -join ',') -eq 'Applications,Attributes,Groups,Populations,Resources' }
-            Should-Invoke Test-PingOneEnvironment -Times 2 -Exactly -ParameterFilter { $Quiet -and $SkipMembership }
-            $result.Repaired | Should-BeTrue
-            $result.After.Passed | Should-BeTrue
-            $result.SeedResult.Skipped | Should-ContainCollection 'Groups'
-            # The stray user is reported and left alone.
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Users: 1 object(s) the data does not describe are left alone*zz-test-stray*' }
+        It 'refuses to run before anything is connected' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = $null
+                { Repair-TestEnvironment } | Should-Throw -ExceptionMessage '*Not connected*'
+            }
         }
     }
+}
 
-    It 'names the steps and runs none of them under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $script:Verdicts.Add($script:Failing)
-            $result = Repair-TestEnvironment -WhatIf
-            @($result.StepsRun) | Should-BeCollection @('Users')
-            $result.After | Should-BeNull
-            $result.Repaired | Should-BeNull
-            Should-NotInvoke New-PingOneEnvironment
-        }
-    }
 
-    It 'says so when the second verification still fails' {
-        InModuleScope TestEnvironment {
-            $script:Verdicts.Add($script:Failing)
-            $script:Verdicts.Add($script:Failing)
-            $result = Repair-TestEnvironment
-            $result.Repaired | Should-BeFalse
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Not repaired: 2 check(s) still fail*' }
-        }
-    }
+Describe 'The repair map' -Tag 'Unit', 'Contract' {
 
-    It 'refuses to run before anything is connected' {
-        InModuleScope TestEnvironment {
-            $script:ActiveProvider = $null
-            { Repair-TestEnvironment } | Should-Throw -ExceptionMessage '*Not connected*'
-        }
+    BeforeDiscovery {
+        $script:Provider = @(Get-ChildItem -Path (Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -ChildPath 'Providers') -Directory |
+                ForEach-Object { @{ Name = $_.Name } })
     }
 
     It 'reads every check call it can, and names the one it cannot' {
