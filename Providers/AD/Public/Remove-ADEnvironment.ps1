@@ -782,10 +782,21 @@
             try {
                 Write-TestMessage -Message "Checking for SecretStore vault removal..." -Type Info
 
+                # Asked about only when the vault exists. The question is not gated by anything
+                # discovery found, so on a machine with no vault it was the one ShouldProcess a
+                # run reached whatever the domain held, and a refusal there was the only prompt
+                # left after a yes. The lookup is the one Remove-ADTestSecretVault makes.
+                $existingVault = $null
+                if (Get-Command -Name Get-SecretVault -ErrorAction SilentlyContinue) {
+                    $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+                }
+
                 # Same fix as the AD guards above. This one mattered doubly: with -Force the
                 # short-circuit meant Remove-ADTestSecretVault was invoked for real under
                 # -WhatIf, destroying stored secrets during what was meant to be a preview.
-                if ($PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", "Remove Secret Vault")) {
+                if ($null -eq $existingVault) {
+                    Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
+                } elseif ($PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", "Remove Secret Vault")) {
                     $removeADTestSecretVaultArgs2 = @{
                         VaultName = $VaultName
                         Force = $Force
