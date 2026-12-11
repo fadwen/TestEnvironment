@@ -815,12 +815,12 @@
                         $script:SecretsRemoved += $vaultResult.SecretsRemoved
                         Write-Host "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
                         Write-Host "  Removed $($vaultResult.SecretsRemoved) stored secrets" -ForegroundColor Green
-
-                        if ($vaultResult.SecretStoreReset) {
-                            Write-Host "  Reset SecretStore configuration to defaults" -ForegroundColor Green
-                        }
-                    } elseif ($vaultResult.VaultExists -eq $false) {
-                        Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
+                    }
+                    # Reported on its own: under -ResetSecretStore the store is reset whether or
+                    # not there was a vault to remove. A vault that was not found has been
+                    # reported above, before the question.
+                    if ($vaultResult.SecretStoreReset) {
+                        Write-Host "  Reset SecretStore configuration to defaults" -ForegroundColor Green
                     }
 
                     if ($vaultResult.Errors.Count -gt 0) {

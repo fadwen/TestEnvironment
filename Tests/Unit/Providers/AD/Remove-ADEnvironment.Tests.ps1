@@ -745,15 +745,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
-        It 'still resets the store under -ResetSecretStore when no vault is registered' {
-            InModuleScope TestEnvironment {
-                $result = Remove-ADEnvironment -ResetSecretStore -PassThru -WarningAction SilentlyContinue
-
-                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
-                Should-Invoke Remove-ADTestSecretVault -Times 1 -Exactly -ParameterFilter { $ResetSecretStore }
-                @($result.Errors) | Should-BeCollection -Count 0
-            }
-        }
         It 'removes a registered vault once, under the same answer' {
             InModuleScope TestEnvironment {
                 # Registered only once the preference has been reset, as the user is found: the
@@ -773,6 +764,61 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Should-Invoke Remove-ADTestSecretVault -Times 1 -Exactly -ParameterFilter { $VaultName -eq 'ADTestEnvironment' }
                 $result.VaultsRemoved | Should-Be 1
                 $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            }
+        }
+    }
+
+    # -ResetSecretStore reaches the vault helper whether or not a vault is registered, because
+    # the helper resets the store either way. These tests are about where the switch goes and
+    # what the run reports, not about how many questions it asks, so they pass -Confirm:$false
+    # and cannot prompt whatever the teardown does with its preference.
+    Context 'A store reset with no vault registered' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                Mock Get-ADUser { @() }
+                Mock Get-ADComputer { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADOrganizationalUnit { @() }
+                Mock Get-ADFineGrainedPasswordPolicy { @() }
+                Mock Get-ADObject { @() }
+                Mock Get-SecretVault { $null }
+                Mock Remove-ADTestSecretVault {
+                    @{
+                        VaultRemoved = $false; VaultExists = $false; SecretStoreReset = $true
+                        SecretsRemoved = 0; Errors = @()
+                    }
+                }
+                Mock Confirm-TestTeardown { $true }
+            }
+        }
+
+        It 'still resets the store under -ResetSecretStore' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -ResetSecretStore -Confirm:$false -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADTestSecretVault -Times 1 -Exactly -ParameterFilter { $ResetSecretStore }
+                $result.VaultsRemoved | Should-Be 0
+                @($result.Errors) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'reports the reset, and the missing vault once' {
+            InModuleScope TestEnvironment {
+                $null = Remove-ADEnvironment -ResetSecretStore -Confirm:$false -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Reset SecretStore configuration*' }
+                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like "*vault 'ADTestEnvironment' was not found*" }
+            }
+        }
+
+        It 'asks nothing about the vault and calls no helper without -ResetSecretStore' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -Confirm:$false -PassThru -WarningAction SilentlyContinue
+
+                Should-NotInvoke Remove-ADTestSecretVault
+                @($result.Errors) | Should-BeCollection -Count 0
             }
         }
     }
