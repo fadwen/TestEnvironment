@@ -2167,6 +2167,113 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'lets no other condition decide in place of ShouldProcess' {
+        # -WhatIf beats -Force on every command. "if ($Force -or $PSCmdlet.ShouldProcess(...))"
+        # never calls ShouldProcess under -Force, so -Force -WhatIf makes the change, and the
+        # form was once written in two teardown functions. The other order calls it and then
+        # ignores its answer. "if (-not $Force -and -not $PSCmdlet.ShouldProcess(...)) { return }"
+        # is the same guard turned round. So an answer that is not negated may only be combined
+        # with -and, and a negated one only with -or. A variable assigned the answer by itself is
+        # followed in its function; one assigned a wider condition is not, because code that asks
+        # "was it there, or was it made" reads such a variable and guards nothing.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findOverruledShouldProcess = {
+            param($Ast, [string]$Path)
+
+            $language = 'System.Management.Automation.Language'
+            $passThrough = @("$language.ParenExpressionAst", "$language.PipelineAst",
+                "$language.CommandExpressionAst", "$language.ConvertExpressionAst")
+            $calls = $Ast.FindAll({
+                    param($node)
+                    $node -is "$language.InvokeMemberExpressionAst" -and
+                    $node.Member.Extent.Text.Trim("'", '"') -eq 'ShouldProcess'
+                }, $true)
+            foreach ($call in $calls) {
+                # The call, and every read of a variable that holds nothing but its answer.
+                $answers = [System.Collections.Generic.List[object]]::new()
+                $answers.Add($call)
+                $node = $call.Parent
+                while ($passThrough -contains $node.GetType().FullName) {
+                    $node = $node.Parent
+                }
+                if ($node -is "$language.AssignmentStatementAst" -and
+                    $node.Left -is "$language.VariableExpressionAst") {
+                    $variable = $node.Left.VariablePath.UserPath
+                    $left = $node.Left
+                    $scope = Get-TestVariableScope -Ast $node
+                    foreach ($read in $scope.FindAll({
+                                param($candidate) $candidate -is "$language.VariableExpressionAst"
+                            }, $true)) {
+                        if ($read.VariablePath.UserPath -eq $variable -and $read -ne $left) {
+                            $answers.Add($read)
+                        }
+                    }
+                }
+
+                foreach ($answer in $answers) {
+                    $isNegated = $false
+                    $node = $answer.Parent
+                    while ($null -ne $node) {
+                        if ($node -is "$language.UnaryExpressionAst" -and
+                            $node.TokenKind -in 'Not', 'Exclaim') {
+                            $isNegated = -not $isNegated
+                        } elseif ($node -is "$language.BinaryExpressionAst" -and
+                            $node.Operator -in 'And', 'Or', 'Xor') {
+                            $allowed = if ($isNegated) { 'Or' } else { 'And' }
+                            if ($node.Operator -ne $allowed) {
+                                '{0}:{1} {2}' -f $Path, $answer.Extent.StartLineNumber, $node.Extent.Text
+                                break
+                            }
+                        } elseif ($passThrough -notcontains $node.GetType().FullName) {
+                            break
+                        }
+                        $node = $node.Parent
+                    }
+                }
+            }
+        }
+
+        # The rule itself: each of the first list is refused once, and none of the second.
+        $refused = @(
+            'if ($Force -or $PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if ($PSCmdlet.ShouldProcess($a, $b) -or $Force) { }'
+            'if ($Force -or $Quiet -or $PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if (($PSCmdlet.ShouldProcess($a, $b) -and $c) -or $Force) { }'
+            'if (-not $Force -and -not $PSCmdlet.ShouldProcess($a, $b)) { return }'
+            'if (!$Force -and !($PSCmdlet.ShouldProcess($a, $b))) { return }'
+            'if (-not ($Force -or $PSCmdlet.ShouldProcess($a, $b))) { return }'
+            'if ($Force -xor $PSCmdlet.ShouldProcess($a, $b)) { }'
+            '$go = $Force -or $PSCmdlet.ShouldProcess($a, $b)'
+            '$go = $PSCmdlet.ShouldProcess($a, $b); if ($Force -or $go) { }'
+        )
+        $allowed = @(
+            'if ($PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if ($c -and $PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if (($c -or $d) -and $PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if (-not $PSCmdlet.ShouldProcess($a, $b)) { return }'
+            'if (-not $c -or -not $PSCmdlet.ShouldProcess($a, $b)) { return }'
+            'if ($Force -or $PSCmdlet.ShouldContinue($a, $b)) { }'
+            'if ($PSCmdlet.ShouldProcess(($a -or $b), $c)) { }'
+            '$made = $c -and $PSCmdlet.ShouldProcess($a, $b); if ($d -or $made) { }'
+        )
+        foreach ($case in @($refused | ForEach-Object { @{ Source = $_; Count = 1 } }) +
+            @($allowed | ForEach-Object { @{ Source = $_; Count = 0 } })) {
+            $caseAst = [System.Management.Automation.Language.Parser]::ParseInput(
+                $case.Source, [ref]$null, [ref]$null)
+            $found = @(& $findOverruledShouldProcess $caseAst 'snippet')
+            $found.Count | Should-Be $case.Count -Because $case.Source
+        }
+
+        $offending = @(
+            foreach ($source in @($script:ModuleSource) + @($script:ScriptSource)) {
+                & $findOverruledShouldProcess $source.Ast $source.Path
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'lets a read-only command offer -WhatIf only where an exception says why' {
         # FUN-31: a command whose verb says it only reads has nothing to confirm, and one that
         # declares SupportsShouldProcess either returns nothing under -WhatIf or never asks at
