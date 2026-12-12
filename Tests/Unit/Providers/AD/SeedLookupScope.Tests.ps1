@@ -94,40 +94,38 @@ BeforeAll {
                 # A splat with no table assigned before the call cannot be read, and a call that
                 # cannot be read is reported rather than judged on the rest of its text. A step
                 # reuses one name for several tables, so the table assigned last before the call
-                # is the one that counts, with every other one a branch of an if or a switch can
-                # leave there, which is the rule Get-TestSplatTable applies.
-                $unread = [System.Collections.Generic.List[string]]::new()
-                $splats = @(foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $body)) {
-                        if ($null -eq $splat.Table) {
-                            $unread.Add('@' + $splat.Name)
-                            continue
-                        }
-                        $keys = @($splat.Table.KeyValuePairs |
+                # is the one that counts, with every other one a branch can leave there, which is
+                # the rule Get-TestSplatTable applies. Each set of tables the call can get is
+                # judged on its own: merged, one branch's SearchBase, or its check that an account
+                # name is free, would speak for a search in another.
+                $judged = @(foreach ($set in @(Get-TestSplatSet -Command $call -Scope $body)) {
+                        $tables = @($set.Splats | ForEach-Object { $_.Table } | Where-Object { $_ })
+                        $keys = @($parameters) + @($tables | ForEach-Object { $_.KeyValuePairs } |
                                 ForEach-Object { $_.Item1.Extent.Text.Trim("'", '"') })
+                        # The call as a reader has to take it in: its own text and what it splats.
+                        $text = (@($call.Extent.Text) + @($tables | ForEach-Object { $_.Extent.Text })) -join ' '
+
+                        # A sAMAccountName is unique across the whole domain, so the check that an
+                        # account already exists before creating it has to search the domain, not
+                        # the seed OU.
+                        $uniquenessCheck = $text -match '-?Filter\s*=?\s*\(?\s*"SamAccountName -eq '
                         [PSCustomObject]@{
-                            Name = $splat.Name
-                            SearchBase = $keys -contains 'SearchBase'
-                            Filter = $keys -contains 'Filter' -or $keys -contains 'LDAPFilter'
-                            Text = $splat.Table.Extent.Text
+                            Text = $text
+                            Unread = @($set.Splats | Where-Object { $null -eq $_.Table } |
+                                    ForEach-Object { '@' + $_.Name })
+                            Searches = -not $uniquenessCheck -and
+                                ($keys -contains 'Filter' -or $keys -contains 'LDAPFilter')
+                            Scoped = $keys -contains 'SearchBase'
                         }
                     })
 
-                # The call as a reader has to take it in: its own text and the tables it splats.
-                $text = (@($call.Extent.Text) + @($splats | ForEach-Object { $_.Text })) -join ' '
-
-                # A sAMAccountName is unique across the whole domain, so the check that an account
-                # already exists before creating it has to search the domain, not the seed OU.
-                $uniquenessCheck = $text -match '-?Filter\s*=?\s*\(?\s*"SamAccountName -eq '
-
+                # One object per call, so LookupCount counts calls: it searches when any set does,
+                # and is scoped when every set that searches is.
                 [PSCustomObject]@{
-                    Text = $text
-                    Unread = ($unread -join ', ')
-                    Searches = (-not $uniquenessCheck) -and ($parameters -contains 'Filter' -or $parameters -contains 'LDAPFilter' -or
-                        @($splats | Where-Object { $_.Filter }).Count -gt 0)
-                    # Scoped through a splat only when every table that variable can hold scopes
-                    # it: one branch's table with a SearchBase does not scope the other branch.
-                    Scoped = ($parameters -contains 'SearchBase' -or @($splats | Group-Object -Property Name |
-                                Where-Object { @($_.Group | Where-Object { -not $_.SearchBase }).Count -eq 0 }).Count -gt 0)
+                    Text = (@($judged | ForEach-Object { $_.Text }) -join ' | ')
+                    Unread = (@($judged | ForEach-Object { $_.Unread } | Select-Object -Unique) -join ', ')
+                    Searches = @($judged | Where-Object { $_.Searches }).Count -gt 0
+                    Scoped = @($judged | Where-Object { $_.Searches -and -not $_.Scoped }).Count -eq 0
                 }
             }
         }
@@ -189,6 +187,30 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
                 '    $query = @{ Filter = "Name -eq ''x''"; SearchBase = $SeedRoot }'
                 '} else {'
                 '    $query = @{ Filter = "Name -eq ''y''"; SearchBase = $SeedRoot }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $true
+        }
+        @{
+            Case = 'an unscoped search beside a check that an account name is free'
+            Source = @(
+                'if ($byName) {'
+                '    $query = @{ Filter = "Name -eq ''x''" }'
+                '} else {'
+                '    $query = @{ Filter = "SamAccountName -eq ''x''" }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $false
+        }
+        @{
+            Case = 'a scoped search beside a read by identity, which takes no SearchBase'
+            Source = @(
+                'if ($byIdentity) {'
+                '    $query = @{ Identity = $dn }'
+                '} else {'
+                '    $query = @{ Filter = "Name -eq ''x''"; SearchBase = $SeedRoot }'
                 '}'
                 'Get-ADUser @query'
             )

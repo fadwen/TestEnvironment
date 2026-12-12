@@ -1269,6 +1269,108 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             Expected = @('uses $script:Else', 'uses $script:Inner', 'uses $script:Outer')
         }
         @{
+            Case = 'a table in a try and in its catch'
+            Source = @(
+                'try { Get-Thing; $jobArgs = @{ ScriptBlock = { $script:Tried } } } catch { $jobArgs = @{ ScriptBlock = { $script:Caught } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Caught', 'uses $script:Tried')
+        }
+        @{
+            Case = 'a catch that assigns nothing, after a body that may have stopped anywhere'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'try { $jobArgs = @{ ScriptBlock = { $script:Early } }; Get-Thing; $jobArgs = @{ ScriptBlock = { $script:Late } } } catch { Write-Warning ''x'' }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Late', 'uses $script:Early', 'uses $script:Before')
+        }
+        @{
+            Case = 'a catch that throws, which never goes on to the call'
+            Source = @(
+                'try { $jobArgs = @{ ScriptBlock = { $script:Tried } } } catch { throw }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Tried')
+        }
+        @{
+            Case = 'an else that returns and a catch that moves on to the next item'
+            Source = @(
+                'foreach ($item in $items) {'
+                '    try { $jobArgs = @{ ScriptBlock = { $script:Tried } } } catch { continue }'
+                '    Start-Job @jobArgs'
+                '}'
+                'function Start-Thing {'
+                '    if ($a) { $jobArgs = @{ ScriptBlock = { $script:Given } } } else { return }'
+                '    Start-Job @jobArgs'
+                '}'
+            )
+            Expected = @('uses $script:Tried', 'uses $script:Given')
+        }
+        @{
+            Case = 'a call in the finally, which runs after a catch that throws as well'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'try { $jobArgs = @{ ScriptBlock = { $script:Tried } } } catch { $jobArgs = @{ ScriptBlock = { $script:Caught } }; throw } finally { Start-Job @jobArgs }'
+            )
+            Expected = @('uses $script:Caught', 'uses $script:Tried', 'uses $script:Before')
+        }
+        @{
+            Case = 'a call in the finally, after a branch of the catch that returns'
+            Source = @(
+                'try { Get-Thing } catch {'
+                '    if ($a) { $jobArgs = @{ ScriptBlock = { $script:Given } } }'
+                '    else { $jobArgs = @{ ScriptBlock = { $script:Left } }; return }'
+                '} finally { Start-Job @jobArgs }'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Left', 'uses $script:Given')
+        }
+        @{
+            Case = 'a call in one catch, which the other catch never reaches'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'try { $jobArgs = @{ ScriptBlock = { $script:Tried } } } catch [System.IO.IOException] { $jobArgs = @{ ScriptBlock = { $script:Other } } } catch { Start-Job @jobArgs }'
+            )
+            Expected = @('uses $script:Tried', 'uses $script:Before')
+        }
+        @{
+            Case = 'a change in a catch, after a body that assigned'
+            Source = @(
+                'try { $jobArgs = @{ ScriptBlock = { $script:Tried } }; Get-Thing } catch { $jobArgs.Name = ''x'' }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a change in a later clause of a switch, before the call for its next item'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'switch ($list) {'
+                '    ''a'' { Start-Job @jobArgs }'
+                '    ''b'' { $jobArgs.Name = ''x'' }'
+                '}'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
+            Case = 'a table and a change in the branch of an if the call is not in'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'if ($a) { $jobArgs = @{ ScriptBlock = { $script:Inside } }; $jobArgs.Name = ''x'' } else { Start-Job @jobArgs }'
+            )
+            Expected = @('uses $script:Before')
+        }
+        @{
+            Case = 'the same inside a loop, where the change can run before the next call'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'foreach ($item in $items) {'
+                '    if ($item) { $jobArgs.Name = ''x'' } else { Start-Job @jobArgs }'
+                '}'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read')
+        }
+        @{
             Case = 'an ordered literal, a read of a key, and a change after the call'
             Source = @(
                 '$jobArgs = [ordered]@{ ScriptBlock = { $script:Shown } }'
@@ -1281,8 +1383,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     ) {
         # The two tests above judge the blocks the module's calls are given. These pin the rules
         # that find them: a block in a splatted table is read whatever its key, the tables are the
-        # last one the call can see before it and every other one a branch of an if or a switch
-        # can leave there, and a splat or a call that cannot be read is a finding rather than
+        # last one the call can see before it and every other one a branch of an if, a switch or a
+        # try can leave there, and a splat or a call that cannot be read is a finding rather than
         # something to pass over.
         $ast = [System.Management.Automation.Language.Parser]::ParseInput(
             ($Source -join "`n"), [ref]$null, [ref]$null)
