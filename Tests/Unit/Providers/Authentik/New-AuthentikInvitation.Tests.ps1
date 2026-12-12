@@ -43,84 +43,90 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'creates every invitation with the slug prefix and the tag in its fixed data' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikInvitation -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $r.TotalInvitations | Should-Be 3
-            $r.CreatedInvitations | Should-Be 3
-            $r.Errors | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { -not $_.name.StartsWith('zz-test-') }) | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { $_.fixed_data.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
-        }
-    }
+        It 'creates every invitation with the slug prefix and the tag in its fixed data' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikInvitation -PassThru -Confirm:$false
 
-    It 'types the fixed data and keeps the single-use flag' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikInvitation -Confirm:$false
-
-            $batch = $script:Created | Where-Object { $_.name -eq 'zz-test-contractor-batch' }
-            $batch.fixed_data.labIsContractor | Should-BeTrue
-            $batch.fixed_data.labDepartment | Should-Be 'Contractors'
-            $batch.single_use | Should-BeFalse
-
-            $hire = $script:Created | Where-Object { $_.name -eq 'zz-test-new-hire-pending' }
-            $hire.single_use | Should-BeTrue
-            $hire.fixed_data.name | Should-Be 'Pending Hire'
-        }
-    }
-
-    It 'ties an invitation to the seeded flow its row names, and only that one' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikInvitation -PassThru -Confirm:$false
-
-            ($script:Created | Where-Object { $_.name -eq 'zz-test-contractor-batch' }).flow | Should-Be 'flow-refuse'
-            @($script:Created | Where-Object { $_.name -ne 'zz-test-contractor-batch' -and $_.ContainsKey('flow') }) | Should-BeCollection -Count 0
-            ($r.Invitations | Where-Object Key -eq 'contractor-batch').Flow | Should-Be 'Contractor-Enrolment'
-        }
-    }
-
-    It 'reports a flow that does not exist and creates the invitation for any flow' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @() }
-
-            $r = New-AuthentikInvitation -InvitationName contractor-batch -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.CreatedInvitations | Should-Be 1
-            @($r.Errors).Count | Should-Be 1
-            $script:Created[0].ContainsKey('flow') | Should-BeFalse
-        }
-    }
-
-    It 'sends an absolute expiry, always in the future' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikInvitation -PassThru -Confirm:$false
-
-            @($script:Created).Count | Should-BeGreaterThan 0
-            foreach ($body in $script:Created) {
-                ([DateTimeOffset]::Parse($body.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow)
+                $r.TotalInvitations | Should-Be 3
+                $r.CreatedInvitations | Should-Be 3
+                $r.Errors | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { -not $_.name.StartsWith('zz-test-') }) | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { $_.fixed_data.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
             }
-            $long = $script:Created | Where-Object { $_.name -eq 'zz-test-forgotten-offer' }
-            ([DateTimeOffset]::Parse($long.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddDays(300))
-            ($r.Invitations | Where-Object Key -eq 'new-hire-pending').Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
+        }
+
+        It 'types the fixed data and keeps the single-use flag' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikInvitation -Confirm:$false
+
+                $batch = $script:Created | Where-Object { $_.name -eq 'zz-test-contractor-batch' }
+                $batch.fixed_data.labIsContractor | Should-BeTrue
+                $batch.fixed_data.labDepartment | Should-Be 'Contractors'
+                $batch.single_use | Should-BeFalse
+
+                $hire = $script:Created | Where-Object { $_.name -eq 'zz-test-new-hire-pending' }
+                $hire.single_use | Should-BeTrue
+                $hire.fixed_data.name | Should-Be 'Pending Hire'
+            }
+        }
+
+        It 'ties an invitation to the seeded flow its row names, and only that one' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikInvitation -PassThru -Confirm:$false
+
+                ($script:Created | Where-Object { $_.name -eq 'zz-test-contractor-batch' }).flow | Should-Be 'flow-refuse'
+                @($script:Created | Where-Object { $_.name -ne 'zz-test-contractor-batch' -and $_.ContainsKey('flow') }) | Should-BeCollection -Count 0
+                ($r.Invitations | Where-Object Key -eq 'contractor-batch').Flow | Should-Be 'Contractor-Enrolment'
+            }
+        }
+
+        It 'sends an absolute expiry, always in the future' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikInvitation -PassThru -Confirm:$false
+
+                @($script:Created).Count | Should-BeGreaterThan 0
+                foreach ($body in $script:Created) {
+                    ([DateTimeOffset]::Parse($body.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow)
+                }
+                $long = $script:Created | Where-Object { $_.name -eq 'zz-test-forgotten-offer' }
+                ([DateTimeOffset]::Parse($long.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddDays(300))
+                ($r.Invitations | Where-Object Key -eq 'new-hire-pending').Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
+            }
+        }
+
+        It 'updates an invitation that already exists rather than creating a second' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @([PSCustomObject]@{ pk = 'inv-existing'; name = 'zz-test-forgotten-offer' }) }
+
+                $r = New-AuthentikInvitation -InvitationName forgotten-offer -PassThru -Confirm:$false
+
+                $r.UpdatedInvitations | Should-Be 1
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/stages/invitation/invitations/inv-existing/' }
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikInvitation -WhatIf
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+            }
         }
     }
 
-    It 'updates an invitation that already exists rather than creating a second' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @([PSCustomObject]@{ pk = 'inv-existing'; name = 'zz-test-forgotten-offer' }) }
+    Context 'Error Handling' {
 
-            $r = New-AuthentikInvitation -InvitationName forgotten-offer -PassThru -Confirm:$false
+        It 'reports a flow that does not exist and creates the invitation for any flow' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @() }
 
-            $r.UpdatedInvitations | Should-Be 1
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/stages/invitation/invitations/inv-existing/' }
-        }
-    }
+                $r = New-AuthentikInvitation -InvitationName contractor-batch -PassThru -Confirm:$false -WarningAction SilentlyContinue
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikInvitation -WhatIf
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+                $r.CreatedInvitations | Should-Be 1
+                @($r.Errors).Count | Should-Be 1
+                $script:Created[0].ContainsKey('flow') | Should-BeFalse
+            }
         }
     }
 }

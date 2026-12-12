@@ -32,124 +32,118 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
         }
     }
 
-    Context 'Request construction' {
+    Context 'Core Functionality' {
 
-        It 'sends the bearer token and prefixes the path with /api/v3' -Tag 'Safety' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
+        Context 'Request construction' {
 
-                $null = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $script:TestConnection
+            It 'sends the bearer token and prefixes the path with /api/v3' -Tag 'Safety' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
 
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $Uri -eq 'https://auth.example.com/api/v3/core/users/me/' -and
-                    $Headers['Authorization'] -eq 'Bearer test-token'
+                    $null = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $script:TestConnection
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $Uri -eq 'https://auth.example.com/api/v3/core/users/me/' -and
+                        $Headers['Authorization'] -eq 'Bearer test-token'
+                    }
+                }
+            }
+
+            It 'drops empty query values and escapes the rest' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
+
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = '/core/groups/'
+                        Connection = $script:TestConnection
+                        Query = @{ search = 'ZZ TEST'; path = $null; empty = '' }
+                    }
+                    $null = Invoke-AuthentikRequest @requestArgs
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $Uri -eq 'https://auth.example.com/api/v3/core/groups/?search=ZZ%20TEST'
+                    }
+                }
+            }
+
+            It 'sends the body as UTF-8 bytes so accented data survives' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
+
+                    $accented = 'Z' + [string][char]0xFC + 'rich'
+                    $null = Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Connection $script:TestConnection -Body @{ name = $accented }
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $Body -is [byte[]] -and ([System.Text.Encoding]::UTF8.GetString($Body)).Contains($accented)
+                    }
+                }
+            }
+
+            It 'decodes the response from raw UTF-8 bytes rather than trusting the charset' {
+                InModuleScope TestEnvironment {
+                    $accented = 'Jos' + [string][char]0xE9
+                    $bytes = [System.Text.Encoding]::UTF8.GetBytes('{"name":"' + $accented + '"}')
+                    Mock Invoke-WebRequest {
+                        $stream = [System.IO.MemoryStream]::new($bytes)
+                        # 28591 is ISO-8859-1, spelled by number because .NET Framework has no Latin1 property.
+                        [PSCustomObject]@{ Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes); Headers = @{}; RawContentStream = $stream }
+                    }
+
+                    $result = Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:TestConnection
+                    $result.name | Should-Be $accented
                 }
             }
         }
 
-        It 'drops empty query values and escapes the rest' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
+        Context 'Pagination' {
 
-                $requestArgs = @{
-                    Method = 'GET'
-                    Path = '/core/groups/'
-                    Connection = $script:TestConnection
-                    Query = @{ search = 'ZZ TEST'; path = $null; empty = '' }
-                }
-                $null = Invoke-AuthentikRequest @requestArgs
+            It 'follows the page numbers until next is zero and flattens the results' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        $page = 1
+                        if ($Uri -match 'page=(\d+)') { $page = [int]$Matches[1] }
+                        $next = if ($page -lt 3) { $page + 1 } else { 0 }
+                        $json = '{"pagination":{"next":' + $next + ',"current":' + $page + '},"results":[{"id":' + $page + '}]}'
+                        [PSCustomObject]@{ Content = $json; Headers = @{}; RawContentStream = $null }
+                    }
 
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $Uri -eq 'https://auth.example.com/api/v3/core/groups/?search=ZZ%20TEST'
-                }
-            }
-        }
+                    $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
 
-        It 'sends the body as UTF-8 bytes so accented data survives' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
-
-                $accented = 'Z' + [string][char]0xFC + 'rich'
-                $null = Invoke-AuthentikRequest -Method POST -Path '/core/groups/' -Connection $script:TestConnection -Body @{ name = $accented }
-
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $Body -is [byte[]] -and ([System.Text.Encoding]::UTF8.GetString($Body)).Contains($accented)
+                    $result.id | Should-BeCollection @(1, 2, 3)
+                    Should-Invoke Invoke-WebRequest -Times 3 -Exactly
+                    Should-Invoke Invoke-WebRequest -Times 3 -Exactly -ParameterFilter { $Uri -match 'page_size=100' }
                 }
             }
-        }
 
-        It 'decodes the response from raw UTF-8 bytes rather than trusting the charset' {
-            InModuleScope TestEnvironment {
-                $accented = 'Jos' + [string][char]0xE9
-                $bytes = [System.Text.Encoding]::UTF8.GetBytes('{"name":"' + $accented + '"}')
-                Mock Invoke-WebRequest {
-                    $stream = [System.IO.MemoryStream]::new($bytes)
-                    # 28591 is ISO-8859-1, spelled by number because .NET Framework has no Latin1 property.
-                    [PSCustomObject]@{ Content = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes); Headers = @{}; RawContentStream = $stream }
+            It 'stops when the server hands back the current page as the next one' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ Content = '{"pagination":{"next":1,"current":1},"results":[{"id":1}]}'; Headers = @{}; RawContentStream = $null }
+                    }
+
+                    $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
+
+                    $result.Count | Should-Be 1
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly
                 }
+            }
 
-                $result = Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:TestConnection
-                $result.name | Should-Be $accented
+            It 'gives a caller that wraps the call in @() an empty array for an empty listing' {
+                # The idiom every caller uses. A single item that is itself an empty array would
+                # count as one here, which is how the bootstrap once refused to create an account
+                # that did not exist.
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{"pagination":{"next":0},"results":[]}'; Headers = @{}; RawContentStream = $null } }
+
+                    $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
+                    $result.Count | Should-Be 0
+                }
             }
         }
     }
 
-    Context 'Pagination' {
-
-        It 'follows the page numbers until next is zero and flattens the results' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    $page = 1
-                    if ($Uri -match 'page=(\d+)') { $page = [int]$Matches[1] }
-                    $next = if ($page -lt 3) { $page + 1 } else { 0 }
-                    $json = '{"pagination":{"next":' + $next + ',"current":' + $page + '},"results":[{"id":' + $page + '}]}'
-                    [PSCustomObject]@{ Content = $json; Headers = @{}; RawContentStream = $null }
-                }
-
-                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
-
-                $result.id | Should-BeCollection @(1, 2, 3)
-                Should-Invoke Invoke-WebRequest -Times 3 -Exactly
-                Should-Invoke Invoke-WebRequest -Times 3 -Exactly -ParameterFilter { $Uri -match 'page_size=100' }
-            }
-        }
-
-        It 'stops when the server hands back the current page as the next one' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ Content = '{"pagination":{"next":1,"current":1},"results":[{"id":1}]}'; Headers = @{}; RawContentStream = $null }
-                }
-
-                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
-
-                $result.Count | Should-Be 1
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly
-            }
-        }
-
-        It 'gives a caller that wraps the call in @() an empty array for an empty listing' {
-            # The idiom every caller uses. A single item that is itself an empty array would
-            # count as one here, which is how the bootstrap once refused to create an account
-            # that did not exist.
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{"pagination":{"next":0},"results":[]}'; Headers = @{}; RawContentStream = $null } }
-
-                $result = @(Invoke-AuthentikRequest -Method GET -Path '/core/users/' -Connection $script:TestConnection -Paginate)
-                $result.Count | Should-Be 0
-            }
-        }
-
-        It 'refuses -Paginate against an endpoint that is not a listing' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{"pk":1}'; Headers = @{}; RawContentStream = $null } }
-
-                { Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:TestConnection -Paginate } |
-                    Should-Throw -ExceptionMessage '*paginated listing*'
-            }
-        }
-    }
-
-    Context 'Error reporting' {
+    Context 'Error Handling' {
 
         BeforeEach {
             InModuleScope TestEnvironment {
@@ -161,6 +155,18 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
                     $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new($body)
                     $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
                     throw $record
+                }
+            }
+        }
+
+        Context 'Pagination' {
+
+            It 'refuses -Paginate against an endpoint that is not a listing' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{"pk":1}'; Headers = @{}; RawContentStream = $null } }
+
+                    { Invoke-AuthentikRequest -Method GET -Path '/core/users/1/' -Connection $script:TestConnection -Paginate } |
+                        Should-Throw -ExceptionMessage '*paginated listing*'
                 }
             }
         }

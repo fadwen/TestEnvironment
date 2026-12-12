@@ -40,103 +40,109 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'creates every group with the prefix on the name and the tag in the attributes' {
-        InModuleScope TestEnvironment -Parameters @{ expected = $script:GroupRows.Count } {
-            param($expected)
-            $r = New-AuthentikGroup -PassThru -Confirm:$false
+    Context 'Parameter Validation' {
 
-            $r.TotalGroups | Should-Be $expected
-            $r.CreatedGroups | Should-Be $expected
-            $r.Errors | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
+        It 'refuses a name the CSV does not define' {
+            InModuleScope TestEnvironment {
+                { New-AuthentikGroup -GroupName Dept-Nonexistent -Confirm:$false } | Should-Throw -ExceptionMessage '*Dept-Nonexistent*'
+            }
         }
     }
 
-    It 'creates only the designed rows under -Tier Core' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikGroup -Tier Core -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $r.TotalGroups | Should-Be 9
-            @($script:Created | ForEach-Object { $_.attributes.labKey }) | Should-ContainCollection @('All-Staff', 'Empty-Hold')
-            @($script:Created | Where-Object { $_.attributes.labKey -eq 'allemployees' }) | Should-BeCollection -Count 0
+        It 'creates every group with the prefix on the name and the tag in the attributes' {
+            InModuleScope TestEnvironment -Parameters @{ expected = $script:GroupRows.Count } {
+                param($expected)
+                $r = New-AuthentikGroup -PassThru -Confirm:$false
+
+                $r.TotalGroups | Should-Be $expected
+                $r.CreatedGroups | Should-Be $expected
+                $r.Errors | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'creates a parent before its child and hands the child the parent pk' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikGroup -Confirm:$false
+        It 'creates only the designed rows under -Tier Core' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikGroup -Tier Core -PassThru -Confirm:$false
 
-            $keys = @($script:Created | ForEach-Object { $_.attributes.labKey })
-            $keys.IndexOf('All-Staff') | Should-BeLessThan $keys.IndexOf('Dept-Engineering')
-            $keys.IndexOf('Dept-Engineering') | Should-BeLessThan $keys.IndexOf('Team-Platform')
-
-            $leaf = $script:Created | Where-Object { $_.attributes.labKey -eq 'Team-Platform' }
-            $leaf.parents | Should-BeCollection @('pk-Dept-Engineering')
+                $r.TotalGroups | Should-Be 9
+                @($script:Created | ForEach-Object { $_.attributes.labKey }) | Should-ContainCollection @('All-Staff', 'Empty-Hold')
+                @($script:Created | Where-Object { $_.attributes.labKey -eq 'allemployees' }) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'creates every parent of a multi-parent group first and hands the child all of them' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikGroup -Confirm:$false
+        It 'creates a parent before its child and hands the child the parent pk' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikGroup -Confirm:$false
 
-            $keys = @($script:Created | ForEach-Object { $_.attributes.labKey })
-            # AD's Print Operators sit under Server Operators and Account Operators, which
-            # both sit under Domain Admins: a graph, not a tree.
-            $keys.IndexOf('testserveroperators') | Should-BeLessThan $keys.IndexOf('testprintoperators')
-            $keys.IndexOf('testaccountoperators') | Should-BeLessThan $keys.IndexOf('testprintoperators')
+                $keys = @($script:Created | ForEach-Object { $_.attributes.labKey })
+                $keys.IndexOf('All-Staff') | Should-BeLessThan $keys.IndexOf('Dept-Engineering')
+                $keys.IndexOf('Dept-Engineering') | Should-BeLessThan $keys.IndexOf('Team-Platform')
 
-            $child = $script:Created | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }
-            @($child.parents | Sort-Object) | Should-BeCollection @('pk-testaccountoperators', 'pk-testserveroperators')
+                $leaf = $script:Created | Where-Object { $_.attributes.labKey -eq 'Team-Platform' }
+                $leaf.parents | Should-BeCollection @('pk-Dept-Engineering')
+            }
         }
-    }
 
-    It 'warns about a parent that is not in the selection and creates the child without it' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikGroup -GroupName testprintoperators, testserveroperators -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+        It 'creates every parent of a multi-parent group first and hands the child all of them' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikGroup -Confirm:$false
 
-            $r.CreatedGroups | Should-Be 2
-            @($warnings | Where-Object { $_ -like '*testaccountoperators*' }).Count | Should-Be 1
-            ($script:Created | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }).parents | Should-BeCollection @('pk-testserveroperators')
+                $keys = @($script:Created | ForEach-Object { $_.attributes.labKey })
+                # AD's Print Operators sit under Server Operators and Account Operators, which
+                # both sit under Domain Admins: a graph, not a tree.
+                $keys.IndexOf('testserveroperators') | Should-BeLessThan $keys.IndexOf('testprintoperators')
+                $keys.IndexOf('testaccountoperators') | Should-BeLessThan $keys.IndexOf('testprintoperators')
+
+                $child = $script:Created | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }
+                @($child.parents | Sort-Object) | Should-BeCollection @('pk-testaccountoperators', 'pk-testserveroperators')
+            }
         }
-    }
 
-    It 'never makes a superuser group' -Tag 'Safety' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikGroup -Confirm:$false
-            @($script:Created | Where-Object { $_.is_superuser }) | Should-BeCollection -Count 0
+        It 'warns about a parent that is not in the selection and creates the child without it' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikGroup -GroupName testprintoperators, testserveroperators -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $r.CreatedGroups | Should-Be 2
+                @($warnings | Where-Object { $_ -like '*testaccountoperators*' }).Count | Should-Be 1
+                ($script:Created | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }).parents | Should-BeCollection @('pk-testserveroperators')
+            }
         }
-    }
 
-    It 'carries the accented display name through unmangled' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikGroup -GroupName Site-Zurich -PassThru -Confirm:$false
-            $r.Groups[0].Name | Should-Be ('ZZ-TEST-Z' + [string][char]0xFC + 'rich Site Access')
+        It 'never makes a superuser group' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikGroup -Confirm:$false
+                @($script:Created | Where-Object { $_.is_superuser }) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'updates a group that already exists rather than creating a second' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @([PSCustomObject]@{ pk = 'pk-existing'; name = 'ZZ-TEST-Department Finance'; attributes = [PSCustomObject]@{ labKey = 'Dept-Finance' } }) }
-
-            $r = New-AuthentikGroup -GroupName Dept-Finance -PassThru -Confirm:$false
-
-            $r.UpdatedGroups | Should-Be 1
-            $r.CreatedGroups | Should-Be 0
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/core/groups/pk-existing/' }
+        It 'carries the accented display name through unmangled' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikGroup -GroupName Site-Zurich -PassThru -Confirm:$false
+                $r.Groups[0].Name | Should-Be ('ZZ-TEST-Z' + [string][char]0xFC + 'rich Site Access')
+            }
         }
-    }
 
-    It 'refuses a name the CSV does not define' {
-        InModuleScope TestEnvironment {
-            { New-AuthentikGroup -GroupName Dept-Nonexistent -Confirm:$false } | Should-Throw -ExceptionMessage '*Dept-Nonexistent*'
+        It 'updates a group that already exists rather than creating a second' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @([PSCustomObject]@{ pk = 'pk-existing'; name = 'ZZ-TEST-Department Finance'; attributes = [PSCustomObject]@{ labKey = 'Dept-Finance' } }) }
+
+                $r = New-AuthentikGroup -GroupName Dept-Finance -PassThru -Confirm:$false
+
+                $r.UpdatedGroups | Should-Be 1
+                $r.CreatedGroups | Should-Be 0
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/core/groups/pk-existing/' }
+            }
         }
-    }
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikGroup -WhatIf
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikGroup -WhatIf
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+            }
         }
     }
 }

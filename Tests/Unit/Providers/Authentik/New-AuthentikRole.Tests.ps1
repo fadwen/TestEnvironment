@@ -54,76 +54,82 @@ Describe 'New-AuthentikRole' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'creates every role with the prefix and grants its permissions by codename' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikRole -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $r.TotalRoles | Should-Be 3
-            $r.CreatedRoles | Should-Be 3
-            $r.Errors | Should-BeCollection -Count 0
-            @($script:RoleBodies | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
-            @($script:Assigned['/rbac/permissions/assigned_by_roles/role-1/assign/']) | Should-ContainCollection @('authentik_core.reset_user_password')
-            $r.PermissionsAssigned | Should-Be 7
-        }
-    }
+        It 'creates every role with the prefix and grants its permissions by codename' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikRole -PassThru -Confirm:$false
 
-    It 'merges the role into what the group already holds rather than replacing it' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikRole -RoleName Lab-Operator -Confirm:$false
-
-            @($script:GroupPatches['/core/groups/g-admins/'].roles) | Should-BeCollection @('someone-elses-role', 'role-1')
-        }
-    }
-
-    It 'assigns the unheld role to no group and says so' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikRole -RoleName Unassigned-Role -PassThru -Confirm:$false
-
-            $r.GroupsAssigned | Should-Be 0
-            $r.Roles[0].Groups | Should-BeCollection -Count 0
-            $script:GroupPatches.Count | Should-Be 0
-        }
-    }
-
-    It 'reports a group that does not exist and still creates the role' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @() }
-
-            $r = New-AuthentikRole -RoleName App-Auditor -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.CreatedRoles | Should-Be 1
-            @($r.Errors).Count | Should-Be 1
-        }
-    }
-
-    It 'reuses a role that already exists and still assigns it' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                if ($Type -eq 'Roles') { return @([PSCustomObject]@{ pk = 'role-existing'; name = 'ZZ-TEST-Application Auditor' }) }
-                if ($Type -eq 'Groups') { return @([PSCustomObject]@{ pk = 'g-platform'; name = 'x'; roles = @(); attributes = [PSCustomObject]@{ labKey = 'Team-Platform' } }) }
-                @()
+                $r.TotalRoles | Should-Be 3
+                $r.CreatedRoles | Should-Be 3
+                $r.Errors | Should-BeCollection -Count 0
+                @($script:RoleBodies | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
+                @($script:Assigned['/rbac/permissions/assigned_by_roles/role-1/assign/']) | Should-ContainCollection @('authentik_core.reset_user_password')
+                $r.PermissionsAssigned | Should-Be 7
             }
+        }
 
-            $r = New-AuthentikRole -RoleName App-Auditor -PassThru -Confirm:$false
+        It 'merges the role into what the group already holds rather than replacing it' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikRole -RoleName Lab-Operator -Confirm:$false
 
-            $r.CreatedRoles | Should-Be 0
-            $r.UpdatedRoles | Should-Be 1
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/rbac/roles/' }
-            @($script:GroupPatches['/core/groups/g-platform/'].roles) | Should-BeCollection @('role-existing')
+                @($script:GroupPatches['/core/groups/g-admins/'].roles) | Should-BeCollection @('someone-elses-role', 'role-1')
+            }
+        }
+
+        It 'assigns the unheld role to no group and says so' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikRole -RoleName Unassigned-Role -PassThru -Confirm:$false
+
+                $r.GroupsAssigned | Should-Be 0
+                $r.Roles[0].Groups | Should-BeCollection -Count 0
+                $script:GroupPatches.Count | Should-Be 0
+            }
+        }
+
+        It 'reuses a role that already exists and still assigns it' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Roles') { return @([PSCustomObject]@{ pk = 'role-existing'; name = 'ZZ-TEST-Application Auditor' }) }
+                    if ($Type -eq 'Groups') { return @([PSCustomObject]@{ pk = 'g-platform'; name = 'x'; roles = @(); attributes = [PSCustomObject]@{ labKey = 'Team-Platform' } }) }
+                    @()
+                }
+
+                $r = New-AuthentikRole -RoleName App-Auditor -PassThru -Confirm:$false
+
+                $r.CreatedRoles | Should-Be 0
+                $r.UpdatedRoles | Should-Be 1
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/rbac/roles/' }
+                @($script:GroupPatches['/core/groups/g-platform/'].roles) | Should-BeCollection @('role-existing')
+            }
+        }
+
+        It 'touches no group under -SkipGroups' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikRole -SkipGroups -Confirm:$false
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'PATCH' }
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikRole -WhatIf
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+            }
         }
     }
 
-    It 'touches no group under -SkipGroups' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikRole -SkipGroups -Confirm:$false
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'PATCH' }
-        }
-    }
+    Context 'Error Handling' {
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikRole -WhatIf
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+        It 'reports a group that does not exist and still creates the role' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @() }
+
+                $r = New-AuthentikRole -RoleName App-Auditor -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.CreatedRoles | Should-Be 1
+                @($r.Errors).Count | Should-Be 1
+            }
         }
     }
 }

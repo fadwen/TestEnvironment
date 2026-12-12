@@ -56,72 +56,78 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'creates every binding, resolving each target and subject kind' {
-        InModuleScope TestEnvironment -Parameters @{ expected = $script:BindingRows.Count } {
-            param($expected)
-            $r = New-AuthentikBinding -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $r.TotalBindings | Should-Be $expected
-            $r.CreatedBindings | Should-Be $expected
-            $r.Errors | Should-BeCollection -Count 0
+        It 'creates every binding, resolving each target and subject kind' {
+            InModuleScope TestEnvironment -Parameters @{ expected = $script:BindingRows.Count } {
+                param($expected)
+                $r = New-AuthentikBinding -PassThru -Confirm:$false
 
-            $groupOnApp = $script:Created | Where-Object { $_.target -eq 'pbm-expenses' -and $_.group }
-            $groupOnApp.group | Should-Be 'g-All-Staff'
+                $r.TotalBindings | Should-Be $expected
+                $r.CreatedBindings | Should-Be $expected
+                $r.Errors | Should-BeCollection -Count 0
 
-            $userOnApp = $script:Created | Where-Object { $_.target -eq 'pbm-intranet' }
-            $userOnApp.user | Should-Be 1
-            ($userOnApp.user -is [int]) | Should-BeTrue
+                $groupOnApp = $script:Created | Where-Object { $_.target -eq 'pbm-expenses' -and $_.group }
+                $groupOnApp.group | Should-Be 'g-All-Staff'
 
-            $userOnEntitlement = $script:Created | Where-Object { $_.target -eq 'pbm-payroll-Administrator' }
-            $userOnEntitlement.user | Should-Be 5
+                $userOnApp = $script:Created | Where-Object { $_.target -eq 'pbm-intranet' }
+                $userOnApp.user | Should-Be 1
+                ($userOnApp.user -is [int]) | Should-BeTrue
 
-            $policyOnRule = $script:Created | Where-Object { $_.target -eq 'rule-alert' }
-            $policyOnRule.policy | Should-Be 'pol-lf'
+                $userOnEntitlement = $script:Created | Where-Object { $_.target -eq 'pbm-payroll-Administrator' }
+                $userOnEntitlement.user | Should-Be 5
+
+                $policyOnRule = $script:Created | Where-Object { $_.target -eq 'rule-alert' }
+                $policyOnRule.policy | Should-Be 'pol-lf'
+            }
         }
-    }
 
-    It 'never sends more than one subject on a binding' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikBinding -Confirm:$false
-            @($script:Created).Count | Should-BeGreaterThan 0
-            foreach ($body in $script:Created) {
-                @(@('group', 'user', 'policy') | Where-Object { $body.ContainsKey($_) }).Count | Should-Be 1
+        It 'never sends more than one subject on a binding' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikBinding -Confirm:$false
+                @($script:Created).Count | Should-BeGreaterThan 0
+                foreach ($body in $script:Created) {
+                    @(@('group', 'user', 'policy') | Where-Object { $body.ContainsKey($_) }).Count | Should-Be 1
+                }
+            }
+        }
+
+        It 'finds an existing binding by target and subject and does not stack another' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest {
+                    if ($Method -eq 'GET') { return @([PSCustomObject]@{ pk = 'b-old'; group = 'g-Team-Platform'; user = $null; policy = $null }) }
+                    if ($Method -eq 'POST') { $script:Created.Add($Body); return [PSCustomObject]@{ pk = 'b-new' } }
+                    return $null
+                }
+
+                $r = New-AuthentikBinding -Target entitlement:wiki/Editor -PassThru -Confirm:$false
+
+                $r.ExistingBindings | Should-Be 1
+                $r.CreatedBindings | Should-Be 1
+                $script:Created[0].user | Should-Be 6
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikBinding -WhatIf
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
             }
         }
     }
 
-    It 'finds an existing binding by target and subject and does not stack another' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-AuthentikRequest {
-                if ($Method -eq 'GET') { return @([PSCustomObject]@{ pk = 'b-old'; group = 'g-Team-Platform'; user = $null; policy = $null }) }
-                if ($Method -eq 'POST') { $script:Created.Add($Body); return [PSCustomObject]@{ pk = 'b-new' } }
-                return $null
+    Context 'Error Handling' {
+
+        It 'reports a target or subject that does not exist and creates nothing for that row' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @() }
+
+                $r = New-AuthentikBinding -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.CreatedBindings | Should-Be 0
+                @($r.Errors).Count | Should-Be $r.TotalBindings
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
             }
-
-            $r = New-AuthentikBinding -Target entitlement:wiki/Editor -PassThru -Confirm:$false
-
-            $r.ExistingBindings | Should-Be 1
-            $r.CreatedBindings | Should-Be 1
-            $script:Created[0].user | Should-Be 6
-        }
-    }
-
-    It 'reports a target or subject that does not exist and creates nothing for that row' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @() }
-
-            $r = New-AuthentikBinding -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.CreatedBindings | Should-Be 0
-            @($r.Errors).Count | Should-Be $r.TotalBindings
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
-        }
-    }
-
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikBinding -WhatIf
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
         }
     }
 }

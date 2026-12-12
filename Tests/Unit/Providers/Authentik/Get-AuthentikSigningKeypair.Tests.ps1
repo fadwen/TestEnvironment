@@ -28,32 +28,35 @@ Describe 'Get-AuthentikSigningKeypair' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'generates a self-signed keypair with the prefixed name when none exists' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @() }
-            Mock Invoke-AuthentikRequest { [PSCustomObject]@{ pk = 'kp-new'; name = $Body.common_name } }
+    Context 'Core Functionality' {
 
-            Get-AuthentikSigningKeypair | Should-Be 'kp-new'
+        It 'generates a self-signed keypair with the prefixed name when none exists' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @() }
+                Mock Invoke-AuthentikRequest { [PSCustomObject]@{ pk = 'kp-new'; name = $Body.common_name } }
 
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/crypto/certificatekeypairs/generate/' -and
-                $Body.common_name -eq 'ZZ-TEST-SAML Signing' -and $Body.validity_days -gt 0
+                Get-AuthentikSigningKeypair | Should-Be 'kp-new'
+
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/crypto/certificatekeypairs/generate/' -and
+                    $Body.common_name -eq 'ZZ-TEST-SAML Signing' -and $Body.validity_days -gt 0
+                }
             }
         }
-    }
 
-    It 'reuses the seeded keypair and generates nothing' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                @(
-                    [PSCustomObject]@{ pk = 'kp-other'; name = 'ZZ-TEST-Something Else' }
-                    [PSCustomObject]@{ pk = 'kp-ours'; name = 'ZZ-TEST-SAML Signing' }
-                )
+        It 'reuses the seeded keypair and generates nothing' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    @(
+                        [PSCustomObject]@{ pk = 'kp-other'; name = 'ZZ-TEST-Something Else' }
+                        [PSCustomObject]@{ pk = 'kp-ours'; name = 'ZZ-TEST-SAML Signing' }
+                    )
+                }
+                Mock Invoke-AuthentikRequest { throw 'must not be called' }
+
+                Get-AuthentikSigningKeypair | Should-Be 'kp-ours'
+                Should-NotInvoke Invoke-AuthentikRequest
             }
-            Mock Invoke-AuthentikRequest { throw 'must not be called' }
-
-            Get-AuthentikSigningKeypair | Should-Be 'kp-ours'
-            Should-NotInvoke Invoke-AuthentikRequest
         }
     }
 }

@@ -77,130 +77,140 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'reports every section, in the one shared order' {
-        InModuleScope TestEnvironment {
-            $r = Get-AuthentikEnvironmentReport -PassThru
-            @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
-            foreach ($section in $script:AuthentikReportSections) { $r.PSObject.Properties[$section] | Should-NotBeNull }
-            @($r.PSObject.Properties.Name | Where-Object { $script:AuthentikReportSections -contains $_ }) | Should-BeCollection $script:AuthentikReportSections
+    Context 'Core Functionality' {
+
+        It 'reports every section, in the one shared order' {
+            InModuleScope TestEnvironment {
+                $r = Get-AuthentikEnvironmentReport -PassThru
+                @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
+                foreach ($section in $script:AuthentikReportSections) { $r.PSObject.Properties[$section] | Should-NotBeNull }
+                @($r.PSObject.Properties.Name | Where-Object { $script:AuthentikReportSections -contains $_ }) | Should-BeCollection $script:AuthentikReportSections
+            }
+        }
+
+        It 'folds the bindings on each target into who is granted what and which policy governs which' {
+            InModuleScope TestEnvironment {
+                $r = Get-AuthentikEnvironmentReport -PassThru
+
+                $r.Applications[0].GrantedTo | Should-Be 'ZZ-TEST-Department Engineering'
+                $r.Entitlements[0].GrantedTo | Should-Be 'hkobayashi'
+                ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Deny Contractors').BoundTo | Should-Be 'zz-test-wiki'
+                ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Deny Contractors').Enabled | Should-Be 'False'
+                ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Login Failures').BoundTo | Should-Be 'ZZ-TEST-Alert Relay'
+                $r.NotificationRules[0].Triggers | Should-Be 'ZZ-TEST-Login Failures'
+                $r.NotificationRules[0].Transports | Should-Be 'ZZ-TEST-Alert Webhook'
+            }
+        }
+
+        It 'calls a token expired whether the timestamp arrives as a DateTime or a string, and never a non-expiring one' {
+            InModuleScope TestEnvironment {
+                $r = Get-AuthentikEnvironmentReport -PassThru
+                ($r.Tokens | Where-Object Identifier -eq 'zz-test-tomas-stale').Expired | Should-BeTrue
+                ($r.Tokens | Where-Object Identifier -eq 'zz-test-ada-cli').Expired | Should-BeFalse
+                ($r.Tokens | Where-Object Identifier -eq 'zz-test-ada-cli').Expires | Should-NotBeNull
+                $stale = $r.Tokens | Where-Object Identifier -eq 'zz-test-reporting-service'
+                $stale.Expired | Should-BeFalse
+                $stale.Expires | Should-BeNull
+                $r.Invitations[0].Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
+            }
+        }
+
+        It 'names the providers an outpost carries and says whether anything is deployed behind it' {
+            InModuleScope TestEnvironment {
+                $r = Get-AuthentikEnvironmentReport -PassThru
+                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Providers | Should-Be 'ZZ-TEST-Wiki Provider'
+                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Deployed | Should-BeFalse
+                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Deployed One').Deployed | Should-BeTrue
+                $r.Certificates[0].Expires | Should-BeGreaterThan ([DateTime]::UtcNow)
+                $r.Flows[0].Stages | Should-Be 'ZZ-TEST-Identify > ZZ-TEST-Log In'
+            }
+        }
+
+        It 'resolves memberships, parents and roles by name and counts members from the users' {
+            InModuleScope TestEnvironment {
+                $r = Get-AuthentikEnvironmentReport -PassThru
+                ($r.Users | Where-Object Username -eq 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
+                ($r.Users | Where-Object Username -eq 'hkobayashi').Contractor | Should-BeTrue
+                $eng = $r.Groups | Where-Object Name -eq 'ZZ-TEST-Department Engineering'
+                $eng.Parents | Should-Be 'ZZ-TEST-All Staff'
+                $eng.MemberCount | Should-Be 1
+                $eng.Roles | Should-Be 'ZZ-TEST-Application Auditor'
+                $r.Roles[0].Groups | Should-Be 'ZZ-TEST-Department Engineering'
+                ($r.Groups | Where-Object Name -eq 'ZZ-TEST-All Staff').MemberCount | Should-Be 0
+            }
+        }
+
+        It 'writes a provider, stage or transport it cannot name as its key, and drops a group or role' {
+            # A provider, stage or transport may be one the seed did not make, and its key is still
+            # worth seeing. A group or role key with no name behind it is not one of ours, so it is
+            # left out rather than shown as a bare number.
+            InModuleScope TestEnvironment {
+                $script:Fixture.Outposts[0].providers = @(7, 99)
+                $script:Fixture.Flows[0].stages = @('s-1', 's-gone')
+                $script:Fixture.NotificationRules[0].transports = @('t-1', 't-gone')
+                $script:Fixture.Groups[0].parents = @('g-all', 'g-gone')
+                $script:Fixture.Groups[0].roles = @('role-1', 'role-gone')
+                $script:Fixture.Users[0].groups = @('g-eng', 'g-gone')
+
+                $r = Get-AuthentikEnvironmentReport -PassThru
+
+                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Providers |
+                    Should-Be 'ZZ-TEST-Wiki Provider; 99'
+                $r.Flows[0].Stages | Should-Be 'ZZ-TEST-Identify > s-gone'
+                $r.NotificationRules[0].Transports | Should-Be 'ZZ-TEST-Alert Webhook; t-gone'
+                $eng = $r.Groups | Where-Object Name -eq 'ZZ-TEST-Department Engineering'
+                $eng.Parents | Should-Be 'ZZ-TEST-All Staff'
+                $eng.Roles | Should-Be 'ZZ-TEST-Application Auditor'
+                ($r.Users | Where-Object Username -eq 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
+            }
+        }
+
+        It 'includes the service account among the users it reports, and only what discovery returned' {
+            InModuleScope TestEnvironment {
+                $null = Get-AuthentikEnvironmentReport -PassThru
+                Should-Invoke Get-AuthentikSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' -and $IncludeServiceAccount }
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Path -ne '/policies/bindings/' }
+            }
+        }
+
+        It 'writes JSON, CSV and HTML as UTF-8 so an accented name survives' {
+            InModuleScope TestEnvironment {
+                $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
+
+                $json = Join-Path -Path $TestDrive -ChildPath 'report.json'
+                $null = Get-AuthentikEnvironmentReport -OutputFormat JSON -OutputPath $json
+                [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
+
+                $csv = Join-Path -Path $TestDrive -ChildPath 'csv'
+                $null = Get-AuthentikEnvironmentReport -OutputFormat CSV -OutputPath $csv
+                @(Get-ChildItem $csv -Filter 'AuthentikLab*.csv').Count | Should-Be $script:AuthentikReportSections.Count
+                [System.IO.File]::ReadAllText((Join-Path -Path $csv -ChildPath 'AuthentikLabUsers.csv'), [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
+
+                $html = Join-Path -Path $TestDrive -ChildPath 'report.html'
+                $null = Get-AuthentikEnvironmentReport -OutputFormat HTML -OutputPath $html
+                $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
+                @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
+                foreach ($section in $script:AuthentikReportSections) { $page | Should-MatchString "<h2>$section \(" }
+                $page | Should-MatchString 'charset="utf-8"'
+            }
+        }
+
+        It 'prints one heading per section to the console' {
+            InModuleScope TestEnvironment {
+                $null = Get-AuthentikEnvironmentReport
+                @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
+                foreach ($section in $script:AuthentikReportSections) {
+                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
+                }
+            }
         }
     }
 
-    It 'folds the bindings on each target into who is granted what and which policy governs which' {
-        InModuleScope TestEnvironment {
-            $r = Get-AuthentikEnvironmentReport -PassThru
+    Context 'Error Handling' {
 
-            $r.Applications[0].GrantedTo | Should-Be 'ZZ-TEST-Department Engineering'
-            $r.Entitlements[0].GrantedTo | Should-Be 'hkobayashi'
-            ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Deny Contractors').BoundTo | Should-Be 'zz-test-wiki'
-            ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Deny Contractors').Enabled | Should-Be 'False'
-            ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Login Failures').BoundTo | Should-Be 'ZZ-TEST-Alert Relay'
-            $r.NotificationRules[0].Triggers | Should-Be 'ZZ-TEST-Login Failures'
-            $r.NotificationRules[0].Transports | Should-Be 'ZZ-TEST-Alert Webhook'
-        }
-    }
-
-    It 'calls a token expired whether the timestamp arrives as a DateTime or a string, and never a non-expiring one' {
-        InModuleScope TestEnvironment {
-            $r = Get-AuthentikEnvironmentReport -PassThru
-            ($r.Tokens | Where-Object Identifier -eq 'zz-test-tomas-stale').Expired | Should-BeTrue
-            ($r.Tokens | Where-Object Identifier -eq 'zz-test-ada-cli').Expired | Should-BeFalse
-            ($r.Tokens | Where-Object Identifier -eq 'zz-test-ada-cli').Expires | Should-NotBeNull
-            $stale = $r.Tokens | Where-Object Identifier -eq 'zz-test-reporting-service'
-            $stale.Expired | Should-BeFalse
-            $stale.Expires | Should-BeNull
-            $r.Invitations[0].Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
-        }
-    }
-
-    It 'names the providers an outpost carries and says whether anything is deployed behind it' {
-        InModuleScope TestEnvironment {
-            $r = Get-AuthentikEnvironmentReport -PassThru
-            ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Providers | Should-Be 'ZZ-TEST-Wiki Provider'
-            ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Deployed | Should-BeFalse
-            ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Deployed One').Deployed | Should-BeTrue
-            $r.Certificates[0].Expires | Should-BeGreaterThan ([DateTime]::UtcNow)
-            $r.Flows[0].Stages | Should-Be 'ZZ-TEST-Identify > ZZ-TEST-Log In'
-        }
-    }
-
-    It 'resolves memberships, parents and roles by name and counts members from the users' {
-        InModuleScope TestEnvironment {
-            $r = Get-AuthentikEnvironmentReport -PassThru
-            ($r.Users | Where-Object Username -eq 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
-            ($r.Users | Where-Object Username -eq 'hkobayashi').Contractor | Should-BeTrue
-            $eng = $r.Groups | Where-Object Name -eq 'ZZ-TEST-Department Engineering'
-            $eng.Parents | Should-Be 'ZZ-TEST-All Staff'
-            $eng.MemberCount | Should-Be 1
-            $eng.Roles | Should-Be 'ZZ-TEST-Application Auditor'
-            $r.Roles[0].Groups | Should-Be 'ZZ-TEST-Department Engineering'
-            ($r.Groups | Where-Object Name -eq 'ZZ-TEST-All Staff').MemberCount | Should-Be 0
-        }
-    }
-
-    It 'writes a provider, stage or transport it cannot name as its key, and drops a group or role' {
-        # A provider, stage or transport may be one the seed did not make, and its key is still
-        # worth seeing. A group or role key with no name behind it is not one of ours, so it is
-        # left out rather than shown as a bare number.
-        InModuleScope TestEnvironment {
-            $script:Fixture.Outposts[0].providers = @(7, 99)
-            $script:Fixture.Flows[0].stages = @('s-1', 's-gone')
-            $script:Fixture.NotificationRules[0].transports = @('t-1', 't-gone')
-            $script:Fixture.Groups[0].parents = @('g-all', 'g-gone')
-            $script:Fixture.Groups[0].roles = @('role-1', 'role-gone')
-            $script:Fixture.Users[0].groups = @('g-eng', 'g-gone')
-
-            $r = Get-AuthentikEnvironmentReport -PassThru
-
-            ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Providers |
-                Should-Be 'ZZ-TEST-Wiki Provider; 99'
-            $r.Flows[0].Stages | Should-Be 'ZZ-TEST-Identify > s-gone'
-            $r.NotificationRules[0].Transports | Should-Be 'ZZ-TEST-Alert Webhook; t-gone'
-            $eng = $r.Groups | Where-Object Name -eq 'ZZ-TEST-Department Engineering'
-            $eng.Parents | Should-Be 'ZZ-TEST-All Staff'
-            $eng.Roles | Should-Be 'ZZ-TEST-Application Auditor'
-            ($r.Users | Where-Object Username -eq 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
-        }
-    }
-
-    It 'includes the service account among the users it reports, and only what discovery returned' {
-        InModuleScope TestEnvironment {
-            $null = Get-AuthentikEnvironmentReport -PassThru
-            Should-Invoke Get-AuthentikSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' -and $IncludeServiceAccount }
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Path -ne '/policies/bindings/' }
-        }
-    }
-
-    It 'writes JSON, CSV and HTML as UTF-8 so an accented name survives, and refuses a file format with no path' {
-        InModuleScope TestEnvironment {
-            $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
-
-            $json = Join-Path -Path $TestDrive -ChildPath 'report.json'
-            $null = Get-AuthentikEnvironmentReport -OutputFormat JSON -OutputPath $json
-            [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
-
-            $csv = Join-Path -Path $TestDrive -ChildPath 'csv'
-            $null = Get-AuthentikEnvironmentReport -OutputFormat CSV -OutputPath $csv
-            @(Get-ChildItem $csv -Filter 'AuthentikLab*.csv').Count | Should-Be $script:AuthentikReportSections.Count
-            [System.IO.File]::ReadAllText((Join-Path -Path $csv -ChildPath 'AuthentikLabUsers.csv'), [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
-
-            $html = Join-Path -Path $TestDrive -ChildPath 'report.html'
-            $null = Get-AuthentikEnvironmentReport -OutputFormat HTML -OutputPath $html
-            $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
-            @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
-            foreach ($section in $script:AuthentikReportSections) { $page | Should-MatchString "<h2>$section \(" }
-            $page | Should-MatchString 'charset="utf-8"'
-
-            { Get-AuthentikEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*OutputPath*'
-        }
-    }
-
-    It 'prints one heading per section to the console' {
-        InModuleScope TestEnvironment {
-            $null = Get-AuthentikEnvironmentReport
-            @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
-            foreach ($section in $script:AuthentikReportSections) {
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
+        It 'refuses a file format with no path' {
+            InModuleScope TestEnvironment {
+                { Get-AuthentikEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*OutputPath*'
             }
         }
     }
