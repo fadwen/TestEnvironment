@@ -2908,6 +2908,46 @@ Contoso.Files\Get-Content -Path $eleven
         $found[4].Argument | Should-Be '"$root\*.ps1"'
     }
 
+    It 'tags the tests of every function that proves ownership as Safety' {
+        # Tests/README.md says the Safety filter runs the ownership proofs. Three providers had
+        # none with the tag, so a change to what teardown may delete passed that filter untested.
+        $isProof = '^(Get|Test|Select|Split)-.*(Seeded(Object|User|Group|App|LinkedObject)|OwnedObject)$'
+        $language = 'System.Management.Automation.Language'
+
+        $proofs = @(
+            foreach ($source in $script:TestSource) {
+                $describes = $source.Ast.FindAll({
+                        param($node)
+                        $node -is "$language.CommandAst" -and $node.GetCommandName() -eq 'Describe'
+                    }, $true)
+                foreach ($describe in $describes) {
+                    $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand(
+                        $describe, $true)
+                    $name = [string]$describe.CommandElements[1].Value
+                    if ($name -notmatch $isProof) { continue }
+
+                    $tag = $binding.BoundParameters['Tag']
+                    $tags = if ($null -ne $tag) {
+                        @($tag.Value.FindAll({ param($node) $node -is "$language.StringConstantExpressionAst" }, $true).Value)
+                    }
+                    [PSCustomObject]@{
+                        Provider = Split-Path -Path (Split-Path -Path $source.Path -Parent) -Leaf
+                        Name = $name
+                        HasSafety = $tags -contains 'Safety'
+                    }
+                }
+            }
+        )
+
+        # A provider whose ownership proof has no test of its own would otherwise pass unseen.
+        $providerRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers'
+        $providers = @((Get-ChildItem -LiteralPath $providerRoot -Directory).Name)
+        $providers.Count | Should-BeGreaterThan 5
+        @($providers | Where-Object { $proofs.Provider -notcontains $_ }) | Should-BeCollection @()
+
+        @($proofs | Where-Object { -not $_.HasSafety } | ForEach-Object { $_.Name }) | Should-BeCollection @()
+    }
+
     It 'constructs .NET objects with ::new(), never New-Object' {
         # STY-50. New-Object binds a parenthesised argument list as one array and can call
         # another constructor than the one written: an exception built from a concatenated

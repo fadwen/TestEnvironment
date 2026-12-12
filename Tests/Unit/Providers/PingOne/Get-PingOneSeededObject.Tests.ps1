@@ -22,7 +22,7 @@ BeforeAll {
 }
 
 
-Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private' {
+Describe 'Get-PingOneSeededObject' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

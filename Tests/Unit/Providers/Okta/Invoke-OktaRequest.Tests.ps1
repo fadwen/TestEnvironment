@@ -277,7 +277,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
             }
         }
 
-        It 'refuses a next link to another origin before the credential is sent there' {
+        It 'refuses a next link to another origin before the credential is sent there' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest {
                     [PSCustomObject]@{

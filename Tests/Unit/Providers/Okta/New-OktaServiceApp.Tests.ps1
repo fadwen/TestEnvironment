@@ -30,7 +30,7 @@ BeforeAll {
 }
 
 
-Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public' {
+Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

@@ -27,7 +27,7 @@ BeforeAll {
 
 # Exception to TST-01: this suite tests the four files that save, read and remove an app secret
 # record together, as one feature, so no one file name fits it.
-Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Credential' {
+Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         $root = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))

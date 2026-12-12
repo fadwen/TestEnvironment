@@ -16,7 +16,7 @@ BeforeAll {
     }
 }
 
-Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

@@ -136,7 +136,7 @@ Describe 'New-OktaEventHook' -Tag 'Unit', 'Public' {
     }
 }
 
-Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public' {
+Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

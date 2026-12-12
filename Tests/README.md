@@ -42,10 +42,17 @@ asserts what a freshly imported module looks like.
 .\Tests\Invoke-UnitTest.ps1
 
 .\Tests\Invoke-UnitTest.ps1 -TagFilter 'Contract'     # manifest, exports, layout, seed data
-.\Tests\Invoke-UnitTest.ps1 -TagFilter 'Safety'       # ownership proof, report-only, scoping
+.\Tests\Invoke-UnitTest.ps1 -TagFilter 'Safety'       # ownership proof, guards with no switch, credentials
 .\Tests\Invoke-UnitTest.ps1 -TagFilter 'Destructive'  # the teardown paths
 .\Tests\Invoke-UnitTest.ps1 -Coverage                 # coverage by area, and the floor CI enforces
 ```
+
+`Safety` is for a test that fails when the module could touch something it did not create, or could
+leak a secret: the proof of ownership, a property with no parameter to loosen it, the limit on what
+a seeded rule or policy reaches, and how a credential is stored, read and sent. A suite mostly about
+one of these has the tag on its `Describe`, and a single test in another suite has it on its `It`.
+The contract suite requires it on the tests of every function that proves ownership, and at least
+one such suite for each provider.
 
 `Invoke-UnitTest.ps1` is what both test jobs in CI run. It imports Pester 6.2.0, shuffles, and
 fails unless Pester's result is `Passed` and at least one test ran: a failed `BeforeAll` or a file

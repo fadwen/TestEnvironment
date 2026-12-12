@@ -190,7 +190,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
     }
 }
 
-Describe 'Get-OktaSeededApp' -Tag 'Unit', 'Private', 'Destructive' {
+Describe 'Get-OktaSeededApp' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

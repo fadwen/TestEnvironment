@@ -21,7 +21,7 @@ BeforeAll {
 }
 
 
-Describe 'New-OktaPolicy' -Tag 'Unit', 'Public' {
+Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

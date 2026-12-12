@@ -196,7 +196,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
 
         Context 'Pagination' {
 
-            It 'refuses a next link to another origin before the token is sent there' {
+            It 'refuses a next link to another origin before the token is sent there' -Tag 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-WebRequest {
                         & $script:Respond '{"_embedded":{"users":[{"id":"a"}]},"_links":{"next":{"href":"https://elsewhere.example/v1/page2"}}}'

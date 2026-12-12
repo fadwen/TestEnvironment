@@ -13,7 +13,7 @@ BeforeAll {
     }
 }
 
-Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
