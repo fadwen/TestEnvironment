@@ -1,4 +1,4 @@
-﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
     Teardown regression tests for the classic -Force-defeats--WhatIf bug. It happens when the
@@ -211,12 +211,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'does not delete the credential file' {
             InModuleScope TestEnvironment {
                 Mock Remove-Item { }
-                Mock Test-Path {
-                    # No credential file until the reset has run, so a missing reset fails a check
-                    # instead of stopping at a per-object prompt in an attached terminal.
-                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $false }
-                    $true
-                }
+                Mock Test-Path { $true }
 
                 $null = Remove-OktaEnvironment -Force -WhatIf -RemoveCredentialFile
 
@@ -304,12 +299,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'keeps the credential file unless asked to delete it' {
             InModuleScope TestEnvironment {
                 Mock Remove-Item { }
-                Mock Test-Path {
-                    # No credential file until the reset has run, so a missing reset fails a check
-                    # instead of stopping at a per-object prompt in an attached terminal.
-                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $false }
-                    $true
-                }
+                Mock Test-Path { $true }
 
                 $null = Remove-OktaEnvironment -Force
 

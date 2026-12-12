@@ -126,9 +126,10 @@ it reads every block a call is given, on the call or in a splatted table whateve
 a splat whose table it cannot read as well as a call with no block. It reads a table only when its
 last assignment is one hashtable literal that nothing changes before the call can run, a later loop
 pass or a later call of the function included: a key added afterwards, or a table built from
-another, holds keys no literal shows. When that assignment is in a branch of an `if` or a `switch`,
-it also reads the table each other branch leaves, and the one from before the statement where a
-path skips every assignment, and judges each. A block given to `ForEach-Object`, `Where-Object`,
+another, holds keys no literal shows. When that assignment is in a branch of an `if`, a `switch` or
+a `try`, it also reads the table each other branch leaves, and the one from before the statement
+where a path skips every assignment, and judges each; a branch that ends in a `throw` or a `return`
+leaves none. A block given to `ForEach-Object`, `Where-Object`,
 `.ForEach()` or `.Where()`, or dot-sourced, runs in the scope around it, so an assignment there is
 one to the outer table. The module functions it looks for are the ones the module's source defines,
 not a naming pattern. It counts the calls, so adding or removing a job or a worker call means
