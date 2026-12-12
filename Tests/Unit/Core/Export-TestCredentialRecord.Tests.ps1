@@ -160,7 +160,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
     }
 }
 
-Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private' {
+Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 

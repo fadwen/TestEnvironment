@@ -23,7 +23,7 @@ BeforeAll {
 }
 
 
-Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

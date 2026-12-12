@@ -73,7 +73,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
                 }
             }
 
-            It 'sends the bearer token and escapes the query' {
+            It 'sends the bearer token and escapes the query' -Tag 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-WebRequest { & $script:Respond '[]' }
                     $null = Invoke-OneLoginRequest -Method GET -Path 'users' -Query @{ 'custom_attributes.zztest_seed_tag' = 'ZZ-TEST-seed'; fields = 'id,username' } -Connection $script:TestConnection
@@ -193,7 +193,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
             }
         }
 
-        It 'renews the token once on a 401 and repeats the call' {
+        It 'renews the token once on a 401 and repeats the call' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $script:Calls = 0
                 Mock Invoke-WebRequest {

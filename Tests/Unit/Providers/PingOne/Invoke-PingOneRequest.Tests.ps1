@@ -77,7 +77,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 }
             }
 
-            It 'sends the bearer token, with basic parsing' {
+            It 'sends the bearer token, with basic parsing' -Tag 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
                     $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:TestConnection

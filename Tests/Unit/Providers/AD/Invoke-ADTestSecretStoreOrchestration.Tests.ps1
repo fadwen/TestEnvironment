@@ -20,7 +20,7 @@ BeforeAll {
 }
 
 
-Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private' {
+Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

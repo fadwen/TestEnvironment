@@ -12,7 +12,7 @@ BeforeAll {
 }
 
 
-Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public' {
+Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

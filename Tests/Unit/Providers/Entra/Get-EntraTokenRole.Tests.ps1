@@ -28,7 +28,7 @@ Describe 'Get-EntraTokenRole' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'takes the token as a SecureString' {
+    It 'takes the token as a SecureString' -Tag 'Safety' {
         InModuleScope TestEnvironment {
             (Get-Command -Name Get-EntraTokenRole).Parameters['AccessToken'].ParameterType |
                 Should-Be ([System.Security.SecureString])

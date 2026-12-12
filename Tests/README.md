@@ -49,10 +49,12 @@ asserts what a freshly imported module looks like.
 
 `Safety` is for a test that fails when the module could touch something it did not create, or could
 leak a secret: the proof of ownership, a property with no parameter to loosen it, the limit on what
-a seeded rule or policy reaches, and how a credential is stored, read and sent. A suite mostly about
-one of these has the tag on its `Describe`, and a single test in another suite has it on its `It`.
-The contract suite requires it on the tests of every function that proves ownership, and at least
-one such suite for each provider.
+a seeded rule or policy reaches, and how a credential is made, stored, read and sent. A suite mostly
+about one of these has the tag on its `Describe`, and a single test in another suite has it on its
+`It`. Every teardown suite has it, because a teardown decides some of what it leaves alone by itself.
+The contract suite requires a tagged suite for every function that proves ownership, for every
+teardown, and for every suite whose function name says that it opens or closes a session or handles
+a secret. A single test in another suite is not checked.
 
 `Invoke-UnitTest.ps1` is what both test jobs in CI run. It imports Pester 6.2.0, shuffles, and
 fails unless Pester's result is `Passed` and at least one test ran: a failed `BeforeAll` or a file
@@ -121,11 +123,13 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Entra\Get-EntraSeededObject.Tests.ps1` | That the container is authoritative, that the fallback still runs when it is gone, and that neither claims **anybody else's** objects |
 | `Providers\Entra\New-EntraGroup.Tests.ps1` | That a dynamic rule without the seed prefix is refused, that an uncreatable group kind is refused, that nesting is built and groups are contained |
 | `Providers\Entra\New-EntraConditionalAccessPolicy.Tests.ps1` | That every policy is report-only, that no parameter can enable one, that an unscoped policy is refused, and that `includeLocations` survives JSON as an array |
+| `Providers\Entra\Split-EntraOwnedObject.Tests.ps1` | That an app the connected identity does not own is set aside before anything is deleted, and that one whose owners cannot be read is attempted |
 | `Providers\Entra\Remove-EntraEnvironment.Tests.ps1` | That `-WhatIf` beats `-Force`, the licence-before-group, untrust-before-delete and units-last ordering, and that the bin purge spares objects that are not ours |
 | `Providers\Entra\New-EntraEnvironment.Tests.ps1` | Step ordering, `-Skip`, failure isolation, and a backstop that fails loudly if any step escapes the mocks and reaches a real tenant |
 | `Providers\AD\SeedData.Tests.ps1` | The shape and referential integrity of all 1,114 rows in the four AD files it reads: the 20-character `sAMAccountName` cap, the tier on every user with the shared people Core, dangling managers and group nesting, group scopes AD will actually accept, and that the people are still shared with the Entra data |
 | `Providers\AD\Remove-ADEnvironment.Tests.ps1` | That `-WhatIf` beats `-Force`, that the group sweep searches the whole container rather than one sub-OU, and that a search which fails is an error while a container that is not there is not |
 | `Providers\AD\Test-ADTestNotFoundError.Tests.ps1` | That an object which is not there is told from a server that cannot answer, by the category or code the real cmdlets give and never by the message |
+| `Providers\AD\Get-ADTestDnsZoneObject.Tests.ps1` | That the object behind a DNS zone is found in any of the three partitions, that a partition the controller does not hold has no zone in it, and that a partition which could not be searched is an error rather than "no such zone" |
 | `Providers\AD\New-ADTestGroupPolicy.Tests.ps1` | That a real policy sharing the seeded name is not adopted, linked or deleted |
 | `Providers\AD\New-ADTestOU.Tests.ps1` | Path construction and the skip-if-present behaviour a re-run depends on |
 | `Providers\AD\Invoke-ADTestSecretStoreOrchestration.Tests.ps1` | That the count of stored passwords is the number the vault took, through the real writer, also when entries were skipped |

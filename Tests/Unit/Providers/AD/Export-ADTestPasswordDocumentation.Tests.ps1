@@ -20,7 +20,7 @@ BeforeAll {
 }
 
 
-Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private' {
+Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 

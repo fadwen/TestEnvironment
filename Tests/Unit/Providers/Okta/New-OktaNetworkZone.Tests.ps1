@@ -92,7 +92,7 @@ Describe 'New-OktaTrustedOrigin' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'keeps origins under a reserved domain' {
+    It 'keeps origins under a reserved domain' -Tag 'Safety' {
         # A trusted origin naming a domain somebody else controls is a real security finding.
         InModuleScope TestEnvironment {
             $r = New-OktaTrustedOrigin -PassThru -Confirm:$false

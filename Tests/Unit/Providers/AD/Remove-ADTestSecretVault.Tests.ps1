@@ -30,7 +30,7 @@ BeforeAll {
 }
 
 
-Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive' {
+Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

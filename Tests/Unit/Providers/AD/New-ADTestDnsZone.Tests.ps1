@@ -184,6 +184,26 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'says a zone could not be looked up, and never that it is somebody else''s, when <Case>' -ForEach @(
+            @{ Case = 'the zone exists'; Exists = $true; Created = 0; Message = '*could not be reached*' }
+            @{ Case = 'it just created the zone'; Exists = $false; Created = 2; Message = '*was created, but*Remove it by hand*could not be reached*' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Exists = $Exists; Created = $Created; Message = $Message } {
+                param($Exists, $Created, $Message)
+                $script:ZoneExists = $Exists
+                Mock Get-DnsServerZone { if ($script:ZoneExists) { [PSCustomObject]@{ ZoneName = $Name } } }
+                Mock Get-ADObject { Write-Error 'The directory could not be reached' -Category ResourceUnavailable }
+
+                $r = New-ADTestDnsZone -SkipDeviceRecords -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+                $r.ZonesCreated | Should-Be $Created
+                @($r.Errors) | Should-BeCollection -Count 2
+                @($r.Errors -like $Message) | Should-BeCollection -Count 2
+                @($r.Errors -like '*cannot prove*') | Should-BeCollection -Count 0
+                Should-NotInvoke Set-ADObject
+            }
+        }
+
         It 'refuses a zone that carries the seed name without the tag, and never modifies it' {
             InModuleScope TestEnvironment {
                 Mock Get-DnsServerZone { if ($Name -eq 'zz-test-lab.contoso.com') { [PSCustomObject]@{ ZoneName = $Name } } else { $null } }

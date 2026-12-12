@@ -25,7 +25,7 @@ BeforeAll {
 }
 
 
-Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
@@ -169,7 +169,7 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
     }
 }
 
-Describe 'Disconnect-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Disconnect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     It 'clears the connection and is silent when there is none' {
         InModuleScope TestEnvironment {

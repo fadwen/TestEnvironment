@@ -36,7 +36,7 @@ AfterAll {
     Remove-Item -Path $script:Scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
+Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Parameter Validation' {
 
@@ -176,7 +176,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private' {
     }
 }
 
-Describe 'Unprotect-TestSecret' -Tag 'Unit', 'Private' {
+Describe 'Unprotect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 

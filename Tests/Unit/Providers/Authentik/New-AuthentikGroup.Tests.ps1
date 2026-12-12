@@ -101,7 +101,7 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'never makes a superuser group' {
+    It 'never makes a superuser group' -Tag 'Safety' {
         InModuleScope TestEnvironment {
             $null = New-AuthentikGroup -Confirm:$false
             @($script:Created | Where-Object { $_.is_superuser }) | Should-BeCollection -Count 0
