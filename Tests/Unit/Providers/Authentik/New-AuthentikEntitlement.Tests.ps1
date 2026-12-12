@@ -47,18 +47,22 @@ Describe 'New-AuthentikEntitlement' -Tag 'Unit', 'Public' {
 
     Context 'Parameter Validation' {
 
-        It 'selects by Application/Name and refuses a key the CSV does not define' {
+        It 'refuses a key the CSV does not define' {
             InModuleScope TestEnvironment {
-                $r = New-AuthentikEntitlement -EntitlementName expenses/Approver -PassThru -Confirm:$false
-                $r.Entitlements[0].Key | Should-Be 'expenses/Approver'
-                $r.Entitlements[0].Application | Should-Be 'zz-test-expenses'
-
                 { New-AuthentikEntitlement -EntitlementName expenses/Nothing -Confirm:$false } | Should-Throw -ExceptionMessage '*expenses/Nothing*'
             }
         }
     }
 
     Context 'Core Functionality' {
+
+        It 'selects by Application/Name' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikEntitlement -EntitlementName expenses/Approver -PassThru -Confirm:$false
+                $r.Entitlements[0].Key | Should-Be 'expenses/Approver'
+                $r.Entitlements[0].Application | Should-Be 'zz-test-expenses'
+            }
+        }
 
         It 'creates every entitlement on its seeded application with the prefix, the tag and its key' {
             InModuleScope TestEnvironment {
