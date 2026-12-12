@@ -20,7 +20,7 @@ BeforeAll {
 }
 
 
-Describe 'Connect-EntraEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Connect-EntraEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

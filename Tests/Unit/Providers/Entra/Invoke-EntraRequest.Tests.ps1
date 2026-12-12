@@ -75,7 +75,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
             }
         }
 
-        It 'sends the bearer token' {
+        It 'sends the bearer token' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest {
                     [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }

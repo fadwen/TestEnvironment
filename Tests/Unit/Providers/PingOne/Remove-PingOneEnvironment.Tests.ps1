@@ -27,7 +27,7 @@ BeforeAll {
 }
 
 
-Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
+Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

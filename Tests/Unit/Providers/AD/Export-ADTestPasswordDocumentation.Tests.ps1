@@ -20,7 +20,7 @@ BeforeAll {
 }
 
 
-Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private' {
+Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
 
     It 'writes the file into <FolderName> and returns its path' -ForEach @(
         @{ FolderName = 'plain' }

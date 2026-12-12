@@ -14,7 +14,7 @@ BeforeAll {
 }
 
 
-Describe 'Test-ADTestSecretStorePrerequisite' -Tag 'Unit', 'Private' {
+Describe 'Test-ADTestSecretStorePrerequisite' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

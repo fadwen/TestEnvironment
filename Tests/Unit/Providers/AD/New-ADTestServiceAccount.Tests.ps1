@@ -28,7 +28,7 @@ BeforeAll {
 }
 
 
-Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public' {
+Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
