@@ -136,7 +136,9 @@ Two consequences follow from that rule:
 
 - **`-RemoveOUs` will decline to remove an OU that still holds untagged objects.** Otherwise
   `Remove-ADOrganizationalUnit -Recursive` would delete the object the sweep had just spared,
-  seconds after warning about it. The OU is reported as retained, with the reason.
+  seconds after warning about it. The OU is reported as retained, with the reason. An OU that does
+  not carry the tag itself stays as well, even an empty one, and no OU is removed on a search of
+  its contents that failed.
 - **Teardown also sweeps the whole domain**, not just the seeded OUs, using
   `(adminDescription=ZZ-TEST-seed)`. A tagged object that ended up outside the containment root
   is still this module's to clean up, and it is reported separately so you can see it happened.

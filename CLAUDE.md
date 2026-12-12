@@ -439,8 +439,12 @@ holds; OneLogin proves a person by the tag in its custom field and the prefix, a
 description and the prefix, and a role, group or mapping by what it holds (see below). Nothing is
 deleted for merely matching a name pattern, and the fallback
 paths that run when a container is gone still refuse objects that are not ours. `-WhatIf` beats
-`-Force` on every destructive command, and the Remove suites pin that, because `-Force` defeating
-`-WhatIf` was the worst defect the AD module ever shipped.
+`-Force` on every destructive command, because `-Force` defeating `-WhatIf` was the worst defect the
+AD module ever shipped. The Remove suites pin it for teardown, and a contract test refuses, in every
+shipped file, a condition that decides in place of `ShouldProcess` and a guard in a form it cannot
+judge. It does not see a change written in both branches of `if ($Force) { } elseif
+($PSCmdlet.ShouldProcess(...)) { }`, or a variable given another value besides the answer, so a new
+destructive command still needs a `-Force -WhatIf` test of its own.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 
@@ -641,8 +645,8 @@ to 0.147 on 5.1. `Invoke-UnitTest.ps1` warns over the budget and fails a quarter
 `-DurationBudget 0` turns that off on a slower workstation, and a run of part of the suite, by
 `-Path` or `-TagFilter`, has no budget unless one is passed. A time for each test grows with the
 suite, so adding tests needs no new figure. The time a job takes varies by more than two to one with
-the runner it lands on, so the budget sits at the slowest runner and catches a large slowdown, not
-every one. Measure over enough days to meet a slow runner: 0.1 seconds on 7.6 came from three days
+the runner it lands on, so the budget is set at about the slowest run and catches a large slowdown,
+not every one. Measure over enough days to meet a slow runner: 0.1 seconds on 7.6 came from three days
 without one, and then failed 12 of those 176 jobs. The figure is Pester's own duration, the `in S
 seconds` line the script prints in each test job, not the step time on the Actions page, which adds
 the import and the coverage report and is about 50 seconds longer on 7.6. A change that makes each

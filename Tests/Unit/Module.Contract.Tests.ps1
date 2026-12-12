@@ -2173,63 +2173,118 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # form was once written in two teardown functions. The other order calls it and then
         # ignores its answer. "if (-not $Force -and -not $PSCmdlet.ShouldProcess(...)) { return }"
         # is the same guard turned round. So an answer that is not negated may only be combined
-        # with -and, and a negated one only with -or. A variable assigned the answer by itself is
-        # followed in its function; one assigned a wider condition is not, because code that asks
-        # "was it there, or was it made" reads such a variable and guards nothing.
+        # with -and, and a negated one only with -or. A variable that is assigned the answer,
+        # alone or combined, is followed to every read of it in its scope.
+        # The answer has to end as the condition of an if or a loop, as a Where-Object filter, or
+        # in an assignment. A form that is none of these is reported, because it was not judged.
+        # Two things are not seen, because no expression holds them: a change written in both
+        # branches of "if ($Force) { } elseif ($PSCmdlet.ShouldProcess(...)) { }", and a variable
+        # that is given another value besides the answer.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        # New-OktaLinkedObject lists a definition that was there or was made, and goes on to the
+        # links when there is one or when a preview declined it. The variable guards no change
+        # in either place: the creation itself is under "if ($createDefinition)".
+        $exceptions = @('New-OktaLinkedObject $createDefinition')
 
         $findOverruledShouldProcess = {
             param($Ast, [string]$Path)
 
             $language = 'System.Management.Automation.Language'
-            $passThrough = @("$language.ParenExpressionAst", "$language.PipelineAst",
-                "$language.CommandExpressionAst", "$language.ConvertExpressionAst")
+            $wrappers = @("$language.ParenExpressionAst", "$language.PipelineAst",
+                "$language.CommandExpressionAst")
+            $conditionHolders = @("$language.IfStatementAst", "$language.WhileStatementAst",
+                "$language.DoWhileStatementAst", "$language.DoUntilStatementAst")
+            # The variable an assignment writes, without the type it may be written with.
+            $getTarget = {
+                param($Left)
+                while ($Left -is "$language.AttributedExpressionAst") { $Left = $Left.Child }
+                if ($Left -is "$language.VariableExpressionAst") { $Left }
+            }
             $calls = $Ast.FindAll({
                     param($node)
                     $node -is "$language.InvokeMemberExpressionAst" -and
                     $node.Member.Extent.Text.Trim("'", '"') -eq 'ShouldProcess'
                 }, $true)
-            foreach ($call in $calls) {
-                # The call, and every read of a variable that holds nothing but its answer.
-                $answers = [System.Collections.Generic.List[object]]::new()
-                $answers.Add($call)
-                $node = $call.Parent
-                while ($passThrough -contains $node.GetType().FullName) {
-                    $node = $node.Parent
-                }
-                if ($node -is "$language.AssignmentStatementAst" -and
-                    $node.Left -is "$language.VariableExpressionAst") {
-                    $variable = $node.Left.VariablePath.UserPath
-                    $left = $node.Left
-                    $scope = Get-TestVariableScope -Ast $node
-                    foreach ($read in $scope.FindAll({
-                                param($candidate) $candidate -is "$language.VariableExpressionAst"
-                            }, $true)) {
-                        if ($read.VariablePath.UserPath -eq $variable -and $read -ne $left) {
-                            $answers.Add($read)
-                        }
-                    }
-                }
 
-                foreach ($answer in $answers) {
-                    $isNegated = $false
-                    $node = $answer.Parent
-                    while ($null -ne $node) {
-                        if ($node -is "$language.UnaryExpressionAst" -and
-                            $node.TokenKind -in 'Not', 'Exclaim') {
-                            $isNegated = -not $isNegated
-                        } elseif ($node -is "$language.BinaryExpressionAst" -and
-                            $node.Operator -in 'And', 'Or', 'Xor') {
-                            $allowed = if ($isNegated) { 'Or' } else { 'And' }
-                            if ($node.Operator -ne $allowed) {
-                                '{0}:{1} {2}' -f $Path, $answer.Extent.StartLineNumber, $node.Extent.Text
-                                break
-                            }
-                        } elseif ($passThrough -notcontains $node.GetType().FullName) {
-                            break
+            # Every place an answer is read, with whether it has been negated on the way there:
+            # the calls, then the reads of each variable an answer is assigned to.
+            $answers = [System.Collections.Generic.Queue[object]]::new()
+            foreach ($call in $calls) {
+                $answers.Enqueue(@{ Node = $call; IsNegated = $false; Variable = '' })
+            }
+            $followed = [System.Collections.Generic.HashSet[string]]::new()
+            while ($answers.Count -gt 0) {
+                $answer = $answers.Dequeue()
+                $isNegated = $answer.IsNegated
+                $child = $answer.Node
+                $problem = $null
+                while ($null -eq $problem) {
+                    $node = $child.Parent
+                    if ($wrappers -contains $node.GetType().FullName) {
+                        if ($node -is "$language.PipelineAst" -and $node.PipelineElements.Count -gt 1) {
+                            $problem = 'is piped'
                         }
-                        $node = $node.Parent
+                    } elseif ($node -is "$language.ConvertExpressionAst") {
+                        # A string made from $false is true, so only a cast to a Boolean keeps it.
+                        if ($node.Type.TypeName.FullName -notin 'bool', 'switch') { $problem = 'is converted' }
+                    } elseif ($node -is "$language.UnaryExpressionAst" -and
+                        $node.TokenKind -in 'Not', 'Exclaim') {
+                        $isNegated = -not $isNegated
+                    } elseif ($node -is "$language.BinaryExpressionAst") {
+                        $allowedOperator = if ($isNegated) { 'Or' } else { 'And' }
+                        if ($node.Operator -ne $allowedOperator) { $problem = 'is overruled' }
+                    } elseif ($node -is "$language.AssignmentStatementAst") {
+                        $target = & $getTarget $node.Left
+                        if ($null -eq $target -or $node.Operator -ne 'Equals') {
+                            $problem = 'is kept where it cannot be followed'
+                            continue
+                        }
+                        if ($followed.Add(('{0} {1}' -f $node.Extent.StartOffset, $isNegated))) {
+                            $name = $target.VariablePath.UserPath
+                            $scope = Get-TestVariableScope -Ast $node
+                            foreach ($read in $scope.FindAll({
+                                        param($candidate) $candidate -is "$language.VariableExpressionAst"
+                                    }, $true)) {
+                                if ($read.VariablePath.UserPath -ne $name) { continue }
+                                $holder = $read
+                                while ($holder.Parent -is "$language.AttributedExpressionAst") {
+                                    $holder = $holder.Parent
+                                }
+                                if ($holder.Parent -is "$language.AssignmentStatementAst" -and
+                                    $holder.Parent.Left -eq $holder) { continue }
+                                $answers.Enqueue(@{ Node = $read; IsNegated = $isNegated; Variable = "`$$name" })
+                            }
+                        }
+                    } elseif ($conditionHolders -contains $node.GetType().FullName) {
+                        break
+                    } elseif ($node -is "$language.NamedBlockAst" -or $node -is "$language.StatementBlockAst") {
+                        # An assignment that is a statement of its own ends here, and so does the
+                        # output of a Where-Object filter. Any other output goes somewhere unread.
+                        $block = $node.Parent.Parent
+                        $isFilter = $node -is "$language.NamedBlockAst" -and
+                        $block -is "$language.ScriptBlockExpressionAst" -and
+                        $block.Parent -is "$language.CommandAst" -and
+                        $block.Parent.GetCommandName() -in 'Where-Object', 'where', '?'
+                        if ($child -isnot "$language.AssignmentStatementAst" -and -not $isFilter) {
+                            $problem = 'is output'
+                        }
+                        break
+                    } else {
+                        $problem = 'is used in a form this test cannot judge'
                     }
+                    $child = $node
+                }
+                if ($null -eq $problem) { continue }
+
+                $function = $answer.Node.Parent
+                while ($null -ne $function -and $function -isnot "$language.FunctionDefinitionAst") {
+                    $function = $function.Parent
+                }
+                [PSCustomObject]@{
+                    Reader = '{0} {1}' -f $(if ($null -ne $function) { $function.Name }), $answer.Variable
+                    Text = '{0}:{1} the answer {2}: {3}' -f $Path, $answer.Node.Extent.StartLineNumber,
+                    $problem, $node.Extent.Text
                 }
             }
         }
@@ -2244,34 +2299,64 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             'if (!$Force -and !($PSCmdlet.ShouldProcess($a, $b))) { return }'
             'if (-not ($Force -or $PSCmdlet.ShouldProcess($a, $b))) { return }'
             'if ($Force -xor $PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if ($Force -or [bool]$PSCmdlet.ShouldProcess($a, $b)) { }'
             '$go = $Force -or $PSCmdlet.ShouldProcess($a, $b)'
             '$go = $PSCmdlet.ShouldProcess($a, $b); if ($Force -or $go) { }'
+            '[bool]$go = $PSCmdlet.ShouldProcess($a, $b); if ($Force -or $go) { }'
+            '$go = $c -and $PSCmdlet.ShouldProcess($a, $b); if ($Force -or $go) { }'
+            '$skip = -not $PSCmdlet.ShouldProcess($a, $b); if ($skip -and -not $Force) { return }'
+            '$x = $go = $PSCmdlet.ShouldProcess($a, $b); if ($Force -or $x) { }'
+            '$go = $PSCmdlet.ShouldProcess($a, $b); $x = $go; if ($Force -or $x) { }'
+            'if ($Force -or ($go = $PSCmdlet.ShouldProcess($a, $b))) { }'
+            '1 | ForEach-Object { $go = $PSCmdlet.ShouldProcess($a, $b) }; if ($Force -or $go) { }'
+            # Forms that cannot be judged.
+            'if ($Force -or ($PSCmdlet.ShouldProcess($a, $b) -eq $true)) { }'
+            'if ($PSCmdlet.ShouldProcess($a, $b) -eq $false -and -not $Force) { return }'
+            'if ($Force -or $($PSCmdlet.ShouldProcess($a, $b))) { }'
+            'if ($Force -or (& { $PSCmdlet.ShouldProcess($a, $b) })) { }'
+            'if ($Force -bor $PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if ([string]$PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if ($PSCmdlet.ShouldProcess($a, $b) | Out-String) { }'
+            '$state.Go = $PSCmdlet.ShouldProcess($a, $b)'
+            'function Test-It { return $PSCmdlet.ShouldProcess($a, $b) }'
         )
         $allowed = @(
             'if ($PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if ($c) { } elseif ($PSCmdlet.ShouldProcess($a, $b)) { }'
+            'while ($PSCmdlet.ShouldProcess($a, $b)) { }'
+            'if ([bool]$PSCmdlet.ShouldProcess($a, $b)) { }'
+            '[bool]$go = $PSCmdlet.ShouldProcess($a, $b); if ($go) { }'
             'if ($c -and $PSCmdlet.ShouldProcess($a, $b)) { }'
             'if (($c -or $d) -and $PSCmdlet.ShouldProcess($a, $b)) { }'
             'if (-not $PSCmdlet.ShouldProcess($a, $b)) { return }'
             'if (-not $c -or -not $PSCmdlet.ShouldProcess($a, $b)) { return }'
             'if ($Force -or $PSCmdlet.ShouldContinue($a, $b)) { }'
             'if ($PSCmdlet.ShouldProcess(($a -or $b), $c)) { }'
-            '$made = $c -and $PSCmdlet.ShouldProcess($a, $b); if ($d -or $made) { }'
+            '$go = $c -and $PSCmdlet.ShouldProcess($a, $b); if ($d -and $go) { }'
+            '$skip = -not $PSCmdlet.ShouldProcess($a, $b); if (-not $c -or $skip) { return }'
+            '$c | Where-Object { $_ -and $PSCmdlet.ShouldProcess($_, $b) }'
         )
         foreach ($case in @($refused | ForEach-Object { @{ Source = $_; Count = 1 } }) +
             @($allowed | ForEach-Object { @{ Source = $_; Count = 0 } })) {
+            $parseErrors = $null
             $caseAst = [System.Management.Automation.Language.Parser]::ParseInput(
-                $case.Source, [ref]$null, [ref]$null)
+                $case.Source, [ref]$null, [ref]$parseErrors)
+            @($parseErrors).Count | Should-Be 0 -Because $case.Source
             $found = @(& $findOverruledShouldProcess $caseAst 'snippet')
             $found.Count | Should-Be $case.Count -Because $case.Source
         }
 
-        $offending = @(
+        $found = @(
             foreach ($source in @($script:ModuleSource) + @($script:ScriptSource)) {
                 & $findOverruledShouldProcess $source.Ast $source.Path
             }
         )
 
+        $offending = @($found | Where-Object { $exceptions -notcontains $_.Reader } | ForEach-Object { $_.Text })
         $offending | Should-BeCollection @()
+        # An exception that no longer excuses anything comes off the list.
+        $excused = @($found | Where-Object { $exceptions -contains $_.Reader } | ForEach-Object { $_.Reader })
+        @($excused | Sort-Object -Unique) | Should-BeCollection $exceptions
     }
 
     It 'lets a read-only command offer -WhatIf only where an exception says why' {
@@ -2562,8 +2647,10 @@ function Set-Other($OtherSecret, $Other) { }
         # The test above passes when this map is empty, so its content is held here.
         $map = Get-TestWildcardPathParameter
 
-        $map.Count | Should-BeGreaterThan 40
+        # Two keys for each cmdlet.
+        $map.Count | Should-BeGreaterThan 80
         $map['get-content'] | Should-Be 'Path'
+        $map['microsoft.powershell.management\get-content'] | Should-Be 'Path'
         $map['Get-Acl'] | Should-Be 'Path'
         $map['Out-File'] | Should-Be 'FilePath'
         $map['Tee-Object'] | Should-Be 'FilePath'
@@ -2783,12 +2870,18 @@ Get-Acl -Path "AD:\$distinguishedName"
 'text' | Out-File -FilePath $seven
 'text' | Tee-Object $eight
 'text' | Out-File -LiteralPath $nine
+Microsoft.PowerShell.Management\Get-Content -Path $ten
+Contoso.Files\Get-Content -Path $eleven
 '@
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
 
         $found = @(Get-TestPathArgument -Ast $ast)
 
-        $found | Should-BeCollection -Count 7
+        $found | Should-BeCollection -Count 8
+        # A call can name the module. Only the in-box ones are read: another module's cmdlet of
+        # the same name need not have -LiteralPath.
+        $found[7].Argument | Should-Be '$ten'
+        $found[7].Command | Should-Be 'Microsoft.PowerShell.Management\Get-Content'
         $found[5].Argument | Should-Be '$seven'
         $found[5].Command | Should-Be 'Out-File'
         $found[5].Parameter | Should-Be 'FilePath'

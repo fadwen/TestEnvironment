@@ -7,9 +7,8 @@ under `Core\`, provider-specific ones under `Providers\<name>\`, and the module-
 the root. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
 PingOne request and OneLogin request is mocked, so the suite reaches no tenant, no domain, no org, no realm and no
 environment, creates nothing, and is
-safe to run on a workstation. On a GitHub-hosted runner it takes between 185 and 420 seconds
-under PowerShell 7.6 with coverage, and between 218 and 631 seconds under Windows PowerShell 5.1,
-depending on the runner.
+safe to run on a workstation. On a GitHub-hosted runner it takes several minutes; the
+[Checks section of CLAUDE.md](../CLAUDE.md#checks) gives the measured times.
 
 `Helpers\` holds code the test run shares and that does not ship: what more than one suite needs to
 read the module's source and data, and the decisions of the run itself. `CommandAst.ps1` finds the
