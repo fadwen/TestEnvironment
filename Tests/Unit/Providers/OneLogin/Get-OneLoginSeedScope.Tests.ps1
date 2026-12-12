@@ -4,7 +4,8 @@
     Which roles and groups the chosen tiers will hold, so that the seed creates no role or group
     that nobody is in: an empty one could never be proved afterwards.
 
-    Everything is mocked. The account is never reached.
+    Nothing is mocked. The function reads the module's own seed files and makes no request, so a
+    role or group in the data that has no Core member fails here.
 #>
 
 BeforeAll {
