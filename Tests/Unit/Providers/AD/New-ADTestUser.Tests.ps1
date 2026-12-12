@@ -12,8 +12,6 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
-    $script:UsersCsv = Join-Path -Path $moduleRoot -ChildPath 'Providers\AD\Data\ADUsers.csv'
-    $script:SharedNames = @(Import-Csv -LiteralPath (Join-Path -Path $moduleRoot -ChildPath 'Core\Data\SeedPeople.csv') -Encoding UTF8 | ForEach-Object { $_.DisplayName })
 }
 
 Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {

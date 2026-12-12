@@ -934,25 +934,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
-            It 'removes no unit when <Lookup> fails, and reports it' -ForEach @(
-                @{ Lookup = 'the search of its contents'; Failing = 'Get-ADObject' }
-                @{ Lookup = 'the lookup of the unit'; Failing = 'Get-ADOrganizationalUnit' }
-            ) {
-                InModuleScope TestEnvironment -Parameters @{ Failing = $Failing } {
-                    param($Failing)
-                    # An error that does not stop the command that writes it.
-                    Mock $Failing {
-                        if ($null -ne $Identity -or $Filter -eq '*') { Write-Error 'The server is not operational.' }
-                    }
-
-                    $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
-
-                    Should-NotInvoke Remove-ADOrganizationalUnit
-                    $result.OUsRemoved | Should-Be 0
-                    @($result.Errors) | Should-ContainCollection @("OU removal error: $script:TeardownRoot")
-                }
-            }
-
             It 'removes the units that exist and reports no error for the others' {
                 InModuleScope TestEnvironment {
                     $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
@@ -1193,19 +1174,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
-            It 'counts a contact it failed to remove as an error, not as removed' {
-                InModuleScope TestEnvironment {
-                    Mock Remove-ADObject { Write-Error 'Access is denied' }
-
-                    $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
-
-                    $result.ContactsRemoved | Should-Be 0
-                    $result.TotalRemoved | Should-Be 0
-                    @($result.Errors | Where-Object { $_ -eq 'Contact removal error: EdgeCase Contact' }) |
-                        Should-BeCollection -Count 1
-                }
-            }
-
             It 'keeps the contacts with -Keep Users' {
                 InModuleScope TestEnvironment {
                     $result = Remove-ADEnvironment -Keep Users -Force -PassThru -WarningAction SilentlyContinue
@@ -1383,8 +1351,11 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                         [PSCustomObject]@{ DistinguishedName = [string]$Identity; adminDescription = 'ZZ-TEST-seed' }
                     }
                     Mock Get-ADObject { @() }
+                    Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=contact)' } {
+                        & $script:NewOwned 'x1' "OU=EdgeCases,$script:TeardownRoot"
+                    }
                     Mock Set-ADOrganizationalUnit { }
-                    foreach ($command in 'Remove-ADUser', 'Remove-ADComputer', 'Remove-ADGroup',
+                    foreach ($command in 'Remove-ADUser', 'Remove-ADComputer', 'Remove-ADGroup', 'Remove-ADObject',
                         'Remove-ADFineGrainedPasswordPolicy', 'Remove-ADOrganizationalUnit') {
                         Mock $command { Write-Error 'Access is denied' }
                     }
@@ -1407,6 +1378,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 @{ Kind = 'a group'; Command = 'Remove-ADGroup'; Counter = 'GroupsRemoved'
                     Message = 'Group removal error: g1'
                 }
+                @{ Kind = 'a contact'; Command = 'Remove-ADObject'; Counter = 'ContactsRemoved'
+                    Message = 'Contact removal error: x1'
+                }
                 @{ Kind = 'a password policy'; Command = 'Remove-ADFineGrainedPasswordPolicy'
                     Counter = 'PoliciesRemoved'; Message = 'Password policy removal error: p1'
                 }
@@ -1423,6 +1397,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                     Should-Invoke $Command
                     $result.PSObject.Properties[$Counter] | Should-NotBeNull
                     $result.$Counter | Should-Be 0
+                    $result.TotalRemoved | Should-Be 0
                     @($result.Errors | Where-Object { $_ -like $Message }) | Should-BeCollection -Count 1
                 }
             }
@@ -1484,6 +1459,31 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                     @($warned) | Should-BeCollection -Count 1
                     # One step that could not search does not stop the steps after it.
                     Should-Invoke Get-GPO -Times 1 -Exactly
+                }
+            }
+
+            It 'removes no unit when <Lookup> fails, and reports it' -ForEach @(
+                @{ Lookup = 'the search of its contents'; Failing = 'Get-ADObject' }
+                @{ Lookup = 'the lookup of the unit'; Failing = 'Get-ADOrganizationalUnit' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Failing = $Failing } {
+                    param($Failing)
+                    $script:TeardownRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                    Mock Remove-ADOrganizationalUnit { }
+                    Mock Get-ADOrganizationalUnit {
+                        if ([string]$Identity -ne $script:TeardownRoot) { return }
+                        [PSCustomObject]@{ DistinguishedName = $script:TeardownRoot; adminDescription = $script:SeedTag }
+                    }
+                    # An error that does not stop the command that writes it.
+                    Mock $Failing {
+                        if ($null -ne $Identity -or $Filter -eq '*') { Write-Error 'The server is not operational.' }
+                    }
+
+                    $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
+
+                    Should-NotInvoke Remove-ADOrganizationalUnit
+                    $result.OUsRemoved | Should-Be 0
+                    @($result.Errors) | Should-ContainCollection @("OU removal error: $script:TeardownRoot")
                 }
             }
 

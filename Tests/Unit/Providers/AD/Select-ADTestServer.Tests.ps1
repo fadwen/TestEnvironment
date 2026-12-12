@@ -28,6 +28,8 @@ BeforeAll {
 Describe 'Select-ADTestServer' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        # The process keeps an environment variable after the test, the file and the run.
+        $script:SavedDnsDomain = $env:USERDNSDOMAIN
         InModuleScope TestEnvironment {
             # Only these two answer. The domain also registers a third that is switched off,
             # which is the case the whole function exists for.
@@ -44,6 +46,10 @@ Describe 'Select-ADTestServer' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
         }
+    }
+
+    AfterEach {
+        $env:USERDNSDOMAIN = $script:SavedDnsDomain
     }
 
     Context 'Parameter Validation' {
@@ -65,12 +71,9 @@ Describe 'Select-ADTestServer' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'uses the server it was given, and treats its silence as fatal rather than looking elsewhere' {
+        It 'uses the server it was given' {
             InModuleScope TestEnvironment {
                 Select-ADTestServer -Server 'dc03.contoso.com' | Should-Be 'dc03.contoso.com'
-                # Somebody who names a domain controller means it, so falling back would be wrong.
-                { Select-ADTestServer -Server 'dead.contoso.com' } |
-                    Should-Throw -ExceptionMessage '*did not answer*'
             }
         }
 
@@ -117,6 +120,14 @@ Describe 'Select-ADTestServer' -Tag 'Unit', 'Private', 'Safety' {
     }
 
     Context 'Error Handling' {
+
+        It 'treats the silence of a server it was given as fatal rather than looking elsewhere' {
+            InModuleScope TestEnvironment {
+                # Somebody who names a domain controller means it, so falling back would be wrong.
+                { Select-ADTestServer -Server 'dead.contoso.com' } |
+                    Should-Throw -ExceptionMessage '*did not answer*'
+            }
+        }
 
         It 'says which controllers it tried when none of them answer' {
             InModuleScope TestEnvironment {

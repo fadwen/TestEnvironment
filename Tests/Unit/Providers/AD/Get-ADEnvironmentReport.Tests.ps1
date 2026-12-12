@@ -69,9 +69,8 @@ Describe 'Get-ADEnvironmentReport' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'writes every file format as UTF-8 through the shared writer, requires a path for one, and puts nothing on the pipeline without -PassThru' {
+        It 'writes every file format as UTF-8 through the shared writer, and puts nothing on the pipeline without -PassThru' {
             InModuleScope TestEnvironment {
-                { Get-ADEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
                 (Get-ADEnvironmentReport) | Should-BeNull
 
                 $jose = 'Jos' + [string][char]0xE9
@@ -89,6 +88,15 @@ Describe 'Get-ADEnvironmentReport' -Tag 'Unit', 'Public' {
                 $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
                 $page | Should-MatchString '<h2>Users \(1\)</h2>'
                 $page | Should-MatchString 'Domain contoso.com'
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'requires a path for a file format' {
+            InModuleScope TestEnvironment {
+                { Get-ADEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
             }
         }
     }
