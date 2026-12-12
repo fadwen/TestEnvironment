@@ -1171,8 +1171,8 @@ function Get-TestWildcardPathParameter {
     None.
 
     .OUTPUTS
-    System.Collections.Hashtable. The cmdlet's name is the key, in any letter case, and the
-    parameter's name the value.
+    System.Collections.Hashtable. The parameter's name is the value. Each cmdlet has two keys, in
+    any letter case: its name, and its name after its module's, as a call can write it.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -1190,6 +1190,7 @@ function Get-TestWildcardPathParameter {
             foreach ($parameter in 'Path', 'FilePath') {
                 if ($command.Parameters.ContainsKey($parameter)) {
                     $map[$command.Name] = $parameter
+                    $map['{0}\{1}' -f $command.ModuleName, $command.Name] = $parameter
                     break
                 }
             }
@@ -1263,8 +1264,7 @@ function Get-TestPathArgument {
         if (-not $name) {
             continue
         }
-        # A call can name the module too, as in Microsoft.PowerShell.Management\Get-Content.
-        $wildcardName = $judged[($name -split '\\')[-1]]
+        $wildcardName = $judged[$name]
         if (-not $wildcardName) {
             continue
         }

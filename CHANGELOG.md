@@ -127,7 +127,7 @@ All notable changes to this module are recorded here. Format follows
   fixed 300 and 500 seconds failed runs in which every test passed once the suite had grown from
   3,800 to 4,200 tests. A run of part of the suite, by `-Path` or `-TagFilter`, has no budget
   unless one is passed. The time on a runner varies by more than two to one with
-  the runner a job lands on, and the budget sits above the slowest, so it catches a change that
+  the runner a job lands on, and the budget is about the slowest run, so it catches a change that
   makes the suite much slower rather than every slowdown. A run that fails the budget or the
   coverage floor reports every figure it measured before it fails. `-DurationBudget` sets another
   budget, and 0 turns the check off. (#76, #172, #246)
@@ -199,7 +199,14 @@ All notable changes to this module are recorded here. Format follows
   `-WhatIf` preview listed units that do not exist, and units the run leaves standing because they
   hold an object it cannot prove it created or one `-Keep` names, and `-Confirm` asked about them.
   It now looks each unit and its contents up first. A preview shows the warning for a unit that
-  stays, as the run does. What is removed is unchanged. (#248)
+  stays, as the run does. (#248)
+
+- **`Remove-TestEnvironment -Provider AD -RemoveOUs` leaves an organisational unit it cannot prove it
+  created.** An empty unit somebody else made under `OU=Users` or `OU=EdgeCases` was deleted, because
+  only the contents of a unit were checked for the seed tag and not the unit itself. A search of the
+  contents that failed without stopping also counted as finding nothing foreign. An untagged unit
+  now stays, with a warning, and so does every unit above it. A search that fails is reported as an
+  error, and nothing is removed on it. (#248)
 
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each

@@ -15,9 +15,10 @@
         `Remove-TestEnvironment -Keep Users` worked against four directories and not the fifth.
 
     .PARAMETER RemoveOUs
-        Also removes the test OU structure (WARNING: This is destructive). An OU that still
-        holds an object this module cannot prove it created, or an object of a type -Keep names,
-        is left standing with a warning, and so is every OU above it.
+        Also removes the test OU structure (WARNING: This is destructive). An OU that this
+        module cannot prove it created, or that still holds an object it cannot prove it created
+        or an object of a type -Keep names, is left standing with a warning, and so is every OU
+        above it. An OU is not removed on a search of its contents that failed; that is an error.
 
     .PARAMETER VaultName
         Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment"
@@ -739,9 +740,23 @@
                                 # can create, and a domain seeded without devices, or one already torn
                                 # down, lacks some: asking first put containers that are not there to the
                                 # operator under -Confirm and listed them under -WhatIf.
-                                $ou = Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction SilentlyContinue
-                                if (-not $ou) {
+                                # A unit that is not there throws, and the catch below tells that
+                                # from a lookup that failed.
+                                $unitArgs = @{
+                                    Identity = $ouPath
+                                    Properties = 'adminDescription'
+                                    ErrorAction = 'Stop'
+                                }
+                                $unit = Get-ADOrganizationalUnit @unitArgs
+                                if (-not $unit) {
                                     Write-Verbose "OU not found (already removed): $ouPath"
+                                    continue
+                                }
+
+                                # The unit needs the proof as much as what is in it: the searches
+                                # above find every unit under OU=Users and the edge cases, and one
+                                # somebody else made there can be empty.
+                                if (-not ($unit | Select-ADTestOwnedObject -Kind 'organisational unit')) {
                                     continue
                                 }
 
@@ -757,11 +772,14 @@
                                 # -RemoveOUs best-effort rather than absolute, which is the
                                 # correct trade: an incomplete teardown is recoverable and a
                                 # deleted production group is not.
+                                #
+                                # A search that fails must not read as a unit with nothing foreign
+                                # in it, so it stops here and the unit stays.
                                 $adObjectArgs = @{
                                     Filter = '*'
                                     SearchBase = $ouPath
                                     Properties = 'adminDescription'
-                                    ErrorAction = 'SilentlyContinue'
+                                    ErrorAction = 'Stop'
                                 }
                                 $contents = @(
                                     Get-ADObject @adObjectArgs |
@@ -800,7 +818,13 @@
                                         ErrorAction = 'SilentlyContinue'
                                     }
                                     Set-ADOrganizationalUnit @setADOrganizationalUnitArgs1
-                                    Remove-ADOrganizationalUnit -Identity $ouPath -Recursive -Confirm:$false
+                                    $removeUnitArgs = @{
+                                        Identity = $ouPath
+                                        Recursive = $true
+                                        Confirm = $false
+                                        ErrorAction = 'Stop'
+                                    }
+                                    Remove-ADOrganizationalUnit @removeUnitArgs
                                     Write-Verbose "Removed OU: $ouPath"
                                     $script:OUsRemoved++
                                 }
