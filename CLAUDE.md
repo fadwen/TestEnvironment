@@ -439,8 +439,12 @@ holds; OneLogin proves a person by the tag in its custom field and the prefix, a
 description and the prefix, and a role, group or mapping by what it holds (see below). Nothing is
 deleted for merely matching a name pattern, and the fallback
 paths that run when a container is gone still refuse objects that are not ours. `-WhatIf` beats
-`-Force` on every destructive command, and the Remove suites pin that, because `-Force` defeating
-`-WhatIf` was the worst defect the AD module ever shipped.
+`-Force` on every destructive command, because `-Force` defeating `-WhatIf` was the worst defect the
+AD module ever shipped. The Remove suites pin it for teardown, and a contract test refuses, in every
+shipped file, a condition that decides in place of `ShouldProcess` and a guard in a form it cannot
+judge. It does not see a change written in both branches of `if ($Force) { } elseif
+($PSCmdlet.ShouldProcess(...)) { }`, or a variable given another value besides the answer, so a new
+destructive command still needs a `-Force -WhatIf` test of its own.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 
