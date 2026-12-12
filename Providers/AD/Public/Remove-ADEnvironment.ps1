@@ -275,7 +275,7 @@
                     foreach ($user in $testUsers) {
                         if ($PSCmdlet.ShouldProcess($user.Name, "Remove AD User")) {
                             try {
-                                Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false
+                                Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed user: $($user.Name)"
                                 $script:UsersRemoved++
                             } catch {
@@ -311,7 +311,7 @@
                     foreach ($device in $testDevices) {
                         if ($PSCmdlet.ShouldProcess($device.Name, "Remove AD Computer")) {
                             try {
-                                Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false
+                                Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed device: $($device.Name)"
                                 $script:DevicesRemoved++
                             } catch {
@@ -347,7 +347,12 @@
                     foreach ($serviceAccount in $testServiceAccounts) {
                         if ($PSCmdlet.ShouldProcess($serviceAccount.Name, "Remove AD Service Account")) {
                             try {
-                                Remove-ADUser -Identity $serviceAccount.DistinguishedName -Confirm:$false
+                                $removeAccountArgs = @{
+                                    Identity = $serviceAccount.DistinguishedName
+                                    Confirm = $false
+                                    ErrorAction = 'Stop'
+                                }
+                                Remove-ADUser @removeAccountArgs
                                 Write-Verbose "Removed service account: $($serviceAccount.Name)"
                                 $script:UsersRemoved++
                             } catch {
@@ -389,7 +394,7 @@
                     foreach ($group in $testGroups) {
                         if ($PSCmdlet.ShouldProcess($group.Name, "Remove AD Group")) {
                             try {
-                                Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false
+                                Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed group: $($group.Name)"
                                 $script:GroupsRemoved++
                             } catch {
@@ -482,6 +487,7 @@
                                 $adFineGrainedPasswordPolicyArgs = @{
                                     Identity = $policy.DistinguishedName
                                     Confirm = $false
+                                    ErrorAction = 'Stop'
                                 }
                                 Remove-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
                                 Write-Verbose "Removed password settings object: $($policy.Name)"

@@ -307,6 +307,84 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         }
     }
 
+    Context 'A removal that fails is an error, not a removal' {
+        # Each removal cmdlet writes an error that does not stop it, so only -ErrorAction Stop on
+        # the call keeps the counter after it from running.
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                $script:TeardownRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                $script:NewOwned = {
+                    param([string]$Name, [string]$Parent)
+                    if ($ConfirmPreference -ne 'None') { return }
+                    [PSCustomObject]@{ Name = $Name; adminDescription = 'ZZ-TEST-seed'
+                        DistinguishedName = "CN=$Name,$Parent"
+                    }
+                }
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                Mock Get-ADUser {
+                    if ($SearchBase -like 'OU=ServiceAccounts,*') {
+                        & $script:NewOwned 'svc1' "OU=ServiceAccounts,$script:TeardownRoot"
+                    } else {
+                        & $script:NewOwned 'u1' "OU=Users,$script:TeardownRoot"
+                    }
+                }
+                Mock Get-ADComputer { & $script:NewOwned 'c1' "OU=Devices,$script:TeardownRoot" }
+                Mock Get-ADGroup { & $script:NewOwned 'g1' "OU=Groups,$script:TeardownRoot" }
+                Mock Get-ADFineGrainedPasswordPolicy { & $script:NewOwned 'p1' 'CN=System,DC=contoso,DC=com' }
+                Mock Get-ADOrganizationalUnit {
+                    if ($null -eq $Identity -or $ConfirmPreference -ne 'None') { return }
+                    if ([string]$Identity -ne $script:TeardownRoot) { throw 'Directory object not found' }
+                    [PSCustomObject]@{ DistinguishedName = [string]$Identity; adminDescription = 'ZZ-TEST-seed' }
+                }
+                Mock Get-ADObject { @() }
+                Mock Set-ADOrganizationalUnit { }
+                foreach ($command in 'Remove-ADUser', 'Remove-ADComputer', 'Remove-ADGroup',
+                    'Remove-ADFineGrainedPasswordPolicy', 'Remove-ADOrganizationalUnit') {
+                    Mock $command { Write-Error 'Access is denied' }
+                }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+            }
+        }
+
+        It 'reports <Kind> it could not remove and does not count it' -ForEach @(
+            @{ Kind = 'a user'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'
+                Message = 'User removal error: u1'
+            }
+            @{ Kind = 'a device'; Command = 'Remove-ADComputer'; Counter = 'DevicesRemoved'
+                Message = 'Device removal error: c1'
+            }
+            @{ Kind = 'a service account'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'
+                Message = 'Service account removal error: svc1'
+            }
+            @{ Kind = 'a group'; Command = 'Remove-ADGroup'; Counter = 'GroupsRemoved'
+                Message = 'Group removal error: g1'
+            }
+            @{ Kind = 'a password policy'; Command = 'Remove-ADFineGrainedPasswordPolicy'
+                Counter = 'PoliciesRemoved'; Message = 'Password policy removal error: p1'
+            }
+            @{ Kind = 'an organisational unit'; Command = 'Remove-ADOrganizationalUnit'
+                Counter = 'OUsRemoved'; Message = 'OU removal error: OU=*'
+            }
+        ) {
+            $values = @{ Command = $Command; Counter = $Counter; Message = $Message }
+            InModuleScope TestEnvironment -Parameters $values {
+                param($Command, $Counter, $Message)
+
+                $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke $Command
+                $result.PSObject.Properties[$Counter] | Should-NotBeNull
+                $result.$Counter | Should-Be 0
+                @($result.Errors | Where-Object { $_ -like $Message }) | Should-BeCollection -Count 1
+            }
+        }
+    }
+
     Context 'A refused confirmation actually stops the run' {
 
         # The gate used to be a `return` inside begin{}, which ends the begin block and

@@ -208,6 +208,11 @@ All notable changes to this module are recorded here. Format follows
   now stays, with a warning, and so does every unit above it. A search that fails is reported as an
   error, and nothing is removed on it. (#248)
 
+- **`Remove-TestEnvironment -Provider AD` no longer counts a removal that failed.** A user, device,
+  service account, group, password policy or organisational unit whose removal failed with an error
+  that did not stop the command was counted as removed, and the result listed no error. Each is now
+  reported as an error and not counted, as a contact already was. (#248)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
