@@ -32,6 +32,9 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             Mock Write-Host { }
 
             Mock Get-FreeIPASeededObject {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 switch ($Type) {
                     'Users' {
                         $list = @([PSCustomObject]@{ uid = @('awhitfield') }, [PSCustomObject]@{ uid = @('talvarez') })
@@ -90,6 +93,9 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
     It 'removes the access layers before the directory, each in the reverse of the order it was built' {
         InModuleScope TestEnvironment {
             Mock Get-FreeIPASeededObject {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 switch ($Type) {
                     'ServiceDelegationRules' { @([PSCustomObject]@{ cn = @('zz-test-web-to-ldap') }) }
                     'Certificates' {
@@ -183,6 +189,9 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
     It 'confirms every object by name and sends the confirmed ones in batches of fifty' {
         InModuleScope TestEnvironment {
             Mock Get-FreeIPASeededObject {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 if ($Type -eq 'Hosts') { return @(1..120 | ForEach-Object { [PSCustomObject]@{ fqdn = @("zz-test-h$_.ipa.example.com") } }) }
                 @()
             }
@@ -210,7 +219,14 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         InModuleScope TestEnvironment {
             $record = Join-Path -Path $TestDrive -ChildPath 'ipa.example.com.freeipa.json'
             [System.IO.File]::WriteAllText($record, '{"baseUrl":"https://ipa.example.com","username":"zz-test-automation","protection":"SecretStore","vaultName":"FreeIPAEnvironment","secretName":"FreeIPAEnvironment-ipa.example.com-zz-test-automation"}')
-            Mock Get-FreeIPACredentialPath { $record }
+            Mock Get-FreeIPACredentialPath {
+                # No credential record until the reset has run, so a missing reset fails a check
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                    return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                }
+                $record
+            }
             Mock Remove-TestVaultSecret { }
 
             $null = Remove-FreeIPAEnvironment -Force -RemoveServiceAccount

@@ -41,12 +41,42 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
             Mock Write-TestMessage { }
 
-            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Applications' } { @([PSCustomObject]@{ id = 'a1'; name = 'ZZ-TEST-App' }) }
-            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Resources' } { @([PSCustomObject]@{ id = 'r1'; name = 'ZZ-TEST-Api' }) }
-            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Users' } { @([PSCustomObject]@{ id = 'u1'; username = 'zz-test-ada' }) }
-            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Groups' } { @([PSCustomObject]@{ id = 'g1'; name = 'ZZ-TEST-Group' }) }
-            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Populations' } { @([PSCustomObject]@{ id = 'p1'; name = 'ZZ-TEST-Staff' }) }
-            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Attributes' } { @([PSCustomObject]@{ id = 't1'; name = 'zzTestSeedTag'; SchemaId = 's1' }) }
+            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Applications' } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                @([PSCustomObject]@{ id = 'a1'; name = 'ZZ-TEST-App' })
+            }
+            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Resources' } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                @([PSCustomObject]@{ id = 'r1'; name = 'ZZ-TEST-Api' })
+            }
+            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Users' } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                @([PSCustomObject]@{ id = 'u1'; username = 'zz-test-ada' })
+            }
+            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Groups' } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                @([PSCustomObject]@{ id = 'g1'; name = 'ZZ-TEST-Group' })
+            }
+            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Populations' } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                @([PSCustomObject]@{ id = 'p1'; name = 'ZZ-TEST-Staff' })
+            }
+            Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq 'Attributes' } {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                @([PSCustomObject]@{ id = 't1'; name = 'zzTestSeedTag'; SchemaId = 's1' })
+            }
 
             $script:Deleted = [System.Collections.Generic.List[string]]::new()
             Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' } {

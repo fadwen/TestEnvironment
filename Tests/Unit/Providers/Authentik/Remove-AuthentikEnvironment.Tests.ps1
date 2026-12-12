@@ -33,6 +33,9 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             Mock Write-Host { }
 
             Mock Get-AuthentikSeededObject {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 switch ($Type) {
                     'Users' {
                         $list = @([PSCustomObject]@{ pk = 11; username = 'awhitfield' })
@@ -225,7 +228,14 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $record = Join-Path -Path $TestDrive -ChildPath 'auth.example.com.serviceaccount.json'
                 '{"baseUrl":"https://auth.example.com","username":"zz-test-automation","userPk":99,"protection":"SecretStore","vaultName":"AuthentikEnvironment","secretName":"AuthentikEnvironment-auth.example.com-zz-test-automation"}' |
                     Set-Content -LiteralPath $record
-                Mock Get-AuthentikCredentialPath { $record }
+                Mock Get-AuthentikCredentialPath {
+                    # No credential record until the reset has run, so a missing reset fails a check
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                    }
+                    $record
+                }
                 Mock Remove-TestVaultSecret { }
 
                 $null = Remove-AuthentikEnvironment -Force -RemoveServiceAccount -RemoveCredentialFile

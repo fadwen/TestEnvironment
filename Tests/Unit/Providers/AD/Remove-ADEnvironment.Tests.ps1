@@ -47,7 +47,12 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             # The teardown asks about the vault only when one is registered. Every test here
             # finds one, so the step runs as it would on a lab machine, unless a context says
             # otherwise; none reads the real vault registry.
-            Mock Get-SecretVault { [PSCustomObject]@{ Name = 'ADTestEnvironment' } }
+            Mock Get-SecretVault {
+                # No vault until the reset has run, so a missing reset fails a check
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $null }
+                [PSCustomObject]@{ Name = 'ADTestEnvironment' }
+            }
         }
     }
 
@@ -81,6 +86,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'removes the policy this module created' {
             InModuleScope TestEnvironment {
                 Mock Get-GPO {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     [PSCustomObject]@{
                         Id = [guid]'11111111-2222-3333-4444-555555555555'
                         DisplayName = $script:TestPolicyName
@@ -97,6 +105,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'leaves a same-named policy alone when the marker is absent' {
             InModuleScope TestEnvironment {
                 Mock Get-GPO {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     [PSCustomObject]@{
                         Id = [guid]'11111111-2222-3333-4444-555555555555'
                         DisplayName = $script:TestPolicyName
@@ -123,6 +134,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'does not remove the policy during a preview' {
             InModuleScope TestEnvironment {
                 Mock Get-GPO {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     [PSCustomObject]@{
                         Id = [guid]'11111111-2222-3333-4444-555555555555'
                         DisplayName = $script:TestPolicyName
@@ -143,17 +157,29 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
                 Mock Get-ADUser {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     # u1 is a person, so OU=ServiceAccounts does not hold it.
                     if ($SearchBase -like "OU=ServiceAccounts,*") { return }
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADComputer {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ Name = 'c1'; DistinguishedName = 'CN=c1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADGroup {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ Name = 'g1'; DistinguishedName = 'CN=g1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADOrganizationalUnit {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ DistinguishedName = 'OU=X,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
                 }
                 Mock Get-ADFineGrainedPasswordPolicy { @() }
@@ -239,12 +265,18 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
 
                 Mock Get-ADUser {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     # u1 is a person, so OU=ServiceAccounts does not hold it.
                     if ($SearchBase -like "OU=ServiceAccounts,*") { return }
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADComputer { @() }
                 Mock Get-ADGroup {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ Name = 'g1'; DistinguishedName = 'CN=g1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADOrganizationalUnit { @() }
@@ -289,12 +321,18 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
 
                 Mock Get-ADUser {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     # u1 is a person, so OU=ServiceAccounts does not hold it.
                     if ($SearchBase -like "OU=ServiceAccounts,*") { return }
                     @([PSCustomObject]@{ Name = 'u1'; DistinguishedName = 'CN=u1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADComputer { @() }
                 Mock Get-ADGroup {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ Name = 'g1'; DistinguishedName = 'CN=g1,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADOrganizationalUnit { @() }
@@ -430,6 +468,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
                 }
                 Mock Get-ADFineGrainedPasswordPolicy {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{
                             Name = 'ZZ-TEST-contractors'
                             adminDescription = 'ZZ-TEST-seed'
@@ -460,6 +501,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
                 }
                 Mock Get-ADFineGrainedPasswordPolicy {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{
                             Name = 'EdgeCase Quarterly Review'
                             adminDescription = $null
@@ -479,8 +523,18 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'leaves out what -Keep names, and every other provider has that parameter too' {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-                Mock Get-ADUser { @([PSCustomObject]@{ Name = 'ZZ-TEST-x'; SamAccountName = 'x'; adminDescription = 'ZZ-TEST-seed'; DistinguishedName = 'CN=x,DC=contoso,DC=com' }) }
-                Mock Get-ADComputer { @([PSCustomObject]@{ Name = 'ZZ-TEST-c'; adminDescription = 'ZZ-TEST-seed'; DistinguishedName = 'CN=c,DC=contoso,DC=com' }) }
+                Mock Get-ADUser {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                    @([PSCustomObject]@{ Name = 'ZZ-TEST-x'; SamAccountName = 'x'; adminDescription = 'ZZ-TEST-seed'; DistinguishedName = 'CN=x,DC=contoso,DC=com' })
+                }
+                Mock Get-ADComputer {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                    @([PSCustomObject]@{ Name = 'ZZ-TEST-c'; adminDescription = 'ZZ-TEST-seed'; DistinguishedName = 'CN=c,DC=contoso,DC=com' })
+                }
                 Mock Get-ADGroup { @() }
                 Mock Get-ADOrganizationalUnit { @() }
                 Mock Get-ADFineGrainedPasswordPolicy { @() }
@@ -509,6 +563,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 # Answers as the directory would: the whole seed root holds the person and the
                 # service account, and OU=ServiceAccounts holds the service account alone.
                 Mock Get-ADUser {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     $serviceAccount = [PSCustomObject]@{
                         Name = 'ZZ-TEST-svc'
                         adminDescription = 'ZZ-TEST-seed'
@@ -583,11 +640,17 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 # Every container on the list exists; none is found by a search, so the list is
                 # the fixed one.
                 Mock Get-ADOrganizationalUnit {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($null -ne $Identity) { [PSCustomObject]@{ DistinguishedName = [string]$Identity } }
                 }
                 # What is still inside, as the directory would answer for each container: a
                 # seeded service account and a seeded group, the sweeps having kept both.
                 Mock Get-ADObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     if ($Filter -ne '*') { return }
                     @(
                         [PSCustomObject]@{ ObjectClass = 'user'; adminDescription = 'ZZ-TEST-seed'
@@ -676,6 +739,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ Name = 'Finance Payroll Admins'
                             DistinguishedName = 'CN=Finance Payroll Admins,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                         })
@@ -691,6 +757,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ Name = 'Finance Payroll Admins'
                             DistinguishedName = 'CN=Finance Payroll Admins,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                         })
@@ -708,6 +777,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ Name = 'ZZ-TEST-Engineering'
                             DistinguishedName = 'CN=ZZ-TEST-Engineering,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                             adminDescription = 'ZZ-TEST-seed'
@@ -728,6 +800,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup { @() }
                 Mock Get-ADObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ ObjectClass = 'group'
                             DistinguishedName = 'CN=ZZ-TEST-Stray,CN=Users,DC=contoso,DC=com'
                         })
@@ -749,9 +824,15 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup { @() }
                 Mock Get-ADOrganizationalUnit {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ DistinguishedName = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
                 }
                 Mock Get-ADObject {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ ObjectClass = 'group'
                             DistinguishedName = 'CN=Finance Payroll Admins,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                         })
@@ -772,6 +853,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup { @() }
                 Mock Get-ADOrganizationalUnit {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @([PSCustomObject]@{ DistinguishedName = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
                 }
                 Mock Get-ADObject { @() }
@@ -804,6 +888,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Mock Get-GPO { $null }
                 Mock Get-ADObject { @() }
                 Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=contact)' } {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                     @(
                         [PSCustomObject]@{ Name = 'EdgeCase Contact'
                             DistinguishedName = 'CN=EdgeCase Contact,OU=MixedMembership,OU=EdgeCases,OU=ZZ-TEST-TestData,DC=contoso,DC=com'

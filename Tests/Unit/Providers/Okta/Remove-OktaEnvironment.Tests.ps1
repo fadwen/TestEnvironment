@@ -45,6 +45,9 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             Mock New-OktaProfileAttribute { [PSCustomObject]@{ Removed = @('labSeedTag'); Errors = @() } }
 
             Mock Get-OktaSeededUser {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 @([PSCustomObject]@{
                         id = 'u1'
                         status = 'ACTIVE'
@@ -52,6 +55,9 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     })
             }
             Mock Get-OktaSeededGroup {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 @([PSCustomObject]@{
                         id = 'g1'
                         type = 'OKTA_GROUP'
@@ -66,6 +72,9 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             # well is what -Keep ServiceApp exists to prevent, so a mock that ignores the switch
             # tests the opposite of the intended behaviour.
             Mock Get-OktaSeededApp {
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
                 if ($IncludeServiceApp) {
                     return @([PSCustomObject]@{
                             id = 'a1'; label = 'OKTALAB Test Environment Automation'; status = 'ACTIVE'
@@ -75,6 +84,11 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
 
             Mock Invoke-OktaRequest {
+                # Nothing is listed until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                    return @()
+                }
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/groups/rules') {
                     return @([PSCustomObject]@{ id = 'r1'; name = 'OKTALAB-Rule-Contractors'; status = 'ACTIVE' })
                 }
@@ -301,7 +315,14 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 $null = [System.IO.Directory]::CreateDirectory($Folder)
                 $script:CredentialFile = [System.IO.Path]::Combine($Folder, 'okta.json')
                 [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
-                Mock Get-OktaCredentialPath { $script:CredentialFile }
+                Mock Get-OktaCredentialPath {
+                    # No credential record until the reset has run, so a missing reset fails a check
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                    }
+                    $script:CredentialFile
+                }
                 Mock Import-OktaAppCredential { [PSCustomObject]@{ vaultName = $null; secretName = $null } }
 
                 $result = Remove-OktaEnvironment -Force -RemoveCredentialFile -PassThru
@@ -397,6 +418,11 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         It 'leaves a prefixed definition without the marker in place' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {
+                    # Nothing is listed until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return @()
+                    }
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/schemas/user/linkedObjects') {
                         return @([PSCustomObject]@{
                                 primary = @{ name = 'oktalabLabMentor'; description = 'Mentor' }
@@ -434,6 +460,11 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 $script:TestOrder = [System.Collections.Generic.List[string]]::new()
                 Mock Invoke-OktaRequest {
+                    # Nothing is listed until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return @()
+                    }
                     if ($Method -eq 'DELETE' -and $Path -like '/api/v1/policies/*') {
                         $script:TestOrder.Add('policy')
                     }
