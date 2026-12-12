@@ -15,9 +15,10 @@
         `Remove-TestEnvironment -Keep Users` worked against four directories and not the fifth.
 
     .PARAMETER RemoveOUs
-        Also removes the test OU structure (WARNING: This is destructive). An OU that still
-        holds an object this module cannot prove it created, or an object of a type -Keep names,
-        is left standing with a warning, and so is every OU above it.
+        Also removes the test OU structure (WARNING: This is destructive). An OU that this
+        module cannot prove it created, or that still holds an object it cannot prove it created
+        or an object of a type -Keep names, is left standing with a warning, and so is every OU
+        above it. An OU is not removed on a search of its contents that failed; that is an error.
 
     .PARAMETER VaultName
         Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment"
@@ -274,7 +275,7 @@
                     foreach ($user in $testUsers) {
                         if ($PSCmdlet.ShouldProcess($user.Name, "Remove AD User")) {
                             try {
-                                Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false
+                                Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed user: $($user.Name)"
                                 $script:UsersRemoved++
                             } catch {
@@ -310,7 +311,7 @@
                     foreach ($device in $testDevices) {
                         if ($PSCmdlet.ShouldProcess($device.Name, "Remove AD Computer")) {
                             try {
-                                Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false
+                                Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed device: $($device.Name)"
                                 $script:DevicesRemoved++
                             } catch {
@@ -346,7 +347,12 @@
                     foreach ($serviceAccount in $testServiceAccounts) {
                         if ($PSCmdlet.ShouldProcess($serviceAccount.Name, "Remove AD Service Account")) {
                             try {
-                                Remove-ADUser -Identity $serviceAccount.DistinguishedName -Confirm:$false
+                                $removeAccountArgs = @{
+                                    Identity = $serviceAccount.DistinguishedName
+                                    Confirm = $false
+                                    ErrorAction = 'Stop'
+                                }
+                                Remove-ADUser @removeAccountArgs
                                 Write-Verbose "Removed service account: $($serviceAccount.Name)"
                                 $script:UsersRemoved++
                             } catch {
@@ -388,7 +394,7 @@
                     foreach ($group in $testGroups) {
                         if ($PSCmdlet.ShouldProcess($group.Name, "Remove AD Group")) {
                             try {
-                                Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false
+                                Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed group: $($group.Name)"
                                 $script:GroupsRemoved++
                             } catch {
@@ -481,6 +487,7 @@
                                 $adFineGrainedPasswordPolicyArgs = @{
                                     Identity = $policy.DistinguishedName
                                     Confirm = $false
+                                    ErrorAction = 'Stop'
                                 }
                                 Remove-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
                                 Write-Verbose "Removed password settings object: $($policy.Name)"
@@ -734,82 +741,106 @@
                         }
 
                         foreach ($ouPath in $ouRemovalOrder) {
-                            if ($PSCmdlet.ShouldProcess($ouPath, "Remove AD Organizational Unit")) {
-                                try {
-                                    # Check if OU exists before trying to remove
-                                    $ou = Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction SilentlyContinue
+                            try {
+                                # Looked up before ShouldProcess. The list holds every container the seed
+                                # can create, and a domain seeded without devices, or one already torn
+                                # down, lacks some: asking first put containers that are not there to the
+                                # operator under -Confirm and listed them under -WhatIf.
+                                # A unit that is not there throws, and the catch below tells that
+                                # from a lookup that failed.
+                                $unitArgs = @{
+                                    Identity = $ouPath
+                                    Properties = 'adminDescription'
+                                    ErrorAction = 'Stop'
+                                }
+                                $unit = Get-ADOrganizationalUnit @unitArgs
+                                if (-not $unit) {
+                                    Write-Verbose "OU not found (already removed): $ouPath"
+                                    continue
+                                }
 
-                                    # -Recursive deletes whatever is still inside, which would
-                                    # undo the ownership check the sweeps above just applied: a
-                                    # group this module refused to delete would die anyway when
-                                    # its container went. Verified against a live domain, where
-                                    # exactly that happened - teardown warned that it was
-                                    # sparing an object and then removed it seconds later.
-                                    #
-                                    # So an organisational unit still holding anything untagged
-                                    # is left standing, along with its contents. That makes
-                                    # -RemoveOUs best-effort rather than absolute, which is the
-                                    # correct trade: an incomplete teardown is recoverable and a
-                                    # deleted production group is not.
-                                    $foreign = @()
-                                    $keptHere = @()
-                                    if ($ou) {
-                                        $adObjectArgs = @{
-                                            Filter = '*'
-                                            SearchBase = $ouPath
-                                            Properties = 'adminDescription'
-                                            ErrorAction = 'SilentlyContinue'
-                                        }
-                                        $contents = @(
-                                            Get-ADObject @adObjectArgs |
-                                                Where-Object { $_.DistinguishedName -ne $ouPath }
-                                        )
-                                        $foreign = @($contents | Where-Object { $_.adminDescription -ne $seedTag })
-                                        $keptHere = @($contents | Where-Object {
-                                                $_.adminDescription -eq $seedTag -and (& $isKept $_)
-                                            })
-                                    }
+                                # The unit needs the proof as much as what is in it: the searches
+                                # above find every unit under OU=Users and the edge cases, and one
+                                # somebody else made there can be empty.
+                                if (-not ($unit | Select-ADTestOwnedObject -Kind 'organisational unit')) {
+                                    continue
+                                }
 
-                                    if ($foreign.Count -gt 0) {
-                                        Write-Warning ("Not removing $ouPath : it still holds " +
-                                            "$($foreign.Count) object(s) " +
-                                            'this module cannot prove it created. Remove them or move them ' +
-                                            'out, then re-run.')
-                                        foreach ($item in $foreign) {
-                                            Write-Warning "  $($item.ObjectClass): $($item.DistinguishedName)"
-                                        }
-                                        continue
-                                    }
+                                # -Recursive deletes whatever is still inside, which would
+                                # undo the ownership check the sweeps above just applied: a
+                                # group this module refused to delete would die anyway when
+                                # its container went. Verified against a live domain, where
+                                # exactly that happened - teardown warned that it was
+                                # sparing an object and then removed it seconds later.
+                                #
+                                # So an organisational unit still holding anything untagged
+                                # is left standing, along with its contents. That makes
+                                # -RemoveOUs best-effort rather than absolute, which is the
+                                # correct trade: an incomplete teardown is recoverable and a
+                                # deleted production group is not.
+                                #
+                                # A search that fails must not read as a unit with nothing foreign
+                                # in it, so it stops here and the unit stays.
+                                $adObjectArgs = @{
+                                    Filter = '*'
+                                    SearchBase = $ouPath
+                                    Properties = 'adminDescription'
+                                    ErrorAction = 'Stop'
+                                }
+                                $contents = @(
+                                    Get-ADObject @adObjectArgs |
+                                        Where-Object { $_.DistinguishedName -ne $ouPath }
+                                )
+                                $foreign = @($contents | Where-Object { $_.adminDescription -ne $seedTag })
+                                $keptHere = @($contents | Where-Object {
+                                        $_.adminDescription -eq $seedTag -and (& $isKept $_)
+                                    })
 
-                                    if ($keptHere.Count -gt 0) {
-                                        Write-Warning ("Not removing $ouPath : it still holds " +
-                                            "$($keptHere.Count) object(s) of a type -Keep names.")
-                                        continue
+                                if ($foreign.Count -gt 0) {
+                                    Write-Warning ("Not removing $ouPath : it still holds " +
+                                        "$($foreign.Count) object(s) " +
+                                        'this module cannot prove it created. Remove them or move them ' +
+                                        'out, then re-run.')
+                                    foreach ($item in $foreign) {
+                                        Write-Warning "  $($item.ObjectClass): $($item.DistinguishedName)"
                                     }
+                                    continue
+                                }
 
-                                    if ($ou) {
-                                        # Enable deletion by removing protection. -WhatIf:$false
-                                        # is NOT used here on purpose: this whole branch is
-                                        # already behind ShouldProcess, so under -WhatIf it
-                                        # never runs and the protection flag is left alone.
-                                        $setADOrganizationalUnitArgs1 = @{
-                                            Identity = $ouPath
-                                            ProtectedFromAccidentalDeletion = $false
-                                            ErrorAction = 'SilentlyContinue'
-                                        }
-                                        Set-ADOrganizationalUnit @setADOrganizationalUnitArgs1
-                                        Remove-ADOrganizationalUnit -Identity $ouPath -Recursive -Confirm:$false
-                                        Write-Verbose "Removed OU: $ouPath"
-                                        $script:OUsRemoved++
+                                if ($keptHere.Count -gt 0) {
+                                    Write-Warning ("Not removing $ouPath : it still holds " +
+                                        "$($keptHere.Count) object(s) of a type -Keep names.")
+                                    continue
+                                }
+
+                                if ($PSCmdlet.ShouldProcess($ouPath, 'Remove AD Organizational Unit')) {
+                                    # Enable deletion by removing protection. -WhatIf:$false
+                                    # is NOT used here on purpose: this whole branch is
+                                    # already behind ShouldProcess, so under -WhatIf it
+                                    # never runs and the protection flag is left alone.
+                                    $setADOrganizationalUnitArgs1 = @{
+                                        Identity = $ouPath
+                                        ProtectedFromAccidentalDeletion = $false
+                                        ErrorAction = 'SilentlyContinue'
                                     }
-                                } catch {
-                                    # Only warn for actual failures, not missing OUs
-                                    if ($_.Exception.Message -notmatch "Directory object not found") {
-                                        Write-Warning "Failed to remove OU $ouPath : $($_.Exception.Message)"
-                                        $script:Errors.Add("OU removal error: $ouPath")
-                                    } else {
-                                        Write-Verbose "OU not found (already removed): $ouPath"
+                                    Set-ADOrganizationalUnit @setADOrganizationalUnitArgs1
+                                    $removeUnitArgs = @{
+                                        Identity = $ouPath
+                                        Recursive = $true
+                                        Confirm = $false
+                                        ErrorAction = 'Stop'
                                     }
+                                    Remove-ADOrganizationalUnit @removeUnitArgs
+                                    Write-Verbose "Removed OU: $ouPath"
+                                    $script:OUsRemoved++
+                                }
+                            } catch {
+                                # Only warn for actual failures, not missing OUs
+                                if ($_.Exception.Message -notmatch "Directory object not found") {
+                                    Write-Warning "Failed to remove OU $ouPath : $($_.Exception.Message)"
+                                    $script:Errors.Add("OU removal error: $ouPath")
+                                } else {
+                                    Write-Verbose "OU not found (already removed): $ouPath"
                                 }
                             }
                         }

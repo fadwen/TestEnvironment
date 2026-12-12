@@ -194,6 +194,25 @@ All notable changes to this module are recorded here. Format follows
   exist. It now looks the vault up first, as the removal itself does, and when there is none it
   says so without asking, unless `-ResetSecretStore` still has the store to reset. (#236)
 
+- **`Remove-TestEnvironment -Provider AD -RemoveOUs` asks only about organisational units it would
+  remove.** It put every unit on a fixed list to `ShouldProcess` and looked it up afterwards, so a
+  `-WhatIf` preview listed units that do not exist, and units the run leaves standing because they
+  hold an object it cannot prove it created or one `-Keep` names, and `-Confirm` asked about them.
+  It now looks each unit and its contents up first. A preview shows the warning for a unit that
+  stays, as the run does. (#248)
+
+- **`Remove-TestEnvironment -Provider AD -RemoveOUs` leaves an organisational unit it cannot prove it
+  created.** An empty unit somebody else made under `OU=Users` or `OU=EdgeCases` was deleted, because
+  only the contents of a unit were checked for the seed tag and not the unit itself. A search of the
+  contents that failed without stopping also counted as finding nothing foreign. An untagged unit
+  now stays, with a warning, and so does every unit above it. A search that fails is reported as an
+  error, and nothing is removed on it. (#248)
+
+- **`Remove-TestEnvironment -Provider AD` no longer counts a removal that failed.** A user, device,
+  service account, group, password policy or organisational unit whose removal failed with an error
+  that did not stop the command was counted as removed, and the result listed no error. Each is now
+  reported as an error and not counted, as a contact already was. (#248)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
