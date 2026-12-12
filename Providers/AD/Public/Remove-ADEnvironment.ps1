@@ -257,13 +257,22 @@
             # The tag makes this safe to do domain-wide. Only objects carrying it are named, and
             # they are only ever reported here - removal still happens in the typed sweeps below,
             # which know how to deal with each class.
+            #
+            # The password settings objects carry the tag and are not under the seed OU, because the
+            # directory keeps them in a container of its own. They were not moved, and their own
+            # step below removes them or keeps them.
             $strayFilter = "(adminDescription=$((Get-ADTestSeedMarker).Tag))"
+            $policyContainer = ",CN=Password Settings Container,CN=System,$($domain.DomainDN)"
             # A failure here is reported and the sweeps still run: they do not depend on this.
             $strays = @()
             try {
                 $strays = @(
                     Get-ADObject -LDAPFilter $strayFilter -SearchBase $domain.DomainDN -ErrorAction Stop |
-                        Where-Object { $_.DistinguishedName -notlike "*$seedRoot" }
+                        Where-Object {
+                            $_.DistinguishedName -notlike "*$seedRoot" -and
+                            -not $_.DistinguishedName.EndsWith($policyContainer,
+                                [System.StringComparison]::OrdinalIgnoreCase)
+                        }
                 )
             } catch {
                 & $reportFailedSearch $_ 'seeded objects outside the seed OU' 'Moved object'

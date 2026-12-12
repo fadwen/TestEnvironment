@@ -225,6 +225,10 @@ All notable changes to this module are recorded here. Format follows
   organisational unit it was linked to is gone.** Reading the link failed, and the policy was
   reported as an error and left in the domain. (#260)
 
+- **`Remove-TestEnvironment -Provider AD` no longer says the seeded password policies were moved.**
+  Every teardown warned that they sat outside the seed OU and had to be removed by hand, and then
+  removed them. The warning now names only an object that really is out of place. (#262)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
