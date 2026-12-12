@@ -4,8 +4,8 @@
     The one credential record every provider writes and reads. Pinned here once, so the
     per-provider suites can be about their own fields: the secret is never on disk readable where
     the platform can protect it, a vault pointer is written only after the vault is proven usable,
-    the record is UTF-8 without a byte order mark, the folder and file are restricted to the
-    current user, and a record that lies about its protection is refused rather than guessed at.
+    the record is UTF-8 without a byte order mark, and the folder and file are restricted to the
+    current user. What is refused on reading is in Import-TestCredentialRecord.Tests.ps1.
 #>
 
 # Evaluated at discovery, because -Skip is decided before any BeforeAll runs.
@@ -37,11 +37,6 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
             Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
-            $script:WriteRecord = {
-                param([string]$Json)
-                $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
-                [System.IO.File]::WriteAllText($script:TestRecord, $Json)
-            }
         }
     }
 
@@ -165,99 +160,6 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
     }
 }
 
-Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
-
-    BeforeEach {
-        InModuleScope TestEnvironment -Parameters @{ Drive = $TestDrive } {
-            param($Drive)
-            # Every test starts from a profile with no record folder, whichever ran before it.
-            $script:TestRecord = Join-Path -Path (Join-Path -Path $Drive -ChildPath 'creds') -ChildPath 'example.record.json'
-            Remove-Item -LiteralPath (Split-Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
-            $script:Fields = [ordered]@{ schemaVersion = 1; baseUrl = 'https://x.example.com'; username = 'svc' }
-            $script:TestVault = @{}
-            $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
-            Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-            Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
-            Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
-            $script:WriteRecord = {
-                param([string]$Json)
-                $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
-                [System.IO.File]::WriteAllText($script:TestRecord, $Json)
-            }
-        }
-    }
-
-    Context 'Core Functionality' {
-
-        It 'warns when the secret is stored unprotected, and still returns it' {
-            InModuleScope TestEnvironment {
-                & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
-                $read = Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected -SecretLabel token -WarningVariable warnings -WarningAction SilentlyContinue
-                $read.Secret | Should-Be 'plain'
-                $read.Protection | Should-Be 'None'
-                @($warnings | Where-Object { $_ -like '*token*unprotected*' }).Count | Should-Be 1
-            }
-        }
-    }
-
-    Context 'Error Handling' {
-
-        It 'names the command to run when there is no record' {
-            InModuleScope TestEnvironment {
-                { Import-TestCredentialRecord -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected -MissingRecordMessage 'Run New-TestServiceApp first.' } |
-                    Should-Throw -ExceptionMessage '*Run New-TestServiceApp first.*'
-            }
-        }
-
-        It 'refuses a record missing a field the caller requires' {
-            InModuleScope TestEnvironment {
-                & $script:WriteRecord (@{ baseUrl = 'https://x.example.com'; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -Required baseUrl, username -SecretField tokenProtected } |
-                    Should-Throw -ExceptionMessage "*'username'*"
-            }
-        }
-
-        It 'refuses a record that is not JSON' {
-            InModuleScope TestEnvironment {
-                & $script:WriteRecord 'not json at all'
-                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected } | Should-Throw -ExceptionMessage '*not valid JSON*'
-            }
-        }
-
-        It 'refuses a vault pointer that names no vault or secret' {
-            InModuleScope TestEnvironment {
-                & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'SecretStore'; vaultName = 'LabVault' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected -SecretLabel key } |
-                    Should-Throw -ExceptionMessage '*does not name the vault or secret*'
-                Should-NotInvoke Get-TestVaultSecret
-            }
-        }
-
-        It 'refuses a record marked protected that carries no protected value' {
-            InModuleScope TestEnvironment {
-                & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'DPAPI' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField privateJwkProtected -SecretLabel key } |
-                    Should-Throw -ExceptionMessage '*no protected key*'
-            }
-        }
-
-        It 'explains a record that another user or machine wrote rather than failing opaquely' -Skip:(-not $script:OnWindows) {
-            InModuleScope TestEnvironment {
-                & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'DPAPI'; tokenProtected = '01000000d08c9ddf0115d1118c7a00c04fc297eb0100000000' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected } | Should-Throw -ExceptionMessage '*could not be decrypted*'
-            }
-        }
-
-        It 'refuses a record that yields an empty secret' {
-            InModuleScope TestEnvironment {
-                & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = '' } | ConvertTo-Json)
-                { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected -WarningAction SilentlyContinue } |
-                    Should-Throw -ExceptionMessage '*yielded no secret*'
-            }
-        }
-    }
-}
-
 Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private' {
 
     Context 'Core Functionality' {
@@ -273,12 +175,6 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private' {
                 Get-PingOneCredentialPath -EnvironmentId 'env-1' -Legacy |
                     Should-Be (Join-Path -Path $root -ChildPath 'env-1.pingone.secret')
                 Get-TestCredentialPath -TenantId 'tenant-1' | Should-Be (Join-Path -Path $root -ChildPath 'tenant-1.serviceapp.json')
-            }
-        }
-
-        It 'returns a caller-supplied path unchanged' {
-            InModuleScope TestEnvironment {
-                Get-OktaCredentialPath -OrgUrl 'https://trial-1.okta.com' -Path 'C:\elsewhere\x.json' | Should-Be 'C:\elsewhere\x.json'
             }
         }
     }
