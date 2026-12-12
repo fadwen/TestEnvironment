@@ -216,7 +216,10 @@ All notable changes to this module are recorded here. Format follows
 - **`Remove-TestEnvironment -Provider AD` tells a search that failed from one that found nothing.**
   When the DNS server or the search for password policies did not answer, the zones and policies
   stayed in the domain and the result listed no error. Both are errors now, and so is a failed
-  search for organisational units, for objects moved out of the seed OU, or for a DNS delegation.
+  search for organisational units, for objects moved out of the seed OU, for a DNS delegation, or
+  for the directory object that proves a DNS zone is the seed's. A Group Policy object or DNS zone
+  whose removal fails because a file was not found is an error too; it was taken for a module that
+  is not installed.
   A failed search for moved objects no longer ends the teardown. The other way round, a domain
   that was already torn down gave up to five errors for a seed OU that is not there, and gives
   none now. (#260)
@@ -224,6 +227,10 @@ All notable changes to this module are recorded here. Format follows
 - **`Remove-TestEnvironment -Provider AD` removes the seeded Group Policy object when the
   organisational unit it was linked to is gone.** Reading the link failed, and the policy was
   reported as an error and left in the domain. (#260)
+
+- **`New-TestEnvironment -Provider AD` says so when it cannot look up a DNS zone in the
+  directory.** A failed lookup of an existing zone was reported as a zone that somebody else
+  created, and one of a zone it had just created as a warning only. (#260)
 
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each

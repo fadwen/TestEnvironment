@@ -193,6 +193,26 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
+    It 'says a zone could not be looked up, and never that it is somebody else''s, when <Case>' -ForEach @(
+        @{ Case = 'the zone exists'; Exists = $true; Created = 0; Message = '*could not be reached*' }
+        @{ Case = 'it just created the zone'; Exists = $false; Created = 2; Message = '*was created, but*Remove it by hand*could not be reached*' }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Exists = $Exists; Created = $Created; Message = $Message } {
+            param($Exists, $Created, $Message)
+            $script:ZoneExists = $Exists
+            Mock Get-DnsServerZone { if ($script:ZoneExists) { [PSCustomObject]@{ ZoneName = $Name } } }
+            Mock Get-ADObject { Write-Error 'The directory could not be reached' -Category ResourceUnavailable }
+
+            $r = New-ADTestDnsZone -SkipDeviceRecords -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+            $r.ZonesCreated | Should-Be $Created
+            @($r.Errors) | Should-BeCollection -Count 2
+            @($r.Errors -like $Message) | Should-BeCollection -Count 2
+            @($r.Errors -like '*cannot prove*') | Should-BeCollection -Count 0
+            Should-NotInvoke Set-ADObject
+        }
+    }
+
     It 'warns and creates nothing when the DnsServer module is absent' {
         InModuleScope TestEnvironment {
             Mock Import-Module { throw 'The specified module ''DnsServer'' was not loaded.' }

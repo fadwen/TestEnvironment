@@ -7,6 +7,12 @@
         Performs a complete cleanup of test data including users, devices, security groups,
         and optionally OUs. Includes safety checks and progress reporting.
 
+        A container that does not exist holds nothing to remove, so a teardown of a domain that
+        holds no seeded objects reports no error. A search that fails for any other reason is listed
+        in Errors, because the step cannot know what it left behind. A DNS server that does not
+        answer is listed only when the directory holds a seeded zone, or could not be asked, so a
+        controller that does not run DNS is no error.
+
     .PARAMETER Keep
         Object types to leave in place: Users, Devices, ServiceAccounts, Groups,
         PasswordPolicies, GroupPolicies, Dns. Users also keeps the seeded contacts, the
@@ -19,10 +25,6 @@
         module cannot prove it created, or that still holds an object it cannot prove it created
         or an object of a type -Keep names, is left standing with a warning, and so is every OU
         above it. An OU is not removed on a search of its contents that failed; that is an error.
-
-        A container that does not exist holds nothing to remove, so a teardown of a domain that
-        holds no seeded objects reports no error. A search that fails for any other reason is listed
-        in Errors, because the step cannot know what it left behind.
 
     .PARAMETER VaultName
         Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment"
@@ -242,6 +244,25 @@
             } else {
                 Write-Warning "Error searching for ${Subject}: $($Failure.Exception.Message)"
                 $script:Errors.Add("$Label search error: $($Failure.Exception.Message)")
+            }
+        }
+
+        # Says whether a step's module could be loaded. The import is tried on its own, because a
+        # file that is not found means "not installed" here and nowhere else: the same exception
+        # from a removal is a removal that failed.
+        $importStepModule = {
+            param([string]$ModuleName, [string]$Label)
+
+            try {
+                Import-Module -Name $ModuleName -ErrorAction Stop -Verbose:$false
+                $true
+            } catch [System.IO.FileNotFoundException] {
+                Write-Verbose "The $ModuleName module is not available - skipping its step"
+                $false
+            } catch {
+                Write-Warning "Failed to load the $ModuleName module: $($_.Exception.Message)"
+                $script:Errors.Add("$Label removal error: $($_.Exception.Message)")
+                $false
             }
         }
 
@@ -519,11 +540,9 @@
             # Matched on the marker in the comment as well as the name: deleting a GPO is
             # not recoverable, and a real policy that happened to share the name must not
             # be removed by a test teardown.
-            if ('GroupPolicies' -notin $Keep) {
+            if ('GroupPolicies' -notin $Keep -and (& $importStepModule 'GroupPolicy' 'Group Policy')) {
                 Write-TestMessage -Message "Removing test Group Policy objects..." -Type Info
                 try {
-                    Import-Module GroupPolicy -ErrorAction Stop -Verbose:$false
-
                     $policy = Get-ADTestPolicySetting -DomainDN $domain.DomainDN
                     $testGpo = $null
                     try {
@@ -544,11 +563,18 @@
                         # too, but doing it explicitly keeps the intent readable and survives a
                         # partially removed OU tree. A target that is gone raises an error that
                         # -ErrorAction does not silence, and it must not keep the policy alive.
+                        # Nor does a link that could not be read, which is only worth a warning:
+                        # Remove-GPO still runs, and reports its own failure.
                         $inheritance = $null
                         try {
                             $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction Stop
                         } catch {
-                            Write-Verbose "No link read on $($policy.LinkTarget): $($_.Exception.Message)"
+                            if (Test-ADTestNotFoundError -ErrorRecord $_) {
+                                Write-Verbose "Nothing to unlink: $($policy.LinkTarget) is not there"
+                            } else {
+                                Write-Warning ("Could not read the Group Policy links on " +
+                                    "$($policy.LinkTarget): $($_.Exception.Message)")
+                            }
                         }
                         if ($inheritance -and @($inheritance.GpoLinks |
                                     Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0) {
@@ -566,8 +592,6 @@
                         $script:GroupPoliciesRemoved++
                         Write-Verbose "Removed Group Policy: $($policy.Name)"
                     }
-                } catch [System.IO.FileNotFoundException] {
-                    Write-Verbose "GroupPolicy module not available - skipping policy removal"
                 } catch {
                     Write-Warning "Failed to remove test Group Policy: $($_.Exception.Message)"
                     $script:Errors.Add("Group Policy removal error: $($_.Exception.Message)")
@@ -579,10 +603,9 @@
             # nothing is deleted one name at a time. Only a zone carrying the seed tag in
             # adminDescription is ours; the domain's own zone never matches, and a zone that
             # shares the seed's name without the tag is reported and left standing.
-            if ('Dns' -notin $Keep) {
+            if ('Dns' -notin $Keep -and (& $importStepModule 'DnsServer' 'DNS zone')) {
                 Write-TestMessage -Message "Removing seeded DNS zones..." -Type Info
                 try {
-                    Import-Module DnsServer -ErrorAction Stop -Verbose:$false
                     $seedTag = (Get-ADTestSeedMarker).Tag
                     $zone = Get-ADTestSeedZone -Domain $domain
                     $dnsTarget = @{}
@@ -597,29 +620,40 @@
                             DomainDN = $domain.DomainDN
                             ForestDN = $domain.ForestDN
                         }
+                        $dnsZone = $null
+                        $serverFailure = $null
                         try {
                             $dnsZone = Get-DnsServerZone -Name $zoneName @dnsTarget -ErrorAction Stop
                         } catch {
-                            $dnsZone = $null
-                            if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) {
-                                # A controller that does not run DNS fails here on every teardown. The
-                                # seed's zones are directory objects, so the directory says whether one
-                                # was left behind.
-                                $leftZone = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
-                                if ($leftZone -and $leftZone.adminDescription -eq $seedTag) {
-                                    Write-Warning ("The DNS zone '$zoneName' was not removed, because the DNS " +
-                                        "server did not answer: $($_.Exception.Message)")
-                                    $script:Errors.Add("DNS zone search error: $zoneName")
-                                } else {
-                                    Write-Verbose "The DNS server did not answer, and no seeded $zoneName exists"
-                                }
-                            }
+                            if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { $serverFailure = $_ }
                         }
-                        if (-not $dnsZone) {
+                        if (-not $dnsZone -and -not $serverFailure) {
                             continue
                         }
 
-                        $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
+                        # Asked in both cases: the tag on the directory object is what proves a zone
+                        # the server lists, and when the server did not answer, which a controller
+                        # that does not run DNS never does, it says whether a zone was left behind.
+                        try {
+                            $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
+                        } catch {
+                            Write-Warning ("The DNS zone '$zoneName' was not removed if it is there, because " +
+                                "its directory object could not be looked up: $($_.Exception.Message)")
+                            $script:Errors.Add("DNS zone search error: $zoneName")
+                            continue
+                        }
+
+                        if ($serverFailure) {
+                            if ($zoneObject -and $zoneObject.adminDescription -eq $seedTag) {
+                                Write-Warning ("The DNS zone '$zoneName' was not removed, because the DNS " +
+                                    "server did not answer: $($serverFailure.Exception.Message)")
+                                $script:Errors.Add("DNS zone search error: $zoneName")
+                            } else {
+                                Write-Verbose "The DNS server did not answer, and no seeded $zoneName exists"
+                            }
+                            continue
+                        }
+
                         if (-not $zoneObject -or $zoneObject.adminDescription -ne $seedTag) {
                             Write-Warning ("The DNS zone '$zoneName' exists but does not carry $seedTag in " +
                                 'adminDescription, so this module cannot prove it created it. Leaving it alone.')
@@ -678,8 +712,6 @@
                             }
                         }
                     }
-                } catch [System.IO.FileNotFoundException] {
-                    Write-Verbose 'DnsServer module not available - skipping DNS zone removal'
                 } catch {
                     Write-Warning "Failed to remove the seeded DNS zones: $($_.Exception.Message)"
                     $script:Errors.Add("DNS zone removal error: $($_.Exception.Message)")
