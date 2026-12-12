@@ -2235,8 +2235,12 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                         $allowedOperator = if ($isNegated) { 'Or' } else { 'And' }
                         if ($node.Operator -ne $allowedOperator) { $problem = 'is overruled' }
                     } elseif ($node -is "$language.AssignmentStatementAst") {
+                        # A variable with a qualifier, such as $script:go, can be read in any
+                        # function, and $null throws the answer away.
                         $target = & $getTarget $node.Left
-                        if ($null -eq $target -or $node.Operator -ne 'Equals') {
+                        if ($null -eq $target -or $node.Operator -ne 'Equals' -or
+                            -not $target.VariablePath.IsUnqualified -or
+                            $target.VariablePath.UserPath -eq 'null') {
                             $problem = 'is kept where it cannot be followed'
                             continue
                         }
@@ -2246,7 +2250,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                             foreach ($read in $scope.FindAll({
                                         param($candidate) $candidate -is "$language.VariableExpressionAst"
                                     }, $true)) {
-                                if ($read.VariablePath.UserPath -ne $name) { continue }
+                                # $local:go reads $go.
+                                $readName = $read.VariablePath.UserPath -replace '^(local|private):'
+                                if ($readName -ne $name) { continue }
                                 $holder = $read
                                 while ($holder.Parent -is "$language.AttributedExpressionAst") {
                                     $holder = $holder.Parent
@@ -2319,6 +2325,11 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             'if ($PSCmdlet.ShouldProcess($a, $b) | Out-String) { }'
             '$state.Go = $PSCmdlet.ShouldProcess($a, $b)'
             'function Test-It { return $PSCmdlet.ShouldProcess($a, $b) }'
+            'function A { $script:go = $PSCmdlet.ShouldProcess($a, $b) }; function B { if ($Force -or $script:go) { } }'
+            '$script:go = $PSCmdlet.ShouldProcess($a, $b); if ($Force -or $go) { }'
+            '$go = $PSCmdlet.ShouldProcess($a, $b); if ($Force -or $local:go) { }'
+            '$env:GO = $PSCmdlet.ShouldProcess($a, $b)'
+            '$null = $PSCmdlet.ShouldProcess($a, $b); Remove-It'
         )
         $allowed = @(
             'if ($PSCmdlet.ShouldProcess($a, $b)) { }'
