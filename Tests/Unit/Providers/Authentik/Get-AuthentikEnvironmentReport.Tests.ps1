@@ -173,7 +173,7 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'writes JSON, CSV and HTML as UTF-8 so an accented name survives, and refuses a file format with no path' {
+        It 'writes JSON, CSV and HTML as UTF-8 so an accented name survives' {
             InModuleScope TestEnvironment {
                 $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
 
@@ -192,8 +192,6 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
                 @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
                 foreach ($section in $script:AuthentikReportSections) { $page | Should-MatchString "<h2>$section \(" }
                 $page | Should-MatchString 'charset="utf-8"'
-
-                { Get-AuthentikEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*OutputPath*'
             }
         }
 
@@ -204,6 +202,15 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
                 foreach ($section in $script:AuthentikReportSections) {
                     Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
                 }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'refuses a file format with no path' {
+            InModuleScope TestEnvironment {
+                { Get-AuthentikEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*OutputPath*'
             }
         }
     }

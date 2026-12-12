@@ -55,11 +55,21 @@ Describe 'Get-AuthentikAccessToken' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'reads the record for a named instance when not connected, and refuses with nothing to go on' {
+        It 'reads the record for a named instance when not connected' {
             InModuleScope TestEnvironment {
                 Mock Get-AuthentikConnection { $null }
 
                 Get-AuthentikAccessToken -BaseUrl 'https://auth.example.com' -AsPlainText | Should-Be 'RECORD-TOKEN'
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'refuses with no connection and no instance named' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikConnection { $null }
+
                 { Get-AuthentikAccessToken } | Should-Throw -ExceptionMessage '*Not connected*'
             }
         }

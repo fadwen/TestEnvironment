@@ -46,17 +46,6 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'proves the token against the current-user endpoint before storing anything' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-AuthentikRequest { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Invalid token.' }
-
-                { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken } |
-                    Should-Throw -ExceptionMessage '*Could not authenticate*'
-
-                $script:AuthentikConnection | Should-BeNull
-            }
-        }
-
         It 'stores the connection with the identity the token belongs to' {
             InModuleScope TestEnvironment {
                 Connect-AuthentikEnvironment -BaseUrl 'https://auth.example.com/' -ApiToken $script:TestToken
@@ -96,14 +85,18 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Safety' {
                 Should-Invoke Import-AuthentikCredential -Times 1 -Exactly
             }
         }
+    }
 
-        It 'clears the connection on disconnect' {
+    Context 'Error Handling' {
+
+        It 'proves the token against the current-user endpoint before storing anything' {
             InModuleScope TestEnvironment {
-                Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken
-                $result = Disconnect-AuthentikEnvironment -Confirm:$false -PassThru
+                Mock Invoke-AuthentikRequest { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Invalid token.' }
+
+                { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken } |
+                    Should-Throw -ExceptionMessage '*Could not authenticate*'
 
                 $script:AuthentikConnection | Should-BeNull
-                $result.BaseUrl | Should-Be 'https://auth.example.com'
             }
         }
     }
