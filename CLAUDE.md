@@ -630,22 +630,24 @@ that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fi
 ./Build/Publish-Module.ps1 -WhatIf      # full release rehearsal, publishes nothing
 ```
 
-The unit suite has a time budget in place of TST-47's 30 seconds, which a suite of about 4,200
-tests cannot meet: 0.1 seconds for each test that ran on PowerShell 7 and 0.15 on Windows
-PowerShell, which is 425 and 638 seconds for 4,248 tests. That is about the slowest of the CI
-runs from 2026-12-05 to 2026-12-07 in which no test failed, with 4,110 to 4,249 tests (97 jobs on
-7.6 with coverage: 185 to 420 seconds, median 292, 0.044 to 0.099 seconds a test; 96 on 5.1: 218
-to 631, median 378, 0.053 to 0.149). `Invoke-UnitTest.ps1` warns over the budget and fails a
-quarter over it; `-DurationBudget 0` turns that off on a slower workstation, and a run of part of
-the suite, by `-Path` or `-TagFilter`, has no budget unless one is passed. The budget was a
-fixed 300 and 500 seconds, measured at about 3,800 tests, and at 4,200 it failed 7.6 jobs in which
-every test passed; a time for each test grows with the suite, so adding tests needs no new figure.
-The time a job takes varies by more than two to one with the runner it lands on - on one day the
-suite took 206 to 420 seconds on 7.6 while it grew by two tests in a hundred - so the budget sits
-above the slowest runner and catches a large slowdown, not every one. The figure is Pester's own duration, the `in S seconds` line the
-script prints in each test job, not the step time on the Actions page, which adds the import and
-the coverage report and is about 50 seconds longer on 7.6. A change that makes each test slower
-raises the time for a test in `Tests/Helpers/UnitTestGate.ps1` and here, measured the same way.
+The unit suite has a time budget in place of TST-47's 30 seconds, which a suite of about 4,700
+tests cannot meet: 0.12 seconds for each test that ran on PowerShell 7 and 0.15 on Windows
+PowerShell, which is 564 and 705 seconds for 4,700 tests. That is about the slowest of the CI runs
+from 2026-12-08 to 2026-12-12, with 4,261 to 4,702 tests, all of which passed every test: 176 jobs
+on 7.6 with coverage took 213 to 645 seconds, median 402, and 171 on 5.1 took 282 to 791, median
+528. Two contract tests that looked every command name up with `Get-Command` were 14 percent of that
+and no longer do it; without those two the jobs took 0.042 to 0.120 seconds a test on 7.6 and 0.055
+to 0.147 on 5.1. `Invoke-UnitTest.ps1` warns over the budget and fails a quarter over it;
+`-DurationBudget 0` turns that off on a slower workstation, and a run of part of the suite, by
+`-Path` or `-TagFilter`, has no budget unless one is passed. A time for each test grows with the
+suite, so adding tests needs no new figure. The time a job takes varies by more than two to one with
+the runner it lands on, so the budget sits at the slowest runner and catches a large slowdown, not
+every one. Measure over enough days to meet a slow runner: 0.1 seconds on 7.6 came from three days
+without one, and then failed 12 of those 176 jobs. The figure is Pester's own duration, the `in S
+seconds` line the script prints in each test job, not the step time on the Actions page, which adds
+the import and the coverage report and is about 50 seconds longer on 7.6. A change that makes each
+test slower raises the time for a test in `Tests/Helpers/UnitTestGate.ps1` and here, measured the
+same way; look first for a test that has become slow, with the durations the test jobs print.
 
 The suite reaches no tenant, no domain, no org, no instance, no realm and no environment.
 `New-EntraEnvironment.Tests.ps1` carries a backstop that fails loudly if any step escapes the

@@ -1143,6 +1143,63 @@ function Test-TestStubPathLoaded {
 }
 
 
+# Filled by the first call of Get-TestWildcardPathParameter.
+$script:TestWildcardPathParameter = $null
+
+
+function Get-TestWildcardPathParameter {
+    <#
+    .SYNOPSIS
+    Maps each in-box cmdlet that has -LiteralPath to its wildcard parameter.
+
+    .DESCRIPTION
+    Lists the cmdlets of the Management, Utility and Security modules that take -LiteralPath,
+    with the name of the parameter that reads wildcards beside it: Path, or FilePath for Out-File
+    and Tee-Object. Split-Path is left out: without -Resolve it works on the string alone, and its
+    -LiteralPath cannot be combined with -Parent or -Leaf.
+
+    The modules are listed once and the map is kept for the calls that follow. Looking each name
+    up with Get-Command instead is slow, because a name that is no cmdlet, such as a function of
+    this module, makes it search every module installed.
+
+    .EXAMPLE
+    (Get-TestWildcardPathParameter)['Out-File']
+
+    Returns FilePath.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Collections.Hashtable. The cmdlet's name is the key, in any letter case, and the
+    parameter's name the value.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param()
+
+    if ($null -eq $script:TestWildcardPathParameter) {
+        $map = @{}
+        $inBox = 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security'
+        # A cmdlet of a module that is not loaded is listed without its parameters.
+        Import-Module -Name $inBox -ErrorAction Stop
+        foreach ($command in Get-Command -Module $inBox -CommandType Cmdlet -ErrorAction Stop) {
+            if ($command.Name -eq 'Split-Path' -or -not $command.Parameters.ContainsKey('LiteralPath')) {
+                continue
+            }
+            foreach ($parameter in 'Path', 'FilePath') {
+                if ($command.Parameters.ContainsKey($parameter)) {
+                    $map[$command.Name] = $parameter
+                    break
+                }
+            }
+        }
+        $script:TestWildcardPathParameter = $map
+    }
+    $script:TestWildcardPathParameter
+}
+
+
 function Get-TestPathArgument {
     <#
     .SYNOPSIS
@@ -1158,8 +1215,8 @@ function Get-TestPathArgument {
     with the parameter name, bound by position, or as a Path key of a table splatted into the call,
     as Get-TestSplatTable resolves it. Out-File and Tee-Object name the same parameter -FilePath,
     and it is read the same way. A splat whose table cannot be read is emitted too, because
-    the path it may carry has not been read. Split-Path is left out: without -Resolve it works on
-    the string alone, and its -LiteralPath cannot be combined with -Parent or -Leaf.
+    the path it may carry has not been read. Get-TestWildcardPathParameter says which cmdlets
+    are read.
 
     A path that is piped to the command as a string, as in $path | Get-Content, binds to -Path as
     well and is not found: the type of what a pipeline carries cannot be read from the source.
@@ -1197,8 +1254,7 @@ function Get-TestPathArgument {
     )
 
     $language = 'System.Management.Automation.Language'
-    $inBox = 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security'
-    $judged = @{}
+    $judged = Get-TestWildcardPathParameter
     $calls = $Ast.FindAll({
             param($node) $node -is [System.Management.Automation.Language.CommandAst]
         }, $true)
@@ -1207,21 +1263,8 @@ function Get-TestPathArgument {
         if (-not $name) {
             continue
         }
-        if (-not $judged.ContainsKey($name)) {
-            $command = Get-Command -Name $name -CommandType Cmdlet -ErrorAction SilentlyContinue |
-                Select-Object -First 1
-            # The name of the parameter that reads wildcards, or nothing when the command is
-            # not judged. Out-File and Tee-Object call theirs FilePath.
-            $judged[$name] = $null
-            $isJudged = $null -ne $command -and $name -ne 'Split-Path' -and
-                $inBox -contains $command.ModuleName -and $command.Parameters.ContainsKey('LiteralPath')
-            if ($isJudged) {
-                $judged[$name] = 'Path', 'FilePath' |
-                    Where-Object { $command.Parameters.ContainsKey($_) } |
-                    Select-Object -First 1
-            }
-        }
-        $wildcardName = $judged[$name]
+        # A call can name the module too, as in Microsoft.PowerShell.Management\Get-Content.
+        $wildcardName = $judged[($name -split '\\')[-1]]
         if (-not $wildcardName) {
             continue
         }

@@ -566,6 +566,13 @@ Describe 'Provider discovery' -Tag 'Unit', 'Contract' {
 
 Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
+    BeforeAll {
+        # Every cmdlet of every module installed, listed once. Get-Command with the name of a
+        # command that is no cmdlet searches all those modules each time it is asked.
+        $script:CmdletName = [System.Collections.Generic.HashSet[string]]::new(
+            [string[]]@((Get-Command -CommandType Cmdlet).Name), [System.StringComparer]::OrdinalIgnoreCase)
+    }
+
     It '<Name> defines exactly one function' -ForEach $script:FunctionFile {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$null)
         $functions = @($ast.FindAll(
@@ -591,8 +598,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     It '<Name> shadows no existing cmdlet' -ForEach $script:FunctionFile {
         # A private helper called Get-Content would be loaded ahead of the real one for every
         # other function in the module, and nothing would say so.
-        $conflicting = Get-Command -Name $BaseName -CommandType Cmdlet -ErrorAction SilentlyContinue
-        $conflicting | Should-BeFalsy
+        $script:CmdletName.Count | Should-BeGreaterThan 100
+        $script:CmdletName.Contains($BaseName) | Should-BeFalse
     }
 
     It 'defines each function name exactly once across every provider' {
@@ -2442,6 +2449,19 @@ function Set-Other($OtherSecret, $Other) { }
         )
 
         $offending | Should-BeCollection @()
+    }
+
+    It 'knows which parameter of an in-box cmdlet reads wildcards' {
+        # The test above passes when this map is empty, so its content is held here.
+        $map = Get-TestWildcardPathParameter
+
+        $map.Count | Should-BeGreaterThan 40
+        $map['get-content'] | Should-Be 'Path'
+        $map['Get-Acl'] | Should-Be 'Path'
+        $map['Out-File'] | Should-Be 'FilePath'
+        $map['Tee-Object'] | Should-Be 'FilePath'
+        $map.ContainsKey('Split-Path') | Should-BeFalse
+        $map.ContainsKey('Get-Date') | Should-BeFalse
     }
 
     It 'names the parameters of every Join-Path call' {
