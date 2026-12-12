@@ -566,6 +566,13 @@ Describe 'Provider discovery' -Tag 'Unit', 'Contract' {
 
 Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
+    BeforeAll {
+        # Every cmdlet of every module installed, listed once. Get-Command with the name of a
+        # command that is no cmdlet searches all those modules each time it is asked.
+        $script:CmdletName = [System.Collections.Generic.HashSet[string]]::new(
+            [string[]]@((Get-Command -CommandType Cmdlet).Name), [System.StringComparer]::OrdinalIgnoreCase)
+    }
+
     It '<Name> defines exactly one function' -ForEach $script:FunctionFile {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$null)
         $functions = @($ast.FindAll(
@@ -591,8 +598,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     It '<Name> shadows no existing cmdlet' -ForEach $script:FunctionFile {
         # A private helper called Get-Content would be loaded ahead of the real one for every
         # other function in the module, and nothing would say so.
-        $conflicting = Get-Command -Name $BaseName -CommandType Cmdlet -ErrorAction SilentlyContinue
-        $conflicting | Should-BeFalsy
+        $script:CmdletName.Count | Should-BeGreaterThan 100
+        $script:CmdletName.Contains($BaseName) | Should-BeFalse
     }
 
     It 'defines each function name exactly once across every provider' {
@@ -2444,6 +2451,21 @@ function Set-Other($OtherSecret, $Other) { }
         $offending | Should-BeCollection @()
     }
 
+    It 'knows which parameter of an in-box cmdlet reads wildcards' {
+        # The test above passes when this map is empty, so its content is held here.
+        $map = Get-TestWildcardPathParameter
+
+        # Two keys for each cmdlet.
+        $map.Count | Should-BeGreaterThan 80
+        $map['get-content'] | Should-Be 'Path'
+        $map['microsoft.powershell.management\get-content'] | Should-Be 'Path'
+        $map['Get-Acl'] | Should-Be 'Path'
+        $map['Out-File'] | Should-Be 'FilePath'
+        $map['Tee-Object'] | Should-Be 'FilePath'
+        $map.ContainsKey('Split-Path') | Should-BeFalse
+        $map.ContainsKey('Get-Date') | Should-BeFalse
+    }
+
     It 'names the parameters of every Join-Path call' {
         # STY-14. Join-Path takes two paths, and the module wrote the call both ways: with
         # -Path and -ChildPath, and with two positional arguments. The scope is the module
@@ -2656,12 +2678,18 @@ Get-Acl -Path "AD:\$distinguishedName"
 'text' | Out-File -FilePath $seven
 'text' | Tee-Object $eight
 'text' | Out-File -LiteralPath $nine
+Microsoft.PowerShell.Management\Get-Content -Path $ten
+Contoso.Files\Get-Content -Path $eleven
 '@
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
 
         $found = @(Get-TestPathArgument -Ast $ast)
 
-        $found | Should-BeCollection -Count 7
+        $found | Should-BeCollection -Count 8
+        # A call can name the module. Only the in-box ones are read: another module's cmdlet of
+        # the same name need not have -LiteralPath.
+        $found[7].Argument | Should-Be '$ten'
+        $found[7].Command | Should-Be 'Microsoft.PowerShell.Management\Get-Content'
         $found[5].Argument | Should-Be '$seven'
         $found[5].Command | Should-Be 'Out-File'
         $found[5].Parameter | Should-Be 'FilePath'

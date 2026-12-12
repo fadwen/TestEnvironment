@@ -29,7 +29,7 @@ The run also has a time budget. It warns when the tests take longer than the bud
 when they take more than a quarter longer than that. The budget is a time for each test that
 ran, so it grows with the suite. A run of part of the suite, with -Path or -TagFilter, has no
 budget unless -DurationBudget gives one. The time on a CI runner varies by more than two to one with
-the runner a job lands on, and the budget is set above the slowest, so it catches a large
+the runner a job lands on, and the budget is about the slowest run, so it catches a large
 slowdown when it lands rather than every slowdown. A failed budget or coverage floor is
 reported after all the figures the run measured.
 
@@ -62,8 +62,8 @@ workflow enforces. It is ignored without -Coverage.
 .PARAMETER DurationBudget
 The time budget of the run in seconds. A run that takes longer writes a warning, and one that
 takes more than a quarter longer fails. The default is the number of tests that ran times the
-time measured on CI for the running edition of PowerShell, 0.1 seconds a test on PowerShell 7
-and 0.15 on Windows PowerShell, which is 425 and 638 seconds for 4,248 tests. The time is
+time measured on CI for the running edition of PowerShell, 0.12 seconds a test on PowerShell 7
+and 0.15 on Windows PowerShell, which is 564 and 705 seconds for 4,700 tests. The time is
 Pester's own duration, the one the summary line prints. 0 turns the check off, for a
 workstation that is slower than the CI runners. With -Path or -TagFilter the default is 0,
 because the time for a test was measured on the whole suite.
@@ -205,23 +205,23 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
 # both are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
-# The standards give a unit suite 30 seconds (TST-47). This suite has about 4,200 tests and runs
+# The standards give a unit suite 30 seconds (TST-47). This suite has about 4,700 tests and runs
 # for minutes, so the budget is measured on CI instead. The figure is Pester's own duration, the
 # "in S seconds" line this script prints; the step time the Actions page shows is larger, by the
 # import and, with -Coverage, by building the coverage report, so it is not the figure to measure.
-# The quality-gate runs from 2026-12-05 to 2026-12-07 in which no test failed, with 4,110 to
-# 4,249 tests, took 185 to 420 seconds, median 292, in 97 PowerShell 7.6 jobs, which also
-# measure coverage, and 218 to 631, median 378, in 96 Windows PowerShell 5.1 jobs. That is
-# 0.044 to 0.099 seconds a test on 7.6 and 0.053 to 0.149 on 5.1. The spread is the runner a job
-# lands on and not the suite: on 2026-12-07 it took 206 to 420 seconds on 7.6 while it grew by
-# 81 tests, two in a hundred. The
-# budget is a time for each test, 0.1 seconds on 7.6 and 0.15 on 5.1, about the slowest run,
-# times the tests that ran, and the run fails a quarter over it. It was a fixed 300 and 500
-# seconds, measured when the suite had about 3,800 tests, and with 4,200 it failed 7.6 jobs in
-# which every test passed. A budget for each test does not need measuring again when tests are
-# added, and still means what it did: a budget failure is a suite slower than the slowest
-# runner has made it. The price is that it catches a large slowdown, not every one: on a fast
-# runner the suite can become more than twice as slow before a run fails.
+# The quality-gate runs from 2026-12-08 to 2026-12-12 that printed it, with 4,261 to 4,702 tests,
+# took 213 to 645 seconds, median 402, in 176 PowerShell 7.6 jobs, which also measure coverage, and
+# 282 to 791, median 528, in 171 Windows PowerShell 5.1 jobs. Every test passed in all of them.
+# About 14 percent of each was two contract tests that looked every command name up with
+# Get-Command, which the suite no longer does. Without those two tests the slowest runs took 0.120
+# seconds a test on 7.6 and 0.147 on 5.1, and the medians 0.077 and 0.100. The spread is the runner
+# a job lands on and not the suite.
+# The budget is a time for each test, 0.12 seconds on 7.6 and 0.15 on 5.1, about the slowest run,
+# times the tests that ran, and the run fails a quarter over it. It was 0.1 on 7.6, the slowest of
+# three days in which no runner was as slow as later ones, and 12 of the 176 jobs failed it. A
+# budget for each test does not need measuring again when tests are added, and a failure means a
+# suite slower than the slowest runner has made it. The price is that it catches a large slowdown,
+# not every one: on a fast runner the suite can become more than twice as slow before a run fails.
 # The edition is read here and not through Get-TestRuntime, which the module invariant names as
 # the one place that reads it, because this script does not ship and the module is not imported
 # until Pester runs. The contract test for that invariant covers shipped code only.
