@@ -70,11 +70,12 @@ BeforeAll {
     }
 
     # Every search inside a Start-Job script block, or with -WholeFile every search in the file:
-    # the command, whether it is scoped, and why.
+    # the command, whether it is scoped, and why. -ParsedSource reads a parsed source in place of
+    # a file.
     $script:GetJobSearch = {
-        param([string]$Name, [switch]$WholeFile)
+        param([string]$Name, [switch]$WholeFile, [System.Management.Automation.Language.Ast]$ParsedSource)
 
-        $ast = & $script:ParseSeedFile $Name
+        $ast = if ($null -ne $ParsedSource) { $ParsedSource } else { & $script:ParseSeedFile $Name }
 
         # A job's body is found wherever it was written, on the call or in a splatted table.
         $scopes = if ($WholeFile) { @($ast) } else {
@@ -93,35 +94,38 @@ BeforeAll {
                 # A splat with no table assigned before the call cannot be read, and a call that
                 # cannot be read is reported rather than judged on the rest of its text. A step
                 # reuses one name for several tables, so the table assigned last before the call
-                # is the one that counts, which is the rule Get-TestSplatTable applies.
-                $unread = [System.Collections.Generic.List[string]]::new()
-                $splats = @(foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $body)) {
-                        if ($null -eq $splat.Table) {
-                            $unread.Add('@' + $splat.Name)
-                            continue
-                        }
-                        $keys = @($splat.Table.KeyValuePairs |
+                # is the one that counts, with every other one a branch can leave there, which is
+                # the rule Get-TestSplatTable applies. Each set of tables the call can get is
+                # judged on its own: merged, one branch's SearchBase, or its check that an account
+                # name is free, would speak for a search in another.
+                $judged = @(foreach ($set in @(Get-TestSplatSet -Command $call -Scope $body)) {
+                        $tables = @($set.Splats | ForEach-Object { $_.Table } | Where-Object { $_ })
+                        $keys = @($parameters) + @($tables | ForEach-Object { $_.KeyValuePairs } |
                                 ForEach-Object { $_.Item1.Extent.Text.Trim("'", '"') })
+                        # The call as a reader has to take it in: its own text and what it splats.
+                        $text = (@($call.Extent.Text) + @($tables | ForEach-Object { $_.Extent.Text })) -join ' '
+
+                        # A sAMAccountName is unique across the whole domain, so the check that an
+                        # account already exists before creating it has to search the domain, not
+                        # the seed OU.
+                        $uniquenessCheck = $text -match '-?Filter\s*=?\s*\(?\s*"SamAccountName -eq '
                         [PSCustomObject]@{
-                            SearchBase = $keys -contains 'SearchBase'
-                            Filter = $keys -contains 'Filter' -or $keys -contains 'LDAPFilter'
-                            Text = $splat.Table.Extent.Text
+                            Text = $text
+                            Unread = @($set.Splats | Where-Object { $null -eq $_.Table } |
+                                    ForEach-Object { '@' + $_.Name })
+                            Searches = -not $uniquenessCheck -and
+                                ($keys -contains 'Filter' -or $keys -contains 'LDAPFilter')
+                            Scoped = $keys -contains 'SearchBase'
                         }
                     })
 
-                # The call as a reader has to take it in: its own text and the tables it splats.
-                $text = (@($call.Extent.Text) + @($splats | ForEach-Object { $_.Text })) -join ' '
-
-                # A sAMAccountName is unique across the whole domain, so the check that an account
-                # already exists before creating it has to search the domain, not the seed OU.
-                $uniquenessCheck = $text -match '-?Filter\s*=?\s*\(?\s*"SamAccountName -eq '
-
+                # One object per call, so LookupCount counts calls: it searches when any set does,
+                # and is scoped when every set that searches is.
                 [PSCustomObject]@{
-                    Text = $text
-                    Unread = ($unread -join ', ')
-                    Searches = (-not $uniquenessCheck) -and ($parameters -contains 'Filter' -or $parameters -contains 'LDAPFilter' -or
-                        @($splats | Where-Object { $_.Filter }).Count -gt 0)
-                    Scoped = ($parameters -contains 'SearchBase' -or @($splats | Where-Object { $_.SearchBase }).Count -gt 0)
+                    Text = (@($judged | ForEach-Object { $_.Text }) -join ' | ')
+                    Unread = (@($judged | ForEach-Object { $_.Unread } | Select-Object -Unique) -join ', ')
+                    Searches = @($judged | Where-Object { $_.Searches }).Count -gt 0
+                    Scoped = @($judged | Where-Object { $_.Searches -and -not $_.Scoped }).Count -eq 0
                 }
             }
         }
@@ -161,6 +165,66 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
 
         $lookups.Count | Should-Be $LookupCount
         @($lookups | Where-Object { -not $_.Scoped } | ForEach-Object Text) | Should-BeCollection -Count 0
+    }
+
+    It 'counts a search splatted from a branch as scoped only when every branch scopes it: <Case>' -ForEach @(
+        @{
+            Case = 'the first branch without SearchBase'
+            Source = @(
+                'if ($byName) {'
+                '    $query = @{ Filter = "Name -eq ''x''" }'
+                '} else {'
+                '    $query = @{ Filter = "Name -eq ''y''"; SearchBase = $SeedRoot }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $false
+        }
+        @{
+            Case = 'SearchBase in both branches'
+            Source = @(
+                'if ($byName) {'
+                '    $query = @{ Filter = "Name -eq ''x''"; SearchBase = $SeedRoot }'
+                '} else {'
+                '    $query = @{ Filter = "Name -eq ''y''"; SearchBase = $SeedRoot }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $true
+        }
+        @{
+            Case = 'an unscoped search beside a check that an account name is free'
+            Source = @(
+                'if ($byName) {'
+                '    $query = @{ Filter = "Name -eq ''x''" }'
+                '} else {'
+                '    $query = @{ Filter = "SamAccountName -eq ''x''" }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $false
+        }
+        @{
+            Case = 'a scoped search beside a read by identity, which takes no SearchBase'
+            Source = @(
+                'if ($byIdentity) {'
+                '    $query = @{ Identity = $dn }'
+                '} else {'
+                '    $query = @{ Filter = "Name -eq ''x''"; SearchBase = $SeedRoot }'
+                '}'
+                'Get-ADUser @query'
+            )
+            Scoped = $true
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput(
+            ($Source -join "`n"), [ref]$null, [ref]$null)
+
+        $searches = @(& $script:GetJobSearch -WholeFile -ParsedSource $ast)
+
+        $searches | Should-BeCollection -Count 1
+        $searches[0].Searches | Should-BeTrue
+        $searches[0].Scoped | Should-Be $Scoped
     }
 
     It 'passes the seed root OU into the manager job' {

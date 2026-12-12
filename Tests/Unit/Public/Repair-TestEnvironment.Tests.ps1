@@ -33,13 +33,15 @@ BeforeAll {
 
         .DESCRIPTION
         Reads every New-TestEnvironmentCheck call in a parsed source, with its arguments on the
-        call and in any table it splats, and emits one object per call. Kind is Count for an
-        observational count (-FoundCount and no -ExpectedCount), Judged for every other check,
-        with the literal -Name in Name, and Unreadable for a call whose arguments or name cannot
-        be read from the source: a splat with no hashtable before it, an argument with no
-        parameter name, a name that matches no parameter or several, a parameter with no value,
-        or a judged check whose -Name is not a string constant. A judged check the repair map
-        must cover is never left out without saying so.
+        call and in any table it splats, and emits one object for each set of tables the call can
+        be given, so a call whose table differs by branch makes one check for each branch, each
+        judged on its own. Kind is Count for an observational count (-FoundCount and no
+        -ExpectedCount), Judged for every other check, with the literal -Name in Name, and
+        Unreadable for a check whose arguments or name cannot be read from the source: a splat
+        whose table cannot be read, an argument with no parameter name, a name that matches no
+        parameter or several, a parameter with no value, or a judged check whose -Name is not a
+        string constant. A judged check the repair map must cover is never left out without
+        saying so.
 
         Every parameter name, on the call or as a splat key, is resolved against the command's
         own parameters the way PowerShell binds it: the exact name or an alias, else the one
@@ -57,7 +59,7 @@ BeforeAll {
         .EXAMPLE
         Get-TestVerifierCheck -Ast $ast -Path $file -Parameter $script:CheckParameter
 
-        Emits one object for each New-TestEnvironmentCheck call in the file.
+        Emits one object for each check the New-TestEnvironmentCheck calls in the file can build.
 
         .INPUTS
         None.
@@ -130,54 +132,61 @@ BeforeAll {
                     $arguments[$bound.Name] = $value
                 } elseif ($element -is [System.Management.Automation.Language.VariableExpressionAst] -and
                     $element.Splatted) {
-                    # Resolved by Get-TestSplatTable below.
+                    # Resolved by Get-TestSplatSet below.
                     continue
                 } else {
                     $problem = "an argument with no parameter name: $($element.Extent.Text)"
                 }
             }
 
-            foreach ($splat in @(Get-TestSplatTable -Command $call -Scope $Ast)) {
-                if ($null -eq $splat.Table) {
-                    $problem = "@$($splat.Name) is splatted, and no hashtable is assigned to it before the call"
-                    continue
-                }
-                foreach ($pair in $splat.Table.KeyValuePairs) {
-                    $value = $pair.Item2
-                    $isOneExpression = $value -is [System.Management.Automation.Language.PipelineAst] -and
-                        @($value.PipelineElements).Count -eq 1 -and
-                        $value.PipelineElements[0] -is [System.Management.Automation.Language.CommandExpressionAst]
-                    if ($isOneExpression) {
-                        $value = $value.PipelineElements[0].Expression
-                    }
-                    $bound = & $resolve $pair.Item1.Extent.Text.Trim('''', '"')
-                    if ($bound -is [string]) {
-                        $problem = $bound
+            # A problem on the call itself is every set's; one in a table is that set's alone.
+            foreach ($set in @(Get-TestSplatSet -Command $call -Scope $Ast)) {
+                $setArguments = $arguments.Clone()
+                $reason = $problem
+                foreach ($splat in $set.Splats) {
+                    if ($null -eq $splat.Table) {
+                        $reason = "@$($splat.Name) is splatted, and its table cannot be read"
                         continue
                     }
-                    $arguments[$bound.Name] = $value
+                    foreach ($pair in $splat.Table.KeyValuePairs) {
+                        $value = $pair.Item2
+                        $isOneExpression = $value -is [System.Management.Automation.Language.PipelineAst] -and
+                            @($value.PipelineElements).Count -eq 1 -and
+                            $value.PipelineElements[0] -is [System.Management.Automation.Language.CommandExpressionAst]
+                        if ($isOneExpression) {
+                            $value = $value.PipelineElements[0].Expression
+                        }
+                        $bound = & $resolve $pair.Item1.Extent.Text.Trim('''', '"')
+                        if ($bound -is [string]) {
+                            $reason = $bound
+                            continue
+                        }
+                        $setArguments[$bound.Name] = $value
+                    }
                 }
-            }
 
-            $kind = 'Judged'
-            $name = $null
-            if ($null -ne $problem) {
-                $kind = 'Unreadable'
-            } elseif ($arguments.ContainsKey('FoundCount') -and -not $arguments.ContainsKey('ExpectedCount')) {
-                $kind = 'Count'
-            } elseif ($arguments['Name'] -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
-                $name = $arguments['Name'].Value
-            } else {
-                $kind = 'Unreadable'
-                $problem = 'a judged check whose -Name is not a string constant'
-            }
+                $kind = 'Judged'
+                $name = $null
+                $isCount = $setArguments.ContainsKey('FoundCount') -and
+                    -not $setArguments.ContainsKey('ExpectedCount')
+                if ($null -ne $reason) {
+                    $kind = 'Unreadable'
+                } elseif ($isCount) {
+                    $kind = 'Count'
+                } elseif ($setArguments['Name'] -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                    $name = $setArguments['Name'].Value
+                } else {
+                    $kind = 'Unreadable'
+                    $reason = 'a judged check whose -Name is not a string constant'
+                }
 
-            [PSCustomObject]@{
-                PSTypeName = 'TestEnvironment.Tests.VerifierCheck'
-                Kind = $kind
-                Name = $name
-                Location = $location
-                Reason = $problem
+                [PSCustomObject]@{
+                    PSTypeName = 'TestEnvironment.Tests.VerifierCheck'
+                    Kind = $kind
+                    Name = $name
+                    Location = $location
+                    Reason = $reason
+                }
             }
         }
     }
@@ -314,6 +323,50 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
                 'Judged Seats snippet:11', 'Judged Licences snippet:13', 'Unreadable  snippet:14',
                 'Unreadable  snippet:15', 'Judged Sites snippet:16', 'Unreadable  snippet:17'
             ) -join '; ')
+    }
+
+    It 'makes one check for each table a branch can splat into the call' {
+        # Reading only the last table written would judge Groups and never ask the repair map
+        # about Users, which the same call reports when the other branch runs.
+        $snippet = @(
+            'if ($byGroup) {'
+            '    $pairs = @{ Name = ''Users''; Expected = $a; Found = $b }'
+            '} else {'
+            '    $pairs = @{ Name = ''Groups''; Expected = $a; Found = $b }'
+            '}'
+            '$checks.Add((New-TestEnvironmentCheck @pairs))'
+        ) -join [Environment]::NewLine
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Parameter $script:CheckParameter |
+                ForEach-Object { '{0} {1} {2}' -f $_.Kind, $_.Name, $_.Location })
+
+        ($found -join '; ') | Should-Be 'Judged Groups snippet:6; Judged Users snippet:6'
+    }
+
+    It 'reports only the branch it cannot read: <Case>' -ForEach @(
+        @{ Case = 'a table that is no literal'; Table = 'Get-Pair'; Reason = '*its table cannot be read' }
+        @{ Case = 'a key that is no parameter'; Table = '@{ Name = ''Users''; Bogus = 1 }'; Reason = '-Bogus matches no parameter*' }
+    ) {
+        $snippet = @(
+            'if ($byGroup) {'
+            "    `$pairs = $Table"
+            '} else {'
+            '    $pairs = @{ Name = ''Groups''; Expected = $a; Found = $b }'
+            '}'
+            '$checks.Add((New-TestEnvironmentCheck @pairs))'
+        ) -join [Environment]::NewLine
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Parameter $script:CheckParameter)
+
+        $found | Should-BeCollection -Count 2
+        $judged = @($found | Where-Object { $_.Kind -eq 'Judged' })
+        $judged | Should-BeCollection -Count 1
+        $judged[0].Name | Should-Be 'Groups'
+        $unreadable = @($found | Where-Object { $_.Kind -eq 'Unreadable' })
+        $unreadable | Should-BeCollection -Count 1
+        $unreadable[0].Reason | Should-BeLikeString $Reason
     }
 
     It 'the <Name> provider''s repair map covers every check its verifier judges, with steps the orchestrator knows' -ForEach $script:Provider {

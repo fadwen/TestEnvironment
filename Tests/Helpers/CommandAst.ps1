@@ -139,48 +139,480 @@ function Get-TestVariableScope {
 }
 
 
+# Follows one variable through a script block and collects what it can hold where a call reads it.
+# Get-TestSplatTable builds it and describes the rules. A state is the set of values the variable
+# can hold at a point, one bit for each: 1 is a table no literal shows, 2 is no value at all, and
+# each hashtable literal has a bit of its own. 0 is a point no path reaches.
+class TestSplatFlow {
+    static [System.Runtime.CompilerServices.ConditionalWeakTable[object, object]]$Candidates =
+        [System.Runtime.CompilerServices.ConditionalWeakTable[object, object]]::new()
+
+    [string]$Name
+    # The call, or the script block around it when the variable belongs to the code outside.
+    [object]$Target
+    # The nodes that assign, change, read or jump, and everything that holds one, each with the
+    # nodes of that kind directly under it. The rest of the source can only throw.
+    [System.Collections.Generic.Dictionary[object, object]]$Children
+    # How a nested script block runs, for the blocks above: EachItem, Once, or '' for its own scope.
+    [hashtable]$InlineKind
+    # The nested blocks with a scope of their own that change this scope's table.
+    [System.Collections.Generic.HashSet[object]]$Changing
+    # Whether the block in Target can run at any time after it is reached, as a function can.
+    [bool]$RunsLater
+    # The literal each bit of a state from the third on stands for, and what reached the target.
+    [System.Collections.Generic.List[object]]$Tables = [System.Collections.Generic.List[object]]::new()
+    [long]$Reached = 0
+    hidden [bool]$IsOpen
+    hidden [bool]$IsSpoiled
+    # The states in which the code being read is left other than by its end, by the kind of jump.
+    hidden [hashtable]$Exits = @{}
+
+    hidden [void] Leave([string]$Kind, [long]$State) {
+        if ($State -ne 0) {
+            $this.Exits[$Kind] = [long]$this.Exits[$Kind] -bor $State
+        }
+    }
+
+    # Takes the jumps of the given kinds out of the current ones and returns their states.
+    hidden [long] Take([string[]]$Kinds) {
+        [long]$taken = 0
+        foreach ($kind in $Kinds) {
+            $taken = $taken -bor [long]$this.Exits[$kind]
+            $this.Exits.Remove($kind)
+        }
+        return $taken
+    }
+
+    # Runs a node with no jumps pending and hands back those it made, which Merge puts back.
+    hidden [hashtable] Isolate() {
+        $outer = $this.Exits
+        $this.Exits = @{}
+        return $outer
+    }
+
+    hidden [void] Merge([hashtable]$Other) {
+        foreach ($kind in @($Other.Keys)) {
+            $this.Leave($kind, $Other[$kind])
+        }
+    }
+
+    hidden [void] Note([long]$State) {
+        if ($this.IsOpen) {
+            $this.Reached = $this.Reached -bor $State
+        }
+    }
+
+    hidden [long] RunChildren([object]$Node, [long]$State) {
+        $current = $State
+        foreach ($child in $this.Children[$Node]) {
+            $current = $this.Run($child, $current)
+        }
+        return $current
+    }
+
+    [long] Run([object]$Node, [long]$State) {
+        if ($null -eq $Node -or $State -eq 0) {
+            return $State
+        }
+        # Any statement can fail before it has done anything.
+        $this.Leave('Throw', $State)
+        $this.Note($State)
+        if (-not $this.Children.ContainsKey($Node)) {
+            return $State
+        }
+        $result = $this.RunKnown($Node, $State)
+        $this.Note($result)
+        return $result
+    }
+
+    hidden [long] RunKnown([object]$Node, [long]$State) {
+        if ($Node -is [System.Management.Automation.Language.StatementBlockAst] -or
+            $Node -is [System.Management.Automation.Language.NamedBlockAst]) {
+            return $this.RunBlock($Node, $State)
+        }
+        if ($Node -is [System.Management.Automation.Language.ScriptBlockAst]) {
+            return $this.RunScriptBlock($Node, $State)
+        }
+        if ($Node -is [System.Management.Automation.Language.IfStatementAst]) {
+            return $this.RunIf($Node, $State)
+        }
+        if ($Node -is [System.Management.Automation.Language.SwitchStatementAst]) {
+            return $this.RunSwitch($Node, $State)
+        }
+        if ($Node -is [System.Management.Automation.Language.LoopStatementAst]) {
+            return $this.RunLoop($Node, $State)
+        }
+        if ($Node -is [System.Management.Automation.Language.TryStatementAst]) {
+            return $this.RunTry($Node, $State)
+        }
+        if ($Node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+            return $this.RunAssignment($Node, $State)
+        }
+
+        $after = $this.RunChildren($Node, $State)
+        $kind = $this.JumpKind($Node)
+        if ($kind) {
+            $this.Leave($kind, $after)
+            return 0
+        }
+        if ($Node -eq $this.Target) {
+            $this.Reached = $this.Reached -bor $after
+        }
+        if ($Node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+            $this.IsName($Node.Expression)) {
+            $after = 1
+        }
+        # The right side of these may not run.
+        $isShort = $Node.GetType().Name -in 'PipelineChainAst', 'TernaryExpressionAst' -or
+            ($Node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+            $Node.Operator -in 'And', 'Or')
+        if ($isShort) {
+            $after = $State -bor $after
+        }
+        $this.Leave('Throw', $after)
+        return $after
+    }
+
+    hidden [bool] IsName([object]$Expression) {
+        return ($Expression -is [System.Management.Automation.Language.VariableExpressionAst] -and
+            $Expression.VariablePath.UserPath -eq $this.Name)
+    }
+
+    hidden [string] JumpKind([object]$Node) {
+        if ($Node -is [System.Management.Automation.Language.ThrowStatementAst]) {
+            return 'Throw'
+        }
+        if ($Node -is [System.Management.Automation.Language.ExitStatementAst]) {
+            return 'Exit'
+        }
+        if ($Node -is [System.Management.Automation.Language.ReturnStatementAst]) {
+            return 'Return'
+        }
+        if ($Node -is [System.Management.Automation.Language.BreakStatementAst]) {
+            return "Break:$($Node.Label)".Trim('''"')
+        }
+        if ($Node -is [System.Management.Automation.Language.ContinueStatementAst]) {
+            return "Continue:$($Node.Label)".Trim('''"')
+        }
+        if ($Node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+            $Node.Member.Extent.Text -eq 'ThrowTerminatingError') {
+            return 'Throw'
+        }
+        return ''
+    }
+
+    hidden [long] RunBlock([object]$Node, [long]$State) {
+        $outer = $this.Isolate()
+        $result = $State
+        # A process block runs once for each item, and what one leaves the next one finds.
+        $isProcess = $Node -is [System.Management.Automation.Language.NamedBlockAst] -and
+            $Node.BlockKind -eq 'Process'
+        $entry = $State
+        do {
+            $before = $entry
+            $result = $entry
+            foreach ($statement in $Node.Statements) {
+                $result = $this.Run($statement, $result)
+            }
+            if ($Node -is [System.Management.Automation.Language.NamedBlockAst]) {
+                # A return ends its own block only: the process and end blocks still run.
+                $result = $result -bor $this.Take('Return')
+            }
+            $entry = $entry -bor $result
+        } while ($isProcess -and $entry -ne $before)
+
+        $inner = $this.Exits
+        $this.Exits = $outer
+        $this.Merge($inner)
+        return $result
+    }
+
+    hidden [long] RunScriptBlock([object]$Node, [long]$State) {
+        $kind = $this.InlineKind[$Node]
+        if ($kind -eq 'Once') {
+            return $this.RunChildren($Node, $State)
+        }
+        if ($kind -eq 'EachItem') {
+            $items = $State
+            do {
+                $before = $items
+                $items = $items -bor $this.RunChildren($Node, $items)
+            } while ($items -ne $before)
+            return $items
+        }
+
+        # The block has a scope of its own. What it does to this one is read the table or change it.
+        if ($Node -eq $this.Target) {
+            $this.Reached = $this.Reached -bor $State
+            $this.IsOpen = $this.IsOpen -or $this.RunsLater
+        }
+        if (-not $this.Changing.Contains($Node)) {
+            return $State
+        }
+        # The change may not run, so the tables stay as well. A function may run again after the
+        # next assignment, so no later table is safe from it either.
+        $this.IsSpoiled = $this.IsSpoiled -or
+            $Node.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst]
+        return $State -bor 1
+    }
+
+    hidden [long] RunIf([object]$Node, [long]$State) {
+        $current = $State
+        $result = 0
+        foreach ($clause in $Node.Clauses) {
+            $current = $this.Run($clause.Item1, $current)
+            $result = $result -bor $this.Run($clause.Item2, $current)
+        }
+        # With no else, the state after the last condition goes through.
+        return $result -bor $this.Run($Node.ElseClause, $current)
+    }
+
+    hidden [long] RunSwitch([object]$Node, [long]$State) {
+        $start = $this.Run($Node.Condition, $State)
+        $outer = $this.Isolate()
+        # It runs once for each item and can run several clauses for one, so a clause can follow
+        # any other. Break leaves it, and continue goes on to the next item.
+        $after = 0
+        $left = 0
+        do {
+            $before = $after, $left
+            foreach ($clause in $Node.Clauses) {
+                $entry = $this.Run($clause.Item1, $start -bor $after)
+                $after = $after -bor $this.Run($clause.Item2, $entry)
+            }
+            if ($null -ne $Node.Default) {
+                $entry = $start -bor $after
+                $after = $after -bor $this.Run($Node.Default, $entry)
+            }
+            $after = $after -bor $this.Take(@('Continue:', "Continue:$($Node.Label)"))
+            $left = $left -bor $this.Take(@('Break:', "Break:$($Node.Label)"))
+        } while ($after -ne $before[0] -or $left -ne $before[1])
+
+        $inner = $this.Exits
+        $this.Exits = $outer
+        $this.Merge($inner)
+        $result = $after -bor $left
+        if ($null -eq $Node.Default) {
+            $result = $result -bor $start
+        }
+        return $result
+    }
+
+    hidden [long] RunLoop([object]$Node, [long]$State) {
+        $isEach = $Node -is [System.Management.Automation.Language.ForEachStatementAst]
+        $isFor = $Node -is [System.Management.Automation.Language.ForStatementAst]
+        $isDo = $Node -is [System.Management.Automation.Language.DoWhileStatementAst] -or
+            $Node -is [System.Management.Automation.Language.DoUntilStatementAst]
+        $head = $State
+        if ($isEach) {
+            $head = $this.Run($Node.Condition, $head)
+        } elseif ($isFor) {
+            $head = $this.Run($Node.Initializer, $head)
+        }
+        # A loop with no way out but a break does not go on from its condition.
+        $isEndless = (-not $isEach -and $null -eq $Node.Condition) -or
+            ($Node -is [System.Management.Automation.Language.WhileStatementAst] -and
+            $Node.Condition.Extent.Text -eq '$true')
+
+        $outer = $this.Isolate()
+        $left = 0
+        $done = 0
+        do {
+            $before = $head, $left, $done
+            $entry = $head
+            if (-not $isEach -and -not $isDo) {
+                $entry = $this.Run($Node.Condition, $entry)
+            }
+            if (-not $isDo -and -not $isEndless) {
+                $done = $done -bor $entry
+            }
+            if ($isEach -and $this.IsName($Node.Variable)) {
+                $entry = 1
+            }
+            $next = $this.Run($Node.Body, $entry)
+            $next = $next -bor $this.Take(@('Continue:', "Continue:$($Node.Label)"))
+            if ($isFor) {
+                $next = $this.Run($Node.Iterator, $next)
+            } elseif ($isDo) {
+                $next = $this.Run($Node.Condition, $next)
+                $done = $done -bor $next
+            }
+            $left = $left -bor $this.Take(@('Break:', "Break:$($Node.Label)"))
+            $head = $head -bor $next
+        } while ($head -ne $before[0] -or $left -ne $before[1] -or $done -ne $before[2])
+
+        $inner = $this.Exits
+        $this.Exits = $outer
+        $this.Merge($inner)
+        return $done -bor $left
+    }
+
+    hidden [long] RunTry([object]$Node, [long]$State) {
+        $outer = $this.Isolate()
+        $result = $this.Run($Node.Body, $State)
+        if ($Node.CatchClauses.Count -gt 0) {
+            # A catch starts from any state the body can fail in, and may fail itself.
+            $failed = $this.Take('Throw')
+            foreach ($clause in $Node.CatchClauses) {
+                $result = $result -bor $this.Run($clause.Body, $failed)
+            }
+            if (@($Node.CatchClauses | Where-Object { $_.IsCatchAll }).Count -eq 0) {
+                $this.Leave('Throw', $failed)
+            }
+        }
+
+        $inner = $this.Exits
+        $this.Exits = $outer
+        if ($null -eq $Node.Finally) {
+            $this.Merge($inner)
+            return $result
+        }
+        # The finally runs on every way out, and a jump goes on from where it ends.
+        foreach ($kind in @($inner.Keys)) {
+            $this.Leave($kind, $this.Run($Node.Finally, $inner[$kind]))
+        }
+        return $this.Run($Node.Finally, $result)
+    }
+
+    hidden [long] RunAssignment([object]$Node, [long]$State) {
+        $after = $this.RunChildren($Node, $State)
+        if ($after -eq 0) {
+            return $after
+        }
+        $this.Leave('Throw', $after)
+        $left = $Node.Left
+        while ($left -is [System.Management.Automation.Language.AttributedExpressionAst]) {
+            $left = $left.Child
+        }
+        if ($left -is [System.Management.Automation.Language.MemberExpressionAst]) {
+            $left = $left.Expression
+        } elseif ($left -is [System.Management.Automation.Language.IndexExpressionAst]) {
+            $left = $left.Target
+        } elseif ($this.IsName($left)) {
+            return $this.Assign($Node)
+        } elseif ($left -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+            $left = $left.Elements | Where-Object { $this.IsName($_) } | Select-Object -First 1
+        }
+        if ($this.IsName($left)) {
+            return 1
+        }
+        return $after
+    }
+
+    # Only = with one hashtable literal, bare or cast, gives a table whose keys are all shown.
+    static [object] LiteralOf([object]$Node) {
+        $expression = $null
+        if ($Node.Operator -eq 'Equals' -and
+            $Node.Right -is [System.Management.Automation.Language.CommandExpressionAst]) {
+            $expression = $Node.Right.Expression
+        }
+        if ($expression -is [System.Management.Automation.Language.ConvertExpressionAst]) {
+            $expression = $expression.Child
+        }
+        if ($expression -is [System.Management.Automation.Language.HashtableAst]) {
+            return $expression
+        }
+        return $null
+    }
+
+    # Whether the first node is a statement that has run whenever the second one does.
+    static [bool] RunsBefore([object]$First, [object]$Second) {
+        $list = $First.Parent
+        return (($list -is [System.Management.Automation.Language.NamedBlockAst] -or
+                $list -is [System.Management.Automation.Language.StatementBlockAst]) -and
+            $First.Extent.EndOffset -le $Second.Extent.StartOffset -and
+            $list.Extent.EndOffset -ge $Second.Extent.EndOffset)
+    }
+
+    # The nodes of a script block that can matter to some variable. One block holds many calls,
+    # and the search for them takes most of the time, so each block is searched once.
+    static [object[]] CandidatesIn([object]$Block) {
+        $known = $null
+        if (-not [TestSplatFlow]::Candidates.TryGetValue($Block, [ref]$known)) {
+            $known = @($Block.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                        $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -or
+                        $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                        $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ContinueStatementAst] -or
+                        $node -is [System.Management.Automation.Language.TrapStatementAst] -or
+                        $node -is [System.Management.Automation.Language.ForEachStatementAst]
+                    }, $true))
+            [TestSplatFlow]::Candidates.Add($Block, $known)
+        }
+        return $known
+    }
+
+    hidden [long] Assign([object]$Node) {
+        $expression = [TestSplatFlow]::LiteralOf($Node)
+        if ($null -eq $expression) {
+            return 1
+        }
+        $index = $this.Tables.IndexOf($expression)
+        if ($index -lt 0) {
+            $index = $this.Tables.Count
+            $this.Tables.Add($expression)
+        }
+        # A state has 64 bits. No source here comes near that, and one that does is not read.
+        $value = if ($index -lt 60) { [long]4 -shl $index } else { [long]1 }
+        if ($this.IsSpoiled) {
+            return $value -bor 1
+        }
+        return $value
+    }
+}
+
+
 function Get-TestSplatTable {
     <#
     .SYNOPSIS
-    Finds the hashtable each splatted variable of a command call was assigned.
+    Finds the hashtables each splatted variable of a command call can hold.
 
     .DESCRIPTION
     A suite that reads the module's source to judge a command call sees only the call's own
     elements. A parameter passed through a splatted table is not among them, so a suite that
     looks only at the call misses it and passes with nothing to judge.
 
-    For each splatted variable on the call, this finds the hashtable the call would splat: the
-    last assignment to that variable that ends before the call starts, among the assignments the
-    call can see. An assignment is visible when it is written in the script block the call is in
-    or in one that encloses it; one in a sibling function, or inside a nested script block such as
-    another job's body, sets a variable the call never sees. A step reuses one name for several
-    tables, which is why the last one before the call is the one that counts.
+    For each splatted variable on the call, this follows the variable through the source, along
+    every path that can lead to the call, and finds every hashtable literal it can hold there. A
+    step reuses one name for several tables, so a later assignment replaces an earlier one; where
+    paths meet, the tables of all of them count:
 
-    The table is read only when that last assignment gives the variable one hashtable literal, as
-    in $t = @{ ... } or $t = [ordered]@{ ... }, and nothing changes it before the call. A table
-    built from another, such as $t = $base + @{ ... } or $t = $base.Clone(), holds keys no literal
-    shows, and so does one changed after its literal by $t.Key = ..., $t['Key'] = ..., or a call
-    of its Add, Remove, Clear, Insert or RemoveAt method.
+    - Each branch of an if is a path, and so is skipping it when it has no else. The clauses of a
+      switch can follow each other in any order, because it runs once for each item.
+    - A loop, or a block that runs once for each item, may run no times, and what one pass leaves
+      the next one finds.
+    - The body of a try can fail at any statement, a catch starts from any of those points and
+      may fail itself, and a finally runs on every way out.
+    - A throw, a return, an exit, a break, a continue and $PSCmdlet.ThrowTerminatingError() go
+      where PowerShell takes them, so a branch that leaves before the call gives it nothing.
+
+    The table is read only when an assignment gives the variable one hashtable literal, as in
+    $t = @{ ... } or $t = [ordered]@{ ... }, and nothing changes it on the way to the call. A
+    table built from another, such as $t = $base + @{ ... } or $t = $base.Clone(), holds keys no
+    literal shows, and so does one changed after its literal by $t.Key = ..., $t['Key'] = ..., or
+    a call of its Add, Remove, Clear, Insert or RemoveAt method.
 
     A variable lives in the scope of the script block its assignment is written in, which for a
     block given to ForEach-Object, Where-Object, ForEach() or Where(), or dot-sourced, is the scope
-    around it (Get-TestVariableScope). An assignment written in a loop or a per-item block that does
-    not also hold the call may run no times, and the table is not read. Of the literals in the
-    branches of an if or a switch, the last one written is read. A change anywhere in the variable's
-    scope counts, in a nested block too, unless that block has a scope of its own and assigns the
-    name itself first, as a sibling function does; so does a second assignment to the name in that
-    scope. A change counts when it can run between the assignment and the call: written between
-    them; written after the call inside a loop or per-item block that holds the call and the change
-    but not the assignment, so it runs before the next call; or written anywhere after the
-    assignment when the call is in a function defined in that scope, which may run at any later
-    time.
+    around it (Get-TestVariableScope). One assigned in a sibling function, or in a nested block
+    with a scope of its own such as another job's body, is a variable the call never sees. Where
+    the call's own scope can reach it without assigning the name, the scope around it is followed
+    to the block that holds the call. A function may run any time after it is defined, so there
+    every table the variable holds from then on counts. A nested block that changes the table
+    around it counts as a change where it is written, and from then on when it is a function.
 
     What a reader of the source cannot see is not looked for: the same table changed through
-    another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to.
+    another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to; a variable set
+    by Set-Variable; and a switch whose input is empty, which runs no clause, its default
+    included. Source with a trap in it is not followed, and its tables cannot be read.
 
-    A splatted variable whose table cannot be read this way, or that has no assignment at all, is
-    emitted with an empty Table, so the caller can report a call it cannot read instead of
-    judging it by keys that are not all there.
+    One object is emitted for each table found. When the variable can also hold one that cannot
+    be read, or nothing at all, one more is emitted for it with an empty Table, so the caller can
+    report a call it cannot read instead of judging it by keys that are not all there.
 
     .PARAMETER Command
     The command call whose splatted variables are resolved.
@@ -192,14 +624,16 @@ function Get-TestSplatTable {
     .EXAMPLE
     Get-TestSplatTable -Command $call -Scope $fileAst
 
-    Emits one object for each splatted variable on the call, with the hashtable it was given.
+    Emits one object for each table a splatted variable on the call can hold.
 
     .INPUTS
     None.
 
     .OUTPUTS
-    TestEnvironment.Tests.SplatTable. Name is the variable name without the @, and Table is the
-    HashtableAst, or $null when the table cannot be read as the description says.
+    TestEnvironment.Tests.SplatTable, one for each table a splatted variable can hold at the call,
+    the last written first. Name is the variable name without the @, and Table is the
+    HashtableAst, or $null in the one object that stands for everything that cannot be read,
+    which comes before the tables.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.SplatTable')]
@@ -211,43 +645,23 @@ function Get-TestSplatTable {
         [System.Management.Automation.Language.Ast]$Scope
     )
 
-    # The script blocks whose variables the call can see: its own and every one around it.
-    $visible = [System.Collections.Generic.HashSet[object]]::new()
-    $node = Get-TestVariableScope -Ast $Command
-    while ($null -ne $node) {
-        $null = $visible.Add($node)
-        $node = Get-TestVariableScope -Ast $node
+    $isNamed = {
+        param($expression, $name)
+        $expression -is [System.Management.Automation.Language.VariableExpressionAst] -and
+        $expression.VariablePath.UserPath -eq $name
     }
-
-    $assignments = @($Scope.FindAll({
-                param($node)
-                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst]
-            }, $true))
-
-    # What changes a table in place: an assignment to one of its keys, and its mutating methods.
-    $changes = @($Scope.FindAll({
-                param($node)
-                $target = $null
-                if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-                    if ($node.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
-                        $target = $node.Left.Expression
-                    } elseif ($node.Left -is [System.Management.Automation.Language.IndexExpressionAst]) {
-                        $target = $node.Left.Target
-                    }
-                } elseif ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
-                    $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
-                    @('Add', 'Remove', 'Clear', 'Insert', 'RemoveAt') -contains $node.Member.Value) {
-                    $target = $node.Expression
-                }
-                $target -is [System.Management.Automation.Language.VariableExpressionAst]
-            }, $true))
-
-    $contains = {
-        param($outer, $inner)
-        $inner.Extent.StartOffset -ge $outer.Extent.StartOffset -and
-            $inner.Extent.EndOffset -le $outer.Extent.EndOffset
+    # Whether a script block has a parameter of the name, which then is a variable of its own.
+    $hasParameter = {
+        param($block, $name)
+        $declared = @(
+            if ($null -ne $block.ParamBlock) { $block.ParamBlock.Parameters }
+            if ($block.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                $block.Parent.Parameters
+            }
+        )
+        @($declared | Where-Object { $_ -and $_.Name.VariablePath.UserPath -eq $name }).Count -gt 0
     }
+    $mutators = 'Add', 'Remove', 'Clear', 'Insert', 'RemoveAt'
 
     foreach ($element in $Command.CommandElements) {
         $isSplat = $element -is [System.Management.Automation.Language.VariableExpressionAst] -and
@@ -257,132 +671,240 @@ function Get-TestSplatTable {
         }
 
         $name = $element.VariablePath.UserPath
-        $last = $null
-        foreach ($assignment in $assignments) {
-            $end = $assignment.Extent.EndOffset
-            if ($assignment.Left.VariablePath.UserPath -ne $name -or $end -gt $Command.Extent.StartOffset) {
-                continue
+        $tables = @{}
+        $isUnread = $false
+        $target = $Command
+        $region = Get-TestVariableScope -Ast $Command
+        while ($null -ne $target) {
+            $isInScope = $null -ne $region -and $region.Extent.StartOffset -ge $Scope.Extent.StartOffset -and
+                $region.Extent.EndOffset -le $Scope.Extent.EndOffset
+            if (-not $isInScope) {
+                # The variable is assigned nowhere the caller asked to look.
+                $isUnread = $true
+                break
             }
-            if ($null -ne $last -and $end -le $last.Extent.EndOffset) {
-                continue
-            }
-            if ($visible.Contains((Get-TestVariableScope -Ast $assignment))) {
-                $last = $assignment
-            }
-        }
 
-        # Only = with one hashtable literal, bare or cast, gives a table whose keys are all shown.
-        $table = $null
-        $isPlain = $null -ne $last -and
-            $last.Operator -eq [System.Management.Automation.Language.TokenKind]::Equals -and
-            $last.Right -is [System.Management.Automation.Language.CommandExpressionAst]
-        if ($isPlain) {
-            $expression = $last.Right.Expression
-            if ($expression -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                $expression = $expression.Child
-            }
-            if ($expression -is [System.Management.Automation.Language.HashtableAst]) {
-                $table = $expression
-            }
-        }
-
-        if ($null -ne $table) {
-            # The block the variable lives in. Between it and the call: whether the call is in a
-            # function, which may run any time after the assignment, and the loops that run the
-            # call again after a change written below it.
-            $region = Get-TestVariableScope -Ast $last
-            $callInFunction = $false
-            $loops = [System.Collections.Generic.List[object]]::new()
-            $node = $Command.Parent
-            while ($null -ne $node -and $node -ne $region) {
-                if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
-                    $callInFunction = $true
+            $jumps = [System.Collections.Generic.List[object]]::new()
+            $events = [System.Collections.Generic.List[object]]::new()
+            foreach ($node in [TestSplatFlow]::CandidatesIn($region)) {
+                if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                    if ($node.Left.Extent.Text.IndexOf($name, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+                        $null -ne $node.Left.Find({ param($part) & $isNamed $part $name }, $true)) {
+                        $events.Add($node)
+                    }
+                } elseif ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) {
+                    if ((& $isNamed $node.Expression $name) -and $mutators -contains $node.Member.Extent.Text) {
+                        $events.Add($node)
+                    } elseif ($node.Member.Extent.Text -eq 'ThrowTerminatingError') {
+                        $jumps.Add($node)
+                    }
+                } elseif ($node -is [System.Management.Automation.Language.ForEachStatementAst]) {
+                    if (& $isNamed $node.Variable $name) {
+                        $events.Add($node)
+                    }
+                } elseif ($node -is [System.Management.Automation.Language.TrapStatementAst]) {
+                    $isUnread = $true
+                } else {
+                    $jumps.Add($node)
                 }
-                $isLoop = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
-                    $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
-                    (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
-                if ($isLoop -and -not (& $contains $node $last)) {
-                    $loops.Add($node)
-                }
-                $node = $node.Parent
             }
 
-            # The assignment has to run whenever the call does. One in a loop or a per-item block
-            # that does not also hold the call may run no times, and then the call splats whatever
-            # the variable held before. A branch of an if or a switch is not judged here: the
-            # last literal written is read, as it was before per-item blocks were.
-            $node = $last.Parent
-            while ($null -ne $node -and $node -ne $region -and $null -ne $table) {
-                $isConditional = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
-                        $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
-                        (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
-                if ($isConditional -and -not (& $contains $node $Command)) {
-                    $table = $null
-                }
-                $node = $node.Parent
-            }
-
-            # A second assignment to the name in the same scope replaces the table as a change
-            # does. One in a nested block with a scope of its own sets that block's variable.
-            $sameScopeAssignments = @($assignments | Where-Object {
-                    $_ -ne $last -and $_.Left.VariablePath.UserPath -eq $name -and
-                    (Get-TestVariableScope -Ast $_) -eq $region
-                })
-
-            foreach ($change in @(@($changes) + $sameScopeAssignments)) {
-                if ($null -eq $table) {
+            if ($events.Count -eq 0) {
+                # Nothing here gives the variable a value, unless it is a parameter.
+                if (& $hasParameter $region $name) {
+                    $isUnread = $true
                     break
                 }
-                $target = if ($change -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-                    if ($change.Left -is [System.Management.Automation.Language.MemberExpressionAst]) {
-                        $change.Left.Expression
-                    } elseif ($change.Left -is [System.Management.Automation.Language.IndexExpressionAst]) {
-                        $change.Left.Target
-                    } else {
-                        $change.Left
-                    }
-                } else {
-                    $change.Expression
-                }
-                if ($target.VariablePath.UserPath -ne $name -or -not (& $contains $region $change)) {
-                    continue
-                }
+                $target = $region
+                $region = Get-TestVariableScope -Ast $region
+                continue
+            }
 
-                # A nested block with a scope of its own that assigns the name before this change
-                # has a table of its own.
-                $isShadowed = $false
-                $block = Get-TestVariableScope -Ast $change
-                while ($null -ne $block -and $block -ne $region -and -not $isShadowed) {
-                    foreach ($assignment in $assignments) {
-                        if ($assignment.Left.VariablePath.UserPath -eq $name -and
-                            $assignment.Extent.EndOffset -le $change.Extent.StartOffset -and
-                            (Get-TestVariableScope -Ast $assignment) -eq $block) {
-                            $isShadowed = $true
-                            break
+            # Most calls are given one literal, written before them in the same list of statements
+            # and never touched again. No path changes what they get, so none is followed.
+            if ($events.Count -eq 1 -and
+                $events[0] -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                (& $isNamed $events[0].Left $name) -and
+                [TestSplatFlow]::RunsBefore($events[0], $target) -and
+                (Get-TestVariableScope -Ast $events[0]) -eq $region) {
+                $literal = [TestSplatFlow]::LiteralOf($events[0])
+                if ($null -ne $literal) {
+                    $tables[$literal.Extent.StartOffset] = $literal
+                    break
+                }
+            }
+
+            $flow = [TestSplatFlow]::new()
+            $flow.Name = $name
+            $flow.Target = $target
+            $flow.InlineKind = @{}
+            $flow.Children = [System.Collections.Generic.Dictionary[object, object]]::new()
+            $flow.Changing = [System.Collections.Generic.HashSet[object]]::new()
+            # A block that is an argument of a call, or is called itself, runs where it is written.
+            $flow.RunsLater = $target -is [System.Management.Automation.Language.ScriptBlockAst] -and
+                $target.Parent.Parent -isnot [System.Management.Automation.Language.CommandAst] -and
+                $target.Parent.Parent -isnot [System.Management.Automation.Language.InvokeMemberExpressionAst]
+
+            $found = @($target) + $events.ToArray() + $jumps.ToArray()
+            foreach ($node in $found) {
+                $block = Get-TestVariableScope -Ast $node
+                if ($node -ne $target -and $block -ne $region) {
+                    # In a nested block with a scope of its own, only a change of this scope's table
+                    # matters here. One sure to assign the name first has a table of its own.
+                    $isChange = $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                        (& $isNamed $node.Expression $name)
+                    if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                        $isChange = $node.Left -is [System.Management.Automation.Language.MemberExpressionAst] -or
+                            $node.Left -is [System.Management.Automation.Language.IndexExpressionAst]
+                    }
+                    while ($isChange -and $block -ne $region) {
+                        $own = @($found | Where-Object {
+                                $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                                (& $isNamed $_.Left $name) -and
+                                [TestSplatFlow]::RunsBefore($_, $node) -and
+                                (Get-TestVariableScope -Ast $_) -eq $block
+                            })
+                        if ($own.Count -gt 0 -or (& $hasParameter $block $name)) {
+                            $isChange = $false
+                        } else {
+                            $outermost = $block
+                            $block = Get-TestVariableScope -Ast $block
                         }
                     }
-                    $block = Get-TestVariableScope -Ast $block
-                }
-                if ($isShadowed) {
-                    continue
+                    if (-not $isChange) {
+                        continue
+                    }
+                    $null = $flow.Changing.Add($outermost)
+                    $node = $outermost
                 }
 
-                $isAfterAssignment = $change.Extent.StartOffset -ge $last.Extent.EndOffset
-                $isBeforeCall = $change.Extent.EndOffset -le $Command.Extent.StartOffset
-                $isRepeated = @($loops | Where-Object { & $contains $_ $change }).Count -gt 0
-                if ($isAfterAssignment -and ($isBeforeCall -or $callInFunction -or $isRepeated)) {
-                    $table = $null
-                    break
+                # The node and everything around it, down from the region.
+                $child = $null
+                while ($null -ne $node) {
+                    $isKnown = $flow.Children.ContainsKey($node)
+                    if (-not $isKnown) {
+                        $flow.Children[$node] = [System.Collections.Generic.List[object]]::new()
+                        if ($node -is [System.Management.Automation.Language.ScriptBlockAst]) {
+                            $flow.InlineKind[$node] = Get-TestInlineBlockKind -Block $node
+                        }
+                    }
+                    if ($null -ne $child) {
+                        $flow.Children[$node].Add($child)
+                    }
+                    if ($isKnown -or $node -eq $region) {
+                        break
+                    }
+                    $child = $node
+                    $node = $node.Parent
                 }
             }
+            foreach ($list in $flow.Children.Values) {
+                if ($list.Count -lt 2) {
+                    continue
+                }
+                $list.Sort([System.Comparison[object]] {
+                        param($first, $second)
+                        $first.Extent.StartOffset.CompareTo($second.Extent.StartOffset)
+                    })
+            }
+
+            # The region itself runs once, as a dot-sourced block would.
+            $flow.InlineKind[$region] = 'Once'
+            $entry = if (& $hasParameter $region $name) { 1 } else { 2 }
+            $null = $flow.Run($region, $entry)
+
+            for ($index = 0; $index -lt $flow.Tables.Count -and $index -lt 60; $index++) {
+                if ($flow.Reached -band ([long]4 -shl $index)) {
+                    $tables[$flow.Tables[$index].Extent.StartOffset] = $flow.Tables[$index]
+                }
+            }
+            # A call no path reaches is one this cannot judge.
+            if (($flow.Reached -band 1) -or $flow.Reached -eq 0) {
+                $isUnread = $true
+            }
+            if (-not ($flow.Reached -band 2)) {
+                break
+            }
+            $target = $region
+            $region = Get-TestVariableScope -Ast $region
         }
 
-        [PSCustomObject]@{
-            PSTypeName = 'TestEnvironment.Tests.SplatTable'
-            Name = $name
-            Table = $table
+        if ($isUnread) {
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.SplatTable'
+                Name = $name
+                Table = $null
+            }
+        }
+        foreach ($offset in @($tables.Keys | Sort-Object -Descending)) {
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.SplatTable'
+                Name = $name
+                Table = $tables[$offset]
+            }
         }
     }
+}
+
+
+function Get-TestSplatSet {
+    <#
+    .SYNOPSIS
+    Lists the sets of splatted tables one command call can be given.
+
+    .DESCRIPTION
+    A splatted variable can hold a different table in each branch of an if, a switch or a try, so
+    one written call is several calls to judge. Merging the tables would judge a call by keys it
+    never gets together. This emits one set for each combination of the tables
+    Get-TestSplatTable finds, with one entry for each splatted variable, and one empty set for a
+    call that splats nothing.
+
+    Two variables assigned in the same branches are combined freely, so a set can hold a pair of
+    tables that never meet. A caller that judges every set then judges more than can happen,
+    never less.
+
+    .PARAMETER Command
+    The command call whose splatted variables are resolved.
+
+    .PARAMETER Scope
+    The part of the source the tables are looked for in, as for Get-TestSplatTable.
+
+    .EXAMPLE
+    Get-TestSplatSet -Command $call -Scope $fileAst
+
+    Emits one set for each way the branches before the call can fill its splatted variables.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.SplatSet. Splats holds the TestEnvironment.Tests.SplatTable objects of
+    the set, one for each splatted variable.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.SplatSet')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.CommandAst]$Command,
+
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Scope
+    )
+
+    $sets = @([PSCustomObject]@{ PSTypeName = 'TestEnvironment.Tests.SplatSet'; Splats = @() })
+    foreach ($group in @(Get-TestSplatTable -Command $Command -Scope $Scope | Group-Object -Property Name)) {
+        $sets = @(
+            foreach ($set in $sets) {
+                foreach ($splat in $group.Group) {
+                    [PSCustomObject]@{
+                        PSTypeName = 'TestEnvironment.Tests.SplatSet'
+                        Splats = @($set.Splats) + $splat
+                    }
+                }
+            }
+        )
+    }
+    $sets
 }
 
 
@@ -442,7 +964,9 @@ function Get-TestCommandScriptBlock {
 
     foreach ($splat in @(Get-TestSplatTable -Command $Command -Scope $Scope)) {
         if ($null -eq $splat.Table) {
-            $unread.Add($splat.Name)
+            if (-not $unread.Contains($splat.Name)) {
+                $unread.Add($splat.Name)
+            }
             continue
         }
         foreach ($pair in $splat.Table.KeyValuePairs) {
