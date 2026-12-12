@@ -17,6 +17,11 @@ function Get-ADTestDnsZoneObject {
         remove a zone this module made because it cannot prove it. That happened, which is
         why the search base is explicit here and why all three partitions are tried.
 
+        A partition this controller does not hold has no zone in it to find. When a partition
+        could not be searched for any other reason and the others hold no such zone, the command
+        ends with that error: a caller that was told "no zone" would leave a seeded one behind
+        and report nothing.
+
     .PARAMETER ZoneName
         The DNS zone name, as the DNS server reports it.
 
@@ -33,7 +38,7 @@ function Get-ADTestDnsZoneObject {
         None.
 
     .OUTPUTS
-        The directory object, or nothing when the zone is not directory-integrated.
+        The directory object, or nothing when no partition this controller holds has the zone.
 
     .EXAMPLE
         Get-ADTestDnsZoneObject -ZoneName 'zz-test-lab.ad.contoso.com'
@@ -79,6 +84,7 @@ function Get-ADTestDnsZoneObject {
         "CN=MicrosoftDNS,CN=System,$domainDistinguishedName"
     )
 
+    $failure = $null
     foreach ($searchBase in $searchBases) {
         try {
             $objectArgs = @{
@@ -94,8 +100,25 @@ function Get-ADTestDnsZoneObject {
                 return $found
             }
         } catch {
-            Write-Verbose "Partition $searchBase did not answer: $($_.Exception.Message)"
+            # A partition the controller does not hold is answered in one of three ways: as an
+            # object that is not there, as a search base outside its own partitions (an invalid
+            # argument), or as a referral. A referral has the category of a server that is down,
+            # so it is told apart by its code, 8235 (ERROR_DS_REFERRAL).
+            $category = $_.CategoryInfo.Category
+            $isElsewhere = (Test-ADTestNotFoundError -ErrorRecord $_) -or
+            $category -eq [System.Management.Automation.ErrorCategory]::InvalidArgument -or
+            $_.FullyQualifiedErrorId -like 'ActiveDirectoryServer:8235,*'
+            if ($isElsewhere) {
+                Write-Verbose "This controller does not hold $searchBase"
+            } else {
+                Write-Verbose "Partition $searchBase did not answer: $($_.Exception.Message)"
+                if ($null -eq $failure) { $failure = $_ }
+            }
         }
+    }
+
+    if ($null -ne $failure) {
+        $PSCmdlet.ThrowTerminatingError($failure)
     }
 
     Write-Verbose "No directory object found for zone '$ZoneName'"
