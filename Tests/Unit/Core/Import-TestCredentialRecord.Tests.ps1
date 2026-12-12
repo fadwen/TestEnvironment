@@ -238,25 +238,6 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private' {
             $messages[0] | Should-NotBeLikeString '*New-TestServiceApp*'
         }
 
-        It 'gives no way to write the record again when the record is not JSON' {
-            $path = Join-Path -Path $TestDrive -ChildPath 'broken.json'
-            [System.IO.File]::WriteAllText($path, 'not json at all')
-
-            InModuleScope TestEnvironment -Parameters @{ Path = $path } {
-                $readArgs = @{
-                    Path = $Path
-                    SecretField = 'clientSecretProtected'
-                    MissingRecordMessage = 'Connect first.'
-                    RewriteHint = 'Connect again and save the secret.'
-                }
-                $failure = $null
-                try { $null = Import-TestCredentialRecord @readArgs } catch { $failure = $_.Exception.Message }
-
-                $failure | Should-BeLikeString '*is not valid JSON*'
-                $failure | Should-NotBeLikeString '*Connect again*'
-            }
-        }
-
         It 'warns when the secret is stored unprotected, and still returns it' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
@@ -264,6 +245,73 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private' {
                 $read.Secret | Should-Be 'plain'
                 $read.Protection | Should-Be 'None'
                 @($warnings | Where-Object { $_ -like '*token*unprotected*' }).Count | Should-Be 1
+            }
+        }
+
+        Context 'A record <Reader> reads' -ForEach $script:Reader {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Get-OneLoginAppCredential finds its records through this; the path is set by
+                    # the test.
+                    Mock Get-OneLoginAppSecretRecord {
+                        [PSCustomObject]@{
+                            Path = $script:AppRecordPath
+                            AppKey = 'portal'
+                            AppName = 'ZZ-TEST-portal'
+                            AppId = '42'
+                            Subdomain = 'contoso'
+                            Protection = 'None'
+                            ClientId = 'client-1'
+                        }
+                    }
+                }
+                $script:Read = {
+                    param($Path)
+                    InModuleScope TestEnvironment -Parameters @{ Path = $Path; Reader = $Reader } {
+                        if ($Reader -eq 'Get-OneLoginAppCredential') {
+                            $script:AppRecordPath = $Path
+                            Get-OneLoginAppCredential -Subdomain 'contoso'
+                        } else {
+                            & $Reader -Path $Path
+                        }
+                    }
+                }
+                $script:FailureArgs = @{
+                    Fields = $Fields
+                    Drop = $Drop
+                    SecretField = $SecretField
+                    Value = $Value
+                    Read = $script:Read
+                }
+            }
+
+            It 'names the way that record is written when it <Failure>' -ForEach $script:Failure {
+                if ($WindowsOnly -and -not $script:OnWindows) {
+                    Set-ItResult -Skipped -Because 'the protected value is bound to a Windows user'
+                    return
+                }
+
+                $messages = Get-RecordFailureMessage -Kind $Kind @script:FailureArgs
+
+                $messages | Should-BeCollection -Count 1
+                $messages[0] | Should-BeLikeString $Hint
+                if (-not $ServiceApp) {
+                    $messages[0] | Should-NotBeLikeString '*New-TestServiceApp*'
+                }
+            }
+
+            It 'writes the unprotected warning as whole sentences, the instruction first' {
+                $messages = Get-RecordFailureMessage -Kind 'Unprotected' @script:FailureArgs
+
+                $messages | Should-BeCollection -Count 1
+                $expected = '* is stored unprotected. To encrypt it, write the record again with -UseSecretStore. ' +
+                    $Hint.Trim('*')
+                if ($ServiceApp) { $expected += '*' }
+                $messages[0] | Should-BeLikeString $expected
+                if ($Reader -eq 'Get-OneLoginAppCredential') {
+                    $messages[0] | Should-BeLikeString '*New-TestEnvironment -SaveAppSecret*'
+                }
             }
         }
     }
@@ -298,6 +346,25 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'gives no way to write the record again when the record is not JSON' {
+            $path = Join-Path -Path $TestDrive -ChildPath 'broken.json'
+            [System.IO.File]::WriteAllText($path, 'not json at all')
+
+            InModuleScope TestEnvironment -Parameters @{ Path = $path } {
+                $readArgs = @{
+                    Path = $Path
+                    SecretField = 'clientSecretProtected'
+                    MissingRecordMessage = 'Connect first.'
+                    RewriteHint = 'Connect again and save the secret.'
+                }
+                $failure = $null
+                try { $null = Import-TestCredentialRecord @readArgs } catch { $failure = $_.Exception.Message }
+
+                $failure | Should-BeLikeString '*is not valid JSON*'
+                $failure | Should-NotBeLikeString '*Connect again*'
+            }
+        }
+
         It 'refuses a vault pointer that names no vault or secret' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'SecretStore'; vaultName = 'LabVault' } | ConvertTo-Json)
@@ -327,73 +394,6 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private' {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = '' } | ConvertTo-Json)
                 { Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected -WarningAction SilentlyContinue } |
                     Should-Throw -ExceptionMessage '*yielded no secret*'
-            }
-        }
-    }
-
-    Context 'A record <Reader> reads' -ForEach $script:Reader {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # Get-OneLoginAppCredential finds its records through this; the path is set by
-                # the test.
-                Mock Get-OneLoginAppSecretRecord {
-                    [PSCustomObject]@{
-                        Path = $script:AppRecordPath
-                        AppKey = 'portal'
-                        AppName = 'ZZ-TEST-portal'
-                        AppId = '42'
-                        Subdomain = 'contoso'
-                        Protection = 'None'
-                        ClientId = 'client-1'
-                    }
-                }
-            }
-            $script:Read = {
-                param($Path)
-                InModuleScope TestEnvironment -Parameters @{ Path = $Path; Reader = $Reader } {
-                    if ($Reader -eq 'Get-OneLoginAppCredential') {
-                        $script:AppRecordPath = $Path
-                        Get-OneLoginAppCredential -Subdomain 'contoso'
-                    } else {
-                        & $Reader -Path $Path
-                    }
-                }
-            }
-            $script:FailureArgs = @{
-                Fields = $Fields
-                Drop = $Drop
-                SecretField = $SecretField
-                Value = $Value
-                Read = $script:Read
-            }
-        }
-
-        It 'names the way that record is written when it <Failure>' -ForEach $script:Failure {
-            if ($WindowsOnly -and -not $script:OnWindows) {
-                Set-ItResult -Skipped -Because 'the protected value is bound to a Windows user'
-                return
-            }
-
-            $messages = Get-RecordFailureMessage -Kind $Kind @script:FailureArgs
-
-            $messages | Should-BeCollection -Count 1
-            $messages[0] | Should-BeLikeString $Hint
-            if (-not $ServiceApp) {
-                $messages[0] | Should-NotBeLikeString '*New-TestServiceApp*'
-            }
-        }
-
-        It 'writes the unprotected warning as whole sentences, the instruction first' {
-            $messages = Get-RecordFailureMessage -Kind 'Unprotected' @script:FailureArgs
-
-            $messages | Should-BeCollection -Count 1
-            $expected = '* is stored unprotected. To encrypt it, write the record again with -UseSecretStore. ' +
-                $Hint.Trim('*')
-            if ($ServiceApp) { $expected += '*' }
-            $messages[0] | Should-BeLikeString $expected
-            if ($Reader -eq 'Get-OneLoginAppCredential') {
-                $messages[0] | Should-BeLikeString '*New-TestEnvironment -SaveAppSecret*'
             }
         }
     }

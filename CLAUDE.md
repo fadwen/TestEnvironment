@@ -123,17 +123,15 @@ failed to create all 296 users. Pass values through `-ArgumentList` on a job and
 pool. A contract test walks every `Start-Job` body for `$script:` reads and module-function calls,
 and every `Invoke-TestParallel` block for `$script:` reads. Through `Tests/Helpers/CommandAst.ps1`
 it reads every block a call is given, on the call or in a splatted table whatever the key, and fails
-a splat whose table it cannot read as well as a call with no block. It reads a table only when its
-last assignment is one hashtable literal that nothing changes before the call can run, a later loop
-pass or a later call of the function included: a key added afterwards, or a table built from
-another, holds keys no literal shows. When that assignment is in a branch of an `if`, a `switch` or
-a `try`, it also reads the table each other branch leaves, and the one from before the statement
-where a path skips every assignment, and judges each; a branch that ends in a `throw` or a `return`
-leaves none. A block given to `ForEach-Object`, `Where-Object`,
-`.ForEach()` or `.Where()`, or dot-sourced, runs in the scope around it, so an assignment there is
-one to the outer table. The module functions it looks for are the ones the module's source defines,
-not a naming pattern. It counts the calls, so adding or removing a job or a worker call means
-changing that count too.
+a splat whose table it cannot read as well as a call with no block. It follows the variable along
+every path the source can take to the call - branches, loop passes, a `try` that stops anywhere, a
+jump out, a later call of the function - and judges every hashtable literal the variable can hold
+there. A key added after the literal, a table built from another, and a path with no assignment are
+unreadable, because no literal shows what the call gets. A block given to `ForEach-Object`,
+`Where-Object`, `.ForEach()` or `.Where()`, or dot-sourced, runs in the scope around it, so an
+assignment there is one to the outer table. The module functions it looks for are the ones the
+module's source defines, not a naming pattern. It counts the calls, so adding or removing a job or a
+worker call means changing that count too.
 
 ### The AD commands keep a `Test` infix; the others do not
 

@@ -1105,11 +1105,11 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         @{
             Case = 'a table replaced inside a ForEach-Object block'
             Source = @(
-                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs = @{ ScriptBlock = { $script:Shown } }'
                 '1 | ForEach-Object { $jobArgs = @{ InitializationScript = { $script:Hidden }; ScriptBlock = { 1 } } }'
                 'Start-Job @jobArgs'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot read')
+            Expected = @('uses $script:Hidden', 'uses $script:Shown')
         }
         @{
             Case = 'a table replaced and changed inside a ForEach-Object block'
@@ -1126,29 +1126,29 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         @{
             Case = 'a table replaced inside a Where-Object block'
             Source = @(
-                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs = @{ ScriptBlock = { $script:Shown } }'
                 '$null = 1 | Where-Object { $jobArgs = @{ ScriptBlock = { $script:Hidden } }; $true }'
                 'Start-Job @jobArgs'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot read')
+            Expected = @('uses $script:Hidden', 'uses $script:Shown')
         }
         @{
             Case = 'a table replaced inside a ForEach() method block'
             Source = @(
-                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs = @{ ScriptBlock = { $script:Shown } }'
                 '$null = (1).ForEach({ $jobArgs = @{ ScriptBlock = { $script:Hidden } } })'
                 'Start-Job @jobArgs'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot read')
+            Expected = @('uses $script:Hidden', 'uses $script:Shown')
         }
         @{
             Case = 'a table assigned in a loop that does not hold the call'
             Source = @(
-                '$jobArgs = @{ ScriptBlock = { 1 } }'
+                '$jobArgs = @{ ScriptBlock = { $script:Shown } }'
                 'foreach ($n in $names) { $jobArgs = @{ ScriptBlock = { $script:Hidden } } }'
                 'Start-Job @jobArgs'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot read')
+            Expected = @('uses $script:Hidden', 'uses $script:Shown')
         }
         @{
             Case = 'a table replaced in a dot-sourced block'
@@ -1329,7 +1329,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             Case = 'a call in one catch, which the other catch never reaches'
             Source = @(
                 '$jobArgs = @{ ScriptBlock = { $script:Before } }'
-                'try { $jobArgs = @{ ScriptBlock = { $script:Tried } } } catch [System.IO.IOException] { $jobArgs = @{ ScriptBlock = { $script:Other } } } catch { Start-Job @jobArgs }'
+                'try { $jobArgs = @{ ScriptBlock = { $script:Tried } }; Get-Thing } catch [System.IO.IOException] { $jobArgs = @{ ScriptBlock = { $script:Other } } } catch { Start-Job @jobArgs }'
             )
             Expected = @('uses $script:Tried', 'uses $script:Before')
         }
@@ -1339,7 +1339,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 'try { $jobArgs = @{ ScriptBlock = { $script:Tried } }; Get-Thing } catch { $jobArgs.Name = ''x'' }'
                 'Start-Job @jobArgs'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot read')
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Tried')
         }
         @{
             Case = 'a change in a later clause of a switch, before the call for its next item'
@@ -1350,7 +1350,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 '    ''b'' { $jobArgs.Name = ''x'' }'
                 '}'
             )
-            Expected = @('splats @jobArgs, whose table this test cannot read')
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Before')
         }
         @{
             Case = 'a table and a change in the branch of an if the call is not in'
@@ -1368,6 +1368,117 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 '    if ($item) { $jobArgs.Name = ''x'' } else { Start-Job @jobArgs }'
                 '}'
             )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Before')
+        }
+        @{
+            Case = 'a catch that assigns on one of its paths only'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'try { $jobArgs = @{ ScriptBlock = { $script:Early } }; Get-Thing; $jobArgs = @{ ScriptBlock = { $script:Late } } } catch { if ($a) { $jobArgs = @{ ScriptBlock = { $script:Caught } } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Caught', 'uses $script:Late', 'uses $script:Early', 'uses $script:Before')
+        }
+        @{
+            Case = 'the same with no table before the try'
+            Source = @(
+                'try { Get-Thing; $jobArgs = @{ ScriptBlock = { $script:Tried } } } catch { if ($a) { $jobArgs = @{ ScriptBlock = { $script:Caught } } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Caught', 'uses $script:Tried')
+        }
+        @{
+            Case = 'a branch of the body that assigns and then throws into the catch'
+            Source = @(
+                'try {'
+                '    if ($a) { $jobArgs = @{ ScriptBlock = { $script:Thrown } }; throw ''x'' } else { $jobArgs = @{ ScriptBlock = { $script:Kept } } }'
+                '} catch { if ($b) { $jobArgs = @{ ScriptBlock = { $script:Caught } } } }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Caught', 'uses $script:Kept', 'uses $script:Thrown')
+        }
+        @{
+            Case = 'a call in the finally, after a catch that may stop between its assignments'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'try { Get-Thing } catch { $jobArgs = @{ ScriptBlock = { $script:First } }; Get-Other; $jobArgs = @{ ScriptBlock = { $script:Second } } } finally { Start-Job @jobArgs }'
+            )
+            Expected = @('uses $script:Second', 'uses $script:First', 'uses $script:Before')
+        }
+        @{
+            Case = 'a catch that assigns and throws, whose table the call never gets'
+            Source = @(
+                'try { $jobArgs = @{ ScriptBlock = { $script:Tried } }; Get-Thing } catch { $jobArgs = Get-Fallback; throw }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Tried')
+        }
+        @{
+            Case = 'a change in a branch that returns'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'if ($a) { $jobArgs.Name = ''x''; Start-Process @jobArgs; return }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Before')
+        }
+        @{
+            Case = 'a table in a branch that returns'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'if ($a) { $jobArgs = @{ ScriptBlock = { $script:Guard } }; return }'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('uses $script:Before')
+        }
+        @{
+            Case = 'a branch that moves on to the next item, where its change is still there'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'foreach ($item in $items) {'
+                '    if ($item -eq 1) { $jobArgs = Get-Fallback; continue }'
+                '    elseif ($item -eq 2) { $jobArgs = @{ ScriptBlock = { $script:Second } } }'
+                '    Start-Job @jobArgs'
+                '}'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Second', 'uses $script:Before')
+        }
+        @{
+            Case = 'a return in a begin block, after which the end block still runs'
+            Source = @(
+                'function Start-Step {'
+                '    begin { $jobArgs = @{ ScriptBlock = { $script:Begun } }; if ($a) { return }; $jobArgs = @{ ScriptBlock = { $script:Later } } }'
+                '    end { Start-Job @jobArgs }'
+                '}'
+            )
+            Expected = @('uses $script:Later', 'uses $script:Begun')
+        }
+        @{
+            Case = 'a table replaced after the function that splats it'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Before } }'
+                'function Start-Step { Start-Job @jobArgs }'
+                '$jobArgs = @{ ScriptBlock = { $script:After } }'
+                'Start-Step'
+            )
+            Expected = @('uses $script:After', 'uses $script:Before')
+        }
+        @{
+            Case = 'a function that assigns the name on one path and changes the outer table on another'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Outside } }'
+                'function Set-Step { if ($a) { $jobArgs = @{ Name = 1 } }; $jobArgs.ScriptBlock = $block }'
+                'Set-Step'
+                'Start-Job @jobArgs'
+            )
+            Expected = @('splats @jobArgs, whose table this test cannot read', 'uses $script:Outside')
+        }
+        @{
+            Case = 'a parameter of the name, which hides the table around the function'
+            Source = @(
+                '$jobArgs = @{ ScriptBlock = { $script:Outside } }'
+                'function Start-Step { param($jobArgs) Start-Job @jobArgs }'
+            )
             Expected = @('splats @jobArgs, whose table this test cannot read')
         }
         @{
@@ -1382,10 +1493,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         }
     ) {
         # The two tests above judge the blocks the module's calls are given. These pin the rules
-        # that find them: a block in a splatted table is read whatever its key, the tables are the
-        # last one the call can see before it and every other one a branch of an if, a switch or a
-        # try can leave there, and a splat or a call that cannot be read is a finding rather than
-        # something to pass over.
+        # that find them: a block in a splatted table is read whatever its key, the tables are
+        # every one the variable can hold at the call on some path through the source, and a splat
+        # or a call that cannot be read is a finding rather than something to pass over.
         $ast = [System.Management.Automation.Language.Parser]::ParseInput(
             ($Source -join "`n"), [ref]$null, [ref]$null)
         $calls = @(& $script:FindIsolatedCall -CommandName 'Start-Job' -Ast $ast)
@@ -2811,9 +2921,12 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                         Parameters = @($ast.ParamBlock.Parameters)
                     })
             }
+            # A method of a class is parsed as a function too. Get-Help reads no help on one, and
+            # DOC-01 asks for none, so a class is described in comments.
             $functions = $ast.FindAll({
                     param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Parent -isnot [System.Management.Automation.Language.FunctionMemberAst]
                 }, $true)
             foreach ($function in $functions) {
                 $parameters = @()
