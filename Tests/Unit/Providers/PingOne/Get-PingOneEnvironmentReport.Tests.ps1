@@ -44,46 +44,49 @@ Describe 'Get-PingOneEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'returns the shared report shape with -PassThru, a section per object type, and nothing without it' {
-        InModuleScope TestEnvironment {
-            (Get-PingOneEnvironmentReport) | Should-BeNull
+    Context 'Core Functionality' {
 
-            $report = Get-PingOneEnvironmentReport -PassThru
-            $report.PSObject.TypeNames[0] | Should-Be 'PingOneEnvironmentReport'
-            $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
-            $report.Provider | Should-Be 'PingOne'
-            $report.Target | Should-Be 'env-1'
-            @($report.Sections) | Should-BeCollection @('Attributes', 'Populations', 'Users', 'Groups', 'Resources', 'Applications')
-            $report.Counts.Users | Should-Be 2
-            $report.Counts.Populations | Should-Be 2
-            $report.UsersDisabled | Should-Be 1
-            $report.UsersWithMfa | Should-Be 1
-            $report.UsersByPopulation.'ZZ-TEST-Employees' | Should-Be 2
-            ($report.Populations | Where-Object Name -eq 'ZZ-TEST-Employees').Users | Should-Be 2
-            ($report.Users | Where-Object Username -eq 'zz-test-jnino').Population | Should-Be 'ZZ-TEST-Employees'
-            $report.Groups[0].Kind | Should-Be 'Static'
+        It 'returns the shared report shape with -PassThru, a section per object type, and nothing without it' {
+            InModuleScope TestEnvironment {
+                (Get-PingOneEnvironmentReport) | Should-BeNull
+
+                $report = Get-PingOneEnvironmentReport -PassThru
+                $report.PSObject.TypeNames[0] | Should-Be 'PingOneEnvironmentReport'
+                $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
+                $report.Provider | Should-Be 'PingOne'
+                $report.Target | Should-Be 'env-1'
+                @($report.Sections) | Should-BeCollection @('Attributes', 'Populations', 'Users', 'Groups', 'Resources', 'Applications')
+                $report.Counts.Users | Should-Be 2
+                $report.Counts.Populations | Should-Be 2
+                $report.UsersDisabled | Should-Be 1
+                $report.UsersWithMfa | Should-Be 1
+                $report.UsersByPopulation.'ZZ-TEST-Employees' | Should-Be 2
+                ($report.Populations | Where-Object Name -eq 'ZZ-TEST-Employees').Users | Should-Be 2
+                ($report.Users | Where-Object Username -eq 'zz-test-jnino').Population | Should-Be 'ZZ-TEST-Employees'
+                $report.Groups[0].Kind | Should-Be 'Static'
+            }
         }
-    }
 
-    It 'writes every file format as UTF-8 through the shared writer and requires a path for one' {
-        InModuleScope TestEnvironment {
-            { Get-PingOneEnvironmentReport -OutputFormat CSV } | Should-Throw -ExceptionMessage '*-OutputPath*'
+        It 'writes every file format as UTF-8 through the shared writer and requires a path for one' {
+            InModuleScope TestEnvironment {
+                { Get-PingOneEnvironmentReport -OutputFormat CSV } | Should-Throw -ExceptionMessage '*-OutputPath*'
 
-            $jose = 'Jos' + [string][char]0xE9
-            $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
-            Get-PingOneEnvironmentReport -OutputFormat JSON -OutputPath $json
-            [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($jose))
+                $jose = 'Jos' + [string][char]0xE9
+                $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
+                Get-PingOneEnvironmentReport -OutputFormat JSON -OutputPath $json
+                [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($jose))
 
-            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
-            Get-PingOneEnvironmentReport -OutputFormat CSV -OutputPath $folder
-            @(Get-ChildItem $folder -Filter 'PingOneLab*.csv').Count | Should-Be 6
-            (Import-Csv (Join-Path -Path $folder -ChildPath 'PingOneLabUsers.csv') -Encoding UTF8 | Where-Object Username -eq 'zz-test-jnino').GivenName | Should-Be $jose
+                $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
+                Get-PingOneEnvironmentReport -OutputFormat CSV -OutputPath $folder
+                @(Get-ChildItem $folder -Filter 'PingOneLab*.csv').Count | Should-Be 6
+                (Import-Csv (Join-Path -Path $folder -ChildPath 'PingOneLabUsers.csv') -Encoding UTF8 | Where-Object Username -eq 'zz-test-jnino').GivenName | Should-Be $jose
 
-            $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
-            Get-PingOneEnvironmentReport -OutputFormat HTML -OutputPath $html
-            $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
-            $page | Should-MatchString '<h2>Populations \(2\)</h2>'
-            $page | Should-MatchString 'Environment Ping-Test \(env-1\)'
+                $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
+                Get-PingOneEnvironmentReport -OutputFormat HTML -OutputPath $html
+                $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
+                $page | Should-MatchString '<h2>Populations \(2\)</h2>'
+                $page | Should-MatchString 'Environment Ping-Test \(env-1\)'
+            }
         }
     }
 }
