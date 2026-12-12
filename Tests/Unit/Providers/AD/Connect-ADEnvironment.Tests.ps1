@@ -18,7 +18,7 @@ BeforeAll {
 }
 
 
-Describe 'Connect-ADEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Connect-ADEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

@@ -27,7 +27,7 @@ Describe 'Get-OktaLinkedObjectName' -Tag 'Unit', 'Private' {
     }
 }
 
-Describe 'Test-OktaSeededLinkedObject' -Tag 'Unit', 'Private' {
+Describe 'Test-OktaSeededLinkedObject' -Tag 'Unit', 'Private', 'Safety' {
 
     It 'returns <Expected> for a definition that <Case>' -ForEach @(
         @{ Case = 'has the prefix and the marker on both halves'; Expected = $true

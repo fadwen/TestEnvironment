@@ -9,7 +9,7 @@ BeforeAll {
 }
 
 
-Describe 'Get-OktaCredentialPath' -Tag 'Unit', 'Private' {
+Describe 'Get-OktaCredentialPath' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 

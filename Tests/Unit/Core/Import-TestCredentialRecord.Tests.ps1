@@ -158,7 +158,7 @@ BeforeAll {
 }
 
 
-Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private' {
+Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment -Parameters @{ Drive = $TestDrive } {
@@ -238,7 +238,7 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private' {
             $messages[0] | Should-NotBeLikeString '*New-TestServiceApp*'
         }
 
-        It 'warns when the secret is stored unprotected, and still returns it' -Tag 'Safety' {
+        It 'warns when the secret is stored unprotected, and still returns it' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
                 $read = Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected -SecretLabel token -WarningVariable warnings -WarningAction SilentlyContinue
@@ -316,7 +316,7 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private' {
         }
     }
 
-    Context 'Error Handling' -Tag 'Safety' {
+    Context 'Error Handling' {
 
         BeforeEach {
             # The cases above read a vault pointer through the real function. A record refused

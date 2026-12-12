@@ -26,7 +26,7 @@ BeforeAll {
 }
 
 
-Describe 'Resolve-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive' {
+Describe 'Resolve-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
@@ -94,7 +94,7 @@ Describe 'Resolve-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive' {
     }
 }
 
-Describe 'Revoke-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive' {
+Describe 'Revoke-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
@@ -123,7 +123,7 @@ Describe 'Revoke-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive' {
     }
 }
 
-Describe 'New-OktaServiceApp revoke interlock' -Tag 'Unit', 'Public', 'Destructive' {
+Describe 'New-OktaServiceApp revoke interlock' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

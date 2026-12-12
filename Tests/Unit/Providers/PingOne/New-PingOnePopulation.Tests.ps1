@@ -22,7 +22,7 @@ BeforeAll {
 }
 
 
-Describe 'New-PingOnePopulation' -Tag 'Unit', 'Public' {
+Describe 'New-PingOnePopulation' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

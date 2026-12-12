@@ -103,6 +103,37 @@ BeforeAll {
         }
     )
 
+    # Every function the module's source defines whose name matches, with its provider.
+    $script:GetModuleFunction = {
+        param([string]$NamePattern)
+        $isFunction = { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }
+        foreach ($source in $script:ModuleSource) {
+            foreach ($name in @($source.Ast.FindAll($isFunction, $false).Name) -match $NamePattern) {
+                $isInProvider = $source.Path -match '^Providers[\\/]([^\\/]+)[\\/]'
+                [PSCustomObject]@{ Name = $name; Provider = if ($isInProvider) { $Matches[1] } }
+            }
+        }
+    }
+
+    # Every Describe in the tests, with its name and its tags.
+    $script:GetTestSuite = {
+        $isDescribe = {
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Describe'
+        }
+        $isString = { param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst] }
+        foreach ($source in $script:TestSource) {
+            foreach ($describe in $source.Ast.FindAll($isDescribe, $true)) {
+                $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($describe, $true)
+                $tag = $binding.BoundParameters['Tag']
+                [PSCustomObject]@{
+                    Name = [string]$describe.CommandElements[1].Value
+                    Tags = @(if ($null -ne $tag) { $tag.Value.FindAll($isString, $true) | ForEach-Object { $_.Value } })
+                }
+            }
+        }
+    }
+
     # Every function the module defines, read from its source rather than listed by a naming
     # pattern, so a provider's functions are known the moment its folder exists. The seed-data
     # generators under Tools are scripts the module does not load, and a function written inside
@@ -2906,6 +2937,40 @@ Contoso.Files\Get-Content -Path $eleven
         $found[2].Line | Should-Be 4
         $found[3].Argument | Should-Be '@unknown (table cannot be read)'
         $found[4].Argument | Should-Be '"$root\*.ps1"'
+    }
+
+    It 'has a suite tagged Safety for every function that proves ownership' {
+        # Tests/README.md says the Safety filter runs the ownership proofs. Starting from the
+        # functions, and not from the suites, is what finds a proof that nobody tests.
+        $isProof = '^(Get|Test|Select|Split)-.*(Seeded(Object|User|Group|App|LinkedObject)|OwnedObject)$'
+        $proofs = @(& $script:GetModuleFunction $isProof)
+
+        # A provider whose proof has a name outside the pattern would otherwise pass unseen.
+        $providerRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers'
+        $providers = @((Get-ChildItem -LiteralPath $providerRoot -Directory).Name)
+        $providers.Count | Should-BeGreaterThan 5
+        @($providers | Where-Object { $proofs.Provider -notcontains $_ }) | Should-BeCollection @()
+
+        $tagged = @(& $script:GetTestSuite | Where-Object { $_.Tags -contains 'Safety' } | ForEach-Object { $_.Name })
+        @($proofs | ForEach-Object { $_.Name } | Where-Object { $tagged -notcontains $_ }) | Should-BeCollection @()
+    }
+
+    It 'tags every suite about a teardown or a credential as Safety' {
+        # A teardown decides some of what it leaves alone by itself, so the filter has to run its
+        # whole suite. The names are the ones this module gives to a function that removes an
+        # environment, opens or closes a session, or makes, keeps, reads or sends a secret. A test
+        # of one of these in another suite has the tag on its It, which a name cannot require.
+        $isSafety = '^(Remove-.+Environment|(Connect|Disconnect)-.+Environment( .+)?)$|' +
+        'Credential|Secret|AccessToken|ApiToken|SecureString|ClientAssertion|RsaKeyPair|-\w*Password(FromVault|Documentation)?$'
+        $isDispatcher = '^\w+-TestEnvironment$'
+        $suites = @(& $script:GetTestSuite | Where-Object { $_.Name -match $isSafety -and $_.Name -notmatch $isDispatcher })
+
+        # From the functions, so a provider whose teardown nobody tests is found as well.
+        $teardowns = @((& $script:GetModuleFunction '^Remove-.+Environment$').Name -notmatch $isDispatcher)
+        $teardowns | Should-NotBeNull
+        @($teardowns | Where-Object { $suites.Name -notcontains $_ }) | Should-BeCollection @()
+        $suites.Count | Should-BeGreaterThan 40
+        @($suites | Where-Object { $_.Tags -notcontains 'Safety' } | ForEach-Object { $_.Name }) | Should-BeCollection @()
     }
 
     It 'constructs .NET objects with ::new(), never New-Object' {

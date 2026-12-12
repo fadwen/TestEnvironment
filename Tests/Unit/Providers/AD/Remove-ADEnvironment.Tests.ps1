@@ -35,7 +35,7 @@ BeforeAll {
 }
 
 
-Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
+Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
     # The command renders its progress and its summary with Write-TestMessage and Write-Host.
     # Both are mocked for every test here, so a run prints the result of the tests and not the

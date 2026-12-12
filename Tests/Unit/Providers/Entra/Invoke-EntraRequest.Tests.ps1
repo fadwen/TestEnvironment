@@ -75,7 +75,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
             }
         }
 
-        It 'sends the bearer token' {
+        It 'sends the bearer token' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest {
                     [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
@@ -255,7 +255,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
             }
         }
 
-        It 'refuses a nextLink to another origin before the token is sent there' {
+        It 'refuses a nextLink to another origin before the token is sent there' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest {
                     $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://elsewhere.example/v1.0/users?$skiptoken=abc"}'

@@ -14,7 +14,7 @@ BeforeAll {
     }
 }
 
-Describe 'Get-OneLoginAccessToken' -Tag 'Unit', 'Public' {
+Describe 'Get-OneLoginAccessToken' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 

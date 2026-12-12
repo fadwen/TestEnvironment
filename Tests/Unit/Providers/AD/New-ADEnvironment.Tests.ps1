@@ -208,7 +208,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'asks the service account step for no password file unless -ExportPasswordFile is given' {
+    It 'asks the service account step for no password file unless -ExportPasswordFile is given' -Tag 'Safety' {
         InModuleScope TestEnvironment {
             Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); PasswordFile = $null; Errors = @() } }
             Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.txt' }

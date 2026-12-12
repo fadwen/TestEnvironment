@@ -15,7 +15,7 @@ BeforeAll {
 }
 
 
-Describe 'Set-FreeIPAPassword' -Tag 'Unit', 'Private' {
+Describe 'Set-FreeIPAPassword' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

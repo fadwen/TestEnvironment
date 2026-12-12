@@ -107,7 +107,7 @@ Describe 'New-EntraDeviceCodeToken scope request' -Tag 'Unit', 'Private' {
     }
 }
 
-Describe 'Connect-EntraEnvironment -Interactive' -Tag 'Unit', 'Public' {
+Describe 'Connect-EntraEnvironment -Interactive' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

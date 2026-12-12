@@ -77,7 +77,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 }
             }
 
-            It 'sends the bearer token, with basic parsing' {
+            It 'sends the bearer token, with basic parsing' -Tag 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-WebRequest { & $script:Respond '{"id":"x"}' }
                     $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:TestConnection
@@ -196,7 +196,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
 
         Context 'Pagination' {
 
-            It 'refuses a next link to another origin before the token is sent there' {
+            It 'refuses a next link to another origin before the token is sent there' -Tag 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-WebRequest {
                         & $script:Respond '{"_embedded":{"users":[{"id":"a"}]},"_links":{"next":{"href":"https://elsewhere.example/v1/page2"}}}'

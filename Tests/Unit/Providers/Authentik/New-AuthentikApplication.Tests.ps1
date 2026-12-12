@@ -152,7 +152,7 @@ Describe 'New-AuthentikApplication' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'creates a RADIUS provider with a generated secret that the CSV never held and comma-joined networks' {
+    It 'creates a RADIUS provider with a generated secret that the CSV never held and comma-joined networks' -Tag 'Safety' {
         InModuleScope TestEnvironment {
             $null = New-AuthentikApplication -ApplicationName 'Network Access' -Confirm:$false
 

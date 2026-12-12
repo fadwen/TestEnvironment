@@ -33,7 +33,7 @@ AfterAll {
     Remove-Item -Path $script:Scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'Credential file storage' -Tag 'Unit', 'Private' {
+Describe 'Credential file storage' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

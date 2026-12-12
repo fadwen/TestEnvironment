@@ -26,7 +26,7 @@ BeforeAll {
     }
 }
 
-Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private' {
+Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

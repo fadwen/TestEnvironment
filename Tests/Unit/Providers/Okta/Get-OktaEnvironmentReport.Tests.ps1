@@ -360,7 +360,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
     }
 }
 
-Describe 'Get-OktaServiceApp' -Tag 'Unit', 'Public' {
+Describe 'Get-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

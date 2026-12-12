@@ -23,7 +23,7 @@ BeforeAll {
 }
 
 
-Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
+Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

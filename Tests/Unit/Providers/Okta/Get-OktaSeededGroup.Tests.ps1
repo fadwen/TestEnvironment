@@ -1,0 +1,69 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    This function decides which groups teardown is allowed to delete. Okta has no recycle bin, and a
+    group that goes takes every app assignment made through it along. The tests are therefore mostly
+    about what it must not return.
+#>
+
+BeforeAll {
+    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
+    # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
+    # fails there rather than hiding in file order.
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+
+Describe 'Get-OktaSeededGroup' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
+
+    Context 'Core Functionality' {
+
+        It 'claims <Claimed> of a group that <Case>' -ForEach @(
+            @{ Case = 'has the prefix and ends in the marker'; Claimed = 1 }
+            @{ Case = 'has both in another letter case'; Claimed = 1
+                Name = 'zz-test-Engineering'; Description = 'Engineering [zz-test-seed]'
+            }
+            @{ Case = 'has the prefix and no marker'; Claimed = 0; Description = 'Engineering' }
+            @{ Case = 'has the prefix and no description at all'; Claimed = 0; Description = $null }
+            @{ Case = 'quotes the marker in the middle of its description'; Claimed = 0
+                Description = 'Replaces the [ZZ-TEST-seed] group'
+            }
+            @{ Case = 'has the marker and no prefix'; Claimed = 0; Name = 'Engineering' }
+            @{ Case = 'holds the prefix further on in its name'; Claimed = 0; Name = 'Old ZZ-TEST-Engineering' }
+            @{ Case = 'belongs to a lab whose prefix starts the same way'; Claimed = 0
+                Name = 'ZZ-TEST2-Engineering'
+            }
+            @{ Case = 'was imported from an app'; Claimed = 0; Type = 'APP_GROUP' }
+            @{ Case = 'is built into Okta'; Claimed = 0; Type = 'BUILT_IN' }
+        ) {
+            $values = @{
+                Claimed = $Claimed
+                Group = [PSCustomObject]@{
+                    id = 'g1'
+                    type = if ($Type) { $Type } else { 'OKTA_GROUP' }
+                    profile = [PSCustomObject]@{
+                        name = if ($Name) { $Name } else { 'ZZ-TEST-Engineering' }
+                        description = if ($_.ContainsKey('Description')) { $Description } else {
+                            'Engineering [ZZ-TEST-seed]'
+                        }
+                    }
+                }
+            }
+            InModuleScope TestEnvironment -Parameters $values {
+                param($Group, $Claimed)
+                $script:ListedGroup = $Group
+                Mock Invoke-OktaRequest { $script:ListedGroup }
+
+                $found = @(Get-OktaSeededGroup -Prefix 'ZZ-TEST' -SeedMarker '[ZZ-TEST-seed]')
+
+                $found | Should-BeCollection -Count $Claimed
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -eq '/api/v1/groups' -and $Paginate
+                }
+            }
+        }
+    }
+}

@@ -29,7 +29,7 @@ BeforeAll {
 }
 
 
-Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public' {
+Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

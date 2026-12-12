@@ -58,7 +58,7 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
 
     Context 'Scope is limited to the test data' {
 
-        It 'links to the test Devices OU and nowhere else' {
+        It 'links to the test Devices OU and nowhere else' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestGroupPolicy
 
@@ -69,14 +69,14 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'never links at the domain root' {
+        It 'never links at the domain root' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestGroupPolicy
                 Should-NotInvoke New-GPLink -ParameterFilter { $Target -eq 'DC=contoso,DC=com' }
             }
         }
 
-        It 'names only accounts from the test ServiceAccounts OU' {
+        It 'names only accounts from the test ServiceAccounts OU' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestGroupPolicy
                 Should-Invoke Get-ADUser -ParameterFilter {

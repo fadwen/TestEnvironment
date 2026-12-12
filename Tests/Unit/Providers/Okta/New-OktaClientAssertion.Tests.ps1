@@ -22,7 +22,7 @@ BeforeAll {
 }
 
 
-Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
+Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeAll {
         InModuleScope TestEnvironment {
@@ -151,7 +151,7 @@ Describe 'New-OktaClientAssertion' -Tag 'Unit', 'Private' {
     }
 }
 
-Describe 'New-OktaRsaKeyPair' -Tag 'Unit', 'Private' {
+Describe 'New-OktaRsaKeyPair' -Tag 'Unit', 'Private', 'Safety' {
 
     It 'keeps the private members out of the public JWK' {
         # The public JWK is sent to Okta. A private member leaking into it would publish the

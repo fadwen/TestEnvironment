@@ -23,7 +23,7 @@ BeforeAll {
 }
 
 
-Describe 'Disconnect-OktaEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Disconnect-OktaEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

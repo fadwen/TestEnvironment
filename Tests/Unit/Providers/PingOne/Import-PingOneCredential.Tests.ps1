@@ -15,7 +15,7 @@ BeforeAll {
     }
 }
 
-Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
+Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

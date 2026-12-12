@@ -20,7 +20,7 @@ BeforeAll {
 }
 
 
-Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive' {
+Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

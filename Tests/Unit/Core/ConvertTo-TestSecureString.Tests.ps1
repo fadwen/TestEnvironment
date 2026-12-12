@@ -40,7 +40,7 @@ BeforeAll {
 }
 
 
-Describe 'ConvertTo-TestSecureString' -Tag 'Unit', 'Private' {
+Describe 'ConvertTo-TestSecureString' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Parameter Validation' {
 

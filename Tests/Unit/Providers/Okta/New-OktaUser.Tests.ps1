@@ -94,7 +94,7 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'always sends a password, so Okta never emails the seeded address' {
+    It 'always sends a password, so Okta never emails the seeded address' -Tag 'Safety' {
         # Creating a user without credentials and activate=true makes Okta send a real
         # activation email. The addresses are under example.com, so nobody receives it, but
         # the tenant still records eight bounced activations.
