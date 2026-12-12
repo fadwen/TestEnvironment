@@ -5,7 +5,8 @@
     that nobody is in: an empty one could never be proved afterwards.
 
     Nothing is mocked. The function reads the module's own seed files and makes no request, so a
-    role or group in the data that has no Core member fails here.
+    role in the data that has no Core member fails here. SeedData.Tests.ps1 holds both roles and
+    groups to that.
 #>
 
 BeforeAll {
