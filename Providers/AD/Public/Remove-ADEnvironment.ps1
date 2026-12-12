@@ -20,6 +20,10 @@
         or an object of a type -Keep names, is left standing with a warning, and so is every OU
         above it. An OU is not removed on a search of its contents that failed; that is an error.
 
+        A container that does not exist holds nothing to remove, so a teardown of a domain that
+        holds no seeded objects reports no error. A search that fails for any other reason is listed
+        in Errors, because the step cannot know what it left behind.
+
     .PARAMETER VaultName
         Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment"
 
@@ -222,6 +226,25 @@
             return
         }
 
+        # What every search below does with an error. A container that is not there holds nothing to
+        # remove, and that is not an error: a domain that was torn down already gives a clean
+        # result. Any other failure means the step does not know what it left behind, so the
+        # result has to say so.
+        $reportFailedSearch = {
+            param(
+                [System.Management.Automation.ErrorRecord]$Failure,
+                [string]$Subject,
+                [string]$Label
+            )
+
+            if (Test-ADTestNotFoundError -ErrorRecord $Failure) {
+                Write-Verbose "No $Subject found: the container is not there"
+            } else {
+                Write-Warning "Error searching for ${Subject}: $($Failure.Exception.Message)"
+                $script:Errors.Add("$Label search error: $($Failure.Exception.Message)")
+            }
+        }
+
         try {
             Write-TestMessage -Message "Removing Active Directory Test Environment" -Type Header
 
@@ -235,10 +258,16 @@
             # they are only ever reported here - removal still happens in the typed sweeps below,
             # which know how to deal with each class.
             $strayFilter = "(adminDescription=$((Get-ADTestSeedMarker).Tag))"
-            $strays = @(
-                Get-ADObject -LDAPFilter $strayFilter -SearchBase $domain.DomainDN -ErrorAction SilentlyContinue |
-                    Where-Object { $_.DistinguishedName -notlike "*$seedRoot" }
-            )
+            # A failure here is reported and the sweeps still run: they do not depend on this.
+            $strays = @()
+            try {
+                $strays = @(
+                    Get-ADObject -LDAPFilter $strayFilter -SearchBase $domain.DomainDN -ErrorAction Stop |
+                        Where-Object { $_.DistinguishedName -notlike "*$seedRoot" }
+                )
+            } catch {
+                & $reportFailedSearch $_ 'seeded objects outside the seed OU' 'Moved object'
+            }
 
             if ($strays.Count -gt 0) {
                 Write-Warning ("$($strays.Count) seeded object(s) carry the seed tag but sit outside " +
@@ -258,7 +287,7 @@
                         Filter = '*'
                         SearchBase = $seedRoot
                         Properties = 'adminDescription'
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                     }
                     # A service account is a user object under OU=ServiceAccounts inside the seed
                     # root. Step 3 removes those and honours -Keep ServiceAccounts, so this sweep
@@ -285,12 +314,7 @@
                         }
                     }
                 } catch {
-                    if ($_.Exception.Message -like "*Directory object not found*") {
-                        Write-Verbose "No test users found (TestData OU may not exist)"
-                    } else {
-                        Write-Warning "Error searching for test users: $($_.Exception.Message)"
-                    }
-                    $script:Errors.Add("User search error: $($_.Exception.Message)")
+                    & $reportFailedSearch $_ 'test users' 'User'
                 }
             }
 
@@ -303,7 +327,7 @@
                         Filter = '*'
                         SearchBase = $seedRoot
                         Properties = 'adminDescription'
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                     }
                     $testDevices = @(Get-ADComputer @ownedQuery |
                             Select-ADTestOwnedObject -Kind computer)
@@ -321,12 +345,7 @@
                         }
                     }
                 } catch {
-                    if ($_.Exception.Message -like "*Directory object not found*") {
-                        Write-Verbose "No test devices found (TestData OU may not exist)"
-                    } else {
-                        Write-Warning "Error searching for test devices: $($_.Exception.Message)"
-                    }
-                    $script:Errors.Add("Device search error: $($_.Exception.Message)")
+                    & $reportFailedSearch $_ 'test devices' 'Device'
                 }
             }
 
@@ -338,7 +357,7 @@
                     $svcQuery = @{
                         Filter = '*'
                         SearchBase = "OU=ServiceAccounts,$seedRoot"
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                         Properties = 'adminDescription'
                     }
                     $testServiceAccounts = @(Get-ADUser @svcQuery |
@@ -363,12 +382,7 @@
                         }
                     }
                 } catch {
-                    if ($_.Exception.Message -like "*Directory object not found*") {
-                        Write-Verbose "No test service accounts found (ServiceAccounts OU may not exist)"
-                    } else {
-                        Write-Warning "Error searching for test service accounts: $($_.Exception.Message)"
-                    }
-                    $script:Errors.Add("Service account search error: $($_.Exception.Message)")
+                    & $reportFailedSearch $_ 'test service accounts' 'Service account'
                 }
             }
 
@@ -386,7 +400,7 @@
                         Filter = '*'
                         SearchBase = $seedRoot
                         Properties = 'adminDescription'
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                     }
                     $testGroups = @(Get-ADGroup @ownedQuery |
                             Select-ADTestOwnedObject -Kind group)
@@ -404,12 +418,7 @@
                         }
                     }
                 } catch {
-                    if ($_.Exception.Message -like "*Directory object not found*") {
-                        Write-Verbose "No test groups found (Groups OU may not exist)"
-                    } else {
-                        Write-Warning "Error searching for test groups: $($_.Exception.Message)"
-                    }
-                    $script:Errors.Add("Group search error: $($_.Exception.Message)")
+                    & $reportFailedSearch $_ 'test groups' 'Group'
                 }
             }
 
@@ -426,7 +435,7 @@
                         LDAPFilter = '(objectClass=contact)'
                         SearchBase = $seedRoot
                         Properties = 'adminDescription'
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                     }
                     $testContacts = @(Get-ADObject @contactQuery |
                             Select-ADTestOwnedObject -Kind contact)
@@ -444,8 +453,7 @@
                         }
                     }
                 } catch {
-                    Write-Warning "Error searching for test contacts: $($_.Exception.Message)"
-                    $script:Errors.Add("Contact search error: $($_.Exception.Message)")
+                    & $reportFailedSearch $_ 'test contacts' 'Contact'
                 }
             }
 
@@ -468,12 +476,11 @@
                     $policyArgs = @{
                         Filter = '*'
                         Properties = 'adminDescription'
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                     }
-                    $testPolicies = @(Get-ADFineGrainedPasswordPolicy @policyArgs |
-                            Where-Object { $_.adminDescription -eq $seedTag })
-
-                    $untagged = @(Get-ADFineGrainedPasswordPolicy @policyArgs |
+                    $policies = @(Get-ADFineGrainedPasswordPolicy @policyArgs)
+                    $testPolicies = @($policies | Where-Object { $_.adminDescription -eq $seedTag })
+                    $untagged = @($policies |
                             Where-Object { $_.Name -like 'EdgeCase*' -and $_.adminDescription -ne $seedTag })
                     foreach ($stray in $untagged) {
                         Write-Warning ("The password settings object '$($stray.Name)' looks like one of " +
@@ -500,7 +507,7 @@
                         }
                     }
                 } catch {
-                    Write-Verbose "No password settings objects found: $($_.Exception.Message)"
+                    & $reportFailedSearch $_ 'password settings objects' 'Password policy'
                 }
             }
 
@@ -518,10 +525,15 @@
                     Import-Module GroupPolicy -ErrorAction Stop -Verbose:$false
 
                     $policy = Get-ADTestPolicySetting -DomainDN $domain.DomainDN
-                    $testGpo = Get-GPO -Name $policy.Name -ErrorAction SilentlyContinue
+                    $testGpo = $null
+                    try {
+                        $testGpo = Get-GPO -Name $policy.Name -ErrorAction Stop
+                    } catch {
+                        & $reportFailedSearch $_ 'test Group Policy object' 'Group Policy'
+                    }
 
                     if (-not $testGpo) {
-                        Write-Verbose "No test Group Policy found (already clean)"
+                        Write-Verbose 'No test Group Policy to remove'
                     } elseif ([string]$testGpo.Description -notlike "*$($policy.Marker)*") {
                         $skipMsg = "A GPO named '$($policy.Name)' exists but does not carry " +
                         'this module marker, so it was left alone'
@@ -530,8 +542,14 @@
                     } elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Remove Group Policy object')) {
                         # Unlink first where the target still exists. Remove-GPO drops the links
                         # too, but doing it explicitly keeps the intent readable and survives a
-                        # partially removed OU tree.
-                        $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction SilentlyContinue
+                        # partially removed OU tree. A target that is gone raises an error that
+                        # -ErrorAction does not silence, and it must not keep the policy alive.
+                        $inheritance = $null
+                        try {
+                            $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction Stop
+                        } catch {
+                            Write-Verbose "No link read on $($policy.LinkTarget): $($_.Exception.Message)"
+                        }
                         if ($inheritance -and @($inheritance.GpoLinks |
                                     Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0) {
                             $gpLinkArgs = @{
@@ -574,15 +592,33 @@
                     }
 
                     foreach ($zoneName in @($zone.Forward, $zone.Reverse)) {
-                        if (-not (Get-DnsServerZone -Name $zoneName @dnsTarget -ErrorAction SilentlyContinue)) {
-                            continue
-                        }
-
                         $adTestDnsZoneObjectArgs = @{
                             ZoneName = $zoneName
                             DomainDN = $domain.DomainDN
                             ForestDN = $domain.ForestDN
                         }
+                        try {
+                            $dnsZone = Get-DnsServerZone -Name $zoneName @dnsTarget -ErrorAction Stop
+                        } catch {
+                            $dnsZone = $null
+                            if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) {
+                                # A controller that does not run DNS fails here on every teardown. The
+                                # seed's zones are directory objects, so the directory says whether one
+                                # was left behind.
+                                $leftZone = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
+                                if ($leftZone -and $leftZone.adminDescription -eq $seedTag) {
+                                    Write-Warning ("The DNS zone '$zoneName' was not removed, because the DNS " +
+                                        "server did not answer: $($_.Exception.Message)")
+                                    $script:Errors.Add("DNS zone search error: $zoneName")
+                                } else {
+                                    Write-Verbose "The DNS server did not answer, and no seeded $zoneName exists"
+                                }
+                            }
+                        }
+                        if (-not $dnsZone) {
+                            continue
+                        }
+
                         $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
                         if (-not $zoneObject -or $zoneObject.adminDescription -ne $seedTag) {
                             Write-Warning ("The DNS zone '$zoneName' exists but does not carry $seedTag in " +
@@ -609,9 +645,15 @@
                                             ZoneName = $domain.DNSName
                                             Name = $label
                                             RRType = 'NS'
-                                            ErrorAction = 'SilentlyContinue'
+                                            ErrorAction = 'Stop'
                                         }
-                                        $delegation = Get-DnsServerResourceRecord @findArgs @dnsTarget
+                                        $delegation = $null
+                                        try {
+                                            $delegation = Get-DnsServerResourceRecord @findArgs @dnsTarget
+                                        } catch {
+                                            if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                                            Write-Verbose "No delegation for $label in $($domain.DNSName)"
+                                        }
                                         if ($delegation) {
                                             $removeArgs = @{
                                                 ZoneName = $domain.DNSName
@@ -627,6 +669,7 @@
                                     } catch {
                                         Write-Warning ("The zone $zoneName was removed but its delegation in " +
                                             "$($domain.DNSName) was not: $($_.Exception.Message)")
+                                        $script:Errors.Add("DNS delegation removal error: $label")
                                     }
                                 }
                             } catch {
@@ -635,8 +678,11 @@
                             }
                         }
                     }
+                } catch [System.IO.FileNotFoundException] {
+                    Write-Verbose 'DnsServer module not available - skipping DNS zone removal'
                 } catch {
-                    Write-Verbose "DNS zones not removed: $($_.Exception.Message)"
+                    Write-Warning "Failed to remove the seeded DNS zones: $($_.Exception.Message)"
+                    $script:Errors.Add("DNS zone removal error: $($_.Exception.Message)")
                 }
             }
 
@@ -680,7 +726,7 @@
                             $edgeQuery = @{
                                 Filter = '*'
                                 SearchBase = $edgeCaseRoot
-                                ErrorAction = 'SilentlyContinue'
+                                ErrorAction = 'Stop'
                             }
                             $edgeOUs = @(Get-ADOrganizationalUnit @edgeQuery |
                                     Sort-Object { ($_.DistinguishedName -split ',').Count } -Descending)
@@ -693,7 +739,7 @@
                                 $ouRemovalOrder = @($edgeOUs.DistinguishedName) + $ouRemovalOrder
                             }
                         } catch {
-                            Write-Verbose "No edge case OUs found or error accessing them"
+                            & $reportFailedSearch $_ 'edge case OUs' 'Edge case OU'
                         }
 
                         # Add department/user OUs (dynamically discovered)
@@ -701,7 +747,7 @@
                             $userOUQuery = @{
                                 Filter = '*'
                                 SearchBase = "OU=Users,$seedRoot"
-                                ErrorAction = 'SilentlyContinue'
+                                ErrorAction = 'Stop'
                             }
                             $userOUs = Get-ADOrganizationalUnit @userOUQuery
                             foreach ($userOU in $userOUs) {
@@ -710,7 +756,7 @@
                                 }
                             }
                         } catch {
-                            Write-Verbose "No user department OUs found or error accessing them"
+                            & $reportFailedSearch $_ 'user department OUs' 'User OU'
                         }
 
                         # Add the main structure OUs
@@ -836,22 +882,18 @@
                                 }
                             } catch {
                                 # Only warn for actual failures, not missing OUs
-                                if ($_.Exception.Message -notmatch "Directory object not found") {
+                                if (Test-ADTestNotFoundError -ErrorRecord $_) {
+                                    Write-Verbose "OU not found (already removed): $ouPath"
+                                } else {
                                     Write-Warning "Failed to remove OU $ouPath : $($_.Exception.Message)"
                                     $script:Errors.Add("OU removal error: $ouPath")
-                                } else {
-                                    Write-Verbose "OU not found (already removed): $ouPath"
                                 }
                             }
                         }
                     } catch {
-                        # Only warn for actual failures, not missing search bases
-                        if ($_.Exception.Message -notmatch "Directory object not found") {
-                            Write-Warning "Error during OU removal: $($_.Exception.Message)"
-                            $script:Errors.Add("OU removal process error: $($_.Exception.Message)")
-                        } else {
-                            Write-Verbose "OU structure not found (already clean): $($_.Exception.Message)"
-                        }
+                        # Every lookup above handles a missing unit itself, so this is a failure.
+                        Write-Warning "Error during OU removal: $($_.Exception.Message)"
+                        $script:Errors.Add("OU removal process error: $($_.Exception.Message)")
                     }
                 }
             }

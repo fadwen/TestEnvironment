@@ -213,6 +213,18 @@ All notable changes to this module are recorded here. Format follows
   that did not stop the command was counted as removed, and the result listed no error. Each is now
   reported as an error and not counted, as a contact already was. (#248)
 
+- **`Remove-TestEnvironment -Provider AD` tells a search that failed from one that found nothing.**
+  When the DNS server or the search for password policies did not answer, the zones and policies
+  stayed in the domain and the result listed no error. Both are errors now, and so is a failed
+  search for organisational units, for objects moved out of the seed OU, or for a DNS delegation.
+  A failed search for moved objects no longer ends the teardown. The other way round, a domain
+  that was already torn down gave up to five errors for a seed OU that is not there, and gives
+  none now. (#260)
+
+- **`Remove-TestEnvironment -Provider AD` removes the seeded Group Policy object when the
+  organisational unit it was linked to is gone.** Reading the link failed, and the policy was
+  reported as an error and left in the domain. (#260)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
