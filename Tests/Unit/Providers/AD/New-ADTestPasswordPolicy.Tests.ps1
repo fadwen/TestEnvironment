@@ -59,17 +59,22 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Parameter Validation' {
 
-        It 'refuses an unknown name and creates nothing under -WhatIf' {
+        It 'refuses an unknown name' {
             InModuleScope TestEnvironment {
                 { New-ADTestPasswordPolicy -PolicyName nope -WhatIf } | Should-Throw -ExceptionMessage '*nope*'
-                $null = New-ADTestPasswordPolicy -WhatIf
-                Should-NotInvoke New-ADFineGrainedPasswordPolicy
-                Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
             }
         }
     }
 
     Context 'Core Functionality' {
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestPasswordPolicy -WhatIf
+                Should-NotInvoke New-ADFineGrainedPasswordPolicy
+                Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
+            }
+        }
 
         It 'creates each policy with the prefix, the tag, and protection off so teardown can remove it' {
             InModuleScope TestEnvironment {
