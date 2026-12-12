@@ -48,6 +48,9 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive' {
             )
 
             Mock Get-SecretVault {
+                # No vault until -Force has silenced the question, so a missing reset fails a check
+                # instead of stopping at a prompt in an attached terminal.
+                if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $null }
                 [PSCustomObject]@{ Name = 'V'; ModuleName = 'Microsoft.PowerShell.SecretStore' }
             }
             Mock Get-SecretInfo { $script:MockSecrets }
@@ -138,6 +141,99 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive' {
             InModuleScope TestEnvironment {
                 $null = Remove-ADTestSecretVault -VaultName 'V' -Force
                 Should-Invoke Get-SecretInfo -Times 1 -Exactly
+            }
+        }
+    }
+
+    # The helper used to guard both steps with "$Force -or ShouldProcess(...)", so -Force
+    # skipped ShouldProcess and -WhatIf could not stop it. Its only caller masks that today by
+    # asking first, so these call the helper directly.
+    Context 'WhatIf beats Force' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration {
+                    # As Get-SecretVault above: nothing to reset until the question is silenced.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $null }
+                    [PSCustomObject]@{ Authentication = 'Password' }
+                }
+                Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
+                Mock Reset-SecretStore { }
+            }
+        }
+
+        It 'removes no secret and unregisters no vault under -Force -WhatIf' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADTestSecretVault -VaultName 'V' -Force -WhatIf
+
+                $result.SecretsRemoved | Should-Be 0
+                $result.VaultRemoved | Should-BeFalse
+                Should-Invoke Remove-Secret -Times 0 -Exactly
+                Should-Invoke Unregister-SecretVault -Times 0 -Exactly
+            }
+        }
+
+        It 'resets no store under -ResetSecretStore -Force -WhatIf' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force -WhatIf
+
+                $result.SecretStoreReset | Should-BeFalse
+                Should-Invoke Reset-SecretStore -Times 0 -Exactly
+            }
+        }
+
+        It 'removes, unregisters and resets under -ResetSecretStore -Force without -WhatIf' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
+
+                $result.SecretsRemoved | Should-Be 2
+                $result.VaultRemoved | Should-BeTrue
+                $result.SecretStoreReset | Should-BeTrue
+                Should-Invoke Reset-SecretStore -Times 1 -Exactly
+            }
+        }
+
+        It 'asks nothing under -Force when the caller asks for every confirmation' {
+            InModuleScope TestEnvironment {
+                # With ConfirmPreference Low every ShouldProcess asks. A -Force that did not
+                # silence the question finds no vault and no store through the mocks above.
+                $ConfirmPreference = 'Low'
+
+                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
+
+                $result.VaultRemoved | Should-BeTrue
+                $result.SecretStoreReset | Should-BeTrue
+            }
+        }
+
+        It 'leaves a configured store alone without -ResetSecretStore' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                $result.VaultRemoved | Should-BeTrue
+                $result.SecretStoreReset | Should-BeFalse
+                Should-Invoke Reset-SecretStore -Times 0 -Exactly
+            }
+        }
+
+        It 'declares a high impact, so a call without -Force asks' {
+            InModuleScope TestEnvironment {
+                $binding = (Get-Command -Name Remove-ADTestSecretVault).ScriptBlock.Attributes |
+                    Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }
+
+                $binding.ConfirmImpact | Should-Be ([System.Management.Automation.ConfirmImpact]::High)
+            }
+        }
+
+        It 'asks nothing without -Force when the caller has already asked' {
+            InModuleScope TestEnvironment {
+                # Remove-ADEnvironment asks once and sets this before it calls the helper.
+                $ConfirmPreference = 'None'
+
+                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore
+
+                $result.VaultRemoved | Should-BeTrue
+                $result.SecretStoreReset | Should-BeTrue
             }
         }
     }

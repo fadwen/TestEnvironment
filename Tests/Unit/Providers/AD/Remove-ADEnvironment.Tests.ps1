@@ -343,6 +343,18 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
+        It 'says in the question that -ResetSecretStore deletes every secret, and only when it is passed' {
+            InModuleScope TestEnvironment {
+                $null = Remove-ADEnvironment -ResetSecretStore
+                $null = Remove-ADEnvironment
+
+                Should-Invoke Confirm-TestTeardown -Times 2 -Exactly
+                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                    $Question -like '*-ResetSecretStore also deletes every secret in your SecretStore*'
+                }
+            }
+        }
+
         It 'does not ask under -Force, and removes' {
             InModuleScope TestEnvironment {
                 $null = Remove-ADEnvironment -Force
@@ -959,7 +971,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 $null = Remove-ADEnvironment -ResetSecretStore -Confirm:$false -PassThru -WarningAction SilentlyContinue
 
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Reset SecretStore configuration*' }
+                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Deleted every secret in the SecretStore*' }
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like "*vault 'ADTestEnvironment' was not found*" }
             }
         }
