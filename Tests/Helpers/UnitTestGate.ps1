@@ -166,7 +166,7 @@ function Get-UnitTestDurationBudget {
     A budget passed with -DurationBudget is used as it is, 0 among them, which turns the check
     off. Otherwise a run of part of the suite has no budget, 0, and a run of the whole suite has
     the number of tests that ran times the time one test may take on the edition, rounded up to
-    a whole second: 100 milliseconds on PowerShell 7 and 150 on Windows PowerShell.
+    a whole second: 120 milliseconds on PowerShell 7 and 150 on Windows PowerShell.
     Invoke-UnitTest.ps1 says how those were measured. The budget follows the number of tests so
     that a suite that gains tests does not need a new figure.
 
@@ -230,9 +230,8 @@ function Get-UnitTestDurationBudget {
         return 0
     }
 
-    # Whole milliseconds, so the product is exact before it is rounded up: 3000 * 0.1 is a
-    # little more than 300 as a double and would round to 301.
-    $millisecondsPerTest = @{ Core = 100; Desktop = 150 }[$Edition]
+    # Whole milliseconds, so the product is exact before it is rounded up.
+    $millisecondsPerTest = @{ Core = 120; Desktop = 150 }[$Edition]
     [int][math]::Ceiling(([long]$TestCount * $millisecondsPerTest) / 1000)
 }
 

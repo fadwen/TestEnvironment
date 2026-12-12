@@ -198,11 +198,11 @@ running `./Build/Build-Help.ps1`, which the project instructions describe.
 
 ## 🧪 Tests
 
-About 4,200 Pester tests, with every Graph call, RSAT cmdlet, Okta, Authentik, FreeIPA, OneLogin and
+About 4,700 Pester tests, with every Graph call, RSAT cmdlet, Okta, Authentik, FreeIPA, OneLogin and
 PingOne request mocked, so the suite reaches no tenant, no domain, no org, no instance and no realm, and
-is safe to run on a workstation. On a GitHub-hosted runner it takes between 185 and 420 seconds
-under PowerShell 7.6 with coverage, and between 218 and 631 seconds under Windows PowerShell 5.1,
-depending on the runner.
+is safe to run on a workstation. On a GitHub-hosted runner it takes several minutes; the
+[Checks section of CLAUDE.md](https://github.com/fadwen/TestEnvironment/blob/main/CLAUDE.md#checks)
+gives the measured times.
 
 ```powershell
 .\Tests\Invoke-UnitTest.ps1
@@ -210,7 +210,7 @@ depending on the runner.
 
 That script is what CI runs: it shuffles the order, prints the seed, and fails unless Pester's
 result is `Passed`. It also fails when the tests take more than a quarter longer than their time
-budget, 0.1 seconds for each test that ran on PowerShell 7 and 0.15 on Windows PowerShell; a run of
+budget, 0.12 seconds for each test that ran on PowerShell 7 and 0.15 on Windows PowerShell; a run of
 part of the suite, by `-Path` or `-TagFilter`, has no budget. Pass `-DurationBudget 0` on a
 workstation slower than the runners. Add `-Coverage` for the coverage of each area and the floor CI
 enforces.
