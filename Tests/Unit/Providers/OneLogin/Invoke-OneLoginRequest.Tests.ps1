@@ -59,121 +59,124 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
         }
     }
 
-    Context 'Addressing' {
+    Context 'Core Functionality' {
 
-        It 'puts a relative path below /api/2 on the account host, and an absolute one on the host itself' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { & $script:Respond '{"id":1}' }
-                $null = Invoke-OneLoginRequest -Method GET -Path 'roles/5' -Connection $script:TestConnection
-                $null = Invoke-OneLoginRequest -Method GET -Path '/auth/rate_limit' -Connection $script:TestConnection
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/api/2/roles/5' }
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/auth/rate_limit' }
+        Context 'Addressing' {
+
+            It 'puts a relative path below /api/2 on the account host, and an absolute one on the host itself' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { & $script:Respond '{"id":1}' }
+                    $null = Invoke-OneLoginRequest -Method GET -Path 'roles/5' -Connection $script:TestConnection
+                    $null = Invoke-OneLoginRequest -Method GET -Path '/auth/rate_limit' -Connection $script:TestConnection
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/api/2/roles/5' }
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -eq 'https://contoso.onelogin.com/auth/rate_limit' }
+                }
+            }
+
+            It 'sends the bearer token and escapes the query' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { & $script:Respond '[]' }
+                    $null = Invoke-OneLoginRequest -Method GET -Path 'users' -Query @{ 'custom_attributes.zztest_seed_tag' = 'ZZ-TEST-seed'; fields = 'id,username' } -Connection $script:TestConnection
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $Headers.Authorization -eq 'Bearer test-token' -and
+                        $Uri -eq 'https://contoso.onelogin.com/api/2/users?custom_attributes.zztest_seed_tag=ZZ-TEST-seed&fields=id%2Cusername'
+                    }
+                }
             }
         }
 
-        It 'sends the bearer token and escapes the query' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { & $script:Respond '[]' }
-                $null = Invoke-OneLoginRequest -Method GET -Path 'users' -Query @{ 'custom_attributes.zztest_seed_tag' = 'ZZ-TEST-seed'; fields = 'id,username' } -Connection $script:TestConnection
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $Headers.Authorization -eq 'Bearer test-token' -and
-                    $Uri -eq 'https://contoso.onelogin.com/api/2/users?custom_attributes.zztest_seed_tag=ZZ-TEST-seed&fields=id%2Cusername'
+        Context 'Encoding' {
+
+            It 'sends a body as UTF-8 bytes with an explicit charset, never as a string' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { & $script:Respond '{"id":1}' }
+                    $name = 'Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7
+
+                    $null = Invoke-OneLoginRequest -Method POST -Path 'users' -Body @{ firstname = $name } -Connection $script:TestConnection
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Body -is [byte[]] -and $ContentType -eq 'application/json; charset=utf-8' }
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $sent = ([System.Text.Encoding]::UTF8.GetString($Body) | ConvertFrom-Json).firstname
+                        [string]::Equals($sent, ('Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7), [StringComparison]::Ordinal)
+                    }
+                }
+            }
+
+            It 'decodes a response from its raw bytes as UTF-8, on a single object and on every page' {
+                InModuleScope TestEnvironment {
+                    $name = 'Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0xD842 + [char]0xDFB7 + [char]0x7530
+                    Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*users/1' } { & $script:Respond ('{"firstname":"' + $name + '"}') }
+                    Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*users?*' } { & $script:Respond ('[{"id":1,"firstname":"' + $name + '"}]') }
+
+                    $one = Invoke-OneLoginRequest -Method GET -Path 'users/1' -Connection $script:TestConnection
+                    $many = @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection)
+
+                    # Ordinal, never -eq: PowerShell compares strings linguistically and would call a
+                    # decomposed and a precomposed name equal.
+                    [string]::Equals($one.firstname, $name, [StringComparison]::Ordinal) | Should-BeTrue
+                    [string]::Equals($many[0].firstname, $name, [StringComparison]::Ordinal) | Should-BeTrue
+                }
+            }
+
+            It 'passes a pre-serialised JSON array through untouched' {
+                # The role endpoints take a bare array of ids, and a one-element array piped to
+                # ConvertTo-Json becomes a bare number; the steps serialise it themselves.
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { & $script:Respond '[{"id":7}]' }
+                    $null = Invoke-OneLoginRequest -Method POST -Path 'roles/1/users' -Body '[7]' -Connection $script:TestConnection
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { [System.Text.Encoding]::UTF8.GetString($Body) -eq '[7]' }
+                }
+            }
+        }
+
+        Context 'Pagination' {
+
+            It 'asks page after page until a page comes back short, and emits every item' {
+                InModuleScope TestEnvironment {
+                    $script:OneLoginPageSize = 2
+                    try {
+                        Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*page=1*' } { & $script:Respond '[{"id":1},{"id":2}]' }
+                        Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*page=2*' } { & $script:Respond '[{"id":3}]' }
+
+                        @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection).id | Should-BeCollection @(1, 2, 3)
+                        Should-Invoke Invoke-WebRequest -Times 2 -Exactly
+                        Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -like '*limit=2&page=1' }
+                    } finally { $script:OneLoginPageSize = 100 }
+                }
+            }
+
+            It 'stops at the last page Total-Pages names even when that page is full' {
+                InModuleScope TestEnvironment {
+                    $script:OneLoginPageSize = 2
+                    try {
+                        Mock Invoke-WebRequest { & $script:Respond '[{"id":1},{"id":2}]' @{ 'Total-Pages' = '1' } }
+                        @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection) | Should-BeCollection -Count 2
+                        Should-Invoke Invoke-WebRequest -Times 1 -Exactly
+                    } finally { $script:OneLoginPageSize = 100 }
+                }
+            }
+
+            It 'emits items one by one, so a pipeline filter selects a single item' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { & $script:Respond '[{"id":1,"name":"ZZ-TEST-All Staff"},{"id":2,"name":"Default"}]' }
+                    $match = @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection | Where-Object name -eq 'Default')
+                    $match | Should-BeCollection -Count 1
+                    $match[0].id | Should-Be 2
+                }
+            }
+
+            It 'returns nothing for an empty list or an empty body' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { & $script:Respond '[]' }
+                    @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $script:TestConnection) | Should-BeCollection -Count 0
+                    Mock Invoke-WebRequest { & $script:Respond '' }
+                    Invoke-OneLoginRequest -Method DELETE -Path 'groups/1' -Connection $script:TestConnection | Should-BeNull
                 }
             }
         }
     }
 
-    Context 'Encoding' {
-
-        It 'sends a body as UTF-8 bytes with an explicit charset, never as a string' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { & $script:Respond '{"id":1}' }
-                $name = 'Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7
-
-                $null = Invoke-OneLoginRequest -Method POST -Path 'users' -Body @{ firstname = $name } -Connection $script:TestConnection
-
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Body -is [byte[]] -and $ContentType -eq 'application/json; charset=utf-8' }
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $sent = ([System.Text.Encoding]::UTF8.GetString($Body) | ConvertFrom-Json).firstname
-                    [string]::Equals($sent, ('Jos' + [char]0x00E9 + ' Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0x59DC + [char]0xD842 + [char]0xDFB7), [StringComparison]::Ordinal)
-                }
-            }
-        }
-
-        It 'decodes a response from its raw bytes as UTF-8, on a single object and on every page' {
-            InModuleScope TestEnvironment {
-                $name = 'Jos' + [char]0x0065 + [char]0x0301 + ' ' + [char]0xD842 + [char]0xDFB7 + [char]0x7530
-                Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*users/1' } { & $script:Respond ('{"firstname":"' + $name + '"}') }
-                Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*users?*' } { & $script:Respond ('[{"id":1,"firstname":"' + $name + '"}]') }
-
-                $one = Invoke-OneLoginRequest -Method GET -Path 'users/1' -Connection $script:TestConnection
-                $many = @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection)
-
-                # Ordinal, never -eq: PowerShell compares strings linguistically and would call a
-                # decomposed and a precomposed name equal.
-                [string]::Equals($one.firstname, $name, [StringComparison]::Ordinal) | Should-BeTrue
-                [string]::Equals($many[0].firstname, $name, [StringComparison]::Ordinal) | Should-BeTrue
-            }
-        }
-
-        It 'passes a pre-serialised JSON array through untouched' {
-            # The role endpoints take a bare array of ids, and a one-element array piped to
-            # ConvertTo-Json becomes a bare number; the steps serialise it themselves.
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { & $script:Respond '[{"id":7}]' }
-                $null = Invoke-OneLoginRequest -Method POST -Path 'roles/1/users' -Body '[7]' -Connection $script:TestConnection
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { [System.Text.Encoding]::UTF8.GetString($Body) -eq '[7]' }
-            }
-        }
-    }
-
-    Context 'Pagination' {
-
-        It 'asks page after page until a page comes back short, and emits every item' {
-            InModuleScope TestEnvironment {
-                $script:OneLoginPageSize = 2
-                try {
-                    Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*page=1*' } { & $script:Respond '[{"id":1},{"id":2}]' }
-                    Mock Invoke-WebRequest -ParameterFilter { $Uri -like '*page=2*' } { & $script:Respond '[{"id":3}]' }
-
-                    @(Invoke-OneLoginRequest -Method GET -Path 'users' -Paginate -Connection $script:TestConnection).id | Should-BeCollection @(1, 2, 3)
-                    Should-Invoke Invoke-WebRequest -Times 2 -Exactly
-                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -like '*limit=2&page=1' }
-                } finally { $script:OneLoginPageSize = 100 }
-            }
-        }
-
-        It 'stops at the last page Total-Pages names even when that page is full' {
-            InModuleScope TestEnvironment {
-                $script:OneLoginPageSize = 2
-                try {
-                    Mock Invoke-WebRequest { & $script:Respond '[{"id":1},{"id":2}]' @{ 'Total-Pages' = '1' } }
-                    @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection) | Should-BeCollection -Count 2
-                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly
-                } finally { $script:OneLoginPageSize = 100 }
-            }
-        }
-
-        It 'emits items one by one, so a pipeline filter selects a single item' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { & $script:Respond '[{"id":1,"name":"ZZ-TEST-All Staff"},{"id":2,"name":"Default"}]' }
-                $match = @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection | Where-Object name -eq 'Default')
-                $match | Should-BeCollection -Count 1
-                $match[0].id | Should-Be 2
-            }
-        }
-
-        It 'returns nothing for an empty list or an empty body' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { & $script:Respond '[]' }
-                @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $script:TestConnection) | Should-BeCollection -Count 0
-                Mock Invoke-WebRequest { & $script:Respond '' }
-                Invoke-OneLoginRequest -Method DELETE -Path 'groups/1' -Connection $script:TestConnection | Should-BeNull
-            }
-        }
-    }
-
-    Context 'Errors, renewal and backoff' {
+    Context 'Error Handling' {
 
         It 'returns nothing for a status the caller asked to ignore' {
             InModuleScope TestEnvironment {

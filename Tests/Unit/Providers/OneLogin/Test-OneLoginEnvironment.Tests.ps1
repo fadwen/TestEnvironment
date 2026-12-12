@@ -145,82 +145,85 @@ Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'passes against an account that holds exactly what the data describes, and only reads' {
-        InModuleScope TestEnvironment {
-            $result = Test-OneLoginEnvironment -Quiet
-            $result.Provider | Should-Be 'OneLogin'
-            $result.Target | Should-Be 'contoso'
-            @($result.Checks | Where-Object { $_.Passed -eq $false } | ForEach-Object Name) | Should-BeCollection -Count 0
-            $result.Passed | Should-BeTrue
-            ($result.Checks | Where-Object Name -eq 'Managers').Expected | Should-BeGreaterThan 250
-            foreach ($name in 'Policies', 'API authorizations', 'App rules', 'Smart hooks', 'Self-registration', 'Group policies', 'Policy settings', 'API scopes', 'API clients', 'Directory fields') {
-                @($result.Checks | Where-Object Name -eq $name) | Should-BeCollection -Count 1 -Because "the verifier judges $name"
+    Context 'Core Functionality' {
+
+        It 'passes against an account that holds exactly what the data describes, and only reads' {
+            InModuleScope TestEnvironment {
+                $result = Test-OneLoginEnvironment -Quiet
+                $result.Provider | Should-Be 'OneLogin'
+                $result.Target | Should-Be 'contoso'
+                @($result.Checks | Where-Object { $_.Passed -eq $false } | ForEach-Object Name) | Should-BeCollection -Count 0
+                $result.Passed | Should-BeTrue
+                ($result.Checks | Where-Object Name -eq 'Managers').Expected | Should-BeGreaterThan 250
+                foreach ($name in 'Policies', 'API authorizations', 'App rules', 'Smart hooks', 'Self-registration', 'Group policies', 'Policy settings', 'API scopes', 'API clients', 'Directory fields') {
+                    @($result.Checks | Where-Object Name -eq $name) | Should-BeCollection -Count 1 -Because "the verifier judges $name"
+                }
+                Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -ne 'GET' }
             }
-            Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -ne 'GET' }
         }
-    }
 
-    It 'names a changed policy setting, a policy moved off its group, a stray API client, an edited directory field and a lock run out' {
-        InModuleScope TestEnvironment {
-            $strict = $script:Fixture.Policies | Where-Object name -eq 'ZZ-TEST-Strict Office'
-            $script:PolicyDetail[[string]$strict.id].minimum_password_length = 8
-            ($script:Fixture.Groups | Where-Object name -eq 'ZZ-TEST-New York').policy_id = $null
-            $orders = $script:Fixture.ApiAuthorizations | Where-Object name -eq 'ZZ-TEST-Orders API'
-            $script:ApiPart["$($orders.id)/clients"] = @($script:ApiPart["$($orders.id)/clients"]) + [PSCustomObject]@{ app_id = $script:TestAppId['wiki-saml']; scopes = @([PSCustomObject]@{ value = 'orders:admin' }) }
-            ($script:Fixture.Users | Where-Object username -eq 'zz-test-jnino').samaccountname = 'jnino'
-            ($script:Fixture.Users | Where-Object username -eq 'zz-test-ofitzgerald').locked_until = $script:Now.AddHours(2).ToUniversalTime().ToString('o')
+        It 'names a changed policy setting, a policy moved off its group, a stray API client, an edited directory field and a lock run out' {
+            InModuleScope TestEnvironment {
+                $strict = $script:Fixture.Policies | Where-Object name -eq 'ZZ-TEST-Strict Office'
+                $script:PolicyDetail[[string]$strict.id].minimum_password_length = 8
+                ($script:Fixture.Groups | Where-Object name -eq 'ZZ-TEST-New York').policy_id = $null
+                $orders = $script:Fixture.ApiAuthorizations | Where-Object name -eq 'ZZ-TEST-Orders API'
+                $script:ApiPart["$($orders.id)/clients"] = @($script:ApiPart["$($orders.id)/clients"]) + [PSCustomObject]@{ app_id = $script:TestAppId['wiki-saml']; scopes = @([PSCustomObject]@{ value = 'orders:admin' }) }
+                ($script:Fixture.Users | Where-Object username -eq 'zz-test-jnino').samaccountname = 'jnino'
+                ($script:Fixture.Users | Where-Object username -eq 'zz-test-ofitzgerald').locked_until = $script:Now.AddHours(2).ToUniversalTime().ToString('o')
 
-            $checks = (Test-OneLoginEnvironment -SkipMembership -Quiet).Checks
-            @(($checks | Where-Object Name -eq 'Policy settings').Missing) | Should-BeCollection @('strict-office: minimum_password_length is 8, should be 14')
-            @(($checks | Where-Object Name -eq 'Group policies').Missing) | Should-BeCollection @('ZZ-TEST-New York <- ZZ-TEST-Strict Office')
-            @(($checks | Where-Object Name -eq 'API clients').Unexpected) | Should-BeCollection @('ZZ-TEST-Orders API <- ZZ-TEST-Wiki SAML : orders:admin')
-            @(($checks | Where-Object Name -eq 'Directory fields').Missing) | Should-BeCollection @("jnino: samaccountname 'jnino' should be 'zz-test-jnino'")
-            @(($checks | Where-Object Name -eq 'User lifecycle').Missing)[0] | Should-MatchString '^ofitzgerald: locked until .*less than a day away$'
+                $checks = (Test-OneLoginEnvironment -SkipMembership -Quiet).Checks
+                @(($checks | Where-Object Name -eq 'Policy settings').Missing) | Should-BeCollection @('strict-office: minimum_password_length is 8, should be 14')
+                @(($checks | Where-Object Name -eq 'Group policies').Missing) | Should-BeCollection @('ZZ-TEST-New York <- ZZ-TEST-Strict Office')
+                @(($checks | Where-Object Name -eq 'API clients').Unexpected) | Should-BeCollection @('ZZ-TEST-Orders API <- ZZ-TEST-Wiki SAML : orders:admin')
+                @(($checks | Where-Object Name -eq 'Directory fields').Missing) | Should-BeCollection @("jnino: samaccountname 'jnino' should be 'zz-test-jnino'")
+                @(($checks | Where-Object Name -eq 'User lifecycle').Missing)[0] | Should-MatchString '^ofitzgerald: locked until .*less than a day away$'
+            }
         }
-    }
 
-    It 'names a missing person, a decomposed first name, an unlicensed one and a wrong manager' {
-        InModuleScope TestEnvironment {
-            $users = $script:Fixture.Users
-            $null = $users.Remove(($users | Where-Object username -eq 'zz-test-svcreporting'))
-            $jose = $users | Where-Object username -eq 'zz-test-jnino'
-            $decomposed = 'Jose' + [string][char]0x0301
-            ($decomposed -eq $jose.firstname) | Should-BeTrue
-            $jose.firstname = $decomposed
-            ($users | Where-Object username -eq 'zz-test-zmueller').state = 3
-            ($users | Where-Object username -eq 'zz-test-jweiss').manager_user_id = $script:IdOf['awhitfield']
+        It 'names a missing person, a decomposed first name, an unlicensed one and a wrong manager' {
+            InModuleScope TestEnvironment {
+                $users = $script:Fixture.Users
+                $null = $users.Remove(($users | Where-Object username -eq 'zz-test-svcreporting'))
+                $jose = $users | Where-Object username -eq 'zz-test-jnino'
+                $decomposed = 'Jose' + [string][char]0x0301
+                ($decomposed -eq $jose.firstname) | Should-BeTrue
+                $jose.firstname = $decomposed
+                ($users | Where-Object username -eq 'zz-test-zmueller').state = 3
+                ($users | Where-Object username -eq 'zz-test-jweiss').manager_user_id = $script:IdOf['awhitfield']
 
-            $checks = (Test-OneLoginEnvironment -Quiet).Checks
-            @(($checks | Where-Object Name -eq 'Users').Missing) | Should-BeCollection @('zz-test-svcreporting')
-            @(($checks | Where-Object Name -eq 'User names').Missing) | Should-BeCollection @("jnino: first name 'Jose$([char]0x0301)' should be 'Jos$([char]0xE9)'")
-            @(($checks | Where-Object Name -eq 'User lifecycle').Missing) | Should-BeCollection @('zmueller: state 3 should be 1 (Approved)')
-            @(($checks | Where-Object Name -eq 'Managers').Missing) | Should-BeCollection @('jweiss: manager is zz-test-awhitfield, should be zz-test-mbell')
+                $checks = (Test-OneLoginEnvironment -Quiet).Checks
+                @(($checks | Where-Object Name -eq 'Users').Missing) | Should-BeCollection @('zz-test-svcreporting')
+                @(($checks | Where-Object Name -eq 'User names').Missing) | Should-BeCollection @("jnino: first name 'Jose$([char]0x0301)' should be 'Jos$([char]0xE9)'")
+                @(($checks | Where-Object Name -eq 'User lifecycle').Missing) | Should-BeCollection @('zmueller: state 3 should be 1 (Approved)')
+                @(($checks | Where-Object Name -eq 'Managers').Missing) | Should-BeCollection @('jweiss: manager is zz-test-awhitfield, should be zz-test-mbell')
+            }
         }
-    }
 
-    It 'names a group member gone and a role grant dropped, and forgives a person a mapping added' {
-        InModuleScope TestEnvironment {
-            ($script:Fixture.Users | Where-Object username -eq 'zz-test-iisik').group_id = $null
-            $allStaff = $script:Fixture.Roles | Where-Object Key -eq 'all-staff'
-            $null = $allStaff.users.Remove($script:IdOf['nsorensen'])
-            $finance = $script:Fixture.Roles | Where-Object Key -eq 'finance'
-            $finance.users.Add($script:IdOf['gpapadopoulos'])
+        It 'names a group member gone and a role grant dropped, and forgives a person a mapping added' {
+            InModuleScope TestEnvironment {
+                ($script:Fixture.Users | Where-Object username -eq 'zz-test-iisik').group_id = $null
+                $allStaff = $script:Fixture.Roles | Where-Object Key -eq 'all-staff'
+                $null = $allStaff.users.Remove($script:IdOf['nsorensen'])
+                $finance = $script:Fixture.Roles | Where-Object Key -eq 'finance'
+                $finance.users.Add($script:IdOf['gpapadopoulos'])
 
-            $checks = (Test-OneLoginEnvironment -Quiet).Checks
-            @(($checks | Where-Object Name -eq 'Group membership').Missing) | Should-BeCollection @('ZZ-TEST-London <- zz-test-iisik')
-            $roleCheck = $checks | Where-Object Name -eq 'Role memberships'
-            @($roleCheck.Missing) | Should-BeCollection @('ZZ-TEST-All Staff <- zz-test-nsorensen')
-            @($roleCheck.Unexpected) | Should-BeCollection -Count 0
+                $checks = (Test-OneLoginEnvironment -Quiet).Checks
+                @(($checks | Where-Object Name -eq 'Group membership').Missing) | Should-BeCollection @('ZZ-TEST-London <- zz-test-iisik')
+                $roleCheck = $checks | Where-Object Name -eq 'Role memberships'
+                @($roleCheck.Missing) | Should-BeCollection @('ZZ-TEST-All Staff <- zz-test-nsorensen')
+                @($roleCheck.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'names a group the data never describes, and reads no role or app grants under -SkipMembership' {
-        InModuleScope TestEnvironment {
-            $script:Fixture.Groups = @($script:Fixture.Groups) + [PSCustomObject]@{ id = 999; name = 'ZZ-TEST-Stray' }
-            $result = Test-OneLoginEnvironment -SkipMembership -Quiet
-            @(($result.Checks | Where-Object Name -eq 'Groups').Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
-            @($result.Checks | Where-Object { $_.Name -in 'Role memberships', 'App assignments' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Write-TestMessage
+        It 'names a group the data never describes, and reads no role or app grants under -SkipMembership' {
+            InModuleScope TestEnvironment {
+                $script:Fixture.Groups = @($script:Fixture.Groups) + [PSCustomObject]@{ id = 999; name = 'ZZ-TEST-Stray' }
+                $result = Test-OneLoginEnvironment -SkipMembership -Quiet
+                @(($result.Checks | Where-Object Name -eq 'Groups').Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+                @($result.Checks | Where-Object { $_.Name -in 'Role memberships', 'App assignments' }) | Should-BeCollection -Count 0
+                Should-NotInvoke Write-TestMessage
+            }
         }
     }
 }
