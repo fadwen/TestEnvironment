@@ -46,97 +46,106 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'runs the steps in dependency order' {
-        InModuleScope TestEnvironment {
-            $null = New-OneLoginEnvironment -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('Attributes', 'Roles', 'Groups', 'Policies', 'Apps', 'AppRules', 'ApiAuthorizations', 'Mappings', 'Hooks', 'SelfRegistration', 'Users', 'Mfa')
-        }
-    }
+    Context 'Core Functionality' {
 
-    It 'skips what it is told to and attempts the rest' {
-        InModuleScope TestEnvironment {
-            $r = New-OneLoginEnvironment -Skip Apps, Mappings, Hooks -PassThru -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('Attributes', 'Roles', 'Groups', 'Policies', 'AppRules', 'ApiAuthorizations', 'SelfRegistration', 'Users', 'Mfa')
-            $r.Summary.TotalSteps | Should-Be 12
-            $r.Summary.AttemptedSteps | Should-Be 9
-            @($r.Skipped) | Should-BeCollection @('Apps', 'Mappings', 'Hooks')
-        }
-    }
-
-    It 'counts a step that returned errors as failed, and keeps going past one that throws' {
-        InModuleScope TestEnvironment {
-            Mock New-OneLoginUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ Errors = @('7 people were made Unlicensed') } }
-            Mock New-OneLoginGroup { $script:StepOrder.Add('Groups'); throw 'plan limit' }
-
-            $r = New-OneLoginEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
-            @($r.Steps | Where-Object Name -eq 'Groups')[0].Errors[0] | Should-MatchString 'plan limit'
-            $script:StepOrder | Should-ContainCollection @('Apps', 'Mappings', 'Users')
-            $r.Summary.FailedSteps | Should-Be 2
-            $r.Summary.SuccessfulSteps | Should-Be 10
-        }
-    }
-
-    It 'passes -Tier to every step that decides what exists, and -ShowProgress to the users step' {
-        InModuleScope TestEnvironment {
-            $null = New-OneLoginEnvironment -Tier Core -ShowProgress -Confirm:$false
-            foreach ($step in 'New-OneLoginRole', 'New-OneLoginGroup', 'New-OneLoginPolicy', 'New-OneLoginApp', 'New-OneLoginAppRule', 'New-OneLoginMapping', 'New-OneLoginSmartHook', 'New-OneLoginMfaFactor') {
-                Should-Invoke $step -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' }
-            }
-            # What a tier cannot change - an API and a sign-up profile exist for nobody in particular - takes none.
-            Should-Invoke New-OneLoginApiAuthorization -Times 1 -Exactly
-            Should-Invoke New-OneLoginSelfRegistration -Times 1 -Exactly
-            Should-Invoke New-OneLoginUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $ShowProgress }
-            Should-Invoke New-OneLoginCustomAttribute -Times 1 -Exactly
-        }
-    }
-
-    It 'passes no -Tier at all when none was given' {
-        InModuleScope TestEnvironment {
-            $null = New-OneLoginEnvironment -Confirm:$false
-            foreach ($step in 'New-OneLoginRole', 'New-OneLoginGroup', 'New-OneLoginPolicy', 'New-OneLoginApp', 'New-OneLoginAppRule', 'New-OneLoginMapping', 'New-OneLoginSmartHook', 'New-OneLoginUser', 'New-OneLoginMfaFactor') {
-                Should-Invoke $step -Times 1 -Exactly -ParameterFilter { $null -eq $Tier }
+        It 'runs the steps in dependency order' {
+            InModuleScope TestEnvironment {
+                $null = New-OneLoginEnvironment -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('Attributes', 'Roles', 'Groups', 'Policies', 'Apps', 'AppRules', 'ApiAuthorizations', 'Mappings', 'Hooks', 'SelfRegistration', 'Users', 'Mfa')
             }
         }
-    }
 
-    It 'returns nothing without -PassThru' {
-        InModuleScope TestEnvironment {
-            @(New-OneLoginEnvironment -Confirm:$false) | Should-BeCollection -Count 0
+        It 'skips what it is told to and attempts the rest' {
+            InModuleScope TestEnvironment {
+                $r = New-OneLoginEnvironment -Skip Apps, Mappings, Hooks -PassThru -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('Attributes', 'Roles', 'Groups', 'Policies', 'AppRules', 'ApiAuthorizations', 'SelfRegistration', 'Users', 'Mfa')
+                $r.Summary.TotalSteps | Should-Be 12
+                $r.Summary.AttemptedSteps | Should-Be 9
+                @($r.Skipped) | Should-BeCollection @('Apps', 'Mappings', 'Hooks')
+            }
+        }
+
+        It 'passes -Tier to every step that decides what exists, and -ShowProgress to the users step' {
+            InModuleScope TestEnvironment {
+                $null = New-OneLoginEnvironment -Tier Core -ShowProgress -Confirm:$false
+                foreach ($step in 'New-OneLoginRole', 'New-OneLoginGroup', 'New-OneLoginPolicy', 'New-OneLoginApp', 'New-OneLoginAppRule', 'New-OneLoginMapping', 'New-OneLoginSmartHook', 'New-OneLoginMfaFactor') {
+                    Should-Invoke $step -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' }
+                }
+                # What a tier cannot change - an API and a sign-up profile exist for nobody in particular - takes none.
+                Should-Invoke New-OneLoginApiAuthorization -Times 1 -Exactly
+                Should-Invoke New-OneLoginSelfRegistration -Times 1 -Exactly
+                Should-Invoke New-OneLoginUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $ShowProgress }
+                Should-Invoke New-OneLoginCustomAttribute -Times 1 -Exactly
+            }
+        }
+
+        It 'passes no -Tier at all when none was given' {
+            InModuleScope TestEnvironment {
+                $null = New-OneLoginEnvironment -Confirm:$false
+                foreach ($step in 'New-OneLoginRole', 'New-OneLoginGroup', 'New-OneLoginPolicy', 'New-OneLoginApp', 'New-OneLoginAppRule', 'New-OneLoginMapping', 'New-OneLoginSmartHook', 'New-OneLoginUser', 'New-OneLoginMfaFactor') {
+                    Should-Invoke $step -Times 1 -Exactly -ParameterFilter { $null -eq $Tier }
+                }
+            }
+        }
+
+        It 'returns nothing without -PassThru' {
+            InModuleScope TestEnvironment {
+                @(New-OneLoginEnvironment -Confirm:$false) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'makes no HTTP call, whatever steps the orchestrator gains later' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-WebRequest { throw 'A unit test attempted a real HTTP request.' }
+                Mock Invoke-RestMethod { throw 'A unit test attempted a real HTTP request.' }
+                $null = New-OneLoginEnvironment -PassThru -Confirm:$false
+                Should-NotInvoke Invoke-WebRequest
+                Should-NotInvoke Invoke-RestMethod
+                Should-NotInvoke Invoke-OneLoginRequest
+            }
         }
     }
 
-    It 'makes no HTTP call, whatever steps the orchestrator gains later' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-WebRequest { throw 'A unit test attempted a real HTTP request.' }
-            Mock Invoke-RestMethod { throw 'A unit test attempted a real HTTP request.' }
-            $null = New-OneLoginEnvironment -PassThru -Confirm:$false
-            Should-NotInvoke Invoke-WebRequest
-            Should-NotInvoke Invoke-RestMethod
-            Should-NotInvoke Invoke-OneLoginRequest
+    Context 'Error Handling' {
+
+        It 'counts a step that returned errors as failed, and keeps going past one that throws' {
+            InModuleScope TestEnvironment {
+                Mock New-OneLoginUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ Errors = @('7 people were made Unlicensed') } }
+                Mock New-OneLoginGroup { $script:StepOrder.Add('Groups'); throw 'plan limit' }
+
+                $r = New-OneLoginEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
+                @($r.Steps | Where-Object Name -eq 'Groups')[0].Errors[0] | Should-MatchString 'plan limit'
+                $script:StepOrder | Should-ContainCollection @('Apps', 'Mappings', 'Users')
+                $r.Summary.FailedSteps | Should-Be 2
+                $r.Summary.SuccessfulSteps | Should-Be 10
+            }
         }
     }
 }
 
 Describe 'Get-OneLoginSeedScope' -Tag 'Unit', 'Private' {
 
-    It 'with every tier, covers every role and group the data declares; with Bulk alone, none' {
-        # Bulk people are unlicensed and hold no roles, and every role and group has a Core member,
-        # so a Bulk-only seed creates no role at all rather than creating one it could never prove.
-        InModuleScope TestEnvironment {
-            $data = Get-OneLoginDataPath
-            $roles = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginRoles.csv') -Encoding UTF8).Key
-            $groups = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginGroups.csv') -Encoding UTF8).Key
+    Context 'Core Functionality' {
 
-            $all = Get-OneLoginSeedScope
-            @($roles | Where-Object { -not $all.Roles.Contains($_) }) | Should-BeCollection -Count 0
-            @($groups | Where-Object { -not $all.Groups.Contains($_) }) | Should-BeCollection -Count 0
+        It 'with every tier, covers every role and group the data declares; with Bulk alone, none' {
+            # Bulk people are unlicensed and hold no roles, and every role and group has a Core member,
+            # so a Bulk-only seed creates no role at all rather than creating one it could never prove.
+            InModuleScope TestEnvironment {
+                $data = Get-OneLoginDataPath
+                $roles = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginRoles.csv') -Encoding UTF8).Key
+                $groups = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginGroups.csv') -Encoding UTF8).Key
 
-            $core = Get-OneLoginSeedScope -Tier Core
-            $core.Roles.Count | Should-Be $roles.Count
+                $all = Get-OneLoginSeedScope
+                @($roles | Where-Object { -not $all.Roles.Contains($_) }) | Should-BeCollection -Count 0
+                @($groups | Where-Object { -not $all.Groups.Contains($_) }) | Should-BeCollection -Count 0
 
-            (Get-OneLoginSeedScope -Tier Bulk).Roles.Count | Should-Be 0
+                $core = Get-OneLoginSeedScope -Tier Core
+                $core.Roles.Count | Should-Be $roles.Count
+
+                (Get-OneLoginSeedScope -Tier Bulk).Roles.Count | Should-Be 0
+            }
         }
     }
 }

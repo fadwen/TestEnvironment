@@ -62,147 +62,150 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         }
     }
 
-    Context 'WhatIf wins over Force' {
+    Context 'Core Functionality' {
 
-        It 'deletes nothing with -Force -WhatIf, and reports nothing removed' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OneLoginEnvironment -Force -WhatIf -PassThru
-                Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' }
-                $result.TotalRemoved | Should-Be 0
-            }
-        }
+        Context 'WhatIf wins over Force' {
 
-        It 'previews without -Force rather than treating the preview as a refusal' {
-            InModuleScope TestEnvironment {
-                Mock Confirm-TestTeardown { throw 'A preview must not ask.' }
-                $result = Remove-OneLoginEnvironment -WhatIf -PassThru
-                $result.Cancelled | Should-BeFalse
-                Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' }
-            }
-        }
-    }
-
-    Context 'A refusal actually stops the run' {
-
-        It 'deletes and proves nothing when the question is refused or cannot be asked' {
-            InModuleScope TestEnvironment {
-                Mock Confirm-TestTeardown { $false }
-                $result = Remove-OneLoginEnvironment -PassThru
-                $result.Cancelled | Should-BeTrue
-                $result.TotalRemoved | Should-Be 0
-                Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' }
-                Should-NotInvoke Get-OneLoginSeededObject
-            }
-        }
-    }
-
-    Context 'Force removes, proving first' {
-
-        It 'proves every type before deleting anything, then deletes in the order the proofs need' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OneLoginEnvironment -Force -PassThru
-                # Ten, not eleven: the app rule goes with its app rather than on its own.
-                $result.TotalRemoved | Should-Be 10
-
-                $firstDelete = [array]::FindIndex($script:Events.ToArray(), [Predicate[string]] { param($e) $e.StartsWith('delete') })
-                $lastProve = [array]::FindLastIndex($script:Events.ToArray(), [Predicate[string]] { param($e) $e.StartsWith('prove') })
-                $lastProve | Should-BeLessThan $firstDelete
-
-                @($script:Events | Where-Object { $_.StartsWith('delete') }) | Should-BeCollection @(
-                    'delete self_registration_profiles/8', 'delete hooks/h1', 'delete mappings/3', 'delete api_authorizations/7',
-                    'delete roles/1', 'delete groups/2', 'delete policies/5', 'delete apps/50', 'delete users/10', 'delete users/custom_attributes/4')
-            }
-        }
-
-        It 'proves roles against the users and apps it found, and policies, mappings, rules and hooks against those' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OneLoginEnvironment -Force
-                Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Roles' -and -not $Unproven -and @($OwnedUserId) -contains '10' -and @($OwnedAppId) -contains '50' }
-                foreach ($kind in 'Mappings', 'Hooks', 'AppRules') {
-                    Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq $kind -and -not $Unproven -and @($OwnedRoleId) -contains '1' }
+            It 'deletes nothing with -Force -WhatIf, and reports nothing removed' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -Force -WhatIf -PassThru
+                    Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' }
+                    $result.TotalRemoved | Should-Be 0
                 }
-                Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Policies' -and -not $Unproven -and @($OwnedGroupId) -contains '2' }
             }
-        }
 
-        It 'names what it left alone, with the reason' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OneLoginEnvironment -Force -PassThru
-                @($result.LeftAlone).Count | Should-Be 1
-                $result.LeftAlone[0].Name | Should-Be 'ZZ-TEST-Someone else'
-                Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'roles/99' }
-            }
-        }
-    }
-
-    Context 'Keep keeps what the kept type is proved by' {
-
-        It 'keeps the fields with the users, because the tag in one is their only proof' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OneLoginEnvironment -Force -Keep Users -PassThru
-                @($script:Events | Where-Object { $_ -like 'delete users*' }) | Should-BeCollection -Count 0
-                @($result.Errors | Where-Object { $_ -like 'Also kept*Attributes*' }) | Should-BeCollection -Count 1
-                @($script:Events | Where-Object { $_ -like 'delete roles/*' }) | Should-BeCollection -Count 1
-            }
-        }
-
-        It 'keeps the people, apps and fields with the roles, and the groups, people and fields with the policies' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OneLoginEnvironment -Force -Keep Roles
-                @($script:Events | Where-Object { $_ -like 'delete users*' -or $_ -eq 'delete apps/50' -or $_ -like 'delete roles/*' }) | Should-BeCollection -Count 0
-                @($script:Events | Where-Object { $_ -like 'delete groups/*' }) | Should-BeCollection -Count 1
-                # The app stays, so its rule, which is not kept, is deleted on its own.
-                @($script:Events | Where-Object { $_ -eq 'delete apps/50/rules/6' }) | Should-BeCollection -Count 1
-
-                $script:Events.Clear()
-                $null = Remove-OneLoginEnvironment -Force -Keep Policies
-                @($script:Events | Where-Object { $_ -like 'delete policies/*' -or $_ -like 'delete groups/*' -or $_ -like 'delete users*' }) | Should-BeCollection -Count 0
-                @($script:Events | Where-Object { $_ -like 'delete roles/*' }) | Should-BeCollection -Count 1
-            }
-        }
-
-        It 'keeps the roles with the mappings and the hook, and deletes an app rule on its own when its app stays' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OneLoginEnvironment -Force -Keep Hooks
-                @($script:Events | Where-Object { $_ -like 'delete roles/*' -or $_ -like 'delete hooks/*' }) | Should-BeCollection -Count 0
-
-                $script:Events.Clear()
-                $null = Remove-OneLoginEnvironment -Force -Keep Apps
-                @($script:Events | Where-Object { $_ -eq 'delete apps/50/rules/6' }) | Should-BeCollection -Count 1
-                @($script:Events | Where-Object { $_ -eq 'delete apps/50' }) | Should-BeCollection -Count 0
-            }
-        }
-    }
-
-    Context 'A yes is not followed by a question per object' {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # Only the user is found, and only once the preference has been reset. Without the
-                # reset there is nothing to delete, so the test fails on the missing delete rather
-                # than stopping at a ShouldProcess prompt that an attached console would wait on.
-                # Defined after the filtered mocks above, so Pester tries it first.
-                Mock Get-OneLoginSeededObject -ParameterFilter { $true } {
-                    if ($Unproven -or $Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return }
-                    [PSCustomObject]@{ id = 10; username = 'zz-test-jnino' }
+            It 'previews without -Force rather than treating the preview as a refusal' {
+                InModuleScope TestEnvironment {
+                    Mock Confirm-TestTeardown { throw 'A preview must not ask.' }
+                    $result = Remove-OneLoginEnvironment -WhatIf -PassThru
+                    $result.Cancelled | Should-BeFalse
+                    Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' }
                 }
-                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
-                Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' } {
-                    $script:Events.Add("delete $Path")
-                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
-                }
-                Mock Confirm-TestTeardown { $true }
             }
         }
 
-        It 'deletes without asking again about each object once the question is answered yes' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OneLoginEnvironment -PassThru
+        Context 'A refusal actually stops the run' {
 
-                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
-                $result.Cancelled | Should-BeFalse
-                @($script:Events | Where-Object { $_ -like 'delete *users/10' }) | Should-BeCollection -Count 1
-                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            It 'deletes and proves nothing when the question is refused or cannot be asked' {
+                InModuleScope TestEnvironment {
+                    Mock Confirm-TestTeardown { $false }
+                    $result = Remove-OneLoginEnvironment -PassThru
+                    $result.Cancelled | Should-BeTrue
+                    $result.TotalRemoved | Should-Be 0
+                    Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' }
+                    Should-NotInvoke Get-OneLoginSeededObject
+                }
+            }
+        }
+
+        Context 'Force removes, proving first' {
+
+            It 'proves every type before deleting anything, then deletes in the order the proofs need' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -Force -PassThru
+                    # Ten, not eleven: the app rule goes with its app rather than on its own.
+                    $result.TotalRemoved | Should-Be 10
+
+                    $firstDelete = [array]::FindIndex($script:Events.ToArray(), [Predicate[string]] { param($e) $e.StartsWith('delete') })
+                    $lastProve = [array]::FindLastIndex($script:Events.ToArray(), [Predicate[string]] { param($e) $e.StartsWith('prove') })
+                    $lastProve | Should-BeLessThan $firstDelete
+
+                    @($script:Events | Where-Object { $_.StartsWith('delete') }) | Should-BeCollection @(
+                        'delete self_registration_profiles/8', 'delete hooks/h1', 'delete mappings/3', 'delete api_authorizations/7',
+                        'delete roles/1', 'delete groups/2', 'delete policies/5', 'delete apps/50', 'delete users/10', 'delete users/custom_attributes/4')
+                }
+            }
+
+            It 'proves roles against the users and apps it found, and policies, mappings, rules and hooks against those' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OneLoginEnvironment -Force
+                    Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Roles' -and -not $Unproven -and @($OwnedUserId) -contains '10' -and @($OwnedAppId) -contains '50' }
+                    foreach ($kind in 'Mappings', 'Hooks', 'AppRules') {
+                        Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq $kind -and -not $Unproven -and @($OwnedRoleId) -contains '1' }
+                    }
+                    Should-Invoke Get-OneLoginSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Policies' -and -not $Unproven -and @($OwnedGroupId) -contains '2' }
+                }
+            }
+
+            It 'names what it left alone, with the reason' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -Force -PassThru
+                    @($result.LeftAlone).Count | Should-Be 1
+                    $result.LeftAlone[0].Name | Should-Be 'ZZ-TEST-Someone else'
+                    Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'roles/99' }
+                }
+            }
+        }
+
+        Context 'Keep keeps what the kept type is proved by' {
+
+            It 'keeps the fields with the users, because the tag in one is their only proof' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -Force -Keep Users -PassThru
+                    @($script:Events | Where-Object { $_ -like 'delete users*' }) | Should-BeCollection -Count 0
+                    @($result.Errors | Where-Object { $_ -like 'Also kept*Attributes*' }) | Should-BeCollection -Count 1
+                    @($script:Events | Where-Object { $_ -like 'delete roles/*' }) | Should-BeCollection -Count 1
+                }
+            }
+
+            It 'keeps the people, apps and fields with the roles, and the groups, people and fields with the policies' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OneLoginEnvironment -Force -Keep Roles
+                    @($script:Events | Where-Object { $_ -like 'delete users*' -or $_ -eq 'delete apps/50' -or $_ -like 'delete roles/*' }) | Should-BeCollection -Count 0
+                    @($script:Events | Where-Object { $_ -like 'delete groups/*' }) | Should-BeCollection -Count 1
+                    # The app stays, so its rule, which is not kept, is deleted on its own.
+                    @($script:Events | Where-Object { $_ -eq 'delete apps/50/rules/6' }) | Should-BeCollection -Count 1
+
+                    $script:Events.Clear()
+                    $null = Remove-OneLoginEnvironment -Force -Keep Policies
+                    @($script:Events | Where-Object { $_ -like 'delete policies/*' -or $_ -like 'delete groups/*' -or $_ -like 'delete users*' }) | Should-BeCollection -Count 0
+                    @($script:Events | Where-Object { $_ -like 'delete roles/*' }) | Should-BeCollection -Count 1
+                }
+            }
+
+            It 'keeps the roles with the mappings and the hook, and deletes an app rule on its own when its app stays' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OneLoginEnvironment -Force -Keep Hooks
+                    @($script:Events | Where-Object { $_ -like 'delete roles/*' -or $_ -like 'delete hooks/*' }) | Should-BeCollection -Count 0
+
+                    $script:Events.Clear()
+                    $null = Remove-OneLoginEnvironment -Force -Keep Apps
+                    @($script:Events | Where-Object { $_ -eq 'delete apps/50/rules/6' }) | Should-BeCollection -Count 1
+                    @($script:Events | Where-Object { $_ -eq 'delete apps/50' }) | Should-BeCollection -Count 0
+                }
+            }
+        }
+
+        Context 'A yes is not followed by a question per object' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Only the user is found, and only once the preference has been reset. Without the
+                    # reset there is nothing to delete, so the test fails on the missing delete rather
+                    # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                    # Defined after the filtered mocks above, so Pester tries it first.
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $true } {
+                        if ($Unproven -or $Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return }
+                        [PSCustomObject]@{ id = 10; username = 'zz-test-jnino' }
+                    }
+                    $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' } {
+                        $script:Events.Add("delete $Path")
+                        $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    }
+                    Mock Confirm-TestTeardown { $true }
+                }
+            }
+
+            It 'deletes without asking again about each object once the question is answered yes' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -PassThru
+
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                    $result.Cancelled | Should-BeFalse
+                    @($script:Events | Where-Object { $_ -like 'delete *users/10' }) | Should-BeCollection -Count 1
+                    $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+                }
             }
         }
     }
