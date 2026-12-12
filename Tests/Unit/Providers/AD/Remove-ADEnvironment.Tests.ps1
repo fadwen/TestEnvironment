@@ -139,7 +139,38 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
-        It 'removes the policy when the unit it was linked to is gone' {
+        It 'removes the policy when <Case>' -ForEach @(
+            @{ Case = 'the unit it was linked to is gone'; Code = -2147016656; Warnings = 0 }
+            @{ Case = 'its links could not be read, with a warning'; Code = -2147023174; Warnings = 1 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Code = $Code; Warnings = $Warnings } {
+                param($Code, $Warnings)
+                Mock Get-GPO {
+                    if ($ConfirmPreference -ne 'None') { return }
+                    [PSCustomObject]@{
+                        Id = [guid]'11111111-2222-3333-4444-555555555555'
+                        DisplayName = $script:TestPolicyName
+                        Description = $script:PolicyMarker
+                    }
+                }
+                # The real cmdlet throws a COM exception without a category, whatever -ErrorAction
+                # says: 0x80072030 for a target that does not exist, 0x800706BA for a dead server.
+                $script:LinkFailure = [System.Management.Automation.ErrorRecord]::new(
+                    [System.Runtime.InteropServices.COMException]::new('The link read failed', $Code),
+                    'LinkReadFailed', 'NotSpecified', $null)
+                Mock Get-GPInheritance { throw $script:LinkFailure }
+
+                $result = Remove-ADEnvironment -Force -PassThru -WarningVariable warned -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-GPO -Times 1 -Exactly
+                $result.GroupPoliciesRemoved | Should-Be 1
+                @($result.Errors) | Should-BeCollection -Count 0
+                @($warned) | Should-BeCollection -Count $Warnings
+            }
+        }
+
+        It 'reports a removal that fails because a file was not found' {
+            # .NET turns the COM result 0x80070002 into the exception a missing module gives.
             InModuleScope TestEnvironment {
                 Mock Get-GPO {
                     if ($ConfirmPreference -ne 'None') { return }
@@ -149,14 +180,12 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                         Description = $script:PolicyMarker
                     }
                 }
-                # The real cmdlet throws for a target that does not exist, whatever -ErrorAction says.
-                Mock Get-GPInheritance { throw (& $script:NewLookupError 'NotSpecified' 'There is no such object') }
+                Mock Remove-GPO { throw [System.IO.FileNotFoundException]::new('A policy file was not found') }
 
-                $result = Remove-ADEnvironment -Force -PassThru
+                $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
 
-                Should-Invoke Remove-GPO -Times 1 -Exactly
-                $result.GroupPoliciesRemoved | Should-Be 1
-                @($result.Errors) | Should-BeCollection -Count 0
+                $result.GroupPoliciesRemoved | Should-Be 0
+                @($result.Errors) | Should-BeCollection @('Group Policy removal error: A policy file was not found')
             }
         }
 
@@ -526,6 +555,30 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
+        It 'reports each DNS zone the directory could not be asked about, when the DNS server <State>' -ForEach @(
+            @{ State = 'lists it'; Answers = $true }
+            @{ State = 'does not answer either'; Answers = $false }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Answers = $Answers } {
+                param($Answers)
+                $script:DnsAnswers = $Answers
+                Mock Get-DnsServerZone {
+                    if (-not $script:DnsAnswers) { throw (& $script:NewLookupError 'NotSpecified' 'The RPC server is unavailable.') }
+                    [PSCustomObject]@{ ZoneName = $Name }
+                }
+                Mock Get-ADTestDnsZoneObject { throw (& $script:NewLookupError 'ResourceUnavailable' 'The server is down.') }
+
+                $result = Remove-ADEnvironment -Force -PassThru -WarningVariable warned -WarningAction SilentlyContinue
+
+                @($result.Errors) | Should-BeCollection @(
+                    "DNS zone search error: $($script:SeedZones.Forward)"
+                    "DNS zone search error: $($script:SeedZones.Reverse)"
+                )
+                @($warned) | Should-BeCollection -Count 2
+                Should-NotInvoke Remove-DnsServerZone
+            }
+        }
+
         It 'removes a seeded zone, and <Outcome>' -ForEach @(
             @{ Outcome = 'reports a delegation it could not look up'; Category = 'NotSpecified'; Reported = 1 }
             @{ Outcome = 'reports nothing when there is no delegation'; Category = 'ObjectNotFound'; Reported = 0 }
@@ -550,18 +603,37 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
-        It 'reports a DNS step that fails as a whole, but not a missing DnsServer module' -ForEach @(
-            @{ Exception = [System.InvalidOperationException]::new('The module is broken'); Reported = 1 }
-            @{ Exception = [System.IO.FileNotFoundException]::new('No such module'); Reported = 0 }
+        It 'skips the <Module> step, and reports <Reported> error(s) when the module <Problem>' -ForEach @(
+            @{ Module = 'DnsServer'; Search = 'Get-DnsServerZone'; Problem = 'does not load'; Installed = $true; Reported = 1 }
+            @{ Module = 'DnsServer'; Search = 'Get-DnsServerZone'; Problem = 'is not installed'; Installed = $false; Reported = 0 }
+            @{ Module = 'GroupPolicy'; Search = 'Get-GPO'; Problem = 'does not load'; Installed = $true; Reported = 1 }
+            @{ Module = 'GroupPolicy'; Search = 'Get-GPO'; Problem = 'is not installed'; Installed = $false; Reported = 0 }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Exception = $Exception; Reported = $Reported } {
-                param($Exception, $Reported)
-                $script:ImportFailure = $Exception
-                Mock Import-Module { if ($Name -eq 'DnsServer') { throw $script:ImportFailure } }
+            $values = @{ Module = $Module; Search = $Search; Installed = $Installed; Reported = $Reported }
+            InModuleScope TestEnvironment -Parameters $values {
+                param($Module, $Search, $Installed, $Reported)
+                $script:BrokenModule = $Module
+                $script:ImportFailure = if ($Installed) {
+                    [System.InvalidOperationException]::new('The module is broken')
+                } else {
+                    [System.IO.FileNotFoundException]::new('No such module')
+                }
+                Mock Import-Module { if ($Name -eq $script:BrokenModule) { throw $script:ImportFailure } }
 
                 $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
 
                 @($result.Errors) | Should-BeCollection -Count $Reported
+                Should-NotInvoke $Search
+            }
+        }
+
+        It 'reports a DNS step that fails because a file was not found' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADTestSeedZone { throw [System.IO.FileNotFoundException]::new('A file was not found') }
+
+                $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
+
+                @($result.Errors) | Should-BeCollection @('DNS zone removal error: A file was not found')
             }
         }
     }
@@ -1266,15 +1338,16 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
-        It 'does not say the seeded password policies were moved, and still names an object that was' {
+        It 'names only the object that was moved, not what is in the seed OU or the password policies' {
             InModuleScope TestEnvironment {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup { @() }
                 Mock Get-ADObject {
                     if ($SearchBase -ne 'DC=contoso,DC=com') { return }
                     $policies = 'CN=Password Settings Container,CN=System,DC=contoso,DC=com'
+                    $seedGroups = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                     foreach ($name in "CN=ZZ-TEST-executives,$policies", 'CN=ZZ-TEST-Stray,CN=Users,DC=contoso,DC=com',
-                        "CN=EdgeCase Short Expiry,$policies") {
+                        "CN=EdgeCase Short Expiry,$policies", "CN=ZZ-TEST-Sales,$seedGroups") {
                         [PSCustomObject]@{ ObjectClass = 'top'; DistinguishedName = $name }
                     }
                 }
