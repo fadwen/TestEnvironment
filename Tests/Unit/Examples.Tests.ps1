@@ -63,6 +63,7 @@ BeforeAll {
     # named beside it; nothing else is accepted unresolved.
     $external = @{
         'Get-ADObject' = 'ActiveDirectory'
+        'Get-ADUser' = 'ActiveDirectory'
         'Get-GPO' = 'GroupPolicy'
         'Install-PSResource' = 'Microsoft.PowerShell.PSResourceGet'
         'Invoke-ScriptAnalyzer' = 'PSScriptAnalyzer'
@@ -102,6 +103,7 @@ BeforeAll {
         # Looking a name up searches every module on the path when it is not found, so each name
         # is looked up once.
         $commandOf = @{}
+        $stubRoot = Join-Path -Path $ModuleRoot -ChildPath 'Tests\Stubs'
         # A helper's examples may call the functions its own file defines.
         $definedIn = @{}
         $savedProvider = $script:ActiveProvider
@@ -160,7 +162,11 @@ BeforeAll {
                     }
 
                     if (-not $commandOf.ContainsKey($name)) {
-                        $commandOf[$name] = @(Get-Command -Name $name -ErrorAction SilentlyContinue)
+                        # A suite that ran earlier may have put Tests\Stubs on PSModulePath. A stub is
+                        # no evidence of a command, or a name missing from the table would fail only in
+                        # the orders where this file runs first.
+                        $commandOf[$name] = @(Get-Command -Name $name -ErrorAction SilentlyContinue |
+                                Where-Object { -not $_.Module -or -not $_.Module.ModuleBase.StartsWith($stubRoot, 'OrdinalIgnoreCase') })
                     }
                     $command = $commandOf[$name]
                     if ($command.Count -eq 0) {
