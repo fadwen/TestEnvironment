@@ -1338,15 +1338,16 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
-        It 'does not say the seeded password policies were moved, and still names an object that was' {
+        It 'names only the object that was moved, not what is in the seed OU or the password policies' {
             InModuleScope TestEnvironment {
                 Mock Get-ADUser { @() }
                 Mock Get-ADGroup { @() }
                 Mock Get-ADObject {
                     if ($SearchBase -ne 'DC=contoso,DC=com') { return }
                     $policies = 'CN=Password Settings Container,CN=System,DC=contoso,DC=com'
+                    $seedGroups = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                     foreach ($name in "CN=ZZ-TEST-executives,$policies", 'CN=ZZ-TEST-Stray,CN=Users,DC=contoso,DC=com',
-                        "CN=EdgeCase Short Expiry,$policies") {
+                        "CN=EdgeCase Short Expiry,$policies", "CN=ZZ-TEST-Sales,$seedGroups") {
                         [PSCustomObject]@{ ObjectClass = 'top'; DistinguishedName = $name }
                     }
                 }

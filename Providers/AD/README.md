@@ -140,8 +140,10 @@ Two consequences follow from that rule:
   not carry the tag itself stays as well, even an empty one, and no OU is removed on a search of
   its contents that failed.
 - **Teardown also sweeps the whole domain**, not just the seeded OUs, using
-  `(adminDescription=ZZ-TEST-seed)`. A tagged object that ended up outside the containment root
-  is still this module's to clean up, and it is reported separately so you can see it happened.
+  `(adminDescription=ZZ-TEST-seed)`. A tagged object that was moved out of the containment root is
+  named in a warning and not removed: remove it by hand, or move it back and run the teardown
+  again. The password settings objects are not named, because they were never in that root. Their
+  own step removes them, or `-Keep PasswordPolicies` keeps them.
 
 The rule is deliberately asymmetric: **the tag can only ever spare an object or claim one the
 module made.** It never causes something untagged to be deleted.
