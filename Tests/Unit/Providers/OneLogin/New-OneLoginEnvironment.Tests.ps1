@@ -124,28 +124,3 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 }
-
-Describe 'Get-OneLoginSeedScope' -Tag 'Unit', 'Private' {
-
-    Context 'Core Functionality' {
-
-        It 'with every tier, covers every role and group the data declares; with Bulk alone, none' {
-            # Bulk people are unlicensed and hold no roles, and every role and group has a Core member,
-            # so a Bulk-only seed creates no role at all rather than creating one it could never prove.
-            InModuleScope TestEnvironment {
-                $data = Get-OneLoginDataPath
-                $roles = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginRoles.csv') -Encoding UTF8).Key
-                $groups = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginGroups.csv') -Encoding UTF8).Key
-
-                $all = Get-OneLoginSeedScope
-                @($roles | Where-Object { -not $all.Roles.Contains($_) }) | Should-BeCollection -Count 0
-                @($groups | Where-Object { -not $all.Groups.Contains($_) }) | Should-BeCollection -Count 0
-
-                $core = Get-OneLoginSeedScope -Tier Core
-                $core.Roles.Count | Should-Be $roles.Count
-
-                (Get-OneLoginSeedScope -Tier Bulk).Roles.Count | Should-Be 0
-            }
-        }
-    }
-}

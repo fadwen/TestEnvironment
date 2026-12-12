@@ -139,15 +139,6 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
         Context 'Keep keeps what the kept type is proved by' {
 
-            It 'keeps the fields with the users, because the tag in one is their only proof' {
-                InModuleScope TestEnvironment {
-                    $result = Remove-OneLoginEnvironment -Force -Keep Users -PassThru
-                    @($script:Events | Where-Object { $_ -like 'delete users*' }) | Should-BeCollection -Count 0
-                    @($result.Errors | Where-Object { $_ -like 'Also kept*Attributes*' }) | Should-BeCollection -Count 1
-                    @($script:Events | Where-Object { $_ -like 'delete roles/*' }) | Should-BeCollection -Count 1
-                }
-            }
-
             It 'keeps the people, apps and fields with the roles, and the groups, people and fields with the policies' {
                 InModuleScope TestEnvironment {
                     $null = Remove-OneLoginEnvironment -Force -Keep Roles
@@ -205,6 +196,21 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     $result.Cancelled | Should-BeFalse
                     @($script:Events | Where-Object { $_ -like 'delete *users/10' }) | Should-BeCollection -Count 1
                     $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+                }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        Context 'Keep keeps what the kept type is proved by' {
+
+            It 'keeps the fields with the users, because the tag in one is their only proof' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -Force -Keep Users -PassThru
+                    @($script:Events | Where-Object { $_ -like 'delete users*' }) | Should-BeCollection -Count 0
+                    @($result.Errors | Where-Object { $_ -like 'Also kept*Attributes*' }) | Should-BeCollection -Count 1
+                    @($script:Events | Where-Object { $_ -like 'delete roles/*' }) | Should-BeCollection -Count 1
                 }
             }
         }
