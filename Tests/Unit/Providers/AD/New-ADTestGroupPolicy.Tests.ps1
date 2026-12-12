@@ -56,120 +56,123 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
         }
     }
 
-    Context 'Scope is limited to the test data' {
+    Context 'Core Functionality' {
 
-        It 'links to the test Devices OU and nowhere else' -Tag 'Safety' {
-            InModuleScope TestEnvironment {
-                $null = New-ADTestGroupPolicy
+        Context 'Scope is limited to the test data' {
 
-                Should-Invoke New-GPLink -Times 1 -Exactly
-                Should-Invoke New-GPLink -ParameterFilter {
-                    $Target -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
-                } -Times 1 -Exactly
+            It 'links to the test Devices OU and nowhere else' -Tag 'Safety' {
+                InModuleScope TestEnvironment {
+                    $null = New-ADTestGroupPolicy
+
+                    Should-Invoke New-GPLink -Times 1 -Exactly
+                    Should-Invoke New-GPLink -ParameterFilter {
+                        $Target -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                    } -Times 1 -Exactly
+                }
+            }
+
+            It 'never links at the domain root' -Tag 'Safety' {
+                InModuleScope TestEnvironment {
+                    $null = New-ADTestGroupPolicy
+                    Should-NotInvoke New-GPLink -ParameterFilter { $Target -eq 'DC=contoso,DC=com' }
+                }
+            }
+
+            It 'names only accounts from the test ServiceAccounts OU' -Tag 'Safety' {
+                InModuleScope TestEnvironment {
+                    $null = New-ADTestGroupPolicy
+                    Should-Invoke Get-ADUser -ParameterFilter {
+                        $SearchBase -eq 'OU=ServiceAccounts,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                    } -Times 1 -Exactly
+                }
             }
         }
 
-        It 'never links at the domain root' -Tag 'Safety' {
-            InModuleScope TestEnvironment {
-                $null = New-ADTestGroupPolicy
-                Should-NotInvoke New-GPLink -ParameterFilter { $Target -eq 'DC=contoso,DC=com' }
+        Context 'The policy is identifiable as test data' {
+
+            It 'creates it with the test name' {
+                InModuleScope TestEnvironment {
+                    $null = New-ADTestGroupPolicy
+                    Should-Invoke New-GPO -ParameterFilter {
+                        $Name -eq 'ZZ-TEST-Deny Service Account Logon'
+                    } -Times 1 -Exactly
+                }
+            }
+
+            It 'stamps the marker into the comment, which teardown matches on' {
+                InModuleScope TestEnvironment {
+                    $marker = (Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com').Marker
+                    $null = New-ADTestGroupPolicy
+                    Should-Invoke New-GPO -ParameterFilter { $Comment -like "*$marker*" } -Times 1 -Exactly
+                }
             }
         }
 
-        It 'names only accounts from the test ServiceAccounts OU' -Tag 'Safety' {
-            InModuleScope TestEnvironment {
-                $null = New-ADTestGroupPolicy
-                Should-Invoke Get-ADUser -ParameterFilter {
-                    $SearchBase -eq 'OU=ServiceAccounts,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
-                } -Times 1 -Exactly
+        Context 'Rights that are actually assigned' {
+
+            It 'writes all three deny-logon rights' {
+                InModuleScope TestEnvironment {
+                    $null = New-ADTestGroupPolicy
+                    Should-Invoke Set-ADTestPolicyUserRight -ParameterFilter {
+                        $Right -contains 'SeDenyInteractiveLogonRight' -and
+                        $Right -contains 'SeDenyRemoteInteractiveLogonRight' -and
+                        $Right -contains 'SeDenyNetworkLogonRight'
+                    } -Times 1 -Exactly
+                }
             }
-        }
-    }
 
-    Context 'The policy is identifiable as test data' {
-
-        It 'creates it with the test name' {
-            InModuleScope TestEnvironment {
-                $null = New-ADTestGroupPolicy
-                Should-Invoke New-GPO -ParameterFilter {
-                    $Name -eq 'ZZ-TEST-Deny Service Account Logon'
-                } -Times 1 -Exactly
-            }
-        }
-
-        It 'stamps the marker into the comment, which teardown matches on' {
-            InModuleScope TestEnvironment {
-                $marker = (Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com').Marker
-                $null = New-ADTestGroupPolicy
-                Should-Invoke New-GPO -ParameterFilter { $Comment -like "*$marker*" } -Times 1 -Exactly
-            }
-        }
-    }
-
-    Context 'Rights that are actually assigned' {
-
-        It 'writes all three deny-logon rights' {
-            InModuleScope TestEnvironment {
-                $null = New-ADTestGroupPolicy
-                Should-Invoke Set-ADTestPolicyUserRight -ParameterFilter {
-                    $Right -contains 'SeDenyInteractiveLogonRight' -and
-                    $Right -contains 'SeDenyRemoteInteractiveLogonRight' -and
-                    $Right -contains 'SeDenyNetworkLogonRight'
-                } -Times 1 -Exactly
+            It 'reports how many accounts were named' {
+                InModuleScope TestEnvironment {
+                    $result = New-ADTestGroupPolicy -PassThru
+                    $result.AccountCount | Should-Be 2
+                }
             }
         }
 
-        It 'reports how many accounts were named' {
-            InModuleScope TestEnvironment {
-                $result = New-ADTestGroupPolicy -PassThru
-                $result.AccountCount | Should-Be 2
+        Context 'Preconditions' {
+
+            It 'does nothing when the link target OU is missing' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit { $null }
+
+                    $result = New-ADTestGroupPolicy -PassThru -WarningAction SilentlyContinue
+
+                    Should-NotInvoke New-GPO
+                    $result.Created | Should-BeFalse
+                }
             }
-        }
-    }
 
-    Context 'Preconditions' {
+            It 'does nothing when there are no service accounts to name' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADUser { @() }
 
-        It 'does nothing when the link target OU is missing' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit { $null }
+                    $result = New-ADTestGroupPolicy -PassThru -WarningAction SilentlyContinue
 
-                $result = New-ADTestGroupPolicy -PassThru -WarningAction SilentlyContinue
-
-                Should-NotInvoke New-GPO
-                $result.Created | Should-BeFalse
+                    Should-NotInvoke New-GPO
+                    Should-NotInvoke Set-ADTestPolicyUserRight
+                    $result.Created | Should-BeFalse
+                }
             }
-        }
 
-        It 'does nothing when there are no service accounts to name' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADUser { @() }
+            It 'reuses an existing policy rather than creating a second one' {
+                InModuleScope TestEnvironment {
+                    Mock Get-GPO { [PSCustomObject]@{ Id = [guid]'99999999-9999-9999-9999-999999999999' } }
 
-                $result = New-ADTestGroupPolicy -PassThru -WarningAction SilentlyContinue
+                    $null = New-ADTestGroupPolicy
 
-                Should-NotInvoke New-GPO
-                Should-NotInvoke Set-ADTestPolicyUserRight
-                $result.Created | Should-BeFalse
+                    Should-NotInvoke New-GPO
+                    Should-Invoke Set-ADTestPolicyUserRight -Times 1 -Exactly
+                }
             }
-        }
 
-        It 'reuses an existing policy rather than creating a second one' {
-            InModuleScope TestEnvironment {
-                Mock Get-GPO { [PSCustomObject]@{ Id = [guid]'99999999-9999-9999-9999-999999999999' } }
+            It 'does not create the policy under -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $null = New-ADTestGroupPolicy -WhatIf
 
-                $null = New-ADTestGroupPolicy
-
-                Should-NotInvoke New-GPO
-                Should-Invoke Set-ADTestPolicyUserRight -Times 1 -Exactly
-            }
-        }
-
-        It 'does not create the policy under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = New-ADTestGroupPolicy -WhatIf
-
-                Should-NotInvoke New-GPO
-                Should-NotInvoke New-GPLink
-                Should-NotInvoke Set-ADTestPolicyUserRight
+                    Should-NotInvoke New-GPO
+                    Should-NotInvoke New-GPLink
+                    Should-NotInvoke Set-ADTestPolicyUserRight
+                }
             }
         }
     }

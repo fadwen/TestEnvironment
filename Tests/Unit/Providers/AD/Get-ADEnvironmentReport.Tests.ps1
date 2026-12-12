@@ -46,47 +46,58 @@ Describe 'Get-ADEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'returns the shared report shape with -PassThru, projected to the columns it shows, reading only those properties under the seed OU' {
-        InModuleScope TestEnvironment {
-            $report = Get-ADEnvironmentReport -PassThru
+    Context 'Core Functionality' {
 
-            $report.PSObject.TypeNames[0] | Should-Be 'ADEnvironmentReport'
-            $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
-            $report.Provider | Should-Be 'AD'
-            $report.Target | Should-Be 'contoso.com'
-            @($report.Sections) | Should-BeCollection @('OrganizationalUnits', 'Users', 'ServiceAccounts', 'Devices', 'Groups', 'GroupMembers')
-            $report.Counts.Users | Should-Be 1
-            $report.Counts.GroupMembers | Should-Be 1
-            $report.Groups[0].MemberCount | Should-Be 1
-            @($report.Users[0].PSObject.Properties.Name) | Should-NotContainCollection @('ObjectGUID', 'SID')
-            @($report.ServiceAccounts[0].ServicePrincipalNames).Count | Should-Be 2
+        It 'returns the shared report shape with -PassThru, projected to the columns it shows, reading only those properties under the seed OU' {
+            InModuleScope TestEnvironment {
+                $report = Get-ADEnvironmentReport -PassThru
 
-            Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*OU=ZZ-TEST-TestData,DC=contoso,DC=com' -and @($Properties) -notcontains '*' }
-            Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' -and @($Properties) -notcontains '*' }
-            Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' -and @($Properties) -notcontains '*' }
+                $report.PSObject.TypeNames[0] | Should-Be 'ADEnvironmentReport'
+                $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
+                $report.Provider | Should-Be 'AD'
+                $report.Target | Should-Be 'contoso.com'
+                @($report.Sections) | Should-BeCollection @('OrganizationalUnits', 'Users', 'ServiceAccounts', 'Devices', 'Groups', 'GroupMembers')
+                $report.Counts.Users | Should-Be 1
+                $report.Counts.GroupMembers | Should-Be 1
+                $report.Groups[0].MemberCount | Should-Be 1
+                @($report.Users[0].PSObject.Properties.Name) | Should-NotContainCollection @('ObjectGUID', 'SID')
+                @($report.ServiceAccounts[0].ServicePrincipalNames).Count | Should-Be 2
+
+                Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*OU=ZZ-TEST-TestData,DC=contoso,DC=com' -and @($Properties) -notcontains '*' }
+                Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' -and @($Properties) -notcontains '*' }
+                Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' -and @($Properties) -notcontains '*' }
+            }
+        }
+
+        It 'writes every file format as UTF-8 through the shared writer, and puts nothing on the pipeline without -PassThru' {
+            InModuleScope TestEnvironment {
+                (Get-ADEnvironmentReport) | Should-BeNull
+
+                $jose = 'Jos' + [string][char]0xE9
+                $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
+                Get-ADEnvironmentReport -OutputFormat JSON -OutputPath $json
+                [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($jose))
+
+                $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
+                Get-ADEnvironmentReport -OutputFormat CSV -OutputPath $folder
+                @(Get-ChildItem $folder -Filter 'ADLab*.csv').Name | Sort-Object | Should-BeCollection @('ADLabDevices.csv', 'ADLabGroupMembers.csv', 'ADLabGroups.csv', 'ADLabOrganizationalUnits.csv', 'ADLabServiceAccounts.csv', 'ADLabUsers.csv')
+                (Import-Csv (Join-Path -Path $folder -ChildPath 'ADLabServiceAccounts.csv') -Encoding UTF8)[0].ServicePrincipalNames | Should-Be 'MSSQLSvc/a; MSSQLSvc/b'
+
+                $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
+                Get-ADEnvironmentReport -OutputFormat HTML -OutputPath $html
+                $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
+                $page | Should-MatchString '<h2>Users \(1\)</h2>'
+                $page | Should-MatchString 'Domain contoso.com'
+            }
         }
     }
 
-    It 'writes every file format as UTF-8 through the shared writer, requires a path for one, and puts nothing on the pipeline without -PassThru' {
-        InModuleScope TestEnvironment {
-            { Get-ADEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
-            (Get-ADEnvironmentReport) | Should-BeNull
+    Context 'Error Handling' {
 
-            $jose = 'Jos' + [string][char]0xE9
-            $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
-            Get-ADEnvironmentReport -OutputFormat JSON -OutputPath $json
-            [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($jose))
-
-            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
-            Get-ADEnvironmentReport -OutputFormat CSV -OutputPath $folder
-            @(Get-ChildItem $folder -Filter 'ADLab*.csv').Name | Sort-Object | Should-BeCollection @('ADLabDevices.csv', 'ADLabGroupMembers.csv', 'ADLabGroups.csv', 'ADLabOrganizationalUnits.csv', 'ADLabServiceAccounts.csv', 'ADLabUsers.csv')
-            (Import-Csv (Join-Path -Path $folder -ChildPath 'ADLabServiceAccounts.csv') -Encoding UTF8)[0].ServicePrincipalNames | Should-Be 'MSSQLSvc/a; MSSQLSvc/b'
-
-            $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
-            Get-ADEnvironmentReport -OutputFormat HTML -OutputPath $html
-            $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
-            $page | Should-MatchString '<h2>Users \(1\)</h2>'
-            $page | Should-MatchString 'Domain contoso.com'
+        It 'requires a path for a file format' {
+            InModuleScope TestEnvironment {
+                { Get-ADEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
+            }
         }
     }
 }

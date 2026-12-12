@@ -60,253 +60,259 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
         }
     }
 
-    Context 'Secrets are actually deleted' {
+    Context 'Core Functionality' {
 
-        It 'calls Remove-Secret rather than relying on Unregister-SecretVault' {
-            InModuleScope TestEnvironment {
-                $null = Remove-ADTestSecretVault -VaultName 'V' -Force
-                Should-Invoke Remove-Secret -Times 2 -Exactly
-            }
-        }
+        Context 'Secrets are actually deleted' {
 
-        It 'still unregisters the vault afterwards' {
-            InModuleScope TestEnvironment {
-                $null = Remove-ADTestSecretVault -VaultName 'V' -Force
-                Should-Invoke Unregister-SecretVault -Times 1 -Exactly
-            }
-        }
-
-        It 'reports the number actually removed, not the number found' {
-            InModuleScope TestEnvironment {
-                $result = Remove-ADTestSecretVault -VaultName 'V' -Force
-                $result.SecretsRemoved | Should-Be 2
-            }
-        }
-    }
-
-    Context 'Other tools are not collateral damage' {
-
-        It 'removes only secrets carrying this module Source tag' {
-            InModuleScope TestEnvironment {
-                $null = Remove-ADTestSecretVault -VaultName 'V' -Force
-                Should-NotInvoke Remove-Secret -ParameterFilter { $Name -eq 'SomeoneElsesSecret' }
-            }
-        }
-
-        It 'removes both of its own' {
-            InModuleScope TestEnvironment {
-                $null = Remove-ADTestSecretVault -VaultName 'V' -Force
-                Should-Invoke Remove-Secret -ParameterFilter {
-                    $Name -eq 'svc-a-20260101-000000'
-                } -Times 1 -Exactly
-                Should-Invoke Remove-Secret -ParameterFilter {
-                    $Name -eq 'svc-b-20260101-000000'
-                } -Times 1 -Exactly
-            }
-        }
-
-        It 'removes nothing when no secret carries the tag' {
-            InModuleScope TestEnvironment {
-                Mock Get-SecretInfo {
-                    @([PSCustomObject]@{
-                            Name = 'Foreign'; VaultName = 'V'
-                            Metadata = @{ Source = 'AnotherTool' }
-                        })
+            It 'calls Remove-Secret rather than relying on Unregister-SecretVault' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    Should-Invoke Remove-Secret -Times 2 -Exactly
                 }
-
-                $result = Remove-ADTestSecretVault -VaultName 'V' -Force
-
-                Should-NotInvoke Remove-Secret
-                $result.SecretsRemoved | Should-Be 0
             }
-        }
 
-        It 'ignores secrets with no metadata at all' {
-            InModuleScope TestEnvironment {
-                Mock Get-SecretInfo {
-                    @([PSCustomObject]@{ Name = 'Untagged'; VaultName = 'V'; Metadata = $null })
+            It 'still unregisters the vault afterwards' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    Should-Invoke Unregister-SecretVault -Times 1 -Exactly
                 }
-
-                $null = Remove-ADTestSecretVault -VaultName 'V' -Force
-                Should-NotInvoke Remove-Secret
             }
-        }
-    }
 
-    Context 'Force still enumerates' {
-
-        It 'cleans up under -Force, which is the unattended teardown path' {
-            # Enumeration used to be skipped under -Force to avoid a password prompt, so the
-            # path teardown actually uses never removed anything.
-            InModuleScope TestEnvironment {
-                $null = Remove-ADTestSecretVault -VaultName 'V' -Force
-                Should-Invoke Get-SecretInfo -Times 1 -Exactly
-            }
-        }
-    }
-
-    # The helper used to guard both steps with "$Force -or ShouldProcess(...)", so -Force
-    # skipped ShouldProcess and -WhatIf could not stop it. Its only caller masks that today by
-    # asking first, so these call the helper directly.
-    Context 'WhatIf beats Force' {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                Mock Get-SecretStoreConfiguration {
-                    # As Get-SecretVault above: nothing to reset until the question is silenced.
-                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $null }
-                    [PSCustomObject]@{ Authentication = 'Password' }
+            It 'reports the number actually removed, not the number found' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    $result.SecretsRemoved | Should-Be 2
                 }
-                Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
-                Mock Reset-SecretStore { }
             }
         }
 
-        It 'removes no secret and unregisters no vault under -Force -WhatIf' {
-            InModuleScope TestEnvironment {
-                $result = Remove-ADTestSecretVault -VaultName 'V' -Force -WhatIf
+        Context 'Other tools are not collateral damage' {
 
-                $result.SecretsRemoved | Should-Be 0
-                $result.VaultRemoved | Should-BeFalse
-                Should-Invoke Remove-Secret -Times 0 -Exactly
-                Should-Invoke Unregister-SecretVault -Times 0 -Exactly
-            }
-        }
-
-        It 'resets no store under -ResetSecretStore -Force -WhatIf' {
-            InModuleScope TestEnvironment {
-                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force -WhatIf
-
-                $result.SecretStoreReset | Should-BeFalse
-                Should-Invoke Reset-SecretStore -Times 0 -Exactly
-            }
-        }
-
-        It 'removes, unregisters and resets under -ResetSecretStore -Force without -WhatIf' {
-            InModuleScope TestEnvironment {
-                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
-
-                $result.SecretsRemoved | Should-Be 2
-                $result.VaultRemoved | Should-BeTrue
-                $result.SecretStoreReset | Should-BeTrue
-                Should-Invoke Reset-SecretStore -Times 1 -Exactly
-            }
-        }
-
-        It 'asks nothing under -Force when the caller asks for every confirmation' {
-            InModuleScope TestEnvironment {
-                # With ConfirmPreference Low every ShouldProcess asks. A -Force that did not
-                # silence the question finds no vault and no store through the mocks above.
-                $ConfirmPreference = 'Low'
-
-                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
-
-                $result.VaultRemoved | Should-BeTrue
-                $result.SecretStoreReset | Should-BeTrue
-            }
-        }
-
-        It 'leaves a configured store alone without -ResetSecretStore' {
-            InModuleScope TestEnvironment {
-                $result = Remove-ADTestSecretVault -VaultName 'V' -Force
-
-                $result.VaultRemoved | Should-BeTrue
-                $result.SecretStoreReset | Should-BeFalse
-                Should-Invoke Reset-SecretStore -Times 0 -Exactly
-            }
-        }
-
-        It 'declares a high impact, so a call without -Force asks' {
-            InModuleScope TestEnvironment {
-                $binding = (Get-Command -Name Remove-ADTestSecretVault).ScriptBlock.Attributes |
-                    Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }
-
-                $binding.ConfirmImpact | Should-Be ([System.Management.Automation.ConfirmImpact]::High)
-            }
-        }
-
-        It 'asks nothing without -Force when the caller has already asked' {
-            InModuleScope TestEnvironment {
-                # Remove-ADEnvironment asks once and sets this before it calls the helper.
-                $ConfirmPreference = 'None'
-
-                $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore
-
-                $result.VaultRemoved | Should-BeTrue
-                $result.SecretStoreReset | Should-BeTrue
-            }
-        }
-    }
-
-    Context 'A locked store' {
-
-        It 'records an error and still unregisters rather than throwing' {
-            InModuleScope TestEnvironment {
-                Mock Get-SecretInfo {
-                    throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
+            It 'removes only secrets carrying this module Source tag' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    Should-NotInvoke Remove-Secret -ParameterFilter { $Name -eq 'SomeoneElsesSecret' }
                 }
-
-                $result = Remove-ADTestSecretVault -VaultName 'V' -Force
-
-                $result.SecretsRemoved | Should-Be 0
-                @($result.Errors).Count | Should-BeGreaterThan 0
-                Should-Invoke Unregister-SecretVault -Times 1 -Exactly
             }
-        }
-    }
 
-    Context 'A vault that does not exist' {
-
-        It 'reports it and removes nothing' {
-            InModuleScope TestEnvironment {
-                Mock Get-SecretVault { $null }
-
-                $result = Remove-ADTestSecretVault -VaultName 'Missing' -Force
-
-                $result.VaultExists | Should-BeFalse
-                Should-NotInvoke Remove-Secret
-            }
-        }
-    }
-
-    # -GlobalVault was declared, documented with its own example, and threaded down from
-    # Remove-ADEnvironment, but never read. These pin it to actually being consulted:
-    # the switch is meaningless again the moment nothing asserts on it.
-    Context 'GlobalVault is honoured rather than merely declared' {
-
-        It 'warns when a global vault is removed without elevation' {
-            InModuleScope TestEnvironment {
-                Mock Test-ADTestAdministrator { $false }
-
-                $removeArgs = @{
-                    VaultName = 'V'
-                    Force = $true
-                    GlobalVault = $true
-                    WarningAction = 'SilentlyContinue'
+            It 'removes both of its own' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    Should-Invoke Remove-Secret -ParameterFilter {
+                        $Name -eq 'svc-a-20260101-000000'
+                    } -Times 1 -Exactly
+                    Should-Invoke Remove-Secret -ParameterFilter {
+                        $Name -eq 'svc-b-20260101-000000'
+                    } -Times 1 -Exactly
                 }
-                $result = Remove-ADTestSecretVault @removeArgs
+            }
 
-                @($result.Warnings) -join ' ' | Should-MatchString 'not running as administrator'
+            It 'removes nothing when no secret carries the tag' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretInfo {
+                        @([PSCustomObject]@{
+                                Name = 'Foreign'; VaultName = 'V'
+                                Metadata = @{ Source = 'AnotherTool' }
+                            })
+                    }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                    Should-NotInvoke Remove-Secret
+                    $result.SecretsRemoved | Should-Be 0
+                }
+            }
+
+            It 'ignores secrets with no metadata at all' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretInfo {
+                        @([PSCustomObject]@{ Name = 'Untagged'; VaultName = 'V'; Metadata = $null })
+                    }
+
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    Should-NotInvoke Remove-Secret
+                }
             }
         }
 
-        It 'does not warn when elevated' {
-            InModuleScope TestEnvironment {
-                Mock Test-ADTestAdministrator { $true }
+        Context 'Force still enumerates' {
 
-                $result = Remove-ADTestSecretVault -VaultName 'V' -Force -GlobalVault
-
-                @($result.Warnings) -join ' ' | Should-NotMatchString 'not running as administrator'
+            It 'cleans up under -Force, which is the unattended teardown path' {
+                # Enumeration used to be skipped under -Force to avoid a password prompt, so the
+                # path teardown actually uses never removed anything.
+                InModuleScope TestEnvironment {
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    Should-Invoke Get-SecretInfo -Times 1 -Exactly
+                }
             }
         }
 
-        It 'does not consult elevation at all without the switch' {
-            InModuleScope TestEnvironment {
-                Mock Test-ADTestAdministrator { $true }
+        # The helper used to guard both steps with "$Force -or ShouldProcess(...)", so -Force
+        # skipped ShouldProcess and -WhatIf could not stop it. Its only caller masks that today by
+        # asking first, so these call the helper directly.
+        Context 'WhatIf beats Force' {
 
-                $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretStoreConfiguration {
+                        # As Get-SecretVault above: nothing to reset until the question is silenced.
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $null }
+                        [PSCustomObject]@{ Authentication = 'Password' }
+                    }
+                    Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
+                    Mock Reset-SecretStore { }
+                }
+            }
 
-                Should-NotInvoke Test-ADTestAdministrator
+            It 'removes no secret and unregisters no vault under -Force -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force -WhatIf
+
+                    $result.SecretsRemoved | Should-Be 0
+                    $result.VaultRemoved | Should-BeFalse
+                    Should-Invoke Remove-Secret -Times 0 -Exactly
+                    Should-Invoke Unregister-SecretVault -Times 0 -Exactly
+                }
+            }
+
+            It 'resets no store under -ResetSecretStore -Force -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force -WhatIf
+
+                    $result.SecretStoreReset | Should-BeFalse
+                    Should-Invoke Reset-SecretStore -Times 0 -Exactly
+                }
+            }
+
+            It 'removes, unregisters and resets under -ResetSecretStore -Force without -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
+
+                    $result.SecretsRemoved | Should-Be 2
+                    $result.VaultRemoved | Should-BeTrue
+                    $result.SecretStoreReset | Should-BeTrue
+                    Should-Invoke Reset-SecretStore -Times 1 -Exactly
+                }
+            }
+
+            It 'asks nothing under -Force when the caller asks for every confirmation' {
+                InModuleScope TestEnvironment {
+                    # With ConfirmPreference Low every ShouldProcess asks. A -Force that did not
+                    # silence the question finds no vault and no store through the mocks above.
+                    $ConfirmPreference = 'Low'
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
+
+                    $result.VaultRemoved | Should-BeTrue
+                    $result.SecretStoreReset | Should-BeTrue
+                }
+            }
+
+            It 'leaves a configured store alone without -ResetSecretStore' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                    $result.VaultRemoved | Should-BeTrue
+                    $result.SecretStoreReset | Should-BeFalse
+                    Should-Invoke Reset-SecretStore -Times 0 -Exactly
+                }
+            }
+
+            It 'declares a high impact, so a call without -Force asks' {
+                InModuleScope TestEnvironment {
+                    $binding = (Get-Command -Name Remove-ADTestSecretVault).ScriptBlock.Attributes |
+                        Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }
+
+                    $binding.ConfirmImpact | Should-Be ([System.Management.Automation.ConfirmImpact]::High)
+                }
+            }
+
+            It 'asks nothing without -Force when the caller has already asked' {
+                InModuleScope TestEnvironment {
+                    # Remove-ADEnvironment asks once and sets this before it calls the helper.
+                    $ConfirmPreference = 'None'
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore
+
+                    $result.VaultRemoved | Should-BeTrue
+                    $result.SecretStoreReset | Should-BeTrue
+                }
+            }
+        }
+
+        Context 'A vault that does not exist' {
+
+            It 'reports it and removes nothing' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretVault { $null }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'Missing' -Force
+
+                    $result.VaultExists | Should-BeFalse
+                    Should-NotInvoke Remove-Secret
+                }
+            }
+        }
+
+        # -GlobalVault was declared, documented with its own example, and threaded down from
+        # Remove-ADEnvironment, but never read. These pin it to actually being consulted:
+        # the switch is meaningless again the moment nothing asserts on it.
+        Context 'GlobalVault is honoured rather than merely declared' {
+
+            It 'warns when a global vault is removed without elevation' {
+                InModuleScope TestEnvironment {
+                    Mock Test-ADTestAdministrator { $false }
+
+                    $removeArgs = @{
+                        VaultName = 'V'
+                        Force = $true
+                        GlobalVault = $true
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $result = Remove-ADTestSecretVault @removeArgs
+
+                    @($result.Warnings) -join ' ' | Should-MatchString 'not running as administrator'
+                }
+            }
+
+            It 'does not warn when elevated' {
+                InModuleScope TestEnvironment {
+                    Mock Test-ADTestAdministrator { $true }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force -GlobalVault
+
+                    @($result.Warnings) -join ' ' | Should-NotMatchString 'not running as administrator'
+                }
+            }
+
+            It 'does not consult elevation at all without the switch' {
+                InModuleScope TestEnvironment {
+                    Mock Test-ADTestAdministrator { $true }
+
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                    Should-NotInvoke Test-ADTestAdministrator
+                }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        Context 'A locked store' {
+
+            It 'records an error and still unregisters rather than throwing' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretInfo {
+                        throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
+                    }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                    $result.SecretsRemoved | Should-Be 0
+                    @($result.Errors).Count | Should-BeGreaterThan 0
+                    Should-Invoke Unregister-SecretVault -Times 1 -Exactly
+                }
             }
         }
     }

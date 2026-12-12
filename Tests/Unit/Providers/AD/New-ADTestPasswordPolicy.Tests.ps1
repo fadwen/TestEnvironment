@@ -57,91 +57,105 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'creates each policy with the prefix, the tag, and protection off so teardown can remove it' {
-        InModuleScope TestEnvironment {
-            $r = New-ADTestPasswordPolicy -PassThru -Confirm:$false
+    Context 'Parameter Validation' {
 
-            $r.TotalPolicies | Should-Be 3
-            $r.CreatedPolicies | Should-Be 3
-            $r.SubjectsApplied | Should-Be 3
-            $r.Errors | Should-BeCollection -Count 0
-
-            @($script:Created | ForEach-Object { $_.Name }) |
-                Should-BeCollection @('ZZ-TEST-executives', 'ZZ-TEST-privileged', 'ZZ-TEST-contractors')
-            foreach ($policy in $script:Created) {
-                $policy.OtherAttributes['adminDescription'] | Should-Be 'ZZ-TEST-seed'
-                # A protected object cannot be deleted without clearing the flag first.
-                $policy.Protected | Should-BeFalse
-                $policy.Description | Should-NotBe ''
+        It 'refuses an unknown name' {
+            InModuleScope TestEnvironment {
+                { New-ADTestPasswordPolicy -PolicyName nope -WhatIf } | Should-Throw -ExceptionMessage '*nope*'
             }
         }
     }
 
-    It 'carries the settings through as the directory stores them, with a zero meaning never' {
-        InModuleScope TestEnvironment {
-            $null = New-ADTestPasswordPolicy -Confirm:$false
+    Context 'Core Functionality' {
 
-            $strict = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-executives' })
-            $strict.Precedence | Should-Be 50
-            $strict.MinPasswordLength | Should-Be 16
-            $strict.MaxPasswordAge | Should-Be ([TimeSpan]::FromDays(60))
-            $strict.Complexity | Should-BeTrue
-            $strict.Reversible | Should-BeFalse
-
-            # Never expires and never locks out, which is the shape a review flags.
-            $privileged = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-privileged' })
-            $privileged.MaxPasswordAge | Should-Be ([TimeSpan]::Zero)
-            $privileged.LockoutThreshold | Should-Be 0
-
-            # The weakest, and the only one with either of the two settings a review should
-            # never find enabled.
-            $weak = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-contractors' })
-            $weak.Complexity | Should-BeFalse
-            $weak.Reversible | Should-BeTrue
-            $weak.Precedence | Should-Be 200
-            @($script:Created | Where-Object { $_.Reversible }).Count | Should-Be 1
-        }
-    }
-
-    It 'applies each policy to its seeded group, by the prefixed name' {
-        InModuleScope TestEnvironment {
-            $null = New-ADTestPasswordPolicy -Confirm:$false
-            @($script:Applied | ForEach-Object { $_.Identity }) |
-                Should-BeCollection @('ZZ-TEST-executives', 'ZZ-TEST-privileged', 'ZZ-TEST-contractors')
-            Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $Filter -like "*ZZ-TEST-Executives*" }
-        }
-    }
-
-    It 'reports a policy whose group is missing rather than leaving it applied to nobody in silence' {
-        InModuleScope TestEnvironment {
-            Mock Get-ADGroup { $null }
-            $r = New-ADTestPasswordPolicy -PolicyName contractors -PassThru -Confirm:$false -ErrorAction SilentlyContinue
-            $r.CreatedPolicies | Should-Be 1
-            $r.SubjectsApplied | Should-Be 0
-            @($r.Errors).Count | Should-Be 1
-            $r.Errors[0] | Should-MatchString 'ZZ-TEST-All Contractors'
-        }
-    }
-
-    It 'modifies a policy that already exists rather than creating a second' {
-        InModuleScope TestEnvironment {
-            Mock Get-ADFineGrainedPasswordPolicy {
-                [PSCustomObject]@{ Name = 'ZZ-TEST-contractors'; DistinguishedName = 'CN=ZZ-TEST-contractors,CN=Password Settings Container,DC=contoso,DC=com' }
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestPasswordPolicy -WhatIf
+                Should-NotInvoke New-ADFineGrainedPasswordPolicy
+                Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
             }
-            $r = New-ADTestPasswordPolicy -PolicyName contractors -PassThru -Confirm:$false
-            $r.UpdatedPolicies | Should-Be 1
-            $r.CreatedPolicies | Should-Be 0
-            Should-Invoke Set-ADFineGrainedPasswordPolicy -Times 1 -Exactly
-            Should-NotInvoke New-ADFineGrainedPasswordPolicy
+        }
+
+        It 'creates each policy with the prefix, the tag, and protection off so teardown can remove it' {
+            InModuleScope TestEnvironment {
+                $r = New-ADTestPasswordPolicy -PassThru -Confirm:$false
+
+                $r.TotalPolicies | Should-Be 3
+                $r.CreatedPolicies | Should-Be 3
+                $r.SubjectsApplied | Should-Be 3
+                $r.Errors | Should-BeCollection -Count 0
+
+                @($script:Created | ForEach-Object { $_.Name }) |
+                    Should-BeCollection @('ZZ-TEST-executives', 'ZZ-TEST-privileged', 'ZZ-TEST-contractors')
+                foreach ($policy in $script:Created) {
+                    $policy.OtherAttributes['adminDescription'] | Should-Be 'ZZ-TEST-seed'
+                    # A protected object cannot be deleted without clearing the flag first.
+                    $policy.Protected | Should-BeFalse
+                    $policy.Description | Should-NotBe ''
+                }
+            }
+        }
+
+        It 'carries the settings through as the directory stores them, with a zero meaning never' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestPasswordPolicy -Confirm:$false
+
+                $strict = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-executives' })
+                $strict.Precedence | Should-Be 50
+                $strict.MinPasswordLength | Should-Be 16
+                $strict.MaxPasswordAge | Should-Be ([TimeSpan]::FromDays(60))
+                $strict.Complexity | Should-BeTrue
+                $strict.Reversible | Should-BeFalse
+
+                # Never expires and never locks out, which is the shape a review flags.
+                $privileged = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-privileged' })
+                $privileged.MaxPasswordAge | Should-Be ([TimeSpan]::Zero)
+                $privileged.LockoutThreshold | Should-Be 0
+
+                # The weakest, and the only one with either of the two settings a review should
+                # never find enabled.
+                $weak = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-contractors' })
+                $weak.Complexity | Should-BeFalse
+                $weak.Reversible | Should-BeTrue
+                $weak.Precedence | Should-Be 200
+                @($script:Created | Where-Object { $_.Reversible }).Count | Should-Be 1
+            }
+        }
+
+        It 'applies each policy to its seeded group, by the prefixed name' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestPasswordPolicy -Confirm:$false
+                @($script:Applied | ForEach-Object { $_.Identity }) |
+                    Should-BeCollection @('ZZ-TEST-executives', 'ZZ-TEST-privileged', 'ZZ-TEST-contractors')
+                Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $Filter -like "*ZZ-TEST-Executives*" }
+            }
+        }
+
+        It 'modifies a policy that already exists rather than creating a second' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADFineGrainedPasswordPolicy {
+                    [PSCustomObject]@{ Name = 'ZZ-TEST-contractors'; DistinguishedName = 'CN=ZZ-TEST-contractors,CN=Password Settings Container,DC=contoso,DC=com' }
+                }
+                $r = New-ADTestPasswordPolicy -PolicyName contractors -PassThru -Confirm:$false
+                $r.UpdatedPolicies | Should-Be 1
+                $r.CreatedPolicies | Should-Be 0
+                Should-Invoke Set-ADFineGrainedPasswordPolicy -Times 1 -Exactly
+                Should-NotInvoke New-ADFineGrainedPasswordPolicy
+            }
         }
     }
 
-    It 'refuses an unknown name and creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            { New-ADTestPasswordPolicy -PolicyName nope -WhatIf } | Should-Throw -ExceptionMessage '*nope*'
-            $null = New-ADTestPasswordPolicy -WhatIf
-            Should-NotInvoke New-ADFineGrainedPasswordPolicy
-            Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
+    Context 'Error Handling' {
+
+        It 'reports a policy whose group is missing rather than leaving it applied to nobody in silence' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADGroup { $null }
+                $r = New-ADTestPasswordPolicy -PolicyName contractors -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+                $r.CreatedPolicies | Should-Be 1
+                $r.SubjectsApplied | Should-Be 0
+                @($r.Errors).Count | Should-Be 1
+                $r.Errors[0] | Should-MatchString 'ZZ-TEST-All Contractors'
+            }
         }
     }
 }

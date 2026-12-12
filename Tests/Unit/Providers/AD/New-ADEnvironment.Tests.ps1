@@ -60,369 +60,382 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'runs the seven steps in dependency order, and the edge cases only when asked' {
-        InModuleScope TestEnvironment {
-            $null = New-ADEnvironment -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('OUStructure', 'Users', 'Devices', 'ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns')
+    Context 'Core Functionality' {
 
-            $script:StepOrder.Clear()
-            $null = New-ADEnvironment -IncludeEdgeCase -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('OUStructure', 'Users', 'Devices', 'ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns', 'EdgeCases')
-        }
-    }
+        It 'runs the seven steps in dependency order, and the edge cases only when asked' {
+            InModuleScope TestEnvironment {
+                $null = New-ADEnvironment -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('OUStructure', 'Users', 'Devices', 'ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns')
 
-    It 'creates the deny-logon policy right after the service accounts it names, and not when they failed' {
-        InModuleScope TestEnvironment {
-            Mock New-ADTestGroupPolicy { $script:StepOrder.Add('GroupPolicy'); [PSCustomObject]@{ Warnings = @() } }
-
-            $null = New-ADEnvironment -Confirm:$false
-            $script:StepOrder.IndexOf('GroupPolicy') | Should-Be ($script:StepOrder.IndexOf('ServiceAccounts') + 1)
-
-            # A policy naming accounts that were never created would deny logon to nobody, and
-            # it used to be attempted anyway, including under -WhatIf.
-            $script:StepOrder.Clear()
-            Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); throw 'refused' }
-            $null = New-ADEnvironment -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
-            $script:StepOrder | Should-NotContainCollection 'GroupPolicy'
-        }
-    }
-
-    It 'skips what it is told to and attempts the rest' {
-        InModuleScope TestEnvironment {
-            $r = New-ADEnvironment -Skip Users, Devices -PassThru -Confirm:$false
-
-            $script:StepOrder | Should-BeCollection @('OUStructure', 'ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns')
-            $r.Operations.Users.Attempted | Should-BeFalse
-            $r.Summary.TotalOperations | Should-Be 5
-            $r.Summary.SuccessfulOperations | Should-Be 5
-            $r.Summary.FailedOperations | Should-Be 0
-        }
-    }
-
-    It 'carries every step result in the object -PassThru returns' {
-        # The OU, user, device and group steps were once called without -PassThru, so these
-        # four were empty in the returned object while the summary said they had succeeded.
-        InModuleScope TestEnvironment {
-            $r = New-ADEnvironment -PassThru -Confirm:$false
-
-            $r.Operations.OUStructure.Results.Skipped.Count | Should-Be 33
-            $r.Operations.Users.Results.CreatedUsers | Should-Be 311
-            $r.Operations.Users.Results.ManagersSet | Should-Be 310
-            $r.Operations.Devices.Results.CreatedDevices | Should-Be 688
-            $r.Operations.ServiceAccounts.Results.CreatedAccounts | Should-Be 25
-            $r.Operations.Groups.Results.MembersAdded | Should-Be 5969
-            $r.Operations.PasswordPolicies.Results.CreatedPolicies | Should-Be 3
-            $r.Operations.Dns.Results.ZonesCreated | Should-Be 2
-            $r.Summary.SuccessfulOperations | Should-Be 7
-        }
-    }
-
-    It 'returns nothing without -PassThru' {
-        InModuleScope TestEnvironment {
-            @(New-ADEnvironment -Confirm:$false) | Should-BeCollection -Count 0
-        }
-    }
-
-    It 'counts a password policy or DNS step that returned errors as failed, without throwing' {
-        InModuleScope TestEnvironment {
-            Mock New-ADTestPasswordPolicy { $script:StepOrder.Add('PasswordPolicies'); [PSCustomObject]@{ CreatedPolicies = 2; SubjectsApplied = 2; Errors = @('group missing') } }
-
-            $r = New-ADEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.Operations.PasswordPolicies.Success | Should-BeFalse
-            $r.Summary.FailedOperations | Should-Be 1
-            $r.Summary.SuccessfulOperations | Should-Be 6
-            $script:StepOrder | Should-ContainCollection @('Dns')
-        }
-    }
-
-    It 'keeps going when a step throws while the directory still answers' {
-        InModuleScope TestEnvironment {
-            Mock New-ADTestDevice { $script:StepOrder.Add('Devices'); throw 'device batch exploded' }
-
-            $r = New-ADEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
-
-            $r.Operations.Devices.Success | Should-BeFalse
-            $r.Operations.Devices.Results | Should-Be 'device batch exploded'
-            $r.Summary.FailedOperations | Should-Be 1
-            $script:StepOrder | Should-ContainCollection @('ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns')
-        }
-    }
-
-    It 'stops after the step during which the domain controller stopped answering' {
-        # The alternative is the same error once per remaining object: a live run once reported
-        # it twenty-five times for the service accounts, again for the groups and again for the
-        # policies, and then summarised four of seven steps as successful.
-        InModuleScope TestEnvironment {
-            Mock New-ADTestDevice { $script:StepOrder.Add('Devices'); throw 'unable to find a default server with Active Directory Web Services running' }
-            Mock Test-ADTestDirectoryReachable { $false }
-
-            $r = New-ADEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
-
-            $script:StepOrder | Should-BeCollection @('OUStructure', 'Users', 'Devices')
-            $r.Operations.ServiceAccounts.Attempted | Should-BeFalse
-            $r.Operations.Groups.Attempted | Should-BeFalse
-            $r.Summary.FailedOperations | Should-Be 1
-        }
-    }
-
-    It 'refuses to start when the prerequisites are not met' {
-        InModuleScope TestEnvironment {
-            Mock Test-ADTestPrerequisite { $false }
-
-            { New-ADEnvironment -Confirm:$false } | Should-Throw -ExceptionMessage '*Prerequisites not met*'
-            $script:StepOrder.Count | Should-Be 0
-        }
-    }
-
-    It 'calls no step under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-ADEnvironment -WhatIf
-
-            $script:StepOrder.Count | Should-Be 0
-            Should-NotInvoke New-ADTestUser
-            Should-NotInvoke New-ADTestGroupPolicy
-        }
-    }
-
-    It 'passes -Tier through to the users step and nowhere else' {
-        InModuleScope TestEnvironment {
-            $null = New-ADEnvironment -Tier Core -Confirm:$false
-            Should-Invoke New-ADTestUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $PassThru }
-            Should-Invoke New-ADTestDevice -Times 1 -Exactly
-
-            $null = New-ADEnvironment -Confirm:$false
-            Should-Invoke New-ADTestUser -Times 1 -Exactly -ParameterFilter { $null -eq $Tier }
-        }
-    }
-
-    It 'says which steps were not attempted once the domain controller stopped answering, rather than calling them skipped as requested' {
-        InModuleScope TestEnvironment {
-            Mock New-ADTestDevice { $script:StepOrder.Add('Devices'); throw 'unable to find a default server' }
-            Mock Test-ADTestDirectoryReachable { $false }
-
-            $null = New-ADEnvironment -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
-
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -like 'Step 4: Not attempting Service Accounts*stopped answering*' }
-            Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*(as requested)*' }
-        }
-    }
-
-    It 'asks the service account step for no password file unless -ExportPasswordFile is given' -Tag 'Safety' {
-        InModuleScope TestEnvironment {
-            Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); PasswordFile = $null; Errors = @() } }
-            Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.txt' }
-            Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } }
-
-            $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -PassThru -Confirm:$false
-
-            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
-                $PassThru -and -not $ExportPasswordFile -and -not $UseSecretStore
+                $script:StepOrder.Clear()
+                $null = New-ADEnvironment -IncludeEdgeCase -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('OUStructure', 'Users', 'Devices', 'ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns', 'EdgeCases')
             }
-            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
-            # The step keeps the passwords. The orchestrator once did it a second time itself.
-            Should-NotInvoke Export-ADTestPasswordDocumentation
-            Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
         }
-    }
 
-    It 'passes -ExportPasswordFile and the vault choices to the service account step, and reports what it kept' {
-        InModuleScope TestEnvironment {
-            Mock New-ADTestServiceAccount {
-                $script:StepOrder.Add('ServiceAccounts')
-                [PSCustomObject]@{
-                    TotalAccounts = 2
-                    CreatedAccounts = 2
-                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
-                    PasswordFile = if ($ExportPasswordFile) { 'C:\pw\ServiceAccountPW.txt' } else { $null }
-                    SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } } else { $null }
-                    PasswordsStored = if ($UseSecretStore) { 2 } else { 0 }
-                    UseSecretStore = [bool]$UseSecretStore
-                    VaultName = if ($UseSecretStore) { $VaultName } else { $null }
-                    Errors = @()
+        It 'creates the deny-logon policy right after the service accounts it names' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestGroupPolicy { $script:StepOrder.Add('GroupPolicy'); [PSCustomObject]@{ Warnings = @() } }
+
+                $null = New-ADEnvironment -Confirm:$false
+                $script:StepOrder.IndexOf('GroupPolicy') | Should-Be ($script:StepOrder.IndexOf('ServiceAccounts') + 1)
+            }
+        }
+
+        It 'skips what it is told to and attempts the rest' {
+            InModuleScope TestEnvironment {
+                $r = New-ADEnvironment -Skip Users, Devices -PassThru -Confirm:$false
+
+                $script:StepOrder | Should-BeCollection @('OUStructure', 'ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns')
+                $r.Operations.Users.Attempted | Should-BeFalse
+                $r.Summary.TotalOperations | Should-Be 5
+                $r.Summary.SuccessfulOperations | Should-Be 5
+                $r.Summary.FailedOperations | Should-Be 0
+            }
+        }
+
+        It 'carries every step result in the object -PassThru returns' {
+            # The OU, user, device and group steps were once called without -PassThru, so these
+            # four were empty in the returned object while the summary said they had succeeded.
+            InModuleScope TestEnvironment {
+                $r = New-ADEnvironment -PassThru -Confirm:$false
+
+                $r.Operations.OUStructure.Results.Skipped.Count | Should-Be 33
+                $r.Operations.Users.Results.CreatedUsers | Should-Be 311
+                $r.Operations.Users.Results.ManagersSet | Should-Be 310
+                $r.Operations.Devices.Results.CreatedDevices | Should-Be 688
+                $r.Operations.ServiceAccounts.Results.CreatedAccounts | Should-Be 25
+                $r.Operations.Groups.Results.MembersAdded | Should-Be 5969
+                $r.Operations.PasswordPolicies.Results.CreatedPolicies | Should-Be 3
+                $r.Operations.Dns.Results.ZonesCreated | Should-Be 2
+                $r.Summary.SuccessfulOperations | Should-Be 7
+            }
+        }
+
+        It 'returns nothing without -PassThru' {
+            InModuleScope TestEnvironment {
+                @(New-ADEnvironment -Confirm:$false) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'calls no step under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-ADEnvironment -WhatIf
+
+                $script:StepOrder.Count | Should-Be 0
+                Should-NotInvoke New-ADTestUser
+                Should-NotInvoke New-ADTestGroupPolicy
+            }
+        }
+
+        It 'passes -Tier through to the users step and nowhere else' {
+            InModuleScope TestEnvironment {
+                $null = New-ADEnvironment -Tier Core -Confirm:$false
+                Should-Invoke New-ADTestUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $PassThru }
+                Should-Invoke New-ADTestDevice -Times 1 -Exactly
+
+                $null = New-ADEnvironment -Confirm:$false
+                Should-Invoke New-ADTestUser -Times 1 -Exactly -ParameterFilter { $null -eq $Tier }
+            }
+        }
+
+        It 'asks the service account step for no password file unless -ExportPasswordFile is given' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); PasswordFile = $null; Errors = @() } }
+                Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.txt' }
+                Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } }
+
+                $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -PassThru -Confirm:$false
+
+                Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
+                    $PassThru -and -not $ExportPasswordFile -and -not $UseSecretStore
                 }
+                $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
+                # The step keeps the passwords. The orchestrator once did it a second time itself.
+                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
             }
-
-            $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -ExportPasswordFile -PassThru -Confirm:$false
-            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $ExportPasswordFile -and -not $UseSecretStore }
-            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.txt'
-
-            $password = ConvertTo-TestSecureString -PlainText 'VaultPass123!'
-            $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -VaultPassword $password -GlobalVault -PassThru -Confirm:$false
-            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
-                $UseSecretStore -and $VaultName -eq 'Lab' -and $GlobalVault -and $null -ne $VaultPassword -and -not $ExportPasswordFile
-            }
-            $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
-            $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'
-            $r.Operations.ServiceAccounts.Results.SecretStoreResult.PasswordsStored | Should-Be 2
-            $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
         }
-    }
 
-    It 'reports the password file as well as the vault when both were asked for' {
-        InModuleScope TestEnvironment {
-            Mock Write-Verbose { }
-            Mock New-ADTestServiceAccount {
-                $script:StepOrder.Add('ServiceAccounts')
-                [PSCustomObject]@{
-                    TotalAccounts = 2
-                    CreatedAccounts = 2
-                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
-                    PasswordFile = 'C:\pw\ServiceAccountPW.txt'
-                    SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 2; Errors = @() }
-                    PasswordsStored = 2
-                    PasswordsKept = $true
+        It 'passes -ExportPasswordFile and the vault choices to the service account step, and reports what it kept' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestServiceAccount {
+                    $script:StepOrder.Add('ServiceAccounts')
+                    [PSCustomObject]@{
+                        TotalAccounts = 2
+                        CreatedAccounts = 2
+                        PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                        PasswordFile = if ($ExportPasswordFile) { 'C:\pw\ServiceAccountPW.txt' } else { $null }
+                        SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } } else { $null }
+                        PasswordsStored = if ($UseSecretStore) { 2 } else { 0 }
+                        UseSecretStore = [bool]$UseSecretStore
+                        VaultName = if ($UseSecretStore) { $VaultName } else { $null }
+                        Errors = @()
+                    }
+                }
+
+                $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -ExportPasswordFile -PassThru -Confirm:$false
+                Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $ExportPasswordFile -and -not $UseSecretStore }
+                $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.txt'
+
+                $password = ConvertTo-TestSecureString -PlainText 'VaultPass123!'
+                $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -VaultPassword $password -GlobalVault -PassThru -Confirm:$false
+                Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
+                    $UseSecretStore -and $VaultName -eq 'Lab' -and $GlobalVault -and $null -ne $VaultPassword -and -not $ExportPasswordFile
+                }
+                $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
+                $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'
+                $r.Operations.ServiceAccounts.Results.SecretStoreResult.PasswordsStored | Should-Be 2
+                $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
+            }
+        }
+
+        It 'reports the password file as well as the vault when both were asked for' {
+            InModuleScope TestEnvironment {
+                Mock Write-Verbose { }
+                Mock New-ADTestServiceAccount {
+                    $script:StepOrder.Add('ServiceAccounts')
+                    [PSCustomObject]@{
+                        TotalAccounts = 2
+                        CreatedAccounts = 2
+                        PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                        PasswordFile = 'C:\pw\ServiceAccountPW.txt'
+                        SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 2; Errors = @() }
+                        PasswordsStored = 2
+                        PasswordsKept = $true
+                        UseSecretStore = $true
+                        VaultName = $VaultName
+                        Errors = @()
+                    }
+                }
+
+                $bothArgs = @{
+                    Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
                     UseSecretStore = $true
-                    VaultName = $VaultName
-                    Errors = @()
+                    VaultName = 'Lab'
+                    ExportPasswordFile = $true
+                    ShowProgress = $true
+                    Confirm = $false
+                    WarningVariable = 'warnings'
+                    WarningAction = 'SilentlyContinue'
                 }
-            }
+                $null = New-ADEnvironment @bothArgs
 
-            $bothArgs = @{
-                Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
-                UseSecretStore = $true
-                VaultName = 'Lab'
-                ExportPasswordFile = $true
-                ShowProgress = $true
-                Confirm = $false
-                WarningVariable = 'warnings'
-                WarningAction = 'SilentlyContinue'
+                Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $UseSecretStore -and $ExportPasswordFile }
+                # The number is the orchestration's PasswordsStored. The line once read a property
+                # that result does not have and said 'Stored  passwords in vault'.
+                Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 2 of 2 passwords in vault: Lab' }
+                Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter {
+                    $Message -eq 'Password file created: C:\pw\ServiceAccountPW.txt'
+                }
+                # Kept, so nothing is said about lost passwords.
+                @($warnings | Where-Object { "$_" -like '*cannot be recovered*' }) | Should-BeCollection -Count 0
             }
-            $null = New-ADEnvironment @bothArgs
+        }
 
-            Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $UseSecretStore -and $ExportPasswordFile }
-            # The number is the orchestration's PasswordsStored. The line once read a property
-            # that result does not have and said 'Stored  passwords in vault'.
-            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 2 of 2 passwords in vault: Lab' }
-            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter {
-                $Message -eq 'Password file created: C:\pw\ServiceAccountPW.txt'
+        It 'says the passwords are lost when they were kept nowhere and the run was not given -PassThru' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestServiceAccount {
+                    $script:StepOrder.Add('ServiceAccounts')
+                    [PSCustomObject]@{
+                        TotalAccounts = 2
+                        CreatedAccounts = 2
+                        PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                        PasswordFile = $null
+                        SecretStoreResult = $null
+                        PasswordsKept = $false
+                        Errors = @()
+                    }
+                }
+                $lostArgs = @{
+                    Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
+                    Confirm = $false
+                    WarningVariable = 'warnings'
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                $null = New-ADEnvironment @lostArgs
+                $lost = @($warnings | Where-Object { "$_" -like '*not given -PassThru*2 service account passwords*cannot be recovered*' })
+                $lost | Should-BeCollection -Count 1
+                "$($lost[0])" | Should-BeLikeString '*Operations.ServiceAccounts.Results.PasswordData*'
+
+                # With -PassThru the result reaches the caller, and the step's own warning covers it.
+                $null = New-ADEnvironment @lostArgs -PassThru
+                @($warnings | Where-Object { "$_" -like '*not given -PassThru*' }) | Should-BeCollection -Count 0
             }
-            # Kept, so nothing is said about lost passwords.
-            @($warnings | Where-Object { "$_" -like '*cannot be recovered*' }) | Should-BeCollection -Count 0
+        }
+
+        It 'reports nothing about the vault when the run generated no password' {
+            # A re-run finds every account and generates no password, so the vault is never
+            # reached; "Stored 0 of 0" would read as if it had been.
+            InModuleScope TestEnvironment {
+                Mock Write-Verbose { }
+                Mock New-ADTestServiceAccount {
+                    $script:StepOrder.Add('ServiceAccounts')
+                    [PSCustomObject]@{
+                        TotalAccounts = 2
+                        CreatedAccounts = 0
+                        PasswordData = @()
+                        PasswordFile = $null
+                        SecretStoreResult = $null
+                        PasswordsStored = 0
+                        PasswordsKept = $false
+                        UseSecretStore = $true
+                        VaultName = $VaultName
+                        Errors = @()
+                    }
+                }
+
+                $null = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -ShowProgress -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Created 0 new service accounts' }
+                Should-NotInvoke Write-Verbose -ParameterFilter { $Message -like 'Stored * passwords in vault*' }
+            }
         }
     }
 
-    It 'says the passwords are lost when they were kept nowhere and the run was not given -PassThru' {
-        InModuleScope TestEnvironment {
-            Mock New-ADTestServiceAccount {
-                $script:StepOrder.Add('ServiceAccounts')
-                [PSCustomObject]@{
-                    TotalAccounts = 2
-                    CreatedAccounts = 2
-                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
-                    PasswordFile = $null
-                    SecretStoreResult = $null
-                    PasswordsKept = $false
-                    Errors = @()
-                }
-            }
-            $lostArgs = @{
-                Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
-                Confirm = $false
-                WarningVariable = 'warnings'
-                WarningAction = 'SilentlyContinue'
-            }
+    Context 'Error Handling' {
 
-            $null = New-ADEnvironment @lostArgs
-            $lost = @($warnings | Where-Object { "$_" -like '*not given -PassThru*2 service account passwords*cannot be recovered*' })
-            $lost | Should-BeCollection -Count 1
-            "$($lost[0])" | Should-BeLikeString '*Operations.ServiceAccounts.Results.PasswordData*'
+        It 'does not create the deny-logon policy when the service accounts it names failed' {
+            # A policy naming accounts that were never created would deny logon to nobody, and it
+            # used to be attempted anyway, including under -WhatIf.
+            InModuleScope TestEnvironment {
+                Mock New-ADTestGroupPolicy { $script:StepOrder.Add('GroupPolicy'); [PSCustomObject]@{ Warnings = @() } }
+                Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); throw 'refused' }
 
-            # With -PassThru the result reaches the caller, and the step's own warning covers it.
-            $null = New-ADEnvironment @lostArgs -PassThru
-            @($warnings | Where-Object { "$_" -like '*not given -PassThru*' }) | Should-BeCollection -Count 0
+                $null = New-ADEnvironment -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                $script:StepOrder | Should-ContainCollection 'ServiceAccounts'
+                $script:StepOrder | Should-NotContainCollection 'GroupPolicy'
+            }
         }
-    }
 
-    It 'says how many passwords the vault took, and that only the rest are lost, after a partial store' {
-        # A vault that took some is not "kept", and the warning once said every password was
-        # gone when three of five were in the vault.
-        InModuleScope TestEnvironment {
-            Mock Write-Verbose { }
-            Mock New-ADTestServiceAccount {
-                $script:StepOrder.Add('ServiceAccounts')
-                [PSCustomObject]@{
-                    TotalAccounts = 2
-                    CreatedAccounts = 2
-                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
-                    PasswordFile = $null
-                    SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 1; Errors = @() }
-                    PasswordsStored = 1
-                    PasswordsKept = $false
+        It 'counts a password policy or DNS step that returned errors as failed, without throwing' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestPasswordPolicy { $script:StepOrder.Add('PasswordPolicies'); [PSCustomObject]@{ CreatedPolicies = 2; SubjectsApplied = 2; Errors = @('group missing') } }
+
+                $r = New-ADEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.Operations.PasswordPolicies.Success | Should-BeFalse
+                $r.Summary.FailedOperations | Should-Be 1
+                $r.Summary.SuccessfulOperations | Should-Be 6
+                $script:StepOrder | Should-ContainCollection @('Dns')
+            }
+        }
+
+        It 'keeps going when a step throws while the directory still answers' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestDevice { $script:StepOrder.Add('Devices'); throw 'device batch exploded' }
+
+                $r = New-ADEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                $r.Operations.Devices.Success | Should-BeFalse
+                $r.Operations.Devices.Results | Should-Be 'device batch exploded'
+                $r.Summary.FailedOperations | Should-Be 1
+                $script:StepOrder | Should-ContainCollection @('ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns')
+            }
+        }
+
+        It 'stops after the step during which the domain controller stopped answering' {
+            # The alternative is the same error once per remaining object: a live run once reported
+            # it twenty-five times for the service accounts, again for the groups and again for the
+            # policies, and then summarised four of seven steps as successful.
+            InModuleScope TestEnvironment {
+                Mock New-ADTestDevice { $script:StepOrder.Add('Devices'); throw 'unable to find a default server with Active Directory Web Services running' }
+                Mock Test-ADTestDirectoryReachable { $false }
+
+                $r = New-ADEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                $script:StepOrder | Should-BeCollection @('OUStructure', 'Users', 'Devices')
+                $r.Operations.ServiceAccounts.Attempted | Should-BeFalse
+                $r.Operations.Groups.Attempted | Should-BeFalse
+                $r.Summary.FailedOperations | Should-Be 1
+            }
+        }
+
+        It 'refuses to start when the prerequisites are not met' {
+            InModuleScope TestEnvironment {
+                Mock Test-ADTestPrerequisite { $false }
+
+                { New-ADEnvironment -Confirm:$false } | Should-Throw -ExceptionMessage '*Prerequisites not met*'
+                $script:StepOrder.Count | Should-Be 0
+            }
+        }
+
+        It 'says which steps were not attempted once the domain controller stopped answering, rather than calling them skipped as requested' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestDevice { $script:StepOrder.Add('Devices'); throw 'unable to find a default server' }
+                Mock Test-ADTestDirectoryReachable { $false }
+
+                $null = New-ADEnvironment -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -like 'Step 4: Not attempting Service Accounts*stopped answering*' }
+                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*(as requested)*' }
+            }
+        }
+
+        It 'says how many passwords the vault took, and that only the rest are lost, after a partial store' {
+            # A vault that took some is not "kept", and the warning once said every password was
+            # gone when three of five were in the vault.
+            InModuleScope TestEnvironment {
+                Mock Write-Verbose { }
+                Mock New-ADTestServiceAccount {
+                    $script:StepOrder.Add('ServiceAccounts')
+                    [PSCustomObject]@{
+                        TotalAccounts = 2
+                        CreatedAccounts = 2
+                        PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                        PasswordFile = $null
+                        SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 1; Errors = @() }
+                        PasswordsStored = 1
+                        PasswordsKept = $false
+                        UseSecretStore = $true
+                        VaultName = $VaultName
+                        Errors = @()
+                    }
+                }
+                $partialArgs = @{
+                    Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
                     UseSecretStore = $true
-                    VaultName = $VaultName
-                    Errors = @()
+                    VaultName = 'Lab'
+                    ShowProgress = $true
+                    Confirm = $false
+                    WarningVariable = 'warnings'
+                    WarningAction = 'SilentlyContinue'
                 }
-            }
-            $partialArgs = @{
-                Skip = 'Users', 'Devices', 'Groups', 'PasswordPolicies', 'Dns'
-                UseSecretStore = $true
-                VaultName = 'Lab'
-                ShowProgress = $true
-                Confirm = $false
-                WarningVariable = 'warnings'
-                WarningAction = 'SilentlyContinue'
-            }
 
-            $null = New-ADEnvironment @partialArgs
+                $null = New-ADEnvironment @partialArgs
 
-            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 1 of 2 passwords in vault: Lab' }
-            $lost = @($warnings | Where-Object { "$_" -like '*not given -PassThru*' })
-            $lost | Should-BeCollection -Count 1
-            "$($lost[0])" | Should-BeLikeString '*The vault took 1 of the 2 service account passwords; the other 1 were in that result only and cannot be recovered.*'
+                Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 1 of 2 passwords in vault: Lab' }
+                $lost = @($warnings | Where-Object { "$_" -like '*not given -PassThru*' })
+                $lost | Should-BeCollection -Count 1
+                "$($lost[0])" | Should-BeLikeString '*The vault took 1 of the 2 service account passwords; the other 1 were in that result only and cannot be recovered.*'
+            }
         }
-    }
 
-    It 'reports none stored when the vault step returned nothing' {
-        InModuleScope TestEnvironment {
-            Mock Write-Verbose { }
-            Mock New-ADTestServiceAccount {
-                $script:StepOrder.Add('ServiceAccounts')
-                [PSCustomObject]@{
-                    TotalAccounts = 2
-                    CreatedAccounts = 2
-                    PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
-                    PasswordFile = $null
-                    SecretStoreResult = $null
-                    PasswordsStored = 0
-                    PasswordsKept = $false
-                    UseSecretStore = $true
-                    VaultName = $VaultName
-                    Errors = @()
+        It 'reports none stored when the vault step returned nothing' {
+            InModuleScope TestEnvironment {
+                Mock Write-Verbose { }
+                Mock New-ADTestServiceAccount {
+                    $script:StepOrder.Add('ServiceAccounts')
+                    [PSCustomObject]@{
+                        TotalAccounts = 2
+                        CreatedAccounts = 2
+                        PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
+                        PasswordFile = $null
+                        SecretStoreResult = $null
+                        PasswordsStored = 0
+                        PasswordsKept = $false
+                        UseSecretStore = $true
+                        VaultName = $VaultName
+                        Errors = @()
+                    }
                 }
+
+                $null = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -ShowProgress -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 0 of 2 passwords in vault: Lab' }
             }
-
-            $null = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -ShowProgress -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 0 of 2 passwords in vault: Lab' }
-        }
-    }
-
-    It 'reports nothing about the vault when the run generated no password' {
-        # A re-run finds every account and generates no password, so the vault is never
-        # reached; "Stored 0 of 0" would read as if it had been.
-        InModuleScope TestEnvironment {
-            Mock Write-Verbose { }
-            Mock New-ADTestServiceAccount {
-                $script:StepOrder.Add('ServiceAccounts')
-                [PSCustomObject]@{
-                    TotalAccounts = 2
-                    CreatedAccounts = 0
-                    PasswordData = @()
-                    PasswordFile = $null
-                    SecretStoreResult = $null
-                    PasswordsStored = 0
-                    PasswordsKept = $false
-                    UseSecretStore = $true
-                    VaultName = $VaultName
-                    Errors = @()
-                }
-            }
-
-            $null = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -ShowProgress -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Created 0 new service accounts' }
-            Should-NotInvoke Write-Verbose -ParameterFilter { $Message -like 'Stored * passwords in vault*' }
         }
     }
 }

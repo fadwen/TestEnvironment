@@ -28,101 +28,104 @@ BeforeAll {
 
 Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
 
-    Context 'Creating an OU that does not exist' {
+    Context 'Core Functionality' {
 
-        It 'reports Created and returns the distinguished name' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit { $null }
-                Mock New-ADOrganizationalUnit { }
+        Context 'Creating an OU that does not exist' {
 
-                $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
+            It 'reports Created and returns the distinguished name' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit { $null }
+                    Mock New-ADOrganizationalUnit { }
 
-                $result.Action | Should-Be 'Created'
-                $result.Success | Should-BeTrue
-                $result.DistinguishedName | Should-Be 'OU=Widgets,OU=Test,DC=contoso,DC=com'
+                    $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
+
+                    $result.Action | Should-Be 'Created'
+                    $result.Success | Should-BeTrue
+                    $result.DistinguishedName | Should-Be 'OU=Widgets,OU=Test,DC=contoso,DC=com'
+                }
             }
-        }
 
-        It 'leaves accidental-deletion protection alone by default' {
-            # The main OU tree depends on staying protected. Passing the parameter at all
-            # would be a regression, so the assertion is that it is absent.
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit { $null }
-                Mock New-ADOrganizationalUnit { }
+            It 'leaves accidental-deletion protection alone by default' {
+                # The main OU tree depends on staying protected. Passing the parameter at all
+                # would be a regression, so the assertion is that it is absent.
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit { $null }
+                    Mock New-ADOrganizationalUnit { }
 
-                $null = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
+                    $null = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
 
-                Should-Invoke New-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
-                    -not $PSBoundParameters.ContainsKey('ProtectedFromAccidentalDeletion')
+                    Should-Invoke New-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
+                        -not $PSBoundParameters.ContainsKey('ProtectedFromAccidentalDeletion')
+                    }
+                }
+            }
+
+            It 'disables protection when -Unprotected is passed' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit { $null }
+                    Mock New-ADOrganizationalUnit { }
+
+                    $ouArgs = @{
+                        Name = 'EdgeCases'
+                        Path = 'OU=Test,DC=contoso,DC=com'
+                        Description = 'd'
+                        Unprotected = $true
+                    }
+                    $null = New-ADTestOU @ouArgs
+
+                    Should-Invoke New-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
+                        $ProtectedFromAccidentalDeletion -eq $false
+                    }
                 }
             }
         }
 
-        It 'disables protection when -Unprotected is passed' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit { $null }
-                Mock New-ADOrganizationalUnit { }
+        Context 'Creating an OU that already exists' {
 
-                $ouArgs = @{
-                    Name = 'EdgeCases'
-                    Path = 'OU=Test,DC=contoso,DC=com'
-                    Description = 'd'
-                    Unprotected = $true
+            It 'reports Skipped and creates nothing' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit {
+                        [PSCustomObject]@{ DistinguishedName = 'OU=Widgets,OU=Test,DC=contoso,DC=com' }
+                    }
+                    Mock New-ADOrganizationalUnit { }
+
+                    $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
+
+                    $result.Action | Should-Be 'Skipped'
+                    Should-NotInvoke New-ADOrganizationalUnit
                 }
-                $null = New-ADTestOU @ouArgs
+            }
 
-                Should-Invoke New-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
-                    $ProtectedFromAccidentalDeletion -eq $false
+            It 'still returns the distinguished name, so callers need not rebuild it' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit {
+                        [PSCustomObject]@{ DistinguishedName = 'OU=Widgets,OU=Test,DC=contoso,DC=com' }
+                    }
+                    Mock New-ADOrganizationalUnit { }
+
+                    $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
+                    $result.DistinguishedName | Should-Be 'OU=Widgets,OU=Test,DC=contoso,DC=com'
+                }
+            }
+        }
+
+        Context 'WhatIf' {
+
+            It 'creates nothing and reports WhatIf' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit { $null }
+                    Mock New-ADOrganizationalUnit { }
+
+                    $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd' -WhatIf
+
+                    $result.Action | Should-Be 'WhatIf'
+                    Should-NotInvoke New-ADOrganizationalUnit
                 }
             }
         }
     }
 
-    Context 'Creating an OU that already exists' {
-
-        It 'reports Skipped and creates nothing' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit {
-                    [PSCustomObject]@{ DistinguishedName = 'OU=Widgets,OU=Test,DC=contoso,DC=com' }
-                }
-                Mock New-ADOrganizationalUnit { }
-
-                $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
-
-                $result.Action | Should-Be 'Skipped'
-                Should-NotInvoke New-ADOrganizationalUnit
-            }
-        }
-
-        It 'still returns the distinguished name, so callers need not rebuild it' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit {
-                    [PSCustomObject]@{ DistinguishedName = 'OU=Widgets,OU=Test,DC=contoso,DC=com' }
-                }
-                Mock New-ADOrganizationalUnit { }
-
-                $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd'
-                $result.DistinguishedName | Should-Be 'OU=Widgets,OU=Test,DC=contoso,DC=com'
-            }
-        }
-    }
-
-    Context 'WhatIf' {
-
-        It 'creates nothing and reports WhatIf' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit { $null }
-                Mock New-ADOrganizationalUnit { }
-
-                $result = New-ADTestOU -Name 'Widgets' -Path 'OU=Test,DC=contoso,DC=com' -Description 'd' -WhatIf
-
-                $result.Action | Should-Be 'WhatIf'
-                Should-NotInvoke New-ADOrganizationalUnit
-            }
-        }
-    }
-
-    Context 'Failure handling' {
+    Context 'Error Handling' {
 
         It 'reports Failed rather than throwing when the directory rejects the create' {
             InModuleScope TestEnvironment {
