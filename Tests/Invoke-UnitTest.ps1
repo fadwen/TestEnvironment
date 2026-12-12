@@ -29,7 +29,7 @@ The run also has a time budget. It warns when the tests take longer than the bud
 when they take more than a quarter longer than that. The budget is a time for each test that
 ran, so it grows with the suite. A run of part of the suite, with -Path or -TagFilter, has no
 budget unless -DurationBudget gives one. The time on a CI runner varies by more than two to one with
-the runner a job lands on, and the budget is set above the slowest, so it catches a large
+the runner a job lands on, and the budget is about the slowest run, so it catches a large
 slowdown when it lands rather than every slowdown. A failed budget or coverage floor is
 reported after all the figures the run measured.
 

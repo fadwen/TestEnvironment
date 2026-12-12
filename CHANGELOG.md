@@ -127,7 +127,7 @@ All notable changes to this module are recorded here. Format follows
   fixed 300 and 500 seconds failed runs in which every test passed once the suite had grown from
   3,800 to 4,200 tests. A run of part of the suite, by `-Path` or `-TagFilter`, has no budget
   unless one is passed. The time on a runner varies by more than two to one with
-  the runner a job lands on, and the budget sits above the slowest, so it catches a change that
+  the runner a job lands on, and the budget is about the slowest run, so it catches a change that
   makes the suite much slower rather than every slowdown. A run that fails the budget or the
   coverage floor reports every figure it measured before it fails. `-DurationBudget` sets another
   budget, and 0 turns the check off. (#76, #172, #246)

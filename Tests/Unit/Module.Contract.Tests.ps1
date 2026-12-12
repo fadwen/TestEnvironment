@@ -2562,8 +2562,10 @@ function Set-Other($OtherSecret, $Other) { }
         # The test above passes when this map is empty, so its content is held here.
         $map = Get-TestWildcardPathParameter
 
-        $map.Count | Should-BeGreaterThan 40
+        # Two keys for each cmdlet.
+        $map.Count | Should-BeGreaterThan 80
         $map['get-content'] | Should-Be 'Path'
+        $map['microsoft.powershell.management\get-content'] | Should-Be 'Path'
         $map['Get-Acl'] | Should-Be 'Path'
         $map['Out-File'] | Should-Be 'FilePath'
         $map['Tee-Object'] | Should-Be 'FilePath'
@@ -2783,12 +2785,18 @@ Get-Acl -Path "AD:\$distinguishedName"
 'text' | Out-File -FilePath $seven
 'text' | Tee-Object $eight
 'text' | Out-File -LiteralPath $nine
+Microsoft.PowerShell.Management\Get-Content -Path $ten
+Contoso.Files\Get-Content -Path $eleven
 '@
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
 
         $found = @(Get-TestPathArgument -Ast $ast)
 
-        $found | Should-BeCollection -Count 7
+        $found | Should-BeCollection -Count 8
+        # A call can name the module. Only the in-box ones are read: another module's cmdlet of
+        # the same name need not have -LiteralPath.
+        $found[7].Argument | Should-Be '$ten'
+        $found[7].Command | Should-Be 'Microsoft.PowerShell.Management\Get-Content'
         $found[5].Argument | Should-Be '$seven'
         $found[5].Command | Should-Be 'Out-File'
         $found[5].Parameter | Should-Be 'FilePath'
