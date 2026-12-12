@@ -1,10 +1,11 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    The worker credential record. PingOne wrote its own file, the protected secret and nothing
-    else, with no restriction on the file, no check that the secret was protected and no vault.
-    The pair goes through the shared record writer and reader like every other provider's, and
-    the older file is still read. The records are written for real, into TestDrive.
+    Reading the worker credential record. PingOne once wrote its own file, the protected secret
+    and nothing else, with no restriction on the file, no check that the secret was protected and
+    no vault. The record goes through the shared reader like every other provider's, and the older
+    file is still read. Export-PingOneCredential.Tests.ps1 covers what is written. The records are
+    written for real, into TestDrive.
 #>
 
 BeforeAll {
@@ -51,51 +52,6 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private' {
                 ConvertFrom-TestSecureString -SecureString $read.ClientSecret | Should-Be 'example-worker-value'
                 $read.Protection | Should-Be $written.Protection
                 $read.Path | Should-Be $script:RecordPath
-            }
-        }
-
-        It 'writes a record that names the environment and the client and does not hold the secret as text' {
-            InModuleScope TestEnvironment {
-                $secret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
-                $exportArgs = @{
-                    Path = $script:RecordPath
-                    EnvironmentId = $script:TestEnvironmentId
-                    ClientId = $script:TestClientId
-                    ClientSecret = $secret
-                    Confirm = $false
-                    WarningAction = 'SilentlyContinue'
-                }
-                $written = Export-PingOneCredential @exportArgs
-
-                $bytes = [System.IO.File]::ReadAllBytes($script:RecordPath)
-                $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-                $record = $text | ConvertFrom-Json
-
-                # No byte order mark: the shared writer writes none on either edition.
-                $bytes[0] | Should-Be ([byte][char]'{')
-                $record.schemaVersion | Should-Be 1
-                $record.environmentId | Should-Be $script:TestEnvironmentId
-                $record.clientId | Should-Be $script:TestClientId
-                if ($written.Protection -ne 'None') {
-                    $text.Contains('example-worker-value') | Should-BeFalse
-                }
-            }
-        }
-
-        It 'writes nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $secret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
-                $exportArgs = @{
-                    Path = $script:RecordPath
-                    EnvironmentId = $script:TestEnvironmentId
-                    ClientId = $script:TestClientId
-                    ClientSecret = $secret
-                    WhatIf = $true
-                }
-                $written = Export-PingOneCredential @exportArgs
-
-                $null -eq $written | Should-BeTrue
-                Test-Path -LiteralPath $script:RecordPath | Should-BeFalse
             }
         }
 
