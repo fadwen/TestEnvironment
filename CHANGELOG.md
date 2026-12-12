@@ -163,7 +163,12 @@ All notable changes to this module are recorded here. Format follows
   "`-Force` or `ShouldProcess`", so `-Force` skipped `ShouldProcess` and `-WhatIf` could not stop
   them. `Remove-ADEnvironment` always asked first, so no teardown was affected, but nothing in the
   helper kept that true for another caller. `ShouldProcess` is now the only gate, and `-Force`
-  only stops the question. (#244)
+  only stops the question, which a direct call without it now asks. (#244)
+- **`Remove-ADEnvironment -ResetSecretStore` says that it deletes every secret in the store.** The
+  reset empties the SecretStore, which every vault of the user shares, so it also deletes the
+  secrets of other modules and tools. The help, the confirmation question, the `-WhatIf` output and
+  the console message described only a reset of the configuration to its defaults, and the store is
+  left with no authentication, which is not the default. What the switch does is unchanged. (#244)
 
 - **The Okta, Authentik and FreeIPA teardowns ask once.** Answering their one question with yes
   did not end the asking: each then asked again about every object it deleted, often hundreds,
