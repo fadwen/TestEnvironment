@@ -748,7 +748,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
 
             # The host writes the "What if:" lines itself, so no stream or mock holds them. A
             # transcript does.
-            $readPreview = {
+            $script:ReadPreview = {
                 InModuleScope TestEnvironment -Parameters @{ TranscriptFolder = $TestDrive } {
                     $transcriptPath = Join-Path -Path $TranscriptFolder -ChildPath 'preview.txt'
                     $preview = @{
@@ -775,13 +775,13 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     }
                 }
             }
-            $root = InModuleScope TestEnvironment { $script:TeardownRoot }
+            $script:SeedRootDn = InModuleScope TestEnvironment { $script:TeardownRoot }
         }
 
         It 'names the units that exist, children first, and no other' {
-            $preview = & $readPreview
+            $preview = & $script:ReadPreview
 
-            $preview.Named | Should-Be "OU=Groups,$root; OU=ServiceAccounts,$root; $root"
+            $preview.Named | Should-Be "OU=Groups,$script:SeedRootDn; OU=ServiceAccounts,$script:SeedRootDn; $script:SeedRootDn"
             Should-NotInvoke Remove-ADOrganizationalUnit -ModuleName TestEnvironment
             Should-NotInvoke Set-ADOrganizationalUnit -ModuleName TestEnvironment
         }
@@ -798,9 +798,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 }
             }
 
-            $preview = & $readPreview
+            $preview = & $script:ReadPreview
 
-            $preview.Named | Should-Be "OU=ServiceAccounts,$root"
+            $preview.Named | Should-Be "OU=ServiceAccounts,$script:SeedRootDn"
             $preview.Warnings | Should-MatchString 'Not removing OU=Groups'
         }
 
