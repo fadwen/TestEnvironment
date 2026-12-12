@@ -62,52 +62,58 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'requires PKCE on every public client' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOneApplication -Confirm:$false
-            $public = @($script:Created | Where-Object { $_.tokenEndpointAuthMethod -eq 'NONE' })
-            $public.Count | Should-BeGreaterThan 0
-            @($public | Where-Object { $_.pkceEnforcement -ne 'S256_REQUIRED' }) | Should-BeCollection -Count 0
+    Context 'Parameter Validation' {
+
+        It 'has no parameter that could create a public client without PKCE' {
+            # A safety property with no switch, like a seeded population never being the default.
+            InModuleScope TestEnvironment {
+                $parameters = @((Get-Command New-PingOneApplication).Parameters.Keys)
+                @($parameters | Where-Object { $_ -match 'Pkce' }) | Should-BeCollection -Count 0
+            }
         }
     }
 
-    It 'has no parameter that could create a public client without PKCE' {
-        # A safety property with no switch, like a seeded population never being the default.
-        InModuleScope TestEnvironment {
-            $parameters = @((Get-Command New-PingOneApplication).Parameters.Keys)
-            @($parameters | Where-Object { $_ -match 'Pkce' }) | Should-BeCollection -Count 0
-        }
-    }
+    Context 'Core Functionality' {
 
-    It 'grants no resource scopes to a SAML application' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOneApplication -Key wiki-saml -Confirm:$false
-            $script:Created.Count | Should-Be 1
-            $script:Created[0].protocol | Should-Be 'SAML'
-            $script:Grants | Should-BeCollection -Count 0
+        It 'requires PKCE on every public client' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOneApplication -Confirm:$false
+                $public = @($script:Created | Where-Object { $_.tokenEndpointAuthMethod -eq 'NONE' })
+                $public.Count | Should-BeGreaterThan 0
+                @($public | Where-Object { $_.pkceEnforcement -ne 'S256_REQUIRED' }) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'restricts access to groups through access control' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOneApplication -Key payroll -Confirm:$false
-            $script:Created[0].accessControl.group.groups.id | Should-BeCollection @('g-Finance')
+        It 'grants no resource scopes to a SAML application' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOneApplication -Key wiki-saml -Confirm:$false
+                $script:Created.Count | Should-Be 1
+                $script:Created[0].protocol | Should-Be 'SAML'
+                $script:Grants | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'writes redirect URLs against the connection domain, never a real host' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOneApplication -Confirm:$false
-            $urls = @($script:Created | ForEach-Object { $_.redirectUris; $_.acsUrls } | Where-Object { $_ -like 'http*' })
-            $urls.Count | Should-BeGreaterThan 0
-            @($urls | Where-Object { $_ -notlike '*pingonelab.example.com*' }) | Should-BeCollection -Count 0
+        It 'restricts access to groups through access control' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOneApplication -Key payroll -Confirm:$false
+                $script:Created[0].accessControl.group.groups.id | Should-BeCollection @('g-Finance')
+            }
         }
-    }
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOneApplication -WhatIf
-            Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' }
+        It 'writes redirect URLs against the connection domain, never a real host' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOneApplication -Confirm:$false
+                $urls = @($script:Created | ForEach-Object { $_.redirectUris; $_.acsUrls } | Where-Object { $_ -like 'http*' })
+                $urls.Count | Should-BeGreaterThan 0
+                @($urls | Where-Object { $_ -notlike '*pingonelab.example.com*' }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOneApplication -WhatIf
+                Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' }
+            }
         }
     }
 }

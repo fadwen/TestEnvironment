@@ -85,147 +85,156 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         }
     }
 
-    Context 'WhatIf wins over Force' {
+    Context 'Core Functionality' {
 
-        It 'deletes nothing with -Force -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = Remove-PingOneEnvironment -Force -WhatIf 6>$null
-                Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' }
-            }
-        }
+        Context 'WhatIf wins over Force' {
 
-        It 'reports nothing removed under -Force -WhatIf' {
-            InModuleScope TestEnvironment {
-                $result = Remove-PingOneEnvironment -Force -WhatIf -PassThru 6>$null
-                $result.TotalRemoved | Should-Be 0
-            }
-        }
-
-        It 'previews without -Force rather than treating the preview as a refusal' {
-            # Asking for an answer before showing what would happen made -WhatIf unusable from
-            # anything non-interactive. A preview must skip the question, list what it would
-            # remove, and remove none of it.
-            InModuleScope TestEnvironment {
-                $result = Remove-PingOneEnvironment -WhatIf -PassThru 6>$null
-                $result.Cancelled | Should-BeFalse
-                Should-Invoke Get-PingOneSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' }
-                Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' }
-            }
-        }
-    }
-
-    Context 'A refusal actually stops the run' {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # The answer is mocked rather than left to the host. These tests once relied on
-                # the test host being unable to prompt, and in a real terminal the prompt was
-                # asked, and the suite waited for somebody to type.
-                Mock Confirm-TestTeardown { $false }
-            }
-        }
-
-        It 'deletes nothing when there is no -Force and the question is refused or cannot be asked' {
-            InModuleScope TestEnvironment {
-                $null = Remove-PingOneEnvironment 6>$null
-                Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' }
-            }
-        }
-
-        It 'reports the cancellation, with nothing removed' {
-            InModuleScope TestEnvironment {
-                $result = Remove-PingOneEnvironment -PassThru 6>$null
-                $result.Cancelled | Should-BeTrue
-                $result.TotalRemoved | Should-Be 0
-            }
-        }
-
-        It 'does not even enumerate what it would remove once refused' {
-            InModuleScope TestEnvironment {
-                $null = Remove-PingOneEnvironment 6>$null
-                Should-NotInvoke Get-PingOneSeededObject
-            }
-        }
-    }
-
-    Context 'Force removes, in the only order PingOne accepts' {
-
-        It 'removes one of each type with -Force' {
-            InModuleScope TestEnvironment {
-                $result = Remove-PingOneEnvironment -Force -PassThru 6>$null
-                $result.Cancelled | Should-BeFalse
-                $result.TotalRemoved | Should-Be 6
-            }
-        }
-
-        It 'removes applications before resources, users before populations, and attributes last' {
-            # Populations can only be deleted empty, and PingOne refuses to delete a custom
-            # attribute while a user still holds a value in it.
-            InModuleScope TestEnvironment {
-                $null = Remove-PingOneEnvironment -Force 6>$null
-                $order = @($script:Deleted)
-
-                $index = {
-                    param($Start)
-                    for ($i = 0; $i -lt $order.Count; $i++) { if ($order[$i].StartsWith($Start)) { return $i } }
-                    return -1
+            It 'deletes nothing with -Force -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-PingOneEnvironment -Force -WhatIf 6>$null
+                    Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' }
                 }
+            }
 
-                (& $index 'applications/') | Should-BeLessThan (& $index 'resources/')
-                (& $index 'users/') | Should-BeLessThan (& $index 'populations/')
-                (& $index 'groups/') | Should-BeLessThan (& $index 'populations/')
-                $order[-1] | Should-MatchString '^schemas/.+/attributes/'
+            It 'reports nothing removed under -Force -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-PingOneEnvironment -Force -WhatIf -PassThru 6>$null
+                    $result.TotalRemoved | Should-Be 0
+                }
+            }
+
+            It 'previews without -Force rather than treating the preview as a refusal' {
+                # Asking for an answer before showing what would happen made -WhatIf unusable from
+                # anything non-interactive. A preview must skip the question, list what it would
+                # remove, and remove none of it.
+                InModuleScope TestEnvironment {
+                    $result = Remove-PingOneEnvironment -WhatIf -PassThru 6>$null
+                    $result.Cancelled | Should-BeFalse
+                    Should-Invoke Get-PingOneSeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' }
+                    Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' }
+                }
+            }
+        }
+
+        Context 'A refusal actually stops the run' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # The answer is mocked rather than left to the host. These tests once relied on
+                    # the test host being unable to prompt, and in a real terminal the prompt was
+                    # asked, and the suite waited for somebody to type.
+                    Mock Confirm-TestTeardown { $false }
+                }
+            }
+
+            It 'deletes nothing when there is no -Force and the question is refused or cannot be asked' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-PingOneEnvironment 6>$null
+                    Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' }
+                }
+            }
+
+            It 'reports the cancellation, with nothing removed' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-PingOneEnvironment -PassThru 6>$null
+                    $result.Cancelled | Should-BeTrue
+                    $result.TotalRemoved | Should-Be 0
+                }
+            }
+
+            It 'does not even enumerate what it would remove once refused' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-PingOneEnvironment 6>$null
+                    Should-NotInvoke Get-PingOneSeededObject
+                }
+            }
+        }
+
+        Context 'Force removes, in the only order PingOne accepts' {
+
+            It 'removes one of each type with -Force' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-PingOneEnvironment -Force -PassThru 6>$null
+                    $result.Cancelled | Should-BeFalse
+                    $result.TotalRemoved | Should-Be 6
+                }
+            }
+
+            It 'removes applications before resources, users before populations, and attributes last' {
+                # Populations can only be deleted empty, and PingOne refuses to delete a custom
+                # attribute while a user still holds a value in it.
+                InModuleScope TestEnvironment {
+                    $null = Remove-PingOneEnvironment -Force 6>$null
+                    $order = @($script:Deleted)
+
+                    $index = {
+                        param($Start)
+                        for ($i = 0; $i -lt $order.Count; $i++) { if ($order[$i].StartsWith($Start)) { return $i } }
+                        return -1
+                    }
+
+                    (& $index 'applications/') | Should-BeLessThan (& $index 'resources/')
+                    (& $index 'users/') | Should-BeLessThan (& $index 'populations/')
+                    (& $index 'groups/') | Should-BeLessThan (& $index 'populations/')
+                    $order[-1] | Should-MatchString '^schemas/.+/attributes/'
+                }
+            }
+        }
+
+        Context 'Keep' {
+
+            It 'leaves the kept type alone' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-PingOneEnvironment -Force -Keep Applications 6>$null
+                    @($script:Deleted | Where-Object { $_ -like 'applications/*' }) | Should-BeCollection -Count 0
+                }
+            }
+        }
+
+        Context 'A yes is not followed by a question per object' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Only the user is found, and only once the preference has been reset. Without the
+                    # reset there is nothing to delete, so the test fails on the missing delete rather
+                    # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                    # Defined after the filtered mocks above, so Pester tries it first.
+                    Mock Get-PingOneSeededObject -ParameterFilter { $true } {
+                        if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
+                        @([PSCustomObject]@{ id = 'u1'; username = 'zz-test-ada' })
+                    }
+                    $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                    Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' } {
+                        $script:Deleted.Add($Path)
+                        $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                    }
+                    Mock Confirm-TestTeardown { $true }
+                }
+            }
+
+            It 'deletes without asking again about each object once the question is answered yes' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-PingOneEnvironment 6>$null
+
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                    @($script:Deleted | Where-Object { $_ -like '*users/u1' }) | Should-BeCollection -Count 1
+                    $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+                }
             }
         }
     }
 
-    Context 'Keep' {
+    Context 'Error Handling' {
 
-        It 'leaves the kept type alone' {
-            InModuleScope TestEnvironment {
-                $null = Remove-PingOneEnvironment -Force -Keep Applications 6>$null
-                @($script:Deleted | Where-Object { $_ -like 'applications/*' }) | Should-BeCollection -Count 0
-            }
-        }
+        Context 'Keep' {
 
-        It 'refuses to remove populations or attributes while keeping the users that depend on them' {
-            InModuleScope TestEnvironment {
-                $result = Remove-PingOneEnvironment -Force -Keep Users -PassThru 6>$null
-                @($script:Deleted | Where-Object { $_ -like 'populations/*' }) | Should-BeCollection -Count 0
-                @($script:Deleted | Where-Object { $_ -like 'schemas/*' }) | Should-BeCollection -Count 0
-                @($result.Errors).Count | Should-BeGreaterThan 0
-            }
-        }
-    }
-
-    Context 'A yes is not followed by a question per object' {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # Only the user is found, and only once the preference has been reset. Without the
-                # reset there is nothing to delete, so the test fails on the missing delete rather
-                # than stopping at a ShouldProcess prompt that an attached console would wait on.
-                # Defined after the filtered mocks above, so Pester tries it first.
-                Mock Get-PingOneSeededObject -ParameterFilter { $true } {
-                    if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
-                    @([PSCustomObject]@{ id = 'u1'; username = 'zz-test-ada' })
+            It 'refuses to remove populations or attributes while keeping the users that depend on them' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-PingOneEnvironment -Force -Keep Users -PassThru 6>$null
+                    @($script:Deleted | Where-Object { $_ -like 'populations/*' }) | Should-BeCollection -Count 0
+                    @($script:Deleted | Where-Object { $_ -like 'schemas/*' }) | Should-BeCollection -Count 0
+                    @($result.Errors).Count | Should-BeGreaterThan 0
                 }
-                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
-                Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'DELETE' } {
-                    $script:Deleted.Add($Path)
-                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
-                }
-                Mock Confirm-TestTeardown { $true }
-            }
-        }
-
-        It 'deletes without asking again about each object once the question is answered yes' {
-            InModuleScope TestEnvironment {
-                $null = Remove-PingOneEnvironment 6>$null
-
-                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
-                @($script:Deleted | Where-Object { $_ -like '*users/u1' }) | Should-BeCollection -Count 1
-                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
             }
         }
     }

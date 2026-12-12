@@ -47,68 +47,42 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'runs the steps in dependency order' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOneEnvironment -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('Attributes', 'Populations', 'Groups', 'Users', 'Resources', 'Applications')
+    Context 'Core Functionality' {
+
+        It 'runs the steps in dependency order' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOneEnvironment -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('Attributes', 'Populations', 'Groups', 'Users', 'Resources', 'Applications')
+            }
         }
-    }
 
-    It 'skips what it is told to and attempts the rest' {
-        InModuleScope TestEnvironment {
-            $r = New-PingOneEnvironment -Skip Resources, Applications -PassThru -Confirm:$false
+        It 'skips what it is told to and attempts the rest' {
+            InModuleScope TestEnvironment {
+                $r = New-PingOneEnvironment -Skip Resources, Applications -PassThru -Confirm:$false
 
-            $script:StepOrder | Should-BeCollection @('Attributes', 'Populations', 'Groups', 'Users')
-            @($r.Steps | Where-Object Name -eq 'Resources').Attempted | Should-BeFalse
-            $r.Summary.TotalSteps | Should-Be 6
-            $r.Summary.AttemptedSteps | Should-Be 4
-            $r.Summary.SuccessfulSteps | Should-Be 4
+                $script:StepOrder | Should-BeCollection @('Attributes', 'Populations', 'Groups', 'Users')
+                @($r.Steps | Where-Object Name -eq 'Resources').Attempted | Should-BeFalse
+                $r.Summary.TotalSteps | Should-Be 6
+                $r.Summary.AttemptedSteps | Should-Be 4
+                $r.Summary.SuccessfulSteps | Should-Be 4
+            }
         }
-    }
 
-    It 'counts a step that returned errors as failed, even though it did not throw' {
-        InModuleScope TestEnvironment {
-            Mock New-PingOneUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ Created = @(1..17); Errors = @('two users failed') } }
+        It 'passes -Tier and -ShowProgress to the users step and nowhere else' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOneEnvironment -Tier Core -ShowProgress -Confirm:$false
 
-            $r = New-PingOneEnvironment -PassThru -Confirm:$false
-
-            @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
-            $r.Summary.FailedSteps | Should-Be 1
-            $r.Summary.SuccessfulSteps | Should-Be 5
+                Should-Invoke New-PingOneUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $ShowProgress }
+                Should-Invoke New-PingOneGroup -Times 1 -Exactly -ParameterFilter { -not $PSBoundParameters.ContainsKey('Tier') }
+            }
         }
-    }
 
-    It 'keeps going when a step throws, and records what stopped it' {
-        InModuleScope TestEnvironment {
-            Mock New-PingOneGroup { $script:StepOrder.Add('Groups'); throw 'population missing' }
-
-            $r = New-PingOneEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $groups = @($r.Steps | Where-Object Name -eq 'Groups')[0]
-            $groups.Attempted | Should-BeTrue
-            $groups.Success | Should-BeFalse
-            $groups.Errors[0] | Should-MatchString 'population missing'
-            $script:StepOrder | Should-ContainCollection @('Users', 'Resources', 'Applications')
-            $r.Summary.FailedSteps | Should-Be 1
+        It 'returns nothing without -PassThru' {
+            InModuleScope TestEnvironment {
+                @(New-PingOneEnvironment -Confirm:$false) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'passes -Tier and -ShowProgress to the users step and nowhere else' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOneEnvironment -Tier Core -ShowProgress -Confirm:$false
-
-            Should-Invoke New-PingOneUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $ShowProgress }
-            Should-Invoke New-PingOneGroup -Times 1 -Exactly -ParameterFilter { -not $PSBoundParameters.ContainsKey('Tier') }
-        }
-    }
-
-    It 'returns nothing without -PassThru' {
-        InModuleScope TestEnvironment {
-            @(New-PingOneEnvironment -Confirm:$false) | Should-BeCollection -Count 0
-        }
-    }
-
-    Context 'The suite reaches no environment' {
         It 'makes no HTTP call, whatever steps the orchestrator gains later' {
             InModuleScope TestEnvironment {
                 Mock Invoke-WebRequest { throw 'A unit test attempted a real HTTP request.' }
@@ -119,6 +93,36 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 Should-NotInvoke Invoke-WebRequest
                 Should-NotInvoke Invoke-RestMethod
                 Should-NotInvoke Invoke-PingOneRequest
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'counts a step that returned errors as failed, even though it did not throw' {
+            InModuleScope TestEnvironment {
+                Mock New-PingOneUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ Created = @(1..17); Errors = @('two users failed') } }
+
+                $r = New-PingOneEnvironment -PassThru -Confirm:$false
+
+                @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
+                $r.Summary.FailedSteps | Should-Be 1
+                $r.Summary.SuccessfulSteps | Should-Be 5
+            }
+        }
+
+        It 'keeps going when a step throws, and records what stopped it' {
+            InModuleScope TestEnvironment {
+                Mock New-PingOneGroup { $script:StepOrder.Add('Groups'); throw 'population missing' }
+
+                $r = New-PingOneEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $groups = @($r.Steps | Where-Object Name -eq 'Groups')[0]
+                $groups.Attempted | Should-BeTrue
+                $groups.Success | Should-BeFalse
+                $groups.Errors[0] | Should-MatchString 'population missing'
+                $script:StepOrder | Should-ContainCollection @('Users', 'Resources', 'Applications')
+                $r.Summary.FailedSteps | Should-Be 1
             }
         }
     }

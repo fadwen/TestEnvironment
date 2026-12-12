@@ -40,43 +40,49 @@ Describe 'New-PingOnePopulation' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'never sends a default flag when creating a population' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOnePopulation -Confirm:$false
-            $script:Bodies.Count | Should-BeGreaterThan 0
-            @($script:Bodies | Where-Object { $_.ContainsKey('default') }) | Should-BeCollection -Count 0
-        }
-    }
+    Context 'Parameter Validation' {
 
-    It 'has no parameter that could make a population the default' {
-        InModuleScope TestEnvironment {
-            (Get-Command New-PingOnePopulation).Parameters.Keys | Should-NotContainCollection 'Default'
-        }
-    }
-
-    It 'writes the seed tag into the description' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOnePopulation -Confirm:$false
-            @($script:Bodies | Where-Object { -not ([string]$_.description).Contains('ZZ-TEST-seed') }) | Should-BeCollection -Count 0
-        }
-    }
-
-    It 'reuses a population that already exists rather than creating a duplicate' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'populations' } {
-                [PSCustomObject]@{ id = 'existing'; name = 'ZZ-TEST-Staff' }
+        It 'has no parameter that could make a population the default' {
+            InModuleScope TestEnvironment {
+                (Get-Command New-PingOnePopulation).Parameters.Keys | Should-NotContainCollection 'Default'
             }
-            $result = New-PingOnePopulation -Key staff -PassThru -Confirm:$false
-            $result.ReusedPopulations | Should-Be 1
-            $result.CreatedPopulations | Should-Be 0
-            Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' }
         }
     }
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-PingOnePopulation -WhatIf
-            Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' }
+    Context 'Core Functionality' {
+
+        It 'never sends a default flag when creating a population' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOnePopulation -Confirm:$false
+                $script:Bodies.Count | Should-BeGreaterThan 0
+                @($script:Bodies | Where-Object { $_.ContainsKey('default') }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'writes the seed tag into the description' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOnePopulation -Confirm:$false
+                @($script:Bodies | Where-Object { -not ([string]$_.description).Contains('ZZ-TEST-seed') }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'reuses a population that already exists rather than creating a duplicate' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'populations' } {
+                    [PSCustomObject]@{ id = 'existing'; name = 'ZZ-TEST-Staff' }
+                }
+                $result = New-PingOnePopulation -Key staff -PassThru -Confirm:$false
+                $result.ReusedPopulations | Should-Be 1
+                $result.CreatedPopulations | Should-Be 0
+                Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' }
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-PingOnePopulation -WhatIf
+                Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' }
+            }
         }
     }
 }

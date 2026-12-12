@@ -82,69 +82,72 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'passes against an environment that holds exactly what the data describes, reading memberships once per user that has any' {
-        InModuleScope TestEnvironment {
-            $result = Test-PingOneEnvironment -Quiet
+    Context 'Core Functionality' {
 
-            $result.Provider | Should-Be 'PingOne'
-            $result.Target | Should-Be 'env-1'
-            $result.Passed | Should-BeTrue
-            @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
+        It 'passes against an environment that holds exactly what the data describes, reading memberships once per user that has any' {
+            InModuleScope TestEnvironment {
+                $result = Test-PingOneEnvironment -Quiet
 
-            ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
-            ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
-            $attributes = $result.Checks | Where-Object { $_.Name -eq 'Attributes' }
-            $attributes.Kind | Should-Be 'Count'
-            $attributes.Passed | Should-BeTrue
+                $result.Provider | Should-Be 'PingOne'
+                $result.Target | Should-Be 'env-1'
+                $result.Passed | Should-BeTrue
+                @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
 
-            Should-Invoke Invoke-PingOneRequest -Times $script:UsersWithGroups -Exactly -ParameterFilter { $Path -like 'users/*/memberOfGroups' }
+                ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
+                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $attributes = $result.Checks | Where-Object { $_.Name -eq 'Attributes' }
+                $attributes.Kind | Should-Be 'Count'
+                $attributes.Passed | Should-BeTrue
+
+                Should-Invoke Invoke-PingOneRequest -Times $script:UsersWithGroups -Exactly -ParameterFilter { $Path -like 'users/*/memberOfGroups' }
+            }
         }
-    }
 
-    It 'names a missing user, a given name that came back decomposed, and a group the data never describes' {
-        InModuleScope TestEnvironment {
-            $gone = $script:Fixture.Users | Where-Object { $_.username -eq 'zz-test-awhitfield' }
-            $null = $script:Fixture.Users.Remove($gone)
+        It 'names a missing user, a given name that came back decomposed, and a group the data never describes' {
+            InModuleScope TestEnvironment {
+                $gone = $script:Fixture.Users | Where-Object { $_.username -eq 'zz-test-awhitfield' }
+                $null = $script:Fixture.Users.Remove($gone)
 
-            $jose = $script:Fixture.Users | Where-Object { $_.username -eq 'zz-test-jnino' }
-            $decomposed = 'Jose' + [string][char]0x0301
-            ($decomposed -eq $jose.name.given) | Should-BeTrue
-            $jose.name.given = $decomposed
+                $jose = $script:Fixture.Users | Where-Object { $_.username -eq 'zz-test-jnino' }
+                $decomposed = 'Jose' + [string][char]0x0301
+                ($decomposed -eq $jose.name.given) | Should-BeTrue
+                $jose.name.given = $decomposed
 
-            $script:Fixture.Groups.Add([PSCustomObject]@{ id = 'g-stray'; name = 'ZZ-TEST-Stray' })
+                $script:Fixture.Groups.Add([PSCustomObject]@{ id = 'g-stray'; name = 'ZZ-TEST-Stray' })
 
-            $result = Test-PingOneEnvironment -Quiet
-            $result.Passed | Should-BeFalse
+                $result = Test-PingOneEnvironment -Quiet
+                $result.Passed | Should-BeFalse
 
-            @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('zz-test-awhitfield')
-            $names = $result.Checks | Where-Object { $_.Name -eq 'User names' }
-            @($names.Missing).Count | Should-Be 1
-            $names.Missing[0] | Should-MatchString '^jnino: given name'
-            @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+                @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('zz-test-awhitfield')
+                $names = $result.Checks | Where-Object { $_.Name -eq 'User names' }
+                @($names.Missing).Count | Should-Be 1
+                $names.Missing[0] | Should-MatchString '^jnino: given name'
+                @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+            }
         }
-    }
 
-    It 'names a membership the data lists and the environment lacks, and forgives one a filter added' {
-        InModuleScope TestEnvironment {
-            $userId = @($script:MembershipsByUserId.Keys | Where-Object { $script:MembershipsByUserId[$_].Count -gt 1 } | Sort-Object)[0]
-            $dropped = $script:MembershipsByUserId[$userId][0]
-            $null = $script:MembershipsByUserId[$userId].Remove($dropped)
-            $script:MembershipsByUserId[$userId].Add([PSCustomObject]@{ id = 'g-dynamic'; name = 'ZZ-TEST-Dynamic'; type = 'INDIRECT' })
-            $username = ($script:Fixture.Users | Where-Object { $_.id -eq $userId }).username
+        It 'names a membership the data lists and the environment lacks, and forgives one a filter added' {
+            InModuleScope TestEnvironment {
+                $userId = @($script:MembershipsByUserId.Keys | Where-Object { $script:MembershipsByUserId[$_].Count -gt 1 } | Sort-Object)[0]
+                $dropped = $script:MembershipsByUserId[$userId][0]
+                $null = $script:MembershipsByUserId[$userId].Remove($dropped)
+                $script:MembershipsByUserId[$userId].Add([PSCustomObject]@{ id = 'g-dynamic'; name = 'ZZ-TEST-Dynamic'; type = 'INDIRECT' })
+                $username = ($script:Fixture.Users | Where-Object { $_.id -eq $userId }).username
 
-            $check = (Test-PingOneEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
-            $check.Passed | Should-BeFalse
-            @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $dropped.name, $username)
-            @($check.Unexpected) | Should-BeCollection -Count 0
+                $check = (Test-PingOneEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $dropped.name, $username)
+                @($check.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
-        InModuleScope TestEnvironment {
-            $result = Test-PingOneEnvironment -SkipMembership -Quiet
-            @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Invoke-PingOneRequest
-            Should-NotInvoke Write-TestMessage
+        It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
+            InModuleScope TestEnvironment {
+                $result = Test-PingOneEnvironment -SkipMembership -Quiet
+                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                Should-NotInvoke Invoke-PingOneRequest
+                Should-NotInvoke Write-TestMessage
+            }
         }
     }
 }
