@@ -28,38 +28,44 @@ BeforeAll {
 
 Describe 'Get-StableHash' -Tag 'Unit', 'Core' {
 
-    It 'returns <Expected> for <Label>' -ForEach @(
-        @{ Label = 'a person and a group'; Text = 'awhitfield|Engineering'; Expected = 3201086302 }
-        @{ Label = 'the empty string'; Text = ''; Expected = 1120186595 }
-        # Built from a codepoint so the source stays ASCII: the bytes hashed are UTF-8.
-        @{ Label = 'a name with a precomposed accent'; Text = "Jos$([char]0x00E9)"; Expected = 1705755172 }
-    ) {
-        $result = Get-StableHash -Text $Text
+    Context 'Core Functionality' {
 
-        $result | Should-HaveType ([uint32])
-        $result | Should-Be ([uint32]$Expected)
+        It 'returns <Expected> for <Label>' -ForEach @(
+            @{ Label = 'a person and a group'; Text = 'awhitfield|Engineering'; Expected = 3201086302 }
+            @{ Label = 'the empty string'; Text = ''; Expected = 1120186595 }
+            # Built from a codepoint so the source stays ASCII: the bytes hashed are UTF-8.
+            @{ Label = 'a name with a precomposed accent'; Text = "Jos$([char]0x00E9)"; Expected = 1705755172 }
+        ) {
+            $result = Get-StableHash -Text $Text
+
+            $result | Should-HaveType ([uint32])
+            $result | Should-Be ([uint32]$Expected)
+        }
     }
 }
 
 Describe 'ConvertTo-Key' -Tag 'Unit', 'Core' {
 
-    It 'reduces <Text> to <Expected>' -ForEach @(
-        @{ Text = 'A.Whitfield'; Expected = 'awhitfield' }
-        @{ Text = 'Mary-Jane O''Brien 2'; Expected = 'maryjaneobrien2' }
-        @{ Text = ''; Expected = '' }
-    ) {
-        ConvertTo-Key -Text $Text | Should-Be $Expected
-    }
+    Context 'Core Functionality' {
 
-    It 'drops a letter outside ASCII rather than transliterating it' {
-        ConvertTo-Key -Text "Jos$([char]0x00E9) N$([char]0x00FA)$([char]0x00F1)ez" | Should-Be 'josnez'
-    }
+        It 'reduces <Text> to <Expected>' -ForEach @(
+            @{ Text = 'A.Whitfield'; Expected = 'awhitfield' }
+            @{ Text = 'Mary-Jane O''Brien 2'; Expected = 'maryjaneobrien2' }
+            @{ Text = ''; Expected = '' }
+        ) {
+            ConvertTo-Key -Text $Text | Should-Be $Expected
+        }
 
-    It 'keeps at most 40 characters' {
-        $result = ConvertTo-Key -Text ('Ab-' * 20)
+        It 'drops a letter outside ASCII rather than transliterating it' {
+            ConvertTo-Key -Text "Jos$([char]0x00E9) N$([char]0x00FA)$([char]0x00F1)ez" | Should-Be 'josnez'
+        }
 
-        $result.Length | Should-Be 40
-        $result | Should-Be ('ab' * 20)
+        It 'keeps at most 40 characters' {
+            $result = ConvertTo-Key -Text ('Ab-' * 20)
+
+            $result.Length | Should-Be 40
+            $result | Should-Be ('ab' * 20)
+        }
     }
 }
 
@@ -69,58 +75,61 @@ Describe 'Select-StableSample' -Tag 'Unit', 'Core' {
         $script:Pool = @(1..20 | ForEach-Object { 'person{0:d2}' -f $_ })
     }
 
-    It 'samples <Group> from a fixed pool as <Expected>' -ForEach @(
-        @{ Group = 'Project-Atlas'; Expected = 'person13,person18,person14,person08' }
-        @{ Group = 'Sample-Group'; Expected = 'person20,person19,person17,person04,person07,person02,person03' }
-        @{ Group = 'Ops'; Expected = 'person06,person01,person12' }
-    ) {
-        $members = @(Select-StableSample -GroupKey $Group -Pool $script:Pool)
+    Context 'Core Functionality' {
 
-        $members | Should-BeCollection -Count ($Expected.Split(',').Count)
-        $members -join ',' | Should-Be $Expected
-    }
+        It 'samples <Group> from a fixed pool as <Expected>' -ForEach @(
+            @{ Group = 'Project-Atlas'; Expected = 'person13,person18,person14,person08' }
+            @{ Group = 'Sample-Group'; Expected = 'person20,person19,person17,person04,person07,person02,person03' }
+            @{ Group = 'Ops'; Expected = 'person06,person01,person12' }
+        ) {
+            $members = @(Select-StableSample -GroupKey $Group -Pool $script:Pool)
 
-    It 'takes three to eight members, as the hash of the group decides' {
-        $sizes = @(foreach ($index in 1..60) {
-                $group = 'group{0}' -f $index
-                $members = @(Select-StableSample -GroupKey $group -Pool $script:Pool)
-                $members.Count | Should-Be (3 + ((Get-StableHash -Text $group) % 6))
-                $members.Count
-            })
-
-        ($sizes | Measure-Object -Minimum).Minimum | Should-Be 3
-        ($sizes | Measure-Object -Maximum).Maximum | Should-Be 8
-    }
-
-    It 'moves at most one existing member when a person joins the pool' {
-        # The property that replaced indexing by position: a new person enters a group only where
-        # their own hash lands among its first few, and then only the last member leaves.
-        $grown = $script:Pool + 'newcomer'
-        $moved = 0
-        foreach ($index in 1..60) {
-            $group = 'group{0}' -f $index
-            $before = @(Select-StableSample -GroupKey $group -Pool $script:Pool)
-            $after = @(Select-StableSample -GroupKey $group -Pool $grown)
-            $left = @($before | Where-Object { $after -notcontains $_ })
-            $joined = @($after | Where-Object { $before -notcontains $_ })
-
-            $left.Count | Should-BeLessThanOrEqual 1
-            if ($left.Count -eq 1) {
-                $joined | Should-BeCollection -Count 1
-                $joined[0] | Should-Be 'newcomer'
-                $left[0] | Should-Be $before[-1]
-                $moved++
-            } else {
-                $joined | Should-BeCollection -Count 0
-            }
+            $members | Should-BeCollection -Count ($Expected.Split(',').Count)
+            $members -join ',' | Should-Be $Expected
         }
-        # Some group must take the newcomer, or this proved nothing about the case that matters.
-        $moved | Should-BeGreaterThan 0
-    }
 
-    It 'returns the whole pool when it is smaller than the sample, and nothing for an empty pool' {
-        @(Select-StableSample -GroupKey 'Sample-Group' -Pool 'a', 'b') | Should-BeCollection -Count 2
-        @(Select-StableSample -GroupKey 'Sample-Group' -Pool @()) | Should-BeCollection -Count 0
+        It 'takes three to eight members, as the hash of the group decides' {
+            $sizes = @(foreach ($index in 1..60) {
+                    $group = 'group{0}' -f $index
+                    $members = @(Select-StableSample -GroupKey $group -Pool $script:Pool)
+                    $members.Count | Should-Be (3 + ((Get-StableHash -Text $group) % 6))
+                    $members.Count
+                })
+
+            ($sizes | Measure-Object -Minimum).Minimum | Should-Be 3
+            ($sizes | Measure-Object -Maximum).Maximum | Should-Be 8
+        }
+
+        It 'moves at most one existing member when a person joins the pool' {
+            # The property that replaced indexing by position: a new person enters a group only where
+            # their own hash lands among its first few, and then only the last member leaves.
+            $grown = $script:Pool + 'newcomer'
+            $moved = 0
+            foreach ($index in 1..60) {
+                $group = 'group{0}' -f $index
+                $before = @(Select-StableSample -GroupKey $group -Pool $script:Pool)
+                $after = @(Select-StableSample -GroupKey $group -Pool $grown)
+                $left = @($before | Where-Object { $after -notcontains $_ })
+                $joined = @($after | Where-Object { $before -notcontains $_ })
+
+                $left.Count | Should-BeLessThanOrEqual 1
+                if ($left.Count -eq 1) {
+                    $joined | Should-BeCollection -Count 1
+                    $joined[0] | Should-Be 'newcomer'
+                    $left[0] | Should-Be $before[-1]
+                    $moved++
+                } else {
+                    $joined | Should-BeCollection -Count 0
+                }
+            }
+            # Some group must take the newcomer, or this proved nothing about the case that matters.
+            $moved | Should-BeGreaterThan 0
+        }
+
+        It 'returns the whole pool when it is smaller than the sample, and nothing for an empty pool' {
+            @(Select-StableSample -GroupKey 'Sample-Group' -Pool 'a', 'b') | Should-BeCollection -Count 2
+            @(Select-StableSample -GroupKey 'Sample-Group' -Pool @()) | Should-BeCollection -Count 0
+        }
     }
 }
 
@@ -133,35 +142,38 @@ Describe 'Write-SeedCsv' -Tag 'Unit', 'Core' {
         }
     }
 
-    It 'writes UTF-8 with a byte order mark, quoted fields and CRLF line endings' {
-        $rows = @(
-            [ordered]@{ Key = 'jose'; Name = "Jos$([char]0x00E9)" }
-            [ordered]@{ Key = 'ann'; Name = 'Ann, "A."' }
-        )
+    Context 'Core Functionality' {
 
-        Write-SeedCsv -LiteralPath $script:Target -Row $rows
+        It 'writes UTF-8 with a byte order mark, quoted fields and CRLF line endings' {
+            $rows = @(
+                [ordered]@{ Key = 'jose'; Name = "Jos$([char]0x00E9)" }
+                [ordered]@{ Key = 'ann'; Name = 'Ann, "A."' }
+            )
 
-        $bytes = [System.IO.File]::ReadAllBytes($script:Target)
-        $bytes[0..2] -join ',' | Should-Be '239,187,191'
-        $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
-        $expected = "`"Key`",`"Name`"`r`n`"jose`",`"Jos$([char]0x00E9)`"`r`n`"ann`",`"Ann, `"`"A.`"`"`"`r`n"
-        [string]::Equals($text, $expected, [System.StringComparison]::Ordinal) | Should-BeTrue
-    }
+            Write-SeedCsv -LiteralPath $script:Target -Row $rows
 
-    It 'writes the same bytes for hashtables and for objects' {
-        $other = Join-Path -Path $TestDrive -ChildPath 'Other.csv'
+            $bytes = [System.IO.File]::ReadAllBytes($script:Target)
+            $bytes[0..2] -join ',' | Should-Be '239,187,191'
+            $text = [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
+            $expected = "`"Key`",`"Name`"`r`n`"jose`",`"Jos$([char]0x00E9)`"`r`n`"ann`",`"Ann, `"`"A.`"`"`"`r`n"
+            [string]::Equals($text, $expected, [System.StringComparison]::Ordinal) | Should-BeTrue
+        }
 
-        Write-SeedCsv -LiteralPath $script:Target -Row @([ordered]@{ Key = 'a'; Name = 'A' })
-        Write-SeedCsv -LiteralPath $other -Row @([PSCustomObject]@{ Key = 'a'; Name = 'A' })
+        It 'writes the same bytes for hashtables and for objects' {
+            $other = Join-Path -Path $TestDrive -ChildPath 'Other.csv'
 
-        $first = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:Target))
-        $first | Should-Be ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($other)))
-    }
+            Write-SeedCsv -LiteralPath $script:Target -Row @([ordered]@{ Key = 'a'; Name = 'A' })
+            Write-SeedCsv -LiteralPath $other -Row @([PSCustomObject]@{ Key = 'a'; Name = 'A' })
 
-    It 'writes nothing under -WhatIf' {
-        Write-SeedCsv -LiteralPath $script:Target -Row @([ordered]@{ Key = 'a' }) -WhatIf
+            $first = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($script:Target))
+            $first | Should-Be ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($other)))
+        }
 
-        Test-Path -LiteralPath $script:Target | Should-BeFalse
+        It 'writes nothing under -WhatIf' {
+            Write-SeedCsv -LiteralPath $script:Target -Row @([ordered]@{ Key = 'a' }) -WhatIf
+
+            Test-Path -LiteralPath $script:Target | Should-BeFalse
+        }
     }
 }
 
