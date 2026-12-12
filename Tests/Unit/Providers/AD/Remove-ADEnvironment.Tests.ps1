@@ -714,6 +714,107 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         }
     }
 
+    Context 'A preview lists only the organisational units a run would remove' {
+        # The list of containers is fixed, and each was put to ShouldProcess before the lookup, so
+        # a preview named units that do not exist, and units the run leaves standing.
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                $script:TeardownRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                Mock Get-ADUser { @() }
+                Mock Get-ADComputer { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADFineGrainedPasswordPolicy { @() }
+                # A domain seeded with groups and service accounts only. The real cmdlet throws
+                # for an identity that does not exist, whatever -ErrorAction says.
+                Mock Get-ADOrganizationalUnit {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                    if ($null -eq $Identity) { return }
+                    $present = @("OU=ServiceAccounts,$script:TeardownRoot", "OU=Groups,$script:TeardownRoot",
+                        $script:TeardownRoot)
+                    if ($present -notcontains [string]$Identity) { throw 'Directory object not found' }
+                    [PSCustomObject]@{ DistinguishedName = [string]$Identity }
+                }
+                Mock Get-ADObject { @() }
+                Mock Set-ADOrganizationalUnit { }
+                Mock Remove-ADOrganizationalUnit { }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+            }
+
+            # The host writes the "What if:" lines itself, so no stream or mock holds them. A
+            # transcript does.
+            $readPreview = {
+                InModuleScope TestEnvironment -Parameters @{ TranscriptFolder = $TestDrive } {
+                    $transcriptPath = Join-Path -Path $TranscriptFolder -ChildPath 'preview.txt'
+                    $preview = @{
+                        RemoveOUs = $true
+                        Force = $true
+                        WhatIf = $true
+                        WarningVariable = 'previewWarning'
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Start-Transcript -LiteralPath $transcriptPath -Force
+                    try {
+                        $null = Remove-ADEnvironment @preview
+                    } finally {
+                        $null = Stop-Transcript
+                    }
+                    $pattern = '"Remove AD Organizational Unit" on target "(.+)"'
+                    [PSCustomObject]@{
+                        Named = @(
+                            Get-Content -LiteralPath $transcriptPath |
+                                Where-Object { $_ -match $pattern } |
+                                ForEach-Object { [regex]::Match($_, $pattern).Groups[1].Value }
+                        ) -join '; '
+                        Warnings = $previewWarning -join ' '
+                    }
+                }
+            }
+            $root = InModuleScope TestEnvironment { $script:TeardownRoot }
+        }
+
+        It 'names the units that exist, children first, and no other' {
+            $preview = & $readPreview
+
+            $preview.Named | Should-Be "OU=Groups,$root; OU=ServiceAccounts,$root; $root"
+            Should-NotInvoke Remove-ADOrganizationalUnit -ModuleName TestEnvironment
+            Should-NotInvoke Set-ADOrganizationalUnit -ModuleName TestEnvironment
+        }
+
+        It 'warns about a unit that holds something unowned instead of naming it' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADObject {
+                    if ($Filter -ne '*') { return }
+                    @(
+                        [PSCustomObject]@{ ObjectClass = 'group'; adminDescription = $null
+                            DistinguishedName = "CN=Payroll,OU=Groups,$script:TeardownRoot"
+                        }
+                    ) | Where-Object { $_.DistinguishedName.EndsWith(",$SearchBase") }
+                }
+            }
+
+            $preview = & $readPreview
+
+            $preview.Named | Should-Be "OU=ServiceAccounts,$root"
+            $preview.Warnings | Should-MatchString 'Not removing OU=Groups'
+        }
+
+        It 'removes the units that exist and reports no error for the others' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADOrganizationalUnit -Times 3 -Exactly
+                $result.OUsRemoved | Should-Be 3
+                @($result.Errors) | Should-BeCollection -Count 0
+            }
+        }
+    }
+
     Context 'Ownership is proved before anything is deleted' {
 
         BeforeEach {

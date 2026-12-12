@@ -194,6 +194,13 @@ All notable changes to this module are recorded here. Format follows
   exist. It now looks the vault up first, as the removal itself does, and when there is none it
   says so without asking, unless `-ResetSecretStore` still has the store to reset. (#236)
 
+- **`Remove-TestEnvironment -Provider AD -RemoveOUs` asks only about organisational units it would
+  remove.** It put every unit on a fixed list to `ShouldProcess` and looked it up afterwards, so a
+  `-WhatIf` preview listed units that do not exist, and units the run leaves standing because they
+  hold an object it cannot prove it created or one `-Keep` names, and `-Confirm` asked about them.
+  It now looks each unit and its contents up first. A preview shows the warning for a unit that
+  stays, as the run does. What is removed is unchanged. (#248)
+
 - **The help of ten Entra seed commands and `Set-EntraLicense` says what `-PassThru` returns.**
   It said each command returned the objects it created. Under `-PassThru` they also return each
   object they found already present, so a second run returns as many as the first, and
