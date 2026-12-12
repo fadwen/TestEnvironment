@@ -1338,6 +1338,28 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             }
         }
 
+        It 'names only the object that was moved, not what is in the seed OU or the password policies' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADUser { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADObject {
+                    if ($SearchBase -ne 'DC=contoso,DC=com') { return }
+                    $policies = 'CN=Password Settings Container,CN=System,DC=contoso,DC=com'
+                    $seedGroups = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                    foreach ($name in "CN=ZZ-TEST-executives,$policies", 'CN=ZZ-TEST-Stray,CN=Users,DC=contoso,DC=com',
+                        "CN=EdgeCase Short Expiry,$policies", "CN=ZZ-TEST-Sales,$seedGroups") {
+                        [PSCustomObject]@{ ObjectClass = 'top'; DistinguishedName = $name }
+                    }
+                }
+
+                Remove-ADEnvironment -Force -WarningVariable warnings -WarningAction SilentlyContinue | Out-Null
+
+                @($warnings) | Should-BeCollection -Count 2
+                [string]$warnings[0] | Should-BeLikeString '1 seeded object(s) carry the seed tag but sit outside*'
+                [string]$warnings[1] | Should-BeLikeString '*CN=ZZ-TEST-Stray,CN=Users,*'
+            }
+        }
+
         It 'leaves the container standing when it still holds something unowned' {
             # The hole the live run found. The sweeps correctly refused to delete an untagged
             # group, and then -RemoveOUs took its organisational unit with -Recursive, which
