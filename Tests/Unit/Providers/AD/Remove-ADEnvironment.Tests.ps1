@@ -180,7 +180,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     # Nothing to delete until the reset has run, so a missing reset fails a count
                     # instead of stopping at a per-object prompt in an attached terminal.
                     if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
-                    @([PSCustomObject]@{ DistinguishedName = 'OU=X,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
+                    @([PSCustomObject]@{ DistinguishedName = 'OU=X,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADFineGrainedPasswordPolicy { @() }
                 Mock Get-ADObject { @() }
@@ -303,6 +303,84 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
             InModuleScope TestEnvironment {
                 $null = Remove-ADEnvironment -Force
                 Should-Invoke Remove-ADGroup -Times 1 -Exactly
+            }
+        }
+    }
+
+    Context 'A removal that fails is an error, not a removal' {
+        # Each removal cmdlet writes an error that does not stop it, so only -ErrorAction Stop on
+        # the call keeps the counter after it from running.
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                $script:TeardownRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                # Nothing to delete until the reset has run, so a missing reset fails a count
+                # instead of stopping at a per-object prompt in an attached terminal.
+                $script:NewOwned = {
+                    param([string]$Name, [string]$Parent)
+                    if ($ConfirmPreference -ne 'None') { return }
+                    [PSCustomObject]@{ Name = $Name; adminDescription = 'ZZ-TEST-seed'
+                        DistinguishedName = "CN=$Name,$Parent"
+                    }
+                }
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                Mock Get-ADUser {
+                    if ($SearchBase -like 'OU=ServiceAccounts,*') {
+                        & $script:NewOwned 'svc1' "OU=ServiceAccounts,$script:TeardownRoot"
+                    } else {
+                        & $script:NewOwned 'u1' "OU=Users,$script:TeardownRoot"
+                    }
+                }
+                Mock Get-ADComputer { & $script:NewOwned 'c1' "OU=Devices,$script:TeardownRoot" }
+                Mock Get-ADGroup { & $script:NewOwned 'g1' "OU=Groups,$script:TeardownRoot" }
+                Mock Get-ADFineGrainedPasswordPolicy { & $script:NewOwned 'p1' 'CN=System,DC=contoso,DC=com' }
+                Mock Get-ADOrganizationalUnit {
+                    if ($null -eq $Identity -or $ConfirmPreference -ne 'None') { return }
+                    if ([string]$Identity -ne $script:TeardownRoot) { throw 'Directory object not found' }
+                    [PSCustomObject]@{ DistinguishedName = [string]$Identity; adminDescription = 'ZZ-TEST-seed' }
+                }
+                Mock Get-ADObject { @() }
+                Mock Set-ADOrganizationalUnit { }
+                foreach ($command in 'Remove-ADUser', 'Remove-ADComputer', 'Remove-ADGroup',
+                    'Remove-ADFineGrainedPasswordPolicy', 'Remove-ADOrganizationalUnit') {
+                    Mock $command { Write-Error 'Access is denied' }
+                }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+            }
+        }
+
+        It 'reports <Kind> it could not remove and does not count it' -ForEach @(
+            @{ Kind = 'a user'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'
+                Message = 'User removal error: u1'
+            }
+            @{ Kind = 'a device'; Command = 'Remove-ADComputer'; Counter = 'DevicesRemoved'
+                Message = 'Device removal error: c1'
+            }
+            @{ Kind = 'a service account'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'
+                Message = 'Service account removal error: svc1'
+            }
+            @{ Kind = 'a group'; Command = 'Remove-ADGroup'; Counter = 'GroupsRemoved'
+                Message = 'Group removal error: g1'
+            }
+            @{ Kind = 'a password policy'; Command = 'Remove-ADFineGrainedPasswordPolicy'
+                Counter = 'PoliciesRemoved'; Message = 'Password policy removal error: p1'
+            }
+            @{ Kind = 'an organisational unit'; Command = 'Remove-ADOrganizationalUnit'
+                Counter = 'OUsRemoved'; Message = 'OU removal error: OU=*'
+            }
+        ) {
+            $values = @{ Command = $Command; Counter = $Counter; Message = $Message }
+            InModuleScope TestEnvironment -Parameters $values {
+                param($Command, $Counter, $Message)
+
+                $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke $Command
+                $result.PSObject.Properties[$Counter] | Should-NotBeNull
+                $result.$Counter | Should-Be 0
+                @($result.Errors | Where-Object { $_ -like $Message }) | Should-BeCollection -Count 1
             }
         }
     }
@@ -643,7 +721,9 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     # Nothing to delete until the reset has run, so a missing reset fails a count
                     # instead of stopping at a per-object prompt in an attached terminal.
                     if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
-                    if ($null -ne $Identity) { [PSCustomObject]@{ DistinguishedName = [string]$Identity } }
+                    if ($null -ne $Identity) {
+                        [PSCustomObject]@{ DistinguishedName = [string]$Identity; adminDescription = 'ZZ-TEST-seed' }
+                    }
                 }
                 # What is still inside, as the directory would answer for each container: a
                 # seeded service account and a seeded group, the sweeps having kept both.
@@ -710,6 +790,191 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                 Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
                     $Identity -eq $script:TeardownRoot
                 }
+            }
+        }
+    }
+
+    Context 'A preview lists only the organisational units a run would remove' {
+        # The list of containers is fixed, and each was put to ShouldProcess before the lookup, so
+        # a preview named units that do not exist, and units the run leaves standing.
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                $script:TeardownRoot = "OU=$($script:ADTestRootName),DC=contoso,DC=com"
+                Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                Mock Get-ADUser { @() }
+                Mock Get-ADComputer { @() }
+                Mock Get-ADGroup { @() }
+                Mock Get-ADFineGrainedPasswordPolicy { @() }
+                # A domain seeded with groups and service accounts only. The real cmdlet throws
+                # for an identity that does not exist, whatever -ErrorAction says.
+                Mock Get-ADOrganizationalUnit {
+                    # Nothing to delete until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                    if ($null -eq $Identity) { return }
+                    $present = @("OU=ServiceAccounts,$script:TeardownRoot", "OU=Groups,$script:TeardownRoot",
+                        $script:TeardownRoot)
+                    if ($present -notcontains [string]$Identity) { throw 'Directory object not found' }
+                    [PSCustomObject]@{ DistinguishedName = [string]$Identity; adminDescription = 'ZZ-TEST-seed' }
+                }
+                Mock Get-ADObject { @() }
+                Mock Set-ADOrganizationalUnit { }
+                Mock Remove-ADOrganizationalUnit { }
+                Mock Remove-ADTestSecretVault {
+                    @{ VaultRemoved = $false; VaultExists = $false; SecretsRemoved = 0; Errors = @() }
+                }
+            }
+
+            # The host writes the "What if:" lines itself, so no stream or mock holds them. A
+            # transcript does.
+            $script:ReadPreview = {
+                param([hashtable]$Argument = @{})
+                $values = @{ TranscriptFolder = $TestDrive; Argument = $Argument }
+                InModuleScope TestEnvironment -Parameters $values {
+                    $transcriptPath = Join-Path -Path $TranscriptFolder -ChildPath 'preview.txt'
+                    $preview = @{
+                        RemoveOUs = $true
+                        Force = $true
+                        WhatIf = $true
+                        WarningVariable = 'previewWarning'
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Start-Transcript -LiteralPath $transcriptPath -Force
+                    try {
+                        $null = Remove-ADEnvironment @preview @Argument
+                    } finally {
+                        $null = Stop-Transcript
+                    }
+                    $pattern = '"Remove AD Organizational Unit" on target "(.+)"'
+                    [PSCustomObject]@{
+                        Named = @(
+                            Get-Content -LiteralPath $transcriptPath |
+                                Where-Object { $_ -match $pattern } |
+                                ForEach-Object { [regex]::Match($_, $pattern).Groups[1].Value }
+                        ) -join '; '
+                        Warnings = $previewWarning -join ' '
+                    }
+                }
+            }
+            $script:SeedRootDn = InModuleScope TestEnvironment { $script:TeardownRoot }
+        }
+
+        It 'names the units that exist, children first, and no other' {
+            $preview = & $script:ReadPreview
+
+            $preview.Named | Should-Be "OU=Groups,$script:SeedRootDn; OU=ServiceAccounts,$script:SeedRootDn; $script:SeedRootDn"
+            Should-NotInvoke Remove-ADOrganizationalUnit -ModuleName TestEnvironment
+            Should-NotInvoke Set-ADOrganizationalUnit -ModuleName TestEnvironment
+        }
+
+        It 'warns about a unit that holds something unowned instead of naming it' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADObject {
+                    if ($Filter -ne '*') { return }
+                    @(
+                        [PSCustomObject]@{ ObjectClass = 'group'; adminDescription = $null
+                            DistinguishedName = "CN=Payroll,OU=Groups,$script:TeardownRoot"
+                        }
+                    ) | Where-Object { $_.DistinguishedName.EndsWith(",$SearchBase") }
+                }
+            }
+
+            $preview = & $script:ReadPreview
+
+            $preview.Named | Should-Be "OU=ServiceAccounts,$script:SeedRootDn"
+            $preview.Warnings | Should-MatchString 'Not removing OU=Groups'
+        }
+
+        It 'warns about a unit that holds what -Keep names instead of naming it' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADObject {
+                    if ($Filter -ne '*') { return }
+                    @(
+                        [PSCustomObject]@{ ObjectClass = 'group'; adminDescription = 'ZZ-TEST-seed'
+                            DistinguishedName = "CN=ZZ-TEST-Finance,OU=Groups,$script:TeardownRoot"
+                        }
+                    ) | Where-Object { $_.DistinguishedName.EndsWith(",$SearchBase") }
+                }
+            }
+
+            $kept = & $script:ReadPreview @{ Keep = 'Groups' }
+            $nothingKept = & $script:ReadPreview
+
+            $kept.Named | Should-Be "OU=ServiceAccounts,$script:SeedRootDn"
+            $kept.Warnings | Should-MatchString 'Not removing OU=Groups'
+            # A preview removes nothing first, so the seeded contents are still there. They do not
+            # hold the unit back.
+            $nothingKept.Named | Should-Be "OU=Groups,$script:SeedRootDn; OU=ServiceAccounts,$script:SeedRootDn; $script:SeedRootDn"
+        }
+
+        It 'leaves an untagged unit and every unit above it, in the preview and in the run' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADOrganizationalUnit {
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                    $users = "OU=Users,$script:TeardownRoot"
+                    $units = @{ "OU=RealTeam,$users" = $null }
+                    foreach ($seeded in $users, "OU=Groups,$script:TeardownRoot", $script:TeardownRoot) {
+                        $units[$seeded] = 'ZZ-TEST-seed'
+                    }
+                    $wanted = if ($null -ne $Identity) { [string]$Identity } elseif ($SearchBase -eq $users) {
+                        "OU=RealTeam,$users"
+                    }
+                    if (-not $wanted) { return }
+                    if (-not $units.ContainsKey($wanted)) { throw 'Directory object not found' }
+                    [PSCustomObject]@{ DistinguishedName = $wanted; adminDescription = $units[$wanted] }
+                }
+                Mock Get-ADObject {
+                    if ($Filter -ne '*') { return }
+                    @(
+                        [PSCustomObject]@{ ObjectClass = 'organizationalUnit'; adminDescription = $null
+                            DistinguishedName = "OU=RealTeam,OU=Users,$script:TeardownRoot"
+                        }
+                    ) | Where-Object { $_.DistinguishedName.EndsWith($SearchBase) }
+                }
+            }
+
+            $preview = & $script:ReadPreview
+            $preview.Named | Should-Be "OU=Groups,$script:SeedRootDn"
+            $preview.Warnings | Should-MatchString "organisational unit 'OU=RealTeam"
+
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
+
+                $result.OUsRemoved | Should-Be 1
+                Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly
+                Should-Invoke Remove-ADOrganizationalUnit -Times 1 -Exactly -ParameterFilter {
+                    $Identity -eq "OU=Groups,$script:TeardownRoot"
+                }
+            }
+        }
+
+        It 'removes no unit when <Lookup> fails, and reports it' -ForEach @(
+            @{ Lookup = 'the search of its contents'; Failing = 'Get-ADObject' }
+            @{ Lookup = 'the lookup of the unit'; Failing = 'Get-ADOrganizationalUnit' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Failing = $Failing } {
+                param($Failing)
+                # An error that does not stop the command that writes it.
+                Mock $Failing {
+                    if ($null -ne $Identity -or $Filter -eq '*') { Write-Error 'The server is not operational.' }
+                }
+
+                $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
+
+                Should-NotInvoke Remove-ADOrganizationalUnit
+                $result.OUsRemoved | Should-Be 0
+                @($result.Errors) | Should-ContainCollection @("OU removal error: $script:TeardownRoot")
+            }
+        }
+
+        It 'removes the units that exist and reports no error for the others' {
+            InModuleScope TestEnvironment {
+                $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Remove-ADOrganizationalUnit -Times 3 -Exactly
+                $result.OUsRemoved | Should-Be 3
+                @($result.Errors) | Should-BeCollection -Count 0
             }
         }
     }
@@ -827,7 +1092,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     # Nothing to delete until the reset has run, so a missing reset fails a count
                     # instead of stopping at a per-object prompt in an attached terminal.
                     if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
-                    @([PSCustomObject]@{ DistinguishedName = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
+                    @([PSCustomObject]@{ DistinguishedName = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADObject {
                     # Nothing to delete until the reset has run, so a missing reset fails a count
@@ -856,7 +1121,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
                     # Nothing to delete until the reset has run, so a missing reset fails a count
                     # instead of stopping at a per-object prompt in an attached terminal.
                     if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
-                    @([PSCustomObject]@{ DistinguishedName = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
+                    @([PSCustomObject]@{ DistinguishedName = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
                 }
                 Mock Get-ADObject { @() }
                 Mock Set-ADOrganizationalUnit { }
