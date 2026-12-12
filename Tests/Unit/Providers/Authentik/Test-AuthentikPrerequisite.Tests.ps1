@@ -21,33 +21,36 @@ BeforeAll {
 
 Describe 'Test-AuthentikPrerequisite' -Tag 'Unit', 'Private', 'Contract' {
 
-    It 'checks every seed file a command reads, and no file that nothing reads' {
-        $read = @(Get-ChildItem (Join-Path -Path $script:ProviderRoot -ChildPath 'Public'), (Join-Path -Path $script:ProviderRoot -ChildPath 'Private') -Filter *.ps1 |
-                Select-String -Pattern "'(Authentik[A-Za-z]+\.csv)'" -AllMatches |
-                ForEach-Object { $_.Matches | ForEach-Object { $_.Groups[1].Value } } |
-                Sort-Object -Unique)
-        $read.Count | Should-BeGreaterThan 10
+    Context 'Core Functionality' {
 
-        InModuleScope TestEnvironment -Parameters @{ read = $read } {
-            param($read)
-            Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com' } }
-            Mock Get-AuthentikDataPath { $TestDrive }
+        It 'checks every seed file a command reads, and no file that nothing reads' {
+            $read = @(Get-ChildItem (Join-Path -Path $script:ProviderRoot -ChildPath 'Public'), (Join-Path -Path $script:ProviderRoot -ChildPath 'Private') -Filter *.ps1 |
+                    Select-String -Pattern "'(Authentik[A-Za-z]+\.csv)'" -AllMatches |
+                    ForEach-Object { $_.Matches | ForEach-Object { $_.Groups[1].Value } } |
+                    Sort-Object -Unique)
+            $read.Count | Should-BeGreaterThan 10
 
-            $ok = Test-AuthentikPrerequisite -CheckDataFiles -ErrorVariable problems -ErrorAction SilentlyContinue
+            InModuleScope TestEnvironment -Parameters @{ read = $read } {
+                param($read)
+                Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com' } }
+                Mock Get-AuthentikDataPath { $TestDrive }
 
-            $ok | Should-BeFalse
-            $checked = @($problems | ForEach-Object { [System.IO.Path]::GetFileName(($_.Exception.Message -replace '^Seed file missing: ', '')) } | Sort-Object -Unique)
-            $checked | Should-BeCollection $read
+                $ok = Test-AuthentikPrerequisite -CheckDataFiles -ErrorVariable problems -ErrorAction SilentlyContinue
+
+                $ok | Should-BeFalse
+                $checked = @($problems | ForEach-Object { [System.IO.Path]::GetFileName(($_.Exception.Message -replace '^Seed file missing: ', '')) } | Sort-Object -Unique)
+                $checked | Should-BeCollection $read
+            }
         }
-    }
 
-    It 'passes when every file is present and fails when not connected' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com' } }
-            Test-AuthentikPrerequisite -CheckDataFiles | Should-BeTrue
+        It 'passes when every file is present and fails when not connected' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com' } }
+                Test-AuthentikPrerequisite -CheckDataFiles | Should-BeTrue
 
-            Mock Get-AuthentikConnection { $null }
-            Test-AuthentikPrerequisite -ErrorAction SilentlyContinue | Should-BeFalse
+                Mock Get-AuthentikConnection { $null }
+                Test-AuthentikPrerequisite -ErrorAction SilentlyContinue | Should-BeFalse
+            }
         }
     }
 }

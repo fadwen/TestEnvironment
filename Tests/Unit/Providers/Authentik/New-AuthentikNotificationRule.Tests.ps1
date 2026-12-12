@@ -39,39 +39,42 @@ Describe 'New-AuthentikNotificationRule' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'creates the transport before the rule that references it' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikNotificationRule -RuleName 'Alert Relay' -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $r.CreatedRules | Should-Be 1
-            $r.TransportsCreated | Should-Be 1
-            $script:TestOrder | Should-BeCollection @('/events/transports/', '/events/rules/')
-            $script:Bodies['ZZ-TEST-Alert Relay'].transports | Should-BeCollection @('pk-ZZ-TEST-Alert Webhook')
-            $script:Bodies['ZZ-TEST-Alert Relay'].severity | Should-Be 'alert'
-            $script:Bodies['ZZ-TEST-Alert Webhook'].send_once | Should-BeTrue
-            $script:Bodies['ZZ-TEST-Alert Webhook'].mode | Should-Be 'webhook'
-        }
-    }
+        It 'creates the transport before the rule that references it' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikNotificationRule -RuleName 'Alert Relay' -PassThru -Confirm:$false
 
-    It 'reuses a transport that already exists' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                if ($Type -eq 'NotificationTransports') { return @([PSCustomObject]@{ pk = 'existing-t'; name = 'ZZ-TEST-Lifecycle Webhook' }) }
-                @()
+                $r.CreatedRules | Should-Be 1
+                $r.TransportsCreated | Should-Be 1
+                $script:TestOrder | Should-BeCollection @('/events/transports/', '/events/rules/')
+                $script:Bodies['ZZ-TEST-Alert Relay'].transports | Should-BeCollection @('pk-ZZ-TEST-Alert Webhook')
+                $script:Bodies['ZZ-TEST-Alert Relay'].severity | Should-Be 'alert'
+                $script:Bodies['ZZ-TEST-Alert Webhook'].send_once | Should-BeTrue
+                $script:Bodies['ZZ-TEST-Alert Webhook'].mode | Should-Be 'webhook'
             }
-
-            $r = New-AuthentikNotificationRule -RuleName 'Lifecycle Watcher' -PassThru -Confirm:$false
-
-            $r.TransportsCreated | Should-Be 0
-            $script:Bodies['ZZ-TEST-Lifecycle Watcher'].transports | Should-BeCollection @('existing-t')
         }
-    }
 
-    It 'creates both rules and both transports by default' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikNotificationRule -PassThru -Confirm:$false
-            $r.CreatedRules | Should-Be 2
-            $r.TransportsCreated | Should-Be 2
+        It 'reuses a transport that already exists' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'NotificationTransports') { return @([PSCustomObject]@{ pk = 'existing-t'; name = 'ZZ-TEST-Lifecycle Webhook' }) }
+                    @()
+                }
+
+                $r = New-AuthentikNotificationRule -RuleName 'Lifecycle Watcher' -PassThru -Confirm:$false
+
+                $r.TransportsCreated | Should-Be 0
+                $script:Bodies['ZZ-TEST-Lifecycle Watcher'].transports | Should-BeCollection @('existing-t')
+            }
+        }
+
+        It 'creates both rules and both transports by default' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikNotificationRule -PassThru -Confirm:$false
+                $r.CreatedRules | Should-Be 2
+                $r.TransportsCreated | Should-Be 2
+            }
         }
     }
 }

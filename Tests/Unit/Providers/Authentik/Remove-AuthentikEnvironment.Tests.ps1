@@ -104,255 +104,258 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
         }
     }
 
-    Context 'WhatIf must win over Force' {
+    Context 'Core Functionality' {
 
-        It 'deletes nothing at all under -Force -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force -WhatIf
+        Context 'WhatIf must win over Force' {
 
-                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'DELETE' }
+            It 'deletes nothing at all under -Force -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force -WhatIf
+
+                    Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'DELETE' }
+                }
             }
-        }
 
-        It 'reports nothing removed' {
-            InModuleScope TestEnvironment {
-                $r = Remove-AuthentikEnvironment -Force -WhatIf -PassThru
-                @($r.Users.Removed + $r.Groups.Removed + $r.Applications.Removed + $r.Policies.Removed).Count | Should-Be 0
+            It 'reports nothing removed' {
+                InModuleScope TestEnvironment {
+                    $r = Remove-AuthentikEnvironment -Force -WhatIf -PassThru
+                    @($r.Users.Removed + $r.Groups.Removed + $r.Applications.Removed + $r.Policies.Removed).Count | Should-Be 0
+                }
             }
-        }
 
-        It 'does not touch the service account or its record even when asked to' {
-            InModuleScope TestEnvironment {
-                Mock Remove-Item { }
-                $null = Remove-AuthentikEnvironment -Force -WhatIf -RemoveServiceAccount -RemoveCredentialFile
+            It 'does not touch the service account or its record even when asked to' {
+                InModuleScope TestEnvironment {
+                    Mock Remove-Item { }
+                    $null = Remove-AuthentikEnvironment -Force -WhatIf -RemoveServiceAccount -RemoveCredentialFile
 
-                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'DELETE' -and $Path -eq '/core/users/99/' }
-                Should-NotInvoke Remove-Item
-            }
-        }
-    }
-
-    Context 'Force actually removes, in order' {
-
-        It 'removes the bindings on every seeded target before the policy and the entitlement' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force
-                foreach ($binding in '/policies/bindings/b-pbm-1/', '/policies/bindings/b-pbm-e1/', '/policies/bindings/b-r1/') {
-                    $script:Deleted.IndexOf($binding) | Should-BeLessThan $script:Deleted.IndexOf('/policies/all/p1/')
-                    $script:Deleted.IndexOf($binding) | Should-BeLessThan $script:Deleted.IndexOf('/core/application_entitlements/pbm-e1/')
+                    Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'DELETE' -and $Path -eq '/core/users/99/' }
+                    Should-NotInvoke Remove-Item
                 }
             }
         }
 
-        It 'removes invitations and tokens first, entitlements before applications, and roles before groups' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force
-                $script:Deleted[0] | Should-Be '/stages/invitation/invitations/i1/'
-                $script:Deleted[1] | Should-Be '/core/tokens/zz-test-ada-cli/'
-                $script:Deleted.IndexOf('/core/application_entitlements/pbm-e1/') | Should-BeLessThan $script:Deleted.IndexOf('/core/applications/zz-test-payroll/')
-                $script:Deleted.IndexOf('/providers/all/5/') | Should-BeLessThan $script:Deleted.IndexOf('/propertymappings/provider/scope/m1/')
-                # An outpost holds its providers, so it goes before the application; a
-                # certificate is held by a provider, so it goes after.
-                $script:Deleted.IndexOf('/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/') | Should-BeLessThan $script:Deleted.IndexOf('/core/applications/zz-test-payroll/')
-                $script:Deleted.IndexOf('/providers/all/5/') | Should-BeLessThan $script:Deleted.IndexOf('/crypto/certificatekeypairs/kp1/')
-                # A provider's authorization flow cascades, so the flow goes after the provider;
-                # a stage is bound by the flow, so it goes after the flow.
-                $script:Deleted.IndexOf('/providers/all/5/') | Should-BeLessThan $script:Deleted.IndexOf('/flows/instances/zz-test-partner-authentication/')
-                $script:Deleted.IndexOf('/flows/instances/zz-test-partner-authentication/') | Should-BeLessThan $script:Deleted.IndexOf('/stages/all/s1/')
-                $script:Deleted.IndexOf('/rbac/roles/role-1/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-leaf/')
-            }
-        }
+        Context 'Force actually removes, in order' {
 
-        It 'removes the application before its provider' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force
-                $script:Deleted.IndexOf('/core/applications/zz-test-payroll/') | Should-BeLessThan $script:Deleted.IndexOf('/providers/all/5/')
-            }
-        }
-
-        It 'removes the leaf group before the group it nests under' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force
-                $script:Deleted.IndexOf('/core/groups/g-leaf/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-mid/')
-                $script:Deleted.IndexOf('/core/groups/g-mid/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-root/')
-            }
-        }
-
-        It 'removes users before groups and the rule before its transport' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force
-                $script:Deleted.IndexOf('/core/users/11/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-leaf/')
-                $script:Deleted.IndexOf('/events/rules/r1/') | Should-BeLessThan $script:Deleted.IndexOf('/events/transports/t1/')
-            }
-        }
-
-        It 'removes the hidden per-user roles Authentik made for a seeded user and for the outpost''s service user, before them, and nobody else''s' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force
-                $script:Deleted.IndexOf('/rbac/roles/mr-11/') | Should-BeLessThan $script:Deleted.IndexOf('/core/users/11/')
-                $script:Deleted.IndexOf('/rbac/roles/mr-55/') | Should-BeLessThan $script:Deleted.IndexOf('/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/')
-                $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-2/')
-                $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-99/')
-            }
-        }
-
-        It 'reports what it removed per type' {
-            InModuleScope TestEnvironment {
-                $r = Remove-AuthentikEnvironment -Force -PassThru
-                $r.Users.Removed | Should-BeCollection @('awhitfield')
-                @($r.Groups.Removed).Count | Should-Be 3
-                $r.Providers.Removed | Should-BeCollection @('ZZ-TEST-Payroll Console Provider')
-            }
-        }
-    }
-
-    Context 'The service account' {
-
-        It 'is left alone by default' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force
-                $script:Deleted | Should-NotContainCollection @('/core/users/99/')
-            }
-        }
-
-        It 'is removed last when asked, after the hidden role Authentik made for it' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force -RemoveServiceAccount
-                $script:Deleted[$script:Deleted.Count - 1] | Should-Be '/core/users/99/'
-                $script:Deleted[$script:Deleted.Count - 2] | Should-Be '/rbac/roles/mr-99/'
-            }
-        }
-
-        It 'reads the vault pointer out of the record before deleting the file' {
-            InModuleScope TestEnvironment {
-                $record = Join-Path -Path $TestDrive -ChildPath 'auth.example.com.serviceaccount.json'
-                '{"baseUrl":"https://auth.example.com","username":"zz-test-automation","userPk":99,"protection":"SecretStore","vaultName":"AuthentikEnvironment","secretName":"AuthentikEnvironment-auth.example.com-zz-test-automation"}' |
-                    Set-Content -LiteralPath $record
-                Mock Get-AuthentikCredentialPath {
-                    # No credential record until the reset has run, so a missing reset fails a check
-                    # instead of stopping at a per-object prompt in an attached terminal.
-                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
-                        return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+            It 'removes the bindings on every seeded target before the policy and the entitlement' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force
+                    foreach ($binding in '/policies/bindings/b-pbm-1/', '/policies/bindings/b-pbm-e1/', '/policies/bindings/b-r1/') {
+                        $script:Deleted.IndexOf($binding) | Should-BeLessThan $script:Deleted.IndexOf('/policies/all/p1/')
+                        $script:Deleted.IndexOf($binding) | Should-BeLessThan $script:Deleted.IndexOf('/core/application_entitlements/pbm-e1/')
                     }
-                    $record
-                }
-                Mock Remove-TestVaultSecret { }
-
-                $null = Remove-AuthentikEnvironment -Force -RemoveServiceAccount -RemoveCredentialFile
-
-                Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $SecretName -like 'AuthentikEnvironment-*' }
-                Test-Path -LiteralPath $record | Should-BeFalse
-            }
-        }
-    }
-
-    Context 'Keep' {
-
-        It 'honours -Keep for each type individually' {
-            InModuleScope TestEnvironment {
-                foreach ($case in @(
-                        @{ Keep = 'Invitations'; Path = '/stages/invitation/invitations/i1/' }
-                        @{ Keep = 'Tokens'; Path = '/core/tokens/zz-test-ada-cli/' }
-                        @{ Keep = 'Bindings'; Path = '/policies/bindings/b-pbm-1/' }
-                        @{ Keep = 'Policies'; Path = '/policies/all/p1/' }
-                        @{ Keep = 'Entitlements'; Path = '/core/application_entitlements/pbm-e1/' }
-                        @{ Keep = 'Outposts'; Path = '/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/' }
-                        @{ Keep = 'Applications'; Path = '/core/applications/zz-test-payroll/' }
-                        @{ Keep = 'ScopeMappings'; Path = '/propertymappings/provider/scope/m1/' }
-                        @{ Keep = 'Certificates'; Path = '/crypto/certificatekeypairs/kp1/' }
-                        @{ Keep = 'Flows'; Path = '/flows/instances/zz-test-partner-authentication/' }
-                        @{ Keep = 'Flows'; Path = '/stages/all/s1/' }
-                        @{ Keep = 'Roles'; Path = '/rbac/roles/role-1/' }
-                        @{ Keep = 'Users'; Path = '/core/users/11/' }
-                        @{ Keep = 'Groups'; Path = '/core/groups/g-root/' }
-                        @{ Keep = 'NotificationRules'; Path = '/events/rules/r1/' }
-                    )) {
-                    $script:Deleted.Clear()
-                    $null = Remove-AuthentikEnvironment -Force -Keep $case.Keep
-                    $expectedPath = $case.Path
-                    $script:Deleted | Should-NotContainCollection @($expectedPath)
-                    $script:Deleted.Count | Should-BeGreaterThan 0
                 }
             }
-        }
 
-        It 'keeps the provider along with its application' {
-            InModuleScope TestEnvironment {
-                $null = Remove-AuthentikEnvironment -Force -Keep Applications
-                $script:Deleted | Should-NotContainCollection @('/providers/all/5/')
-            }
-        }
-    }
-
-    Context 'One question' {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # Only the user is found, and only once the preference has been reset. Without the
-                # reset there is nothing to delete, so the test fails on the missing delete rather
-                # than stopping at a ShouldProcess prompt that an attached console would wait on.
-                Mock Get-AuthentikSeededObject {
-                    if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
-                    @([PSCustomObject]@{ pk = 11; username = 'awhitfield' })
+            It 'removes invitations and tokens first, entitlements before applications, and roles before groups' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force
+                    $script:Deleted[0] | Should-Be '/stages/invitation/invitations/i1/'
+                    $script:Deleted[1] | Should-Be '/core/tokens/zz-test-ada-cli/'
+                    $script:Deleted.IndexOf('/core/application_entitlements/pbm-e1/') | Should-BeLessThan $script:Deleted.IndexOf('/core/applications/zz-test-payroll/')
+                    $script:Deleted.IndexOf('/providers/all/5/') | Should-BeLessThan $script:Deleted.IndexOf('/propertymappings/provider/scope/m1/')
+                    # An outpost holds its providers, so it goes before the application; a
+                    # certificate is held by a provider, so it goes after.
+                    $script:Deleted.IndexOf('/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/') | Should-BeLessThan $script:Deleted.IndexOf('/core/applications/zz-test-payroll/')
+                    $script:Deleted.IndexOf('/providers/all/5/') | Should-BeLessThan $script:Deleted.IndexOf('/crypto/certificatekeypairs/kp1/')
+                    # A provider's authorization flow cascades, so the flow goes after the provider;
+                    # a stage is bound by the flow, so it goes after the flow.
+                    $script:Deleted.IndexOf('/providers/all/5/') | Should-BeLessThan $script:Deleted.IndexOf('/flows/instances/zz-test-partner-authentication/')
+                    $script:Deleted.IndexOf('/flows/instances/zz-test-partner-authentication/') | Should-BeLessThan $script:Deleted.IndexOf('/stages/all/s1/')
+                    $script:Deleted.IndexOf('/rbac/roles/role-1/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-leaf/')
                 }
-                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
-                Mock Invoke-AuthentikRequest {
-                    if ($Method -eq 'GET') { return @() }
-                    $script:Deleted.Add($Path)
-                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
-                    return $null
+            }
+
+            It 'removes the application before its provider' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force
+                    $script:Deleted.IndexOf('/core/applications/zz-test-payroll/') | Should-BeLessThan $script:Deleted.IndexOf('/providers/all/5/')
+                }
+            }
+
+            It 'removes the leaf group before the group it nests under' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force
+                    $script:Deleted.IndexOf('/core/groups/g-leaf/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-mid/')
+                    $script:Deleted.IndexOf('/core/groups/g-mid/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-root/')
+                }
+            }
+
+            It 'removes users before groups and the rule before its transport' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force
+                    $script:Deleted.IndexOf('/core/users/11/') | Should-BeLessThan $script:Deleted.IndexOf('/core/groups/g-leaf/')
+                    $script:Deleted.IndexOf('/events/rules/r1/') | Should-BeLessThan $script:Deleted.IndexOf('/events/transports/t1/')
+                }
+            }
+
+            It 'removes the hidden per-user roles Authentik made for a seeded user and for the outpost''s service user, before them, and nobody else''s' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force
+                    $script:Deleted.IndexOf('/rbac/roles/mr-11/') | Should-BeLessThan $script:Deleted.IndexOf('/core/users/11/')
+                    $script:Deleted.IndexOf('/rbac/roles/mr-55/') | Should-BeLessThan $script:Deleted.IndexOf('/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/')
+                    $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-2/')
+                    $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-99/')
+                }
+            }
+
+            It 'reports what it removed per type' {
+                InModuleScope TestEnvironment {
+                    $r = Remove-AuthentikEnvironment -Force -PassThru
+                    $r.Users.Removed | Should-BeCollection @('awhitfield')
+                    @($r.Groups.Removed).Count | Should-Be 3
+                    $r.Providers.Removed | Should-BeCollection @('ZZ-TEST-Payroll Console Provider')
                 }
             }
         }
 
-        It 'deletes without asking again about each object once the question is answered yes' {
-            InModuleScope TestEnvironment {
-                Mock Confirm-TestTeardown { $true }
+        Context 'The service account' {
 
-                $null = Remove-AuthentikEnvironment
+            It 'is left alone by default' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force
+                    $script:Deleted | Should-NotContainCollection @('/core/users/99/')
+                }
+            }
 
-                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
-                @($script:Deleted) | Should-BeCollection @('/core/users/11/')
-                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+            It 'is removed last when asked, after the hidden role Authentik made for it' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force -RemoveServiceAccount
+                    $script:Deleted[$script:Deleted.Count - 1] | Should-Be '/core/users/99/'
+                    $script:Deleted[$script:Deleted.Count - 2] | Should-Be '/rbac/roles/mr-99/'
+                }
+            }
+
+            It 'reads the vault pointer out of the record before deleting the file' {
+                InModuleScope TestEnvironment {
+                    $record = Join-Path -Path $TestDrive -ChildPath 'auth.example.com.serviceaccount.json'
+                    '{"baseUrl":"https://auth.example.com","username":"zz-test-automation","userPk":99,"protection":"SecretStore","vaultName":"AuthentikEnvironment","secretName":"AuthentikEnvironment-auth.example.com-zz-test-automation"}' |
+                        Set-Content -LiteralPath $record
+                    Mock Get-AuthentikCredentialPath {
+                        # No credential record until the reset has run, so a missing reset fails a check
+                        # instead of stopping at a per-object prompt in an attached terminal.
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                        }
+                        $record
+                    }
+                    Mock Remove-TestVaultSecret { }
+
+                    $null = Remove-AuthentikEnvironment -Force -RemoveServiceAccount -RemoveCredentialFile
+
+                    Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $SecretName -like 'AuthentikEnvironment-*' }
+                    Test-Path -LiteralPath $record | Should-BeFalse
+                }
             }
         }
 
-        It 'deletes nothing when the question is answered no' {
-            InModuleScope TestEnvironment {
-                Mock Confirm-TestTeardown { $false }
+        Context 'Keep' {
 
-                $null = Remove-AuthentikEnvironment
+            It 'honours -Keep for each type individually' {
+                InModuleScope TestEnvironment {
+                    foreach ($case in @(
+                            @{ Keep = 'Invitations'; Path = '/stages/invitation/invitations/i1/' }
+                            @{ Keep = 'Tokens'; Path = '/core/tokens/zz-test-ada-cli/' }
+                            @{ Keep = 'Bindings'; Path = '/policies/bindings/b-pbm-1/' }
+                            @{ Keep = 'Policies'; Path = '/policies/all/p1/' }
+                            @{ Keep = 'Entitlements'; Path = '/core/application_entitlements/pbm-e1/' }
+                            @{ Keep = 'Outposts'; Path = '/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/' }
+                            @{ Keep = 'Applications'; Path = '/core/applications/zz-test-payroll/' }
+                            @{ Keep = 'ScopeMappings'; Path = '/propertymappings/provider/scope/m1/' }
+                            @{ Keep = 'Certificates'; Path = '/crypto/certificatekeypairs/kp1/' }
+                            @{ Keep = 'Flows'; Path = '/flows/instances/zz-test-partner-authentication/' }
+                            @{ Keep = 'Flows'; Path = '/stages/all/s1/' }
+                            @{ Keep = 'Roles'; Path = '/rbac/roles/role-1/' }
+                            @{ Keep = 'Users'; Path = '/core/users/11/' }
+                            @{ Keep = 'Groups'; Path = '/core/groups/g-root/' }
+                            @{ Keep = 'NotificationRules'; Path = '/events/rules/r1/' }
+                        )) {
+                        $script:Deleted.Clear()
+                        $null = Remove-AuthentikEnvironment -Force -Keep $case.Keep
+                        $expectedPath = $case.Path
+                        $script:Deleted | Should-NotContainCollection @($expectedPath)
+                        $script:Deleted.Count | Should-BeGreaterThan 0
+                    }
+                }
+            }
 
-                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
-                Should-NotInvoke Get-AuthentikSeededObject
-                $script:Deleted | Should-BeCollection -Count 0
+            It 'keeps the provider along with its application' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force -Keep Applications
+                    $script:Deleted | Should-NotContainCollection @('/providers/all/5/')
+                }
             }
         }
 
-        It 'names every type the run deletes in its one question, and none it keeps' {
-            InModuleScope TestEnvironment {
-                $script:Asked = [System.Collections.Generic.List[string]]::new()
-                Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
-                $types = $script:AuthentikTeardownType
-                $kept = @('Flows', 'Roles')
+        Context 'One question' {
 
-                $null = Remove-AuthentikEnvironment -Keep $kept
-
-                $script:Asked | Should-BeCollection -Count 1
-                $wrong = @(foreach ($name in $types.Keys) {
-                        if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
-                    })
-                ($wrong -join ', ') | Should-Be ''
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Only the user is found, and only once the preference has been reset. Without the
+                    # reset there is nothing to delete, so the test fails on the missing delete rather
+                    # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                    Mock Get-AuthentikSeededObject {
+                        if ($Type -ne 'Users' -or $ConfirmPreference -ne 'None') { return @() }
+                        @([PSCustomObject]@{ pk = 11; username = 'awhitfield' })
+                    }
+                    $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                    Mock Invoke-AuthentikRequest {
+                        if ($Method -eq 'GET') { return @() }
+                        $script:Deleted.Add($Path)
+                        $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                        return $null
+                    }
+                }
             }
-        }
 
-        It 'describes exactly the types -Keep accepts' {
-            InModuleScope TestEnvironment {
-                $keep = (Get-Command -Name Remove-AuthentikEnvironment).Parameters['Keep']
-                $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
-                $set | Should-BeCollection -Count 1
-                (@($set[0].ValidValues | Sort-Object) -join ', ') |
-                    Should-Be (@($script:AuthentikTeardownType.Keys | Sort-Object) -join ', ')
+            It 'deletes without asking again about each object once the question is answered yes' {
+                InModuleScope TestEnvironment {
+                    Mock Confirm-TestTeardown { $true }
+
+                    $null = Remove-AuthentikEnvironment
+
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                    @($script:Deleted) | Should-BeCollection @('/core/users/11/')
+                    $script:ConfirmSeen | Should-All { $_ -eq 'None' }
+                }
+            }
+
+            It 'deletes nothing when the question is answered no' {
+                InModuleScope TestEnvironment {
+                    Mock Confirm-TestTeardown { $false }
+
+                    $null = Remove-AuthentikEnvironment
+
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                    Should-NotInvoke Get-AuthentikSeededObject
+                    $script:Deleted | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'names every type the run deletes in its one question, and none it keeps' {
+                InModuleScope TestEnvironment {
+                    $script:Asked = [System.Collections.Generic.List[string]]::new()
+                    Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
+                    $types = $script:AuthentikTeardownType
+                    $kept = @('Flows', 'Roles')
+
+                    $null = Remove-AuthentikEnvironment -Keep $kept
+
+                    $script:Asked | Should-BeCollection -Count 1
+                    $wrong = @(foreach ($name in $types.Keys) {
+                            if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
+                        })
+                    ($wrong -join ', ') | Should-Be ''
+                }
+            }
+
+            It 'describes exactly the types -Keep accepts' {
+                InModuleScope TestEnvironment {
+                    $keep = (Get-Command -Name Remove-AuthentikEnvironment).Parameters['Keep']
+                    $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
+                    $set | Should-BeCollection -Count 1
+                    (@($set[0].ValidValues | Sort-Object) -join ', ') |
+                        Should-Be (@($script:AuthentikTeardownType.Keys | Sort-Object) -join ', ')
+                }
             }
         }
     }

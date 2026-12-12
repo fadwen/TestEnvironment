@@ -45,61 +45,70 @@ Describe 'New-AuthentikEntitlement' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'creates every entitlement on its seeded application with the prefix, the tag and its key' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikEntitlement -PassThru -Confirm:$false
+    Context 'Parameter Validation' {
 
-            $r.TotalEntitlements | Should-Be 6
-            $r.CreatedEntitlements | Should-Be 6
-            $r.Errors | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
-            ($script:Created | Where-Object { $_.attributes.labKey -eq 'payroll/Administrator' }).app | Should-Be 'app-payroll'
-        }
-    }
+        It 'selects by Application/Name and refuses a key the CSV does not define' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikEntitlement -EntitlementName expenses/Approver -PassThru -Confirm:$false
+                $r.Entitlements[0].Key | Should-Be 'expenses/Approver'
+                $r.Entitlements[0].Application | Should-Be 'zz-test-expenses'
 
-    It 'selects by Application/Name and refuses a key the CSV does not define' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikEntitlement -EntitlementName expenses/Approver -PassThru -Confirm:$false
-            $r.Entitlements[0].Key | Should-Be 'expenses/Approver'
-            $r.Entitlements[0].Application | Should-Be 'zz-test-expenses'
-
-            { New-AuthentikEntitlement -EntitlementName expenses/Nothing -Confirm:$false } | Should-Throw -ExceptionMessage '*expenses/Nothing*'
-        }
-    }
-
-    It 'skips an entitlement whose application does not exist and reports it' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @() }
-
-            $r = New-AuthentikEntitlement -EntitlementName wiki/Reader -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.CreatedEntitlements | Should-Be 0
-            @($r.Errors).Count | Should-Be 1
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
-        }
-    }
-
-    It 'updates an entitlement that already exists rather than creating a second' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                if ($Type -eq 'Applications') { return @([PSCustomObject]@{ pk = 'app-wiki'; slug = 'zz-test-wiki'; pbm_uuid = 'pbm-wiki' }) }
-                if ($Type -eq 'Entitlements') { return @([PSCustomObject]@{ pbm_uuid = 'ent-existing'; name = 'ZZ-TEST-Editor'; attributes = [PSCustomObject]@{ labKey = 'wiki/Editor' } }) }
-                @()
+                { New-AuthentikEntitlement -EntitlementName expenses/Nothing -Confirm:$false } | Should-Throw -ExceptionMessage '*expenses/Nothing*'
             }
-
-            $r = New-AuthentikEntitlement -EntitlementName wiki/Editor -PassThru -Confirm:$false
-
-            $r.UpdatedEntitlements | Should-Be 1
-            $r.CreatedEntitlements | Should-Be 0
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/core/application_entitlements/ent-existing/' }
         }
     }
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikEntitlement -WhatIf
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+    Context 'Core Functionality' {
+
+        It 'creates every entitlement on its seeded application with the prefix, the tag and its key' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikEntitlement -PassThru -Confirm:$false
+
+                $r.TotalEntitlements | Should-Be 6
+                $r.CreatedEntitlements | Should-Be 6
+                $r.Errors | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
+                ($script:Created | Where-Object { $_.attributes.labKey -eq 'payroll/Administrator' }).app | Should-Be 'app-payroll'
+            }
+        }
+
+        It 'updates an entitlement that already exists rather than creating a second' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Applications') { return @([PSCustomObject]@{ pk = 'app-wiki'; slug = 'zz-test-wiki'; pbm_uuid = 'pbm-wiki' }) }
+                    if ($Type -eq 'Entitlements') { return @([PSCustomObject]@{ pbm_uuid = 'ent-existing'; name = 'ZZ-TEST-Editor'; attributes = [PSCustomObject]@{ labKey = 'wiki/Editor' } }) }
+                    @()
+                }
+
+                $r = New-AuthentikEntitlement -EntitlementName wiki/Editor -PassThru -Confirm:$false
+
+                $r.UpdatedEntitlements | Should-Be 1
+                $r.CreatedEntitlements | Should-Be 0
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/core/application_entitlements/ent-existing/' }
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikEntitlement -WhatIf
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'skips an entitlement whose application does not exist and reports it' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @() }
+
+                $r = New-AuthentikEntitlement -EntitlementName wiki/Reader -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.CreatedEntitlements | Should-Be 0
+                @($r.Errors).Count | Should-Be 1
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
+            }
         }
     }
 }

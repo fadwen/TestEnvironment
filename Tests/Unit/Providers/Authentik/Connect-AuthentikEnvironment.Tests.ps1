@@ -35,70 +35,76 @@ Describe 'Connect-AuthentikEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'proves the token against the current-user endpoint before storing anything' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-AuthentikRequest { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Invalid token.' }
+    Context 'Parameter Validation' {
 
-            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken } |
-                Should-Throw -ExceptionMessage '*Could not authenticate*'
-
-            $script:AuthentikConnection | Should-BeNull
-        }
-    }
-
-    It 'stores the connection with the identity the token belongs to' {
-        InModuleScope TestEnvironment {
-            Connect-AuthentikEnvironment -BaseUrl 'https://auth.example.com/' -ApiToken $script:TestToken
-
-            $script:AuthentikConnection.BaseUrl | Should-Be 'https://auth.example.com'
-            $script:AuthentikConnection.AuthorizationHeader | Should-Be 'Bearer ak-token'
-            $script:AuthentikConnection.Identity | Should-Be 'akadmin'
-            $script:AuthentikConnection.AuthType | Should-Be 'ApiToken'
-            $script:AuthentikConnection.Prefix | Should-Be 'ZZ-TEST-'
-            $script:AuthentikConnection.SeedTag | Should-Be 'ZZ-TEST-seed'
-        }
-    }
-
-    It 'never returns the Authorization header' {
-        InModuleScope TestEnvironment {
-            $result = Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken -PassThru
-
-            $result.PSObject.Properties.Name | Should-NotContainCollection @('AuthorizationHeader')
-            ($result | ConvertTo-Json -Depth 3) | Should-NotMatchString 'ak-token'
-            $result.Identity | Should-Be 'akadmin'
-        }
-    }
-
-    It 'rejects a prefix with no trailing separator' {
-        InModuleScope TestEnvironment {
-            { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-AuthentikEnvironment'
-        }
-    }
-
-    It 'reads the record rather than asking for a token under -ServiceAccount' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikCredentialPath { 'C:\record.json' }
-            Mock Import-AuthentikCredential {
-                [PSCustomObject]@{ BaseUrl = 'https://auth.example.com'; Username = 'zz-test-automation'; UserPk = 9; Token = 'svc-token'; Protection = 'DPAPI' }
+        It 'rejects a prefix with no trailing separator' {
+            InModuleScope TestEnvironment {
+                { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-AuthentikEnvironment'
             }
-            Mock Invoke-AuthentikRequest { [PSCustomObject]@{ user = [PSCustomObject]@{ username = 'zz-test-automation' } } }
-
-            Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ServiceAccount
-
-            $script:AuthentikConnection.AuthType | Should-Be 'ServiceAccount'
-            $script:AuthentikConnection.AuthorizationHeader | Should-Be 'Bearer svc-token'
-            $script:AuthentikConnection.CredentialPath | Should-Be 'C:\record.json'
-            Should-Invoke Import-AuthentikCredential -Times 1 -Exactly
         }
     }
 
-    It 'clears the connection on disconnect' {
-        InModuleScope TestEnvironment {
-            Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken
-            $result = Disconnect-AuthentikEnvironment -Confirm:$false -PassThru
+    Context 'Core Functionality' {
 
-            $script:AuthentikConnection | Should-BeNull
-            $result.BaseUrl | Should-Be 'https://auth.example.com'
+        It 'proves the token against the current-user endpoint before storing anything' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Invalid token.' }
+
+                { Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken } |
+                    Should-Throw -ExceptionMessage '*Could not authenticate*'
+
+                $script:AuthentikConnection | Should-BeNull
+            }
+        }
+
+        It 'stores the connection with the identity the token belongs to' {
+            InModuleScope TestEnvironment {
+                Connect-AuthentikEnvironment -BaseUrl 'https://auth.example.com/' -ApiToken $script:TestToken
+
+                $script:AuthentikConnection.BaseUrl | Should-Be 'https://auth.example.com'
+                $script:AuthentikConnection.AuthorizationHeader | Should-Be 'Bearer ak-token'
+                $script:AuthentikConnection.Identity | Should-Be 'akadmin'
+                $script:AuthentikConnection.AuthType | Should-Be 'ApiToken'
+                $script:AuthentikConnection.Prefix | Should-Be 'ZZ-TEST-'
+                $script:AuthentikConnection.SeedTag | Should-Be 'ZZ-TEST-seed'
+            }
+        }
+
+        It 'never returns the Authorization header' {
+            InModuleScope TestEnvironment {
+                $result = Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken -PassThru
+
+                $result.PSObject.Properties.Name | Should-NotContainCollection @('AuthorizationHeader')
+                ($result | ConvertTo-Json -Depth 3) | Should-NotMatchString 'ak-token'
+                $result.Identity | Should-Be 'akadmin'
+            }
+        }
+
+        It 'reads the record rather than asking for a token under -ServiceAccount' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikCredentialPath { 'C:\record.json' }
+                Mock Import-AuthentikCredential {
+                    [PSCustomObject]@{ BaseUrl = 'https://auth.example.com'; Username = 'zz-test-automation'; UserPk = 9; Token = 'svc-token'; Protection = 'DPAPI' }
+                }
+                Mock Invoke-AuthentikRequest { [PSCustomObject]@{ user = [PSCustomObject]@{ username = 'zz-test-automation' } } }
+
+                Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ServiceAccount
+
+                $script:AuthentikConnection.AuthType | Should-Be 'ServiceAccount'
+                $script:AuthentikConnection.AuthorizationHeader | Should-Be 'Bearer svc-token'
+                $script:AuthentikConnection.CredentialPath | Should-Be 'C:\record.json'
+                Should-Invoke Import-AuthentikCredential -Times 1 -Exactly
+            }
+        }
+
+        It 'clears the connection on disconnect' {
+            InModuleScope TestEnvironment {
+                Connect-AuthentikEnvironment -BaseUrl https://auth.example.com -ApiToken $script:TestToken
+                $result = Disconnect-AuthentikEnvironment -Confirm:$false -PassThru
+
+                $script:AuthentikConnection | Should-BeNull
+                $result.BaseUrl | Should-Be 'https://auth.example.com'
+            }
         }
     }
 }

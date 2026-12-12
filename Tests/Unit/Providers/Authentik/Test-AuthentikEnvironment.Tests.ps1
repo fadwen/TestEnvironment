@@ -63,69 +63,72 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'passes against an instance that holds exactly what the data describes, and counts the rest' {
-        InModuleScope TestEnvironment {
-            $result = Test-AuthentikEnvironment -Quiet
+    Context 'Core Functionality' {
 
-            $result.Provider | Should-Be 'Authentik'
-            $result.Target | Should-Be 'https://auth.example.com'
-            $result.Passed | Should-BeTrue
-            @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
+        It 'passes against an instance that holds exactly what the data describes, and counts the rest' {
+            InModuleScope TestEnvironment {
+                $result = Test-AuthentikEnvironment -Quiet
 
-            ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
-            ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $result.Provider | Should-Be 'Authentik'
+                $result.Target | Should-Be 'https://auth.example.com'
+                $result.Passed | Should-BeTrue
+                @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
 
-            $flows = $result.Checks | Where-Object { $_.Name -eq 'Flows' }
-            $flows.Kind | Should-Be 'Count'
-            $flows.Found | Should-Be 2
-            $flows.Passed | Should-BeNull
-            @($result.Checks | Where-Object { $_.Name -eq 'Tokens' }).Count | Should-Be 1
+                ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
+                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+
+                $flows = $result.Checks | Where-Object { $_.Name -eq 'Flows' }
+                $flows.Kind | Should-Be 'Count'
+                $flows.Found | Should-Be 2
+                $flows.Passed | Should-BeNull
+                @($result.Checks | Where-Object { $_.Name -eq 'Tokens' }).Count | Should-Be 1
+            }
         }
-    }
 
-    It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
-        InModuleScope TestEnvironment {
-            $gone = $script:Fixture.Users | Where-Object { $_.username -eq 'awhitfield' }
-            $null = $script:Fixture.Users.Remove($gone)
+        It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
+            InModuleScope TestEnvironment {
+                $gone = $script:Fixture.Users | Where-Object { $_.username -eq 'awhitfield' }
+                $null = $script:Fixture.Users.Remove($gone)
 
-            $jose = $script:Fixture.Users | Where-Object { $_.username -eq 'jnino' }
-            $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
-            ($decomposed -eq $jose.name) | Should-BeTrue
-            $jose.name = $decomposed
+                $jose = $script:Fixture.Users | Where-Object { $_.username -eq 'jnino' }
+                $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
+                ($decomposed -eq $jose.name) | Should-BeTrue
+                $jose.name = $decomposed
 
-            $script:Fixture.Groups.Add([PSCustomObject]@{ pk = 'stray'; name = 'ZZ-TEST-Stray' })
+                $script:Fixture.Groups.Add([PSCustomObject]@{ pk = 'stray'; name = 'ZZ-TEST-Stray' })
 
-            $result = Test-AuthentikEnvironment -Quiet
-            $result.Passed | Should-BeFalse
+                $result = Test-AuthentikEnvironment -Quiet
+                $result.Passed | Should-BeFalse
 
-            @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('awhitfield')
-            $names = $result.Checks | Where-Object { $_.Name -eq 'User names' }
-            @($names.Missing).Count | Should-Be 1
-            $names.Missing[0] | Should-MatchString '^jnino:'
-            @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+                @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('awhitfield')
+                $names = $result.Checks | Where-Object { $_.Name -eq 'User names' }
+                @($names.Missing).Count | Should-Be 1
+                $names.Missing[0] | Should-MatchString '^jnino:'
+                @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+            }
         }
-    }
 
-    It 'names a membership the data lists and the instance lacks, and forgives one it never listed' {
-        InModuleScope TestEnvironment {
-            $user = @($script:Fixture.Users | Where-Object { @($_.groups).Count -gt 1 } | Sort-Object username)[0]
-            $droppedKey = $user.groups[0]
-            $user.groups = @($user.groups | Select-Object -Skip 1) + @('stray')
-            $script:Fixture.Groups.Add([PSCustomObject]@{ pk = 'stray'; name = 'ZZ-TEST-Stray' })
-            $droppedName = ($script:Fixture.Groups | Where-Object { $_.pk -eq $droppedKey }).name
+        It 'names a membership the data lists and the instance lacks, and forgives one it never listed' {
+            InModuleScope TestEnvironment {
+                $user = @($script:Fixture.Users | Where-Object { @($_.groups).Count -gt 1 } | Sort-Object username)[0]
+                $droppedKey = $user.groups[0]
+                $user.groups = @($user.groups | Select-Object -Skip 1) + @('stray')
+                $script:Fixture.Groups.Add([PSCustomObject]@{ pk = 'stray'; name = 'ZZ-TEST-Stray' })
+                $droppedName = ($script:Fixture.Groups | Where-Object { $_.pk -eq $droppedKey }).name
 
-            $check = (Test-AuthentikEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
-            $check.Passed | Should-BeFalse
-            @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $droppedName, $user.username)
-            @($check.Unexpected) | Should-BeCollection -Count 0
+                $check = (Test-AuthentikEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $droppedName, $user.username)
+                @($check.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'compares no memberships under -SkipMembership and prints nothing under -Quiet' {
-        InModuleScope TestEnvironment {
-            $result = Test-AuthentikEnvironment -SkipMembership -Quiet
-            @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Write-TestMessage
+        It 'compares no memberships under -SkipMembership and prints nothing under -Quiet' {
+            InModuleScope TestEnvironment {
+                $result = Test-AuthentikEnvironment -SkipMembership -Quiet
+                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                Should-NotInvoke Write-TestMessage
+            }
         }
     }
 }

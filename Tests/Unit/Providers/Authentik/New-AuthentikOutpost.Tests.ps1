@@ -49,64 +49,70 @@ Describe 'New-AuthentikOutpost' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'creates every outpost with the prefix, its type and the providers of the applications it names' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikOutpost -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $r.TotalOutposts | Should-Be 3
-            $r.CreatedOutposts | Should-Be 3
-            $r.Errors | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
-            ($script:Created | Where-Object { $_.type -eq 'ldap' }).providers | Should-BeCollection @(12)
-            ($script:Created | Where-Object { $_.type -eq 'radius' }).providers | Should-BeCollection @(13)
-            ($script:Created | Where-Object { $_.type -eq 'proxy' }).providers | Should-BeCollection @(11)
+        It 'creates every outpost with the prefix, its type and the providers of the applications it names' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikOutpost -PassThru -Confirm:$false
+
+                $r.TotalOutposts | Should-Be 3
+                $r.CreatedOutposts | Should-Be 3
+                $r.Errors | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
+                ($script:Created | Where-Object { $_.type -eq 'ldap' }).providers | Should-BeCollection @(12)
+                ($script:Created | Where-Object { $_.type -eq 'radius' }).providers | Should-BeCollection @(13)
+                ($script:Created | Where-Object { $_.type -eq 'proxy' }).providers | Should-BeCollection @(11)
+            }
         }
-    }
 
-    It 'never sets a service connection, so nothing is deployed' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikOutpost -Confirm:$false
-            @($script:Created | Where-Object { $_.ContainsKey('service_connection') }) | Should-BeCollection -Count 0
-            @($script:Created | Where-Object { $_.config.authentik_host -ne 'https://auth.example.com' }) | Should-BeCollection -Count 0
+        It 'never sets a service connection, so nothing is deployed' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikOutpost -Confirm:$false
+                @($script:Created | Where-Object { $_.ContainsKey('service_connection') }) | Should-BeCollection -Count 0
+                @($script:Created | Where-Object { $_.config.authentik_host -ne 'https://auth.example.com' }) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'refuses to put a provider of the wrong kind on an outpost and says so' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                if ($Type -eq 'Applications') {
-                    return @([PSCustomObject]@{ slug = 'zz-test-intranet'; provider = 14; provider_obj = [PSCustomObject]@{ component = 'ak-provider-oauth2-form'; name = 'x' } })
+        It 'updates an outpost that already exists rather than creating a second' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Outposts') { return @([PSCustomObject]@{ pk = 'op-existing'; name = 'ZZ-TEST-Edge Proxy' }) }
+                    if ($Type -eq 'Applications') { return @([PSCustomObject]@{ slug = 'zz-test-intranet'; provider = 11; provider_obj = [PSCustomObject]@{ component = 'ak-provider-proxy-form'; name = 'x' } }) }
+                    @()
                 }
-                @()
+
+                $r = New-AuthentikOutpost -OutpostName 'Edge Proxy' -PassThru -Confirm:$false
+
+                $r.UpdatedOutposts | Should-Be 1
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/outposts/instances/op-existing/' }
             }
+        }
 
-            $r = New-AuthentikOutpost -OutpostName 'Edge Proxy' -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.CreatedOutposts | Should-Be 1
-            @($r.Errors).Count | Should-Be 1
-            $script:Created[0].providers | Should-BeCollection -Count 0
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikOutpost -WhatIf
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+            }
         }
     }
 
-    It 'updates an outpost that already exists rather than creating a second' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                if ($Type -eq 'Outposts') { return @([PSCustomObject]@{ pk = 'op-existing'; name = 'ZZ-TEST-Edge Proxy' }) }
-                if ($Type -eq 'Applications') { return @([PSCustomObject]@{ slug = 'zz-test-intranet'; provider = 11; provider_obj = [PSCustomObject]@{ component = 'ak-provider-proxy-form'; name = 'x' } }) }
-                @()
+    Context 'Error Handling' {
+
+        It 'refuses to put a provider of the wrong kind on an outpost and says so' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Applications') {
+                        return @([PSCustomObject]@{ slug = 'zz-test-intranet'; provider = 14; provider_obj = [PSCustomObject]@{ component = 'ak-provider-oauth2-form'; name = 'x' } })
+                    }
+                    @()
+                }
+
+                $r = New-AuthentikOutpost -OutpostName 'Edge Proxy' -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.CreatedOutposts | Should-Be 1
+                @($r.Errors).Count | Should-Be 1
+                $script:Created[0].providers | Should-BeCollection -Count 0
             }
-
-            $r = New-AuthentikOutpost -OutpostName 'Edge Proxy' -PassThru -Confirm:$false
-
-            $r.UpdatedOutposts | Should-Be 1
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/outposts/instances/op-existing/' }
-        }
-    }
-
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikOutpost -WhatIf
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
         }
     }
 }

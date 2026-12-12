@@ -56,136 +56,142 @@ Describe 'New-AuthentikPolicy' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'creates every policy and binds the targeted ones to the application by its policy-binding UUID' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikPolicy -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $r.CreatedPolicies | Should-Be 7
-            $r.BindingsCreated | Should-Be 5
-            $r.Errors | Should-BeCollection -Count 0
-            @($script:BindingBodies | Where-Object { $_.target -notlike 'pbm-*' }) | Should-BeCollection -Count 0
-            ($script:BindingBodies | Where-Object { $_.policy -eq 'pol-1' }).target | Should-Be 'pbm-payroll'
-        }
-    }
+        It 'creates every policy and binds the targeted ones to the application by its policy-binding UUID' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikPolicy -PassThru -Confirm:$false
 
-    It 'sends each typed policy to its own endpoint with its settings typed' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikPolicy -PolicyName 'Strong Password', 'Reputation Guard', 'Allowed Countries', 'Login Failures' -Confirm:$false
-
-            $script:PolicyPaths | Should-BeCollection @('/policies/password/', '/policies/reputation/', '/policies/geoip/', '/policies/event_matcher/')
-
-            $password = $script:PolicyBodies[0]
-            $password.length_min | Should-Be 12
-            ($password.length_min -is [int]) | Should-BeTrue
-            $password.check_zxcvbn | Should-BeTrue
-            $password.error_message | Should-MatchString ','
-            $password.ContainsKey('expression') | Should-BeFalse
-
-            $script:PolicyBodies[1].threshold | Should-Be -5
-            @($script:PolicyBodies[2].countries) | Should-BeCollection @('US', 'GB', 'DE', 'CH', 'ES', 'JP')
-            $script:PolicyBodies[3].action | Should-Be 'login_failed'
-        }
-    }
-
-    It 'creates a policy with no target unbound, and that is not an error' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikPolicy -PolicyName 'Strong Password', 'Login Failures' -PassThru -Confirm:$false
-
-            $r.BindingsCreated | Should-Be 0
-            $r.Errors | Should-BeCollection -Count 0
-            @($r.Policies | Where-Object Bound) | Should-BeCollection -Count 0
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Path -eq '/policies/bindings/' }
-        }
-    }
-
-    It 'updates an existing policy at the endpoint its own type owns' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                if ($Type -eq 'Policies') { return @([PSCustomObject]@{ pk = 'pol-geo'; name = 'ZZ-TEST-Allowed Countries'; meta_model_name = 'authentik_policies_geoip.geoippolicy' }) }
-                @()
+                $r.CreatedPolicies | Should-Be 7
+                $r.BindingsCreated | Should-Be 5
+                $r.Errors | Should-BeCollection -Count 0
+                @($script:BindingBodies | Where-Object { $_.target -notlike 'pbm-*' }) | Should-BeCollection -Count 0
+                ($script:BindingBodies | Where-Object { $_.policy -eq 'pol-1' }).target | Should-Be 'pbm-payroll'
             }
-            Mock Invoke-AuthentikRequest { if ($Method -eq 'PATCH') { return [PSCustomObject]@{ pk = 'pol-geo' } }; return @() }
-
-            $r = New-AuthentikPolicy -PolicyName 'Allowed Countries' -SkipBinding -PassThru -Confirm:$false
-
-            $r.UpdatedPolicies | Should-Be 1
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/policies/geoip/pol-geo/' }
         }
-    }
 
-    It 'refuses to turn an existing policy into a different type' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject {
-                if ($Type -eq 'Policies') { return @([PSCustomObject]@{ pk = 'pol-x'; name = 'ZZ-TEST-Allowed Countries'; meta_model_name = 'authentik_policies_expression.expressionpolicy' }) }
-                @()
+        It 'sends each typed policy to its own endpoint with its settings typed' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikPolicy -PolicyName 'Strong Password', 'Reputation Guard', 'Allowed Countries', 'Login Failures' -Confirm:$false
+
+                $script:PolicyPaths | Should-BeCollection @('/policies/password/', '/policies/reputation/', '/policies/geoip/', '/policies/event_matcher/')
+
+                $password = $script:PolicyBodies[0]
+                $password.length_min | Should-Be 12
+                ($password.length_min -is [int]) | Should-BeTrue
+                $password.check_zxcvbn | Should-BeTrue
+                $password.error_message | Should-MatchString ','
+                $password.ContainsKey('expression') | Should-BeFalse
+
+                $script:PolicyBodies[1].threshold | Should-Be -5
+                @($script:PolicyBodies[2].countries) | Should-BeCollection @('US', 'GB', 'DE', 'CH', 'ES', 'JP')
+                $script:PolicyBodies[3].action | Should-Be 'login_failed'
             }
-
-            $r = New-AuthentikPolicy -PolicyName 'Allowed Countries' -SkipBinding -PassThru -Confirm:$false -ErrorAction SilentlyContinue
-
-            $r.UpdatedPolicies | Should-Be 0
-            @($r.Errors).Count | Should-Be 1
-            $r.Errors[0] | Should-MatchString 'Expression policy'
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -in 'PATCH', 'POST' }
         }
-    }
 
-    It 'substitutes the prefix into an expression that names a seeded group' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikPolicy -PolicyName 'Finance Only' -Confirm:$false
-            $script:PolicyBodies[0].expression | Should-MatchString 'name="ZZ-TEST-Department Finance"'
-            $script:PolicyBodies[0].expression | Should-NotMatchString '\{prefix\}'
-        }
-    }
+        It 'creates a policy with no target unbound, and that is not an error' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikPolicy -PolicyName 'Strong Password', 'Login Failures' -PassThru -Confirm:$false
 
-    It 'turns the literal line break in the CSV into a real one' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikPolicy -PolicyName 'Business Hours' -Confirm:$false
-            $script:PolicyBodies[0].expression | Should-MatchString "import datetime`nreturn"
-        }
-    }
-
-    It 'binds the business-hours policy disabled' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikPolicy -PolicyName 'Business Hours' -Confirm:$false
-            $script:BindingBodies[0].enabled | Should-BeFalse
-            $script:BindingBodies[0].target | Should-Be 'pbm-expenses'
-        }
-    }
-
-    It 'does not stack a second binding on a re-run' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-AuthentikRequest {
-                if ($Method -eq 'GET' -and $Path -eq '/policies/bindings/') { return @([PSCustomObject]@{ pk = 'existing' }) }
-                if ($Method -eq 'POST' -and $Path -eq '/policies/expression/') { return [PSCustomObject]@{ pk = 'pol-1' } }
-                if ($Method -eq 'POST' -and $Path -eq '/policies/bindings/') { $script:BindingBodies.Add($Body) }
-                return $null
+                $r.BindingsCreated | Should-Be 0
+                $r.Errors | Should-BeCollection -Count 0
+                @($r.Policies | Where-Object Bound) | Should-BeCollection -Count 0
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Path -eq '/policies/bindings/' }
             }
+        }
 
-            $r = New-AuthentikPolicy -PolicyName 'Deny Contractors' -PassThru -Confirm:$false
+        It 'updates an existing policy at the endpoint its own type owns' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Policies') { return @([PSCustomObject]@{ pk = 'pol-geo'; name = 'ZZ-TEST-Allowed Countries'; meta_model_name = 'authentik_policies_geoip.geoippolicy' }) }
+                    @()
+                }
+                Mock Invoke-AuthentikRequest { if ($Method -eq 'PATCH') { return [PSCustomObject]@{ pk = 'pol-geo' } }; return @() }
 
-            $r.BindingsCreated | Should-Be 0
-            $r.Policies[0].Bound | Should-BeTrue
+                $r = New-AuthentikPolicy -PolicyName 'Allowed Countries' -SkipBinding -PassThru -Confirm:$false
+
+                $r.UpdatedPolicies | Should-Be 1
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Path -eq '/policies/geoip/pol-geo/' }
+            }
+        }
+
+        It 'substitutes the prefix into an expression that names a seeded group' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikPolicy -PolicyName 'Finance Only' -Confirm:$false
+                $script:PolicyBodies[0].expression | Should-MatchString 'name="ZZ-TEST-Department Finance"'
+                $script:PolicyBodies[0].expression | Should-NotMatchString '\{prefix\}'
+            }
+        }
+
+        It 'turns the literal line break in the CSV into a real one' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikPolicy -PolicyName 'Business Hours' -Confirm:$false
+                $script:PolicyBodies[0].expression | Should-MatchString "import datetime`nreturn"
+            }
+        }
+
+        It 'binds the business-hours policy disabled' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikPolicy -PolicyName 'Business Hours' -Confirm:$false
+                $script:BindingBodies[0].enabled | Should-BeFalse
+                $script:BindingBodies[0].target | Should-Be 'pbm-expenses'
+            }
+        }
+
+        It 'does not stack a second binding on a re-run' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/policies/bindings/') { return @([PSCustomObject]@{ pk = 'existing' }) }
+                    if ($Method -eq 'POST' -and $Path -eq '/policies/expression/') { return [PSCustomObject]@{ pk = 'pol-1' } }
+                    if ($Method -eq 'POST' -and $Path -eq '/policies/bindings/') { $script:BindingBodies.Add($Body) }
+                    return $null
+                }
+
+                $r = New-AuthentikPolicy -PolicyName 'Deny Contractors' -PassThru -Confirm:$false
+
+                $r.BindingsCreated | Should-Be 0
+                $r.Policies[0].Bound | Should-BeTrue
+            }
+        }
+
+        It 'creates no bindings under -SkipBinding' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikPolicy -SkipBinding -PassThru -Confirm:$false
+                $r.BindingsCreated | Should-Be 0
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Path -eq '/policies/bindings/' }
+            }
         }
     }
 
-    It 'reports a missing target and leaves the policy unbound' {
-        InModuleScope TestEnvironment {
-            Mock Get-AuthentikSeededObject { @() }
+    Context 'Error Handling' {
 
-            $r = New-AuthentikPolicy -PolicyName 'Deny Contractors' -PassThru -Confirm:$false -WarningAction SilentlyContinue
+        It 'refuses to turn an existing policy into a different type' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Policies') { return @([PSCustomObject]@{ pk = 'pol-x'; name = 'ZZ-TEST-Allowed Countries'; meta_model_name = 'authentik_policies_expression.expressionpolicy' }) }
+                    @()
+                }
 
-            $r.CreatedPolicies | Should-Be 1
-            $r.BindingsCreated | Should-Be 0
-            @($r.Errors).Count | Should-Be 1
-            $r.Policies[0].Bound | Should-BeFalse
+                $r = New-AuthentikPolicy -PolicyName 'Allowed Countries' -SkipBinding -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+                $r.UpdatedPolicies | Should-Be 0
+                @($r.Errors).Count | Should-Be 1
+                $r.Errors[0] | Should-MatchString 'Expression policy'
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -in 'PATCH', 'POST' }
+            }
         }
-    }
 
-    It 'creates no bindings under -SkipBinding' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikPolicy -SkipBinding -PassThru -Confirm:$false
-            $r.BindingsCreated | Should-Be 0
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Path -eq '/policies/bindings/' }
+        It 'reports a missing target and leaves the policy unbound' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { @() }
+
+                $r = New-AuthentikPolicy -PolicyName 'Deny Contractors' -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.CreatedPolicies | Should-Be 1
+                $r.BindingsCreated | Should-Be 0
+                @($r.Errors).Count | Should-Be 1
+                $r.Policies[0].Bound | Should-BeFalse
+            }
         }
     }
 }

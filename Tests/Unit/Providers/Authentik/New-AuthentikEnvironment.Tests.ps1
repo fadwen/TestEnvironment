@@ -52,68 +52,75 @@ Describe 'New-AuthentikEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'runs the steps in dependency order' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikEnvironment -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings', 'Entitlements', 'Policies', 'NotificationRules', 'Bindings', 'Tokens', 'Invitations')
-        }
-    }
+    Context 'Core Functionality' {
 
-    It 'skips what it is told to and attempts the rest' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikEnvironment -Skip Policies, NotificationRules -PassThru -Confirm:$false
-
-            $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings', 'Entitlements', 'Bindings', 'Tokens', 'Invitations')
-            $r.Operations.Policies.Attempted | Should-BeFalse
-            $r.Summary.TotalOperations | Should-Be 11
-            $r.Summary.SuccessfulOperations | Should-Be 11
-        }
-    }
-
-    It 'counts a step that returned errors as failed, even though it did not throw' {
-        InModuleScope TestEnvironment {
-            Mock New-AuthentikUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ CreatedUsers = 8; Errors = @('two users failed') } }
-
-            $r = New-AuthentikEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
-
-            $r.Operations.Users.Success | Should-BeFalse
-            $r.Summary.FailedOperations | Should-Be 1
-            $r.Summary.SuccessfulOperations | Should-Be 12
-        }
-    }
-
-    It 'keeps going when a step throws' {
-        InModuleScope TestEnvironment {
-            Mock New-AuthentikApplication { throw 'flows missing' }
-
-            $r = New-AuthentikEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
-
-            $r.Operations.Applications.Results | Should-MatchString 'flows missing'
-            $script:StepOrder | Should-ContainCollection @('Policies', 'NotificationRules')
-        }
-    }
-
-    It 'passes the account password through to the users step only' {
-        InModuleScope TestEnvironment {
-            $password = [System.Security.SecureString]::new()
-            foreach ($c in 'Lab-Pass-1'.ToCharArray()) { $password.AppendChar($c) }
-
-            $null = New-AuthentikEnvironment -AccountPassword $password -Confirm:$false
-
-            Should-Invoke New-AuthentikUser -Times 1 -Exactly -ParameterFilter { $null -ne $AccountPassword }
-        }
-    }
-
-    Context 'The suite reaches no instance' {
-        It 'makes no HTTP call, whatever steps the orchestrator gains later' {
+        It 'runs the steps in dependency order' {
             InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest { throw 'A unit test attempted a real HTTP request.' }
-                Mock Invoke-RestMethod { throw 'A unit test attempted a real HTTP request.' }
+                $null = New-AuthentikEnvironment -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings', 'Entitlements', 'Policies', 'NotificationRules', 'Bindings', 'Tokens', 'Invitations')
+            }
+        }
 
-                New-AuthentikEnvironment -PassThru -Confirm:$false | Out-Null
+        It 'skips what it is told to and attempts the rest' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikEnvironment -Skip Policies, NotificationRules -PassThru -Confirm:$false
 
-                Should-NotInvoke Invoke-WebRequest
-                Should-NotInvoke Invoke-RestMethod
+                $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings', 'Entitlements', 'Bindings', 'Tokens', 'Invitations')
+                $r.Operations.Policies.Attempted | Should-BeFalse
+                $r.Summary.TotalOperations | Should-Be 11
+                $r.Summary.SuccessfulOperations | Should-Be 11
+            }
+        }
+
+        It 'passes the account password through to the users step only' {
+            InModuleScope TestEnvironment {
+                $password = [System.Security.SecureString]::new()
+                foreach ($c in 'Lab-Pass-1'.ToCharArray()) { $password.AppendChar($c) }
+
+                $null = New-AuthentikEnvironment -AccountPassword $password -Confirm:$false
+
+                Should-Invoke New-AuthentikUser -Times 1 -Exactly -ParameterFilter { $null -ne $AccountPassword }
+            }
+        }
+
+        Context 'The suite reaches no instance' {
+
+            It 'makes no HTTP call, whatever steps the orchestrator gains later' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest { throw 'A unit test attempted a real HTTP request.' }
+                    Mock Invoke-RestMethod { throw 'A unit test attempted a real HTTP request.' }
+
+                    New-AuthentikEnvironment -PassThru -Confirm:$false | Out-Null
+
+                    Should-NotInvoke Invoke-WebRequest
+                    Should-NotInvoke Invoke-RestMethod
+                }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'counts a step that returned errors as failed, even though it did not throw' {
+            InModuleScope TestEnvironment {
+                Mock New-AuthentikUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ CreatedUsers = 8; Errors = @('two users failed') } }
+
+                $r = New-AuthentikEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+                $r.Operations.Users.Success | Should-BeFalse
+                $r.Summary.FailedOperations | Should-Be 1
+                $r.Summary.SuccessfulOperations | Should-Be 12
+            }
+        }
+
+        It 'keeps going when a step throws' {
+            InModuleScope TestEnvironment {
+                Mock New-AuthentikApplication { throw 'flows missing' }
+
+                $r = New-AuthentikEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+                $r.Operations.Applications.Results | Should-MatchString 'flows missing'
+                $script:StepOrder | Should-ContainCollection @('Policies', 'NotificationRules')
             }
         }
     }

@@ -52,97 +52,103 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'refuses to replace an existing account without -Force' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-AuthentikRequest {
-                if ($Method -eq 'GET' -and $Path -eq '/core/users/') { return @([PSCustomObject]@{ pk = 7; username = 'zz-test-automation' }) }
-                throw "unexpected $Method $Path"
-            }
+    Context 'Core Functionality' {
 
-            { New-AuthentikServiceApp -Confirm:$false } | Should-Throw -ExceptionMessage '*already exists*'
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
-        }
-    }
+        It 'creates the account, stamps it, grants it superuser rights, writes the record and proves the token' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikServiceApp -PassThru -Confirm:$false
 
-    It 'creates the account, stamps it, grants it superuser rights, writes the record and proves the token' {
-        InModuleScope TestEnvironment {
-            $r = New-AuthentikServiceApp -PassThru -Confirm:$false
+                $r.Username | Should-Be 'zz-test-automation'
+                $r.UserPk | Should-Be 42
+                $r.SuperuserGroup | Should-Be 'authentik Admins'
+                $r.HandoverVerified | Should-BeTrue
+                @($r.Warnings).Count | Should-Be 0
 
-            $r.Username | Should-Be 'zz-test-automation'
-            $r.UserPk | Should-Be 42
-            $r.SuperuserGroup | Should-Be 'authentik Admins'
-            $r.HandoverVerified | Should-BeTrue
-            @($r.Warnings).Count | Should-Be 0
-
-            $script:Calls.IndexOf('POST /core/users/service_account/') | Should-BeLessThan $script:Calls.IndexOf('PATCH /core/users/42/')
-            $script:Calls.IndexOf('PATCH /core/users/42/') | Should-BeLessThan $script:Calls.IndexOf('POST /core/groups/admins/add_user/')
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Body.path -eq 'zz-test' -and $Body.attributes.labSeedTag -eq 'ZZ-TEST-seed' }
-            Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { (ConvertFrom-TestSecureString -SecureString $Token) -eq 'new-token' -and $UserPk -eq 42 }
-        }
-    }
-
-    It 'asks for no group of its own' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikServiceApp -Confirm:$false
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
-                $Path -eq '/core/users/service_account/' -and $Body.create_group -eq $false
+                $script:Calls.IndexOf('POST /core/users/service_account/') | Should-BeLessThan $script:Calls.IndexOf('PATCH /core/users/42/')
+                $script:Calls.IndexOf('PATCH /core/users/42/') | Should-BeLessThan $script:Calls.IndexOf('POST /core/groups/admins/add_user/')
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PATCH' -and $Body.path -eq 'zz-test' -and $Body.attributes.labSeedTag -eq 'ZZ-TEST-seed' }
+                Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { (ConvertFrom-TestSecureString -SecureString $Token) -eq 'new-token' -and $UserPk -eq 42 }
             }
         }
-    }
 
-    It 'replaces the app-password token with a non-expiring api-intent token and stores that key' {
-        # The creation call's token is refused as a bearer credential: a live run answered
-        # 'Token invalid/expired'. The api-intent token is the one that works, and its key
-        # is only ever handed back by view_key.
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikServiceApp -Confirm:$false
-
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'DELETE' -and $Path -eq '/core/tokens/service-account-zz-test-automation-password/' }
-            Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/core/tokens/' -and $Body.intent -eq 'api' -and $Body.expiring -eq $false -and $Body.user -eq 42
+        It 'asks for no group of its own' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikServiceApp -Confirm:$false
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '/core/users/service_account/' -and $Body.create_group -eq $false
+                }
             }
-            Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { (ConvertFrom-TestSecureString -SecureString $Token) -eq 'new-token' }
-            # Decrypted before it is compared: a SecureString is never equal to text, so a
-            # comparison of the two could not fail whichever token was stored.
-            Should-NotInvoke Export-AuthentikCredential -ParameterFilter {
-                (ConvertFrom-TestSecureString -SecureString $Token) -eq 'app-password-token'
+        }
+
+        It 'replaces the app-password token with a non-expiring api-intent token and stores that key' {
+            # The creation call's token is refused as a bearer credential: a live run answered
+            # 'Token invalid/expired'. The api-intent token is the one that works, and its key
+            # is only ever handed back by view_key.
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikServiceApp -Confirm:$false
+
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'DELETE' -and $Path -eq '/core/tokens/service-account-zz-test-automation-password/' }
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/core/tokens/' -and $Body.intent -eq 'api' -and $Body.expiring -eq $false -and $Body.user -eq 42
+                }
+                Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter { (ConvertFrom-TestSecureString -SecureString $Token) -eq 'new-token' }
+                # Decrypted before it is compared: a SecureString is never equal to text, so a
+                # comparison of the two could not fail whichever token was stored.
+                Should-NotInvoke Export-AuthentikCredential -ParameterFilter {
+                    (ConvertFrom-TestSecureString -SecureString $Token) -eq 'app-password-token'
+                }
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-AuthentikServiceApp -WhatIf
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
+                Should-NotInvoke Export-AuthentikCredential
             }
         }
     }
 
-    It 'proves the vault before creating anything under -UseSecretStore' {
-        InModuleScope TestEnvironment {
-            Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
+    Context 'Error Handling' {
 
-            { New-AuthentikServiceApp -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
-        }
-    }
+        It 'refuses to replace an existing account without -Force' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/core/users/') { return @([PSCustomObject]@{ pk = 7; username = 'zz-test-automation' }) }
+                    throw "unexpected $Method $Path"
+                }
 
-    It 'reports the handover unverified when the new token does not authenticate' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-AuthentikRequest {
-                if ($Method -eq 'GET' -and $Path -eq '/core/users/') { return @() }
-                if ($Method -eq 'GET' -and $Path -eq '/core/groups/') { return @([PSCustomObject]@{ pk = 'admins'; name = 'authentik Admins' }) }
-                if ($Path -eq '/core/users/service_account/') { return [PSCustomObject]@{ token = 'x'; user_pk = 42 } }
-                if ($Method -eq 'GET' -and $Path -eq '/core/tokens/') { return @() }
-                if ($Path -like '*/view_key/') { return [PSCustomObject]@{ key = 'new-token' } }
-                if ($Path -eq '/core/users/me/') { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Invalid token.' }
-                return $null
+                { New-AuthentikServiceApp -Confirm:$false } | Should-Throw -ExceptionMessage '*already exists*'
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
             }
-
-            $r = New-AuthentikServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.HandoverVerified | Should-BeFalse
-            @($r.Warnings).Count | Should-Be 1
         }
-    }
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-AuthentikServiceApp -WhatIf
-            Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -ne 'GET' }
-            Should-NotInvoke Export-AuthentikCredential
+        It 'proves the vault before creating anything under -UseSecretStore' {
+            InModuleScope TestEnvironment {
+                Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
+
+                { New-AuthentikServiceApp -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
+                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'POST' }
+            }
+        }
+
+        It 'reports the handover unverified when the new token does not authenticate' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/core/users/') { return @() }
+                    if ($Method -eq 'GET' -and $Path -eq '/core/groups/') { return @([PSCustomObject]@{ pk = 'admins'; name = 'authentik Admins' }) }
+                    if ($Path -eq '/core/users/service_account/') { return [PSCustomObject]@{ token = 'x'; user_pk = 42 } }
+                    if ($Method -eq 'GET' -and $Path -eq '/core/tokens/') { return @() }
+                    if ($Path -like '*/view_key/') { return [PSCustomObject]@{ key = 'new-token' } }
+                    if ($Path -eq '/core/users/me/') { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Invalid token.' }
+                    return $null
+                }
+
+                $r = New-AuthentikServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.HandoverVerified | Should-BeFalse
+                @($r.Warnings).Count | Should-Be 1
+            }
         }
     }
 }
