@@ -4,8 +4,10 @@
         Removes a SecretStore vault created for AD test environment
 
     .DESCRIPTION
-        Safely removes a SecretStore vault and all its stored secrets.
-        Includes safety checks and error handling.
+        Deletes the secrets this module stored in a SecretStore vault, then unregisters the vault.
+        Every vault of the user reads the same store, so a secret without this module's Source tag
+        is left alone. Without -Force the command asks before each step. With -ResetSecretStore it
+        also deletes every secret in the store, whoever stored it.
 
     .PARAMETER VaultName
         Name of the secret vault to remove. Defaults to "ADTestEnvironment"
@@ -15,11 +17,10 @@
         -Force -WhatIf nothing is removed or reset, and each step is reported instead.
 
     .PARAMETER ResetSecretStore
-        Also reset the global SecretStore configuration to defaults.
-        When used with -Force, sets SecretStore to no authentication mode.
-        Without -Force, uses interactive Reset-SecretStore (prompts for new password).
-        WARNING: This will affect ALL SecretStore vaults on the system.
-        Use with caution if you have other vaults configured.
+        Also deletes every secret in the user's SecretStore and leaves the store with no
+        authentication, so it opens without a password.
+        WARNING: every SecretStore vault of the user shares that store, so this also deletes the
+        secrets of other modules and tools.
 
     .PARAMETER GlobalVault
         The vault was created at AllUsers scope instead of CurrentUser scope.
@@ -33,12 +34,13 @@
     .EXAMPLE
         Remove-ADTestSecretVault -ResetSecretStore
 
-        Removes the default vault AND resets SecretStore configuration
+        Removes the default vault, then deletes every secret in the SecretStore and leaves it with
+        no authentication
 
     .EXAMPLE
         Remove-ADTestSecretVault -VaultName "ProdVault" -ResetSecretStore -Force
 
-        Removes a custom vault, resets SecretStore, without prompts
+        Removes a custom vault and empties and resets the SecretStore, without prompts
 
     .EXAMPLE
         Remove-ADTestSecretVault -GlobalVault -Force
@@ -55,12 +57,13 @@
         Author: Jeffrey Stuhr
 
         Security Notes:
-        - All secrets in the vault will be permanently deleted
+        - The secrets this module stored in the vault are permanently deleted
+        - With -ResetSecretStore, every secret in the store is permanently deleted
         - Vault configuration will be removed from the system
         - This operation cannot be undone
     #>
 
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType([PSCustomObject])]
     param(
         [Parameter()]
@@ -218,7 +221,8 @@
                     $result.Warnings.Add("Vault '$VaultName' was not found (may have been already removed)")
                 }
 
-                # Reset SecretStore configuration if requested
+                # Reset-SecretStore deletes every secret in the store as well as its configuration,
+                # so the action says both: it is the line -WhatIf prints.
                 if ($ResetSecretStore) {
                     try {
                         Write-Verbose "Resetting SecretStore configuration..."
@@ -227,8 +231,9 @@
                         $storeConfig = Get-SecretStoreConfiguration -ErrorAction SilentlyContinue
 
                         if ($storeConfig) {
-                            $resetTarget = 'SecretStore Configuration'
-                            if ($PSCmdlet.ShouldProcess($resetTarget, 'Reset to no authentication')) {
+                            $resetTarget = 'SecretStore shared by every vault of this user'
+                            $resetAction = 'Delete every secret in the store and reset it to no authentication'
+                            if ($PSCmdlet.ShouldProcess($resetTarget, $resetAction)) {
                                 # Reset SecretStore using proper parameters
                                 try {
                                     # Try to reset with the known default password and set to no authentication
