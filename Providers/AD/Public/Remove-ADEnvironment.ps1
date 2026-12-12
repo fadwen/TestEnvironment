@@ -29,9 +29,10 @@
         both, nothing is deleted.
 
     .PARAMETER ResetSecretStore
-        Also reset the global SecretStore configuration to defaults.
-        WARNING: This will affect ALL SecretStore vaults on the system.
-        Use with caution if you have other vaults configured.
+        Also deletes every secret in the user's SecretStore and leaves the store with no
+        authentication, so it opens without a password.
+        WARNING: every SecretStore vault of the user shares that store, so this also deletes the
+        secrets of other modules and tools.
 
     .PARAMETER GlobalVault
         Create/remove vault at AllUsers scope instead of CurrentUser scope.
@@ -67,7 +68,8 @@
     .EXAMPLE
         Remove-ADEnvironment -ResetSecretStore -Force
 
-        Removes test data, vault, AND resets SecretStore configuration without prompts
+        Removes test data and the vault, then deletes every secret in the SecretStore and leaves
+        it with no authentication, without prompts
 
     .EXAMPLE
         Remove-ADEnvironment -GlobalVault -Force
@@ -87,7 +89,8 @@
 
         SECRETSTORE CLEANUP:
         - Automatically removes SecretStore vaults created during environment setup
-        - All stored passwords/secrets will be permanently deleted
+        - The secrets this module stored are permanently deleted; those of other tools are kept
+        - -ResetSecretStore permanently deletes every secret in the store, whoever stored it
         - Vault removal is a management operation that doesn't require the vault password
     #>
 
@@ -142,6 +145,10 @@
             $question = "This permanently deletes all test data seeded in $($domain.DNSName)."
             if ($RemoveOUs) {
                 $question += ' -RemoveOUs also deletes the whole test OU structure.'
+            }
+            if ($ResetSecretStore) {
+                $question += ' -ResetSecretStore also deletes every secret in your SecretStore, ' +
+                    'including those of other modules and tools.'
             }
 
             $caption = 'Remove Active Directory test environment'
@@ -835,11 +842,16 @@
                 # Same fix as the AD guards above. This one mattered doubly: with -Force the
                 # short-circuit meant Remove-ADTestSecretVault was invoked for real under
                 # -WhatIf, destroying stored secrets during what was meant to be a preview.
-                $vaultAction = 'Remove Secret Vault'
-                if ($null -eq $existingVault) {
-                    Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
-                    $vaultAction = 'Reset SecretStore configuration'
-                }
+                $vaultAction = @(
+                    if ($null -ne $existingVault) {
+                        'Remove the vault and the secrets this module stored in it'
+                    } else {
+                        Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
+                    }
+                    if ($ResetSecretStore) {
+                        'Delete every secret in the SecretStore and reset it to no authentication'
+                    }
+                ) -join '; '
                 $hasVaultWork = $null -ne $existingVault -or $ResetSecretStore
                 if ($hasVaultWork -and $PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", $vaultAction)) {
                     $removeADTestSecretVaultArgs2 = @{
@@ -860,7 +872,8 @@
                     # not there was a vault to remove. A vault that was not found has been
                     # reported above, before the question.
                     if ($vaultResult.SecretStoreReset) {
-                        Write-Host "  Reset SecretStore configuration to defaults" -ForegroundColor Green
+                        $resetDone = '  Deleted every secret in the SecretStore and reset it to no authentication'
+                        Write-Host $resetDone -ForegroundColor Green
                     }
 
                     if ($vaultResult.Errors.Count -gt 0) {

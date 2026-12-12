@@ -151,12 +151,17 @@ function Get-TestSplatTable {
 
     For each splatted variable on the call, this finds every hashtable the call can splat. That is
     the last assignment to the variable that ends before the call starts, among the assignments
-    the call can see, and, when that assignment sits in a branch of an if or a switch that does
-    not hold the call, the last assignment in each other branch as well. A branch with none, and
-    an if with no else or a switch with no default, let the value from before the statement
-    through, so the last assignment before the statement is found too, and so on outwards. An
-    assignment in a branch the call is not in is never the one before the call for code outside
-    that branch. An assignment is visible when it is written in the script block the call is in
+    the call can see, and, when that assignment sits in a branch of an if, a switch or a try that
+    does not hold the call, the last assignment in each other branch as well. A branch with none,
+    and an if with no else or a switch with no default, let the value from before the statement
+    through, so the last assignment before the statement is found too, and so on outwards. The
+    branches of a try are its body and its catch blocks; a finally always runs, so it is not one.
+    The body can stop anywhere, so where a catch that assigns nothing goes on to the call, or the
+    call is in a catch or the finally, every assignment in the body is found, and the one before
+    the statement. A branch that ends in a throw, a return, an exit, a continue or a break that
+    skips the call, or $PSCmdlet.ThrowTerminatingError(), never goes on to the call and lets
+    nothing through. An assignment in a branch that cannot have run before the call is never the
+    one before it. An assignment is visible when it is written in the script block the call is in
     or in one that encloses it; one in a sibling function, or inside a nested script block such as
     another job's body, sets a variable the call never sees. A step reuses one name for several
     tables, which is why the last one before the call is the one that counts.
@@ -173,21 +178,24 @@ function Get-TestSplatTable {
     not also hold the call may run no times, and the table is not read. A change anywhere in the
     variable's scope counts, in a nested block too, unless that block has a scope of its own and
     assigns the name itself first, as a sibling function does, or the change is in another branch
-    of an if or a switch than the assignment; so does a second assignment to the name in that
-    scope that is not itself one of the tables found. A change counts when it can run between the
-    assignment and the call: written between
-    them; written after the call inside a loop or per-item block that holds the call and the change
-    but not the assignment, so it runs before the next call; or written anywhere after the
-    assignment when the call is in a function defined in that scope, which may run at any later
-    time.
+    of an if or a switch, or another catch, than the assignment; so does a second assignment to
+    the name in that scope that is not itself one of the tables found. A change counts when it can
+    run between the assignment and the call: written between them, unless it is in another branch
+    of an if, or another catch, than the call; written anywhere inside a loop or per-item block
+    that holds the call and the change but not the assignment, so it runs before the next call; or
+    written anywhere after the assignment when the call is in a function defined in that scope,
+    which may run at any later time. A switch counts as a loop here, because it runs once for each
+    item it is given.
 
     What a reader of the source cannot see is not looked for: the same table changed through
-    another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to.
+    another variable, as in $u = $t; $u.Key = 1, or by a function it is passed to; and a switch
+    whose input is empty, which runs no clause, its default included.
 
     One object is emitted for each table found, so a variable given a table in each branch of an
-    if is emitted once for each. A table that cannot be read this way, and a path to the call on
-    which the variable has no assignment at all, are emitted with an empty Table, so the caller
-    can report a call it cannot read instead of judging it by keys that are not all there.
+    if is emitted once for each. When any of them cannot be read this way, or the variable has no
+    assignment at all on a path to the call, one more is emitted for the variable with an empty
+    Table, so the caller can report a call it cannot read instead of judging it by keys that are
+    not all there.
 
     .PARAMETER Command
     The command call whose splatted variables are resolved.
@@ -206,8 +214,8 @@ function Get-TestSplatTable {
 
     .OUTPUTS
     TestEnvironment.Tests.SplatTable, one for each table a splatted variable can hold at the call.
-    Name is the variable name without the @, and Table is the HashtableAst, or $null when the
-    table cannot be read as the description says.
+    Name is the variable name without the @, and Table is the HashtableAst, or $null in the one
+    object that stands for every table of the variable that cannot be read.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.SplatTable')]
@@ -257,26 +265,106 @@ function Get-TestSplatTable {
             $inner.Extent.EndOffset -le $outer.Extent.EndOffset
     }
 
-    # The branch blocks of an if or a switch statement.
+    # The if, switch or try statement a block is a branch of, or nothing. A finally always runs,
+    # so it is no branch.
+    $branchStatement = {
+        param($block)
+        if ($block -isnot [System.Management.Automation.Language.StatementBlockAst]) {
+            return $null
+        }
+        $parent = $block.Parent
+        if ($parent -is [System.Management.Automation.Language.CatchClauseAst]) {
+            return $parent.Parent
+        }
+        $isStatement = $parent -is [System.Management.Automation.Language.IfStatementAst] -or
+            $parent -is [System.Management.Automation.Language.SwitchStatementAst] -or
+            ($parent -is [System.Management.Automation.Language.TryStatementAst] -and $block -eq $parent.Body)
+        if ($isStatement) {
+            return $parent
+        }
+        $null
+    }
+
+    # The branch blocks of such a statement.
     $branchesOf = {
         param($statement)
+        if ($statement -is [System.Management.Automation.Language.TryStatementAst]) {
+            $statement.Body
+            foreach ($clause in $statement.CatchClauses) { $clause.Body }
+            return
+        }
+        foreach ($clause in $statement.Clauses) { $clause.Item2 }
         if ($statement -is [System.Management.Automation.Language.IfStatementAst]) {
-            @($statement.Clauses | ForEach-Object { $_.Item2 }) + @($statement.ElseClause | Where-Object { $_ })
-        } else {
-            @($statement.Clauses | ForEach-Object { $_.Item2 }) + @($statement.Default | Where-Object { $_ })
+            if ($null -ne $statement.ElseClause) { $statement.ElseClause }
+        } elseif ($null -ne $statement.Default) {
+            $statement.Default
         }
     }
 
-    # Whether one node sits in a branch of an if or a switch that the other is outside of, while
-    # the statement holds them both: then at most one of the two runs on any pass through it.
+    # Whether a branch ends by leaving the code the call is in, so it never goes on to the call.
+    $isLeaving = {
+        param($branch)
+        $final = @($branch.Statements) | Select-Object -Last 1
+        if ($null -eq $final) {
+            return $false
+        }
+        # A finally that holds the call runs however the code inside its try is left.
+        $around = $branch.Parent
+        while ($null -ne $around) {
+            $isHeld = $around -is [System.Management.Automation.Language.TryStatementAst] -and
+                $null -ne $around.Finally -and (& $contains $around.Finally $Command)
+            if ($isHeld) {
+                return $false
+            }
+            $around = $around.Parent
+        }
+        if ($final -is [System.Management.Automation.Language.ThrowStatementAst] -or
+            $final -is [System.Management.Automation.Language.ExitStatementAst]) {
+            return $true
+        }
+        if ($final -is [System.Management.Automation.Language.ReturnStatementAst]) {
+            # A return in a block that does not hold the call ends that block only.
+            return (& $contains (Get-TestEnclosingScriptBlock -Ast $final) $Command)
+        }
+        if ($final -is [System.Management.Automation.Language.ContinueStatementAst] -or
+            $final -is [System.Management.Automation.Language.BreakStatementAst]) {
+            # It skips the rest of the nearest loop or switch, and the call only when that holds it.
+            # A label can name one further out, and is not followed.
+            $around = $final.Parent
+            while ($null -ne $around -and
+                $around -isnot [System.Management.Automation.Language.LoopStatementAst] -and
+                $around -isnot [System.Management.Automation.Language.SwitchStatementAst] -and
+                $around -isnot [System.Management.Automation.Language.ScriptBlockAst]) {
+                $around = $around.Parent
+            }
+            return ($null -eq $final.Label -and
+                $around -isnot [System.Management.Automation.Language.ScriptBlockAst] -and
+                (& $contains $around $Command))
+        }
+        $final.Extent.Text -match '^\$PSCmdlet\.ThrowTerminatingError\('
+    }
+
+    # Whether one node sits in a branch that the other is outside of, while the statement holds
+    # them both, so that the two do not both run. Two branches of an if never do, nor do two catch
+    # blocks; the body of a try and its catch can. Two clauses of a switch can as well, when one
+    # value matches both or the switch is given several items. They still count as apart here,
+    # because a clause that assigns nothing lets the table from before the switch through, and a
+    # change in that clause then spoils the one from before. NeverBoth leaves the switch out, for
+    # a question that has no such second answer.
     $isExclusive = {
-        param($node, $other)
+        param($node, $other, $neverBoth)
         $walk = $node.Parent
         while ($null -ne $walk) {
-            $isBranch = $walk -is [System.Management.Automation.Language.StatementBlockAst] -and (
-                $walk.Parent -is [System.Management.Automation.Language.IfStatementAst] -or
-                $walk.Parent -is [System.Management.Automation.Language.SwitchStatementAst])
-            if ($isBranch -and (& $contains $walk.Parent $other) -and -not (& $contains $walk $other)) {
+            $statement = & $branchStatement $walk
+            $isApart = $null -ne $statement -and (& $contains $statement $other) -and
+                -not (& $contains $walk $other)
+            if ($isApart -and $statement -is [System.Management.Automation.Language.TryStatementAst]) {
+                $isApart = $walk -ne $statement.Body -and
+                    @($statement.CatchClauses | Where-Object { & $contains $_ $other }).Count -gt 0
+            } elseif ($isApart -and $neverBoth) {
+                $isApart = $statement -is [System.Management.Automation.Language.IfStatementAst]
+            }
+            if ($isApart) {
                 return $true
             }
             $walk = $walk.Parent
@@ -320,8 +408,8 @@ function Get-TestSplatTable {
         }
 
         # Every assignment whose table can reach the call: the last one before it, and for each
-        # if or switch that assignment is in a branch of, without holding the call, the last one
-        # in every other branch, and the one before the statement when a path skips them all.
+        # if, switch or try that assignment is in a branch of, without holding the call, the last
+        # one in every other branch, and the one before the statement when a path skips them all.
         $reaching = [System.Collections.Generic.List[object]]::new()
         $isMissing = $false
         $pending = [System.Collections.Generic.Queue[object]]::new()
@@ -339,25 +427,41 @@ function Get-TestSplatTable {
             $reaching.Add($candidate)
             $walk = $candidate.Parent
             while ($null -ne $walk) {
-                $statement = $walk.Parent
-                $isBranch = $walk -is [System.Management.Automation.Language.StatementBlockAst] -and (
-                    $statement -is [System.Management.Automation.Language.IfStatementAst] -or
-                    $statement -is [System.Management.Automation.Language.SwitchStatementAst])
-                if ($isBranch -and -not (& $contains $statement $Command)) {
-                    $skipped = if ($statement -is [System.Management.Automation.Language.IfStatementAst]) {
-                        $null -eq $statement.ElseClause
-                    } else {
-                        $null -eq $statement.Default
+                $statement = & $branchStatement $walk
+                $isTry = $statement -is [System.Management.Automation.Language.TryStatementAst]
+                $holdsCall = $null -ne $statement -and (& $contains $statement $Command)
+                # The call is in a catch or the finally, so it runs after a body that may have
+                # stopped anywhere, and a finally runs after a branch that leaves as well.
+                $isInside = $isTry -and $holdsCall -and -not (& $contains $walk $Command)
+                if ($null -ne $statement -and ($isInside -or -not $holdsCall)) {
+                    $isCutShort = $isInside
+                    $skipped = $isInside
+                    if ($statement -is [System.Management.Automation.Language.IfStatementAst]) {
+                        $skipped = $null -eq $statement.ElseClause
+                    } elseif ($statement -is [System.Management.Automation.Language.SwitchStatementAst]) {
+                        $skipped = $null -eq $statement.Default
                     }
                     foreach ($branch in @(& $branchesOf $statement)) {
-                        if ($branch -eq $walk) {
+                        if ($branch -eq $walk -or (-not $isInside -and (& $isLeaving $branch))) {
                             continue
                         }
                         $inBranch = & $lastBefore $Command $branch
                         if ($null -eq $inBranch) {
                             $skipped = $true
-                        } else {
+                            if ($isTry -and $branch -ne $statement.Body) {
+                                $isCutShort = $true
+                            }
+                        } elseif (-not (& $isExclusive $inBranch $Command)) {
                             $pending.Enqueue($inBranch)
+                        }
+                    }
+                    if ($isCutShort) {
+                        foreach ($assignment in $assignments) {
+                            if ($assignment.Left.VariablePath.UserPath -eq $name -and
+                                (& $contains $statement.Body $assignment) -and
+                                $visible.Contains((Get-TestVariableScope -Ast $assignment))) {
+                                $pending.Enqueue($assignment)
+                            }
                         }
                     }
                     if ($skipped) {
@@ -373,16 +477,10 @@ function Get-TestSplatTable {
             }
         }
 
-        if ($isMissing) {
-            [PSCustomObject]@{
-                PSTypeName = 'TestEnvironment.Tests.SplatTable'
-                Name = $name
-                Table = $null
-            }
-        }
-
+        $tables = [System.Collections.Generic.List[object]]::new()
+        $isUnread = $isMissing
         foreach ($last in $reaching) {
-                # Only = with one hashtable literal, bare or cast, gives a table whose keys are all shown.
+            # Only = with one hashtable literal, bare or cast, gives a table whose keys are all shown.
             $table = $null
             $isPlain = $null -ne $last -and
                 $last.Operator -eq [System.Management.Automation.Language.TokenKind]::Equals -and
@@ -409,7 +507,8 @@ function Get-TestSplatTable {
                     if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
                         $callInFunction = $true
                     }
-                    $isLoop = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
+                    $isLoop = $node -is [System.Management.Automation.Language.LoopStatementAst] -or
+                        $node -is [System.Management.Automation.Language.SwitchStatementAst] -or (
                         $node -is [System.Management.Automation.Language.ScriptBlockAst] -and
                         (Get-TestInlineBlockKind -Block $node) -eq 'EachItem')
                     if ($isLoop -and -not (& $contains $node $last)) {
@@ -420,8 +519,8 @@ function Get-TestSplatTable {
 
                 # A loop or a per-item block that holds the assignment and not the call may run no
                 # times, and then the call splats whatever the variable held before, which is not
-                # among the tables found. A branch of an if or a switch is not judged here: the
-                # tables of the other branches, and the one from before, were found above.
+                # among the tables found. A branch of an if, a switch or a try is not judged here:
+                # the tables of the other branches, and the one from before, were found above.
                 $node = $last.Parent
                 while ($null -ne $node -and $node -ne $region -and $null -ne $table) {
                     $isConditional = $node -is [System.Management.Automation.Language.LoopStatementAst] -or (
@@ -486,6 +585,10 @@ function Get-TestSplatTable {
                     $isAfterAssignment = $change.Extent.StartOffset -ge $last.Extent.EndOffset
                     $isBeforeCall = $change.Extent.EndOffset -le $Command.Extent.StartOffset
                     $isRepeated = @($loops | Where-Object { & $contains $_ $change }).Count -gt 0
+                    # Written above the call, but in a branch that rules the call out.
+                    if ($isBeforeCall -and (& $isExclusive $change $Command $true)) {
+                        $isBeforeCall = $false
+                    }
                     if ($isAfterAssignment -and ($isBeforeCall -or $callInFunction -or $isRepeated)) {
                         $table = $null
                         break
@@ -493,6 +596,21 @@ function Get-TestSplatTable {
                 }
             }
 
+            if ($null -eq $table) {
+                $isUnread = $true
+            } else {
+                $tables.Add($table)
+            }
+        }
+
+        if ($isUnread) {
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.SplatTable'
+                Name = $name
+                Table = $null
+            }
+        }
+        foreach ($table in $tables) {
             [PSCustomObject]@{
                 PSTypeName = 'TestEnvironment.Tests.SplatTable'
                 Name = $name
@@ -500,6 +618,67 @@ function Get-TestSplatTable {
             }
         }
     }
+}
+
+
+function Get-TestSplatSet {
+    <#
+    .SYNOPSIS
+    Lists the sets of splatted tables one command call can be given.
+
+    .DESCRIPTION
+    A splatted variable can hold a different table in each branch of an if, a switch or a try, so
+    one written call is several calls to judge. Merging the tables would judge a call by keys it
+    never gets together. This emits one set for each combination of the tables
+    Get-TestSplatTable finds, with one entry for each splatted variable, and one empty set for a
+    call that splats nothing.
+
+    Two variables assigned in the same branches are combined freely, so a set can hold a pair of
+    tables that never meet. A caller that judges every set then judges more than can happen,
+    never less.
+
+    .PARAMETER Command
+    The command call whose splatted variables are resolved.
+
+    .PARAMETER Scope
+    The part of the source the tables are looked for in, as for Get-TestSplatTable.
+
+    .EXAMPLE
+    Get-TestSplatSet -Command $call -Scope $fileAst
+
+    Emits one set for each way the branches before the call can fill its splatted variables.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.SplatSet. Splats holds the TestEnvironment.Tests.SplatTable objects of
+    the set, one for each splatted variable.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.SplatSet')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.CommandAst]$Command,
+
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Scope
+    )
+
+    $sets = @([PSCustomObject]@{ PSTypeName = 'TestEnvironment.Tests.SplatSet'; Splats = @() })
+    foreach ($group in @(Get-TestSplatTable -Command $Command -Scope $Scope | Group-Object -Property Name)) {
+        $sets = @(
+            foreach ($set in $sets) {
+                foreach ($splat in $group.Group) {
+                    [PSCustomObject]@{
+                        PSTypeName = 'TestEnvironment.Tests.SplatSet'
+                        Splats = @($set.Splats) + $splat
+                    }
+                }
+            }
+        )
+    }
+    $sets
 }
 
 
