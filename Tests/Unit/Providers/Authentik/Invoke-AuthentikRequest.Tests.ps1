@@ -36,7 +36,7 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
 
         Context 'Request construction' {
 
-            It 'sends the bearer token and prefixes the path with /api/v3' {
+            It 'sends the bearer token and prefixes the path with /api/v3' -Tag 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-WebRequest { [PSCustomObject]@{ Content = '{}'; Headers = @{}; RawContentStream = $null } }
 

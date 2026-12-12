@@ -42,7 +42,7 @@ AfterAll {
     if ($script:Rsa) { $script:Rsa.Dispose() }
 }
 
-Describe 'New-EntraClientAssertion' -Tag 'Unit' {
+Describe 'New-EntraClientAssertion' -Tag 'Unit', 'Safety' {
 
     BeforeAll {
         $script:Assertion = InModuleScope TestEnvironment -Parameters @{

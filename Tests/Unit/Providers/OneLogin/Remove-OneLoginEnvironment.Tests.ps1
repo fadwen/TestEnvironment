@@ -21,7 +21,7 @@ BeforeAll {
     }
 }
 
-Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive' {
+Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

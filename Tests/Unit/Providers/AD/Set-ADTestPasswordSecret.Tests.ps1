@@ -19,7 +19,7 @@ BeforeAll {
 }
 
 
-Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
+Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

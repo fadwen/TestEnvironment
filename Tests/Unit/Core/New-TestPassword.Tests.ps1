@@ -30,7 +30,7 @@ BeforeAll {
 }
 
 
-Describe 'New-TestPassword' -Tag 'Unit', 'Private' {
+Describe 'New-TestPassword' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Parameter Validation' {
 

@@ -96,7 +96,12 @@ function New-ADTestDnsZone {
                     DomainDN = $domain.DomainDN
                     ForestDN = $domain.ForestDN
                 }
-                $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
+                try {
+                    $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
+                } catch {
+                    throw ('it was created, but its directory object could not be looked up to tag it, so ' +
+                        "teardown will not remove it. Remove it by hand: $($_.Exception.Message)")
+                }
                 if ($zoneObject) {
                     $adObjectArgs = @{
                         Identity = $zoneObject.DistinguishedName

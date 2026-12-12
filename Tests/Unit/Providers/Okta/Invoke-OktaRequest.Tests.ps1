@@ -91,7 +91,7 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
             }
         }
 
-        It 'omits the Authorization header when the connection carries none' {
+        It 'omits the Authorization header when the connection carries none' -Tag 'Safety' {
             # The token endpoint rejects a request that presents both a client assertion and an
             # Authorization header.
             InModuleScope TestEnvironment {

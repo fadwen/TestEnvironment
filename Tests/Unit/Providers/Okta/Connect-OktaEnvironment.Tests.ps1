@@ -25,7 +25,7 @@ BeforeAll {
 }
 
 
-Describe 'Connect-OktaEnvironment' -Tag 'Unit', 'Public' {
+Describe 'Connect-OktaEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

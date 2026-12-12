@@ -13,7 +13,7 @@ BeforeAll {
     }
 }
 
-Describe 'Provider connection cleanup' -Tag 'Unit', 'Private' {
+Describe 'Provider connection cleanup' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {

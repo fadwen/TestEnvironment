@@ -103,7 +103,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'renews an expired session once and repeats the call' {
+    It 'renews an expired session once and repeats the call' -Tag 'Safety' {
         InModuleScope TestEnvironment {
             $script:Calls = 0
             Mock Send-FreeIPAHttpRequest {
@@ -120,7 +120,7 @@ Describe 'Invoke-FreeIPARequest' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'gives up when the renewed session is refused too, rather than looping' {
+    It 'gives up when the renewed session is refused too, rather than looping' -Tag 'Safety' {
         InModuleScope TestEnvironment {
             Mock Send-FreeIPAHttpRequest {
                 if ($Path -eq '/ipa/session/login_password') { return [PSCustomObject]@{ StatusCode = 401; Headers = @{ 'X-IPA-Rejection-Reason' = 'invalid-password' }; Body = '' } }

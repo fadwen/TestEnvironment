@@ -65,7 +65,7 @@ Describe 'New-AuthentikOutpost' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'never sets a service connection, so nothing is deployed' {
+        It 'never sets a service connection, so nothing is deployed' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikOutpost -Confirm:$false
                 @($script:Created | Where-Object { $_.ContainsKey('service_connection') }) | Should-BeCollection -Count 0
