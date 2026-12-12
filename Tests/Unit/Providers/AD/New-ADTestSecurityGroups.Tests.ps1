@@ -69,87 +69,93 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'resolves every rule through the resolver with the seed OU, and adds exactly what it returns' {
-        InModuleScope TestEnvironment {
-            $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            Should-Invoke Resolve-ADTestGroupMember -Times 2 -Exactly -ParameterFilter { $SeedRoot -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            Should-NotInvoke Resolve-ADTestGroupMember -ParameterFilter { $Rule.GroupName -eq 'Zürich Site Access' }
+        It 'resolves every rule through the resolver with the seed OU, and adds exactly what it returns' {
+            InModuleScope TestEnvironment {
+                $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
 
-            $r.CreatedGroups | Should-Be 3
-            $r.MembersAdded | Should-Be 3
-            $r.Errors | Should-BeCollection -Count 0
-            # The Sales group takes two adds: the nesting of Sales Management, and its members.
-            $memberAdd = @($script:Added | Where-Object { $_.Group -like 'CN=ZZ-TEST-Sales,*' -and $_.Members -like 'CN=alopez,*' })
-            $memberAdd.Count | Should-Be 1
-            $memberAdd[0].Members | Should-BeCollection @("CN=alopez,OU=Users,$($script:Root)", "CN=bmoore,OU=Users,$($script:Root)")
-        }
-    }
+                Should-Invoke Resolve-ADTestGroupMember -Times 2 -Exactly -ParameterFilter { $SeedRoot -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                Should-NotInvoke Resolve-ADTestGroupMember -ParameterFilter { $Rule.GroupName -eq 'Zürich Site Access' }
 
-    It 'nests a group into its parent, looking both up inside the seed OU' {
-        InModuleScope TestEnvironment {
-            $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
-
-            $r.GroupsNested | Should-Be 1
-            $nest = @($script:Added | Where-Object { $_.Members -like 'CN=ZZ-TEST-Sales Management,*' })
-            $nest.Count | Should-Be 1
-            $nest[0].Group | Should-Be "CN=ZZ-TEST-Sales,OU=Groups,$($script:Root)"
-            # Three existence checks, the child and the parent of the nesting, and two membership
-            # lookups, all under the seed OU: the second line is the total, so none went elsewhere.
-            Should-Invoke Get-ADGroup -Times 7 -Exactly -ParameterFilter { $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            Should-Invoke Get-ADGroup -Times 7 -Exactly
-        }
-    }
-
-    It 'counts a member the group already holds as neither an addition nor an error' {
-        InModuleScope TestEnvironment {
-            Mock Add-ADGroupMember {
-                if (@($Members).Count -gt 1) { throw 'The specified account name is already a member of the group' }
-                if ($Members -like 'CN=alopez,*') { throw 'The specified account name is already a member of the group' }
-                $script:Added.Add(@{ Group = $Identity; Members = @($Members) })
+                $r.CreatedGroups | Should-Be 3
+                $r.MembersAdded | Should-Be 3
+                $r.Errors | Should-BeCollection -Count 0
+                # The Sales group takes two adds: the nesting of Sales Management, and its members.
+                $memberAdd = @($script:Added | Where-Object { $_.Group -like 'CN=ZZ-TEST-Sales,*' -and $_.Members -like 'CN=alopez,*' })
+                $memberAdd.Count | Should-Be 1
+                $memberAdd[0].Members | Should-BeCollection @("CN=alopez,OU=Users,$($script:Root)", "CN=bmoore,OU=Users,$($script:Root)")
             }
-
-            $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
-
-            # Sales: alopez already there, bmoore added. Sales Management: alopez already there.
-            $r.MembersAdded | Should-Be 1
-            $r.Errors | Should-BeCollection -Count 0
         }
-    }
 
-    It 'records a resolver failure against its group and carries on with the rest' {
-        InModuleScope TestEnvironment {
-            Mock Resolve-ADTestGroupMember {
-                if ($Rule.GroupName -eq 'Sales') { throw 'The search filter cannot be recognized' }
-                @([PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" })
+        It 'nests a group into its parent, looking both up inside the seed OU' {
+            InModuleScope TestEnvironment {
+                $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
+
+                $r.GroupsNested | Should-Be 1
+                $nest = @($script:Added | Where-Object { $_.Members -like 'CN=ZZ-TEST-Sales Management,*' })
+                $nest.Count | Should-Be 1
+                $nest[0].Group | Should-Be "CN=ZZ-TEST-Sales,OU=Groups,$($script:Root)"
+                # Three existence checks, the child and the parent of the nesting, and two membership
+                # lookups, all under the seed OU: the second line is the total, so none went elsewhere.
+                Should-Invoke Get-ADGroup -Times 7 -Exactly -ParameterFilter { $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                Should-Invoke Get-ADGroup -Times 7 -Exactly
             }
+        }
 
-            $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
+        It 'counts a member the group already holds as neither an addition nor an error' {
+            InModuleScope TestEnvironment {
+                Mock Add-ADGroupMember {
+                    if (@($Members).Count -gt 1) { throw 'The specified account name is already a member of the group' }
+                    if ($Members -like 'CN=alopez,*') { throw 'The specified account name is already a member of the group' }
+                    $script:Added.Add(@{ Group = $Identity; Members = @($Members) })
+                }
 
-            @($r.Errors) | Should-BeCollection -Count 1
-            $r.Errors[0] | Should-MatchString 'Sales.*cannot be recognized'
-            $r.MembersAdded | Should-Be 1
+                $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
+
+                # Sales: alopez already there, bmoore added. Sales Management: alopez already there.
+                $r.MembersAdded | Should-Be 1
+                $r.Errors | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'adds nobody under -SkipMemberAssignment, and reports zero rather than a stale count' {
+            InModuleScope TestEnvironment {
+                $r = New-ADTestSecurityGroups -SkipMemberAssignment -PassThru -Confirm:$false
+
+                Should-NotInvoke Resolve-ADTestGroupMember
+                Should-NotInvoke Add-ADGroupMember
+                $r.MembersAdded | Should-Be 0
+                $r.GroupsNested | Should-Be 0
+            }
+        }
+
+        It 'creates, nests and adds nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestSecurityGroups -WhatIf
+
+                Should-NotInvoke New-ADGroup
+                Should-NotInvoke Add-ADGroupMember
+                Should-NotInvoke Resolve-ADTestGroupMember
+            }
         }
     }
 
-    It 'adds nobody under -SkipMemberAssignment, and reports zero rather than a stale count' {
-        InModuleScope TestEnvironment {
-            $r = New-ADTestSecurityGroups -SkipMemberAssignment -PassThru -Confirm:$false
+    Context 'Error Handling' {
 
-            Should-NotInvoke Resolve-ADTestGroupMember
-            Should-NotInvoke Add-ADGroupMember
-            $r.MembersAdded | Should-Be 0
-            $r.GroupsNested | Should-Be 0
-        }
-    }
+        It 'records a resolver failure against its group and carries on with the rest' {
+            InModuleScope TestEnvironment {
+                Mock Resolve-ADTestGroupMember {
+                    if ($Rule.GroupName -eq 'Sales') { throw 'The search filter cannot be recognized' }
+                    @([PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" })
+                }
 
-    It 'creates, nests and adds nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-ADTestSecurityGroups -WhatIf
+                $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
 
-            Should-NotInvoke New-ADGroup
-            Should-NotInvoke Add-ADGroupMember
-            Should-NotInvoke Resolve-ADTestGroupMember
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-MatchString 'Sales.*cannot be recognized'
+                $r.MembersAdded | Should-Be 1
+            }
         }
     }
 }

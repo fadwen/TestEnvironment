@@ -101,121 +101,124 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'counts the tagged contacts under the seed OU, without judging them' {
-        InModuleScope TestEnvironment {
-            Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=contact)' -and $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' } {
-                @(
-                    [PSCustomObject]@{ Name = 'EdgeCase Contact'; DistinguishedName = 'CN=EdgeCase Contact,OU=EdgeCases,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' }
-                    [PSCustomObject]@{ Name = 'Payroll Vendor'; DistinguishedName = 'CN=Payroll Vendor,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-                )
+    Context 'Core Functionality' {
+
+        It 'counts the tagged contacts under the seed OU, without judging them' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=contact)' -and $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' } {
+                    @(
+                        [PSCustomObject]@{ Name = 'EdgeCase Contact'; DistinguishedName = 'CN=EdgeCase Contact,OU=EdgeCases,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' }
+                        [PSCustomObject]@{ Name = 'Payroll Vendor'; DistinguishedName = 'CN=Payroll Vendor,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                    )
+                }
+
+                $result = Test-ADEnvironment -Quiet -WarningAction SilentlyContinue
+                $contacts = @($result.Checks | Where-Object { $_.Name -eq 'Contacts' })
+
+                $contacts | Should-BeCollection -Count 1
+                $contacts[0].Kind | Should-Be 'Count'
+                $contacts[0].Found | Should-Be 1
+                $contacts[0].Passed | Should-BeNull
+                $result.Passed | Should-BeTrue
             }
-
-            $result = Test-ADEnvironment -Quiet -WarningAction SilentlyContinue
-            $contacts = @($result.Checks | Where-Object { $_.Name -eq 'Contacts' })
-
-            $contacts | Should-BeCollection -Count 1
-            $contacts[0].Kind | Should-Be 'Count'
-            $contacts[0].Found | Should-Be 1
-            $contacts[0].Passed | Should-BeNull
-            $result.Passed | Should-BeTrue
         }
-    }
 
-    It 'passes against a domain that holds exactly what the data describes, searching only under the seed OU' {
-        InModuleScope TestEnvironment {
-            $result = Test-ADEnvironment -Quiet
+        It 'passes against a domain that holds exactly what the data describes, searching only under the seed OU' {
+            InModuleScope TestEnvironment {
+                $result = Test-ADEnvironment -Quiet
 
-            $result.Provider | Should-Be 'AD'
-            $result.Target | Should-Be 'contoso.com'
-            $result.Passed | Should-BeTrue
-            @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
+                $result.Provider | Should-Be 'AD'
+                $result.Target | Should-Be 'contoso.com'
+                $result.Passed | Should-BeTrue
+                @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
 
-            ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
-            ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
+                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
 
-            Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            # Once for every row of the groups file, rule or not, and every one under the seed
-            # root: the second line is the total, so none went anywhere else.
-            Should-Invoke Resolve-ADTestGroupMember -Times $script:GroupRows.Count -Exactly -ParameterFilter { $SeedRoot -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
-            Should-Invoke Resolve-ADTestGroupMember -Times $script:GroupRows.Count -Exactly
+                Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                # Once for every row of the groups file, rule or not, and every one under the seed
+                # root: the second line is the total, so none went anywhere else.
+                Should-Invoke Resolve-ADTestGroupMember -Times $script:GroupRows.Count -Exactly -ParameterFilter { $SeedRoot -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                Should-Invoke Resolve-ADTestGroupMember -Times $script:GroupRows.Count -Exactly
+            }
         }
-    }
 
-    It 'leaves an object inside the seed OU alone when it does not carry the tag, and reports it unexpected to nobody' {
-        InModuleScope TestEnvironment {
-            # Not the module's: it is inside the container but not tagged, so ownership discovery
-            # skips it the same way teardown would, and it is neither present nor unexpected.
-            $script:Groups.Add([PSCustomObject]@{ Name = 'ZZ-TEST-Not Ours'; DistinguishedName = 'CN=ZZ-TEST-Not Ours,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = $null })
-            $groups = (Test-ADEnvironment -SkipMembership -Quiet -WarningAction SilentlyContinue).Checks | Where-Object { $_.Name -eq 'Groups' }
-            $groups.Passed | Should-BeTrue
-            @($groups.Unexpected) | Should-BeCollection -Count 0
+        It 'leaves an object inside the seed OU alone when it does not carry the tag, and reports it unexpected to nobody' {
+            InModuleScope TestEnvironment {
+                # Not the module's: it is inside the container but not tagged, so ownership discovery
+                # skips it the same way teardown would, and it is neither present nor unexpected.
+                $script:Groups.Add([PSCustomObject]@{ Name = 'ZZ-TEST-Not Ours'; DistinguishedName = 'CN=ZZ-TEST-Not Ours,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = $null })
+                $groups = (Test-ADEnvironment -SkipMembership -Quiet -WarningAction SilentlyContinue).Checks | Where-Object { $_.Name -eq 'Groups' }
+                $groups.Passed | Should-BeTrue
+                @($groups.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
-        InModuleScope TestEnvironment {
-            # The AD data logs its people in as first name plus initial, so the same two people
-            # carry different logins here than in every other provider.
-            $gone = $script:Users | Where-Object { $_.SamAccountName -eq 'danj' }
-            $null = $script:Users.Remove($gone)
+        It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
+            InModuleScope TestEnvironment {
+                # The AD data logs its people in as first name plus initial, so the same two people
+                # carry different logins here than in every other provider.
+                $gone = $script:Users | Where-Object { $_.SamAccountName -eq 'danj' }
+                $null = $script:Users.Remove($gone)
 
-            $jose = $script:Users | Where-Object { $_.SamAccountName -eq 'josen' }
-            $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
-            ($decomposed -eq $jose.DisplayName) | Should-BeTrue
-            $jose.DisplayName = $decomposed
+                $jose = $script:Users | Where-Object { $_.SamAccountName -eq 'josen' }
+                $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
+                ($decomposed -eq $jose.DisplayName) | Should-BeTrue
+                $jose.DisplayName = $decomposed
 
-            $script:Groups.Add([PSCustomObject]@{ Name = 'ZZ-TEST-Stray'; DistinguishedName = 'CN=ZZ-TEST-Stray,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
+                $script:Groups.Add([PSCustomObject]@{ Name = 'ZZ-TEST-Stray'; DistinguishedName = 'CN=ZZ-TEST-Stray,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' })
 
-            $result = Test-ADEnvironment -Quiet
-            $result.Passed | Should-BeFalse
+                $result = Test-ADEnvironment -Quiet
+                $result.Passed | Should-BeFalse
 
-            @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('danj')
-            $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
-            @($names.Missing).Count | Should-Be 1
-            $names.Missing[0] | Should-MatchString '^josen:'
-            @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+                @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('danj')
+                $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
+                @($names.Missing).Count | Should-Be 1
+                $names.Missing[0] | Should-MatchString '^josen:'
+                @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+            }
         }
-    }
 
-    It 'names a rule-defined membership the group lacks, and forgives a member the rule never named' {
-        InModuleScope TestEnvironment {
-            $row = $script:RuleRows[0]
-            $dn = "CN=ZZ-TEST-$($row.GroupName),OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com"
-            $dropped = $script:MembersByDn[$dn][0]
-            $null = $script:MembersByDn[$dn].Remove($dropped)
-            $script:MembersByDn[$dn].Add([PSCustomObject]@{ DistinguishedName = 'CN=By Hand,OU=Sales,OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
+        It 'names a rule-defined membership the group lacks, and forgives a member the rule never named' {
+            InModuleScope TestEnvironment {
+                $row = $script:RuleRows[0]
+                $dn = "CN=ZZ-TEST-$($row.GroupName),OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com"
+                $dropped = $script:MembersByDn[$dn][0]
+                $null = $script:MembersByDn[$dn].Remove($dropped)
+                $script:MembersByDn[$dn].Add([PSCustomObject]@{ DistinguishedName = 'CN=By Hand,OU=Sales,OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com' })
 
-            $check = (Test-ADEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
-            $check.Passed | Should-BeFalse
-            @($check.Missing) | Should-BeCollection @('ZZ-TEST-{0} <- {1}' -f $row.GroupName, $dropped.DistinguishedName)
-            @($check.Unexpected) | Should-BeCollection -Count 0
+                $check = (Test-ADEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection @('ZZ-TEST-{0} <- {1}' -f $row.GroupName, $dropped.DistinguishedName)
+                @($check.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'reports everything missing and searches nothing when the seed OU is gone' {
-        InModuleScope TestEnvironment {
-            Mock Get-ADOrganizationalUnit { @() }
-            $result = Test-ADEnvironment -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
-            $result.Passed | Should-BeFalse
-            $users = $result.Checks | Where-Object { $_.Name -eq 'Users' }
-            $users.Found | Should-Be 0
-            @($users.Missing).Count | Should-Be $script:UserRows.Count
-            @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
-            @($warnings | Where-Object { $_ -like '*does not exist*' }).Count | Should-Be 1
-            Should-NotInvoke Get-ADUser
-            Should-NotInvoke Get-ADGroupMember
+        It 'reports everything missing and searches nothing when the seed OU is gone' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADOrganizationalUnit { @() }
+                $result = Test-ADEnvironment -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+                $result.Passed | Should-BeFalse
+                $users = $result.Checks | Where-Object { $_.Name -eq 'Users' }
+                $users.Found | Should-Be 0
+                @($users.Missing).Count | Should-Be $script:UserRows.Count
+                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                @($warnings | Where-Object { $_ -like '*does not exist*' }).Count | Should-Be 1
+                Should-NotInvoke Get-ADUser
+                Should-NotInvoke Get-ADGroupMember
+            }
         }
-    }
 
-    It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
-        InModuleScope TestEnvironment {
-            $result = Test-ADEnvironment -SkipMembership -Quiet
-            @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Get-ADGroupMember
-            Should-NotInvoke Resolve-ADTestGroupMember
-            Should-NotInvoke Write-TestMessage
+        It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
+            InModuleScope TestEnvironment {
+                $result = Test-ADEnvironment -SkipMembership -Quiet
+                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                Should-NotInvoke Get-ADGroupMember
+                Should-NotInvoke Resolve-ADTestGroupMember
+                Should-NotInvoke Write-TestMessage
+            }
         }
     }
 }

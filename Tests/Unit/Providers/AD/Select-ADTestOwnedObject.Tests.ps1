@@ -39,40 +39,43 @@ Describe 'Select-ADTestOwnedObject' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    It 'keeps the tagged objects, in order, whether they are piped or passed by parameter' {
-        InModuleScope TestEnvironment {
-            $piped = @($script:Read | Select-ADTestOwnedObject -Kind group -WarningAction SilentlyContinue)
-            $byParameter = @(Select-ADTestOwnedObject -InputObject $script:Read -Kind group -WarningAction SilentlyContinue)
+    Context 'Core Functionality' {
 
-            $piped | Should-BeCollection -Count 2
-            $piped[0].Name | Should-Be 'ZZ-TEST-Sales'
-            $piped[1].Name | Should-Be 'ZZ-TEST-Finance'
-            $byParameter | Should-BeCollection -Count 2
-            $byParameter[0].Name | Should-Be 'ZZ-TEST-Sales'
-            $byParameter[1].Name | Should-Be 'ZZ-TEST-Finance'
+        It 'keeps the tagged objects, in order, whether they are piped or passed by parameter' {
+            InModuleScope TestEnvironment {
+                $piped = @($script:Read | Select-ADTestOwnedObject -Kind group -WarningAction SilentlyContinue)
+                $byParameter = @(Select-ADTestOwnedObject -InputObject $script:Read -Kind group -WarningAction SilentlyContinue)
+
+                $piped | Should-BeCollection -Count 2
+                $piped[0].Name | Should-Be 'ZZ-TEST-Sales'
+                $piped[1].Name | Should-Be 'ZZ-TEST-Finance'
+                $byParameter | Should-BeCollection -Count 2
+                $byParameter[0].Name | Should-Be 'ZZ-TEST-Sales'
+                $byParameter[1].Name | Should-Be 'ZZ-TEST-Finance'
+            }
         }
-    }
 
-    It 'names each object it leaves alone, once, whether they are piped or passed by parameter' {
-        InModuleScope TestEnvironment {
-            $pipedWarnings = $null
-            $null = $script:Read | Select-ADTestOwnedObject -Kind group -WarningVariable pipedWarnings -WarningAction SilentlyContinue
-            $parameterWarnings = $null
-            $null = Select-ADTestOwnedObject -InputObject $script:Read -Kind group -WarningVariable parameterWarnings -WarningAction SilentlyContinue
+        It 'names each object it leaves alone, once, whether they are piped or passed by parameter' {
+            InModuleScope TestEnvironment {
+                $pipedWarnings = $null
+                $null = $script:Read | Select-ADTestOwnedObject -Kind group -WarningVariable pipedWarnings -WarningAction SilentlyContinue
+                $parameterWarnings = $null
+                $null = Select-ADTestOwnedObject -InputObject $script:Read -Kind group -WarningVariable parameterWarnings -WarningAction SilentlyContinue
 
-            @($pipedWarnings) | Should-BeCollection -Count 2
-            "$(@($pipedWarnings)[0])" | Should-BeLikeString "*group 'Moved In By Hand'*"
-            "$(@($pipedWarnings)[1])" | Should-BeLikeString "*group 'Other Tag'*"
-            @($parameterWarnings) | Should-BeCollection -Count 2
-            "$(@($parameterWarnings)[0])" | Should-BeLikeString "*group 'Moved In By Hand'*"
-            "$(@($parameterWarnings)[1])" | Should-BeLikeString "*group 'Other Tag'*"
+                @($pipedWarnings) | Should-BeCollection -Count 2
+                "$(@($pipedWarnings)[0])" | Should-BeLikeString "*group 'Moved In By Hand'*"
+                "$(@($pipedWarnings)[1])" | Should-BeLikeString "*group 'Other Tag'*"
+                @($parameterWarnings) | Should-BeCollection -Count 2
+                "$(@($parameterWarnings)[0])" | Should-BeLikeString "*group 'Moved In By Hand'*"
+                "$(@($parameterWarnings)[1])" | Should-BeLikeString "*group 'Other Tag'*"
+            }
         }
-    }
 
-    It 'passes over a null where a read returned nothing' {
-        InModuleScope TestEnvironment {
-            @($null | Select-ADTestOwnedObject -Kind group) | Should-BeCollection -Count 0
-            @(Select-ADTestOwnedObject -InputObject $null -Kind group) | Should-BeCollection -Count 0
+        It 'passes over a null where a read returned nothing' {
+            InModuleScope TestEnvironment {
+                @($null | Select-ADTestOwnedObject -Kind group) | Should-BeCollection -Count 0
+                @(Select-ADTestOwnedObject -InputObject $null -Kind group) | Should-BeCollection -Count 0
+            }
         }
     }
 }

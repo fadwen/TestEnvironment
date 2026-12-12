@@ -40,184 +40,191 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'hands the vault the SecureString the entry holds, under a namespaced name' {
-        InModuleScope TestEnvironment {
-            $password = ConvertTo-TestSecureString -PlainText 'example-value'
-            $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+    Context 'Core Functionality' {
 
-            $result = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false
-
-            $script:Stored | Should-BeCollection -Count 1
-            [object]::ReferenceEquals($script:Stored[0].Secret, $password) | Should-BeTrue
-            $script:Stored[0].Name | Should-BeLikeString 'ADTestEnvironment-svc-example-*'
-            $script:Stored[0].Vault | Should-Be 'ADTestEnvironment'
-            @($result.StoredSecrets) | Should-BeCollection -Count 1
-            @($result.SkippedSecrets) | Should-BeCollection -Count 0
-        }
-    }
-
-    It 'records which account the secret belongs to in its metadata' {
-        InModuleScope TestEnvironment {
-            $password = ConvertTo-TestSecureString -PlainText 'example-value'
-            $entry = @{ ServiceAccountName = 'svc-example'; Password = $password; Description = 'Reporting' }
-
-            $null = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false
-
-            $script:Stored | Should-BeCollection -Count 1
-            $script:Stored[0].Metadata.ServiceAccount | Should-Be 'svc-example'
-            $script:Stored[0].Metadata.Description | Should-Be 'Reporting'
-            $script:Stored[0].Metadata.Source | Should-Be 'ADTestEnvironment'
-        }
-    }
-
-    It 'stores nothing under -WhatIf and does not report the secret as stored' {
-        # The suppression on the function says Set-TestVaultSecret asks once for each secret.
-        # This pins that it is the call that stops the write, and that a write that did not
-        # happen is not counted.
-        InModuleScope TestEnvironment {
-            $password = ConvertTo-TestSecureString -PlainText 'example-value'
-            $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
-
-            $result = Set-ADTestPasswordSecret -PasswordData @($entry) -WhatIf
-
-            Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
-            @($result.StoredSecrets) | Should-BeCollection -Count 0
-            @($result.SkippedSecrets) | Should-BeCollection -Count 1
-            $result.SkippedSecrets[0].SkipReason | Should-Be 'The write was not confirmed'
-            $result.SkippedSecrets[0].Skipped | Should-BeTrue
-            @($result.Warnings) | Should-BeCollection -Count 1
-        }
-    }
-
-    It 'records a write the caller declined as skipped, with a warning' {
-        # -WhatIf does not reach this: a confirmation that is refused makes the writer return
-        # false with no what-if line, so the warning is the only thing the caller is told.
-        InModuleScope TestEnvironment {
-            Mock Set-TestVaultSecret { $false }
-            $password = ConvertTo-TestSecureString -PlainText 'example-value'
-            $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
-
-            $output = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false 3>&1
-            $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-            $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
-
-            @($result.StoredSecrets) | Should-BeCollection -Count 0
-            @($result.SkippedSecrets) | Should-BeCollection -Count 1
-            $result.SkippedSecrets[0].Skipped | Should-BeTrue
-            $result.SkippedSecrets[0].SkipReason | Should-Be 'The write was not confirmed'
-            @($result.Warnings) | Should-BeCollection -Count 1
-            $result.Warnings[0] | Should-BeLikeString '*svc-example*was not stored*'
-            $warnings | Should-BeCollection -Count 1
-            $warnings[0].Message | Should-Be $result.Warnings[0]
-        }
-    }
-
-    It 'skips an entry whose password is <Case>, and stores the rest' -ForEach @(
-        @{ Case = 'text'; Value = 'plain-text-value' }
-        @{ Case = 'missing'; Value = $null }
-        @{ Case = 'an empty SecureString'; Value = [System.Security.SecureString]::new() }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Value = $Value } {
-            $entries = @(
-                @{ ServiceAccountName = 'svc-bad'; Password = $Value }
-                @{ ServiceAccountName = 'svc-good'; Password = (ConvertTo-TestSecureString -PlainText 'example-value') }
-            )
-
-            $skipArgs = @{
-                PasswordData = $entries
-                Confirm = $false
-                WarningVariable = 'warnings'
-                WarningAction = 'SilentlyContinue'
-            }
-            $result = Set-ADTestPasswordSecret @skipArgs
-
-            $script:Stored | Should-BeCollection -Count 1
-            $script:Stored[0].Name | Should-BeLikeString 'ADTestEnvironment-svc-good-*'
-            @($result.SkippedSecrets) | Should-BeCollection -Count 1
-            $result.SkippedSecrets[0].ServiceAccount | Should-Be 'svc-bad'
-
-            # One reason for all three, and it names the cause: a text password is present,
-            # so calling it missing sends the reader looking for a value that is there.
-            $expected = 'Skipping entry whose Password is not a non-empty SecureString for account: svc-bad'
-            $result.SkippedSecrets[0].SkipReason | Should-Be 'Password is not a non-empty SecureString'
-            @($result.Warnings) | Should-BeCollection -Count 1
-            $result.Warnings[0] | Should-Be $expected
-            @($warnings | Where-Object { "$_" -eq $expected }) | Should-BeCollection -Count 1
-        }
-    }
-
-    It 'counts in TotalStored the passwords the vault took, and not the ones it skipped' {
-        # The orchestration reads this property. It once did not exist, so the count the seed
-        # reported was empty and a run that skipped every entry looked like one that stored all.
-        InModuleScope TestEnvironment {
-            Mock Get-SecretInfo { [PSCustomObject]@{ Name = $Name } } -ParameterFilter { $Name -like '*svc-there-*' }
-            $entries = @(
-                @{ ServiceAccountName = 'svc-there'; Password = (ConvertTo-TestSecureString -PlainText 'example-a') }
-                @{ ServiceAccountName = 'svc-new'; Password = (ConvertTo-TestSecureString -PlainText 'example-b') }
-                @{ ServiceAccountName = 'svc-text'; Password = 'plain-text-value' }
-            )
-
-            $result = Set-ADTestPasswordSecret -PasswordData $entries -Confirm:$false -WarningAction SilentlyContinue
-
-            $result.TotalPasswords | Should-Be 3
-            $result.TotalStored | Should-Be 1
-            @($result.SkippedSecrets) | Should-BeCollection -Count 2
-            $script:Stored | Should-BeCollection -Count 1
-
-            $none = Set-ADTestPasswordSecret -PasswordData @($entries[0], $entries[2]) -Confirm:$false -WarningAction SilentlyContinue
-            $none.TotalStored | Should-Be 0
-        }
-    }
-
-    Context 'A failure before anything is stored' {
-        # Both messages reach the person who ran New-ADTestServiceAccount -UseSecretStore, through
-        # the orchestration's warning, so each names only what that person can run.
-        It 'names only commands the module exports when the vault is not there' {
-            # Read here and not in the module scope, which sees the private functions too.
-            $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
-
-            InModuleScope TestEnvironment -Parameters @{ Exported = $exported } {
-                param($Exported)
-
-                Mock Get-SecretVault { }
-                $password = ConvertTo-TestSecureString -PlainText 'example-value'
-                $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
-
-                $store = { Set-ADTestPasswordSecret -PasswordData @($entry) -VaultName 'Lab' -Confirm:$false }
-                $failure = $store |
-                    Should-Throw -ExceptionMessage "SecretStore vault 'Lab' was not found*"
-
-                $named = @([regex]::Matches($failure.Exception.Message, '\b[A-Z][a-z]+-[A-Za-z]+\b') |
-                        ForEach-Object { $_.Value })
-                ($named -join ', ') | Should-Be (
-                    'New-ADTestServiceAccount, New-TestEnvironment, Connect-TestEnvironment')
-                # Where the passwords are is the caller's to say: it knows about -PassThru and
-                # -ExportPasswordFile, and this function does not.
-                $failure.Exception.Message | Should-NotBeLikeString '*PassThru*'
-                $failure.Exception.Message | Should-NotBeLikeString '*nowhere else*'
-                $failure.Exception.Message | Should-NotBeLikeString '*warnings above*'
-                @($named | Where-Object { $Exported -notcontains $_ }) | Should-BeCollection -Count 0
-                Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
-            }
-        }
-
-        It 'names the module to install when SecretManagement cannot be imported' {
+        It 'hands the vault the SecureString the entry holds, under a namespaced name' {
             InModuleScope TestEnvironment {
-                Mock Import-Module { throw 'no such module' }
                 $password = ConvertTo-TestSecureString -PlainText 'example-value'
                 $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
 
-                $failure = { Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false } |
-                    Should-Throw -ExceptionMessage 'The Microsoft.PowerShell.SecretManagement module could not*'
+                $result = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false
 
-                # Install-Module is there on Windows PowerShell 5.1, where a domain controller
-                # runs this, and on PowerShell 7. Install-PSResource is not there on 5.1.
-                $failure.Exception.Message |
-                    Should-BeLikeString '*Install-Module Microsoft.PowerShell.SecretManagement -Scope CurrentUser*'
-                $failure.Exception.Message | Should-NotBeLikeString '*Install-PSResource*'
-                $failure.Exception.Message | Should-BeLikeString '*no such module*'
-                $failure.Exception.Message | Should-NotBeLikeString '*Test-ADTestSecretStorePrerequisite*'
+                $script:Stored | Should-BeCollection -Count 1
+                [object]::ReferenceEquals($script:Stored[0].Secret, $password) | Should-BeTrue
+                $script:Stored[0].Name | Should-BeLikeString 'ADTestEnvironment-svc-example-*'
+                $script:Stored[0].Vault | Should-Be 'ADTestEnvironment'
+                @($result.StoredSecrets) | Should-BeCollection -Count 1
+                @($result.SkippedSecrets) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'records which account the secret belongs to in its metadata' {
+            InModuleScope TestEnvironment {
+                $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                $entry = @{ ServiceAccountName = 'svc-example'; Password = $password; Description = 'Reporting' }
+
+                $null = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false
+
+                $script:Stored | Should-BeCollection -Count 1
+                $script:Stored[0].Metadata.ServiceAccount | Should-Be 'svc-example'
+                $script:Stored[0].Metadata.Description | Should-Be 'Reporting'
+                $script:Stored[0].Metadata.Source | Should-Be 'ADTestEnvironment'
+            }
+        }
+
+        It 'stores nothing under -WhatIf and does not report the secret as stored' {
+            # The suppression on the function says Set-TestVaultSecret asks once for each secret.
+            # This pins that it is the call that stops the write, and that a write that did not
+            # happen is not counted.
+            InModuleScope TestEnvironment {
+                $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+                $result = Set-ADTestPasswordSecret -PasswordData @($entry) -WhatIf
+
                 Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+                @($result.StoredSecrets) | Should-BeCollection -Count 0
+                @($result.SkippedSecrets) | Should-BeCollection -Count 1
+                $result.SkippedSecrets[0].SkipReason | Should-Be 'The write was not confirmed'
+                $result.SkippedSecrets[0].Skipped | Should-BeTrue
+                @($result.Warnings) | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'records a write the caller declined as skipped, with a warning' {
+            # -WhatIf does not reach this: a confirmation that is refused makes the writer return
+            # false with no what-if line, so the warning is the only thing the caller is told.
+            InModuleScope TestEnvironment {
+                Mock Set-TestVaultSecret { $false }
+                $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+                $output = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false 3>&1
+                $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+                @($result.StoredSecrets) | Should-BeCollection -Count 0
+                @($result.SkippedSecrets) | Should-BeCollection -Count 1
+                $result.SkippedSecrets[0].Skipped | Should-BeTrue
+                $result.SkippedSecrets[0].SkipReason | Should-Be 'The write was not confirmed'
+                @($result.Warnings) | Should-BeCollection -Count 1
+                $result.Warnings[0] | Should-BeLikeString '*svc-example*was not stored*'
+                $warnings | Should-BeCollection -Count 1
+                $warnings[0].Message | Should-Be $result.Warnings[0]
+            }
+        }
+
+        It 'skips an entry whose password is <Case>, and stores the rest' -ForEach @(
+            @{ Case = 'text'; Value = 'plain-text-value' }
+            @{ Case = 'missing'; Value = $null }
+            @{ Case = 'an empty SecureString'; Value = [System.Security.SecureString]::new() }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Value = $Value } {
+                $entries = @(
+                    @{ ServiceAccountName = 'svc-bad'; Password = $Value }
+                    @{ ServiceAccountName = 'svc-good'; Password = (ConvertTo-TestSecureString -PlainText 'example-value') }
+                )
+
+                $skipArgs = @{
+                    PasswordData = $entries
+                    Confirm = $false
+                    WarningVariable = 'warnings'
+                    WarningAction = 'SilentlyContinue'
+                }
+                $result = Set-ADTestPasswordSecret @skipArgs
+
+                $script:Stored | Should-BeCollection -Count 1
+                $script:Stored[0].Name | Should-BeLikeString 'ADTestEnvironment-svc-good-*'
+                @($result.SkippedSecrets) | Should-BeCollection -Count 1
+                $result.SkippedSecrets[0].ServiceAccount | Should-Be 'svc-bad'
+
+                # One reason for all three, and it names the cause: a text password is present,
+                # so calling it missing sends the reader looking for a value that is there.
+                $expected = 'Skipping entry whose Password is not a non-empty SecureString for account: svc-bad'
+                $result.SkippedSecrets[0].SkipReason | Should-Be 'Password is not a non-empty SecureString'
+                @($result.Warnings) | Should-BeCollection -Count 1
+                $result.Warnings[0] | Should-Be $expected
+                @($warnings | Where-Object { "$_" -eq $expected }) | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'counts in TotalStored the passwords the vault took, and not the ones it skipped' {
+            # The orchestration reads this property. It once did not exist, so the count the seed
+            # reported was empty and a run that skipped every entry looked like one that stored all.
+            InModuleScope TestEnvironment {
+                Mock Get-SecretInfo { [PSCustomObject]@{ Name = $Name } } -ParameterFilter { $Name -like '*svc-there-*' }
+                $entries = @(
+                    @{ ServiceAccountName = 'svc-there'; Password = (ConvertTo-TestSecureString -PlainText 'example-a') }
+                    @{ ServiceAccountName = 'svc-new'; Password = (ConvertTo-TestSecureString -PlainText 'example-b') }
+                    @{ ServiceAccountName = 'svc-text'; Password = 'plain-text-value' }
+                )
+
+                $result = Set-ADTestPasswordSecret -PasswordData $entries -Confirm:$false -WarningAction SilentlyContinue
+
+                $result.TotalPasswords | Should-Be 3
+                $result.TotalStored | Should-Be 1
+                @($result.SkippedSecrets) | Should-BeCollection -Count 2
+                $script:Stored | Should-BeCollection -Count 1
+
+                $none = Set-ADTestPasswordSecret -PasswordData @($entries[0], $entries[2]) -Confirm:$false -WarningAction SilentlyContinue
+                $none.TotalStored | Should-Be 0
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        Context 'A failure before anything is stored' {
+
+            # Both messages reach the person who ran New-ADTestServiceAccount -UseSecretStore, through
+            # the orchestration's warning, so each names only what that person can run.
+            It 'names only commands the module exports when the vault is not there' {
+                # Read here and not in the module scope, which sees the private functions too.
+                $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
+
+                InModuleScope TestEnvironment -Parameters @{ Exported = $exported } {
+                    param($Exported)
+
+                    Mock Get-SecretVault { }
+                    $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                    $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+                    $store = { Set-ADTestPasswordSecret -PasswordData @($entry) -VaultName 'Lab' -Confirm:$false }
+                    $failure = $store |
+                        Should-Throw -ExceptionMessage "SecretStore vault 'Lab' was not found*"
+
+                    $named = @([regex]::Matches($failure.Exception.Message, '\b[A-Z][a-z]+-[A-Za-z]+\b') |
+                            ForEach-Object { $_.Value })
+                    ($named -join ', ') | Should-Be (
+                        'New-ADTestServiceAccount, New-TestEnvironment, Connect-TestEnvironment')
+                    # Where the passwords are is the caller's to say: it knows about -PassThru and
+                    # -ExportPasswordFile, and this function does not.
+                    $failure.Exception.Message | Should-NotBeLikeString '*PassThru*'
+                    $failure.Exception.Message | Should-NotBeLikeString '*nowhere else*'
+                    $failure.Exception.Message | Should-NotBeLikeString '*warnings above*'
+                    @($named | Where-Object { $Exported -notcontains $_ }) | Should-BeCollection -Count 0
+                    Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+                }
+            }
+
+            It 'names the module to install when SecretManagement cannot be imported' {
+                InModuleScope TestEnvironment {
+                    Mock Import-Module { throw 'no such module' }
+                    $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                    $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+                    $failure = { Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false } |
+                        Should-Throw -ExceptionMessage 'The Microsoft.PowerShell.SecretManagement module could not*'
+
+                    # Install-Module is there on Windows PowerShell 5.1, where a domain controller
+                    # runs this, and on PowerShell 7. Install-PSResource is not there on 5.1.
+                    $failure.Exception.Message |
+                        Should-BeLikeString '*Install-Module Microsoft.PowerShell.SecretManagement -Scope CurrentUser*'
+                    $failure.Exception.Message | Should-NotBeLikeString '*Install-PSResource*'
+                    $failure.Exception.Message | Should-BeLikeString '*no such module*'
+                    $failure.Exception.Message | Should-NotBeLikeString '*Test-ADTestSecretStorePrerequisite*'
+                    Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+                }
             }
         }
     }
