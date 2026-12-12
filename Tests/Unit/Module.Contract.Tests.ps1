@@ -103,6 +103,18 @@ BeforeAll {
         }
     )
 
+    # Every function the module's source defines whose name matches, with its provider.
+    $script:GetModuleFunction = {
+        param([string]$NamePattern)
+        $isFunction = { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }
+        foreach ($source in $script:ModuleSource) {
+            foreach ($name in @($source.Ast.FindAll($isFunction, $false).Name) -match $NamePattern) {
+                $isInProvider = $source.Path -match '^Providers[\\/]([^\\/]+)[\\/]'
+                [PSCustomObject]@{ Name = $name; Provider = if ($isInProvider) { $Matches[1] } }
+            }
+        }
+    }
+
     # Every Describe in the tests, with its name and its tags.
     $script:GetTestSuite = {
         $isDescribe = {
@@ -2931,19 +2943,7 @@ Contoso.Files\Get-Content -Path $eleven
         # Tests/README.md says the Safety filter runs the ownership proofs. Starting from the
         # functions, and not from the suites, is what finds a proof that nobody tests.
         $isProof = '^(Get|Test|Select|Split)-.*(Seeded(Object|User|Group|App|LinkedObject)|OwnedObject)$'
-        $proofs = @(
-            foreach ($source in $script:ModuleSource) {
-                $names = @($source.Ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                        }, $false).Name)
-                foreach ($name in $names -match $isProof) {
-                    $isInProvider = $source.Path -match '^Providers[\\/]([^\\/]+)[\\/]'
-                    [PSCustomObject]@{ Name = $name; Provider = if ($isInProvider) { $Matches[1] } }
-                }
-            }
-        )
-        $suites = @(& $script:GetTestSuite)
+        $proofs = @(& $script:GetModuleFunction $isProof)
 
         # A provider whose proof has a name outside the pattern would otherwise pass unseen.
         $providerRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers'
@@ -2951,7 +2951,7 @@ Contoso.Files\Get-Content -Path $eleven
         $providers.Count | Should-BeGreaterThan 5
         @($providers | Where-Object { $proofs.Provider -notcontains $_ }) | Should-BeCollection @()
 
-        $tagged = @($suites | Where-Object { $_.Tags -contains 'Safety' } | ForEach-Object { $_.Name })
+        $tagged = @(& $script:GetTestSuite | Where-Object { $_.Tags -contains 'Safety' } | ForEach-Object { $_.Name })
         @($proofs | ForEach-Object { $_.Name } | Where-Object { $tagged -notcontains $_ }) | Should-BeCollection @()
     }
 
@@ -2961,11 +2961,14 @@ Contoso.Files\Get-Content -Path $eleven
         # environment, opens or closes a session, or makes, keeps, reads or sends a secret. A test
         # of one of these in another suite has the tag on its It, which a name cannot require.
         $isSafety = '^(Remove-.+Environment|(Connect|Disconnect)-.+Environment( .+)?)$|' +
-        'Credential|Secret|SecureString|ClientAssertion|RsaKeyPair|-\w*Password(FromVault|Documentation)?$'
+        'Credential|Secret|AccessToken|ApiToken|SecureString|ClientAssertion|RsaKeyPair|-\w*Password(FromVault|Documentation)?$'
         $isDispatcher = '^\w+-TestEnvironment$'
         $suites = @(& $script:GetTestSuite | Where-Object { $_.Name -match $isSafety -and $_.Name -notmatch $isDispatcher })
 
-        @($suites | Where-Object { $_.Name -match '^Remove-.+Environment$' }).Count | Should-BeGreaterThan 6
+        # From the functions, so a provider whose teardown nobody tests is found as well.
+        $teardowns = @((& $script:GetModuleFunction '^Remove-.+Environment$').Name -notmatch $isDispatcher)
+        $teardowns | Should-NotBeNull
+        @($teardowns | Where-Object { $suites.Name -notcontains $_ }) | Should-BeCollection @()
         $suites.Count | Should-BeGreaterThan 40
         @($suites | Where-Object { $_.Tags -notcontains 'Safety' } | ForEach-Object { $_.Name }) | Should-BeCollection @()
     }

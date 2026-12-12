@@ -130,7 +130,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'stores the passwords in the vault under -UseSecretStore and writes no file, also when the vault refuses them' {
+        It 'stores the passwords in the vault under -UseSecretStore and writes no file' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }
                 $result = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
@@ -141,13 +141,17 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 $result.SecretStoreResult.PasswordsStored | Should-Be 25
                 $result.VaultName | Should-Be 'Lab'
                 $result.PasswordFile | Should-BeNull
-
-                Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
-                $result = New-ADTestServiceAccount -UseSecretStore -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-                $result.PasswordFile | Should-BeNull
-                @($result.PasswordData).Count | Should-Be 25
                 Should-NotInvoke Export-ADTestPasswordDocumentation
+            }
+        }
+
+        It 'says in the summary that the passwords are in the vault when the vault took them' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }
+
+                $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+
+                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab' }
             }
         }
 
@@ -189,6 +193,18 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'writes no file when the vault step fails, and still returns the passwords' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
+
+                $result = New-ADTestServiceAccount -UseSecretStore -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $result.PasswordFile | Should-BeNull
+                @($result.PasswordData).Count | Should-Be 25
+                Should-NotInvoke Export-ADTestPasswordDocumentation
+            }
+        }
+
         It 'does not say the passwords are in a vault that refused them, when the file was written' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @('denied') } }
@@ -200,11 +216,6 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 }
                 Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Stored In Vault*' }
                 Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
-
-                # And says so when the vault took them.
-                Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }
-                $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab' }
             }
         }
 

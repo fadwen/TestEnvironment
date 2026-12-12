@@ -86,6 +86,24 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private', 'Safety
                 }
             }
         }
+
+        It 'hands the vault the password it was given, and leaves the default in place otherwise' {
+            InModuleScope TestEnvironment {
+                $password = ConvertTo-TestSecureString -PlainText 'example-vault'
+
+                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab' -VaultPassword $password
+                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab'
+
+                Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
+                    $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
+                    $PesterBoundParameters.ContainsKey('VaultPassword')
+                }
+                Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
+                    $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
+                    -not $PesterBoundParameters.ContainsKey('VaultPassword')
+                }
+            }
+        }
     }
 
     Context 'Error Handling' {
@@ -125,24 +143,6 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private', 'Safety
                 $result.Errors[0] | Should-BeLikeString "*Failed to store secret for 'svc-b'*The vault refused this one.*"
                 Should-Invoke Set-Secret -Times 3 -Exactly
                 $script:Stored | Should-BeCollection -Count 2
-            }
-        }
-
-        It 'hands the vault the password it was given, and leaves the default in place otherwise' {
-            InModuleScope TestEnvironment {
-                $password = ConvertTo-TestSecureString -PlainText 'example-vault'
-
-                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab' -VaultPassword $password
-                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab'
-
-                Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
-                    $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
-                    $PesterBoundParameters.ContainsKey('VaultPassword')
-                }
-                Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
-                    $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
-                    -not $PesterBoundParameters.ContainsKey('VaultPassword')
-                }
             }
         }
 

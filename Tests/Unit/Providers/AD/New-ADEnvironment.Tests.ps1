@@ -73,19 +73,12 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'creates the deny-logon policy right after the service accounts it names, and not when they failed' {
+        It 'creates the deny-logon policy right after the service accounts it names' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestGroupPolicy { $script:StepOrder.Add('GroupPolicy'); [PSCustomObject]@{ Warnings = @() } }
 
                 $null = New-ADEnvironment -Confirm:$false
                 $script:StepOrder.IndexOf('GroupPolicy') | Should-Be ($script:StepOrder.IndexOf('ServiceAccounts') + 1)
-
-                # A policy naming accounts that were never created would deny logon to nobody, and
-                # it used to be attempted anyway, including under -WhatIf.
-                $script:StepOrder.Clear()
-                Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); throw 'refused' }
-                $null = New-ADEnvironment -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
-                $script:StepOrder | Should-NotContainCollection 'GroupPolicy'
             }
         }
 
@@ -302,6 +295,20 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
     }
 
     Context 'Error Handling' {
+
+        It 'does not create the deny-logon policy when the service accounts it names failed' {
+            # A policy naming accounts that were never created would deny logon to nobody, and it
+            # used to be attempted anyway, including under -WhatIf.
+            InModuleScope TestEnvironment {
+                Mock New-ADTestGroupPolicy { $script:StepOrder.Add('GroupPolicy'); [PSCustomObject]@{ Warnings = @() } }
+                Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); throw 'refused' }
+
+                $null = New-ADEnvironment -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                $script:StepOrder | Should-ContainCollection 'ServiceAccounts'
+                $script:StepOrder | Should-NotContainCollection 'GroupPolicy'
+            }
+        }
 
         It 'counts a password policy or DNS step that returned errors as failed, without throwing' {
             InModuleScope TestEnvironment {

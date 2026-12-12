@@ -171,26 +171,6 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
-            It 'reports a removal that fails because a file was not found' {
-                # .NET turns the COM result 0x80070002 into the exception a missing module gives.
-                InModuleScope TestEnvironment {
-                    Mock Get-GPO {
-                        if ($ConfirmPreference -ne 'None') { return }
-                        [PSCustomObject]@{
-                            Id = [guid]'11111111-2222-3333-4444-555555555555'
-                            DisplayName = $script:TestPolicyName
-                            Description = $script:PolicyMarker
-                        }
-                    }
-                    Mock Remove-GPO { throw [System.IO.FileNotFoundException]::new('A policy file was not found') }
-
-                    $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
-
-                    $result.GroupPoliciesRemoved | Should-Be 0
-                    @($result.Errors) | Should-BeCollection @('Group Policy removal error: A policy file was not found')
-                }
-            }
-
             It 'does not remove the policy during a preview' {
                 InModuleScope TestEnvironment {
                     Mock Get-GPO {
@@ -1607,6 +1587,28 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
                     @($result.Errors) | Should-BeCollection -Count $Reported
                     Should-NotInvoke $Search
+                }
+            }
+
+            It 'reports a Group Policy removal that fails because a file was not found' {
+                # .NET turns the COM result 0x80070002 into the exception a missing module gives.
+                InModuleScope TestEnvironment {
+                    $script:PolicySetting = Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com'
+                    Mock Get-GPInheritance { [PSCustomObject]@{ GpoLinks = @() } }
+                    Mock Get-GPO {
+                        if ($ConfirmPreference -ne 'None') { return }
+                        [PSCustomObject]@{
+                            Id = [guid]'11111111-2222-3333-4444-555555555555'
+                            DisplayName = $script:PolicySetting.Name
+                            Description = $script:PolicySetting.Marker
+                        }
+                    }
+                    Mock Remove-GPO { throw [System.IO.FileNotFoundException]::new('A policy file was not found') }
+
+                    $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
+
+                    $result.GroupPoliciesRemoved | Should-Be 0
+                    @($result.Errors) | Should-BeCollection @('Group Policy removal error: A policy file was not found')
                 }
             }
 
