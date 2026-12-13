@@ -180,7 +180,10 @@ This command does not accept pipeline input.
 
 ### System.Management.Automation.PSObject
 
-Only when -PassThru is supplied: creation counts and the computer objects created, per batch.
+Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
+count the computers made and those that already existed, of TotalDevices. OwnersNotFound names
+the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
+each device that could not be created or given its owner; the step succeeded when it is empty.
 
 ## NOTES
 

@@ -123,7 +123,8 @@
                             # Aggregate results
                             $script:DevicesCreated += $result.Created
                             $script:DevicesSkipped += $result.Skipped
-                            $script:OwnersNotFound.AddRange([string[]]@($result.OwnersNotFound | Where-Object { $_ }))
+                            $owners = [string[]]@($result.OwnersNotFound | Where-Object { $_ })
+                            $script:OwnersNotFound.AddRange($owners)
 
                             $completedBatches++
                         }
@@ -169,8 +170,12 @@
                                 # is unprefixed and does collide. The object counts still came out
                                 # right, which is exactly why a count-based idempotency check
                                 # missed it and a re-run had to be watched to find it.
+                                #
+                                # A filter that matches nothing answers nothing without an error, so
+                                # -ErrorAction Stop fails only a lookup that could not be made, and
+                                # the row's catch reports it where the retry can see it.
                                 $existingDevice = Get-ADComputer -Filter ("Name -eq " +
-                                    "'$SeedPrefix$($device.DeviceName)'") -ErrorAction SilentlyContinue
+                                    "'$SeedPrefix$($device.DeviceName)'") -ErrorAction Stop
                                 # A retry finishes a device whose attributes or owner were lost after
                                 # the object was made.
                                 if ($existingDevice -and -not $FinishExisting) {
@@ -183,7 +188,9 @@
                                 $ouPath = switch ($device.DeviceType) {
                                     'Workstation' { "OU=Workstations,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
                                     'Database Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                    'Domain Controller' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Domain Controller' {
+                                        "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)"
+                                    }
                                     'Exchange Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
                                     'File Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
                                     'Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
@@ -287,7 +294,9 @@
                                             $assignedUserArgs = @{
                                                 Filter = "Name -eq '$escapedAssignedUser'"
                                                 SearchBase = "OU=$RootName,$($Domain.DomainDN)"
-                                                ErrorAction = 'SilentlyContinue'
+                                                # Stop, so a lookup that lost its connection is an
+                                                # error and not an owner that is not seeded.
+                                                ErrorAction = 'Stop'
                                             }
                                             $assignedUser = Get-ADUser @assignedUserArgs
                                             if ($assignedUser) {
@@ -305,8 +314,9 @@
                                                 $batchResults.OwnersNotFound.Add($device.DeviceName)
                                             }
                                         } catch {
-                                            $batchResults.Errors.Add("Managed by error for $($device.DeviceName): " +
-                                                "$($_.Exception.Message)")
+                                            $ownerError = "Managed by error for $($device.DeviceName): " +
+                                                "$($_.Exception.Message)"
+                                            $batchResults.Errors.Add($ownerError)
                                         }
                                     }
                                 } else {
@@ -386,7 +396,8 @@
                 $script:Errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
                 if ($null -ne $retry.Result) {
                     $script:DevicesCreated += $retry.Result.Created
-                    $script:OwnersNotFound.AddRange([string[]]@($retry.Result.OwnersNotFound | Where-Object { $_ }))
+                    $owners = [string[]]@($retry.Result.OwnersNotFound | Where-Object { $_ })
+                    $script:OwnersNotFound.AddRange($owners)
                 }
             }
 
