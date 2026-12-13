@@ -49,8 +49,9 @@ That is worth knowing because it is the
 Membership appears a short while after activation rather
   than immediately, so a report run straight afterwards can understate it.
 
-A re-run updates a rule of its name only when every group the rule fills is a seeded one, which is
-also what teardown proves it by. Any other rule of that name is left as it is and reported as an
+A re-run updates a rule of its name only when every group the rule fills is a seeded one, or when
+its groups are gone and its expression is the one in the seed data, which is also what teardown
+proves it by. Any other rule of that name is left as it is and reported as an
 error.
 
 ## EXAMPLES

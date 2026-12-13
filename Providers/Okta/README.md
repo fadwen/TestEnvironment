@@ -41,7 +41,7 @@ convention. So the prefix is never enough:
 | App | the tag in its profile, or an address under the seed email domain |
 | Event hook, trusted origin | the `example.com` address in the seed data |
 | Network zone | the usage and exactly the documentation ranges in the seed data, and no proxies |
-| Group rule | every group it fills is a seeded one |
+| Group rule | every group it fills is a seeded one; a rule whose groups are gone, its expression in the seed data |
 
 The seed, the report, `Test-TestEnvironment` and the teardown use the same proof. An object with a
 seeded name and not the proof is named in a warning and left alone, also under `-Force`. That covers
