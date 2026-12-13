@@ -94,10 +94,15 @@
         }
 
         try {
-            $existing = @($existingRules | Where-Object { $_.name -eq $ruleFullName })
+            $proofArgs = @{
+                Type = 'GroupRules'
+                Connection = $connection
+                SeededGroupId = @($existingGroups | ForEach-Object { [string]$_.id })
+            }
+            $existing = Select-OktaSeededObject -Name $ruleFullName -Existing $existingRules @proofArgs
 
-            if ($existing.Count -gt 0) {
-                $ruleId = $existing[0].id
+            if ($null -ne $existing) {
+                $ruleId = $existing.id
 
                 # Okta refuses to modify an active rule. Deactivating first is not optional,
                 # and doing it unconditionally is simpler than reading the current status and

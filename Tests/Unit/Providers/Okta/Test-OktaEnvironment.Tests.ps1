@@ -58,7 +58,41 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             Mock Get-OktaSeededUser { $script:Users.ToArray() }
             Mock Get-OktaSeededGroup { $script:Groups.ToArray() }
             Mock Get-OktaSeededApp { $script:Apps }
+
+            # The types proved by what they hold, keyed by the address that lists them.
+            $read = { param($file) Import-Csv -LiteralPath (Join-Path -Path $DataPath -ChildPath $file) -Encoding UTF8 }
+            $script:LiveObject = @{
+                '/api/v1/meta/types/user' = @(
+                    [PSCustomObject]@{ id = 't0'; name = 'user'; default = $true }
+                    & $read 'OktaUserTypes.csv' | ForEach-Object {
+                        [PSCustomObject]@{ name = "oktalab$($_.Name)"; description = "$($_.Description) [ZZ-TEST-seed]" }
+                    }
+                )
+                '/api/v1/groups/rules' = @(& $read 'OktaGroupRules.csv' | ForEach-Object {
+                        [PSCustomObject]@{ name = "OKTALAB-Rule-$($_.Name)"
+                            actions = @{ assignUserToGroups = @{ groupIds = @("g-$($_.TargetGroup)") } }
+                        }
+                    })
+                '/api/v1/zones' = @(& $read 'OktaNetworkZones.csv' | ForEach-Object {
+                        [PSCustomObject]@{ name = "OKTALAB-$($_.Name)"; usage = $_.Usage
+                            gateways = @($_.Gateways -split ';' | ForEach-Object { @{ value = $_ } })
+                        }
+                    })
+                '/api/v1/policies' = @(& $read 'OktaPolicies.csv' | ForEach-Object {
+                        [PSCustomObject]@{ name = "OKTALAB-$($_.Name)"; type = $_.Type; description = 'x [ZZ-TEST-seed]' }
+                    })
+                '/api/v1/trustedOrigins' = @(& $read 'OktaTrustedOrigins.csv' | ForEach-Object {
+                        [PSCustomObject]@{ name = "OKTALAB-$($_.Name)"; origin = $_.Origin }
+                    })
+                '/api/v1/eventHooks' = @(& $read 'OktaEventHooks.csv' | ForEach-Object {
+                        [PSCustomObject]@{ name = "OKTALAB-$($_.Name)"; channel = @{ config = @{ uri = $_.Uri } } }
+                    })
+            }
+
             Mock Invoke-OktaRequest {
+                if ($Method -eq 'GET' -and $script:LiveObject.ContainsKey($Path)) {
+                    return @($script:LiveObject[$Path] | Where-Object { $Path -notlike '*/policies' -or $_.type -eq $Query.type })
+                }
                 if ($Method -eq 'GET' -and $Path -match '^/api/v1/groups/(.+)/users$') { return $script:MembersByGroupId[$matches[1]].ToArray() }
                 throw "Unexpected request $Method $Path"
             }
@@ -131,11 +165,37 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
+    It 'counts <Check> as missing when the object of that name is not proved to be the seed''s' -ForEach @(
+        @{ Check = 'User types'; Listing = '/api/v1/meta/types/user'; Name = 'oktalabContractor' }
+        @{ Check = 'Group rules'; Listing = '/api/v1/groups/rules'; Name = 'OKTALAB-Rule-Contractors' }
+        @{ Check = 'Network zones'; Listing = '/api/v1/zones'; Name = 'OKTALAB-Suspect-Range' }
+        @{ Check = 'Policies'; Listing = '/api/v1/policies'; Name = 'OKTALAB-Admin-Session' }
+        @{ Check = 'Trusted origins'; Listing = '/api/v1/trustedOrigins'; Name = 'OKTALAB-Lab-Portal' }
+        @{ Check = 'Event hooks'; Listing = '/api/v1/eventHooks'; Name = 'OKTALAB-Group-Watcher' }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Check = $Check; Listing = $Listing; Name = $Name } {
+            param($Check, $Listing, $Name)
+            $script:LiveObject[$Listing] = @($script:LiveObject[$Listing] | ForEach-Object {
+                    if ($_.name -eq $Name) { [PSCustomObject]@{ name = $Name; type = 'OKTA_SIGN_ON' } } else { $_ }
+                })
+
+            $output = @(Test-OktaEnvironment -SkipMembership -Quiet 3>&1)
+            $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+            $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+            $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+            $failed | Should-BeCollection -Count 1
+            $failed[0].Name | Should-Be $Check
+            @($failed[0].Missing) | Should-BeCollection @($Name)
+            @($warnings | Where-Object { $_.Message -like "*'$Name'*left alone*" }) | Should-BeCollection -Count 1
+        }
+    }
+
     It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
         InModuleScope TestEnvironment {
             $result = Test-OktaEnvironment -SkipMembership -Quiet
             @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Invoke-OktaRequest
+            Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Path -like '/api/v1/groups/*/users' }
             Should-NotInvoke Write-TestMessage
 
             $null = Test-OktaEnvironment -SkipMembership

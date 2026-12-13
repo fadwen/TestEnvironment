@@ -38,6 +38,9 @@ The origins are under example.com, which is IANA-reserved. That matters more her
 trusted origin naming a domain somebody else controls is an actual security finding, not just untidy
 test data.
 
+A re-run reuses an entry of its name only when it holds the origin in the seed data, which is also
+what teardown proves it by. Any other entry of that name is left as it is and reported as an error.
+
 ## EXAMPLES
 
 ### Example 1: Creates every trusted origin and returns the results

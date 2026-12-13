@@ -13406,7 +13406,11 @@ https://example.com/... is accepted. Verified against a live tenant. example.com
 and does resolve, which makes it the only address that is both safe and acceptable to Okta.
 
 Nothing is listening at the other end, so deliveries will fail. That is fine and expected for a lab,
-and it is itself worth having: a hook whose deliveries fail is a state monitoring should notice.</maml:para>
+and it is itself worth having: a hook whose deliveries fail is a state monitoring should notice.
+
+A re-run reuses a hook of its name only when the hook posts to the address in the seed data, which is
+also what teardown proves it by. Any other hook of that name is left as it is and reported as an
+error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -13811,7 +13815,11 @@ That is worth knowing because it is the
   rule granting an entitlement reaches accounts nobody has signed into.
 - Rules apply asynchronously.
 Membership appears a short while after activation rather
-  than immediately, so a report run straight afterwards can understate it.</maml:para>
+  than immediately, so a report run straight afterwards can understate it.
+
+A re-run updates a rule of its name only when every group the rule fills is a seeded one, which is
+also what teardown proves it by. Any other rule of that name is left as it is and reported as an
+error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -14207,7 +14215,11 @@ Blocklist zones behave differently from policy zones
 The ranges are all IANA documentation blocks - 198.51.100.0/24, 203.0.113.0/24 and 192.0.2.0/24.
 They are reserved precisely so they can appear in examples without belonging to anybody, which
 matters here because a lab zone containing somebody's real address range is a policy that could
-really lock somebody out.</maml:para>
+really lock somebody out.
+
+A re-run reuses a zone of its name only when it has the usage and exactly the ranges in the seed
+data, and no proxies, which is also what teardown proves it by. Any other zone of that name is left
+as it is and reported as an error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -14394,7 +14406,11 @@ precedence. That is worth knowing before wondering why a policy seems to be igno
 
 Password policies carry their settings on the policy itself. Sign-on policies carry almost nothing
 useful until a rule is added, which is why each sign-on row here also defines one - a sign-on policy
-with no rules is inert, and inert-but-present is a confusing thing to find in a lab.</maml:para>
+with no rules is inert, and inert-but-present is a confusing thing to find in a lab.
+
+Each policy's description ends with the seed marker, which teardown proves it by. A re-run reuses a
+policy of its name only when it carries the marker. Any other policy of that name is left as it is
+and reported as an error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -14797,7 +14813,10 @@ value, gets the second one wrong.
 
 The origins are under example.com, which is IANA-reserved. That matters more here than elsewhere: a
 trusted origin naming a domain somebody else controls is an actual security finding, not just untidy
-test data.</maml:para>
+test data.
+
+A re-run reuses an entry of its name only when it holds the origin in the seed data, which is also
+what teardown proves it by. Any other entry of that name is left as it is and reported as an error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -15238,7 +15257,11 @@ They are unrelated: the string is free text on the profile, this is a real objec
 schema and its own id. Okta named them almost identically, which is a trap worth knowing about
 before you write a report that mixes them up.
 
-A user type costs no licence. The users on it still do.</maml:para>
+A user type costs no licence. The users on it still do.
+
+The type's description ends with the seed marker, which teardown proves it by. A type that an earlier
+release created without the marker is still recognised by the display name and description that
+release gave it. Any other type of that name is left as it is and reported as an error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>

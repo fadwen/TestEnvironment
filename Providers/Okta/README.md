@@ -28,6 +28,26 @@ Test-TestEnvironment
 | Network zones / policies | 2 / 3 |
 | Trusted origins / event hooks / linked objects | 2 / 2 / 1 |
 
+### Teardown proves each object, and leaves what it cannot prove
+
+Okta has no undo, and a real object can be named like a seeded one once somebody copies the naming
+convention. So the prefix is never enough:
+
+| Object | What proves it, besides its name |
+|---|---|
+| User | the `labSeedTag` attribute, or a login under the seed email domain |
+| Group, policy, linked object | the seed marker at the end of the description |
+| User type | the seed marker at the end of the description, or the exact display name and description a release before the marker wrote |
+| App | the tag in its profile, or an address under the seed email domain |
+| Event hook, trusted origin | the `example.com` address in the seed data |
+| Network zone | the usage and exactly the documentation ranges in the seed data, and no proxies |
+| Group rule | every group it fills is a seeded one |
+
+The seed, the report, `Test-TestEnvironment` and the teardown use the same proof. An object with a
+seeded name and not the proof is named in a warning and left alone, also under `-Force`. That covers
+a seeded object somebody has since pointed at something real: a zone with a real range added to it is
+no longer only test data.
+
 ### Bootstrapping trades the API token for a service app
 
 Paste an SSWS token once, let the module register an OAuth service app with only the `okta.*`

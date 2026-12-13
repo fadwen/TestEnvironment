@@ -43,6 +43,10 @@ They are reserved precisely so they can appear in examples without belonging to 
 matters here because a lab zone containing somebody's real address range is a policy that could
 really lock somebody out.
 
+A re-run reuses a zone of its name only when it has the usage and exactly the ranges in the seed
+data, and no proxies, which is also what teardown proves it by. Any other zone of that name is left
+as it is and reported as an error.
+
 ## EXAMPLES
 
 ### Example 1: Creates every network zone and returns the results

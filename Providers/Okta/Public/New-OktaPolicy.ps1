@@ -49,12 +49,8 @@
     }
 
     $zoneIdByKey = @{}
-    $liveZones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' -Query @{ limit = 200 } -Paginate)
-    foreach ($zone in $liveZones) {
-        if ($zone.name -and $zone.name.StartsWith("$($connection.Prefix)-",
-                [StringComparison]::OrdinalIgnoreCase)) {
-            $zoneIdByKey[$zone.name.Substring($connection.Prefix.Length + 1)] = $zone.id
-        }
+    foreach ($zone in (Get-OktaSeededObject -Type NetworkZones -Connection $connection)) {
+        $zoneIdByKey[$zone.name.Substring($connection.Prefix.Length + 1)] = $zone.id
     }
 
     $policies = [System.Collections.Generic.List[object]]::new()
@@ -92,11 +88,12 @@
                 Query = @{ type = $row.Type; limit = 200 }
                 Paginate = $true
             }
-            $existingPolicies = @(Invoke-OktaRequest @requestArgs |
-                    Where-Object { $_.name -eq $name })
+            $existingPolicies = @(Invoke-OktaRequest @requestArgs)
+            $proofArgs = @{ Type = 'Policies'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $name -Existing $existingPolicies @proofArgs
 
-            if ($existingPolicies.Count -gt 0) {
-                $policy = $existingPolicies[0]
+            if ($null -ne $existing) {
+                $policy = $existing
                 $result.ExistingPolicies++
                 Write-Verbose "Reusing policy $name"
             } else {
@@ -138,8 +135,8 @@
                         if ($zoneIdByKey.ContainsKey($row.RuleZone)) {
                             $network = @{ connection = 'ZONE'; include = @($zoneIdByKey[$row.RuleZone]) }
                         } else {
-                            $message = ("Policy '$name' rule references zone '$($row.RuleZone)', which " +
-                                'does not exist. The rule was created for ANYWHERE instead.')
+                            $message = ("Policy '$name' rule references seeded zone '$($row.RuleZone)', " +
+                                'which does not exist. The rule was created for ANYWHERE instead.')
                             $result.Errors.Add($message)
                             Write-Warning $message
                         }

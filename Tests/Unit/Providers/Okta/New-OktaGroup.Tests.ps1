@@ -345,6 +345,7 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
                                 id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'
+                                actions = @{ assignUserToGroups = @{ groupIds = @('grp-AutomaticContractors') } }
                             })
                     }
                     return [PSCustomObject]@{ id = 'rule-existing' }
@@ -366,6 +367,7 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
                                 id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'
+                                actions = @{ assignUserToGroups = @{ groupIds = @('grp-AutomaticContractors') } }
                             })
                     }
                     if ($Path -like '*lifecycle/deactivate') { throw 'HTTP 400 already inactive' }

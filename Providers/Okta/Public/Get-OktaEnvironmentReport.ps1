@@ -83,23 +83,21 @@
     $users = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
     $groups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
 
-    $rulePrefix = '{0}-Rule-' -f $connection.Prefix
-    $rules = @(Invoke-OktaRequest -Method GET -Path '/api/v1/groups/rules' -Query @{ limit = 200 } -Paginate |
-            Where-Object { $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase) })
+    # Found the way teardown finds them, so the report names the same objects it would remove.
+    $seededArgs = @{ Connection = $connection; WarnUnproven = $true }
+    $groupIds = @($groups | ForEach-Object { [string]$_.id })
+    $rules = @(Get-OktaSeededObject -Type GroupRules -SeededGroupId $groupIds @seededArgs)
 
     $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain -IncludeServiceApp)
 
-    # Every user type, not just the default. Reading only the default schema is the exact
+    # The seeded user type as well as the default. Reading only the default schema is the exact
     # mistake the second user type exists to expose, so the report must not make it.
-    $userTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
-    $ownedTypes = @($userTypes | Where-Object {
-            $_.name -and $_.name.StartsWith((Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey ''),
-                [StringComparison]::OrdinalIgnoreCase)
-        })
+    $ownedTypes = @(Get-OktaSeededObject -Type UserTypes @seededArgs)
+    $schemaTypes = @([PSCustomObject]@{ name = 'user'; default = $true }) + $ownedTypes
 
     # Each section is held as an array from the start, so a section with one item still has a
     # Count on Windows PowerShell 5.1, where a lone object has none.
-    $customAttributes = @(foreach ($type in $userTypes) {
+    $customAttributes = @(foreach ($type in $schemaTypes) {
             $schemaPath = '/api/v1/meta/schemas/user/default'
             if (-not $type.default -and $type._links -and $type._links.schema) {
                 $schemaPath = ([uri]$type._links.schema.href).AbsolutePath
@@ -126,30 +124,10 @@
             }
         })
 
-    $zones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' -Query @{ limit = 200 } -Paginate |
-            Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-                    [StringComparison]::OrdinalIgnoreCase) })
-
-    # There is no "all policies" listing; the endpoint requires a type.
-    $policies = @(foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
-            $requestArgs = @{
-                Method = 'GET'
-                Path = '/api/v1/policies'
-                Query = @{ type = $policyType; limit = 200 }
-                Paginate = $true
-            }
-            Invoke-OktaRequest @requestArgs |
-                Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-                        [StringComparison]::OrdinalIgnoreCase) }
-        })
-
-    $origins = @(Invoke-OktaRequest -Method GET -Path '/api/v1/trustedOrigins' -Query @{ limit = 200 } -Paginate |
-            Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-                    [StringComparison]::OrdinalIgnoreCase) })
-
-    $hooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' -Query @{ limit = 200 } -Paginate |
-            Where-Object { $_.name -and $_.name.StartsWith("$($connection.Prefix)-",
-                    [StringComparison]::OrdinalIgnoreCase) })
+    $zones = @(Get-OktaSeededObject -Type NetworkZones @seededArgs)
+    $policies = @(Get-OktaSeededObject -Type Policies @seededArgs)
+    $origins = @(Get-OktaSeededObject -Type TrustedOrigins @seededArgs)
+    $hooks = @(Get-OktaSeededObject -Type EventHooks @seededArgs)
 
     # Only the definitions teardown would remove, so the report names the same objects it does.
     $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }

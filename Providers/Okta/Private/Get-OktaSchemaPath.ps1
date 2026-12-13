@@ -11,6 +11,9 @@
         The default type is the exception: its schema really does live at a fixed path, which is
         why almost every script only ever touches that one and silently misses the rest.
 
+        A type of the seed's name that is not proved to be the seed's is refused, because the
+        caller writes attributes into the schema and teardown deletes them from it.
+
     .PARAMETER UserTypeKey
         The CSV user type key, for example Contractor. Empty or absent means the default type.
 
@@ -51,11 +54,11 @@
     }
 
     $typeName = Get-OktaUserTypeName -Prefix $Prefix -UserTypeKey $UserTypeKey
-    $types = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
-    $match = @($types | Where-Object { $_.name -eq $typeName })
+    $match = @(Get-OktaSeededObject -Type UserTypes -Connection (Get-OktaConnection) |
+            Where-Object { $_.name -eq $typeName })
 
     if ($match.Count -eq 0) {
-        throw ("User type '$typeName' does not exist, so its schema cannot be reached. Run " +
+        throw ("No seeded user type '$typeName' exists, so its schema cannot be reached. Run " +
             'New-OktaUserType first.')
     }
 

@@ -30,7 +30,7 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                    EmailDomain = 'oktalab.example.com'
+                    EmailDomain = 'oktalab.example.com'; SeedMarker = '[OKTALAB-seed]'
                 }
             }
             Mock Invoke-OktaRequest {
@@ -58,6 +58,16 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
             $r.CreatedTypes | Should-Be 1
             $r.Types[0].Name | Should-Be 'oktalabContractor'
             $r.Types[0].DisplayName | Should-Be 'OKTALAB-Lab Contractor'
+        }
+    }
+
+    It 'ends the description with the marker teardown proves the type by' {
+        InModuleScope TestEnvironment {
+            $null = New-OktaUserType -PassThru -Confirm:$false
+
+            Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly -ParameterFilter {
+                $Body.description.EndsWith('. [OKTALAB-seed]')
+            }
         }
     }
 
@@ -89,6 +99,7 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
                         [PSCustomObject]@{ id = 't0'; name = 'user'; default = $true }
                         [PSCustomObject]@{
                             id = 't1'; name = 'oktalabContractor'; default = $false
+                            description = 'A second user type. [OKTALAB-seed]'
                             _links = @{ schema = @{
                                     href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1'
                                 }
@@ -119,7 +130,7 @@ Describe 'New-OktaProfileAttribute across user types' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OktaConnection {
                 @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
-                    EmailDomain = 'oktalab.example.com'
+                    EmailDomain = 'oktalab.example.com'; SeedMarker = '[OKTALAB-seed]'
                 }
             }
             Mock Get-OktaSchemaPath {

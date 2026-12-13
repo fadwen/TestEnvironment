@@ -87,6 +87,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                             [PSCustomObject]@{ id = 't0'; name = 'user'; displayName = 'User'; default = $true }
                             [PSCustomObject]@{ id = 't1'; name = 'oktalabContractor'
                                 displayName = 'OKTALAB-Lab Contractor'; default = $false
+                                description = 'A second user type. [seed:OKTALAB]'
                                 _links = @{ schema = @{
                                         href = 'https://trial-1.okta.com/api/v1/meta/schemas/user/osc1'
                                     }
@@ -119,13 +120,13 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                     '/api/v1/zones$' {
                         return @([PSCustomObject]@{
                                 id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'; status = 'ACTIVE'
-                                gateways = @(@{ value = '198.51.100.0/24' })
+                                gateways = @(@{ value = '198.51.100.0/24' }, @{ value = '203.0.113.0/24' })
                             })
                     }
                     '/api/v1/policies$' {
                         return @([PSCustomObject]@{
                                 id = 'p1'; name = 'OKTALAB-Admin-Session'; type = $Query.type
-                                status = 'ACTIVE'; priority = 1
+                                status = 'ACTIVE'; priority = 1; description = 'x [seed:OKTALAB]'
                             })
                     }
                     '/api/v1/trustedOrigins$' {
@@ -138,7 +139,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                         return @([PSCustomObject]@{
                                 id = 'h1'; name = 'OKTALAB-Lifecycle-Watcher'; status = 'ACTIVE'
                                 events = @{ items = @('user.lifecycle.create') }
-                                channel = @{ config = @{ uri = 'https://example.com/x' } }
+                                channel = @{ config = @{ uri = 'https://example.com/oktalab/lifecycle' } }
                             })
                     }
                     '/groups$' { return @() }
@@ -196,6 +197,33 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
 
             $r.LinkedObjects | Should-BeCollection -Count 1
             $r.LinkedObjects[0].Primary | Should-Be 'oktalabLabMentor'
+        }
+    }
+
+    It 'leaves out of <Section> an object with the name and not the proof, and warns' -ForEach @(
+        @{ Section = 'EventHooks'; Listing = '/api/v1/eventHooks'; Name = 'OKTALAB-Group-Watcher' }
+        @{ Section = 'TrustedOrigins'; Listing = '/api/v1/trustedOrigins'; Name = 'OKTALAB-Lab-Portal' }
+        @{ Section = 'NetworkZones'; Listing = '/api/v1/zones'; Name = 'OKTALAB-Suspect-Range' }
+        @{ Section = 'GroupRules'; Listing = '/api/v1/groups/rules'; Name = 'OKTALAB-Rule-Engineering' }
+        @{ Section = 'UserTypes'; Listing = '/api/v1/meta/types/user'; Name = 'oktalabContractor' }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Section = $Section; Listing = $Listing; Name = $Name } {
+            param($Section, $Listing, $Name)
+            $script:Foreign = @{ Listing = $Listing; Name = $Name }
+            Mock Invoke-OktaRequest {
+                if ($Path -eq $script:Foreign.Listing) {
+                    return [PSCustomObject]@{ id = 'x'; name = $script:Foreign.Name }
+                }
+                return @()
+            }
+
+            $output = @(Get-OktaEnvironmentReport -PassThru 3>&1)
+            $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+            $report = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+            @($report.$Section) | Should-BeCollection -Count 0
+            @($warnings | Where-Object { $_.Message -like "*'$Name'*left alone*" }) |
+                Should-BeCollection -Count 1
         }
     }
 

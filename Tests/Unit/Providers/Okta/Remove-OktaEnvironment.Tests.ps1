@@ -90,35 +90,66 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     return @()
                 }
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/groups/rules') {
-                    return @([PSCustomObject]@{ id = 'r1'; name = 'OKTALAB-Rule-Contractors'; status = 'ACTIVE' })
+                    return @(
+                        [PSCustomObject]@{ id = 'r1'; name = 'OKTALAB-Rule-Contractors'; status = 'ACTIVE'
+                            actions = @{ assignUserToGroups = @{ groupIds = @('g1') } }
+                        }
+                        [PSCustomObject]@{ id = 'r3'; name = 'OKTALAB-Rule-High-Clearance'; status = 'ACTIVE'
+                            conditions = @{ expression = @{ value = 'user.labClearanceLevel == "High"' } }
+                            actions = @{ assignUserToGroups = @{ groupIds = @('gReal') } }
+                        }
+                    )
                 }
-                # Each of these returns one object of ours and one belonging to somebody else,
-                # so every sweep is asserted on what it leaves behind as well as what it takes.
+                # Each of these returns one object of ours, one with a name of its own and one
+                # named like a seeded one that holds something real, so every sweep is asserted on
+                # what it leaves behind as well as what it takes.
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/eventHooks') {
                     return @(
-                        [PSCustomObject]@{ id = 'h1'; name = 'OKTALAB-Lifecycle-Watcher' }
+                        [PSCustomObject]@{ id = 'h1'; name = 'OKTALAB-Lifecycle-Watcher'
+                            channel = @{ config = @{ uri = 'https://example.com/oktalab/lifecycle' } }
+                        }
+                        [PSCustomObject]@{ id = 'h3'; name = 'OKTALAB-Group-Watcher'
+                            channel = @{ config = @{ uri = 'https://siem.contoso.com/okta' } }
+                        }
                         [PSCustomObject]@{ id = 'h2'; name = 'Production SIEM Feed' }
                     )
                 }
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/trustedOrigins') {
                     return @(
-                        [PSCustomObject]@{ id = 'o1'; name = 'OKTALAB-Lab-Portal' }
+                        [PSCustomObject]@{ id = 'o1'; name = 'OKTALAB-Lab-Portal'
+                            origin = 'https://portal.example.com'
+                        }
+                        [PSCustomObject]@{ id = 'o3'; name = 'OKTALAB-Lab-Widget-Host'
+                            origin = 'https://widget.contoso.com'
+                        }
                         [PSCustomObject]@{ id = 'o2'; name = 'Corporate SPA' }
                     )
                 }
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') {
                     if ($Query.type -eq 'OKTA_SIGN_ON') {
                         return @(
-                            [PSCustomObject]@{ id = 'p1'; name = 'OKTALAB-Admin-Session' }
+                            [PSCustomObject]@{ id = 'p1'; name = 'OKTALAB-Admin-Session'
+                                description = 'Administrators [OKTALAB-seed]'
+                            }
                             [PSCustomObject]@{ id = 'p2'; name = 'Default Policy' }
+                            [PSCustomObject]@{ id = 'p4'; name = 'OKTALAB-Standard-Session'
+                                description = 'Everybody at Contoso'
+                            }
                         )
                     }
-                    return @([PSCustomObject]@{ id = 'p3'; name = 'OKTALAB-Contractor-Password' })
+                    return @([PSCustomObject]@{ id = 'p3'; name = 'OKTALAB-Contractor-Password'
+                            description = 'Contractors [OKTALAB-seed]'
+                        })
                 }
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/zones') {
                     return @(
-                        [PSCustomObject]@{ id = 'z1'; name = 'OKTALAB-Corporate-Egress' }
+                        [PSCustomObject]@{ id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'
+                            gateways = @(@{ value = '198.51.100.0/24' }, @{ value = '203.0.113.0/24' })
+                        }
                         [PSCustomObject]@{ id = 'z2'; name = 'LegacyVPN' }
+                        [PSCustomObject]@{ id = 'z3'; name = 'OKTALAB-Suspect-Range'; usage = 'BLOCKLIST'
+                            gateways = @(@{ value = '192.0.2.0/24' }, @{ value = '20.1.2.0/24' })
+                        }
                     )
                 }
                 # Ours, carrying the prefix and the marker on both halves, and one with the seed
@@ -138,7 +169,9 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/types/user') {
                     return @(
                         [PSCustomObject]@{ id = 't0'; name = 'user'; default = $true }
-                        [PSCustomObject]@{ id = 't1'; name = 'oktalabContractor'; default = $false }
+                        [PSCustomObject]@{ id = 't1'; name = 'oktalabContractor'; default = $false
+                            description = 'A second user type. [OKTALAB-seed]'
+                        }
                     )
                 }
                 return $null
@@ -395,6 +428,56 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
             }
         }
 
+        It 'leaves the <Kind> named like a seeded one that holds something real, under -Force' -ForEach @(
+            @{ Kind = 'event hook'; Target = '/api/v1/eventHooks/h3'; Name = 'OKTALAB-Group-Watcher' }
+            @{ Kind = 'trusted origin'; Target = '/api/v1/trustedOrigins/o3'; Name = 'OKTALAB-Lab-Widget-Host' }
+            @{ Kind = 'policy'; Target = '/api/v1/policies/p4'; Name = 'OKTALAB-Standard-Session' }
+            @{ Kind = 'network zone'; Target = '/api/v1/zones/z3'; Name = 'OKTALAB-Suspect-Range' }
+            @{ Kind = 'group rule'; Target = '/api/v1/groups/rules/r3'; Name = 'OKTALAB-Rule-High-Clearance' }
+        ) {
+            # A naming convention gets copied, and Okta has no undo. Not deactivated either: a
+            # zone or a hook that stops working is the same outage as one that is gone.
+            InModuleScope TestEnvironment -Parameters @{ Kind = $Kind; Target = $Target; Name = $Name } {
+                param($Kind, $Target, $Name)
+                $script:ForeignTarget = $Target
+                $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
+                        Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -ne 'GET' -and $Path.StartsWith($script:ForeignTarget)
+                }
+                @($warnings | Where-Object { $_.Message -like "The $Kind '$Name'*left alone*" }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
+        It 'leaves a user type of our name without the marker, under -Force' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    # Nothing is listed until the reset has run, so a missing reset fails a count
+                    # instead of stopping at a per-object prompt in an attached terminal.
+                    if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return @()
+                    }
+                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/types/user') {
+                        return @([PSCustomObject]@{ id = 't3'; name = 'oktalabContractor'; default = $false
+                                displayName = 'Contractor'; description = 'Our contractors'
+                            })
+                    }
+                    return $null
+                }
+
+                $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
+                        Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'DELETE' -and $Path -like '/api/v1/meta/types/user/*'
+                }
+                @($warnings | Where-Object { $_.Message -like "The user type 'oktalabContractor'*left alone*" }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
         It 'deletes our linked object definition and leaves the unproved one, under -Force' {
             # Deleting a definition takes every link made with it, on every user, so a name from
             # the seed data is not enough: the prefix and the marker have to be there as well.
@@ -472,10 +555,14 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         $script:TestOrder.Add('zone')
                     }
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') {
-                        return @([PSCustomObject]@{ id = 'p1'; name = 'OKTALAB-Admin-Session' })
+                        return @([PSCustomObject]@{ id = 'p1'; name = 'OKTALAB-Admin-Session'
+                                description = 'Administrators [OKTALAB-seed]'
+                            })
                     }
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/zones') {
-                        return @([PSCustomObject]@{ id = 'z1'; name = 'OKTALAB-Corporate-Egress' })
+                        return @([PSCustomObject]@{ id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'
+                                gateways = @(@{ value = '198.51.100.0/24' }, @{ value = '203.0.113.0/24' })
+                            })
                     }
                     return $null
                 }

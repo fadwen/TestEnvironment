@@ -38,17 +38,18 @@
 
     foreach ($row in $rows) {
         # The API name must be a bare identifier, so the prefix is carried in the display name
-        # and description instead. Teardown matches on the name having the prefix in it.
+        # and the description holds the marker teardown proves the type by.
         $userTypeName = Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey $row.Name
         $displayName = '{0}-{1}' -f $connection.Prefix, $row.DisplayName
 
         if (-not $PSCmdlet.ShouldProcess($displayName, 'Create Okta user type')) { continue }
 
         try {
-            $existing = @($existingTypes | Where-Object { $_.name -eq $userTypeName })
+            $proofArgs = @{ Type = 'UserTypes'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $userTypeName -Existing $existingTypes @proofArgs
 
-            if ($existing.Count -gt 0) {
-                $type = $existing[0]
+            if ($null -ne $existing) {
+                $type = $existing
                 $result.ExistingTypes++
                 Write-Verbose "Reusing user type $userTypeName"
             } else {
@@ -73,7 +74,7 @@
                     Body = @{
                         name = $userTypeName
                         displayName = $displayName
-                        description = $row.Description
+                        description = '{0} {1}' -f $row.Description, $connection.SeedMarker
                     }
                 }
                 $type = Invoke-OktaPendingCleanupRequest @requestArgs

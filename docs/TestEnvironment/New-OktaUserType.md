@@ -40,6 +40,10 @@ before you write a report that mixes them up.
 
 A user type costs no licence. The users on it still do.
 
+The type's description ends with the seed marker, which teardown proves it by. A type that an earlier
+release created without the marker is still recognised by the display name and description that
+release gave it. Any other type of that name is left as it is and reported as an error.
+
 ## EXAMPLES
 
 ### Example 1: Creates the custom user type and returns the results

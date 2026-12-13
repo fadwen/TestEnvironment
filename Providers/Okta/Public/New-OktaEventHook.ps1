@@ -42,10 +42,11 @@
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Okta event hook')) { continue }
 
         try {
-            $existing = @($existingHooks | Where-Object { $_.name -eq $name })
+            $proofArgs = @{ Type = 'EventHooks'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $name -Existing $existingHooks @proofArgs
 
-            if ($existing.Count -gt 0) {
-                $hook = $existing[0]
+            if ($null -ne $existing) {
+                $hook = $existing
                 $result.ExistingHooks++
                 Write-Verbose "Reusing event hook $name"
             } else {

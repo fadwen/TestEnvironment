@@ -6,6 +6,14 @@ All notable changes to this module are recorded here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`Test-TestEnvironment -Provider Okta` checks six more types.** User types, group rules, network
+  zones, policies, trusted origins and event hooks are judged against the seed data, where only
+  users, groups, memberships and applications were. `Repair-TestEnvironment` re-runs the step that
+  owns a failed one, and always the attribute step, because a user type put back has an empty
+  schema. (#269)
+
 ### Changed
 
 - **`Remove-TestEnvironment -Provider Entra` asks once, naming the tenant.** It asked about each
@@ -433,6 +441,20 @@ All notable changes to this module are recorded here. Format follows
   a teardown shows. (#226)
 
 ### Security
+
+- **Okta teardown no longer deletes a policy, network zone, trusted origin, event hook, group rule
+  or user type for its name alone.** Anything named like a seeded object was deleted, so a real
+  policy or zone that followed the naming convention went with the seed, and Okta has no undo. Each
+  now needs a second proof: a policy and the user type the seed marker at the end of the
+  description, an event hook, trusted origin and network zone exactly the address, origin or ranges
+  in the seed data, and a group rule that every group it fills is a seeded one. An object with the
+  name and not the proof is named in a warning and left in place, also under `-Force`. The report
+  lists only proved objects. The seed steps no longer reuse such an object, or overwrite such a
+  group rule: they leave it as it is and report an error. The custom attributes are no longer
+  written to, or removed from, the schema of a user type that is not the seed's, and no user is
+  created on one. Objects that an earlier release seeded are still recognised, the user type by
+  the display name and description that release gave it. A seeded zone, origin or hook that was
+  edited since is left in place too, and has to be deleted by hand. (#269)
 
 - **`Get-ADTestPasswordFromVault -AsPlainText` frees its copy of the password.** It copied the
   password into unmanaged memory to read it as text and never cleared or freed that copy, so the
