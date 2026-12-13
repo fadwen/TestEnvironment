@@ -1,0 +1,99 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    The licence step is designed to produce one refusal: Owen has no usage location, and Entra
+    refuses every licence for him. That refusal is the result, not an error, or every seed would
+    report a failed step. A group that already holds the licence is a re-run, not a failure.
+    Every other refusal is an error the seed counts.
+#>
+
+BeforeAll {
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    if (-not (Get-Module -Name TestEnvironment)) {
+        Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+Describe 'Set-EntraLicense' -Tag 'Unit', 'Public' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; GraphBaseUri = 'https://graph.microsoft.com' } }
+            Mock Write-TestProgress { }
+            Mock Resolve-EntraSeededId { "id-$Key" }
+            $script:GroupAnswer = $null
+            $script:RefusedUser = 'ofitzgerald'
+            Mock Invoke-EntraRequest {
+                if ($Path -eq '/subscribedSkus') {
+                    $units = [PSCustomObject]@{ enabled = 10 }
+                    return [PSCustomObject]@{
+                        value = @([PSCustomObject]@{
+                                skuId = 'sku-1'; skuPartNumber = 'FLOW_FREE'; prepaidUnits = $units; consumedUnits = 1
+                            })
+                    }
+                }
+                if ($Path -like '/groups/*' -and $script:GroupAnswer) { throw $script:GroupAnswer }
+                if ($Path -eq "/users/id-$($script:RefusedUser)/assignLicense") {
+                    throw ('Graph POST failed with HTTP 400: Request_BadRequest: License assignment cannot ' +
+                        'be done for user with invalid usage location.')
+                }
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'records the refusal it was designed to produce, and writes no error for it' {
+            InModuleScope TestEnvironment {
+                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 0
+                $owen = @($output | Where-Object { $_.PSObject.Properties['Target'] -and $_.Target -eq 'ofitzgerald' })
+                $owen | Should-BeCollection -Count 1
+                $owen[0].Succeeded | Should-BeFalse
+            }
+        }
+
+        It 'counts a group that already holds the licence as assigned' {
+            InModuleScope TestEnvironment {
+                $script:GroupAnswer = 'Graph POST failed with HTTP 400: Request_BadRequest: No update in the group licenses.'
+
+                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                $group = @($output | Where-Object { $_.PSObject.Properties['TargetType'] -and $_.TargetType -eq 'Group' })
+                $group | Should-BeCollection -Count 1
+                $group[0].Succeeded | Should-BeTrue
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'reports the same refusal for a user it was not designed for as an error' {
+            InModuleScope TestEnvironment {
+                $script:RefusedUser = 'praghunathan'
+
+                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" | Should-BeLikeString "*'praghunathan' failed*usage location*"
+            }
+        }
+
+        It 'reports any other refusal of the group assignment as an error' {
+            InModuleScope TestEnvironment {
+                $script:GroupAnswer = 'Graph POST failed with HTTP 403: Authorization_RequestDenied'
+
+                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" | Should-BeLikeString 'Group licence assignment failed*Authorization_RequestDenied*'
+            }
+        }
+    }
+}

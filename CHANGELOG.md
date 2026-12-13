@@ -166,6 +166,17 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestEnvironment -Provider Entra` no longer calls a step completed when its objects failed.**
+  A step that wrote an error for an object Graph refused was still `Completed`, so a seed in which
+  every device was refused ended with no failure named. A step that writes an error is now
+  `Failed`, keeps the objects it did create, and lists its errors in a new `Errors` property; the
+  closing warning names it with its error count. A warning, such as a tenant without a free licence
+  or a directory that has not settled yet, still does not fail a step. The errors are passed on
+  once every step has run, so `-ErrorAction Stop` ends the command then rather than partway
+  through the tenant. The Entra seed commands now report an object they could not create, tag,
+  own, join, license, assign, place or give its extension values as a non-terminating error
+  rather than a warning, so a script that stops on errors stops on these too. (#273)
+
 - **`New-TestEnvironment -Provider AD` no longer reports success for a step that returned errors.**
   The organisational unit, user, device, service account, group and edge case steps counted as
   successful unless they threw, so a seed that lost objects ended with every operation completed and

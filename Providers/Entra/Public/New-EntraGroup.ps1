@@ -151,7 +151,7 @@
             if ($result.Success -and $result.Body.id) {
                 $idByKey[$result.Reference] = $result.Body.id; $newCount++
             } else {
-                Write-Warning "Could not create group '$($result.Reference)': $($result.Error)"
+                Write-Error "Could not create group '$($result.Reference)': $($result.Error)"
             }
         }
         Write-Verbose "Created $newCount of $($createRequests.Count) new group(s)"
@@ -229,7 +229,7 @@
             $duplicate = 'already exist|added object references already exist|A conflicting object'
             $failed = @($memberResults | Where-Object { -not $_.Success -and $_.Error -notmatch $duplicate })
             if ($failed.Count -gt 0) {
-                Write-Warning "$($failed.Count) group membership(s) could not be added. First error: $($failed[0].Error)"
+                Write-Error "$($failed.Count) group membership(s) could not be added. First error: $($failed[0].Error)"
             }
         }
     }

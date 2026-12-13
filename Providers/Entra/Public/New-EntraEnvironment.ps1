@@ -42,8 +42,11 @@
         A failing step does not stop the run. Steps are isolated because the common failure
         is a permission the app does not hold for one object type, and abandoning the whole
         environment over it would leave a half-seeded tenant that is harder to clean up than
-        a complete one. What failed is reported, and the summary says which steps produced
-        nothing.
+        a complete one. A step has failed when it threw or when it wrote an error, such as one
+        object Graph refused, and the closing warning names it. The errors are passed on once
+        every step has run, so -ErrorAction Stop ends the command then rather than partway
+        through the tenant. A warning, such as a tenant
+        without a free licence or a directory that has not settled yet, does not fail a step.
 
         Re-running over an existing environment is safe but not a no-op. Objects whose names
         already exist will fail to create and be reported; memberships that already exist are
@@ -65,7 +68,9 @@
         Draws a progress bar
 
     .PARAMETER PassThru
-        Returns a summary of each step. A step's Count is the number of objects it wrote: most
+        Returns a summary of each step. Status is Completed, Failed or Skipped, and Errors holds
+        every error a failed step wrote, with Error the first of them. A step's Count is the
+        number of objects it wrote: most
         steps write the objects they found already present as well as those they created, while
         Users and Devices write only what they created, so on a re-run those two report 0.
 
@@ -195,6 +200,7 @@
     }
 
     $outcomes = [System.Collections.Generic.List[object]]::new()
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $stepIndex = 0
 
     foreach ($step in $steps) {
@@ -215,6 +221,7 @@
                     Count = 0
                     Items = @()
                     Error = $null
+                    Errors = @()
                     Reason = $reason
                 })
             continue
@@ -228,18 +235,39 @@
         }
         Write-TestProgress @progressArgs
 
+        # A step reports an object it could not write as a non-terminating error and goes on
+        # with the rest, so not throwing says nothing about whether it worked. Its errors are
+        # read from the stream under Continue, so that the caller's -ErrorAction can neither
+        # hide them from the count nor end the run partway; they are passed on once every step
+        # has run.
         try {
-            $items = @(& $step.Action)
+            $output = @(& {
+                    $ErrorActionPreference = 'Continue'
+                    & $step.Action
+                } 2>&1)
+            $stepErrors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+            $items = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+            foreach ($record in $stepErrors) {
+                $passOn.Add($record)
+            }
+            $messages = @($stepErrors | ForEach-Object { $_.Exception.Message })
+            $status = 'Completed'
+            $firstError = $null
+            if ($messages.Count -gt 0) {
+                $status = 'Failed'
+                $firstError = $messages[0]
+            }
             $outcomes.Add([PSCustomObject]@{
                     PSTypeName = 'EntraEnvironmentStep'
                     Step = $step.Name
-                    Status = 'Completed'
+                    Status = $status
                     Count = $items.Count
                     Items = $items
-                    Error = $null
+                    Error = $firstError
+                    Errors = $messages
                     Reason = $null
                 })
-            Write-Verbose "Step $($step.Name) produced $($items.Count) object(s)"
+            Write-Verbose "Step $($step.Name) produced $($items.Count) object(s) and $($messages.Count) error(s)"
         } catch {
             # Isolated on purpose. See the description: abandoning the run leaves a
             # half-seeded tenant, which is harder to clean up than a complete one.
@@ -251,6 +279,7 @@
                     Count = 0
                     Items = @()
                     Error = $_.Exception.Message
+                    Errors = @($_.Exception.Message)
                     Reason = $null
                 })
         }
@@ -260,8 +289,9 @@
 
     $failed = @($outcomes | Where-Object { $_.Status -eq 'Failed' })
     if ($failed) {
-        Write-Warning ("$($failed.Count) step(s) failed: $(($failed.Step) -join ', '). The rest of the " +
-            "environment was still seeded.")
+        $named = @($failed | ForEach-Object { '{0} ({1} error(s))' -f $_.Step, @($_.Errors).Count }) -join ', '
+        Write-Warning ("$($failed.Count) step(s) failed: $named. The rest of the environment was still " +
+            'seeded. -PassThru returns each step''s errors.')
     }
 
     $result = [PSCustomObject]@{
@@ -277,6 +307,10 @@
     if (-not $WhatIfPreference) {
         Write-Verbose ("Seeding complete: $($result.TotalCount) object(s) across " +
             "$(@($outcomes | Where-Object Status -eq 'Completed').Count) step(s)")
+    }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
     }
 
     if ($PassThru) { return $result }

@@ -301,5 +301,75 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 }
             }
         }
+
+        Context 'A step that writes errors' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Two devices refused and one created, as New-EntraDevice reports a refusal.
+                    Mock New-EntraDevice {
+                        $script:StepOrder.Add('Devices')
+                        Write-Error "Could not create device 'd2': Graph said no"
+                        [PSCustomObject]@{ Key = 'd1' }
+                        Write-Error "Could not create device 'd3': Graph said no"
+                    }
+                }
+            }
+
+            It 'calls the step failed, keeps what it created, and records every error' {
+                InModuleScope TestEnvironment {
+                    $result = New-EntraEnvironment -PassThru -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                    $devices = @($result.Steps | Where-Object { $_.Step -eq 'Devices' })
+                    $devices | Should-BeCollection -Count 1
+                    $devices[0].Status | Should-Be 'Failed'
+                    $devices[0].Count | Should-Be 1
+                    @($devices[0].Errors) | Should-BeCollection -Count 2
+                    $devices[0].Error | Should-BeLikeString "*'d2'*"
+                    @($script:StepOrder) | Should-ContainCollection @('Containment')
+                }
+            }
+
+            It 'passes the errors on and names the step in the closing warning' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-EntraEnvironment -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 2
+                    $closing = @($warnings | Where-Object { "$_" -like '*step(s) failed*' })
+                    $closing | Should-BeCollection -Count 1
+                    "$($closing[0])" | Should-BeLikeString '*Devices (2 error(s))*'
+                }
+            }
+
+            It 'runs every step under -ErrorAction Stop and stops only once they have run' {
+                # Stopping at the first refused device would leave a half-seeded tenant.
+                InModuleScope TestEnvironment {
+                    { New-EntraEnvironment -ErrorAction Stop -WarningAction SilentlyContinue } |
+                        Should-Throw -ExceptionMessage "*'d2'*"
+                    @($script:StepOrder) | Should-ContainCollection @('Devices', 'Containment')
+                }
+            }
+        }
+
+        Context 'A step that only warns' {
+
+            It 'still calls the step completed' {
+                # A tenant with no free licence warns, and that is not a failure.
+                InModuleScope TestEnvironment {
+                    Mock Set-EntraLicense {
+                        $script:StepOrder.Add('Licenses')
+                        Write-Warning 'No subscribed SKU has a free unit, so no licence can be assigned.'
+                    }
+
+                    $result = New-EntraEnvironment -PassThru -WarningAction SilentlyContinue
+
+                    $licences = @($result.Steps | Where-Object { $_.Step -eq 'Licenses' })
+                    $licences[0].Status | Should-Be 'Completed'
+                    @($licences[0].Errors) | Should-BeCollection -Count 0
+                    @($result.Steps | Where-Object { $_.Status -eq 'Failed' }) | Should-BeCollection -Count 0
+                }
+            }
+        }
     }
 }

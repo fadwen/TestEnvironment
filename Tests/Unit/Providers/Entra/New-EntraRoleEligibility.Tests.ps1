@@ -255,9 +255,11 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
                     }
 
                     $warnings = @()
-                    New-EntraRoleEligibility -WarningVariable warnings -WarningAction SilentlyContinue | Out-Null
+                    $output = @(New-EntraRoleEligibility -WarningVariable warnings -WarningAction SilentlyContinue -ErrorAction Continue 2>&1)
 
                     @($warnings | Where-Object { $_ -match 'Could not create' }).Count | Should-Be 0
+                    @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                        Should-BeCollection -Count 0
                 }
             }
         }

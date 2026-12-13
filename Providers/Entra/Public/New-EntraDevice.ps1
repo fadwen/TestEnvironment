@@ -93,7 +93,7 @@
         if ($result.Success -and $result.Body.id) {
             $idByKey[$result.Reference] = $result.Body.id
         } else {
-            Write-Warning "Could not create device '$($result.Reference)': $($result.Error)"
+            Write-Error "Could not create device '$($result.Reference)': $($result.Error)"
         }
     }
     Write-Verbose "Created $($idByKey.Count) of $($createRequests.Count) device(s)"
@@ -142,7 +142,7 @@
             $duplicate = 'already exist|added object references already exist|A conflicting object'
             $failed = @($ownerResults | Where-Object { -not $_.Success -and $_.Error -notmatch $duplicate })
             if ($failed.Count -gt 0) {
-                Write-Warning "$($failed.Count) device owner(s) could not be set. First error: $($failed[0].Error)"
+                Write-Error "$($failed.Count) device owner(s) could not be set. First error: $($failed[0].Error)"
             }
             Write-Verbose "Set $(@($ownerResults | Where-Object Success).Count) device owner(s)"
         }

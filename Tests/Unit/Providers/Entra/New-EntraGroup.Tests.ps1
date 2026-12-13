@@ -248,6 +248,33 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
             }
         }
 
+        Context 'Refusals' {
+
+            It 'reports a group Graph refused as an error, which the seed counts as a failed step' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraBatch {
+                        @(foreach ($item in $Request) {
+                                [PSCustomObject]@{
+                                    PSTypeName = 'EntraBatchResult'
+                                    Reference = $item.Reference
+                                    Success = $false
+                                    Status = 400
+                                    Body = $null
+                                    Error = 'Request_BadRequest'
+                                }
+                            })
+                    }
+
+                    $output = @(New-EntraGroup -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors.Count | Should-BeGreaterThan 0
+                    @($errors | Where-Object { "$_" -notlike 'Could not create group*Request_BadRequest*' }) |
+                        Should-BeCollection -Count 0
+                }
+            }
+        }
+
         Context 'Group flavours' {
 
             It 'refuses a group kind Graph cannot create' {
