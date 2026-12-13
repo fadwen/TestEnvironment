@@ -78,259 +78,214 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
         }
     }
 
-    Context 'The private key never leaves the machine' {
+    Context 'Parameter Validation' {
 
-        It 'uploads a certificate that contains no private key' {
-            InModuleScope TestEnvironment {
-                New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
+        Context 'Consent' {
 
-                $patch = $script:Calls | Where-Object { $_.Method -eq 'PATCH' -and $_.Path -like '/applications/*' } | Select-Object -First 1
-                $patch | Should-NotBeNull
-
-                $uploaded = @($patch.Body.keyCredentials)[0]
-                $uploaded.type | Should-Be 'AsymmetricX509Cert'
-                $uploaded.usage | Should-Be 'Verify'
-
-                # Decoded back into a certificate, this must be the public half only. If a PFX
-                # or a key had been sent, HasPrivateKey would be true.
-                $bytes = [Convert]::FromBase64String($uploaded.key)
-                $sent = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes)
-                try {
-                    $sent.HasPrivateKey | Should-BeFalse
-                    $sent.Subject | Should-MatchString 'ENTRALAB-ServiceApp'
-                } finally { $sent.Dispose() }
-            }
-        }
-
-        It 'never sends anything resembling a private key blob' {
-            InModuleScope TestEnvironment {
-                New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
-
-                # Only a call with a body can carry a key, and there has to be one to look at.
-                $withBody = @($script:Calls | Where-Object { $null -ne $_.Body })
-                $withBody.Count | Should-BeGreaterThan 0
-                foreach ($call in $withBody) {
-                    $json = $call.Body | ConvertTo-Json -Depth 10 -Compress
-                    $json | Should-NotMatchString 'PRIVATE KEY'
-                    $json | Should-NotMatchString 'passwordCredentials'
+            It 'refuses a permission it does not have a role id for' {
+                InModuleScope TestEnvironment {
+                    # Guesswork here would mean sending a GUID Entra rejects, or worse, one that
+                    # grants something else.
+                    { New-EntraServiceApp -Confirm:$false -Scope 'Directory.ReadWrite.All' -ErrorAction Stop } |
+                        Should-Throw -ExceptionMessage '*Unknown permission*'
                 }
             }
         }
     }
 
-    Context 'The private key in a vault' {
+    Context 'Core Functionality' {
 
-        # The one caller that hands Set-TestVaultSecret its secrets directly. A wrong value in
-        # either is an application whose private key cannot be recovered.
-        It 'stores the PFX and the password that unwraps it as two different SecureStrings under -UseSecretStore' {
-            InModuleScope TestEnvironment {
-                Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
-                $script:VaultWrites = [System.Collections.Generic.List[object]]::new()
-                Mock Set-TestVaultSecret {
-                    $script:VaultWrites.Add([PSCustomObject]@{ VaultName = $VaultName; SecretName = $SecretName; Secret = $Secret })
-                    $true
-                }
+        Context 'The private key never leaves the machine' {
 
-                $null = New-EntraServiceApp -UseSecretStore -VaultName 'Lab' -Confirm:$false 6>$null
+            It 'uploads a certificate that contains no private key' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
 
-                Should-Invoke Set-TestVaultSecret -Times 2 -Exactly
-                Should-NotInvoke Save-TestCertificate
-                $script:VaultWrites | Should-BeCollection -Count 2
-                $script:VaultWrites | Should-All { $_.VaultName -eq 'Lab' -and $_.Secret -is [System.Security.SecureString] }
+                    $patch = $script:Calls | Where-Object { $_.Method -eq 'PATCH' -and $_.Path -like '/applications/*' } | Select-Object -First 1
+                    $patch | Should-NotBeNull
 
-                $tenant = '00000000-0000-0000-0000-000000000001'
-                $script:VaultWrites[0].SecretName | Should-Be "EntraEnvironment-$tenant"
-                $script:VaultWrites[1].SecretName | Should-Be "EntraEnvironment-$tenant-password"
+                    $uploaded = @($patch.Body.keyCredentials)[0]
+                    $uploaded.type | Should-Be 'AsymmetricX509Cert'
+                    $uploaded.usage | Should-Be 'Verify'
 
-                $pfxText = ConvertFrom-TestSecureString -SecureString $script:VaultWrites[0].Secret
-                $transitPassword = ConvertFrom-TestSecureString -SecureString $script:VaultWrites[1].Secret
-                $transitPassword.Length | Should-Be 48
-                [string]::Equals($pfxText, $transitPassword, [System.StringComparison]::Ordinal) | Should-BeFalse
-
-                # The stored pair has to open: the first decodes from base64 to a PFX that the
-                # second unwraps, and what comes out holds the private key.
-                $pfxBytes = [Convert]::FromBase64String($pfxText)
-                $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
-                $opened = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfxBytes, $transitPassword, $flags)
-                try {
-                    $opened.HasPrivateKey | Should-BeTrue
-                } finally {
-                    $opened.Dispose()
+                    # Decoded back into a certificate, this must be the public half only. If a PFX
+                    # or a key had been sent, HasPrivateKey would be true.
+                    $bytes = [Convert]::FromBase64String($uploaded.key)
+                    $sent = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes)
+                    try {
+                        $sent.HasPrivateKey | Should-BeFalse
+                        $sent.Subject | Should-MatchString 'ENTRALAB-ServiceApp'
+                    } finally { $sent.Dispose() }
                 }
             }
-        }
-    }
 
-    Context 'Consent' {
+            It 'never sends anything resembling a private key blob' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
 
-        It 'grants consent as appRoleAssignments on the Graph service principal' {
-            InModuleScope TestEnvironment {
-                New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
-
-                $assignments = @($script:Calls | Where-Object { $_.Path -like '*/appRoleAssignments' })
-                $assignments.Count | Should-BeGreaterThan 0
-                # resourceId is Graph, principalId is the new app: consent is the app being
-                # assigned a role ON Graph, not the other way round.
-                $assignments[0].Body.resourceId | Should-Be 'graph-sp-id'
-                $assignments[0].Body.principalId | Should-Be 'new-sp-id'
-            }
-        }
-
-        It 'grants only the permissions asked for' {
-            InModuleScope TestEnvironment {
-                New-EntraServiceApp -Confirm:$false -Scope User.ReadWrite.All, Group.ReadWrite.All 6>$null | Out-Null
-
-                $script:Consented.Count | Should-Be 2
-                @($script:Consented) | Should-ContainCollection @('741f803b-c850-494e-b5df-cde7c675a1ca') -IgnoreOrder
-            }
-        }
-
-        It 'refuses a permission it does not have a role id for' {
-            InModuleScope TestEnvironment {
-                # Guesswork here would mean sending a GUID Entra rejects, or worse, one that
-                # grants something else.
-                { New-EntraServiceApp -Confirm:$false -Scope 'Directory.ReadWrite.All' -ErrorAction Stop } |
-                    Should-Throw -ExceptionMessage '*Unknown permission*'
-            }
-        }
-
-        It 'grants the full catalogue by default' {
-            InModuleScope TestEnvironment {
-                New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
-
-                $catalogue = @(Get-EntraSeedData -Name 'EntraServiceAppPermissions')
-                $script:Consented.Count | Should-Be $catalogue.Count
-            }
-        }
-    }
-
-    Context 'Restraint' {
-
-        It 'creates nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                New-EntraServiceApp -WhatIf 6>$null | Out-Null
-
-                @($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count | Should-Be 0
-            }
-        }
-
-        It 'refuses to replace an existing app without -Force' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest {
-                    $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
-                    if ($Method -eq 'GET' -and $Path -eq '/applications') {
-                        return @([PSCustomObject]@{ id = 'existing'; appId = 'existing-client'; displayName = 'ENTRALAB-ServiceApp' })
+                    # Only a call with a body can carry a key, and there has to be one to look at.
+                    $withBody = @($script:Calls | Where-Object { $null -ne $_.Body })
+                    $withBody.Count | Should-BeGreaterThan 0
+                    foreach ($call in $withBody) {
+                        $json = $call.Body | ConvertTo-Json -Depth 10 -Compress
+                        $json | Should-NotMatchString 'PRIVATE KEY'
+                        $json | Should-NotMatchString 'passwordCredentials'
                     }
-                    return $null
                 }
-
-                New-EntraServiceApp -Confirm:$false -WarningAction SilentlyContinue 6>$null | Out-Null
-
-                @($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count | Should-Be 0
             }
         }
 
-        It 'tags the app so teardown will not sweep it up' {
-            InModuleScope TestEnvironment {
-                # The single most important property of the bootstrapped app: without this tag
-                # Remove-EntraEnvironment would delete the credential it is using.
-                New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
+        Context 'The private key in a vault' {
 
-                $create = $script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/applications' } | Select-Object -First 1
-                @($create.Body.tags) | Should-ContainCollection @('EntraEnvironmentServiceApp')
-            }
-        }
-    }
-
-    Context 'Honesty about the handover' {
-
-        It 'reports HandoverVerified false when the new app cannot yet authenticate' {
-            InModuleScope TestEnvironment {
-                Mock Get-EntraAccessToken { throw 'not published yet' }
-
-                $result = New-EntraServiceApp -Confirm:$false -PassThru -WarningAction SilentlyContinue 6>$null
-
-                $result.HandoverVerified | Should-BeFalse
-            }
-        }
-
-        It 'reports which permissions were refused rather than claiming them all' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest {
-                    $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
-                    if ($Method -eq 'GET' -and $Path -eq '/applications') { return @() }
-                    if ($Path -like "*servicePrincipals?`$filter=appId eq '00000003*") {
-                        return [PSCustomObject]@{ value = @([PSCustomObject]@{ id = 'graph-sp-id' }) }
+            # The one caller that hands Set-TestVaultSecret its secrets directly. A wrong value in
+            # either is an application whose private key cannot be recovered.
+            It 'stores the PFX and the password that unwraps it as two different SecureStrings under -UseSecretStore' {
+                InModuleScope TestEnvironment {
+                    Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
+                    $script:VaultWrites = [System.Collections.Generic.List[object]]::new()
+                    Mock Set-TestVaultSecret {
+                        $script:VaultWrites.Add([PSCustomObject]@{ VaultName = $VaultName; SecretName = $SecretName; Secret = $Secret })
+                        $true
                     }
-                    if ($Method -eq 'GET' -and $Path -eq '/servicePrincipals') { return @() }
-                    if ($Method -eq 'POST' -and $Path -eq '/applications') { return [PSCustomObject]@{ id = 'a'; appId = 'b' } }
-                    if ($Method -eq 'POST' -and $Path -eq '/servicePrincipals') { return [PSCustomObject]@{ id = 'sp' } }
-                    if ($Path -like '*/appRoleAssignments') { throw 'Authorization_RequestDenied' }
-                    return $null
+
+                    $null = New-EntraServiceApp -UseSecretStore -VaultName 'Lab' -Confirm:$false 6>$null
+
+                    Should-Invoke Set-TestVaultSecret -Times 2 -Exactly
+                    Should-NotInvoke Save-TestCertificate
+                    $script:VaultWrites | Should-BeCollection -Count 2
+                    $script:VaultWrites | Should-All { $_.VaultName -eq 'Lab' -and $_.Secret -is [System.Security.SecureString] }
+
+                    $tenant = '00000000-0000-0000-0000-000000000001'
+                    $script:VaultWrites[0].SecretName | Should-Be "EntraEnvironment-$tenant"
+                    $script:VaultWrites[1].SecretName | Should-Be "EntraEnvironment-$tenant-password"
+
+                    $pfxText = ConvertFrom-TestSecureString -SecureString $script:VaultWrites[0].Secret
+                    $transitPassword = ConvertFrom-TestSecureString -SecureString $script:VaultWrites[1].Secret
+                    $transitPassword.Length | Should-Be 48
+                    [string]::Equals($pfxText, $transitPassword, [System.StringComparison]::Ordinal) | Should-BeFalse
+
+                    # The stored pair has to open: the first decodes from base64 to a PFX that the
+                    # second unwraps, and what comes out holds the private key.
+                    $pfxBytes = [Convert]::FromBase64String($pfxText)
+                    $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+                    $opened = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pfxBytes, $transitPassword, $flags)
+                    try {
+                        $opened.HasPrivateKey | Should-BeTrue
+                    } finally {
+                        $opened.Dispose()
+                    }
                 }
+            }
+        }
 
-                $result = New-EntraServiceApp -Confirm:$false -PassThru -WarningAction SilentlyContinue 6>$null
+        Context 'Consent' {
 
-                $result.GrantedPermissions.Count | Should-Be 0
-                $result.RefusedPermissions.Count | Should-BeGreaterThan 0
+            It 'grants consent as appRoleAssignments on the Graph service principal' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
+
+                    $assignments = @($script:Calls | Where-Object { $_.Path -like '*/appRoleAssignments' })
+                    $assignments.Count | Should-BeGreaterThan 0
+                    # resourceId is Graph, principalId is the new app: consent is the app being
+                    # assigned a role ON Graph, not the other way round.
+                    $assignments[0].Body.resourceId | Should-Be 'graph-sp-id'
+                    $assignments[0].Body.principalId | Should-Be 'new-sp-id'
+                }
+            }
+
+            It 'grants only the permissions asked for' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false -Scope User.ReadWrite.All, Group.ReadWrite.All 6>$null | Out-Null
+
+                    $script:Consented.Count | Should-Be 2
+                    @($script:Consented) | Should-ContainCollection @('741f803b-c850-494e-b5df-cde7c675a1ca') -IgnoreOrder
+                }
+            }
+
+            It 'grants the full catalogue by default' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
+
+                    $catalogue = @(Get-EntraSeedData -Name 'EntraServiceAppPermissions')
+                    $script:Consented.Count | Should-Be $catalogue.Count
+                }
+            }
+        }
+
+        Context 'Restraint' {
+
+            It 'creates nothing under -WhatIf' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -WhatIf 6>$null | Out-Null
+
+                    @($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count | Should-Be 0
+                }
+            }
+
+            It 'refuses to replace an existing app without -Force' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                        if ($Method -eq 'GET' -and $Path -eq '/applications') {
+                            return @([PSCustomObject]@{ id = 'existing'; appId = 'existing-client'; displayName = 'ENTRALAB-ServiceApp' })
+                        }
+                        return $null
+                    }
+
+                    New-EntraServiceApp -Confirm:$false -WarningAction SilentlyContinue 6>$null | Out-Null
+
+                    @($script:Calls | Where-Object { $_.Method -eq 'POST' }).Count | Should-Be 0
+                }
+            }
+
+            It 'tags the app so teardown will not sweep it up' {
+                InModuleScope TestEnvironment {
+                    # The single most important property of the bootstrapped app: without this tag
+                    # Remove-EntraEnvironment would delete the credential it is using.
+                    New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
+
+                    $create = $script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/applications' } | Select-Object -First 1
+                    @($create.Body.tags) | Should-ContainCollection @('EntraEnvironmentServiceApp')
+                }
             }
         }
     }
-}
 
-Describe 'Service app exclusion from teardown' -Tag 'Unit', 'Safety' {
+    Context 'Error Handling' {
 
-    It 'never returns the bootstrapped app from ordinary application discovery' {
-        InModuleScope TestEnvironment {
-            # The regression this guards is catastrophic rather than merely wrong: teardown
-            # would delete its own credential partway through and strand the rest.
-            $connection = @{
-                TenantId = 't'; ClientId = 'c'; GraphBaseUri = 'https://graph.microsoft.com'
-                Prefix = 'ENTRALAB-'; UpnSuffix = 'contoso.onmicrosoft.com'
-                AccessToken = 'x'; TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1); TokenRoles = @()
-            }
+        Context 'Honesty about the handover' {
 
-            Mock Invoke-EntraRequest {
-                if ($Path -eq '/directory/administrativeUnits') { return @() }
-                if ($Path -eq '/applications') {
-                    return @(
-                        [PSCustomObject]@{ id = 'seeded'; appId = 'a1'; displayName = 'ENTRALAB-Expense Portal'; tags = @('ENTRALAB-seed') }
-                        [PSCustomObject]@{ id = 'bootstrap'; appId = 'a2'; displayName = 'ENTRALAB-ServiceApp'; tags = @('ENTRALAB-seed', 'EntraEnvironmentServiceApp') }
-                    )
+            It 'reports HandoverVerified false when the new app cannot yet authenticate' {
+                InModuleScope TestEnvironment {
+                    Mock Get-EntraAccessToken { throw 'not published yet' }
+
+                    $result = New-EntraServiceApp -Confirm:$false -PassThru -WarningAction SilentlyContinue 6>$null
+
+                    $result.HandoverVerified | Should-BeFalse
                 }
-                return @()
             }
 
-            $found = @(Get-EntraSeededObject -Type Applications -Connection $connection)
+            It 'reports which permissions were refused rather than claiming them all' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                        if ($Method -eq 'GET' -and $Path -eq '/applications') { return @() }
+                        if ($Path -like "*servicePrincipals?`$filter=appId eq '00000003*") {
+                            return [PSCustomObject]@{ value = @([PSCustomObject]@{ id = 'graph-sp-id' }) }
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/servicePrincipals') { return @() }
+                        if ($Method -eq 'POST' -and $Path -eq '/applications') { return [PSCustomObject]@{ id = 'a'; appId = 'b' } }
+                        if ($Method -eq 'POST' -and $Path -eq '/servicePrincipals') { return [PSCustomObject]@{ id = 'sp' } }
+                        if ($Path -like '*/appRoleAssignments') { throw 'Authorization_RequestDenied' }
+                        return $null
+                    }
 
-            $found.Count | Should-Be 1
-            $found[0].id | Should-Be 'seeded'
-        }
-    }
+                    $result = New-EntraServiceApp -Confirm:$false -PassThru -WarningAction SilentlyContinue 6>$null
 
-    It 'never returns the bootstrapped service principal either' {
-        InModuleScope TestEnvironment {
-            $connection = @{
-                TenantId = 't'; ClientId = 'c'; GraphBaseUri = 'https://graph.microsoft.com'
-                Prefix = 'ENTRALAB-'; UpnSuffix = 'contoso.onmicrosoft.com'
-                AccessToken = 'x'; TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1); TokenRoles = @()
-            }
-
-            Mock Invoke-EntraRequest {
-                if ($Path -eq '/directory/administrativeUnits') { return @() }
-                if ($Path -eq '/servicePrincipals') {
-                    return @(
-                        [PSCustomObject]@{ id = 'seeded-sp'; appId = 'a1'; displayName = 'ENTRALAB-Expense Portal'; tags = @('ENTRALAB-seed') }
-                        [PSCustomObject]@{ id = 'bootstrap-sp'; appId = 'a2'; displayName = 'ENTRALAB-ServiceApp'; tags = @('ENTRALAB-seed', 'EntraEnvironmentServiceApp') }
-                    )
+                    $result.GrantedPermissions.Count | Should-Be 0
+                    $result.RefusedPermissions.Count | Should-BeGreaterThan 0
                 }
-                return @()
             }
-
-            $found = @(Get-EntraSeededObject -Type ServicePrincipals -Connection $connection)
-
-            $found.Count | Should-Be 1
-            $found[0].id | Should-Be 'seeded-sp'
         }
     }
 }

@@ -39,103 +39,109 @@ Describe 'Get-EntraTeardownCapability' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    It 'allows every layer when the token is not a JWT and Graph reveals no roles' {
-        InModuleScope TestEnvironment {
-            $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+    Context 'Core Functionality' {
 
-            $c.Known | Should-BeFalse
-            @($c.Layers.Values | Where-Object { -not $_.Allowed }) | Should-BeCollection -Count 0
+        It 'allows every layer when the token is not a JWT and Graph reveals no roles' {
+            InModuleScope TestEnvironment {
+                $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+
+                $c.Known | Should-BeFalse
+                @($c.Layers.Values | Where-Object { -not $_.Allowed }) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'refuses the policy layers to a delegated token that lacks the policy scopes, and allows the user layer it has' {
-        InModuleScope TestEnvironment {
-            $script:TestConnection.AccessToken = & $script:Jwt @{ scp = 'User.ReadWrite.All Group.ReadWrite.All openid'; oid = 'u1' }
-            $script:TestConnection.AuthMode = 'DeviceCode'
+        It 'refuses the policy layers to a delegated token that lacks the policy scopes, and allows the user layer it has' {
+            InModuleScope TestEnvironment {
+                $script:TestConnection.AccessToken = & $script:Jwt @{ scp = 'User.ReadWrite.All Group.ReadWrite.All openid'; oid = 'u1' }
+                $script:TestConnection.AuthMode = 'DeviceCode'
 
-            $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+                $c = Get-EntraTeardownCapability -Connection $script:TestConnection
 
-            $c.Known | Should-BeTrue
-            $c.IdentityKind | Should-Be 'User'
-            $c.Layers['ConditionalAccessPolicies'].Allowed | Should-BeFalse
-            $c.Layers['AuthenticationStrengths'].Allowed | Should-BeFalse
-            $c.Layers['ConditionalAccessPolicies'].Reason | Should-MatchString 'Policy.ReadWrite.ConditionalAccess'
-            $c.Layers['Users'].Allowed | Should-BeTrue
-            $c.Layers['Groups'].Allowed | Should-BeTrue
+                $c.Known | Should-BeTrue
+                $c.IdentityKind | Should-Be 'User'
+                $c.Layers['ConditionalAccessPolicies'].Allowed | Should-BeFalse
+                $c.Layers['AuthenticationStrengths'].Allowed | Should-BeFalse
+                $c.Layers['ConditionalAccessPolicies'].Reason | Should-MatchString 'Policy.ReadWrite.ConditionalAccess'
+                $c.Layers['Users'].Allowed | Should-BeTrue
+                $c.Layers['Groups'].Allowed | Should-BeTrue
+            }
         }
-    }
 
-    It 'reads an app-only token from its roles claim' {
-        InModuleScope TestEnvironment {
-            $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Policy.ReadWrite.ConditionalAccess', 'Directory.Read.All') }
+        It 'reads an app-only token from its roles claim' {
+            InModuleScope TestEnvironment {
+                $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Policy.ReadWrite.ConditionalAccess', 'Directory.Read.All') }
 
-            $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+                $c = Get-EntraTeardownCapability -Connection $script:TestConnection
 
-            $c.IdentityKind | Should-Be 'Application'
-            $c.Layers['NamedLocations'].Allowed | Should-BeTrue
-            $c.Layers['Users'].Allowed | Should-BeFalse
+                $c.IdentityKind | Should-Be 'Application'
+                $c.Layers['NamedLocations'].Allowed | Should-BeTrue
+                $c.Layers['Users'].Allowed | Should-BeFalse
+            }
         }
-    }
 
-    It 'marks applications as owned-only under Application.ReadWrite.OwnedBy without the broader grant' {
-        InModuleScope TestEnvironment {
-            $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Application.ReadWrite.OwnedBy') }
+        It 'marks applications as owned-only under Application.ReadWrite.OwnedBy without the broader grant' {
+            InModuleScope TestEnvironment {
+                $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Application.ReadWrite.OwnedBy') }
 
-            $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+                $c = Get-EntraTeardownCapability -Connection $script:TestConnection
 
-            $c.Layers['Applications'].Allowed | Should-BeTrue
-            $c.ApplicationsOwnedOnly | Should-BeTrue
+                $c.Layers['Applications'].Allowed | Should-BeTrue
+                $c.ApplicationsOwnedOnly | Should-BeTrue
 
-            $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Application.ReadWrite.OwnedBy', 'Application.ReadWrite.All') }
-            (Get-EntraTeardownCapability -Connection $script:TestConnection).ApplicationsOwnedOnly | Should-BeFalse
+                $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Application.ReadWrite.OwnedBy', 'Application.ReadWrite.All') }
+                (Get-EntraTeardownCapability -Connection $script:TestConnection).ApplicationsOwnedOnly | Should-BeFalse
+            }
         }
-    }
 
-    It 'allows everything to a read-only-looking service principal that is a Global Administrator' {
-        # The README case: the token says *.Read.All, the directory says Global Administrator,
-        # and the directory is right. The roles come from Graph, not from the token.
-        InModuleScope TestEnvironment {
-            $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Directory.Read.All', 'Policy.Read.All') }
-            Mock Invoke-EntraRequest {
-                if ($Path -eq '/servicePrincipals') { return @([PSCustomObject]@{ id = 'sp-1' }) }
-                if ($Path -like '/servicePrincipals/sp-1/transitiveMemberOf/*') {
-                    return @([PSCustomObject]@{ roleTemplateId = '62e90394-69f5-4237-9190-012177145e10'; displayName = 'Global Administrator' })
+        It 'allows everything to a read-only-looking service principal that is a Global Administrator' {
+            # The README case: the token says *.Read.All, the directory says Global Administrator,
+            # and the directory is right. The roles come from Graph, not from the token.
+            InModuleScope TestEnvironment {
+                $script:TestConnection.AccessToken = & $script:Jwt @{ roles = @('Directory.Read.All', 'Policy.Read.All') }
+                Mock Invoke-EntraRequest {
+                    if ($Path -eq '/servicePrincipals') { return @([PSCustomObject]@{ id = 'sp-1' }) }
+                    if ($Path -like '/servicePrincipals/sp-1/transitiveMemberOf/*') {
+                        return @([PSCustomObject]@{ roleTemplateId = '62e90394-69f5-4237-9190-012177145e10'; displayName = 'Global Administrator' })
+                    }
+                    @()
                 }
-                @()
+
+                $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+
+                $c.IdentityObjectId | Should-Be 'sp-1'
+                $c.DirectoryRoles | Should-ContainCollection @('62e90394-69f5-4237-9190-012177145e10')
+                @($c.Layers.Values | Where-Object { -not $_.Allowed }) | Should-BeCollection -Count 0
+                $c.Layers['Users'].Reason | Should-MatchString 'directory role'
             }
+        }
 
-            $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+        It 'resolves a user identity through /me' {
+            InModuleScope TestEnvironment {
+                $script:TestConnection.AccessToken = & $script:Jwt @{ scp = 'User.ReadWrite.All' }
+                $script:TestConnection.AuthMode = 'DeviceCode'
+                Mock Invoke-EntraRequest {
+                    if ($Path -eq '/me') { return [PSCustomObject]@{ id = 'user-9' } }
+                    @()
+                }
 
-            $c.IdentityObjectId | Should-Be 'sp-1'
-            $c.DirectoryRoles | Should-ContainCollection @('62e90394-69f5-4237-9190-012177145e10')
-            @($c.Layers.Values | Where-Object { -not $_.Allowed }) | Should-BeCollection -Count 0
-            $c.Layers['Users'].Reason | Should-MatchString 'directory role'
+                (Get-EntraTeardownCapability -Connection $script:TestConnection).IdentityObjectId | Should-Be 'user-9'
+            }
         }
     }
 
-    It 'honours a directory role carried in the token when Graph cannot be read' {
-        InModuleScope TestEnvironment {
-            $script:TestConnection.AccessToken = & $script:Jwt @{ scp = 'openid'; wids = @('9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3') }
-            $script:TestConnection.AuthMode = 'DeviceCode'
-            Mock Invoke-EntraRequest { throw 'Graph GET /me failed with HTTP 403' }
+    Context 'Error Handling' {
 
-            $c = Get-EntraTeardownCapability -Connection $script:TestConnection
+        It 'honours a directory role carried in the token when Graph cannot be read' {
+            InModuleScope TestEnvironment {
+                $script:TestConnection.AccessToken = & $script:Jwt @{ scp = 'openid'; wids = @('9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3') }
+                $script:TestConnection.AuthMode = 'DeviceCode'
+                Mock Invoke-EntraRequest { throw 'Graph GET /me failed with HTTP 403' }
 
-            $c.Layers['Applications'].Allowed | Should-BeTrue
-            $c.Layers['Users'].Allowed | Should-BeFalse
-        }
-    }
+                $c = Get-EntraTeardownCapability -Connection $script:TestConnection
 
-    It 'resolves a user identity through /me' {
-        InModuleScope TestEnvironment {
-            $script:TestConnection.AccessToken = & $script:Jwt @{ scp = 'User.ReadWrite.All' }
-            $script:TestConnection.AuthMode = 'DeviceCode'
-            Mock Invoke-EntraRequest {
-                if ($Path -eq '/me') { return [PSCustomObject]@{ id = 'user-9' } }
-                @()
+                $c.Layers['Applications'].Allowed | Should-BeTrue
+                $c.Layers['Users'].Allowed | Should-BeFalse
             }
-
-            (Get-EntraTeardownCapability -Connection $script:TestConnection).IdentityObjectId | Should-Be 'user-9'
         }
     }
 }

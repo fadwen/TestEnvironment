@@ -45,417 +45,423 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
         }
     }
 
-    Context 'Request construction' {
+    Context 'Core Functionality' {
 
-        It 'builds the URI from the base, the API version and the path' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"1"}'; Headers = @{} }
+        Context 'Request construction' {
+
+            It 'builds the URI from the base, the API version and the path' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"1"}'; Headers = @{} }
+                    }
+
+                    Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $Uri -eq 'https://graph.microsoft.com/v1.0/users'
+                    }
                 }
+            }
 
-                Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
+            It 'uses the beta endpoint when asked' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+                    }
 
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $Uri -eq 'https://graph.microsoft.com/v1.0/users'
+                    Invoke-EntraRequest -Method GET -Path '/users' -ApiVersion beta -Connection $script:TestConnection | Out-Null
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $Uri -eq 'https://graph.microsoft.com/beta/users'
+                    }
+                }
+            }
+
+            It 'sends the bearer token' -Tag 'Safety' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+                    }
+
+                    Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        $Headers['Authorization'] -eq 'Bearer test-token'
+                    }
+                }
+            }
+
+            It 'sends ConsistencyLevel only when asked, since Graph rejects advanced queries without it' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+                    }
+
+                    Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { -not $Headers.ContainsKey('ConsistencyLevel') }
+
+                    Invoke-EntraRequest -Method GET -Path '/users' -ConsistencyLevel -Connection $script:TestConnection | Out-Null
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Headers['ConsistencyLevel'] -eq 'eventual' }
+                }
+            }
+
+            It 'leaves the dollar sign on OData parameters unescaped, and escapes the values' {
+                InModuleScope TestEnvironment {
+                    # The URI is captured rather than matched inside a ParameterFilter, so a
+                    # failure prints the URI that was actually built instead of only reporting
+                    # that nothing matched.
+                    $script:CapturedUri = $null
+                    Mock Invoke-WebRequest {
+                        $script:CapturedUri = $Uri
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+                    }
+
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = '/users'
+                        Connection = $script:TestConnection
+                        Query = @{ '$filter' = "startswith(displayName,'A B')" }
+                    }
+                    Invoke-EntraRequest @requestArgs | Out-Null
+
+                    # AbsoluteUri, not ToString(). Invoke-WebRequest types -Uri as [uri], and
+                    # Uri.ToString() renders the value back in its UNESCAPED form - so asserting
+                    # on it reports a space where the request really carries %20, and would fail
+                    # against correctly escaped output.
+                    $absolute = ([uri]$script:CapturedUri).AbsoluteUri
+
+                    # Escaping the leading dollar to %24 is accepted by Graph and makes every
+                    # verbose trace unreadable, so it is deliberately left alone.
+                    $absolute | Should-MatchString '\?\$filter='
+                    $absolute | Should-NotMatchString '%24filter'
+                    # The value is escaped, so the space inside the filter cannot break the URI.
+                    $absolute | Should-MatchString 'A%20B'
+                }
+            }
+
+            It 'omits query parameters with no value rather than sending them empty' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+                    }
+
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = '/users'
+                        Connection = $script:TestConnection
+                        Query = @{ '$select' = 'id'; '$filter' = '' }
+                    }
+                    Invoke-EntraRequest @requestArgs | Out-Null
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -notlike '*filter*' }
+                }
+            }
+
+            It 'sends the body as UTF-8 bytes so accented names survive' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+                    }
+
+                    $name = 'Zo' + [char]0x00EB + ' M' + [char]0x00FC + 'ller'
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/users'
+                        Connection = $script:TestConnection
+                        Body = @{ displayName = $name }
+                    }
+                    Invoke-EntraRequest @requestArgs | Out-Null
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        # Decoding the bytes back as UTF-8 must yield the original name. On
+                        # Windows PowerShell an unencoded body would arrive as question marks.
+                        ([System.Text.Encoding]::UTF8.GetString($Body)) -like "*$name*"
+                    }
+                }
+            }
+
+            It 'sends a string body unchanged rather than re-serialising it' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+                    }
+
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/users'
+                        Connection = $script:TestConnection
+                        Body = '{"already":"json"}'
+                    }
+                    Invoke-EntraRequest @requestArgs | Out-Null
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+                        ([System.Text.Encoding]::UTF8.GetString($Body)) -eq '{"already":"json"}'
+                    }
                 }
             }
         }
 
-        It 'uses the beta endpoint when asked' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+        Context 'Response decoding' {
+
+            It 'decodes the raw stream as UTF-8 rather than trusting the declared charset' {
+                InModuleScope TestEnvironment {
+                    $name = 'Tom' + [char]0x00E1 + 's'
+                    $json = "{`"displayName`":`"$name`"}"
+                    $stream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($json))
+
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $stream; Content = 'ignored'; Headers = @{} }
+                    }
+
+                    $result = Invoke-EntraRequest -Method GET -Path '/users/1' -Connection $script:TestConnection
+                    $result.displayName | Should-Be $name
                 }
+            }
 
-                Invoke-EntraRequest -Method GET -Path '/users' -ApiVersion beta -Connection $script:TestConnection | Out-Null
+            It 'returns null for an empty response body' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        [PSCustomObject]@{ RawContentStream = $null; Content = ''; Headers = @{} }
+                    }
 
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $Uri -eq 'https://graph.microsoft.com/beta/users'
+                    $result = Invoke-EntraRequest -Method DELETE -Path '/users/1' -Connection $script:TestConnection
+                    $result | Should-BeNull
                 }
             }
         }
 
-        It 'sends the bearer token' -Tag 'Safety' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
-                }
+        Context 'Pagination' {
 
-                Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
+            It 'follows @odata.nextLink and returns every page' {
+                InModuleScope TestEnvironment {
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        $body = if ($script:CallCount -eq 1) {
+                            '{"value":[{"id":"1"},{"id":"2"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users?$skiptoken=abc"}'
+                        } else {
+                            '{"value":[{"id":"3"}]}'
+                        }
+                        [PSCustomObject]@{
+                            RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
+                            Content = $body
+                            Headers = @{}
+                        }
+                    }
 
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    $Headers['Authorization'] -eq 'Bearer test-token'
-                }
-            }
-        }
+                    $result = @(Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection)
 
-        It 'sends ConsistencyLevel only when asked, since Graph rejects advanced queries without it' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
-                }
-
-                Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection | Out-Null
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { -not $Headers.ContainsKey('ConsistencyLevel') }
-
-                Invoke-EntraRequest -Method GET -Path '/users' -ConsistencyLevel -Connection $script:TestConnection | Out-Null
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Headers['ConsistencyLevel'] -eq 'eventual' }
-            }
-        }
-
-        It 'leaves the dollar sign on OData parameters unescaped, and escapes the values' {
-            InModuleScope TestEnvironment {
-                # The URI is captured rather than matched inside a ParameterFilter, so a
-                # failure prints the URI that was actually built instead of only reporting
-                # that nothing matched.
-                $script:CapturedUri = $null
-                Mock Invoke-WebRequest {
-                    $script:CapturedUri = $Uri
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
-                }
-
-                $requestArgs = @{
-                    Method = 'GET'
-                    Path = '/users'
-                    Connection = $script:TestConnection
-                    Query = @{ '$filter' = "startswith(displayName,'A B')" }
-                }
-                Invoke-EntraRequest @requestArgs | Out-Null
-
-                # AbsoluteUri, not ToString(). Invoke-WebRequest types -Uri as [uri], and
-                # Uri.ToString() renders the value back in its UNESCAPED form - so asserting
-                # on it reports a space where the request really carries %20, and would fail
-                # against correctly escaped output.
-                $absolute = ([uri]$script:CapturedUri).AbsoluteUri
-
-                # Escaping the leading dollar to %24 is accepted by Graph and makes every
-                # verbose trace unreadable, so it is deliberately left alone.
-                $absolute | Should-MatchString '\?\$filter='
-                $absolute | Should-NotMatchString '%24filter'
-                # The value is escaped, so the space inside the filter cannot break the URI.
-                $absolute | Should-MatchString 'A%20B'
-            }
-        }
-
-        It 'omits query parameters with no value rather than sending them empty' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
-                }
-
-                $requestArgs = @{
-                    Method = 'GET'
-                    Path = '/users'
-                    Connection = $script:TestConnection
-                    Query = @{ '$select' = 'id'; '$filter' = '' }
-                }
-                Invoke-EntraRequest @requestArgs | Out-Null
-
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter { $Uri -notlike '*filter*' }
-            }
-        }
-
-        It 'sends the body as UTF-8 bytes so accented names survive' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
-                }
-
-                $name = 'Zo' + [char]0x00EB + ' M' + [char]0x00FC + 'ller'
-                $requestArgs = @{
-                    Method = 'POST'
-                    Path = '/users'
-                    Connection = $script:TestConnection
-                    Body = @{ displayName = $name }
-                }
-                Invoke-EntraRequest @requestArgs | Out-Null
-
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    # Decoding the bytes back as UTF-8 must yield the original name. On
-                    # Windows PowerShell an unencoded body would arrive as question marks.
-                    ([System.Text.Encoding]::UTF8.GetString($Body)) -like "*$name*"
+                    $result.Count | Should-Be 3
+                    @($result.id) | Should-BeCollection @('1', '2', '3')
+                    $script:CallCount | Should-Be 2
                 }
             }
-        }
 
-        It 'sends a string body unchanged rather than re-serialising it' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{}'; Headers = @{} }
+            It 'stops when nextLink points at the page just fetched' {
+                InModuleScope TestEnvironment {
+                    # The regression. Graph really does return a self-referential nextLink, and
+                    # following it is an infinite loop that presents as a hang.
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users"}'
+                        [PSCustomObject]@{
+                            RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
+                            Content = $body
+                            Headers = @{}
+                        }
+                    }
+
+                    $result = @(Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection)
+
+                    $script:CallCount | Should-Be 1
+                    $result.Count | Should-Be 1
                 }
+            }
 
-                $requestArgs = @{
-                    Method = 'POST'
-                    Path = '/users'
-                    Connection = $script:TestConnection
-                    Body = '{"already":"json"}'
-                }
-                Invoke-EntraRequest @requestArgs | Out-Null
+            It 'returns an empty array rather than null when there is nothing to page' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        # Built inside the mock: a variable from the enclosing It block is not in
+                        # scope here, and would arrive as null.
+                        $emptyPage = '{"value":[]}'
+                        [PSCustomObject]@{
+                            RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($emptyPage))
+                            Content = $emptyPage
+                            Headers = @{}
+                        }
+                    }
 
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
-                    ([System.Text.Encoding]::UTF8.GetString($Body)) -eq '{"already":"json"}'
+                    $result = @(Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection)
+                    $result.Count | Should-Be 0
                 }
             }
         }
     }
 
-    Context 'Response decoding' {
+    Context 'Error Handling' {
 
-        It 'decodes the raw stream as UTF-8 rather than trusting the declared charset' {
-            InModuleScope TestEnvironment {
-                $name = 'Tom' + [char]0x00E1 + 's'
-                $json = "{`"displayName`":`"$name`"}"
-                $stream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($json))
+        Context 'Pagination' {
 
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $stream; Content = 'ignored'; Headers = @{} }
-                }
-
-                $result = Invoke-EntraRequest -Method GET -Path '/users/1' -Connection $script:TestConnection
-                $result.displayName | Should-Be $name
-            }
-        }
-
-        It 'returns null for an empty response body' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    [PSCustomObject]@{ RawContentStream = $null; Content = ''; Headers = @{} }
-                }
-
-                $result = Invoke-EntraRequest -Method DELETE -Path '/users/1' -Connection $script:TestConnection
-                $result | Should-BeNull
-            }
-        }
-    }
-
-    Context 'Pagination' {
-
-        It 'follows @odata.nextLink and returns every page' {
-            InModuleScope TestEnvironment {
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    $body = if ($script:CallCount -eq 1) {
-                        '{"value":[{"id":"1"},{"id":"2"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users?$skiptoken=abc"}'
-                    } else {
-                        '{"value":[{"id":"3"}]}'
+            It 'refuses a nextLink to another origin before the token is sent there' -Tag 'Safety' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-WebRequest {
+                        $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://elsewhere.example/v1.0/users?$skiptoken=abc"}'
+                        [PSCustomObject]@{
+                            RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
+                            Content = $body
+                            Headers = @{}
+                        }
                     }
-                    [PSCustomObject]@{
-                        RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
-                        Content = $body
-                        Headers = @{}
+
+                    { Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection } |
+                        Should-Throw -ExceptionMessage '*next-page link that is not an absolute address on the origin that was asked*'
+
+                    Should-Invoke Invoke-WebRequest -Times 1 -Exactly
+                    Should-Invoke Invoke-WebRequest -Times 0 -Exactly -ParameterFilter { $Uri -like '*elsewhere.example*' }
+                }
+            }
+        }
+
+        Context 'Retry policy' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Nothing here should actually wait. A retry test that sleeps for real turns a
+                    # fast suite into a slow one for no extra coverage.
+                    Mock Start-Sleep { }
+                }
+            }
+
+            It 'does not retry a 403, because a permission does not appear by waiting' {
+                InModuleScope TestEnvironment {
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        $response = [PSCustomObject]@{ StatusCode = 403 }
+                        $exception = [System.Exception]::new('Forbidden')
+                        $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                        throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                     }
+
+                    { Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 403*'
+                    $script:CallCount | Should-Be 1
                 }
-
-                $result = @(Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection)
-
-                $result.Count | Should-Be 3
-                @($result.id) | Should-BeCollection @('1', '2', '3')
-                $script:CallCount | Should-Be 2
             }
-        }
 
-        It 'refuses a nextLink to another origin before the token is sent there' -Tag 'Safety' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://elsewhere.example/v1.0/users?$skiptoken=abc"}'
-                    [PSCustomObject]@{
-                        RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
-                        Content = $body
-                        Headers = @{}
-                    }
-                }
-
-                { Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection } |
-                    Should-Throw -ExceptionMessage '*next-page link that is not an absolute address on the origin that was asked*'
-
-                Should-Invoke Invoke-WebRequest -Times 1 -Exactly
-                Should-Invoke Invoke-WebRequest -Times 0 -Exactly -ParameterFilter { $Uri -like '*elsewhere.example*' }
-            }
-        }
-
-        It 'stops when nextLink points at the page just fetched' {
-            InModuleScope TestEnvironment {
-                # The regression. Graph really does return a self-referential nextLink, and
-                # following it is an infinite loop that presents as a hang.
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    $body = '{"value":[{"id":"1"}],"@odata.nextLink":"https://graph.microsoft.com/v1.0/users"}'
-                    [PSCustomObject]@{
-                        RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($body))
-                        Content = $body
-                        Headers = @{}
-                    }
-                }
-
-                $result = @(Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection)
-
-                $script:CallCount | Should-Be 1
-                $result.Count | Should-Be 1
-            }
-        }
-
-        It 'returns an empty array rather than null when there is nothing to page' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-WebRequest {
-                    # Built inside the mock: a variable from the enclosing It block is not in
-                    # scope here, and would arrive as null.
-                    $emptyPage = '{"value":[]}'
-                    [PSCustomObject]@{
-                        RawContentStream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($emptyPage))
-                        Content = $emptyPage
-                        Headers = @{}
-                    }
-                }
-
-                $result = @(Invoke-EntraRequest -Method GET -Path '/users' -Paginate -Connection $script:TestConnection)
-                $result.Count | Should-Be 0
-            }
-        }
-    }
-
-    Context 'Retry policy' {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # Nothing here should actually wait. A retry test that sleeps for real turns a
-                # fast suite into a slow one for no extra coverage.
-                Mock Start-Sleep { }
-            }
-        }
-
-        It 'does not retry a 403, because a permission does not appear by waiting' {
-            InModuleScope TestEnvironment {
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    $response = [PSCustomObject]@{ StatusCode = 403 }
-                    $exception = [System.Exception]::new('Forbidden')
-                    $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
-                    throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
-                }
-
-                { Invoke-EntraRequest -Method GET -Path '/users' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 403*'
-                $script:CallCount | Should-Be 1
-            }
-        }
-
-        It 'does not retry a 404 unless asked to' {
-            InModuleScope TestEnvironment {
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    $response = [PSCustomObject]@{ StatusCode = 404 }
-                    $exception = [System.Exception]::new('Not Found')
-                    $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
-                    throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
-                }
-
-                { Invoke-EntraRequest -Method GET -Path '/users/1' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 404*'
-                $script:CallCount | Should-Be 1
-            }
-        }
-
-        It 'retries a 404 when told to, because replication lags a create' {
-            InModuleScope TestEnvironment {
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    if ($script:CallCount -lt 3) {
+            It 'does not retry a 404 unless asked to' {
+                InModuleScope TestEnvironment {
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
                         $response = [PSCustomObject]@{ StatusCode = 404 }
                         $exception = [System.Exception]::new('Not Found')
                         $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
                         throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                     }
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"1"}'; Headers = @{} }
+
+                    { Invoke-EntraRequest -Method GET -Path '/users/1' -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 404*'
+                    $script:CallCount | Should-Be 1
                 }
-
-                $result = Invoke-EntraRequest -Method DELETE -Path '/users/1' -RetryOnNotFound -Connection $script:TestConnection
-                $script:CallCount | Should-Be 3
-                $result.id | Should-Be '1'
             }
-        }
 
-        It 'retries a 400 whose message matches, which is how a lagging service principal fails' {
-            InModuleScope TestEnvironment {
-                # Not inferable from the status code: Graph reports this replication failure
-                # as 400, indistinguishable from a genuinely malformed request.
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    if ($script:CallCount -lt 2) {
+            It 'retries a 404 when told to, because replication lags a create' {
+                InModuleScope TestEnvironment {
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        if ($script:CallCount -lt 3) {
+                            $response = [PSCustomObject]@{ StatusCode = 404 }
+                            $exception = [System.Exception]::new('Not Found')
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                            throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                        }
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"1"}'; Headers = @{} }
+                    }
+
+                    $result = Invoke-EntraRequest -Method DELETE -Path '/users/1' -RetryOnNotFound -Connection $script:TestConnection
+                    $script:CallCount | Should-Be 3
+                    $result.id | Should-Be '1'
+                }
+            }
+
+            It 'retries a 400 whose message matches, which is how a lagging service principal fails' {
+                InModuleScope TestEnvironment {
+                    # Not inferable from the status code: Graph reports this replication failure
+                    # as 400, indistinguishable from a genuinely malformed request.
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        if ($script:CallCount -lt 2) {
+                            $response = [PSCustomObject]@{ StatusCode = 400 }
+                            $exception = [System.Exception]::new('Bad Request')
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                            $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                            $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
+                                '{"error":{"code":"Request_BadRequest","message":"The appId does not reference a valid application object."}}')
+                            throw $record
+                        }
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"sp1"}'; Headers = @{} }
+                    }
+
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/servicePrincipals'
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = 'does not reference a valid application object'
+                        Body = @{ appId = 'x' }
+                    }
+                    $result = Invoke-EntraRequest @requestArgs
+
+                    $script:CallCount | Should-Be 2
+                    $result.id | Should-Be 'sp1'
+                }
+            }
+
+            It 'does not retry a 400 whose message does not match' {
+                InModuleScope TestEnvironment {
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
                         $response = [PSCustomObject]@{ StatusCode = 400 }
                         $exception = [System.Exception]::new('Bad Request')
                         $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
                         $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                         $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
-                            '{"error":{"code":"Request_BadRequest","message":"The appId does not reference a valid application object."}}')
+                            '{"error":{"code":"Request_BadRequest","message":"Something else entirely."}}')
                         throw $record
                     }
-                    [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"sp1"}'; Headers = @{} }
-                }
 
-                $requestArgs = @{
-                    Method = 'POST'
-                    Path = '/servicePrincipals'
-                    Connection = $script:TestConnection
-                    RetryOnErrorMatch = 'does not reference a valid application object'
-                    Body = @{ appId = 'x' }
-                }
-                $result = Invoke-EntraRequest @requestArgs
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/servicePrincipals'
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = 'does not reference a valid application object'
+                        Body = @{ appId = 'x' }
+                    }
+                    { Invoke-EntraRequest @requestArgs } |
+                        Should-Throw -ExceptionMessage '*failed with HTTP 400*Something else entirely*'
 
-                $script:CallCount | Should-Be 2
-                $result.id | Should-Be 'sp1'
+                    $script:CallCount | Should-Be 1
+                }
+            }
+
+            It 'gives up after MaxRetry attempts' {
+                InModuleScope TestEnvironment {
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        $response = [PSCustomObject]@{ StatusCode = 503 }
+                        $exception = [System.Exception]::new('Service Unavailable')
+                        $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                        throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                    }
+
+                    { Invoke-EntraRequest -Method GET -Path '/users' -MaxRetry 3 -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 503*'
+                    $script:CallCount | Should-Be 3
+                }
             }
         }
-
-        It 'does not retry a 400 whose message does not match' {
-            InModuleScope TestEnvironment {
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    $response = [PSCustomObject]@{ StatusCode = 400 }
-                    $exception = [System.Exception]::new('Bad Request')
-                    $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
-                    $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
-                    $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
-                        '{"error":{"code":"Request_BadRequest","message":"Something else entirely."}}')
-                    throw $record
-                }
-
-                $requestArgs = @{
-                    Method = 'POST'
-                    Path = '/servicePrincipals'
-                    Connection = $script:TestConnection
-                    RetryOnErrorMatch = 'does not reference a valid application object'
-                    Body = @{ appId = 'x' }
-                }
-                { Invoke-EntraRequest @requestArgs } |
-                    Should-Throw -ExceptionMessage '*failed with HTTP 400*Something else entirely*'
-
-                $script:CallCount | Should-Be 1
-            }
-        }
-
-        It 'gives up after MaxRetry attempts' {
-            InModuleScope TestEnvironment {
-                $script:CallCount = 0
-                Mock Invoke-WebRequest {
-                    $script:CallCount++
-                    $response = [PSCustomObject]@{ StatusCode = 503 }
-                    $exception = [System.Exception]::new('Service Unavailable')
-                    $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
-                    throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
-                }
-
-                { Invoke-EntraRequest -Method GET -Path '/users' -MaxRetry 3 -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 503*'
-                $script:CallCount | Should-Be 3
-            }
-        }
-    }
-
-    Context 'Error reporting' {
 
         It 'surfaces the Graph error code and message rather than the bare HTTP status' {
             InModuleScope TestEnvironment {

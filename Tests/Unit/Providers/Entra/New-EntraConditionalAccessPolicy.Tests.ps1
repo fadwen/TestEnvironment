@@ -84,187 +84,196 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
         }
     }
 
-    It 'never creates an enforcing policy, whatever the data asks for' {
-        # The invariant, stated as what it actually protects. It used to read "every policy is
-        # report-only", which was true while report-only was the only state the data could
-        # produce. The seed data now also carries one disabled policy, because real tenants keep
-        # retired ones and an inventory script must not count them as active - and disabled is
-        # strictly quieter than report-only, which still logs.
-        #
-        # What must never appear is 'enabled'. That is the whole rule.
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy | Out-Null
+    Context 'Parameter Validation' {
 
-            $script:SentBodies.Count | Should-BeGreaterThan 0
-            foreach ($body in $script:SentBodies) {
-                @('enabledForReportingButNotEnforced', 'disabled') |
-                    Should-ContainCollection @($body.state)
-            }
+        It 'exposes no parameter that could enable a policy' {
+            # The safety property is that this is not configurable. A -State parameter appearing
+            # later would make enforcement one keystroke away in a tenant that is in real use.
+            $command = Get-Command New-EntraConditionalAccessPolicy
+            $command.Parameters.Keys | Should-NotContainCollection @('State')
+            $command.Parameters.Keys | Should-NotContainCollection @('Enabled')
+            $command.Parameters.Keys | Should-NotContainCollection @('Enforce')
         }
     }
 
-    It 'refuses a policy whose data asks for any other state' {
-        # A typo in the State column must not become an enforcing policy in a tenant somebody
-        # uses. The refusal is per policy, so the rest of the seed still runs.
-        InModuleScope TestEnvironment {
-            # A passthrough default, so the function's other seed lookups still return the real
-            # data and this test fails on the state alone rather than on a missing mock.
-            Mock Get-EntraSeedData {
-                Import-Csv -LiteralPath (Join-Path -Path $script:TestEnvironmentProvider['Entra'].DataPath -ChildPath "$Name.csv") -Encoding UTF8
-            }
+    Context 'Core Functionality' {
 
-            Mock Get-EntraSeedData {
-                @([PSCustomObject]@{
-                        Key = 'ca-typo'; DisplayName = 'Typo'; IncludeGroups = 'all-staff'
-                        ExcludeGroups = ''; ExcludeUsers = ''; IncludeApplications = 'All'
-                        ClientAppTypes = 'browser'; IncludePlatforms = ''; IncludeLocations = ''
-                        ExcludeLocations = ''; SignInRiskLevels = ''; UserRiskLevels = ''
-                        GrantControls = 'mfa'; GrantOperator = 'OR'; SessionControls = ''
-                        State = 'enabled'; Purpose = 'a typo'
-                    })
-            } -ParameterFilter { $Name -eq 'EntraConditionalAccessPolicies' }
+        It 'never creates an enforcing policy, whatever the data asks for' {
+            # The invariant, stated as what it actually protects. It used to read "every policy is
+            # report-only", which was true while report-only was the only state the data could
+            # produce. The seed data now also carries one disabled policy, because real tenants keep
+            # retired ones and an inventory script must not count them as active - and disabled is
+            # strictly quieter than report-only, which still logs.
+            #
+            # What must never appear is 'enabled'. That is the whole rule.
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy | Out-Null
 
-            New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue | Out-Null
-
-            @($script:SentBodies | Where-Object { $_.state -eq 'enabled' }).Count | Should-Be 0
-        }
-    }
-
-    It 'exposes no parameter that could enable a policy' {
-        # The safety property is that this is not configurable. A -State parameter appearing
-        # later would make enforcement one keystroke away in a tenant that is in real use.
-        $command = Get-Command New-EntraConditionalAccessPolicy
-        $command.Parameters.Keys | Should-NotContainCollection @('State')
-        $command.Parameters.Keys | Should-NotContainCollection @('Enabled')
-        $command.Parameters.Keys | Should-NotContainCollection @('Enforce')
-    }
-
-    It 'never scopes a policy to all users' {
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy | Out-Null
-
-            @($script:SentBodies).Count | Should-BeGreaterThan 0
-            foreach ($body in $script:SentBodies) {
-                @($body.conditions.users.includeGroups).Count | Should-BeGreaterThan 0
-                @($body.conditions.users.includeUsers) | Should-NotContainCollection @('All')
-            }
-        }
-    }
-
-    It 'refuses to create a policy whose groups do not resolve' {
-        InModuleScope TestEnvironment {
-            # An unscoped Conditional Access policy applies tenant-wide, so a policy that
-            # resolves nothing must not be created rather than created broadly.
-            Mock Resolve-EntraSeededId { $null }
-
-            New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Out-Null
-
-            $script:SentBodies.Count | Should-Be 0
-        }
-    }
-
-    It 'sends includeLocations as an array, not as a bare string' {
-        InModuleScope TestEnvironment {
-            # The regression. PowerShell unrolls a single-element array assigned from an if
-            # expression, and Graph then rejects the whole policy with a schema error that
-            # names no field.
-            New-EntraConditionalAccessPolicy -PolicyKey 'ca-geo-block' | Out-Null
-
-            $script:SentBodies.Count | Should-Be 1
-            $locations = $script:SentBodies[0].conditions.locations
-
-            # Tested without piping: the pipeline unwraps a single-item collection to its one
-            # element, so piping into a type assertion would report [string] for a correct
-            # single-element array and fail for the wrong reason.
-            ($locations.includeLocations -is [System.Array]) | Should-BeTrue
-            @($locations.includeLocations).Count | Should-Be 1
-            @($locations.includeLocations)[0] | Should-Be 'All'
-        }
-    }
-
-    It 'survives a round trip through ConvertTo-Json as an array' {
-        InModuleScope TestEnvironment {
-            # The assertion that would actually have caught the bug: the defect was only
-            # visible in the serialised body, not in the hashtable.
-            New-EntraConditionalAccessPolicy -PolicyKey 'ca-geo-block' | Out-Null
-
-            $json = $script:SentBodies[0] | ConvertTo-Json -Depth 20 -Compress
-            $json | Should-MatchString '"includeLocations":\["All"\]'
-            $json | Should-NotMatchString '"includeLocations":"All"'
-        }
-    }
-
-    It 'inverts a country condition by excluding it from everywhere' {
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy -PolicyKey 'ca-geo-block' | Out-Null
-
-            $locations = $script:SentBodies[0].conditions.locations
-            @($locations.excludeLocations) | Should-BeCollection @('loc-country')
-        }
-    }
-
-    It 'resolves an authentication strength by name rather than by hardcoded id' {
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy -PolicyKey 'ca-strength-phish' | Out-Null
-
-            $script:SentBodies[0].grantControls.authenticationStrength.id | Should-Be 'strength-1'
-        }
-    }
-
-    It 'falls back to a plain MFA grant when the tenant has no matching strength' {
-        InModuleScope TestEnvironment {
-            # Losing the control entirely would produce a policy granting nothing, which
-            # Graph accepts and which means something quite different.
-            Mock Invoke-EntraRequest {
-                if ($Path -like '*authenticationStrength*') { return [PSCustomObject]@{ value = @() } }
-                if ($Method -eq 'POST' -and $Path -eq '/identity/conditionalAccess/policies') {
-                    $script:SentBodies.Add($Body)
-                    return [PSCustomObject]@{ id = 'p'; state = $Body.state }
+                $script:SentBodies.Count | Should-BeGreaterThan 0
+                foreach ($body in $script:SentBodies) {
+                    @('enabledForReportingButNotEnforced', 'disabled') |
+                        Should-ContainCollection @($body.state)
                 }
-                return $null
             }
+        }
 
-            New-EntraConditionalAccessPolicy -PolicyKey 'ca-strength-phish' -WarningAction SilentlyContinue | Out-Null
+        It 'never scopes a policy to all users' {
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy | Out-Null
 
-            @($script:SentBodies[0].grantControls.builtInControls) | Should-ContainCollection @('mfa')
+                @($script:SentBodies).Count | Should-BeGreaterThan 0
+                foreach ($body in $script:SentBodies) {
+                    @($body.conditions.users.includeGroups).Count | Should-BeGreaterThan 0
+                    @($body.conditions.users.includeUsers) | Should-NotContainCollection @('All')
+                }
+            }
+        }
+
+        It 'sends includeLocations as an array, not as a bare string' {
+            InModuleScope TestEnvironment {
+                # The regression. PowerShell unrolls a single-element array assigned from an if
+                # expression, and Graph then rejects the whole policy with a schema error that
+                # names no field.
+                New-EntraConditionalAccessPolicy -PolicyKey 'ca-geo-block' | Out-Null
+
+                $script:SentBodies.Count | Should-Be 1
+                $locations = $script:SentBodies[0].conditions.locations
+
+                # Tested without piping: the pipeline unwraps a single-item collection to its one
+                # element, so piping into a type assertion would report [string] for a correct
+                # single-element array and fail for the wrong reason.
+                ($locations.includeLocations -is [System.Array]) | Should-BeTrue
+                @($locations.includeLocations).Count | Should-Be 1
+                @($locations.includeLocations)[0] | Should-Be 'All'
+            }
+        }
+
+        It 'survives a round trip through ConvertTo-Json as an array' {
+            InModuleScope TestEnvironment {
+                # The assertion that would actually have caught the bug: the defect was only
+                # visible in the serialised body, not in the hashtable.
+                New-EntraConditionalAccessPolicy -PolicyKey 'ca-geo-block' | Out-Null
+
+                $json = $script:SentBodies[0] | ConvertTo-Json -Depth 20 -Compress
+                $json | Should-MatchString '"includeLocations":\["All"\]'
+                $json | Should-NotMatchString '"includeLocations":"All"'
+            }
+        }
+
+        It 'inverts a country condition by excluding it from everywhere' {
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy -PolicyKey 'ca-geo-block' | Out-Null
+
+                $locations = $script:SentBodies[0].conditions.locations
+                @($locations.excludeLocations) | Should-BeCollection @('loc-country')
+            }
+        }
+
+        It 'resolves an authentication strength by name rather than by hardcoded id' {
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy -PolicyKey 'ca-strength-phish' | Out-Null
+
+                $script:SentBodies[0].grantControls.authenticationStrength.id | Should-Be 'strength-1'
+            }
+        }
+
+        It 'falls back to a plain MFA grant when the tenant has no matching strength' {
+            InModuleScope TestEnvironment {
+                # Losing the control entirely would produce a policy granting nothing, which
+                # Graph accepts and which means something quite different.
+                Mock Invoke-EntraRequest {
+                    if ($Path -like '*authenticationStrength*') { return [PSCustomObject]@{ value = @() } }
+                    if ($Method -eq 'POST' -and $Path -eq '/identity/conditionalAccess/policies') {
+                        $script:SentBodies.Add($Body)
+                        return [PSCustomObject]@{ id = 'p'; state = $Body.state }
+                    }
+                    return $null
+                }
+
+                New-EntraConditionalAccessPolicy -PolicyKey 'ca-strength-phish' -WarningAction SilentlyContinue | Out-Null
+
+                @($script:SentBodies[0].grantControls.builtInControls) | Should-ContainCollection @('mfa')
+            }
+        }
+
+        It 'preserves the AND operator, where satisfying one control is not enough' {
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy -PolicyKey 'ca-and-operator' | Out-Null
+
+                $script:SentBodies[0].grantControls.operator | Should-Be 'AND'
+                @($script:SentBodies[0].grantControls.builtInControls).Count | Should-Be 2
+            }
+        }
+
+        It 'builds a session-controls-only policy with no grant control at all' {
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy -PolicyKey 'ca-session-limit' | Out-Null
+
+                $body = $script:SentBodies[0]
+                $body.ContainsKey('grantControls') | Should-BeFalse
+                $body.sessionControls.signInFrequency.value | Should-Be 4
+                $body.sessionControls.signInFrequency.type | Should-Be 'hours'
+                $body.sessionControls.persistentBrowser.mode | Should-Be 'never'
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy -WhatIf | Out-Null
+                $script:SentBodies.Count | Should-Be 0
+            }
+        }
+
+        It 'names the prefix on every policy it creates' {
+            InModuleScope TestEnvironment {
+                New-EntraConditionalAccessPolicy | Out-Null
+
+                @($script:SentBodies).Count | Should-BeGreaterThan 0
+                foreach ($body in $script:SentBodies) {
+                    $body.displayName | Should-MatchString '^ENTRALAB-'
+                }
+            }
         }
     }
 
-    It 'preserves the AND operator, where satisfying one control is not enough' {
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy -PolicyKey 'ca-and-operator' | Out-Null
+    Context 'Error Handling' {
 
-            $script:SentBodies[0].grantControls.operator | Should-Be 'AND'
-            @($script:SentBodies[0].grantControls.builtInControls).Count | Should-Be 2
+        It 'refuses a policy whose data asks for any other state' {
+            # A typo in the State column must not become an enforcing policy in a tenant somebody
+            # uses. The refusal is per policy, so the rest of the seed still runs.
+            InModuleScope TestEnvironment {
+                # A passthrough default, so the function's other seed lookups still return the real
+                # data and this test fails on the state alone rather than on a missing mock.
+                Mock Get-EntraSeedData {
+                    Import-Csv -LiteralPath (Join-Path -Path $script:TestEnvironmentProvider['Entra'].DataPath -ChildPath "$Name.csv") -Encoding UTF8
+                }
+
+                Mock Get-EntraSeedData {
+                    @([PSCustomObject]@{
+                            Key = 'ca-typo'; DisplayName = 'Typo'; IncludeGroups = 'all-staff'
+                            ExcludeGroups = ''; ExcludeUsers = ''; IncludeApplications = 'All'
+                            ClientAppTypes = 'browser'; IncludePlatforms = ''; IncludeLocations = ''
+                            ExcludeLocations = ''; SignInRiskLevels = ''; UserRiskLevels = ''
+                            GrantControls = 'mfa'; GrantOperator = 'OR'; SessionControls = ''
+                            State = 'enabled'; Purpose = 'a typo'
+                        })
+                } -ParameterFilter { $Name -eq 'EntraConditionalAccessPolicies' }
+
+                New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue | Out-Null
+
+                @($script:SentBodies | Where-Object { $_.state -eq 'enabled' }).Count | Should-Be 0
+            }
         }
-    }
 
-    It 'builds a session-controls-only policy with no grant control at all' {
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy -PolicyKey 'ca-session-limit' | Out-Null
+        It 'refuses to create a policy whose groups do not resolve' {
+            InModuleScope TestEnvironment {
+                # An unscoped Conditional Access policy applies tenant-wide, so a policy that
+                # resolves nothing must not be created rather than created broadly.
+                Mock Resolve-EntraSeededId { $null }
 
-            $body = $script:SentBodies[0]
-            $body.ContainsKey('grantControls') | Should-BeFalse
-            $body.sessionControls.signInFrequency.value | Should-Be 4
-            $body.sessionControls.signInFrequency.type | Should-Be 'hours'
-            $body.sessionControls.persistentBrowser.mode | Should-Be 'never'
-        }
-    }
+                New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Out-Null
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy -WhatIf | Out-Null
-            $script:SentBodies.Count | Should-Be 0
-        }
-    }
-
-    It 'names the prefix on every policy it creates' {
-        InModuleScope TestEnvironment {
-            New-EntraConditionalAccessPolicy | Out-Null
-
-            @($script:SentBodies).Count | Should-BeGreaterThan 0
-            foreach ($body in $script:SentBodies) {
-                $body.displayName | Should-MatchString '^ENTRALAB-'
+                $script:SentBodies.Count | Should-Be 0
             }
         }
     }

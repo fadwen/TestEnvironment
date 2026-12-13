@@ -44,353 +44,359 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
         }
     }
 
-    Context 'Chunking' {
+    Context 'Core Functionality' {
 
-        It 'sends nothing at all for an empty request list' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest { throw 'should not be called' }
+        Context 'Chunking' {
 
-                $result = @(Invoke-EntraBatch -Request @() -Connection $script:TestConnection)
-                $result.Count | Should-Be 0
-                Should-NotInvoke Invoke-EntraRequest
+            It 'sends nothing at all for an empty request list' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest { throw 'should not be called' }
+
+                    $result = @(Invoke-EntraBatch -Request @() -Connection $script:TestConnection)
+                    $result.Count | Should-Be 0
+                    Should-NotInvoke Invoke-EntraRequest
+                }
             }
-        }
 
-        It 'sends one batch for twenty requests' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest {
-                    $script:SentBatches.Add($Body.requests)
-                    [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } })
+            It 'sends one batch for twenty requests' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:SentBatches.Add($Body.requests)
+                        [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
+                                    [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } })
+                        }
                     }
+
+                    $requests = 1..20 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users'; Body = @{} } }
+                    $result = @(Invoke-EntraBatch -Request $requests -Connection $script:TestConnection)
+
+                    $script:SentBatches.Count | Should-Be 1
+                    $result.Count | Should-Be 20
                 }
-
-                $requests = 1..20 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users'; Body = @{} } }
-                $result = @(Invoke-EntraBatch -Request $requests -Connection $script:TestConnection)
-
-                $script:SentBatches.Count | Should-Be 1
-                $result.Count | Should-Be 20
             }
-        }
 
-        It 'splits twenty-one requests into two batches, because Graph refuses more than twenty' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest {
-                    $script:SentBatches.Add($Body.requests)
-                    [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } })
+            It 'splits twenty-one requests into two batches, because Graph refuses more than twenty' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:SentBatches.Add($Body.requests)
+                        [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
+                                    [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'x' } } })
+                        }
                     }
+
+                    $requests = 1..21 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users'; Body = @{} } }
+                    $result = @(Invoke-EntraBatch -Request $requests -Connection $script:TestConnection)
+
+                    $script:SentBatches.Count | Should-Be 2
+                    @($script:SentBatches[0]).Count | Should-Be 20
+                    @($script:SentBatches[1]).Count | Should-Be 1
+                    $result.Count | Should-Be 21
                 }
-
-                $requests = 1..21 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users'; Body = @{} } }
-                $result = @(Invoke-EntraBatch -Request $requests -Connection $script:TestConnection)
-
-                $script:SentBatches.Count | Should-Be 2
-                @($script:SentBatches[0]).Count | Should-Be 20
-                @($script:SentBatches[1]).Count | Should-Be 1
-                $result.Count | Should-Be 21
             }
-        }
 
-        It 'attaches a Content-Type header to any request carrying a body' {
-            InModuleScope TestEnvironment {
-                # Without it Graph rejects the inner request rather than the batch, so the
-                # failure reads like a bad payload.
-                Mock Invoke-EntraRequest {
-                    $script:SentBatches.Add($Body.requests)
-                    [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 201; body = $null }) }
-                }
-
-                Invoke-EntraBatch -Connection $script:TestConnection -Request @(
-                    [PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/users'; Body = @{ a = 1 } }) | Out-Null
-
-                @($script:SentBatches[0])[0].headers['Content-Type'] | Should-Be 'application/json'
-            }
-        }
-    }
-
-    Context 'Correlation' {
-
-        It 'matches responses to requests by id, not by position' {
-            InModuleScope TestEnvironment {
-                # Graph returns responses in arbitrary order. Correlating by position would
-                # silently attribute each result to the wrong object.
-                Mock Invoke-EntraRequest {
-                    [PSCustomObject]@{ responses = @(
-                            [PSCustomObject]@{ id = '2'; status = 201; body = [PSCustomObject]@{ id = 'third' } }
-                            [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'first' } }
-                            [PSCustomObject]@{ id = '1'; status = 201; body = [PSCustomObject]@{ id = 'second' } }
-                        )
+            It 'attaches a Content-Type header to any request carrying a body' {
+                InModuleScope TestEnvironment {
+                    # Without it Graph rejects the inner request rather than the batch, so the
+                    # failure reads like a bad payload.
+                    Mock Invoke-EntraRequest {
+                        $script:SentBatches.Add($Body.requests)
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 201; body = $null }) }
                     }
+
+                    Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                        [PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/users'; Body = @{ a = 1 } }) | Out-Null
+
+                    @($script:SentBatches[0])[0].headers['Content-Type'] | Should-Be 'application/json'
                 }
-
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
-                        [PSCustomObject]@{ Reference = 'alpha'; Method = 'POST'; Url = '/users' }
-                        [PSCustomObject]@{ Reference = 'beta'; Method = 'POST'; Url = '/users' }
-                        [PSCustomObject]@{ Reference = 'gamma'; Method = 'POST'; Url = '/users' }
-                    ))
-
-                ($result | Where-Object Reference -eq 'alpha').Body.id | Should-Be 'first'
-                ($result | Where-Object Reference -eq 'beta').Body.id | Should-Be 'second'
-                ($result | Where-Object Reference -eq 'gamma').Body.id | Should-Be 'third'
             }
         }
 
-        It 'returns exactly one result per request sent' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest {
-                    [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 400; body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Bad'; message = 'no' } } } })
-                    }
-                }
+        Context 'Correlation' {
 
-                $requests = 1..5 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users' } }
-                $result = @(Invoke-EntraBatch -Request $requests -Connection $script:TestConnection)
-
-                # Failures are reported, never dropped, so a caller counting results always
-                # gets one per request.
-                $result.Count | Should-Be 5
-                @($result | Where-Object { -not $_.Success }).Count | Should-Be 5
-            }
-        }
-    }
-
-    Context 'Per-response status' {
-
-        It 'reports a failure inside an otherwise successful batch' {
-            InModuleScope TestEnvironment {
-                # The outer call returns 200 even when a request inside it failed, so a caller
-                # checking only the outer result sees success while nothing was created.
-                Mock Invoke-EntraRequest {
-                    [PSCustomObject]@{ responses = @(
-                            [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'ok' } }
-                            [PSCustomObject]@{ id = '1'; status = 400; body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Request_BadRequest'; message = 'Already exists' } } }
-                        )
-                    }
-                }
-
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
-                        [PSCustomObject]@{ Reference = 'good'; Method = 'POST'; Url = '/users' }
-                        [PSCustomObject]@{ Reference = 'bad'; Method = 'POST'; Url = '/users' }
-                    ))
-
-                ($result | Where-Object Reference -eq 'good').Success | Should-BeTrue
-                ($result | Where-Object Reference -eq 'bad').Success | Should-BeFalse
-                ($result | Where-Object Reference -eq 'bad').Error | Should-MatchString 'Request_BadRequest.*Already exists'
-            }
-        }
-    }
-
-    Context 'Retry' {
-
-        It 'retries only the throttled request, not the whole chunk' {
-            InModuleScope TestEnvironment {
-                # Resending the chunk would create the requests that already succeeded a
-                # second time.
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    $script:SentBatches.Add($Body.requests)
-                    if ($script:Pass -eq 1) {
-                        return [PSCustomObject]@{ responses = @(
-                                [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'ok' } }
-                                [PSCustomObject]@{ id = '1'; status = 429; body = $null }
+            It 'matches responses to requests by id, not by position' {
+                InModuleScope TestEnvironment {
+                    # Graph returns responses in arbitrary order. Correlating by position would
+                    # silently attribute each result to the wrong object.
+                    Mock Invoke-EntraRequest {
+                        [PSCustomObject]@{ responses = @(
+                                [PSCustomObject]@{ id = '2'; status = 201; body = [PSCustomObject]@{ id = 'third' } }
+                                [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'first' } }
+                                [PSCustomObject]@{ id = '1'; status = 201; body = [PSCustomObject]@{ id = 'second' } }
                             )
                         }
                     }
-                    return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'later' } }) }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                            [PSCustomObject]@{ Reference = 'alpha'; Method = 'POST'; Url = '/users' }
+                            [PSCustomObject]@{ Reference = 'beta'; Method = 'POST'; Url = '/users' }
+                            [PSCustomObject]@{ Reference = 'gamma'; Method = 'POST'; Url = '/users' }
+                        ))
+
+                    ($result | Where-Object Reference -eq 'alpha').Body.id | Should-Be 'first'
+                    ($result | Where-Object Reference -eq 'beta').Body.id | Should-Be 'second'
+                    ($result | Where-Object Reference -eq 'gamma').Body.id | Should-Be 'third'
                 }
-
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
-                        [PSCustomObject]@{ Reference = 'first'; Method = 'POST'; Url = '/users' }
-                        [PSCustomObject]@{ Reference = 'throttled'; Method = 'POST'; Url = '/users' }
-                    ))
-
-                # The second batch carried only the throttled request.
-                @($script:SentBatches[1]).Count | Should-Be 1
-                $result.Count | Should-Be 2
-                @($result | Where-Object Success).Count | Should-Be 2
             }
-        }
 
-        It 'does not retry a 404 unless asked to' {
-            InModuleScope TestEnvironment {
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 404; body = $null }) }
-                }
-
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
-                        [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' }))
-
-                $script:Pass | Should-Be 1
-                $result[0].Success | Should-BeFalse
-            }
-        }
-
-        It 'retries a 404 when told to, because a reference can outrun replication' {
-            InModuleScope TestEnvironment {
-                # The regression: placing 305 users into an administrative unit landed 72 and
-                # reported the other 233 as failures, because the reference named objects the
-                # handling replica had not seen yet.
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    if ($script:Pass -lt 3) {
-                        return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 404; body = $null }) }
+            It 'returns exactly one result per request sent' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
+                                    [PSCustomObject]@{ id = $_.id; status = 400; body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Bad'; message = 'no' } } } })
+                        }
                     }
-                    return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 204; body = $null }) }
+
+                    $requests = 1..5 | ForEach-Object { [PSCustomObject]@{ Reference = "r$_"; Method = 'POST'; Url = '/users' } }
+                    $result = @(Invoke-EntraBatch -Request $requests -Connection $script:TestConnection)
+
+                    # Failures are reported, never dropped, so a caller counting results always
+                    # gets one per request.
+                    $result.Count | Should-Be 5
+                    @($result | Where-Object { -not $_.Success }).Count | Should-Be 5
                 }
+            }
+        }
+    }
 
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -RetryOnNotFound -Request @(
-                        [PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/directory/administrativeUnits/x/members/$ref' }))
+    Context 'Error Handling' {
 
-                $script:Pass | Should-Be 3
-                $result[0].Success | Should-BeTrue
+        Context 'Per-response status' {
+
+            It 'reports a failure inside an otherwise successful batch' {
+                InModuleScope TestEnvironment {
+                    # The outer call returns 200 even when a request inside it failed, so a caller
+                    # checking only the outer result sees success while nothing was created.
+                    Mock Invoke-EntraRequest {
+                        [PSCustomObject]@{ responses = @(
+                                [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'ok' } }
+                                [PSCustomObject]@{ id = '1'; status = 400; body = [PSCustomObject]@{ error = [PSCustomObject]@{ code = 'Request_BadRequest'; message = 'Already exists' } } }
+                            )
+                        }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                            [PSCustomObject]@{ Reference = 'good'; Method = 'POST'; Url = '/users' }
+                            [PSCustomObject]@{ Reference = 'bad'; Method = 'POST'; Url = '/users' }
+                        ))
+
+                    ($result | Where-Object Reference -eq 'good').Success | Should-BeTrue
+                    ($result | Where-Object Reference -eq 'bad').Success | Should-BeFalse
+                    ($result | Where-Object Reference -eq 'bad').Error | Should-MatchString 'Request_BadRequest.*Already exists'
+                }
             }
         }
 
-        It 'retries a 400 whose message matches the text the caller named' {
-            InModuleScope TestEnvironment {
-                # A just-created directory extension answers 400 until it has replicated, and
-                # the message is the only thing that tells it from a real bad request.
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    if ($script:Pass -eq 1) {
+        Context 'Retry' {
+
+            It 'retries only the throttled request, not the whole chunk' {
+                InModuleScope TestEnvironment {
+                    # Resending the chunk would create the requests that already succeeded a
+                    # second time.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $script:SentBatches.Add($Body.requests)
+                        if ($script:Pass -eq 1) {
+                            return [PSCustomObject]@{ responses = @(
+                                    [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'ok' } }
+                                    [PSCustomObject]@{ id = '1'; status = 429; body = $null }
+                                )
+                            }
+                        }
+                        return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'later' } }) }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                            [PSCustomObject]@{ Reference = 'first'; Method = 'POST'; Url = '/users' }
+                            [PSCustomObject]@{ Reference = 'throttled'; Method = 'POST'; Url = '/users' }
+                        ))
+
+                    # The second batch carried only the throttled request.
+                    @($script:SentBatches[1]).Count | Should-Be 1
+                    $result.Count | Should-Be 2
+                    @($result | Where-Object Success).Count | Should-Be 2
+                }
+            }
+
+            It 'does not retry a 404 unless asked to' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 404; body = $null }) }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' }))
+
+                    $script:Pass | Should-Be 1
+                    $result[0].Success | Should-BeFalse
+                }
+            }
+
+            It 'retries a 404 when told to, because a reference can outrun replication' {
+                InModuleScope TestEnvironment {
+                    # The regression: placing 305 users into an administrative unit landed 72 and
+                    # reported the other 233 as failures, because the reference named objects the
+                    # handling replica had not seen yet.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -lt 3) {
+                            return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 404; body = $null }) }
+                        }
+                        return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 204; body = $null }) }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -RetryOnNotFound -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/directory/administrativeUnits/x/members/$ref' }))
+
+                    $script:Pass | Should-Be 3
+                    $result[0].Success | Should-BeTrue
+                }
+            }
+
+            It 'retries a 400 whose message matches the text the caller named' {
+                InModuleScope TestEnvironment {
+                    # A just-created directory extension answers 400 until it has replicated, and
+                    # the message is the only thing that tells it from a real bad request.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) {
+                            $graphError = [PSCustomObject]@{
+                                code = 'Request_BadRequest'
+                                message = 'The following extension properties are not available: ext_a.'
+                            }
+                            $errorBody = [PSCustomObject]@{ error = $graphError }
+                            $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
+                            return [PSCustomObject]@{ responses = @($failed) }
+                        }
+                        $done = [PSCustomObject]@{ id = '0'; status = 204; body = $null }
+                        return [PSCustomObject]@{ responses = @($done) }
+                    }
+
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = 'extension properties are not available'
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
+                    }
+                    $result = @(Invoke-EntraBatch @batchArgs)
+
+                    $script:Pass | Should-Be 2
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeTrue
+                }
+            }
+
+            It 'does not retry that 400 when no text was named' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
                         $graphError = [PSCustomObject]@{
                             code = 'Request_BadRequest'
                             message = 'The following extension properties are not available: ext_a.'
                         }
                         $errorBody = [PSCustomObject]@{ error = $graphError }
                         $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
-                        return [PSCustomObject]@{ responses = @($failed) }
+                        [PSCustomObject]@{ responses = @($failed) }
                     }
-                    $done = [PSCustomObject]@{ id = '0'; status = 204; body = $null }
-                    return [PSCustomObject]@{ responses = @($done) }
-                }
 
-                $batchArgs = @{
-                    Connection = $script:TestConnection
-                    RetryOnErrorMatch = 'extension properties are not available'
-                    Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
-                }
-                $result = @(Invoke-EntraBatch @batchArgs)
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' }))
 
-                $script:Pass | Should-Be 2
-                $result.Count | Should-Be 1
-                $result[0].Success | Should-BeTrue
+                    $script:Pass | Should-Be 1
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeFalse
+                    $result[0].Error | Should-MatchString 'extension properties are not available'
+                }
             }
-        }
 
-        It 'does not retry that 400 when no text was named' {
-            InModuleScope TestEnvironment {
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    $graphError = [PSCustomObject]@{
-                        code = 'Request_BadRequest'
-                        message = 'The following extension properties are not available: ext_a.'
+            It 'does not retry a 400 whose message is not the text the caller named' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $graphError = [PSCustomObject]@{
+                            code = 'Request_BadRequest'
+                            message = 'Invalid value specified.'
+                        }
+                        $errorBody = [PSCustomObject]@{ error = $graphError }
+                        $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
+                        [PSCustomObject]@{ responses = @($failed) }
                     }
-                    $errorBody = [PSCustomObject]@{ error = $graphError }
-                    $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
-                    [PSCustomObject]@{ responses = @($failed) }
-                }
 
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
-                        [PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' }))
-
-                $script:Pass | Should-Be 1
-                $result.Count | Should-Be 1
-                $result[0].Success | Should-BeFalse
-                $result[0].Error | Should-MatchString 'extension properties are not available'
-            }
-        }
-
-        It 'does not retry a 400 whose message is not the text the caller named' {
-            InModuleScope TestEnvironment {
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    $graphError = [PSCustomObject]@{
-                        code = 'Request_BadRequest'
-                        message = 'Invalid value specified.'
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = 'extension properties are not available'
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
                     }
-                    $errorBody = [PSCustomObject]@{ error = $graphError }
-                    $failed = [PSCustomObject]@{ id = '0'; status = 400; body = $errorBody }
-                    [PSCustomObject]@{ responses = @($failed) }
-                }
+                    $result = @(Invoke-EntraBatch @batchArgs)
 
-                $batchArgs = @{
-                    Connection = $script:TestConnection
-                    RetryOnErrorMatch = 'extension properties are not available'
-                    Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
+                    $script:Pass | Should-Be 1
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeFalse
                 }
-                $result = @(Invoke-EntraBatch @batchArgs)
-
-                $script:Pass | Should-Be 1
-                $result.Count | Should-Be 1
-                $result[0].Success | Should-BeFalse
             }
-        }
 
-        It 'does not retry a success whose body happens to carry the named text' {
-            InModuleScope TestEnvironment {
-                # The text is looked for in an error only: a 2xx has no error text to match.
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    $okBody = [PSCustomObject]@{ description = 'extension properties are not available' }
-                    [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 200; body = $okBody }) }
-                }
-
-                $batchArgs = @{
-                    Connection = $script:TestConnection
-                    RetryOnErrorMatch = 'extension properties are not available'
-                    Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'GET'; Url = '/users/1' })
-                }
-                $result = @(Invoke-EntraBatch @batchArgs)
-
-                $script:Pass | Should-Be 1
-                $result[0].Success | Should-BeTrue
-            }
-        }
-
-        It 'retries every request when the batch call itself fails' {
-            InModuleScope TestEnvironment {
-                # Nothing inside it ran, so each request is retryable rather than failed.
-                $script:Pass = 0
-                Mock Invoke-EntraRequest {
-                    $script:Pass++
-                    if ($script:Pass -eq 1) { throw 'gateway exploded' }
-                    [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'ok' } } })
+            It 'does not retry a success whose body happens to carry the named text' {
+                InModuleScope TestEnvironment {
+                    # The text is looked for in an error only: a 2xx has no error text to match.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $okBody = [PSCustomObject]@{ description = 'extension properties are not available' }
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 200; body = $okBody }) }
                     }
+
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = 'extension properties are not available'
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'GET'; Url = '/users/1' })
+                    }
+                    $result = @(Invoke-EntraBatch @batchArgs)
+
+                    $script:Pass | Should-Be 1
+                    $result[0].Success | Should-BeTrue
                 }
-
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
-                        [PSCustomObject]@{ Reference = 'a'; Method = 'POST'; Url = '/users' }
-                        [PSCustomObject]@{ Reference = 'b'; Method = 'POST'; Url = '/users' }
-                    ))
-
-                $result.Count | Should-Be 2
-                @($result | Where-Object Success).Count | Should-Be 2
             }
-        }
 
-        It 'gives up after MaxRetry passes and reports the survivors as failures' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest {
-                    [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 429; body = $null }) }
+            It 'retries every request when the batch call itself fails' {
+                InModuleScope TestEnvironment {
+                    # Nothing inside it ran, so each request is retryable rather than failed.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) { throw 'gateway exploded' }
+                        [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
+                                    [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'ok' } } })
+                        }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                            [PSCustomObject]@{ Reference = 'a'; Method = 'POST'; Url = '/users' }
+                            [PSCustomObject]@{ Reference = 'b'; Method = 'POST'; Url = '/users' }
+                        ))
+
+                    $result.Count | Should-Be 2
+                    @($result | Where-Object Success).Count | Should-Be 2
                 }
+            }
 
-                $result = @(Invoke-EntraBatch -Connection $script:TestConnection -MaxRetry 2 -WarningAction SilentlyContinue -Request @(
-                        [PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/users' }))
+            It 'gives up after MaxRetry passes and reports the survivors as failures' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 429; body = $null }) }
+                    }
 
-                $result.Count | Should-Be 1
-                $result[0].Success | Should-BeFalse
-                $result[0].Error | Should-MatchString 'Still failing'
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -MaxRetry 2 -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/users' }))
+
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeFalse
+                    $result[0].Error | Should-MatchString 'Still failing'
+                }
             }
         }
     }

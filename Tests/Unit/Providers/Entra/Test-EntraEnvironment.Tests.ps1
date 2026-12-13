@@ -86,87 +86,90 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'passes against a tenant that holds exactly what the data describes, and counts what the licence decides' {
-        InModuleScope TestEnvironment {
-            $result = Test-EntraEnvironment -Quiet
+    Context 'Core Functionality' {
 
-            $result.Provider | Should-Be 'Entra'
-            $result.Target | Should-Be 'tenant-1'
-            $result.Passed | Should-BeTrue
-            @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
+        It 'passes against a tenant that holds exactly what the data describes, and counts what the licence decides' {
+            InModuleScope TestEnvironment {
+                $result = Test-EntraEnvironment -Quiet
 
-            ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
-            $guests = $result.Checks | Where-Object { $_.Name -eq 'Guests' }
-            $guests.Kind | Should-Be 'Count'
-            $guests.Expected | Should-Be $script:GuestRows.Count
-            $guests.Passed | Should-BeTrue
-            ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $result.Provider | Should-Be 'Entra'
+                $result.Target | Should-Be 'tenant-1'
+                $result.Passed | Should-BeTrue
+                @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
 
-            $policies = $result.Checks | Where-Object { $_.Name -eq 'ConditionalAccessPolicies' }
-            $policies.Found | Should-Be 1
-            $policies.Passed | Should-BeNull
-            ($result.Checks | Where-Object { $_.Name -eq 'RoleEligibilities' }).Found | Should-Be 0
+                ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
+                $guests = $result.Checks | Where-Object { $_.Name -eq 'Guests' }
+                $guests.Kind | Should-Be 'Count'
+                $guests.Expected | Should-Be $script:GuestRows.Count
+                $guests.Passed | Should-BeTrue
+                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
 
-            # One batch, one request per static group with members, never a request per member.
-            Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter { @($Request).Count -eq $script:StaticGroups }
+                $policies = $result.Checks | Where-Object { $_.Name -eq 'ConditionalAccessPolicies' }
+                $policies.Found | Should-Be 1
+                $policies.Passed | Should-BeNull
+                ($result.Checks | Where-Object { $_.Name -eq 'RoleEligibilities' }).Found | Should-Be 0
+
+                # One batch, one request per static group with members, never a request per member.
+                Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter { @($Request).Count -eq $script:StaticGroups }
+            }
         }
-    }
 
-    It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
-        InModuleScope TestEnvironment {
-            $gone = $script:Fixture.Users | Where-Object { $_.userPrincipalName -eq 'ZZ-TEST-awhitfield@lab.example.com' }
-            $null = $script:Fixture.Users.Remove($gone)
+        It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
+            InModuleScope TestEnvironment {
+                $gone = $script:Fixture.Users | Where-Object { $_.userPrincipalName -eq 'ZZ-TEST-awhitfield@lab.example.com' }
+                $null = $script:Fixture.Users.Remove($gone)
 
-            $jose = $script:Fixture.Users | Where-Object { $_.userPrincipalName -eq 'ZZ-TEST-jnino@lab.example.com' }
-            $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
-            ($decomposed -eq $jose.displayName) | Should-BeTrue
-            $jose.displayName = $decomposed
+                $jose = $script:Fixture.Users | Where-Object { $_.userPrincipalName -eq 'ZZ-TEST-jnino@lab.example.com' }
+                $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
+                ($decomposed -eq $jose.displayName) | Should-BeTrue
+                $jose.displayName = $decomposed
 
-            $script:Fixture.Groups.Add([PSCustomObject]@{ id = 'g-stray'; displayName = 'ZZ-TEST-Stray' })
+                $script:Fixture.Groups.Add([PSCustomObject]@{ id = 'g-stray'; displayName = 'ZZ-TEST-Stray' })
 
-            $result = Test-EntraEnvironment -Quiet
-            $result.Passed | Should-BeFalse
+                $result = Test-EntraEnvironment -Quiet
+                $result.Passed | Should-BeFalse
 
-            @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('ZZ-TEST-awhitfield@lab.example.com')
-            $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
-            @($names.Missing).Count | Should-Be 1
-            $names.Missing[0] | Should-MatchString '^jnino:'
-            @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+                @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('ZZ-TEST-awhitfield@lab.example.com')
+                $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
+                @($names.Missing).Count | Should-Be 1
+                $names.Missing[0] | Should-MatchString '^jnino:'
+                @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+            }
         }
-    }
 
-    It 'names a membership the data lists and the tenant lacks, and forgives one it never listed' {
-        InModuleScope TestEnvironment {
-            $groupId = @($script:MembersByGroupId.Keys | Where-Object { $script:MembersByGroupId[$_].Count -gt 1 } | Sort-Object)[0]
-            $dropped = $script:MembersByGroupId[$groupId][0]
-            $null = $script:MembersByGroupId[$groupId].Remove($dropped)
-            $script:MembersByGroupId[$groupId].Add([PSCustomObject]@{ id = 'u-extra'; userPrincipalName = 'ZZ-TEST-extra@lab.example.com'; displayName = 'Extra' })
-            $groupName = ($script:Fixture.Groups | Where-Object { $_.id -eq $groupId }).displayName
-            $droppedName = if ($dropped.userPrincipalName) { $dropped.userPrincipalName } else { $dropped.displayName }
+        It 'names a membership the data lists and the tenant lacks, and forgives one it never listed' {
+            InModuleScope TestEnvironment {
+                $groupId = @($script:MembersByGroupId.Keys | Where-Object { $script:MembersByGroupId[$_].Count -gt 1 } | Sort-Object)[0]
+                $dropped = $script:MembersByGroupId[$groupId][0]
+                $null = $script:MembersByGroupId[$groupId].Remove($dropped)
+                $script:MembersByGroupId[$groupId].Add([PSCustomObject]@{ id = 'u-extra'; userPrincipalName = 'ZZ-TEST-extra@lab.example.com'; displayName = 'Extra' })
+                $groupName = ($script:Fixture.Groups | Where-Object { $_.id -eq $groupId }).displayName
+                $droppedName = if ($dropped.userPrincipalName) { $dropped.userPrincipalName } else { $dropped.displayName }
 
-            $check = (Test-EntraEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
-            $check.Passed | Should-BeFalse
-            @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $groupName, $droppedName)
-            @($check.Unexpected) | Should-BeCollection -Count 0
+                $check = (Test-EntraEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $groupName, $droppedName)
+                @($check.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'does not ask for role eligibilities when the connect read that the tenant has no P2, and counts them as none' {
-        InModuleScope TestEnvironment {
-            Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; UpnSuffix = 'lab.example.com'; Capabilities = [PSCustomObject]@{ Known = $true; EntraP1 = $false; EntraP2 = $false } } }
-            $result = Test-EntraEnvironment -SkipMembership -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
-            Should-NotInvoke Get-EntraSeededObject -ParameterFilter { $Type -eq 'RoleEligibilities' }
-            ($result.Checks | Where-Object { $_.Name -eq 'RoleEligibilities' }).Found | Should-Be 0
-            @($warnings) | Should-BeCollection -Count 0
+        It 'does not ask for role eligibilities when the connect read that the tenant has no P2, and counts them as none' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; UpnSuffix = 'lab.example.com'; Capabilities = [PSCustomObject]@{ Known = $true; EntraP1 = $false; EntraP2 = $false } } }
+                $result = Test-EntraEnvironment -SkipMembership -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+                Should-NotInvoke Get-EntraSeededObject -ParameterFilter { $Type -eq 'RoleEligibilities' }
+                ($result.Checks | Where-Object { $_.Name -eq 'RoleEligibilities' }).Found | Should-Be 0
+                @($warnings) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'sends no batch under -SkipMembership and prints nothing under -Quiet' {
-        InModuleScope TestEnvironment {
-            $result = Test-EntraEnvironment -SkipMembership -Quiet
-            @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Invoke-EntraBatch
-            Should-NotInvoke Write-TestMessage
+        It 'sends no batch under -SkipMembership and prints nothing under -Quiet' {
+            InModuleScope TestEnvironment {
+                $result = Test-EntraEnvironment -SkipMembership -Quiet
+                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                Should-NotInvoke Invoke-EntraBatch
+                Should-NotInvoke Write-TestMessage
+            }
         }
     }
 }
