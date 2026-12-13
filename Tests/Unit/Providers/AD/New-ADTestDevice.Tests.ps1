@@ -116,6 +116,31 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
                 Should-Invoke Set-ADComputer -Times 1 -Exactly -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-02' }
             }
         }
+
+        It 'looks the owner up again when the lookup lost its connection, and does not call it unseeded' {
+            # A lookup that fails writes a non-terminating error and answers nothing, which is
+            # what an owner that is not seeded answers too.
+            InModuleScope TestEnvironment {
+                $script:LookupFailuresLeft = 1
+                Mock Get-ADUser {
+                    if ($script:LookupFailuresLeft -gt 0) {
+                        $script:LookupFailuresLeft--
+                        Write-Error ('A connection to the directory on which to process the request was ' +
+                            'unavailable. This is likely a transient condition.')
+                        return
+                    }
+                    [PSCustomObject]@{ DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local' }
+                }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 0
+                @($r.OwnersNotFound) | Should-BeCollection -Count 0
+                Should-Invoke Set-ADComputer -Times 2 -Exactly -ParameterFilter {
+                    $ManagedBy -eq 'CN=Ada Byron,DC=lab,DC=local'
+                }
+            }
+        }
     }
 
     Context 'Error Handling' {
