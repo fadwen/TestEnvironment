@@ -176,7 +176,9 @@ All notable changes to this module are recorded here. Format follows
   choice did not reach the background jobs, which discovered a controller of their own and could get
   one that is registered in DNS and switched off. A row that still loses its connection is tried
   once more. An error that cost a device its owner was dropped without a word when another device
-  was retried, and is now reported. (#263)
+  was retried, and is now reported. A lookup of an owner, a manager or an existing account that
+  loses its connection is now an error that is retried, where it read as an owner that is not
+  seeded, a manager that is missing or an account that does not exist yet. (#263)
 - **A lost connection no longer puts a seeded user in the domain's Users container.** The user step
   took any error from reading the department's organisational unit to mean that it did not exist.
   (#263)

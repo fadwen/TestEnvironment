@@ -133,7 +133,9 @@ This command does not accept pipeline input.
 
 ### System.Management.Automation.PSObject
 
-Only when -PassThru is supplied: the organizational units created and those that already existed.
+Only when -PassThru is supplied: Created and Skipped name the organizational units made and those
+that already existed. Errors names each one that could not be made, and Failed is the same list
+under the name earlier releases gave it; the step succeeded when Errors is empty.
 
 ## NOTES
 

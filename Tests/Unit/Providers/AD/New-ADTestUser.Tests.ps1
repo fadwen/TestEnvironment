@@ -93,6 +93,30 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'looks the manager up again when the lookup lost its connection, and does not call it missing' {
+            # A failed lookup writes a non-terminating error and answers nothing, as a manager who
+            # is not there does.
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                $script:LookupFailuresLeft = 1
+                Mock Get-ADUser {
+                    if ($Filter -notlike 'Name -eq*') { return }
+                    if ($script:LookupFailuresLeft -gt 0) {
+                        $script:LookupFailuresLeft--
+                        Write-Error ('A connection to the directory on which to process the request was ' +
+                            'unavailable. This is likely a transient condition.')
+                        return
+                    }
+                    [PSCustomObject]@{ DistinguishedName = 'CN=Grace Hopper,DC=lab,DC=local' }
+                }
+
+                $r = New-ADTestUser -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 0
+                $r.ManagersSet | Should-Be 1
+            }
+        }
+
         It 'falls back to the Users container only for an OU that is not there' {
             InModuleScope TestEnvironment {
                 Set-TestUserSeed

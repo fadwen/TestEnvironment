@@ -1725,7 +1725,10 @@ controller's capacity.</maml:para>
           <maml:name>System.Management.Automation.PSObject</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation counts and the computer objects created, per batch.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
+count the computers made and those that already existed, of TotalDevices. OwnersNotFound names
+the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
+each device that could not be created or given its owner; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2527,7 +2530,9 @@ preview mode.</maml:para>
           <maml:name>System.Management.Automation.PSObject</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: the organizational units created and those that already existed.</maml:para>
+          <maml:para>Only when -PassThru is supplied: Created and Skipped name the organizational units made and those
+that already existed. Errors names each one that could not be made, and Failed is the same list
+under the name earlier releases gave it; the step succeeded when Errors is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3460,7 +3465,10 @@ A manager left out by the tier is not set, rather than looked for and reported m
           <maml:name>System.Management.Automation.PSObject</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation results and statistics per batch.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count
+the accounts made and those that already existed, of TotalUsers; ManagersSet and PhotosAdded count
+the managers and photos written. Errors holds one message for each user, manager or photo that
+could not be written; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

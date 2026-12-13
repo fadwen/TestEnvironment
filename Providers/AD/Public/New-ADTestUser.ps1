@@ -204,9 +204,15 @@
                                     throw "User object is null"
                                 }
 
-                                # Skip if user already exists
+                                # Skip if user already exists. Stop fails only a lookup that could not
+                                # be made, which the retry can then see; no match is no error.
+                                #
+                                # A retry does not finish a user that exists, as the device step
+                                # finishes a computer. This check is domain-wide by sAMAccountName,
+                                # so the account it finds may be a real person's, and the only thing
+                                # left to write after New-ADUser is the photo.
                                 $existingUser = Get-ADUser -Filter ("SamAccountName -eq " +
-                                    "'$($user.SamAccountName)'") -ErrorAction SilentlyContinue
+                                    "'$($user.SamAccountName)'") -ErrorAction Stop
                                 if ($existingUser) {
                                     Write-Verbose "User $($user.SamAccountName) already exists, skipping"
                                     $batchResults.Skipped++
@@ -489,7 +495,9 @@
                                         $managerArgs = @{
                                             Filter = "Name -eq '$escapedManagerName'"
                                             SearchBase = $SeedRoot
-                                            ErrorAction = 'SilentlyContinue'
+                                            # Stop, so a lookup that lost its connection is
+                                            # retried and not reported as a missing manager.
+                                            ErrorAction = 'Stop'
                                         }
                                         $managerUser = Get-ADUser @managerArgs
 
