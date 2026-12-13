@@ -6,7 +6,7 @@ function New-OneLoginMfaFactor {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginMfaFactorResult')]
     param(
         [Parameter()]
         [string[]]$Username,
@@ -72,6 +72,7 @@ function New-OneLoginMfaFactor {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginMfaFactorResult'
             TotalFactors = @($rows).Count
             EnrolledFactors = $enrolled.Count
             ExistingFactors = $existing.Count

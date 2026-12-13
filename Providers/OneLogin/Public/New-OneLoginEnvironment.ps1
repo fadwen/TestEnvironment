@@ -82,7 +82,7 @@ function New-OneLoginEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject describing every step, when -PassThru is used.
+        OneLoginEnvironmentResult describing every step, when -PassThru is used.
 
     .EXAMPLE
         New-TestEnvironment -WhatIf
@@ -114,7 +114,7 @@ function New-OneLoginEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginEnvironmentResult')]
     param(
         [Parameter()]
         [ValidateSet('Attributes', 'Roles', 'Groups', 'Policies', 'Apps', 'AppRules', 'ApiAuthorizations', 'Mappings', 'Hooks', 'SelfRegistration', 'Users', 'Mfa')]
@@ -183,7 +183,14 @@ function New-OneLoginEnvironment {
         $number++
         if ($Skip -contains $step.Name) {
             Write-Host ('Step {0}: Skipping {1}' -f $number, $step.Name.ToLowerInvariant())
-            $steps.Add([PSCustomObject]@{ Name = $step.Name; Attempted = $false; Success = $false; Result = $null; Errors = @() })
+            $steps.Add([PSCustomObject]@{
+                    PSTypeName = 'OneLoginEnvironmentStep'
+                    Name = $step.Name
+                    Attempted = $false
+                    Success = $false
+                    Result = $null
+                    Errors = @()
+                })
             continue
         }
 
@@ -194,6 +201,7 @@ function New-OneLoginEnvironment {
             $stepErrors = @()
             if ($result -and $result.Errors) { $stepErrors = @($result.Errors) }
             $steps.Add([PSCustomObject]@{
+                    PSTypeName = 'OneLoginEnvironmentStep'
                     Name = $step.Name
                     Attempted = $true
                     Success = ($stepErrors.Count -eq 0)
@@ -205,6 +213,7 @@ function New-OneLoginEnvironment {
             # it that do not depend on it still happen and the summary says what stopped.
             Write-Warning "Step $($step.Name) failed: $($_.Exception.Message)"
             $steps.Add([PSCustomObject]@{
+                    PSTypeName = 'OneLoginEnvironmentStep'
                     Name = $step.Name
                     Attempted = $true
                     Success = $false
@@ -227,6 +236,7 @@ function New-OneLoginEnvironment {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginEnvironmentResult'
             CorrelationId = $correlationId
             Subdomain = $connection.Subdomain
             Prefix = $connection.Prefix

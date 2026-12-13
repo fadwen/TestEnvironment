@@ -16,6 +16,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The OneLogin seed commands name the objects they return.** Under `-PassThru` the twelve
+  `New-OneLogin*` step commands, from `New-OneLoginApiAuthorization` to `New-OneLoginUser`, return a
+  `OneLogin<Noun>Result`, and `Get-OneLoginAppCredential` returns `OneLoginAppCredential` objects,
+  where each returned an unnamed `PSCustomObject`; the properties are unchanged. A script that tests
+  the type name, or a format file keyed on it, sees the new names. (#81)
+
 - **The FreeIPA seed commands name the objects they return.** Under `-PassThru` the twenty
   `New-FreeIPA*` step commands, from `New-FreeIPAAutomemberRule` to `New-FreeIPAUser`, return a
   `FreeIPA<Noun>Result`, where they returned an unnamed `PSCustomObject`; the properties are unchanged.

@@ -21,7 +21,7 @@ function Import-OneLoginCredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with Subdomain, ClientId, ClientSecret, Protection and Path.
+        OneLoginStoredCredential with Subdomain, ClientId, ClientSecret, Protection and Path.
 
     .EXAMPLE
         $credential = Import-OneLoginCredential -Path (Get-OneLoginCredentialPath -Subdomain contoso)
@@ -37,7 +37,7 @@ function Import-OneLoginCredential {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginStoredCredential')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -60,6 +60,7 @@ function Import-OneLoginCredential {
     $read = Import-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
+        PSTypeName = 'OneLoginStoredCredential'
         Subdomain = [string]$read.Record.subdomain
         ClientId = [string]$read.Record.clientId
         ClientSecret = ConvertTo-TestSecureString -PlainText $read.Secret

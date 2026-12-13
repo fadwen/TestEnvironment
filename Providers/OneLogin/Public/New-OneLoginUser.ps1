@@ -6,7 +6,7 @@ function New-OneLoginUser {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginUserResult')]
     param(
         [Parameter()]
         [string[]]$Username,
@@ -345,6 +345,7 @@ function New-OneLoginUser {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginUserResult'
             TotalUsers = @($rows).Count
             CreatedUsers = $created.Count
             ReusedUsers = $reused.Count

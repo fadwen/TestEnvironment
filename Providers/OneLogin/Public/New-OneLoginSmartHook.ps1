@@ -6,7 +6,7 @@ function New-OneLoginSmartHook {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginSmartHookResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -105,6 +105,7 @@ function New-OneLoginSmartHook {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginSmartHookResult'
             TotalHooks = @($rows).Count
             CreatedHooks = $created.Count
             ReusedHooks = $reused.Count

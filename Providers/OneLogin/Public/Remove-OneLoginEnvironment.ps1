@@ -66,7 +66,7 @@ function Remove-OneLoginEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject describing what was removed and what was left alone, when -PassThru is used.
+        OneLoginTeardownResult describing what was removed and what was left alone, when -PassThru is used.
 
     .EXAMPLE
         Remove-TestEnvironment -WhatIf
@@ -95,7 +95,7 @@ function Remove-OneLoginEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The teardown summary is written for the person watching the run; the result object carries the same data for scripts.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginTeardownResult')]
     param(
         [Parameter()]
         [ValidateSet('SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles', 'Groups', 'Policies', 'Apps', 'Users', 'Attributes')]
@@ -123,6 +123,7 @@ function Remove-OneLoginEnvironment {
     $buildResult = {
         param([bool]$Cancelled)
         [PSCustomObject]@{
+            PSTypeName = 'OneLoginTeardownResult'
             CorrelationId = $correlationId
             Subdomain = $connection.Subdomain
             Cancelled = $Cancelled

@@ -6,7 +6,7 @@ function New-OneLoginAppRule {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginAppRuleResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -101,6 +101,7 @@ function New-OneLoginAppRule {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginAppRuleResult'
             TotalAppRules = @($rows).Count
             CreatedAppRules = $created.Count
             ReusedAppRules = $reused.Count

@@ -26,7 +26,7 @@ function Get-OneLoginErrorDetail {
         None.
 
     .OUTPUTS
-        PSCustomObject with Status, Code, Message, RetryAfterSeconds and Summary. Summary is the
+        OneLoginErrorDetail with Status, Code, Message, RetryAfterSeconds and Summary. Summary is the
         one-line form worth putting in an exception message.
 
     .EXAMPLE
@@ -43,7 +43,7 @@ function Get-OneLoginErrorDetail {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginErrorDetail')]
     param(
         [Parameter(Mandatory = $true)]
         [System.Management.Automation.ErrorRecord]$ErrorRecord
@@ -118,6 +118,7 @@ function Get-OneLoginErrorDetail {
     $summary = if ($code) { '{0}: {1}' -f $code, $message } else { $message }
 
     return [PSCustomObject]@{
+        PSTypeName = 'OneLoginErrorDetail'
         Status = $status
         Code = $code
         Message = $message

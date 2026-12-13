@@ -6,7 +6,7 @@ function New-OneLoginCustomAttribute {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginCustomAttributeResult')]
     param(
         [Parameter()]
         [string[]]$Shortname,
@@ -58,6 +58,7 @@ function New-OneLoginCustomAttribute {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginCustomAttributeResult'
             TotalAttributes = @($rows).Count
             CreatedAttributes = $created.Count
             ReusedAttributes = $reused.Count

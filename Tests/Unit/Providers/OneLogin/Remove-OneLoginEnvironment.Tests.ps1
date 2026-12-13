@@ -103,6 +103,7 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Saf
             It 'proves every type before deleting anything, then deletes in the order the proofs need' {
                 InModuleScope TestEnvironment {
                     $result = Remove-OneLoginEnvironment -Force -PassThru
+                    $result | Should-HaveType 'OneLoginTeardownResult'
                     # Ten, not eleven: the app rule goes with its app rather than on its own.
                     $result.TotalRemoved | Should-Be 10
 

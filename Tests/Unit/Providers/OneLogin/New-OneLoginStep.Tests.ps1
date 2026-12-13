@@ -195,6 +195,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                         }
                     }
                     $settled = New-OneLoginUser -Tier Core -PassThru -Confirm:$false
+                    $settled | Should-HaveType 'OneLoginUserResult'
                     $settled.GrantsNotYetShown | Should-Be 0
                     Should-Invoke Start-Sleep -Times 2 -Exactly
 
@@ -354,6 +355,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Policies' } { }
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'policies' } { , @([PSCustomObject]@{ id = 1; name = 'Default policy'; is_default = $true }) }
                     $result = New-OneLoginPolicy -Key strict-office -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginPolicyResult'
                     $created = @($script:Sent | Where-Object Path -eq 'policies')
                     $created.Count | Should-Be 1
                     $created[0].Body.Keys | Should-NotContainCollection 'is_default'
@@ -369,9 +371,11 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -like 'api_authorizations/*/scopes' } {
                         $script:Sent.Add([PSCustomObject]@{ Path = $Path; Body = $Body }); [PSCustomObject]@{ id = 900 + $script:Sent.Count }
                     }
-                    $null = New-OneLoginApiAuthorization -Confirm:$false
+                    $result = New-OneLoginApiAuthorization -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginApiAuthorizationResult'
                     $servers = @($script:Sent | Where-Object Path -eq 'api_authorizations')
                     $servers.Count | Should-BeGreaterThan 0
+                    $result.CreatedApiAuthorizations | Should-Be $servers.Count
                     foreach ($server in $servers) {
                         $server.Body.description | Should-MatchString '\[ZZ-TEST-seed\]'
                         $server.Body.configuration.resource_identifier | Should-MatchString '^https://api\.onelogin-lab\.example\.com/'
@@ -386,9 +390,11 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
             It 'puts app rules only on seeded apps, naming seeded roles, with the provider''s own action' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' } { }
-                    $null = New-OneLoginAppRule -Confirm:$false
+                    $result = New-OneLoginAppRule -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginAppRuleResult'
                     $rules = @($script:Sent | Where-Object Path -like 'apps/*/rules')
                     $rules.Count | Should-Be 2
+                    $result.CreatedAppRules | Should-Be 2
                     foreach ($rule in $rules) {
                         (@('31', '33') -contains [string]$rule.Body.conditions[0].value) | Should-BeTrue
                         $rule.Body.actions[0].action | Should-Be 'set_groups'
@@ -415,6 +421,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Hooks' } { [PSCustomObject]@{ id = 'h1'; type = 'pre-authentication'; disabled = $false; name = 'pre-authentication hook h1' } }
                     $result = New-OneLoginSmartHook -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginSmartHookResult'
                     $result.DisabledAgain | Should-Be 1
                     ($script:Sent | Where-Object Path -eq 'hooks/h1').Body.disabled | Should-BeTrue
                     @($script:Sent | Where-Object Path -eq 'hooks') | Should-BeCollection -Count 0
@@ -437,6 +444,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'self_registration_profiles' } { [PSCustomObject]@{ self_registration_profiles = @([PSCustomObject]@{ id = 8; name = 'ZZ-TEST-Partner Sign-up' }) } }
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'SelfRegistration' } { [PSCustomObject]@{ id = 8; name = 'ZZ-TEST-Partner Sign-up'; enabled = $true; moderated = $true; domain_whitelist = 'onelogin-lab.example.com' } }
                     $restored = New-OneLoginSelfRegistration -PassThru -Confirm:$false
+                    $restored | Should-HaveType 'OneLoginSelfRegistrationResult'
                     $restored.Restored | Should-Be 1
                     ($script:Sent | Where-Object Path -eq 'self_registration_profiles/8').Body.self_registration_profile.enabled | Should-BeFalse
                 }
@@ -450,6 +458,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -like 'mfa/users/*/devices' } { }
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -like 'mfa/users/*/factors' } { }
                     $skipped = New-OneLoginMfaFactor -PassThru -Confirm:$false
+                    $skipped | Should-HaveType 'OneLoginMfaFactorResult'
                     @($skipped.Skipped).Count | Should-Be 3
                     @($skipped.Errors) | Should-BeCollection -Count 0
                     $script:Sent | Should-BeCollection -Count 0
@@ -467,6 +476,36 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        Context 'New-OneLoginGroup and New-OneLoginCustomAttribute' {
+
+            It 'creates every group in scope under the prefix and reports what it created' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'groups' } { }
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Groups' } { }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'groups' } { $script:Sent.Add($Body.name); [PSCustomObject]@{ id = 600 + $script:Sent.Count } }
+
+                    $result = New-OneLoginGroup -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginGroupResult'
+                    $script:Sent.Count | Should-BeGreaterThan 0
+                    $result.CreatedGroups | Should-Be $script:Sent.Count
+                    $script:Sent | Should-All { $_.StartsWith('ZZ-TEST-', [StringComparison]::Ordinal) }
+                }
+            }
+
+            It 'reuses a custom field that already exists and creates only the others' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'users/custom_attributes' } { , @([PSCustomObject]@{ id = 11; shortname = 'zztest_seed_tag' }) }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'users/custom_attributes' } { $script:Sent.Add($Body.user_field.shortname); [PSCustomObject]@{ id = 20 + $script:Sent.Count } }
+
+                    $result = New-OneLoginCustomAttribute -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginCustomAttributeResult'
+                    $result.ReusedAttributes | Should-Be 1
+                    $result.CreatedAttributes | Should-Be $script:Sent.Count
+                    $script:Sent | Should-NotContainCollection 'zztest_seed_tag'
+                }
+            }
+        }
+
         Context 'New-OneLoginRole and New-OneLoginApp' {
 
             It 'leaves a prefixed role that holds somebody else alone, and creates the rest' {
@@ -478,6 +517,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'roles' } { $script:Sent.Add($Body.name); [PSCustomObject]@{ id = 40 } }
 
                     $result = New-OneLoginRole -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginRoleResult'
                     $result.Errors[0] | Should-MatchString "'ZZ-TEST-All Staff' already exists and holds"
                     $script:Sent | Should-NotContainCollection 'ZZ-TEST-All Staff'
                     $script:Sent.Count | Should-Be 3
@@ -502,6 +542,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'PUT' -and $Path -like 'roles/*/apps' } { $script:Sent.Add([PSCustomObject]@{ Path = $Path; Body = $Body }) }
 
                     $result = New-OneLoginApp -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginAppResult'
                     ($result | ConvertTo-Json -Depth 6) | Should-NotMatchString 'do-not-keep-me'
 
                     $apps = @($script:Sent | Where-Object Path -eq 'apps' | ForEach-Object Body)
@@ -533,6 +574,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                         , @([PSCustomObject]@{ id = 9; name = 'ZZ-TEST-Finance department gets Finance'; match = 'all'; enabled = $true; conditions = @([PSCustomObject]@{ source = 'department'; operator = '='; value = 'Finance' }) })
                     }
                     $result = New-OneLoginMapping -Key finance-dept -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginMappingResult'
                     $result.Errors[0] | Should-MatchString 'without the seed-tag condition'
                     $script:Sent | Should-BeCollection -Count 0
                 }

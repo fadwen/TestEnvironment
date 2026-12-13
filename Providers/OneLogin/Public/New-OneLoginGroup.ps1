@@ -6,7 +6,7 @@ function New-OneLoginGroup {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginGroupResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -75,6 +75,7 @@ function New-OneLoginGroup {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginGroupResult'
             TotalGroups = @($rows).Count
             CreatedGroups = $created.Count
             ReusedGroups = $reused.Count

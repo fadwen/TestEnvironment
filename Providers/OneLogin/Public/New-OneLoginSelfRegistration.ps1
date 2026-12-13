@@ -6,7 +6,7 @@ function New-OneLoginSelfRegistration {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginSelfRegistrationResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -87,6 +87,7 @@ function New-OneLoginSelfRegistration {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginSelfRegistrationResult'
             TotalSelfRegistrations = @($rows).Count
             CreatedSelfRegistrations = $created.Count
             ReusedSelfRegistrations = $reused.Count
