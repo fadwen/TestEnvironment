@@ -73,7 +73,11 @@ function Add-FreeIPAMember {
         if ($names.Count -gt 0) { $options[[string]$kind] = [object[]]$names }
     }
 
-    $result = [PSCustomObject]@{ PSTypeName = 'FreeIPAMemberResult'; Completed = 0; Errors = [System.Collections.Generic.List[string]]::new() }
+    $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAMemberResult'
+        Completed = 0
+        Errors = [System.Collections.Generic.List[string]]::new()
+    }
     if ($options.Count -eq 0) { return Complete-TestResult -Result $result }
 
     $activeConnection = $Connection
