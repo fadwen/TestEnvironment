@@ -205,7 +205,7 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
             It 'leaves an object of somebody else as it is and says so' {
                 # Select-OktaSeededObject refuses the name. Reusing the object would make it
-                # teardown's to delete, and a rule would be overwritten.
+                # teardown's to delete, and its rule would be overwritten.
                 InModuleScope TestEnvironment {
                     $stepArgs = @{ PolicyName = 'Standard-Session'; PassThru = $true; Confirm = $false }
                     $output = @(New-OktaPolicy @stepArgs -ErrorAction Continue 2>&1)

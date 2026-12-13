@@ -91,7 +91,7 @@ Describe 'New-OktaNetworkZone' -Tag 'Unit', 'Public' {
 
         It 'leaves an object of somebody else as it is and says so' {
             # Select-OktaSeededObject refuses the name. Reusing the object would make it
-            # teardown's to delete, and a rule would be overwritten.
+            # teardown's to delete, and its gateways would be overwritten.
             InModuleScope TestEnvironment {
                 $stepArgs = @{ ZoneName = 'Suspect-Range'; PassThru = $true; Confirm = $false }
                 $output = @(New-OktaNetworkZone @stepArgs -ErrorAction Continue 2>&1)

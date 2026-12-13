@@ -80,7 +80,7 @@ Describe 'New-OktaEventHook' -Tag 'Unit', 'Public' {
 
         It 'leaves an object of somebody else as it is and says so' {
             # Select-OktaSeededObject refuses the name. Reusing the object would make it
-            # teardown's to delete, and a rule would be overwritten.
+            # teardown's to delete, and its endpoint and events would be overwritten.
             InModuleScope TestEnvironment {
                 $stepArgs = @{ HookName = 'Group-Watcher'; PassThru = $true; Confirm = $false }
                 $output = @(New-OktaEventHook @stepArgs -ErrorAction Continue 2>&1)
