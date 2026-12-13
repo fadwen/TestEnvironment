@@ -128,9 +128,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestContainmentResult
+### EntraContainmentResult
 
-When -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added.
+The Entra containment result, when -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added.
 
 ## NOTES
 

@@ -2236,6 +2236,104 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'declares an output type for every module function, and never a bare PSCustomObject' {
+        # FUN-10, the whole of it: [OutputType([PSCustomObject])] says nothing a caller can use, and
+        # a function with no declaration says less. An object the module builds carries a
+        # PSTypeName and is declared by it; what a service, a file or a cmdlet returned as it came
+        # is declared [object]. The seed generators under Data and Tools are scripts, not module
+        # functions.
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                if ($source.Path -match '[\\/](Data|Tools)[\\/]') { continue }
+                $functions = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                    }, $true)
+                foreach ($function in $functions) {
+                    $paramBlock = $function.Body.ParamBlock
+                    $outputType = @()
+                    if ($null -ne $paramBlock) {
+                        $outputType = @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })
+                    }
+                    if ($outputType.Count -eq 0) {
+                        '{0}:{1} {2} declares no output type' -f $source.Path, $function.Extent.StartLineNumber, $function.Name
+                    }
+                    foreach ($attribute in $outputType) {
+                        if ($attribute.Extent.Text -match '\[PSCustomObject(\[\])?\]') {
+                            '{0}:{1} {2} declares PSCustomObject' -f $source.Path, $function.Extent.StartLineNumber, $function.Name
+                        }
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'declares on each dispatcher the output types its provider commands declare' {
+        # A dispatcher returns whatever the active provider's command returns, so its declaration
+        # is the union of theirs, less [void]. Written out by hand it drifts the first time a
+        # provider renames a type or a new provider arrives; read from the source it cannot.
+        $readDeclared = {
+            param($Function)
+            $paramBlock = $Function.Body.ParamBlock
+            if ($null -eq $paramBlock) { return }
+            foreach ($attribute in @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })) {
+                foreach ($argument in $attribute.PositionalArguments) {
+                    if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        $argument.Value
+                    } elseif ($argument.TypeName.FullName -ne 'void') {
+                        $argument.TypeName.FullName
+                    }
+                }
+            }
+        }
+
+        $byName = @{}
+        foreach ($source in $script:ModuleSource) {
+            foreach ($function in $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                    }, $true)) {
+                $byName[$function.Name] = $function
+            }
+        }
+        $providers = @(Get-ChildItem -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -Directory |
+                ForEach-Object { $_.Name })
+
+        $checked = 0
+        $offending = @(
+            foreach ($source in @($script:ModuleSource | Where-Object { $_.Path -like 'Public*' })) {
+                $assignments = @($source.Ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                            $node.Left.Extent.Text -eq '$target' -and
+                            $node.Right.Extent.Text -like "'*{0}*' -f `$script:ActiveProvider"
+                        }, $true))
+                if ($assignments.Count -eq 0) { continue }
+                $pattern = $assignments[0].Right.Expression.Left.Value
+                $dispatcher = @($source.Ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                        }, $true))[0]
+                $expected = @(
+                    foreach ($provider in $providers) {
+                        $name = $pattern -f $provider
+                        if ($byName.ContainsKey($name)) { & $readDeclared $byName[$name] }
+                    }
+                ) | Sort-Object -Unique
+                $actual = @(& $readDeclared $dispatcher) | Sort-Object -Unique
+                $checked++
+                if (($expected -join ',') -cne ($actual -join ',')) {
+                    '{0}: declares {1}; its providers declare {2}' -f $dispatcher.Name, ($actual -join ', '), ($expected -join ', ')
+                }
+            }
+        )
+
+        $checked | Should-BeGreaterThan 7
+        $offending | Should-BeCollection @()
+    }
+
     It 'lists [string] among the declared types where -AsPlainText returns text' {
         # FUN-10 and DOC-06: -AsPlainText turns a token or a password into a string, so a function
         # that offers it declares [string] beside the object it returns otherwise, as its help

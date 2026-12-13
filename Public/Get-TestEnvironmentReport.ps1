@@ -6,6 +6,14 @@ function Get-TestEnvironmentReport {
     #>
 
     [CmdletBinding()]
+    [OutputType(
+        'ADEnvironmentReport',
+        'AuthentikEnvironmentReport',
+        'EntraEnvironmentReport',
+        'FreeIPAEnvironmentReport',
+        'OktaEnvironmentReport',
+        'OneLoginEnvironmentReport',
+        'PingOneEnvironmentReport')]
     param()
 
     dynamicparam {

@@ -85,9 +85,21 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestServiceAppStatus
+### AuthentikServiceAppStatus
 
-The provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+The Authentik provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+
+### EntraServiceAppStatus
+
+The Entra provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+
+### FreeIPAServiceAppStatus
+
+The FreeIPA provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+
+### OktaServiceAppStatus
+
+The Okta provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
 
 ## NOTES
 

@@ -128,11 +128,35 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestEnvironmentResult
+### ADEnvironmentResult
 
-The provider's seed result when -PassThru is mirrored through and supplied: counts per object type and any errors. Nothing is written to the pipeline otherwise.
+The AD seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
 
-For Entra, the result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.
+### AuthentikEnvironmentResult
+
+The Authentik seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
+
+### EntraEnvironmentResult
+
+The Entra seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
+
+The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.
+
+### FreeIPAEnvironmentResult
+
+The FreeIPA seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
+
+### OktaEnvironmentResult
+
+The Okta seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
+
+### OneLoginEnvironmentResult
+
+The OneLogin seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
+
+### PingOneEnvironmentResult
+
+The PingOne seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
 
 ## NOTES
 

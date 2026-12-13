@@ -128,9 +128,21 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestServiceApp
+### AuthentikServiceApp
 
-The provider's description of the app it created and where the credential was stored, when -PassThru is supplied.
+The Authentik provider's description of the app it created and where the credential was stored, when -PassThru is supplied.
+
+### EntraServiceApp
+
+The Entra provider's description of the app it created and where the credential was stored, when -PassThru is supplied.
+
+### FreeIPAServiceApp
+
+The FreeIPA provider's description of the app it created and where the credential was stored, when -PassThru is supplied.
+
+### OktaServiceApp
+
+The Okta provider's description of the app it created and where the credential was stored, when -PassThru is supplied.
 
 ## NOTES
 

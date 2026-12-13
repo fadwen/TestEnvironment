@@ -129,9 +129,33 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestEnvironmentTeardownResult
+### ADTeardownResult
 
-When -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+The AD teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+
+### AuthentikTeardownResult
+
+The Authentik teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+
+### EntraTeardownResult
+
+The Entra teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+
+### FreeIPATeardownResult
+
+The FreeIPA teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+
+### OktaTeardownResult
+
+The Okta teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+
+### OneLoginTeardownResult
+
+The OneLogin teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+
+### PingOneTeardownResult
+
+The PingOne teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
 
 ## NOTES
 

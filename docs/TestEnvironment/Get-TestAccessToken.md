@@ -85,9 +85,33 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestAccessToken
+### AuthentikAccessToken
 
-The active provider's token object, carrying the token and its expiry. Both the Entra and Okta providers mirror -AsPlainText, which returns the bare token string instead.
+The Authentik provider's token object, carrying the token and its expiry.
+
+### EntraAccessToken
+
+The Entra provider's token object, carrying the token and its expiry.
+
+### FreeIPAAccessToken
+
+The FreeIPA provider's token object, carrying the token and its expiry.
+
+### OktaAccessToken
+
+The Okta provider's token object, carrying the token and its expiry.
+
+### OneLoginAccessToken
+
+The OneLogin provider's token object, carrying the token and its expiry.
+
+### PingOneAccessToken
+
+The PingOne provider's token object, carrying the token and its expiry.
+
+### System.String
+
+The bare token, when the provider mirrors -AsPlainText and it is supplied.
 
 ## NOTES
 

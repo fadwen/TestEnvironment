@@ -446,10 +446,34 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestEnvironmentDisconnectResult</maml:name>
+          <maml:name>ADEnvironmentDisconnectResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Whatever the active provider's disconnect command returns, which is a result object only when -PassThru is mirrored through and supplied.</maml:para>
+          <maml:para>The AD provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>AuthentikDisconnectResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Authentik provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>EntraDisconnectResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Entra provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>FreeIPADisconnectResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The FreeIPA provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1024,10 +1048,58 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestAccessToken</maml:name>
+          <maml:name>AuthentikAccessToken</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The active provider's token object, carrying the token and its expiry. Both the Entra and Okta providers mirror -AsPlainText, which returns the bare token string instead.</maml:para>
+          <maml:para>The Authentik provider's token object, carrying the token and its expiry.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>EntraAccessToken</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Entra provider's token object, carrying the token and its expiry.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>FreeIPAAccessToken</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The FreeIPA provider's token object, carrying the token and its expiry.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OktaAccessToken</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Okta provider's token object, carrying the token and its expiry.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OneLoginAccessToken</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The OneLogin provider's token object, carrying the token and its expiry.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>PingOneAccessToken</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The PingOne provider's token object, carrying the token and its expiry.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>System.String</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The bare token, when the provider mirrors -AsPlainText and it is supplied.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1272,12 +1344,58 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestEnvironmentReport</maml:name>
+          <maml:name>ADEnvironmentReport</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The report object, when -PassThru is requested: Provider, Target, GeneratedOn, the provider's own
-facts, Counts, Sections, and one property per section. Otherwise the report is written to the console
-or to the file named, and nothing reaches the pipeline.</maml:para>
+          <maml:para>The AD report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>AuthentikEnvironmentReport</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Authentik report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>EntraEnvironmentReport</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>FreeIPAEnvironmentReport</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The FreeIPA report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OktaEnvironmentReport</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Okta report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OneLoginEnvironmentReport</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The OneLogin report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>PingOneEnvironmentReport</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The PingOne report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1516,10 +1634,34 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestServiceAppStatus</maml:name>
+          <maml:name>AuthentikServiceAppStatus</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+          <maml:para>The Authentik provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>EntraServiceAppStatus</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Entra provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>FreeIPAServiceAppStatus</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The FreeIPA provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OktaServiceAppStatus</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Okta provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19169,12 +19311,60 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestEnvironmentResult</maml:name>
+          <maml:name>ADEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The provider's seed result when -PassThru is mirrored through and supplied: counts per object type and any errors. Nothing is written to the pipeline otherwise.
+          <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>AuthentikEnvironmentResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Authentik seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>EntraEnvironmentResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Entra seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
 
-For Entra, the result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.</maml:para>
+The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>FreeIPAEnvironmentResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The FreeIPA seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OktaEnvironmentResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Okta seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OneLoginEnvironmentResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The OneLogin seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>PingOneEnvironmentResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The PingOne seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19340,10 +19530,34 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestServiceApp</maml:name>
+          <maml:name>AuthentikServiceApp</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+          <maml:para>The Authentik provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>EntraServiceApp</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Entra provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>FreeIPAServiceApp</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The FreeIPA provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OktaServiceApp</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Okta provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19501,10 +19715,58 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestEnvironmentTeardownResult</maml:name>
+          <maml:name>ADTeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>When -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The AD teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>AuthentikTeardownResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Authentik teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>EntraTeardownResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Entra teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>FreeIPATeardownResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The FreeIPA teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OktaTeardownResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The Okta teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>OneLoginTeardownResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The OneLogin teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+        </maml:description>
+      </command:returnValue>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>PingOneTeardownResult</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>The PingOne teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -20203,10 +20465,10 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>TestContainmentResult</maml:name>
+          <maml:name>EntraContainmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>When -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added.</maml:para>
+          <maml:para>The Entra containment result, when -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

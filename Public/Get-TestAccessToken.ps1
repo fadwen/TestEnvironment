@@ -6,6 +6,14 @@ function Get-TestAccessToken {
     #>
 
     [CmdletBinding()]
+    [OutputType(
+        'AuthentikAccessToken',
+        'EntraAccessToken',
+        'FreeIPAAccessToken',
+        'OktaAccessToken',
+        'OneLoginAccessToken',
+        'PingOneAccessToken',
+        [string])]
     param()
 
     dynamicparam {
