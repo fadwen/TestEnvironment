@@ -28,7 +28,7 @@ function Protect-TestSecret {
         None.
 
     .OUTPUTS
-        PSCustomObject with Method (DPAPI or None) and Value.
+        TestProtectedSecret with Method (DPAPI or None) and Value.
 
     .EXAMPLE
         $protected = Protect-TestSecret -Secret $token
@@ -44,7 +44,7 @@ function Protect-TestSecret {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestProtectedSecret')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidateScript({ $_.Length -gt 0 })]
@@ -75,12 +75,13 @@ function Protect-TestSecret {
             throw 'the protected value is the plaintext encoded as hex.'
         }
 
-        return [PSCustomObject]@{ Method = 'DPAPI'; Value = $protected }
+        return [PSCustomObject]@{ PSTypeName = 'TestProtectedSecret'; Method = 'DPAPI'; Value = $protected }
     } catch {
         Write-Warning ("This platform cannot encrypt the credential at rest with DPAPI " +
             "($($_.Exception.Message)). The secret will be written UNPROTECTED, guarded only by " +
             'file permissions. Pass -UseSecretStore for encrypted storage here.')
         return [PSCustomObject]@{
+            PSTypeName = 'TestProtectedSecret'
             Method = 'None'
             Value = (ConvertFrom-TestSecureString -SecureString $Secret)
         }

@@ -48,6 +48,7 @@ Describe 'Export-FreeIPACredential' -Tag 'Unit', 'Private', 'Safety' {
         It 'never writes the password as plaintext where the platform can protect it, and reads it and the CA back unchanged' {
             InModuleScope TestEnvironment {
                 $written = Export-FreeIPACredential -Path $script:TestRecord -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -CaCertificate "-----BEGIN CERTIFICATE-----`nabc`n-----END CERTIFICATE-----" -Confirm:$false -WarningAction SilentlyContinue
+                $written | Should-HaveType 'TestCredentialRecordFile'
 
                 $text = [System.IO.File]::ReadAllText($script:TestRecord)
                 if ($script:OnWindows) {

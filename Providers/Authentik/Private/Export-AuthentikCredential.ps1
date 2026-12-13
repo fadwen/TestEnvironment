@@ -37,7 +37,8 @@ function Export-AuthentikCredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with Path, Protection, VaultName and SecretName.
+        TestCredentialRecordFile with Path, Protection, VaultName and SecretName, from
+        Export-TestCredentialRecord.
 
     .EXAMPLE
         $record = @{ Path = $path; BaseUrl = $url; Username = $name; UserPk = $pk; Token = $token }
@@ -54,7 +55,7 @@ function Export-AuthentikCredential {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestCredentialRecordFile')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,

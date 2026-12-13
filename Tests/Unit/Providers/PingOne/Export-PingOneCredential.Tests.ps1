@@ -40,6 +40,7 @@ Describe 'Export-PingOneCredential' -Tag 'Unit', 'Private', 'Safety' {
                     WarningAction = 'SilentlyContinue'
                 }
                 $written = Export-PingOneCredential @exportArgs
+                $written | Should-HaveType 'TestCredentialRecordFile'
 
                 $bytes = [System.IO.File]::ReadAllBytes($script:RecordPath)
                 $text = [System.Text.Encoding]::UTF8.GetString($bytes)

@@ -27,6 +27,7 @@ Describe 'New-TestEnvironmentCheck' -Tag 'Unit', 'Private' {
         It 'names what is missing and what is unexpected, sorted, and fails when either exists' {
             InModuleScope TestEnvironment {
                 $check = New-TestEnvironmentCheck -Name 'Users' -Expected 'c', 'a', 'b' -Found 'a', 'd', 'b', 'e'
+                $check | Should-HaveType 'TestEnvironmentCheck'
                 $check.Kind | Should-Be 'Identity'
                 $check.Expected | Should-Be 3
                 $check.Found | Should-Be 4

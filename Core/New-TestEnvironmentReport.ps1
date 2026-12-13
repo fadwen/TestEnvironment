@@ -27,7 +27,7 @@ function New-TestEnvironmentReport {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestEnvironmentReport
+        TestEnvironmentReport
     .EXAMPLE
         $sections = [ordered]@{ Users = $users; Groups = $groups }
         $facts = [ordered]@{ Prefix = 'OKTALAB' }
@@ -38,7 +38,7 @@ function New-TestEnvironmentReport {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds a report object in memory and changes nothing outside it.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentReport')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Provider,

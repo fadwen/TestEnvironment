@@ -50,7 +50,7 @@ function Export-TestCredentialRecord {
         None.
 
     .OUTPUTS
-        PSCustomObject with Path, Protection, VaultName and SecretName.
+        TestCredentialRecordFile with Path, Protection, VaultName and SecretName.
 
     .EXAMPLE
         $export = @{
@@ -74,7 +74,7 @@ function Export-TestCredentialRecord {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestCredentialRecordFile')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -144,6 +144,7 @@ function Export-TestCredentialRecord {
     $null = Protect-TestFile -Path $Path -Confirm:$false
 
     return [PSCustomObject]@{
+        PSTypeName = 'TestCredentialRecordFile'
         Path = $Path
         Protection = $payload['protection']
         VaultName = $(if ($UseSecretStore) { $VaultName } else { $null })

@@ -242,6 +242,7 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'x'; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
                 $read = Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -SecretField tokenProtected -SecretLabel token -WarningVariable warnings -WarningAction SilentlyContinue
+                $read | Should-HaveType 'TestCredentialRecord'
                 $read.Secret | Should-Be 'plain'
                 $read.Protection | Should-Be 'None'
                 @($warnings | Where-Object { $_ -like '*token*unprotected*' }).Count | Should-Be 1

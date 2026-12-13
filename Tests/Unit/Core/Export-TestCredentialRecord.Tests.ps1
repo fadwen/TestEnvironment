@@ -78,6 +78,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                     WarningAction = 'SilentlyContinue'
                 }
                 $written = Export-TestCredentialRecord @recordArgs
+                $written | Should-HaveType 'TestCredentialRecordFile'
 
                 $bytes = [System.IO.File]::ReadAllBytes($script:TestRecord)
                 ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) | Should-BeFalse
@@ -109,6 +110,17 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                     Confirm = $false
                 }
                 $written = Export-TestCredentialRecord @recordArgs
+
+                # The file is the fields and the vault pointer serialised and nothing else: the type
+                # name the function gives its answer never reaches the record on disk.
+                $pointer = [ordered]@{}
+                foreach ($key in $script:Fields.Keys) { $pointer[$key] = $script:Fields[$key] }
+                $pointer['protection'] = 'SecretStore'
+                $pointer['vaultName'] = 'LabVault'
+                $pointer['secretName'] = 'Lab-x'
+                $expected = [System.Text.Encoding]::UTF8.GetBytes(($pointer | ConvertTo-Json -Depth 10))
+                $actual = [System.IO.File]::ReadAllBytes($script:TestRecord)
+                [System.Convert]::ToBase64String($actual) | Should-Be ([System.Convert]::ToBase64String($expected))
 
                 $stored = [System.IO.File]::ReadAllText($script:TestRecord) | ConvertFrom-Json
                 $stored.protection | Should-Be 'SecretStore'

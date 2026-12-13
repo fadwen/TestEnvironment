@@ -43,7 +43,7 @@ function Import-TestCredentialRecord {
         None.
 
     .OUTPUTS
-        PSCustomObject with Record (the parsed JSON), Secret, Protection, VaultName, SecretName,
+        TestCredentialRecord with Record (the parsed JSON), Secret, Protection, VaultName, SecretName,
         CreatedUtc and Path.
 
     .EXAMPLE
@@ -68,7 +68,7 @@ function Import-TestCredentialRecord {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestCredentialRecord')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -151,6 +151,7 @@ function Import-TestCredentialRecord {
     }
 
     return [PSCustomObject]@{
+        PSTypeName = 'TestCredentialRecord'
         Record = $record
         Secret = $secret
         Protection = $protection

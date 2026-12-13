@@ -45,7 +45,8 @@
         None.
 
     .OUTPUTS
-        PSCustomObject describing what was written.
+        OktaAppCredentialFile describing what was written: Path, ClientId, AppId, Scopes,
+        Protection, VaultName, SecretName and FileProtected.
 
     .EXAMPLE
         $app = @{ OrgUrl = $org; ClientId = $id; AppId = $appId; Label = 'OKTALAB Automation' }
@@ -62,7 +63,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaAppCredentialFile')]
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$OrgUrl,
@@ -104,6 +105,7 @@
     $written = Export-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
+        PSTypeName = 'OktaAppCredentialFile'
         Path = $Path
         ClientId = $ClientId
         AppId = $AppId

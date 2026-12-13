@@ -38,7 +38,8 @@ function Export-OneLoginCredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with Path, Protection, VaultName and SecretName.
+        TestCredentialRecordFile with Path, Protection, VaultName and SecretName, from
+        Export-TestCredentialRecord.
 
     .EXAMPLE
         $client = @{ ClientId = $id; ClientSecret = $secret }
@@ -55,7 +56,7 @@ function Export-OneLoginCredential {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestCredentialRecordFile')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,

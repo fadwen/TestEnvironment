@@ -83,7 +83,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject with StatusCode (integer), Headers (case-insensitive hashtable, each
+        TestWebRequestResult with StatusCode (integer), Headers (case-insensitive hashtable, each
         value a string) and Content (the body as a string, empty when there was none).
 
     .NOTES
@@ -93,7 +93,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestWebRequestResult')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Uri,
@@ -305,6 +305,7 @@
     }
 
     [PSCustomObject]@{
+        PSTypeName = 'TestWebRequestResult'
         StatusCode = $statusCode
         Headers = $headerTable
         Content = $content

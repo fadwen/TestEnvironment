@@ -49,6 +49,7 @@ Describe 'Export-AuthentikCredential' -Tag 'Unit', 'Private', 'Safety' {
         It 'never writes the token as plaintext where the platform can protect it, and reads it back unchanged' {
             InModuleScope TestEnvironment {
                 $written = Export-AuthentikCredential -Path $script:TestRecord -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -Confirm:$false -WarningAction SilentlyContinue
+                $written | Should-HaveType 'TestCredentialRecordFile'
 
                 $text = [System.IO.File]::ReadAllText($script:TestRecord)
                 if ($script:OnWindows) {

@@ -49,7 +49,8 @@ function Export-OneLoginAppSecret {
         None.
 
     .OUTPUTS
-        PSCustomObject with Path, Protection, VaultName and SecretName.
+        TestCredentialRecordFile with Path, Protection, VaultName and SecretName, from
+        Export-TestCredentialRecord.
 
     .EXAMPLE
         $app = @{ AppId = 42; AppKey = 'expenses'; AppName = 'ZZ-TEST-Expenses Web' }
@@ -66,7 +67,7 @@ function Export-OneLoginAppSecret {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestCredentialRecordFile')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Subdomain,
