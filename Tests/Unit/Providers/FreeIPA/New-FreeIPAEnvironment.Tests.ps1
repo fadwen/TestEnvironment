@@ -59,52 +59,58 @@ Describe 'New-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'runs the steps in dependency order' {
-        InModuleScope TestEnvironment {
-            $null = New-FreeIPAEnvironment -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('Groups', 'IdentityProviders', 'Users', 'Hostgroups', 'Dns', 'Hosts', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies', 'Services', 'IdViews', 'OtpTokens', 'AutomemberRules', 'Automount', 'SelinuxUserMaps', 'CertMapRules', 'CaAcls', 'Certificates')
+    Context 'Core Functionality' {
+
+        It 'runs the steps in dependency order' {
+            InModuleScope TestEnvironment {
+                $null = New-FreeIPAEnvironment -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('Groups', 'IdentityProviders', 'Users', 'Hostgroups', 'Dns', 'Hosts', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies', 'Services', 'IdViews', 'OtpTokens', 'AutomemberRules', 'Automount', 'SelinuxUserMaps', 'CertMapRules', 'CaAcls', 'Certificates')
+            }
+        }
+
+        It 'skips what it is told to and attempts the rest' {
+            InModuleScope TestEnvironment {
+                $r = New-FreeIPAEnvironment -Skip Hosts, Hostgroups, Dns, IdentityProviders, Services, IdViews, OtpTokens, AutomemberRules, Automount, SelinuxUserMaps, CertMapRules, CaAcls, Certificates -PassThru -Confirm:$false
+                $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies')
+                $r.Operations.Hosts.Attempted | Should-BeFalse
+                $r.Summary.TotalOperations | Should-Be 7
+                $r.Summary.SuccessfulOperations | Should-Be 7
+            }
+        }
+
+        It 'forwards the account password and progress switch to the users step only' {
+            InModuleScope TestEnvironment {
+                $password = [System.Security.SecureString]::new()
+                $null = New-FreeIPAEnvironment -AccountPassword $password -ShowProgress -Confirm:$false
+                Should-Invoke New-FreeIPAUser -Times 1 -Exactly -ParameterFilter { $null -ne $AccountPassword -and $ShowProgress }
+                Should-Invoke New-FreeIPAGroup -Times 1 -Exactly -ParameterFilter { $ShowProgress }
+            }
         }
     }
 
-    It 'skips what it is told to and attempts the rest' {
-        InModuleScope TestEnvironment {
-            $r = New-FreeIPAEnvironment -Skip Hosts, Hostgroups, Dns, IdentityProviders, Services, IdViews, OtpTokens, AutomemberRules, Automount, SelinuxUserMaps, CertMapRules, CaAcls, Certificates -PassThru -Confirm:$false
-            $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies')
-            $r.Operations.Hosts.Attempted | Should-BeFalse
-            $r.Summary.TotalOperations | Should-Be 7
-            $r.Summary.SuccessfulOperations | Should-Be 7
+    Context 'Error Handling' {
+
+        It 'counts a step that reported errors as failed, and a step that threw, and still runs the rest' {
+            InModuleScope TestEnvironment {
+                Mock New-FreeIPAUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ CreatedUsers = 300; UpdatedUsers = 0; MembershipsApplied = 0; Errors = @('Failed to create user ''x'': boom') } }
+                Mock New-FreeIPAHostgroup { $script:StepOrder.Add('Hostgroups'); throw 'host groups exploded' }
+
+                $r = New-FreeIPAEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                $script:StepOrder.Count | Should-Be 20
+                $r.Summary.FailedOperations | Should-Be 2
+                $r.Summary.SuccessfulOperations | Should-Be 18
+                $r.Operations.Users.Success | Should-BeFalse
+                $r.Operations.Hostgroups.Results | Should-Be 'host groups exploded'
+            }
         }
-    }
 
-    It 'forwards the account password and progress switch to the users step only' {
-        InModuleScope TestEnvironment {
-            $password = [System.Security.SecureString]::new()
-            $null = New-FreeIPAEnvironment -AccountPassword $password -ShowProgress -Confirm:$false
-            Should-Invoke New-FreeIPAUser -Times 1 -Exactly -ParameterFilter { $null -ne $AccountPassword -and $ShowProgress }
-            Should-Invoke New-FreeIPAGroup -Times 1 -Exactly -ParameterFilter { $ShowProgress }
-        }
-    }
-
-    It 'counts a step that reported errors as failed, and a step that threw, and still runs the rest' {
-        InModuleScope TestEnvironment {
-            Mock New-FreeIPAUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ CreatedUsers = 300; UpdatedUsers = 0; MembershipsApplied = 0; Errors = @('Failed to create user ''x'': boom') } }
-            Mock New-FreeIPAHostgroup { $script:StepOrder.Add('Hostgroups'); throw 'host groups exploded' }
-
-            $r = New-FreeIPAEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
-
-            $script:StepOrder.Count | Should-Be 20
-            $r.Summary.FailedOperations | Should-Be 2
-            $r.Summary.SuccessfulOperations | Should-Be 18
-            $r.Operations.Users.Success | Should-BeFalse
-            $r.Operations.Hostgroups.Results | Should-Be 'host groups exploded'
-        }
-    }
-
-    It 'refuses to start when the prerequisites are not met' {
-        InModuleScope TestEnvironment {
-            Mock Test-FreeIPAPrerequisite { $false }
-            { New-FreeIPAEnvironment -Confirm:$false } | Should-Throw -ExceptionMessage '*Prerequisites not met*'
-            $script:StepOrder.Count | Should-Be 0
+        It 'refuses to start when the prerequisites are not met' {
+            InModuleScope TestEnvironment {
+                Mock Test-FreeIPAPrerequisite { $false }
+                { New-FreeIPAEnvironment -Confirm:$false } | Should-Throw -ExceptionMessage '*Prerequisites not met*'
+                $script:StepOrder.Count | Should-Be 0
+            }
         }
     }
 }

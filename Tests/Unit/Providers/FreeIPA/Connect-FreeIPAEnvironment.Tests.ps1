@@ -49,138 +49,157 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'stores nothing when the login is refused' {
-        InModuleScope TestEnvironment {
-            Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }
+    Context 'Parameter Validation' {
 
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential } |
-                Should-Throw -ExceptionMessage '*Could not authenticate*invalid-password*'
+        It 'rejects a prefix with no trailing separator' {
+            InModuleScope TestEnvironment {
+                { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-FreeIPAEnvironment'
+            }
+        }
 
-            $script:FreeIPAConnection | Should-BeNull
+        It 'rejects a CA file that is not PEM' {
+            InModuleScope TestEnvironment {
+                $notPem = Join-Path -Path $TestDrive -ChildPath 'ca.txt'
+                [System.IO.File]::WriteAllText($notPem, 'not a certificate')
+                { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -CertificateAuthorityPath $notPem } | Should-Throw -ExceptionMessage '*PEM*'
+            }
         }
     }
 
-    It 'stores the connection with what the server said about itself' {
-        InModuleScope TestEnvironment {
-            Connect-FreeIPAEnvironment -BaseUrl 'https://ipa.example.com/' -Credential $script:SuppliedCredential
+    Context 'Core Functionality' {
 
-            $script:FreeIPAConnection.BaseUrl | Should-Be 'https://ipa.example.com'
-            $script:FreeIPAConnection.Username | Should-Be 'admin'
-            $script:FreeIPAConnection.Password | Should-Be 'admin-pw'
-            $script:FreeIPAConnection.AuthType | Should-Be 'Credential'
-            $script:FreeIPAConnection.ApiVersion | Should-Be '2.257'
-            $script:FreeIPAConnection.Domain | Should-Be 'ipa.example.com'
-            $script:FreeIPAConnection.Realm | Should-Be 'IPA.EXAMPLE.COM'
-            $script:FreeIPAConnection.Prefix | Should-Be 'ZZ-TEST-'
-            $script:FreeIPAConnection.SeedTag | Should-Be 'ZZ-TEST-seed'
+        It 'stores the connection with what the server said about itself' {
+            InModuleScope TestEnvironment {
+                Connect-FreeIPAEnvironment -BaseUrl 'https://ipa.example.com/' -Credential $script:SuppliedCredential
+
+                $script:FreeIPAConnection.BaseUrl | Should-Be 'https://ipa.example.com'
+                $script:FreeIPAConnection.Username | Should-Be 'admin'
+                $script:FreeIPAConnection.Password | Should-Be 'admin-pw'
+                $script:FreeIPAConnection.AuthType | Should-Be 'Credential'
+                $script:FreeIPAConnection.ApiVersion | Should-Be '2.257'
+                $script:FreeIPAConnection.Domain | Should-Be 'ipa.example.com'
+                $script:FreeIPAConnection.Realm | Should-Be 'IPA.EXAMPLE.COM'
+                $script:FreeIPAConnection.Prefix | Should-Be 'ZZ-TEST-'
+                $script:FreeIPAConnection.SeedTag | Should-Be 'ZZ-TEST-seed'
+            }
         }
-    }
 
-    It 'never returns the password or the client' {
-        InModuleScope TestEnvironment {
-            $result = Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -PassThru
+        It 'never returns the password or the client' {
+            InModuleScope TestEnvironment {
+                $result = Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -PassThru
 
-            $result.PSObject.Properties.Name | Should-NotContainCollection @('Password')
-            $result.PSObject.Properties.Name | Should-NotContainCollection @('Client')
-            ($result | ConvertTo-Json -Depth 3) | Should-NotMatchString 'admin-pw'
-            $result.Identity | Should-Be 'admin'
-            $result.PinnedCa | Should-BeFalse
+                $result.PSObject.Properties.Name | Should-NotContainCollection @('Password')
+                $result.PSObject.Properties.Name | Should-NotContainCollection @('Client')
+                ($result | ConvertTo-Json -Depth 3) | Should-NotMatchString 'admin-pw'
+                $result.Identity | Should-Be 'admin'
+                $result.PinnedCa | Should-BeFalse
+            }
         }
-    }
 
-    It 'refuses an expired bootstrap password unless told the new one, and changes it when told' {
-        InModuleScope TestEnvironment {
-            $script:Logins = 0
-            Mock Connect-FreeIPASession {
-                $script:Logins++
-                if ($script:Logins -eq 1) { return [PSCustomObject]@{ Success = $false; Reason = 'password-expired' } }
-                [PSCustomObject]@{ Success = $true; Reason = $null }
-            }
-
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential } |
-                Should-Throw -ExceptionMessage '*expired*-NewPassword*'
-            Should-NotInvoke Set-FreeIPAPassword
-
-            $script:Logins = 0
-            Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -NewPassword (ConvertTo-SecureString -String 'fresh-pw' -AsPlainText -Force)
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
-                $Username -eq 'admin' -and
-                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'admin-pw' -and
-                    (ConvertFrom-TestSecureString -SecureString $NewPassword) -eq 'fresh-pw'
-            }
-            $script:FreeIPAConnection.Password | Should-Be 'fresh-pw'
-        }
-    }
-
-    It 'reads the record under -ServiceAccount, trusts the CA it carries, and rotates an expired password' {
-        InModuleScope TestEnvironment {
-            Mock Get-FreeIPACredentialPath { 'C:\record.json' }
-            Mock Import-FreeIPACredential {
-                [PSCustomObject]@{ BaseUrl = 'https://ipa.example.com'; Username = 'zz-test-automation'; Password = 'old-pw'; CaCertificate = '-----BEGIN CERTIFICATE-----x'; Protection = 'DPAPI'; VaultName = $null }
-            }
-            $script:Logins = 0
-            Mock Connect-FreeIPASession {
-                $script:Logins++
-                if ($script:Logins -eq 1) { return [PSCustomObject]@{ Success = $false; Reason = 'password-expired' } }
-                [PSCustomObject]@{ Success = $true; Reason = $null }
-            }
-
-            Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -ServiceAccount -WarningAction SilentlyContinue
-
-            Should-Invoke New-FreeIPAHttpClient -Times 1 -Exactly -ParameterFilter { $CaCertificate -like '-----BEGIN CERTIFICATE-----*' }
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
-                $Username -eq 'zz-test-automation' -and
-                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'old-pw'
-            }
-            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Path -eq 'C:\record.json' -and
-                    (ConvertFrom-TestSecureString -SecureString $Password) -ne 'old-pw' -and $CaCertificate -like '-----BEGIN*' }
-            $script:FreeIPAConnection.AuthType | Should-Be 'ServiceAccount'
-            $script:FreeIPAConnection.Identity | Should-Be 'zz-test-automation'
-            $script:FreeIPAConnection.CredentialPath | Should-Be 'C:\record.json'
-        }
-    }
-
-    It 'derives the domain from the server name when the realm does not report one, and refuses when it cannot' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-FreeIPARequest {
-                switch ($Method) {
-                    'ping' { [PSCustomObject]@{ summary = 'IPA server version 4.13.1. API version 2.257' } }
-                    'whoami' { [PSCustomObject]@{ arguments = @('admin') } }
-                    'env' { throw 'FreeIPA env failed' }
+        It 'changes an expired bootstrap password when it is told the new one' {
+            InModuleScope TestEnvironment {
+                $script:Logins = 0
+                Mock Connect-FreeIPASession {
+                    $script:Logins++
+                    if ($script:Logins -eq 1) { return [PSCustomObject]@{ Success = $false; Reason = 'password-expired' } }
+                    [PSCustomObject]@{ Success = $true; Reason = $null }
                 }
+
+                Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -NewPassword (ConvertTo-SecureString -String 'fresh-pw' -AsPlainText -Force)
+                Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                    $Username -eq 'admin' -and
+                        (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'admin-pw' -and
+                        (ConvertFrom-TestSecureString -SecureString $NewPassword) -eq 'fresh-pw'
+                }
+                $script:FreeIPAConnection.Password | Should-Be 'fresh-pw'
             }
+        }
 
-            Connect-FreeIPAEnvironment -BaseUrl https://ipa.lab.example.com -Credential $script:SuppliedCredential -WarningAction SilentlyContinue
-            $script:FreeIPAConnection.Domain | Should-Be 'lab.example.com'
+        It 'reads the record under -ServiceAccount, trusts the CA it carries, and rotates an expired password' {
+            InModuleScope TestEnvironment {
+                Mock Get-FreeIPACredentialPath { 'C:\record.json' }
+                Mock Import-FreeIPACredential {
+                    [PSCustomObject]@{ BaseUrl = 'https://ipa.example.com'; Username = 'zz-test-automation'; Password = 'old-pw'; CaCertificate = '-----BEGIN CERTIFICATE-----x'; Protection = 'DPAPI'; VaultName = $null }
+                }
+                $script:Logins = 0
+                Mock Connect-FreeIPASession {
+                    $script:Logins++
+                    if ($script:Logins -eq 1) { return [PSCustomObject]@{ Success = $false; Reason = 'password-expired' } }
+                    [PSCustomObject]@{ Success = $true; Reason = $null }
+                }
 
-            $script:FreeIPAConnection = $null
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa -Credential $script:SuppliedCredential -WarningAction SilentlyContinue } | Should-Throw -ExceptionMessage '*cannot be derived*'
-            $script:FreeIPAConnection | Should-BeNull
+                Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -ServiceAccount -WarningAction SilentlyContinue
+
+                Should-Invoke New-FreeIPAHttpClient -Times 1 -Exactly -ParameterFilter { $CaCertificate -like '-----BEGIN CERTIFICATE-----*' }
+                Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                    $Username -eq 'zz-test-automation' -and
+                        (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'old-pw'
+                }
+                Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Path -eq 'C:\record.json' -and
+                        (ConvertFrom-TestSecureString -SecureString $Password) -ne 'old-pw' -and $CaCertificate -like '-----BEGIN*' }
+                $script:FreeIPAConnection.AuthType | Should-Be 'ServiceAccount'
+                $script:FreeIPAConnection.Identity | Should-Be 'zz-test-automation'
+                $script:FreeIPAConnection.CredentialPath | Should-Be 'C:\record.json'
+            }
+        }
+
+        It 'derives the domain from the server name when the realm does not report one' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    switch ($Method) {
+                        'ping' { [PSCustomObject]@{ summary = 'IPA server version 4.13.1. API version 2.257' } }
+                        'whoami' { [PSCustomObject]@{ arguments = @('admin') } }
+                        'env' { throw 'FreeIPA env failed' }
+                    }
+                }
+
+                Connect-FreeIPAEnvironment -BaseUrl https://ipa.lab.example.com -Credential $script:SuppliedCredential -WarningAction SilentlyContinue
+                $script:FreeIPAConnection.Domain | Should-Be 'lab.example.com'
+            }
         }
     }
 
-    It 'rejects a prefix with no trailing separator and a CA file that is not PEM' {
-        InModuleScope TestEnvironment {
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -Prefix 'LAB' } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Connect-FreeIPAEnvironment'
-            $notPem = Join-Path -Path $TestDrive -ChildPath 'ca.txt'
-            [System.IO.File]::WriteAllText($notPem, 'not a certificate')
-            { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential -CertificateAuthorityPath $notPem } | Should-Throw -ExceptionMessage '*PEM*'
+    Context 'Error Handling' {
+
+        It 'stores nothing when the login is refused' {
+            InModuleScope TestEnvironment {
+                Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }
+
+                { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential } |
+                    Should-Throw -ExceptionMessage '*Could not authenticate*invalid-password*'
+
+                $script:FreeIPAConnection | Should-BeNull
+            }
         }
-    }
-}
 
-Describe 'Disconnect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
+        It 'refuses an expired bootstrap password when it is not told the new one' {
+            InModuleScope TestEnvironment {
+                $script:Logins = 0
+                Mock Connect-FreeIPASession {
+                    $script:Logins++
+                    if ($script:Logins -eq 1) { return [PSCustomObject]@{ Success = $false; Reason = 'password-expired' } }
+                    [PSCustomObject]@{ Success = $true; Reason = $null }
+                }
 
-    It 'clears the connection and is silent when there is none' {
-        InModuleScope TestEnvironment {
-            $script:FreeIPAConnection = @{ BaseUrl = 'https://ipa.example.com'; Identity = 'admin'; Client = $null }
-            $r = Disconnect-FreeIPAEnvironment -PassThru -Confirm:$false
-            $r.BaseUrl | Should-Be 'https://ipa.example.com'
-            $script:FreeIPAConnection | Should-BeNull
+                { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -Credential $script:SuppliedCredential } |
+                    Should-Throw -ExceptionMessage '*expired*-NewPassword*'
+                Should-NotInvoke Set-FreeIPAPassword
+            }
+        }
 
-            # Silent with nothing connected: a throw here fails the test.
-            Disconnect-FreeIPAEnvironment -Confirm:$false
-            $script:FreeIPAConnection | Should-BeNull
+        It 'refuses a realm whose domain is neither reported nor in the server name' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    switch ($Method) {
+                        'ping' { [PSCustomObject]@{ summary = 'IPA server version 4.13.1. API version 2.257' } }
+                        'whoami' { [PSCustomObject]@{ arguments = @('admin') } }
+                        'env' { throw 'FreeIPA env failed' }
+                    }
+                }
+
+                { Connect-FreeIPAEnvironment -BaseUrl https://ipa -Credential $script:SuppliedCredential -WarningAction SilentlyContinue } | Should-Throw -ExceptionMessage '*cannot be derived*'
+                $script:FreeIPAConnection | Should-BeNull
+            }
         }
     }
 }

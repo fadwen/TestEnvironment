@@ -37,69 +37,78 @@ Describe 'Set-FreeIPAPassword' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    It 'takes <ParameterName> as a SecureString' -ForEach @(
-        @{ ParameterName = 'OldPassword' }
-        @{ ParameterName = 'NewPassword' }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ ParameterName = $ParameterName } {
-            (Get-Command -Name Set-FreeIPAPassword).Parameters[$ParameterName].ParameterType |
-                Should-Be ([System.Security.SecureString])
-        }
-    }
+    Context 'Parameter Validation' {
 
-    It 'sends the login and both passwords as form fields, character for character' {
-        InModuleScope TestEnvironment {
-            Set-FreeIPAPassword @script:ChangeArgs
-
-            $script:Sent | Should-BeCollection -Count 1
-            $script:Sent[0].Path | Should-Be '/ipa/session/change_password'
-            $form = $script:Sent[0].Form
-            $form['user'] | Should-Be 'zz-test-automation'
-            [string]::Equals($form['old_password'], $script:Old, [StringComparison]::Ordinal) | Should-BeTrue
-            [string]::Equals($form['new_password'], $script:New, [StringComparison]::Ordinal) | Should-BeTrue
-        }
-    }
-
-    It 'refuses an empty password before anything is sent' {
-        InModuleScope TestEnvironment {
-            $changeArgs = $script:ChangeArgs.Clone()
-            $changeArgs['NewPassword'] = [System.Security.SecureString]::new()
-
-            { Set-FreeIPAPassword @changeArgs } |
-                Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Set-FreeIPAPassword'
-            Should-NotInvoke Send-FreeIPAHttpRequest
-        }
-    }
-
-    It 'sends nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $changeArgs = $script:ChangeArgs.Clone()
-            $changeArgs.Remove('Confirm')
-
-            Set-FreeIPAPassword @changeArgs -WhatIf
-
-            Should-NotInvoke Send-FreeIPAHttpRequest
-        }
-    }
-
-    It 'names the policy error when the realm refuses, and neither password' {
-        InModuleScope TestEnvironment {
-            $script:Answer = @{
-                'X-IPA-Pwchange-Result' = 'policy-error'
-                'X-IPA-Pwchange-Policy-Error' = 'Password is too short'
+        It 'takes <ParameterName> as a SecureString' -ForEach @(
+            @{ ParameterName = 'OldPassword' }
+            @{ ParameterName = 'NewPassword' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ ParameterName = $ParameterName } {
+                (Get-Command -Name Set-FreeIPAPassword).Parameters[$ParameterName].ParameterType |
+                    Should-Be ([System.Security.SecureString])
             }
+        }
 
-            $failure = $null
-            try {
+        It 'refuses an empty password before anything is sent' {
+            InModuleScope TestEnvironment {
+                $changeArgs = $script:ChangeArgs.Clone()
+                $changeArgs['NewPassword'] = [System.Security.SecureString]::new()
+
+                { Set-FreeIPAPassword @changeArgs } |
+                    Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Set-FreeIPAPassword'
+                Should-NotInvoke Send-FreeIPAHttpRequest
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'sends the login and both passwords as form fields, character for character' {
+            InModuleScope TestEnvironment {
                 Set-FreeIPAPassword @script:ChangeArgs
-            } catch {
-                $failure = $_
-            }
 
-            $failure | Should-NotBeNull
-            $failure.Exception.Message | Should-BeLikeString '*zz-test-automation*policy-error*Password is too short*'
-            $failure.Exception.Message.Contains($script:Old) | Should-BeFalse
-            $failure.Exception.Message.Contains($script:New) | Should-BeFalse
+                $script:Sent | Should-BeCollection -Count 1
+                $script:Sent[0].Path | Should-Be '/ipa/session/change_password'
+                $form = $script:Sent[0].Form
+                $form['user'] | Should-Be 'zz-test-automation'
+                [string]::Equals($form['old_password'], $script:Old, [StringComparison]::Ordinal) | Should-BeTrue
+                [string]::Equals($form['new_password'], $script:New, [StringComparison]::Ordinal) | Should-BeTrue
+            }
+        }
+
+        It 'sends nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $changeArgs = $script:ChangeArgs.Clone()
+                $changeArgs.Remove('Confirm')
+
+                Set-FreeIPAPassword @changeArgs -WhatIf
+
+                Should-NotInvoke Send-FreeIPAHttpRequest
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'names the policy error when the realm refuses, and neither password' {
+            InModuleScope TestEnvironment {
+                $script:Answer = @{
+                    'X-IPA-Pwchange-Result' = 'policy-error'
+                    'X-IPA-Pwchange-Policy-Error' = 'Password is too short'
+                }
+
+                $failure = $null
+                try {
+                    Set-FreeIPAPassword @script:ChangeArgs
+                } catch {
+                    $failure = $_
+                }
+
+                $failure | Should-NotBeNull
+                $failure.Exception.Message | Should-BeLikeString '*zz-test-automation*policy-error*Password is too short*'
+                $failure.Exception.Message.Contains($script:Old) | Should-BeFalse
+                $failure.Exception.Message.Contains($script:New) | Should-BeFalse
+            }
         }
     }
 }

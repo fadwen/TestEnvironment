@@ -91,145 +91,155 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'folds every container into one users list with the lifecycle named and the tag stripped from the class' {
-        InModuleScope TestEnvironment {
-            $r = Get-FreeIPAEnvironmentReport -PassThru
-            @($r.Users.Login) | Should-BeCollection @('jnino', 'lchen', 'praghunathan', 'rokafor', 'talvarez')
-            ($r.Users | Where-Object Login -eq 'praghunathan').AuthLink | Should-Be 'zz-test-legacy-radius'
-            ($r.Users | Where-Object Login -eq 'jnino').AuthLink | Should-Be ''
-            ($r.Users | Where-Object Login -eq 'jnino').Lifecycle | Should-Be 'Active'
-            ($r.Users | Where-Object Login -eq 'talvarez').Lifecycle | Should-Be 'Disabled'
-            ($r.Users | Where-Object Login -eq 'rokafor').Lifecycle | Should-Be 'Preserved'
-            ($r.Users | Where-Object Login -eq 'lchen').Lifecycle | Should-Be 'Staged'
-            $jose = $r.Users | Where-Object Login -eq 'jnino'
-            $jose.Class | Should-Be 'employee'
-            $jose.Groups | Should-Be 'zz-test-all-staff'
-            $jose.AuthType | Should-Be 'otp'
-            $jose.PublicKeys | Should-Be 1
-            $jose.PasswordExpires | Should-Be ([DateTime]::new(2026, 12, 10, 2, 47, 34, [DateTimeKind]::Utc))
-            $jose.Name | Should-Be 'José Niño'
-        }
-    }
+    Context 'Core Functionality' {
 
-    It 'types the groups, strips the marker, counts members and reads enrolment from has_keytab' {
-        InModuleScope TestEnvironment {
-            $r = Get-FreeIPAEnvironmentReport -PassThru
-            $team = $r.Groups | Where-Object Name -eq 'zz-test-team-platform'
-            $team.Type | Should-Be 'nonposix'
-            $team.Description | Should-Be 'Platform engineering team'
-            $team.MemberUsers | Should-Be 2
-            $team.MemberOf | Should-Be 'zz-test-dept-engineering'
-            $team.Managers | Should-Be 'jnino; zz-test-lab-admins'
-            ($r.Groups | Where-Object Name -eq 'zz-test-ext-partners').Type | Should-Be 'external'
-            $r.Hostgroups[0].MemberHosts | Should-Be 1
-            $db = $r.Hosts[0]
-            $db.Enrolled | Should-BeFalse
-            $db.Class | Should-Be 'server'
-            $db.ManagedBy | Should-Be 'zz-test-web01.zz-test-lab.ipa.example.com'
-            $db.Description | Should-Be 'Primary database'
-        }
-    }
-
-    It 'reads a category of all as the clause, names the members otherwise, and calls a disabled rule disabled' {
-        InModuleScope TestEnvironment {
-            $r = Get-FreeIPAEnvironmentReport -PassThru
-            $open = $r.HbacRules | Where-Object Name -eq 'zz-test-legacy-open-door'
-            $open.Enabled | Should-BeFalse
-            $open.Users | Should-Be 'all'
-            $open.Services | Should-Be 'all'
-            $payroll = $r.HbacRules | Where-Object Name -eq 'zz-test-finance-payroll'
-            $payroll.Enabled | Should-BeTrue
-            $payroll.Users | Should-Be 'praghunathan; zz-test-dept-finance'
-            $payroll.Services | Should-Be 'zz-test-finance-apps'
-            $sudo = $r.SudoRules[0]
-            $sudo.RunAsUsers | Should-Be 'postgres'
-            $sudo.Options | Should-Be '!authenticate'
-            $sudo.Order | Should-Be '20'
-            $r.Roles[0].Privileges | Should-Be 'zz-test-lab-password-reset; Password Policy Readers'
-            $r.PasswordPolicies[0].GraceLimit | Should-Be '-1'
-            $r.Services[0].Host | Should-Be 'zz-test-db01.zz-test-lab.ipa.example.com'
-            $r.Services[0].ManagedBy | Should-Be 'zz-test-web01.zz-test-lab.ipa.example.com'
-            @($r.ServiceDelegation.Kind) | Should-BeCollection @('Rule', 'Target')
-            $r.ServiceDelegation[0].Targets | Should-Be 'zz-test-ldap-targets'
-        }
-    }
-
-    It 'reads the views with their hosts and overrides, the tokens with their expiry, and the automount keys per map' {
-        InModuleScope TestEnvironment {
-            $r = Get-FreeIPAEnvironmentReport -PassThru
-            $r.IdViews[0].AppliedTo | Should-Be 'zz-test-legacy01.zz-test-lab.ipa.example.com'
-            $r.IdViews[0].UserOverrides | Should-Be 1
-            $r.IdViews[0].GroupOverrides | Should-Be 1
-            @($r.IdOverrides.Kind) | Should-BeCollection @('User', 'Group')
-            ($r.IdOverrides | Where-Object Kind -eq 'User').Login | Should-Be 'zmueller-legacy'
-            ($r.IdOverrides | Where-Object Kind -eq 'Group').Gid | Should-Be '5100'
-            $r.OtpTokens[0].Expired | Should-BeTrue
-            $r.OtpTokens[0].Enabled | Should-BeTrue
-            $r.OtpTokens[0].Digits | Should-Be '8'
-            $r.AutomemberRules[0].Exclusive | Should-Be 'uid=.*'
-            $r.AutomemberRules[0].Type | Should-Be 'group'
-            $r.Automount[0].Map | Should-Be 'auto.home'
-            $r.Automount[0].Info | Should-MatchString 'zz-test-nfs01'
-            $r.SelinuxUserMaps[0].HbacRule | Should-Be 'zz-test-engineering-ssh'
-            $r.CertMapRules[0].Enabled | Should-BeFalse
-            $r.CertMapRules[0].Priority | Should-Be '20'
-            $r.CaAcls[0].Name | Should-Be 'zz-test-empty-acl'
-            $r.CaAcls[0].Profiles | Should-Be 'all'
-            $r.CaAcls[0].Users | Should-Be ''
-            $r.CaAcls[1].Users | Should-Be 'mbell; zz-test-lab-admins'
-            $r.CaAcls[1].Profiles | Should-Be 'IECUserRoles'
-            $r.CaAcls[1].CAs | Should-Be 'ipa'
-            @($r.Certificates.Kind) | Should-BeCollection @('host', 'user')
-            $nfs = $r.Certificates | Where-Object Kind -eq 'host'
-            $nfs.Owner | Should-Be 'zz-test-nfs01.zz-test-lab.ipa.example.com'
-            $nfs.Status | Should-Be 'VALID'
-            $nfs.Expired | Should-BeTrue
-            $zoe = $r.Certificates | Where-Object Kind -eq 'user'
-            $zoe.Status | Should-Be 'REVOKED'
-            $zoe.Reason | Should-Be '1'
-            $zoe.Expired | Should-BeFalse
-            $zoe.NotAfter | Should-Be ([DateTime]::new(2028, 9, 11, 22, 16, 42, [DateTimeKind]::Utc))
-            # A zone counts its records by value, and each value of each type is its own row.
-            $r.DnsZones[0].Name | Should-Be 'zz-test-lab.ipa.example.com.'
-            $r.DnsZones[0].Kind | Should-Be 'Forward'
-            $r.DnsZones[0].Contact | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
-            $r.DnsZones[0].DynamicUpdate | Should-BeFalse
-            $r.DnsZones[0].Records | Should-Be 4
-            @($r.DnsRecords | ForEach-Object { '{0} {1} {2}' -f $_.Name, $_.Type, $_.Data }) | Should-BeCollection @('@ MX 10 zz-test-legacy01.zz-test-lab.ipa.example.com.', '@ NS ipa.example.com.', 'lb A 10.213.0.10', 'lb A 10.213.0.11')
-            # Proxies and providers with the users linked to each, and never a secret.
-            @($r.IdentityProviders | ForEach-Object { '{0}/{1}/{2}' -f $_.Kind, $_.Name, $_.LinkedUsers }) | Should-BeCollection @('Idp/zz-test-github/0', 'Radius/zz-test-legacy-radius/1')
-            ($r.IdentityProviders | Where-Object Kind -eq 'Idp').Endpoint | Should-Be 'https://github.com/login/oauth/authorize'
-            ($r | ConvertTo-Json -Depth 6) | Should-NotMatchString 'c2VjcmV0'
-        }
-    }
-
-    It 'renders every section in the shared order to the console' {
-        InModuleScope TestEnvironment {
-            $null = Get-FreeIPAEnvironmentReport
-            @($script:FreeIPAReportSections).Count | Should-BeGreaterThan 0
-            foreach ($section in $script:FreeIPAReportSections) {
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
+        It 'folds every container into one users list with the lifecycle named and the tag stripped from the class' {
+            InModuleScope TestEnvironment {
+                $r = Get-FreeIPAEnvironmentReport -PassThru
+                @($r.Users.Login) | Should-BeCollection @('jnino', 'lchen', 'praghunathan', 'rokafor', 'talvarez')
+                ($r.Users | Where-Object Login -eq 'praghunathan').AuthLink | Should-Be 'zz-test-legacy-radius'
+                ($r.Users | Where-Object Login -eq 'jnino').AuthLink | Should-Be ''
+                ($r.Users | Where-Object Login -eq 'jnino').Lifecycle | Should-Be 'Active'
+                ($r.Users | Where-Object Login -eq 'talvarez').Lifecycle | Should-Be 'Disabled'
+                ($r.Users | Where-Object Login -eq 'rokafor').Lifecycle | Should-Be 'Preserved'
+                ($r.Users | Where-Object Login -eq 'lchen').Lifecycle | Should-Be 'Staged'
+                $jose = $r.Users | Where-Object Login -eq 'jnino'
+                $jose.Class | Should-Be 'employee'
+                $jose.Groups | Should-Be 'zz-test-all-staff'
+                $jose.AuthType | Should-Be 'otp'
+                $jose.PublicKeys | Should-Be 1
+                $jose.PasswordExpires | Should-Be ([DateTime]::new(2026, 12, 10, 2, 47, 34, [DateTimeKind]::Utc))
+                $jose.Name | Should-Be 'José Niño'
             }
-            $script:FreeIPAReportSections | Should-BeCollection @('Users', 'Groups', 'Hostgroups', 'Hosts', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies', 'Services', 'ServiceDelegation', 'IdViews', 'IdOverrides', 'OtpTokens', 'AutomemberRules', 'Automount', 'SelinuxUserMaps', 'CertMapRules', 'CaAcls', 'Certificates', 'DnsZones', 'DnsRecords', 'IdentityProviders')
+        }
+
+        It 'types the groups, strips the marker, counts members and reads enrolment from has_keytab' {
+            InModuleScope TestEnvironment {
+                $r = Get-FreeIPAEnvironmentReport -PassThru
+                $team = $r.Groups | Where-Object Name -eq 'zz-test-team-platform'
+                $team.Type | Should-Be 'nonposix'
+                $team.Description | Should-Be 'Platform engineering team'
+                $team.MemberUsers | Should-Be 2
+                $team.MemberOf | Should-Be 'zz-test-dept-engineering'
+                $team.Managers | Should-Be 'jnino; zz-test-lab-admins'
+                ($r.Groups | Where-Object Name -eq 'zz-test-ext-partners').Type | Should-Be 'external'
+                $r.Hostgroups[0].MemberHosts | Should-Be 1
+                $db = $r.Hosts[0]
+                $db.Enrolled | Should-BeFalse
+                $db.Class | Should-Be 'server'
+                $db.ManagedBy | Should-Be 'zz-test-web01.zz-test-lab.ipa.example.com'
+                $db.Description | Should-Be 'Primary database'
+            }
+        }
+
+        It 'reads a category of all as the clause, names the members otherwise, and calls a disabled rule disabled' {
+            InModuleScope TestEnvironment {
+                $r = Get-FreeIPAEnvironmentReport -PassThru
+                $open = $r.HbacRules | Where-Object Name -eq 'zz-test-legacy-open-door'
+                $open.Enabled | Should-BeFalse
+                $open.Users | Should-Be 'all'
+                $open.Services | Should-Be 'all'
+                $payroll = $r.HbacRules | Where-Object Name -eq 'zz-test-finance-payroll'
+                $payroll.Enabled | Should-BeTrue
+                $payroll.Users | Should-Be 'praghunathan; zz-test-dept-finance'
+                $payroll.Services | Should-Be 'zz-test-finance-apps'
+                $sudo = $r.SudoRules[0]
+                $sudo.RunAsUsers | Should-Be 'postgres'
+                $sudo.Options | Should-Be '!authenticate'
+                $sudo.Order | Should-Be '20'
+                $r.Roles[0].Privileges | Should-Be 'zz-test-lab-password-reset; Password Policy Readers'
+                $r.PasswordPolicies[0].GraceLimit | Should-Be '-1'
+                $r.Services[0].Host | Should-Be 'zz-test-db01.zz-test-lab.ipa.example.com'
+                $r.Services[0].ManagedBy | Should-Be 'zz-test-web01.zz-test-lab.ipa.example.com'
+                @($r.ServiceDelegation.Kind) | Should-BeCollection @('Rule', 'Target')
+                $r.ServiceDelegation[0].Targets | Should-Be 'zz-test-ldap-targets'
+            }
+        }
+
+        It 'reads the views with their hosts and overrides, the tokens with their expiry, and the automount keys per map' {
+            InModuleScope TestEnvironment {
+                $r = Get-FreeIPAEnvironmentReport -PassThru
+                $r.IdViews[0].AppliedTo | Should-Be 'zz-test-legacy01.zz-test-lab.ipa.example.com'
+                $r.IdViews[0].UserOverrides | Should-Be 1
+                $r.IdViews[0].GroupOverrides | Should-Be 1
+                @($r.IdOverrides.Kind) | Should-BeCollection @('User', 'Group')
+                ($r.IdOverrides | Where-Object Kind -eq 'User').Login | Should-Be 'zmueller-legacy'
+                ($r.IdOverrides | Where-Object Kind -eq 'Group').Gid | Should-Be '5100'
+                $r.OtpTokens[0].Expired | Should-BeTrue
+                $r.OtpTokens[0].Enabled | Should-BeTrue
+                $r.OtpTokens[0].Digits | Should-Be '8'
+                $r.AutomemberRules[0].Exclusive | Should-Be 'uid=.*'
+                $r.AutomemberRules[0].Type | Should-Be 'group'
+                $r.Automount[0].Map | Should-Be 'auto.home'
+                $r.Automount[0].Info | Should-MatchString 'zz-test-nfs01'
+                $r.SelinuxUserMaps[0].HbacRule | Should-Be 'zz-test-engineering-ssh'
+                $r.CertMapRules[0].Enabled | Should-BeFalse
+                $r.CertMapRules[0].Priority | Should-Be '20'
+                $r.CaAcls[0].Name | Should-Be 'zz-test-empty-acl'
+                $r.CaAcls[0].Profiles | Should-Be 'all'
+                $r.CaAcls[0].Users | Should-Be ''
+                $r.CaAcls[1].Users | Should-Be 'mbell; zz-test-lab-admins'
+                $r.CaAcls[1].Profiles | Should-Be 'IECUserRoles'
+                $r.CaAcls[1].CAs | Should-Be 'ipa'
+                @($r.Certificates.Kind) | Should-BeCollection @('host', 'user')
+                $nfs = $r.Certificates | Where-Object Kind -eq 'host'
+                $nfs.Owner | Should-Be 'zz-test-nfs01.zz-test-lab.ipa.example.com'
+                $nfs.Status | Should-Be 'VALID'
+                $nfs.Expired | Should-BeTrue
+                $zoe = $r.Certificates | Where-Object Kind -eq 'user'
+                $zoe.Status | Should-Be 'REVOKED'
+                $zoe.Reason | Should-Be '1'
+                $zoe.Expired | Should-BeFalse
+                $zoe.NotAfter | Should-Be ([DateTime]::new(2028, 9, 11, 22, 16, 42, [DateTimeKind]::Utc))
+                # A zone counts its records by value, and each value of each type is its own row.
+                $r.DnsZones[0].Name | Should-Be 'zz-test-lab.ipa.example.com.'
+                $r.DnsZones[0].Kind | Should-Be 'Forward'
+                $r.DnsZones[0].Contact | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
+                $r.DnsZones[0].DynamicUpdate | Should-BeFalse
+                $r.DnsZones[0].Records | Should-Be 4
+                @($r.DnsRecords | ForEach-Object { '{0} {1} {2}' -f $_.Name, $_.Type, $_.Data }) | Should-BeCollection @('@ MX 10 zz-test-legacy01.zz-test-lab.ipa.example.com.', '@ NS ipa.example.com.', 'lb A 10.213.0.10', 'lb A 10.213.0.11')
+                # Proxies and providers with the users linked to each, and never a secret.
+                @($r.IdentityProviders | ForEach-Object { '{0}/{1}/{2}' -f $_.Kind, $_.Name, $_.LinkedUsers }) | Should-BeCollection @('Idp/zz-test-github/0', 'Radius/zz-test-legacy-radius/1')
+                ($r.IdentityProviders | Where-Object Kind -eq 'Idp').Endpoint | Should-Be 'https://github.com/login/oauth/authorize'
+                ($r | ConvertTo-Json -Depth 6) | Should-NotMatchString 'c2VjcmV0'
+            }
+        }
+
+        It 'renders every section in the shared order to the console' {
+            InModuleScope TestEnvironment {
+                $null = Get-FreeIPAEnvironmentReport
+                @($script:FreeIPAReportSections).Count | Should-BeGreaterThan 0
+                foreach ($section in $script:FreeIPAReportSections) {
+                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
+                }
+                $script:FreeIPAReportSections | Should-BeCollection @('Users', 'Groups', 'Hostgroups', 'Hosts', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies', 'Services', 'ServiceDelegation', 'IdViews', 'IdOverrides', 'OtpTokens', 'AutomemberRules', 'Automount', 'SelinuxUserMaps', 'CertMapRules', 'CaAcls', 'Certificates', 'DnsZones', 'DnsRecords', 'IdentityProviders')
+            }
+        }
+
+        It 'writes every file format as UTF-8' {
+            InModuleScope TestEnvironment {
+                $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
+                Get-FreeIPAEnvironmentReport -OutputFormat JSON -OutputPath $json
+                ([System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8)) | Should-MatchString 'José Niño'
+
+                $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
+                Get-FreeIPAEnvironmentReport -OutputFormat HTML -OutputPath $html
+                ([System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)) | Should-MatchString '<h2>Hosts \(1\)</h2>'
+
+                $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
+                Get-FreeIPAEnvironmentReport -OutputFormat CSV -OutputPath $folder
+                @(Get-ChildItem $folder -Filter 'FreeIPALab*.csv').Count | Should-Be 23
+                (Import-Csv (Join-Path -Path $folder -ChildPath 'FreeIPALabUsers.csv') -Encoding UTF8 | Where-Object Login -eq 'jnino').Name | Should-Be 'José Niño'
+            }
         }
     }
 
-    It 'writes every file format as UTF-8 and requires a path for one' {
-        InModuleScope TestEnvironment {
-            { Get-FreeIPAEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
+    Context 'Error Handling' {
 
-            $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
-            Get-FreeIPAEnvironmentReport -OutputFormat JSON -OutputPath $json
-            ([System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8)) | Should-MatchString 'José Niño'
-
-            $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
-            Get-FreeIPAEnvironmentReport -OutputFormat HTML -OutputPath $html
-            ([System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)) | Should-MatchString '<h2>Hosts \(1\)</h2>'
-
-            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
-            Get-FreeIPAEnvironmentReport -OutputFormat CSV -OutputPath $folder
-            @(Get-ChildItem $folder -Filter 'FreeIPALab*.csv').Count | Should-Be 23
-            (Import-Csv (Join-Path -Path $folder -ChildPath 'FreeIPALabUsers.csv') -Encoding UTF8 | Where-Object Login -eq 'jnino').Name | Should-Be 'José Niño'
+        It 'requires a path for a file format' {
+            InModuleScope TestEnvironment {
+                { Get-FreeIPAEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
+            }
         }
     }
 }

@@ -38,10 +38,11 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
             Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $true; Reason = $null } }
             $script:Calls = [System.Collections.Generic.List[object]]::new()
+            $script:ExistingAccount = $null
             Mock Invoke-FreeIPARequest {
                 $script:Calls.Add(@{ Method = $Method; Arguments = @($Arguments); Options = $Options })
                 switch ($Method) {
-                    'user_show' { return $null }
+                    'user_show' { return $script:ExistingAccount }
                     'user_add' { return [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @('zz-test-automation'); randompassword = 'RANDOM-FROM-SERVER' } } }
                     'group_add_member' { return [PSCustomObject]@{ completed = 1; failed = $null } }
                     'whoami' { return [PSCustomObject]@{ arguments = @('zz-test-automation') } }
@@ -51,78 +52,86 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'creates the account with the tag and no shell, makes its password current, extends the expiry and adds it to admins' {
-        InModuleScope TestEnvironment {
-            $r = New-FreeIPAServiceApp -PassThru -Confirm:$false
+    Context 'Core Functionality' {
 
-            $add = ($script:Calls | Where-Object { $_.Method -eq 'user_add' })
-            $add.Arguments | Should-BeCollection @('zz-test-automation')
-            $add.Options.userclass | Should-BeCollection @('ZZ-TEST-seed')
-            $add.Options.loginshell | Should-Be '/sbin/nologin'
-            $add.Options.random | Should-BeTrue
-            Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
-                $Username -eq 'zz-test-automation' -and
-                    (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'RANDOM-FROM-SERVER' -and
-                    (ConvertFrom-TestSecureString -SecureString $NewPassword) -ne 'RANDOM-FROM-SERVER'
-            }
-            $mod = ($script:Calls | Where-Object { $_.Method -eq 'user_mod' })
-            (ConvertFrom-FreeIPADateTime -Value $mod.Options.krbpasswordexpiration) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddYears(9))
-            $membership = ($script:Calls | Where-Object { $_.Method -eq 'group_add_member' })
-            $membership.Arguments | Should-BeCollection @('admins')
-            $membership.Options.user | Should-BeCollection @('zz-test-automation')
-            $r.HandoverVerified | Should-BeTrue
-            $r.Warnings | Should-BeCollection -Count 0
-        }
-    }
+        It 'creates the account with the tag and no shell, makes its password current, extends the expiry and adds it to admins' {
+            InModuleScope TestEnvironment {
+                $r = New-FreeIPAServiceApp -PassThru -Confirm:$false
 
-    It 'writes the record with the rotated password and the pinned CA, and never puts the password in the output' {
-        InModuleScope TestEnvironment {
-            $r = New-FreeIPAServiceApp -PassThru -Confirm:$false
-            Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and
-                    (ConvertFrom-TestSecureString -SecureString $Password) -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -eq 'C:\record.json' }
-            ($r | ConvertTo-Json -Depth 3) | Should-NotMatchString 'RANDOM-FROM-SERVER'
-            $r.PSObject.Properties.Name | Should-NotContainCollection @('Password')
-        }
-    }
-
-    It 'refuses an existing account without -Force and replaces it with' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-FreeIPARequest {
-                $script:Calls.Add(@{ Method = $Method; Arguments = @($Arguments); Options = $Options })
-                switch ($Method) {
-                    'user_show' { return [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @('zz-test-automation') } } }
-                    'user_add' { return [PSCustomObject]@{ result = [PSCustomObject]@{ randompassword = 'RANDOM-FROM-SERVER' } } }
-                    'group_add_member' { return [PSCustomObject]@{ completed = 1; failed = $null } }
-                    'whoami' { return [PSCustomObject]@{ arguments = @('zz-test-automation') } }
+                $add = ($script:Calls | Where-Object { $_.Method -eq 'user_add' })
+                $add.Arguments | Should-BeCollection @('zz-test-automation')
+                $add.Options.userclass | Should-BeCollection @('ZZ-TEST-seed')
+                $add.Options.loginshell | Should-Be '/sbin/nologin'
+                $add.Options.random | Should-BeTrue
+                Should-Invoke Set-FreeIPAPassword -Times 1 -Exactly -ParameterFilter {
+                    $Username -eq 'zz-test-automation' -and
+                        (ConvertFrom-TestSecureString -SecureString $OldPassword) -eq 'RANDOM-FROM-SERVER' -and
+                        (ConvertFrom-TestSecureString -SecureString $NewPassword) -ne 'RANDOM-FROM-SERVER'
                 }
-                [PSCustomObject]@{ result = [PSCustomObject]@{} }
+                $mod = ($script:Calls | Where-Object { $_.Method -eq 'user_mod' })
+                (ConvertFrom-FreeIPADateTime -Value $mod.Options.krbpasswordexpiration) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddYears(9))
+                $membership = ($script:Calls | Where-Object { $_.Method -eq 'group_add_member' })
+                $membership.Arguments | Should-BeCollection @('admins')
+                $membership.Options.user | Should-BeCollection @('zz-test-automation')
+                $r.HandoverVerified | Should-BeTrue
+                $r.Warnings | Should-BeCollection -Count 0
             }
-            { New-FreeIPAServiceApp -Confirm:$false } | Should-Throw -ExceptionMessage '*already exists*-Force*'
-            Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'user_del' }
+        }
 
-            $null = New-FreeIPAServiceApp -Force -Confirm:$false
-            Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'user_del' -and $Arguments[0] -eq 'zz-test-automation' }
-            Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'user_add' }
+        It 'writes the record with the rotated password and the pinned CA, and never puts the password in the output' {
+            InModuleScope TestEnvironment {
+                $r = New-FreeIPAServiceApp -PassThru -Confirm:$false
+                Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and
+                        (ConvertFrom-TestSecureString -SecureString $Password) -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -eq 'C:\record.json' }
+                ($r | ConvertTo-Json -Depth 3) | Should-NotMatchString 'RANDOM-FROM-SERVER'
+                $r.PSObject.Properties.Name | Should-NotContainCollection @('Password')
+            }
+        }
+
+        It 'replaces an existing account with -Force' {
+            InModuleScope TestEnvironment {
+                $script:ExistingAccount = [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @('zz-test-automation') } }
+
+                $null = New-FreeIPAServiceApp -Force -Confirm:$false
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'user_del' -and $Arguments[0] -eq 'zz-test-automation' }
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'user_add' }
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-FreeIPAServiceApp -WhatIf
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -ne 'user_show' }
+            }
         }
     }
 
-    It 'proves the vault before creating anything, and creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
-            { New-FreeIPAServiceApp -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
-            Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'user_add' }
+    Context 'Error Handling' {
 
-            $null = New-FreeIPAServiceApp -WhatIf
-            Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -ne 'user_show' }
+        It 'refuses an existing account without -Force' {
+            InModuleScope TestEnvironment {
+                $script:ExistingAccount = [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @('zz-test-automation') } }
+
+                { New-FreeIPAServiceApp -Confirm:$false } | Should-Throw -ExceptionMessage '*already exists*-Force*'
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'user_del' }
+            }
         }
-    }
 
-    It 'reports a handover that did not authenticate as a warning rather than a success' {
-        InModuleScope TestEnvironment {
-            Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }
-            $r = New-FreeIPAServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
-            $r.HandoverVerified | Should-BeFalse
-            @($r.Warnings | Where-Object { $_ -like '*did not authenticate*' }).Count | Should-Be 1
+        It 'proves the vault before creating anything' {
+            InModuleScope TestEnvironment {
+                Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
+                { New-FreeIPAServiceApp -UseSecretStore -Confirm:$false } | Should-Throw -ExceptionMessage '*not usable*'
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'user_add' }
+            }
+        }
+
+        It 'reports a handover that did not authenticate as a warning rather than a success' {
+            InModuleScope TestEnvironment {
+                Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }
+                $r = New-FreeIPAServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $r.HandoverVerified | Should-BeFalse
+                @($r.Warnings | Where-Object { $_ -like '*did not authenticate*' }).Count | Should-Be 1
+            }
         }
     }
 }

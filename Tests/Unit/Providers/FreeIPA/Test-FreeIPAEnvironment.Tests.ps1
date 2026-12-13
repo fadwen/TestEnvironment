@@ -82,70 +82,73 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'passes against a realm that holds exactly what the data describes, by lifecycle, and counts the rest' {
-        InModuleScope TestEnvironment {
-            $result = Test-FreeIPAEnvironment -Quiet
+    Context 'Core Functionality' {
 
-            $result.Provider | Should-Be 'FreeIPA'
-            $result.Target | Should-Be 'https://ipa.example.com'
-            $result.Passed | Should-BeTrue
-            @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
+        It 'passes against a realm that holds exactly what the data describes, by lifecycle, and counts the rest' {
+            InModuleScope TestEnvironment {
+                $result = Test-FreeIPAEnvironment -Quiet
 
-            ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:ActiveRows.Count
-            ($result.Checks | Where-Object { $_.Name -eq 'Staged users' }).Expected | Should-Be $script:StagedRows.Count
-            ($result.Checks | Where-Object { $_.Name -eq 'Hostgroup memberships' }).Passed | Should-BeTrue
+                $result.Provider | Should-Be 'FreeIPA'
+                $result.Target | Should-Be 'https://ipa.example.com'
+                $result.Passed | Should-BeTrue
+                @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
 
-            $rules = $result.Checks | Where-Object { $_.Name -eq 'HbacRules' }
-            $rules.Found | Should-Be 1
-            $rules.Passed | Should-BeNull
+                ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:ActiveRows.Count
+                ($result.Checks | Where-Object { $_.Name -eq 'Staged users' }).Expected | Should-Be $script:StagedRows.Count
+                ($result.Checks | Where-Object { $_.Name -eq 'Hostgroup memberships' }).Passed | Should-BeTrue
 
-            # The detail read is what carries display names and memberships.
-            Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' -and $Detail }
-            Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Hosts' -and $Detail }
+                $rules = $result.Checks | Where-Object { $_.Name -eq 'HbacRules' }
+                $rules.Found | Should-Be 1
+                $rules.Passed | Should-BeNull
+
+                # The detail read is what carries display names and memberships.
+                Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' -and $Detail }
+                Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Hosts' -and $Detail }
+            }
         }
-    }
 
-    It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
-        InModuleScope TestEnvironment {
-            $gone = $script:Fixture.Users | Where-Object { $_.uid[0] -eq 'awhitfield' }
-            $null = $script:Fixture.Users.Remove($gone)
+        It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
+            InModuleScope TestEnvironment {
+                $gone = $script:Fixture.Users | Where-Object { $_.uid[0] -eq 'awhitfield' }
+                $null = $script:Fixture.Users.Remove($gone)
 
-            $jose = $script:Fixture.Users | Where-Object { $_.uid[0] -eq 'jnino' }
-            $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
-            ($decomposed -eq $jose.displayname[0]) | Should-BeTrue
-            $jose.displayname = @($decomposed)
+                $jose = $script:Fixture.Users | Where-Object { $_.uid[0] -eq 'jnino' }
+                $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
+                ($decomposed -eq $jose.displayname[0]) | Should-BeTrue
+                $jose.displayname = @($decomposed)
 
-            $script:Fixture.Groups.Add([PSCustomObject]@{ cn = @('zz-test-stray'); description = @('x [ZZ-TEST-seed]') })
+                $script:Fixture.Groups.Add([PSCustomObject]@{ cn = @('zz-test-stray'); description = @('x [ZZ-TEST-seed]') })
 
-            $result = Test-FreeIPAEnvironment -Quiet
-            $result.Passed | Should-BeFalse
+                $result = Test-FreeIPAEnvironment -Quiet
+                $result.Passed | Should-BeFalse
 
-            @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('awhitfield')
-            $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
-            @($names.Missing).Count | Should-Be 1
-            $names.Missing[0] | Should-MatchString '^jnino:'
-            @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('zz-test-stray')
+                @(($result.Checks | Where-Object { $_.Name -eq 'Users' }).Missing) | Should-BeCollection @('awhitfield')
+                $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
+                @($names.Missing).Count | Should-Be 1
+                $names.Missing[0] | Should-MatchString '^jnino:'
+                @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('zz-test-stray')
+            }
         }
-    }
 
-    It 'names a membership the data lists and the realm lacks, and forgives one an automember rule added' {
-        InModuleScope TestEnvironment {
-            $user = @($script:Fixture.Users | Where-Object { @($_.memberof_group).Count -gt 1 } | Sort-Object { $_.uid[0] })[0]
-            $dropped = $user.memberof_group[0]
-            $user.memberof_group = @($user.memberof_group | Select-Object -Skip 1) + @('zz-test-automember-added')
+        It 'names a membership the data lists and the realm lacks, and forgives one an automember rule added' {
+            InModuleScope TestEnvironment {
+                $user = @($script:Fixture.Users | Where-Object { @($_.memberof_group).Count -gt 1 } | Sort-Object { $_.uid[0] })[0]
+                $dropped = $user.memberof_group[0]
+                $user.memberof_group = @($user.memberof_group | Select-Object -Skip 1) + @('zz-test-automember-added')
 
-            $check = (Test-FreeIPAEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
-            $check.Passed | Should-BeFalse
-            @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $dropped, $user.uid[0])
-            @($check.Unexpected) | Should-BeCollection -Count 0
+                $check = (Test-FreeIPAEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $dropped, $user.uid[0])
+                @($check.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'compares no memberships under -SkipMembership and prints nothing under -Quiet' {
-        InModuleScope TestEnvironment {
-            $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
-            @($result.Checks | Where-Object { $_.Name -like '*memberships' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Write-TestMessage
+        It 'compares no memberships under -SkipMembership and prints nothing under -Quiet' {
+            InModuleScope TestEnvironment {
+                $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
+                @($result.Checks | Where-Object { $_.Name -like '*memberships' }) | Should-BeCollection -Count 0
+                Should-NotInvoke Write-TestMessage
+            }
         }
     }
 }

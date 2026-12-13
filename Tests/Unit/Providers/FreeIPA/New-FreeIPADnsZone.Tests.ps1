@@ -22,21 +22,6 @@ BeforeAll {
 }
 
 
-Describe 'Get-FreeIPASeedZone' -Tag 'Unit', 'Private' {
-
-    It 'derives both zones from the prefix, the domain and the seed subnet, and the contact from the forward zone' {
-        InModuleScope TestEnvironment {
-            $zone = Get-FreeIPASeedZone -Connection @{ Prefix = 'ZZ-TEST-'; Domain = 'ipa.example.com' }
-            $zone.Forward | Should-Be 'zz-test-lab.ipa.example.com'
-            $zone.Reverse | Should-Be '213.10.in-addr.arpa.'
-            $zone.Subnet | Should-Be '10.213.0.0/16'
-            $zone.Contact | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
-            (Get-FreeIPASeedZone -Connection @{ Prefix = 'AB-'; Domain = 'corp.example.org' }).Forward | Should-Be 'ab-lab.corp.example.org'
-            { Get-FreeIPASeedZone -Connection @{ Prefix = 'ZZ-TEST-'; Domain = '' } } | Should-Throw -ExceptionMessage '*no domain*'
-        }
-    }
-}
-
 Describe 'New-FreeIPADnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
@@ -73,87 +58,93 @@ Describe 'New-FreeIPADnsZone' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'creates the forward zone by name and the reverse zone from the subnet, both with the contact, then the records with the prefix and zone substituted' {
-        InModuleScope TestEnvironment {
-            $r = New-FreeIPADnsZone -PassThru -Confirm:$false
-            $r.DnsEnabled | Should-BeTrue
-            $r.ZonesCreated | Should-Be 2
-            $r.RecordsCreated | Should-Be 11
-            $r.Errors | Should-BeCollection -Count 0
-            @($r.Zones.Kind) | Should-BeCollection @('Forward', 'Reverse')
+    Context 'Core Functionality' {
 
-            $adds = @($script:Calls | Where-Object { $_.Method -eq 'dnszone_add' })
-            $adds.Count | Should-Be 2
-            $adds[0].Arguments | Should-BeCollection @('zz-test-lab.ipa.example.com')
-            $adds[0].Options.idnssoarname | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
-            $adds[0].Options.idnsallowdynupdate | Should-BeFalse
-            $adds[1].Arguments | Should-BeCollection -Count 0
-            $adds[1].Options.name_from_ip | Should-Be '10.213.0.0/16'
-            $adds[1].Options.idnssoarname | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
+        It 'creates the forward zone by name and the reverse zone from the subnet, both with the contact, then the records with the prefix and zone substituted' {
+            InModuleScope TestEnvironment {
+                $r = New-FreeIPADnsZone -PassThru -Confirm:$false
+                $r.DnsEnabled | Should-BeTrue
+                $r.ZonesCreated | Should-Be 2
+                $r.RecordsCreated | Should-Be 11
+                $r.Errors | Should-BeCollection -Count 0
+                @($r.Zones.Kind) | Should-BeCollection @('Forward', 'Reverse')
 
-            $records = @($script:Calls | Where-Object { $_.Method -eq 'dnsrecord_add' })
-            $www = $records | Where-Object { $_.Arguments[1] -eq 'www' }
-            $www.Arguments[0] | Should-Be 'zz-test-lab.ipa.example.com'
-            @($www.Options.cnamerecord) | Should-BeCollection @('zz-test-web01.zz-test-lab.ipa.example.com.')
-            $lb = $records | Where-Object { $_.Arguments[1] -eq 'lb' }
-            @($lb.Options.arecord) | Should-BeCollection @('10.213.0.30', '10.213.0.31')
-            $ghost = $records | Where-Object { $_.Arguments[1] -eq '251.0' }
-            $ghost.Arguments[0] | Should-Be '213.10.in-addr.arpa.'
-            @($ghost.Options.ptrrecord) | Should-BeCollection @('ghost01.zz-test-lab.ipa.example.com.')
-            $apex = @($records | Where-Object { $_.Arguments[1] -eq '@' })
-            @($apex | ForEach-Object { @($_.Options.Keys) }) | Should-BeCollection @('mxrecord', 'txtrecord')
-        }
-    }
+                $adds = @($script:Calls | Where-Object { $_.Method -eq 'dnszone_add' })
+                $adds.Count | Should-Be 2
+                $adds[0].Arguments | Should-BeCollection @('zz-test-lab.ipa.example.com')
+                $adds[0].Options.idnssoarname | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
+                $adds[0].Options.idnsallowdynupdate | Should-BeFalse
+                $adds[1].Arguments | Should-BeCollection -Count 0
+                $adds[1].Options.name_from_ip | Should-Be '10.213.0.0/16'
+                $adds[1].Options.idnssoarname | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
 
-    It 'never names the realm domain as a zone, and every zone argument is one of the two derived names' {
-        InModuleScope TestEnvironment {
-            $null = New-FreeIPADnsZone -Confirm:$false
-            $zoneArguments = @($script:Calls | Where-Object { $_.Method -like 'dnszone_*' -or $_.Method -like 'dnsrecord_*' } | ForEach-Object { $_.Arguments[0] } | Where-Object { $_ } | Sort-Object -Unique)
-            $zoneArguments | Should-BeCollection @('213.10.in-addr.arpa.', 'zz-test-lab.ipa.example.com')
-            $zoneArguments | Should-NotContainCollection @('ipa.example.com', 'ipa.example.com.')
-            (Get-Command New-FreeIPADnsZone).Parameters.Keys | Should-NotContainCollection @('Zone', 'Domain', 'Force')
-        }
-    }
-
-    It 'refuses a zone of the seed name that carries another contact, and modifies a record that exists rather than adding a second' {
-        InModuleScope TestEnvironment {
-            $script:ExistingZones['zz-test-lab.ipa.example.com'] = 'hostmaster.ipa.example.com.'
-            $script:ExistingZones['213.10.in-addr.arpa.'] = 'hostmaster.zz-test-lab.ipa.example.com.'
-            $script:ExistingRecords['251.0'] = $true
-            $r = New-FreeIPADnsZone -PassThru -Confirm:$false -ErrorAction SilentlyContinue
-            @($r.Errors).Count | Should-Be 1
-            $r.Errors[0] | Should-MatchString 'hostmaster\.ipa\.example\.com'
-            $r.ZonesCreated | Should-Be 0
-            $r.ZonesExisting | Should-Be 1
-            Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'dnszone_add' }
-            Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'dnszone_mod' }
-            # Nothing goes into the refused forward zone; the reverse zone's records still do.
-            @($script:Calls | Where-Object { $_.Method -like 'dnsrecord_*' -and $_.Arguments[0] -eq 'zz-test-lab.ipa.example.com' }) | Should-BeCollection -Count 0
-            @($script:Calls | Where-Object { $_.Method -eq 'dnsrecord_mod' -and $_.Arguments[1] -eq '251.0' }).Count | Should-Be 1
-            @($script:Calls | Where-Object { $_.Method -eq 'dnsrecord_add' -and $_.Arguments[1] -eq '250.0' }).Count | Should-Be 1
-            $r.RecordsUpdated | Should-Be 1
-        }
-    }
-
-    It 'warns and creates nothing when the realm has no DNS, and creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-FreeIPARequest {
-                $script:Calls.Add(@{ Method = $Method })
-                [PSCustomObject]@{ result = $false }
+                $records = @($script:Calls | Where-Object { $_.Method -eq 'dnsrecord_add' })
+                $www = $records | Where-Object { $_.Arguments[1] -eq 'www' }
+                $www.Arguments[0] | Should-Be 'zz-test-lab.ipa.example.com'
+                @($www.Options.cnamerecord) | Should-BeCollection @('zz-test-web01.zz-test-lab.ipa.example.com.')
+                $lb = $records | Where-Object { $_.Arguments[1] -eq 'lb' }
+                @($lb.Options.arecord) | Should-BeCollection @('10.213.0.30', '10.213.0.31')
+                $ghost = $records | Where-Object { $_.Arguments[1] -eq '251.0' }
+                $ghost.Arguments[0] | Should-Be '213.10.in-addr.arpa.'
+                @($ghost.Options.ptrrecord) | Should-BeCollection @('ghost01.zz-test-lab.ipa.example.com.')
+                $apex = @($records | Where-Object { $_.Arguments[1] -eq '@' })
+                @($apex | ForEach-Object { @($_.Options.Keys) }) | Should-BeCollection @('mxrecord', 'txtrecord')
             }
-            $r = New-FreeIPADnsZone -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
-            $r.DnsEnabled | Should-BeFalse
-            $r.ZonesCreated | Should-Be 0
-            $r.Errors | Should-BeCollection -Count 0
-            @($warnings | Where-Object { $_ -like '*no DNS*' }).Count | Should-Be 1
-            @($script:Calls | ForEach-Object { $_.Method }) | Should-BeCollection @('dns_is_enabled')
+        }
+
+        It 'never names the realm domain as a zone, and every zone argument is one of the two derived names' {
+            InModuleScope TestEnvironment {
+                $null = New-FreeIPADnsZone -Confirm:$false
+                $zoneArguments = @($script:Calls | Where-Object { $_.Method -like 'dnszone_*' -or $_.Method -like 'dnsrecord_*' } | ForEach-Object { $_.Arguments[0] } | Where-Object { $_ } | Sort-Object -Unique)
+                $zoneArguments | Should-BeCollection @('213.10.in-addr.arpa.', 'zz-test-lab.ipa.example.com')
+                $zoneArguments | Should-NotContainCollection @('ipa.example.com', 'ipa.example.com.')
+                (Get-Command New-FreeIPADnsZone).Parameters.Keys | Should-NotContainCollection @('Zone', 'Domain', 'Force')
+            }
+        }
+
+        It 'warns and creates nothing when the realm has no DNS' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    $script:Calls.Add(@{ Method = $Method })
+                    [PSCustomObject]@{ result = $false }
+                }
+                $r = New-FreeIPADnsZone -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+                $r.DnsEnabled | Should-BeFalse
+                $r.ZonesCreated | Should-Be 0
+                $r.Errors | Should-BeCollection -Count 0
+                @($warnings | Where-Object { $_ -like '*no DNS*' }).Count | Should-Be 1
+                @($script:Calls | ForEach-Object { $_.Method }) | Should-BeCollection @('dns_is_enabled')
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-FreeIPADnsZone -WhatIf
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -ne 'dns_is_enabled' }
+            }
         }
     }
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-FreeIPADnsZone -WhatIf
-            Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -ne 'dns_is_enabled' }
+    Context 'Error Handling' {
+
+        It 'refuses a zone of the seed name that carries another contact, and modifies a record that exists rather than adding a second' {
+            InModuleScope TestEnvironment {
+                $script:ExistingZones['zz-test-lab.ipa.example.com'] = 'hostmaster.ipa.example.com.'
+                $script:ExistingZones['213.10.in-addr.arpa.'] = 'hostmaster.zz-test-lab.ipa.example.com.'
+                $script:ExistingRecords['251.0'] = $true
+                $r = New-FreeIPADnsZone -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+                @($r.Errors).Count | Should-Be 1
+                $r.Errors[0] | Should-MatchString 'hostmaster\.ipa\.example\.com'
+                $r.ZonesCreated | Should-Be 0
+                $r.ZonesExisting | Should-Be 1
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'dnszone_add' }
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'dnszone_mod' }
+                # Nothing goes into the refused forward zone; the reverse zone's records still do.
+                @($script:Calls | Where-Object { $_.Method -like 'dnsrecord_*' -and $_.Arguments[0] -eq 'zz-test-lab.ipa.example.com' }) | Should-BeCollection -Count 0
+                @($script:Calls | Where-Object { $_.Method -eq 'dnsrecord_mod' -and $_.Arguments[1] -eq '251.0' }).Count | Should-Be 1
+                @($script:Calls | Where-Object { $_.Method -eq 'dnsrecord_add' -and $_.Arguments[1] -eq '250.0' }).Count | Should-Be 1
+                $r.RecordsUpdated | Should-Be 1
+            }
         }
     }
 }

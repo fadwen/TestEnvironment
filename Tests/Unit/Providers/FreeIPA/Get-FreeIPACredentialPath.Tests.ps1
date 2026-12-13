@@ -1,0 +1,46 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    The record is found again by the host of the server it belongs to, so the name has to come
+    from the host alone and never from text that is not a URL.
+#>
+
+BeforeAll {
+    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
+    # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
+    # fails there rather than hiding in file order.
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+
+Describe 'Get-FreeIPACredentialPath' -Tag 'Unit', 'Private', 'Safety' {
+
+    Context 'Core Functionality' {
+
+        It 'names the record by the server host under the user profile' {
+            InModuleScope TestEnvironment {
+                $path = Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com:9443/'
+                $path | Should-MatchString '\.testenvironment'
+                (Split-Path $path -Leaf) | Should-Be 'ipa.example.com.freeipa.json'
+            }
+        }
+
+        It 'returns the path it was given' {
+            InModuleScope TestEnvironment {
+                Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' -Path 'C:\elsewhere\x.json' | Should-Be 'C:\elsewhere\x.json'
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'refuses text that is not a URL' {
+            InModuleScope TestEnvironment {
+                { Get-FreeIPACredentialPath -BaseUrl 'not a url' } | Should-Throw -ExceptionMessage '*is not a usable URL*'
+            }
+        }
+    }
+}
