@@ -99,107 +99,110 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'passes against an org that holds exactly what the data describes, finding objects the way teardown does' {
-        InModuleScope TestEnvironment {
-            $result = Test-OktaEnvironment -Quiet
+    Context 'Core Functionality' {
 
-            $result.Provider | Should-Be 'Okta'
-            $result.Target | Should-Be 'https://trial-1.okta.com'
-            $result.Passed | Should-BeTrue
-            $result.Failed | Should-Be 0
-            @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
+        It 'passes against an org that holds exactly what the data describes, finding objects the way teardown does' {
+            InModuleScope TestEnvironment {
+                $result = Test-OktaEnvironment -Quiet
 
-            $users = $result.Checks | Where-Object { $_.Name -eq 'Users' }
-            $users.Expected | Should-Be $script:UserRows.Count
-            $users.Found | Should-Be $script:UserRows.Count
-            ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $result.Provider | Should-Be 'Okta'
+                $result.Target | Should-Be 'https://trial-1.okta.com'
+                $result.Passed | Should-BeTrue
+                $result.Failed | Should-Be 0
+                @($result.Checks | Where-Object { $_.Passed -eq $false }) | Should-BeCollection -Count 0
 
-            Should-Invoke Get-OktaSeededUser -Times 1 -Exactly -ParameterFilter { $Prefix -eq 'OKTALAB' -and $EmailDomain -eq 'oktalab.example.com' }
-            Should-Invoke Get-OktaSeededGroup -Times 1 -Exactly -ParameterFilter { $SeedMarker -eq '[ZZ-TEST-seed]' }
+                $users = $result.Checks | Where-Object { $_.Name -eq 'Users' }
+                $users.Expected | Should-Be $script:UserRows.Count
+                $users.Found | Should-Be $script:UserRows.Count
+                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+
+                Should-Invoke Get-OktaSeededUser -Times 1 -Exactly -ParameterFilter { $Prefix -eq 'OKTALAB' -and $EmailDomain -eq 'oktalab.example.com' }
+                Should-Invoke Get-OktaSeededGroup -Times 1 -Exactly -ParameterFilter { $SeedMarker -eq '[ZZ-TEST-seed]' }
+            }
         }
-    }
 
-    It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
-        InModuleScope TestEnvironment {
-            $gone = $script:Users | Where-Object { $_.profile.login -eq 'awhitfield@oktalab.example.com' }
-            $null = $script:Users.Remove($gone)
+        It 'names a missing user, a name that came back decomposed, and a group the data never describes' {
+            InModuleScope TestEnvironment {
+                $gone = $script:Users | Where-Object { $_.profile.login -eq 'awhitfield@oktalab.example.com' }
+                $null = $script:Users.Remove($gone)
 
-            # The same name to -eq, and to the eye; a different string on the wire.
-            $jose = $script:Users | Where-Object { $_.profile.login -eq 'jnino@oktalab.example.com' }
-            $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
-            ($decomposed -eq $jose.profile.displayName) | Should-BeTrue
-            $jose.profile.displayName = $decomposed
+                # The same name to -eq, and to the eye; a different string on the wire.
+                $jose = $script:Users | Where-Object { $_.profile.login -eq 'jnino@oktalab.example.com' }
+                $decomposed = 'Jose' + [string][char]0x0301 + ' Nin' + [string][char]0x0303 + 'o'
+                ($decomposed -eq $jose.profile.displayName) | Should-BeTrue
+                $jose.profile.displayName = $decomposed
 
-            $script:Groups.Add([PSCustomObject]@{ id = 'g-stray'; profile = [PSCustomObject]@{ name = 'OKTALAB-Stray'; description = 'x [ZZ-TEST-seed]' } })
+                $script:Groups.Add([PSCustomObject]@{ id = 'g-stray'; profile = [PSCustomObject]@{ name = 'OKTALAB-Stray'; description = 'x [ZZ-TEST-seed]' } })
 
-            $result = Test-OktaEnvironment -Quiet
-            $result.Passed | Should-BeFalse
-            $result.Failed | Should-Be 3
+                $result = Test-OktaEnvironment -Quiet
+                $result.Passed | Should-BeFalse
+                $result.Failed | Should-Be 3
 
-            $users = $result.Checks | Where-Object { $_.Name -eq 'Users' }
-            @($users.Missing) | Should-BeCollection @('awhitfield@oktalab.example.com')
-            @($users.Unexpected) | Should-BeCollection -Count 0
+                $users = $result.Checks | Where-Object { $_.Name -eq 'Users' }
+                @($users.Missing) | Should-BeCollection @('awhitfield@oktalab.example.com')
+                @($users.Unexpected) | Should-BeCollection -Count 0
 
-            $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
-            $names.Passed | Should-BeFalse
-            @($names.Missing).Count | Should-Be 1
-            $names.Missing[0] | Should-MatchString '^jnino:'
+                $names = $result.Checks | Where-Object { $_.Name -eq 'User display names' }
+                $names.Passed | Should-BeFalse
+                @($names.Missing).Count | Should-Be 1
+                $names.Missing[0] | Should-MatchString '^jnino:'
 
-            $groups = $result.Checks | Where-Object { $_.Name -eq 'Groups' }
-            @($groups.Unexpected) | Should-BeCollection @('OKTALAB-Stray')
+                $groups = $result.Checks | Where-Object { $_.Name -eq 'Groups' }
+                @($groups.Unexpected) | Should-BeCollection @('OKTALAB-Stray')
+            }
         }
-    }
 
-    It 'names a membership the data lists and the org lacks, and forgives one a rule added' {
-        InModuleScope TestEnvironment {
-            $groupId = @($script:MembersByGroupId.Keys | Where-Object { $script:MembersByGroupId[$_].Count -gt 0 } | Sort-Object)[0]
-            $dropped = $script:MembersByGroupId[$groupId][0]
-            $null = $script:MembersByGroupId[$groupId].Remove($dropped)
-            $script:MembersByGroupId[$groupId].Add([PSCustomObject]@{ id = 'u-rule'; profile = [PSCustomObject]@{ login = 'rule-added@oktalab.example.com' } })
-            $groupName = ($script:Groups | Where-Object { $_.id -eq $groupId }).profile.name
+        It 'names a membership the data lists and the org lacks, and forgives one a rule added' {
+            InModuleScope TestEnvironment {
+                $groupId = @($script:MembersByGroupId.Keys | Where-Object { $script:MembersByGroupId[$_].Count -gt 0 } | Sort-Object)[0]
+                $dropped = $script:MembersByGroupId[$groupId][0]
+                $null = $script:MembersByGroupId[$groupId].Remove($dropped)
+                $script:MembersByGroupId[$groupId].Add([PSCustomObject]@{ id = 'u-rule'; profile = [PSCustomObject]@{ login = 'rule-added@oktalab.example.com' } })
+                $groupName = ($script:Groups | Where-Object { $_.id -eq $groupId }).profile.name
 
-            $check = (Test-OktaEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
-            $check.Passed | Should-BeFalse
-            @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $groupName, $dropped.profile.login)
-            @($check.Unexpected) | Should-BeCollection -Count 0
+                $check = (Test-OktaEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $groupName, $dropped.profile.login)
+                @($check.Unexpected) | Should-BeCollection -Count 0
+            }
         }
-    }
 
-    It 'counts <Check> as missing when the object of that name is not proved to be the seed''s' -ForEach @(
-        @{ Check = 'User types'; Listing = '/api/v1/meta/types/user'; Name = 'oktalabContractor' }
-        @{ Check = 'Group rules'; Listing = '/api/v1/groups/rules'; Name = 'OKTALAB-Rule-Contractors' }
-        @{ Check = 'Network zones'; Listing = '/api/v1/zones'; Name = 'OKTALAB-Suspect-Range' }
-        @{ Check = 'Policies'; Listing = '/api/v1/policies'; Name = 'OKTALAB-Admin-Session' }
-        @{ Check = 'Trusted origins'; Listing = '/api/v1/trustedOrigins'; Name = 'OKTALAB-Lab-Portal' }
-        @{ Check = 'Event hooks'; Listing = '/api/v1/eventHooks'; Name = 'OKTALAB-Group-Watcher' }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Check = $Check; Listing = $Listing; Name = $Name } {
-            param($Check, $Listing, $Name)
-            $script:LiveObject[$Listing] = @($script:LiveObject[$Listing] | ForEach-Object {
-                    if ($_.name -eq $Name) { [PSCustomObject]@{ name = $Name; type = 'OKTA_SIGN_ON' } } else { $_ }
-                })
+        It 'counts <Check> as missing when the object of that name is not proved to be the seed''s' -ForEach @(
+            @{ Check = 'User types'; Listing = '/api/v1/meta/types/user'; Name = 'oktalabContractor' }
+            @{ Check = 'Group rules'; Listing = '/api/v1/groups/rules'; Name = 'OKTALAB-Rule-Contractors' }
+            @{ Check = 'Network zones'; Listing = '/api/v1/zones'; Name = 'OKTALAB-Suspect-Range' }
+            @{ Check = 'Policies'; Listing = '/api/v1/policies'; Name = 'OKTALAB-Admin-Session' }
+            @{ Check = 'Trusted origins'; Listing = '/api/v1/trustedOrigins'; Name = 'OKTALAB-Lab-Portal' }
+            @{ Check = 'Event hooks'; Listing = '/api/v1/eventHooks'; Name = 'OKTALAB-Group-Watcher' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Check = $Check; Listing = $Listing; Name = $Name } {
+                param($Check, $Listing, $Name)
+                $script:LiveObject[$Listing] = @($script:LiveObject[$Listing] | ForEach-Object {
+                        if ($_.name -eq $Name) { [PSCustomObject]@{ name = $Name; type = 'OKTA_SIGN_ON' } } else { $_ }
+                    })
 
-            $output = @(Test-OktaEnvironment -SkipMembership -Quiet 3>&1)
-            $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-            $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+                $output = @(Test-OktaEnvironment -SkipMembership -Quiet 3>&1)
+                $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
 
-            $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
-            $failed | Should-BeCollection -Count 1
-            $failed[0].Name | Should-Be $Check
-            @($failed[0].Missing) | Should-BeCollection @($Name)
-            @($warnings | Where-Object { $_.Message -like "*'$Name'*left alone*" }) | Should-BeCollection -Count 1
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed | Should-BeCollection -Count 1
+                $failed[0].Name | Should-Be $Check
+                @($failed[0].Missing) | Should-BeCollection @($Name)
+                @($warnings | Where-Object { $_.Message -like "*'$Name'*left alone*" }) | Should-BeCollection -Count 1
+            }
         }
-    }
 
-    It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
-        InModuleScope TestEnvironment {
-            $result = Test-OktaEnvironment -SkipMembership -Quiet
-            @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
-            Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Path -like '/api/v1/groups/*/users' }
-            Should-NotInvoke Write-TestMessage
+        It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
+            InModuleScope TestEnvironment {
+                $result = Test-OktaEnvironment -SkipMembership -Quiet
+                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Path -like '/api/v1/groups/*/users' }
+                Should-NotInvoke Write-TestMessage
 
-            $null = Test-OktaEnvironment -SkipMembership
-            Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' }
+                $null = Test-OktaEnvironment -SkipMembership
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' }
+            }
         }
     }
 }

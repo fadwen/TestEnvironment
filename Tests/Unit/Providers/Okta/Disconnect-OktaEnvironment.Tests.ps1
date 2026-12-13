@@ -38,58 +38,64 @@ Describe 'Disconnect-OktaEnvironment' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'clears the stored credential' {
-        InModuleScope TestEnvironment {
-            Disconnect-OktaEnvironment -Confirm:$false
+    Context 'Core Functionality' {
 
-            Get-OktaConnection -AllowNone | Should-BeNull
+        It 'clears the stored credential' {
+            InModuleScope TestEnvironment {
+                Disconnect-OktaEnvironment -Confirm:$false
+
+                Get-OktaConnection -AllowNone | Should-BeNull
+            }
+        }
+
+        It 'leaves no Authorization header behind anywhere in module state' {
+            # Clearing a copy rather than the variable itself would pass the test above while the
+            # token stayed readable.
+            InModuleScope TestEnvironment {
+                Disconnect-OktaEnvironment -Confirm:$false
+
+                $script:OktaConnection | Should-BeNull
+            }
+        }
+
+        It 'keeps the credential under -WhatIf' {
+            # A disconnect that reports success under -WhatIf while leaving a live token in the
+            # session is the worst possible direction for this particular function to be wrong in.
+            InModuleScope TestEnvironment {
+                Disconnect-OktaEnvironment -WhatIf
+
+                (Get-OktaConnection).AuthorizationHeader | Should-Be 'SSWS a-real-looking-token'
+            }
+        }
+
+        It 'is a no-op when nothing is connected' {
+            # It belongs in a finally block, where throwing would mask the real failure.
+            InModuleScope TestEnvironment {
+                $script:OktaConnection = $null
+
+                Disconnect-OktaEnvironment -Confirm:$false
+
+                Get-OktaConnection -AllowNone | Should-BeNull
+                Should-NotInvoke Write-TestMessage
+            }
+        }
+
+        It 'names the org it is disconnecting from' {
+            InModuleScope TestEnvironment {
+                Disconnect-OktaEnvironment -Confirm:$false
+                Should-Invoke Write-TestMessage -Times 1 -Exactly
+            }
         }
     }
 
-    It 'leaves no Authorization header behind anywhere in module state' {
-        # Clearing a copy rather than the variable itself would pass the test above while the
-        # token stayed readable.
-        InModuleScope TestEnvironment {
-            Disconnect-OktaEnvironment -Confirm:$false
+    Context 'Error Handling' {
 
-            $script:OktaConnection | Should-BeNull
-        }
-    }
+        It 'makes the next call demand a reconnection rather than failing obscurely' {
+            InModuleScope TestEnvironment {
+                Disconnect-OktaEnvironment -Confirm:$false
 
-    It 'makes the next call demand a reconnection rather than failing obscurely' {
-        InModuleScope TestEnvironment {
-            Disconnect-OktaEnvironment -Confirm:$false
-
-            { Get-OktaConnection } | Should-Throw -ExceptionMessage '*Connect-TestEnvironment -Provider Okta*'
-        }
-    }
-
-    It 'keeps the credential under -WhatIf' {
-        # A disconnect that reports success under -WhatIf while leaving a live token in the
-        # session is the worst possible direction for this particular function to be wrong in.
-        InModuleScope TestEnvironment {
-            Disconnect-OktaEnvironment -WhatIf
-
-            (Get-OktaConnection).AuthorizationHeader | Should-Be 'SSWS a-real-looking-token'
-        }
-    }
-
-    It 'is a no-op when nothing is connected' {
-        # It belongs in a finally block, where throwing would mask the real failure.
-        InModuleScope TestEnvironment {
-            $script:OktaConnection = $null
-
-            Disconnect-OktaEnvironment -Confirm:$false
-
-            Get-OktaConnection -AllowNone | Should-BeNull
-            Should-NotInvoke Write-TestMessage
-        }
-    }
-
-    It 'names the org it is disconnecting from' {
-        InModuleScope TestEnvironment {
-            Disconnect-OktaEnvironment -Confirm:$false
-            Should-Invoke Write-TestMessage -Times 1 -Exactly
+                { Get-OktaConnection } | Should-Throw -ExceptionMessage '*Connect-TestEnvironment -Provider Okta*'
+            }
         }
     }
 }

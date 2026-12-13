@@ -99,22 +99,6 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'falls back to the client id when the app instance cannot be read' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-OktaRequest {
-                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') { return @() }
-                    if ($Path -eq '/oauth2/v1/clients') {
-                        return [PSCustomObject]@{ client_id = 'cid1' }
-                    }
-                    if ($Method -eq 'GET' -and $Path -like '/api/v1/apps/*') { throw 'HTTP 404' }
-                    return $null
-                }
-
-                $r = New-OktaServiceApp -PassThru -Confirm:$false
-                $r.AppId | Should-Be 'cid1'
-            }
-        }
-
         It 'grants every requested scope and assigns every requested role' {
             InModuleScope TestEnvironment {
                 $appArgs = @{
@@ -151,187 +135,231 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 "$warned" | Should-MatchString 'okta\.clients\.manage'
             }
         }
-    }
 
-    Context 'Replacing An Existing App' -Tag 'Security' {
+        Context 'Replacing An Existing App' -Tag 'Security' {
 
-        It 'refuses to create a second app with the same label' {
-            # Re-registering produces a second app rather than replacing the first, and the
-            # credential file for the old one is overwritten - so its key is gone while the app
-            # itself still exists and still has SUPER_ADMIN.
-            InModuleScope TestEnvironment {
-                Mock Invoke-OktaRequest {
-                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
-                        return @([PSCustomObject]@{
-                                id = 'existing1'; label = 'OKTALAB Test Environment Automation'
-                            })
+            It 'deactivates before deleting when replacing with -Force' {
+                # Okta refuses to delete an active app, so a missing deactivate turns -Force into
+                # a failure that leaves the old app in place.
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OktaRequest {
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
+                            return @([PSCustomObject]@{
+                                    id = 'existing1'; label = 'OKTALAB Test Environment Automation'
+                                })
+                        }
+                        if ($Path -eq '/oauth2/v1/clients') {
+                            return [PSCustomObject]@{ client_id = 'cid1' }
+                        }
+                        if ($Method -eq 'GET' -and $Path -like '/api/v1/apps/*') {
+                            return [PSCustomObject]@{ id = 'app1' }
+                        }
+                        return $null
                     }
-                    return $null
-                }
 
-                { New-OktaServiceApp -Confirm:$false } |
-                    Should-Throw -ExceptionMessage '*already exists*'
+                    $null = New-OktaServiceApp -Force -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/api/v1/apps/existing1/lifecycle/deactivate'
+                    }
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/existing1'
+                    }
+                }
+            }
+        }
+
+        Context 'Credential Protection' -Tag 'Security' {
+
+            It 'passes the vault through when asked for SecretStore' {
+                InModuleScope TestEnvironment {
+                    # Mocked because the real one reaches the machine's SecretStore, which is per
+                    # user and shared with anything else that has ever used it. This test asks one
+                    # question - is -VaultName forwarded - and it was answering it only on machines
+                    # whose store happened to open with the module's default password. It began
+                    # failing the moment the Okta provider started using Core's vault helper, whose
+                    # default differs from the one this workstation's store was configured with,
+                    # which is a fact about the workstation rather than about the code under test.
+                    Mock Initialize-TestSecretVault {
+                        [PSCustomObject]@{ VaultName = $VaultName; Available = $true; Created = $false }
+                    }
+                    Mock Export-OktaAppCredential {
+                        @{ Protection = 'SecretStore'; VaultName = 'MyVault'; FileProtected = $true }
+                    }
+
+                    $r = New-OktaServiceApp -UseSecretStore -VaultName MyVault -PassThru -Confirm:$false
+
+                    $r.Protection | Should-Be 'SecretStore'
+                    Should-Invoke Export-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
+                        $UseSecretStore -and $VaultName -eq 'MyVault'
+                    }
+                }
+            }
+
+            It 'says so when the private key ends up unencrypted' {
+                # An unprotected key is a state the user can fix, but only if they are told they
+                # are in it. Recording it only in the file would not reach anyone.
+                InModuleScope TestEnvironment {
+                    Mock Export-OktaAppCredential {
+                        @{ Protection = 'None'; VaultName = $null; FileProtected = $true }
+                    }
+
+                    $r = New-OktaServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                    @($r.Warnings | Where-Object { $_ -match 'UNENCRYPTED' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'says so when the file could not be locked down' {
+                InModuleScope TestEnvironment {
+                    Mock Export-OktaAppCredential {
+                        @{ Protection = 'DPAPI'; VaultName = $null; FileProtected = $false }
+                    }
+
+                    $r = New-OktaServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                    @($r.Warnings | Where-Object { $_ -match 'could not be' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+        }
+
+        Context 'API Token Revocation' -Tag 'Security' {
+
+            It 'revokes the named token once the new app has issued one' {
+                InModuleScope TestEnvironment {
+                    $r = New-OktaServiceApp -RevokeApiToken bootstrap -PassThru -Confirm:$false
+
+                    $r.ApiTokenRevoked | Should-Be 'bootstrap'
+                    Should-Invoke Revoke-OktaApiToken -Times 1 -Exactly -ParameterFilter {
+                        $TokenId -eq 'tok1'
+                    }
+                }
+            }
+
+            It 'leaves the token alone when no revocation was asked for' {
+                InModuleScope TestEnvironment {
+                    $r = New-OktaServiceApp -PassThru -Confirm:$false
+
+                    Should-NotInvoke Revoke-OktaApiToken
+                    Should-NotInvoke Resolve-OktaApiToken
+                    $r.ApiTokenRevoked | Should-BeNull
+                }
+            }
+        }
+
+        It 'registers nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaServiceApp -WhatIf
 
                 Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                     $Path -eq '/oauth2/v1/clients'
                 }
+                Should-NotInvoke New-OktaRsaKeyPair
+                Should-NotInvoke Export-OktaAppCredential
             }
         }
 
-        It 'deactivates before deleting when replacing with -Force' {
-            # Okta refuses to delete an active app, so a missing deactivate turns -Force into
-            # a failure that leaves the old app in place.
+        It 'revokes nothing under -WhatIf, even when a token is named' {
             InModuleScope TestEnvironment {
-                Mock Invoke-OktaRequest {
-                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
-                        return @([PSCustomObject]@{
-                                id = 'existing1'; label = 'OKTALAB Test Environment Automation'
-                            })
-                    }
-                    if ($Path -eq '/oauth2/v1/clients') {
-                        return [PSCustomObject]@{ client_id = 'cid1' }
-                    }
-                    if ($Method -eq 'GET' -and $Path -like '/api/v1/apps/*') {
-                        return [PSCustomObject]@{ id = 'app1' }
-                    }
-                    return $null
-                }
-
-                $null = New-OktaServiceApp -Force -PassThru -Confirm:$false
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/api/v1/apps/existing1/lifecycle/deactivate'
-                }
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/existing1'
-                }
-            }
-        }
-    }
-
-    Context 'Credential Protection' -Tag 'Security' {
-
-        It 'passes the vault through when asked for SecretStore' {
-            InModuleScope TestEnvironment {
-                # Mocked because the real one reaches the machine's SecretStore, which is per
-                # user and shared with anything else that has ever used it. This test asks one
-                # question - is -VaultName forwarded - and it was answering it only on machines
-                # whose store happened to open with the module's default password. It began
-                # failing the moment the Okta provider started using Core's vault helper, whose
-                # default differs from the one this workstation's store was configured with,
-                # which is a fact about the workstation rather than about the code under test.
-                Mock Initialize-TestSecretVault {
-                    [PSCustomObject]@{ VaultName = $VaultName; Available = $true; Created = $false }
-                }
-                Mock Export-OktaAppCredential {
-                    @{ Protection = 'SecretStore'; VaultName = 'MyVault'; FileProtected = $true }
-                }
-
-                $r = New-OktaServiceApp -UseSecretStore -VaultName MyVault -PassThru -Confirm:$false
-
-                $r.Protection | Should-Be 'SecretStore'
-                Should-Invoke Export-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
-                    $UseSecretStore -and $VaultName -eq 'MyVault'
-                }
-            }
-        }
-
-        It 'says so when the private key ends up unencrypted' {
-            # An unprotected key is a state the user can fix, but only if they are told they
-            # are in it. Recording it only in the file would not reach anyone.
-            InModuleScope TestEnvironment {
-                Mock Export-OktaAppCredential {
-                    @{ Protection = 'None'; VaultName = $null; FileProtected = $true }
-                }
-
-                $r = New-OktaServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-                @($r.Warnings | Where-Object { $_ -match 'UNENCRYPTED' }) |
-                    Should-BeCollection -Count 1
-            }
-        }
-
-        It 'says so when the file could not be locked down' {
-            InModuleScope TestEnvironment {
-                Mock Export-OktaAppCredential {
-                    @{ Protection = 'DPAPI'; VaultName = $null; FileProtected = $false }
-                }
-
-                $r = New-OktaServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-                @($r.Warnings | Where-Object { $_ -match 'could not be' }) |
-                    Should-BeCollection -Count 1
-            }
-        }
-    }
-
-    Context 'API Token Revocation' -Tag 'Security' {
-
-        It 'revokes the named token once the new app has issued one' {
-            InModuleScope TestEnvironment {
-                $r = New-OktaServiceApp -RevokeApiToken bootstrap -PassThru -Confirm:$false
-
-                $r.ApiTokenRevoked | Should-Be 'bootstrap'
-                Should-Invoke Revoke-OktaApiToken -Times 1 -Exactly -ParameterFilter {
-                    $TokenId -eq 'tok1'
-                }
-            }
-        }
-
-        It 'does not revoke when the new app could not issue a token' {
-            # The interlock that matters most. Revocation is irreversible, and rotating this
-            # app's key later needs an SSWS token - so throwing the bootstrap credential away
-            # before its replacement works leaves no route back except the admin console.
-            InModuleScope TestEnvironment {
-                Mock Get-OktaAccessToken { throw 'HTTP 403 grant not yet propagated' }
-
-                $appArgs = @{
-                    RevokeApiToken = 'bootstrap'
-                    PassThru = $true
-                    Confirm = $false
-                    WarningAction = 'SilentlyContinue'
-                }
-                $r = New-OktaServiceApp @appArgs
+                $null = New-OktaServiceApp -RevokeApiToken bootstrap -WhatIf
 
                 Should-NotInvoke Revoke-OktaApiToken
-                Should-NotInvoke Resolve-OktaApiToken
-                $r.ApiTokenRevoked | Should-BeNull
-                @($r.Warnings | Where-Object { $_ -match 'unproven' }) | Should-BeCollection -Count 1
-            }
-        }
-
-        It 'revokes nothing when the token name cannot be resolved' {
-            # An ambiguous or unknown name is refused rather than guessed at. An org routinely
-            # holds several tokens, and guessing would eventually revoke somebody's CI.
-            InModuleScope TestEnvironment {
-                Mock Resolve-OktaApiToken { throw "More than one token matches 'bootstrap'" }
-
-                $appArgs = @{
-                    RevokeApiToken = 'bootstrap'
-                    PassThru = $true
-                    Confirm = $false
-                    WarningAction = 'SilentlyContinue'
-                }
-                $r = New-OktaServiceApp @appArgs
-
-                Should-NotInvoke Revoke-OktaApiToken
-                $r.ApiTokenRevoked | Should-BeNull
-                @($r.Warnings | Where-Object { $_ -match 'Could not revoke' }) |
-                    Should-BeCollection -Count 1
-            }
-        }
-
-        It 'leaves the token alone when no revocation was asked for' {
-            InModuleScope TestEnvironment {
-                $r = New-OktaServiceApp -PassThru -Confirm:$false
-
-                Should-NotInvoke Revoke-OktaApiToken
-                $r.ApiTokenRevoked | Should-BeNull
             }
         }
     }
 
     Context 'Error Handling' {
+
+        It 'falls back to the client id when the app instance cannot be read' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') { return @() }
+                    if ($Path -eq '/oauth2/v1/clients') {
+                        return [PSCustomObject]@{ client_id = 'cid1' }
+                    }
+                    if ($Method -eq 'GET' -and $Path -like '/api/v1/apps/*') { throw 'HTTP 404' }
+                    return $null
+                }
+
+                $r = New-OktaServiceApp -PassThru -Confirm:$false
+                $r.AppId | Should-Be 'cid1'
+            }
+        }
+
+        Context 'Replacing An Existing App' -Tag 'Security' {
+
+            It 'refuses to create a second app with the same label' {
+                # Re-registering produces a second app rather than replacing the first, and the
+                # credential file for the old one is overwritten - so its key is gone while the app
+                # itself still exists and still has SUPER_ADMIN.
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OktaRequest {
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
+                            return @([PSCustomObject]@{
+                                    id = 'existing1'; label = 'OKTALAB Test Environment Automation'
+                                })
+                        }
+                        return $null
+                    }
+
+                    { New-OktaServiceApp -Confirm:$false } |
+                        Should-Throw -ExceptionMessage '*already exists*'
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Path -eq '/oauth2/v1/clients'
+                    }
+                }
+            }
+        }
+
+        Context 'API Token Revocation' -Tag 'Security' {
+
+            It 'does not revoke when the new app could not issue a token' {
+                # The interlock that matters most. Revocation is irreversible, and rotating this
+                # app's key later needs an SSWS token - so throwing the bootstrap credential away
+                # before its replacement works leaves no route back except the admin console.
+                InModuleScope TestEnvironment {
+                    Mock Get-OktaAccessToken { throw 'HTTP 403 grant not yet propagated' }
+
+                    $appArgs = @{
+                        RevokeApiToken = 'bootstrap'
+                        PassThru = $true
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $r = New-OktaServiceApp @appArgs
+
+                    Should-NotInvoke Revoke-OktaApiToken
+                    Should-NotInvoke Resolve-OktaApiToken
+                    $r.ApiTokenRevoked | Should-BeNull
+                    @($r.Warnings | Where-Object { $_ -match 'unproven' }) | Should-BeCollection -Count 1
+                }
+            }
+
+            It 'revokes nothing when the token name cannot be resolved' {
+                # An ambiguous or unknown name is refused rather than guessed at. An org routinely
+                # holds several tokens, and guessing would eventually revoke somebody's CI.
+                InModuleScope TestEnvironment {
+                    Mock Resolve-OktaApiToken { throw "More than one token matches 'bootstrap'" }
+
+                    $appArgs = @{
+                        RevokeApiToken = 'bootstrap'
+                        PassThru = $true
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $r = New-OktaServiceApp @appArgs
+
+                    Should-NotInvoke Revoke-OktaApiToken
+                    $r.ApiTokenRevoked | Should-BeNull
+                    $r.ClientId | Should-Be 'cid1'
+                    @($r.Warnings | Where-Object { $_ -match 'Could not revoke' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+        }
 
         It 'keeps going when a single scope grant fails, and reports which' {
             # A partially granted app is recoverable by hand; a failed run that created the app
@@ -385,29 +413,6 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
                 @($r.AdminRoles) | Should-BeCollection -Count 0
                 @($r.Warnings | Where-Object { $_ -match '403' }) | Should-BeCollection -Count 1
-            }
-        }
-    }
-
-    Context 'Safety' {
-
-        It 'registers nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = New-OktaServiceApp -WhatIf
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Path -eq '/oauth2/v1/clients'
-                }
-                Should-NotInvoke New-OktaRsaKeyPair
-                Should-NotInvoke Export-OktaAppCredential
-            }
-        }
-
-        It 'revokes nothing under -WhatIf, even when a token is named' {
-            InModuleScope TestEnvironment {
-                $null = New-OktaServiceApp -RevokeApiToken bootstrap -WhatIf
-
-                Should-NotInvoke Revoke-OktaApiToken
             }
         }
     }

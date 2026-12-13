@@ -45,162 +45,189 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
         }
     }
 
-    Context 'Schema Fan-Out' {
+    Context 'Parameter Validation' {
 
-        It 'writes a schema update for the default type and for each named type' {
+        It 'throws on an attribute the CSV does not define' {
             InModuleScope TestEnvironment {
-                $r = New-OktaProfileAttribute -PassThru -Confirm:$false
-
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly
-                @($r.Errors) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'sends every shared attribute to both schemas' {
-            # labSeedTag is the one that matters most: teardown finds what it owns by it, so a
-            # contractor whose schema lacks it cannot be marked and cannot be cleaned up.
-            InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -PassThru -Confirm:$false
-
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/api/v1/meta/schemas/user/default' -and
-                    $Body.definitions.custom.properties.Contains('labSeedTag')
-                }
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/api/v1/meta/schemas/user/osc-Contractor' -and
-                    $Body.definitions.custom.properties.Contains('labSeedTag')
-                }
-            }
-        }
-
-        It 'keeps a type-specific attribute off the default schema' {
-            # labAgencyName being invisible to a default-schema export is the property the
-            # Contractor type exists to give the lab. Leaking it onto the default schema would
-            # quietly remove the thing under test.
-            InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -PassThru -Confirm:$false
-
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/api/v1/meta/schemas/user/osc-Contractor' -and
-                    $Body.definitions.custom.properties.Contains('labAgencyName') -and
-                    $Body.definitions.custom.properties.Contains('labPurchaseOrder')
-                }
-                Should-NotInvoke Invoke-OktaPendingCleanupRequest -ParameterFilter {
-                    $Path -eq '/api/v1/meta/schemas/user/default' -and
-                    $Body.definitions.custom.properties.Contains('labAgencyName')
-                }
+                { New-OktaProfileAttribute -Attribute labNotReal -Confirm:$false } |
+                    Should-Throw -ExceptionMessage '*labNotReal*'
             }
         }
     }
 
-    Context 'Property Construction' {
+    Context 'Core Functionality' {
 
-        It 'generates oneOf from the same list as enum, so the two agree' {
-            # Okta rejects the schema if they disagree, and they are easy to let drift apart
-            # if oneOf is ever maintained separately.
-            InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -Attribute labClearanceLevel -PassThru -Confirm:$false
+        Context 'Schema Fan-Out' {
 
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
-                    $p = $Body.definitions.custom.properties['labClearanceLevel']
-                    @($p.enum) -join ',' -eq 'Low,Standard,High' -and
-                    (@($p.oneOf | ForEach-Object { $_.const }) -join ',') -eq 'Low,Standard,High' -and
-                    (@($p.oneOf | ForEach-Object { $_.title }) -join ',') -eq 'Low,Standard,High'
+            It 'writes a schema update for the default type and for each named type' {
+                InModuleScope TestEnvironment {
+                    $r = New-OktaProfileAttribute -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly
+                    @($r.Errors) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'sends every shared attribute to both schemas' {
+                # labSeedTag is the one that matters most: teardown finds what it owns by it, so a
+                # contractor whose schema lacks it cannot be marked and cannot be cleaned up.
+                InModuleScope TestEnvironment {
+                    $null = New-OktaProfileAttribute -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/api/v1/meta/schemas/user/default' -and
+                        $Body.definitions.custom.properties.Contains('labSeedTag')
+                    }
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/api/v1/meta/schemas/user/osc-Contractor' -and
+                        $Body.definitions.custom.properties.Contains('labSeedTag')
+                    }
+                }
+            }
+
+            It 'keeps a type-specific attribute off the default schema' {
+                # labAgencyName being invisible to a default-schema export is the property the
+                # Contractor type exists to give the lab. Leaking it onto the default schema would
+                # quietly remove the thing under test.
+                InModuleScope TestEnvironment {
+                    $null = New-OktaProfileAttribute -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/api/v1/meta/schemas/user/osc-Contractor' -and
+                        $Body.definitions.custom.properties.Contains('labAgencyName') -and
+                        $Body.definitions.custom.properties.Contains('labPurchaseOrder')
+                    }
+                    Should-NotInvoke Invoke-OktaPendingCleanupRequest -ParameterFilter {
+                        $Path -eq '/api/v1/meta/schemas/user/default' -and
+                        $Body.definitions.custom.properties.Contains('labAgencyName')
+                    }
                 }
             }
         }
 
-        It 'gives an array attribute an item type and disables union' {
-            InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -Attribute labEntitlements -PassThru -Confirm:$false
+        Context 'Property Construction' {
 
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
-                    $p = $Body.definitions.custom.properties['labEntitlements']
-                    $p.type -eq 'array' -and $p.items.type -eq 'string' -and $p.union -eq 'DISABLE'
+            It 'generates oneOf from the same list as enum, so the two agree' {
+                # Okta rejects the schema if they disagree, and they are easy to let drift apart
+                # if oneOf is ever maintained separately.
+                InModuleScope TestEnvironment {
+                    $null = New-OktaProfileAttribute -Attribute labClearanceLevel -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
+                        $p = $Body.definitions.custom.properties['labClearanceLevel']
+                        @($p.enum) -join ',' -eq 'Low,Standard,High' -and
+                        (@($p.oneOf | ForEach-Object { $_.const }) -join ',') -eq 'Low,Standard,High' -and
+                        (@($p.oneOf | ForEach-Object { $_.title }) -join ',') -eq 'Low,Standard,High'
+                    }
+                }
+            }
+
+            It 'gives an array attribute an item type and disables union' {
+                InModuleScope TestEnvironment {
+                    $null = New-OktaProfileAttribute -Attribute labEntitlements -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
+                        $p = $Body.definitions.custom.properties['labEntitlements']
+                        $p.type -eq 'array' -and $p.items.type -eq 'string' -and $p.union -eq 'DISABLE'
+                    }
+                }
+            }
+
+            It 'sends length constraints only for the attribute that declares them' {
+                # A minLength on a boolean is a 400, not a no-op, so "omitted" and "sent empty"
+                # are very different outcomes.
+                InModuleScope TestEnvironment {
+                    $null = New-OktaProfileAttribute -Attribute labBadgeId, labIsContractor -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
+                        $badge = $Body.definitions.custom.properties['labBadgeId']
+                        $flag = $Body.definitions.custom.properties['labIsContractor']
+                        $badge.minLength -eq 4 -and $badge.maxLength -eq 12 -and
+                        -not $flag.Contains('minLength') -and -not $flag.Contains('maxLength') -and
+                        $flag.type -eq 'boolean'
+                    }
+                }
+            }
+
+            It 'reports each applied attribute once per schema it was written to' {
+                InModuleScope TestEnvironment {
+                    $r = New-OktaProfileAttribute -PassThru -Confirm:$false
+
+                    # Eight shared attributes on the default schema, the same eight plus two
+                    # contractor-only ones on the Contractor schema.
+                    @($r.Applied) | Should-BeCollection -Count 18
+                    @($r.Removed) | Should-BeCollection -Count 0
                 }
             }
         }
 
-        It 'sends length constraints only for the attribute that declares them' {
-            # A minLength on a boolean is a 400, not a no-op, so "omitted" and "sent empty"
-            # are very different outcomes.
-            InModuleScope TestEnvironment {
-                $null = New-OktaProfileAttribute -Attribute labBadgeId, labIsContractor -PassThru -Confirm:$false
+        Context 'Removal' {
 
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
-                    $badge = $Body.definitions.custom.properties['labBadgeId']
-                    $flag = $Body.definitions.custom.properties['labIsContractor']
-                    $badge.minLength -eq 4 -and $badge.maxLength -eq 12 -and
-                    -not $flag.Contains('minLength') -and -not $flag.Contains('maxLength') -and
-                    $flag.type -eq 'boolean'
+            It 'nulls each property out rather than sending its definition' {
+                # Okta deletes a custom property when it is set to null; sending the definition
+                # again would recreate exactly what teardown is trying to remove.
+                InModuleScope TestEnvironment {
+                    $r = New-OktaProfileAttribute -Remove -PassThru -Confirm:$false
+
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
+                        $props = $Body.definitions.custom.properties
+                        @($props.Keys).Count -gt 0 -and
+                        @($props.Keys | Where-Object { $null -ne $props[$_] }).Count -eq 0
+                    }
+                    @($r.Removed) | Should-BeCollection -Count 18
+                    @($r.Applied) | Should-BeCollection -Count 0
                 }
             }
         }
 
-        It 'reports each applied attribute once per schema it was written to' {
+        It 'changes no schema under -WhatIf, and reports what it would have done' {
             InModuleScope TestEnvironment {
-                $r = New-OktaProfileAttribute -PassThru -Confirm:$false
+                $r = New-OktaProfileAttribute -WhatIf -PassThru
 
-                # Eight shared attributes on the default schema, the same eight plus two
-                # contractor-only ones on the Contractor schema.
-                @($r.Applied) | Should-BeCollection -Count 18
-                @($r.Removed) | Should-BeCollection -Count 0
-            }
-        }
-    }
-
-    Context 'Removal' {
-
-        It 'nulls each property out rather than sending its definition' {
-            # Okta deletes a custom property when it is set to null; sending the definition
-            # again would recreate exactly what teardown is trying to remove.
-            InModuleScope TestEnvironment {
-                $r = New-OktaProfileAttribute -Remove -PassThru -Confirm:$false
-
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly -ParameterFilter {
-                    $props = $Body.definitions.custom.properties
-                    @($props.Keys).Count -gt 0 -and
-                    @($props.Keys | Where-Object { $null -ne $props[$_] }).Count -eq 0
-                }
-                @($r.Removed) | Should-BeCollection -Count 18
+                Should-NotInvoke Invoke-OktaPendingCleanupRequest
+                @($r.Skipped) | Should-BeCollection -Count 18
                 @($r.Applied) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'treats a missing user type as already done when removing' {
-            # Teardown runs after the type may already be gone. That is the desired end state,
-            # so it must not be reported as a failure.
-            InModuleScope TestEnvironment {
-                Mock Get-OktaSchemaPath {
-                    if ($UserTypeKey) { throw "User type '$UserTypeKey' was not found" }
-                    return '/api/v1/meta/schemas/user/default'
-                }
-
-                $r = New-OktaProfileAttribute -Remove -PassThru -Confirm:$false
-
-                @($r.Errors) | Should-BeCollection -Count 0
-                Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly
-            }
-        }
-
-        It 'reports a missing user type as an error when adding' {
-            # Adding is the opposite case: the type should be there, and continuing silently
-            # would leave contractors without the shared attributes.
-            InModuleScope TestEnvironment {
-                Mock Get-OktaSchemaPath {
-                    if ($UserTypeKey) { throw "User type '$UserTypeKey' was not found" }
-                    return '/api/v1/meta/schemas/user/default'
-                }
-
-                $r = New-OktaProfileAttribute -PassThru -Confirm:$false -ErrorAction SilentlyContinue
-
-                @($r.Errors) | Should-BeCollection -Count 1
-                $r.Errors[0] | Should-MatchString 'Contractor'
             }
         }
     }
 
     Context 'Error Handling' {
+
+        Context 'Removal' {
+
+            It 'treats a missing user type as already done when removing' {
+                # Teardown runs after the type may already be gone. That is the desired end state,
+                # so it must not be reported as a failure.
+                InModuleScope TestEnvironment {
+                    Mock Get-OktaSchemaPath {
+                        if ($UserTypeKey) { throw "User type '$UserTypeKey' was not found" }
+                        return '/api/v1/meta/schemas/user/default'
+                    }
+
+                    $r = New-OktaProfileAttribute -Remove -PassThru -Confirm:$false
+
+                    @($r.Errors) | Should-BeCollection -Count 0
+                    @($r.Removed) | Should-BeCollection -Count 8
+                    Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly
+                }
+            }
+
+            It 'reports a missing user type as an error when adding' {
+                # Adding is the opposite case: the type should be there, and continuing silently
+                # would leave contractors without the shared attributes.
+                InModuleScope TestEnvironment {
+                    Mock Get-OktaSchemaPath {
+                        if ($UserTypeKey) { throw "User type '$UserTypeKey' was not found" }
+                        return '/api/v1/meta/schemas/user/default'
+                    }
+
+                    $r = New-OktaProfileAttribute -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+                    @($r.Errors) | Should-BeCollection -Count 1
+                    $r.Errors[0] | Should-MatchString 'Contractor'
+                }
+            }
+        }
 
         It 'records a schema update that fails and names the schema' {
             InModuleScope TestEnvironment {
@@ -211,26 +238,6 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                 @($r.Errors) | Should-BeCollection -Count 2
                 @($r.Applied) | Should-BeCollection -Count 0
                 $r.Errors[0] | Should-MatchString 'default user schema'
-            }
-        }
-
-        It 'throws on an attribute the CSV does not define' {
-            InModuleScope TestEnvironment {
-                { New-OktaProfileAttribute -Attribute labNotReal -Confirm:$false } |
-                    Should-Throw -ExceptionMessage '*labNotReal*'
-            }
-        }
-    }
-
-    Context 'Safety' {
-
-        It 'changes no schema under -WhatIf, and reports what it would have done' {
-            InModuleScope TestEnvironment {
-                $r = New-OktaProfileAttribute -WhatIf -PassThru
-
-                Should-NotInvoke Invoke-OktaPendingCleanupRequest
-                @($r.Skipped) | Should-BeCollection -Count 18
-                @($r.Applied) | Should-BeCollection -Count 0
             }
         }
     }

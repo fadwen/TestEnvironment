@@ -67,106 +67,112 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'creates every seeded policy' {
-        InModuleScope TestEnvironment {
-            $r = New-OktaPolicy -PassThru -Confirm:$false
-            $r.CreatedPolicies | Should-Be 3
-        }
-    }
+    Context 'Core Functionality' {
 
-    It 'scopes every policy to at least one group' {
-        # The safety property. An Okta policy without a group condition applies org-wide.
-        InModuleScope TestEnvironment {
-            $null = New-OktaPolicy -PassThru -Confirm:$false
-
-            Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/api/v1/policies' -and
-                @($Body.conditions.people.groups.include).Count -eq 0
+        It 'creates every seeded policy' {
+            InModuleScope TestEnvironment {
+                $r = New-OktaPolicy -PassThru -Confirm:$false
+                $r.CreatedPolicies | Should-Be 3
             }
         }
-    }
 
-    It 'refuses to create a policy when its groups do not resolve' {
-        # Rather than creating an unscoped one that applies to everybody.
-        InModuleScope TestEnvironment {
-            Mock Get-OktaSeededGroup { @() }
+        It 'scopes every policy to at least one group' {
+            # The safety property. An Okta policy without a group condition applies org-wide.
+            InModuleScope TestEnvironment {
+                $null = New-OktaPolicy -PassThru -Confirm:$false
 
-            $r = New-OktaPolicy -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-            $r.CreatedPolicies | Should-Be 0
-            Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/api/v1/policies'
-            }
-            (@($r.Errors) -join ' ') | Should-MatchString 'whole org'
-        }
-    }
-
-    It 'attaches the network zone to the rule that names one' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaPolicy -PolicyName Admin-Session -PassThru -Confirm:$false
-
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $Method -eq 'POST' -and $Path -like '*/rules' -and
-                $Body.conditions.network.connection -eq 'ZONE' -and
-                $Body.conditions.network.include -contains 'nzo1'
-            }
-        }
-    }
-
-    It 'falls back to ANYWHERE for a rule that names no zone' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaPolicy -PolicyName Standard-Session -PassThru -Confirm:$false
-
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $Method -eq 'POST' -and $Path -like '*/rules' -and
-                $Body.conditions.network.connection -eq 'ANYWHERE'
-            }
-        }
-    }
-
-    It 'still creates the rule when the named zone is missing, and says so' {
-        # A missing zone should not cost you the policy; it should cost you the restriction,
-        # loudly. Silently creating an ALLOW-from-anywhere rule that was meant to be
-        # zone-restricted is the dangerous version of this.
-        InModuleScope TestEnvironment {
-            Mock Invoke-OktaRequest {
-                if ($Method -eq 'GET' -and $Path -eq '/api/v1/zones') { return @() }
-                if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') { return @() }
-                if ($Method -eq 'GET' -and $Path -like '*/rules') { return @() }
-                if ($Method -eq 'POST' -and $Path -eq '/api/v1/policies') {
-                    return [PSCustomObject]@{ id = '00pX'; name = $Body.name; priority = 1 }
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/api/v1/policies' -and
+                    @($Body.conditions.people.groups.include).Count -eq 0
                 }
-                return $null
             }
+        }
 
-            $r = New-OktaPolicy -PolicyName Admin-Session -PassThru -Confirm:$false -WarningAction SilentlyContinue
+        It 'attaches the network zone to the rule that names one' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaPolicy -PolicyName Admin-Session -PassThru -Confirm:$false
 
-            $r.RulesCreated | Should-Be 1
-            (@($r.Errors) -join ' ') | Should-MatchString 'does not exist'
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like '*/rules' -and
+                    $Body.conditions.network.connection -eq 'ZONE' -and
+                    $Body.conditions.network.include -contains 'nzo1'
+                }
+            }
+        }
+
+        It 'falls back to ANYWHERE for a rule that names no zone' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaPolicy -PolicyName Standard-Session -PassThru -Confirm:$false
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like '*/rules' -and
+                    $Body.conditions.network.connection -eq 'ANYWHERE'
+                }
+            }
+        }
+
+        It 'sends password settings only for the password policy' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaPolicy -PassThru -Confirm:$false
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/api/v1/policies' -and
+                    $Body.type -eq 'PASSWORD' -and $Body.settings.password.complexity.minLength -eq 14
+                }
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/api/v1/policies' -and
+                    $Body.type -eq 'OKTA_SIGN_ON' -and $Body.settings
+                }
+            }
+        }
+
+        It 'creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaPolicy -WhatIf
+
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/api/v1/policies'
+                }
+            }
         }
     }
 
-    It 'sends password settings only for the password policy' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaPolicy -PassThru -Confirm:$false
+    Context 'Error Handling' {
 
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/api/v1/policies' -and
-                $Body.type -eq 'PASSWORD' -and $Body.settings.password.complexity.minLength -eq 14
-            }
-            Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/api/v1/policies' -and
-                $Body.type -eq 'OKTA_SIGN_ON' -and $Body.settings
+        It 'refuses to create a policy when its groups do not resolve' {
+            # Rather than creating an unscoped one that applies to everybody.
+            InModuleScope TestEnvironment {
+                Mock Get-OktaSeededGroup { @() }
+
+                $r = New-OktaPolicy -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.CreatedPolicies | Should-Be 0
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/api/v1/policies'
+                }
+                (@($r.Errors) -join ' ') | Should-MatchString 'whole org'
             }
         }
-    }
 
-    It 'creates nothing under -WhatIf' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaPolicy -WhatIf
+        It 'still creates the rule when the named zone is missing, and says so' {
+            # A missing zone should not cost you the policy; it should cost you the restriction,
+            # loudly. Silently creating an ALLOW-from-anywhere rule that was meant to be
+            # zone-restricted is the dangerous version of this.
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/zones') { return @() }
+                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') { return @() }
+                    if ($Method -eq 'GET' -and $Path -like '*/rules') { return @() }
+                    if ($Method -eq 'POST' -and $Path -eq '/api/v1/policies') {
+                        return [PSCustomObject]@{ id = '00pX'; name = $Body.name; priority = 1 }
+                    }
+                    return $null
+                }
 
-            Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/api/v1/policies'
+                $r = New-OktaPolicy -PolicyName Admin-Session -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $r.RulesCreated | Should-Be 1
+                (@($r.Errors) -join ' ') | Should-MatchString 'does not exist'
             }
         }
     }

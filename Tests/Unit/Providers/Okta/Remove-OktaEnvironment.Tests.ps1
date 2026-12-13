@@ -179,545 +179,546 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
         }
     }
 
-    Context 'WhatIf must win over Force' {
+    Context 'Core Functionality' {
 
-        It 'deletes no users' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -WhatIf
+        Context 'WhatIf must win over Force' {
 
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -match '^/api/v1/users/'
-                }
-            }
-        }
+            It 'deletes no users' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -WhatIf
 
-        It 'does not even deactivate a user' {
-            # The quieter half of the same bug. A deactivation that -WhatIf was meant to skip
-            # locks eight people out and reports that it did nothing.
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -WhatIf
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'POST' -and $Path -match '/lifecycle/deactivate$'
-                }
-            }
-        }
-
-        It 'deletes no groups' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -WhatIf
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -match '^/api/v1/groups/'
-                }
-            }
-        }
-
-        It 'deletes no group rules' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -WhatIf
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -match '^/api/v1/groups/rules/'
-                }
-            }
-        }
-
-        It 'deletes no apps' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -WhatIf
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -match '^/api/v1/apps/'
-                }
-            }
-        }
-
-        It 'reports nothing removed' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OktaEnvironment -Force -WhatIf -PassThru
-                @($result.Users.Removed).Count | Should-Be 0
-                @($result.Groups.Removed).Count | Should-Be 0
-            }
-        }
-
-        It 'does not delete the credential file' {
-            InModuleScope TestEnvironment {
-                Mock Remove-Item { }
-                Mock Test-Path { $true }
-
-                $null = Remove-OktaEnvironment -Force -WhatIf -RemoveCredentialFile
-
-                Should-NotInvoke Remove-Item
-            }
-        }
-    }
-
-    Context 'Force actually removes' {
-
-        # The counterpart to the tests above: proving -WhatIf is honoured is worthless if the
-        # real path stopped working too.
-
-        It 'deactivates and then deletes each user' {
-            # Okta needs both. A single DELETE against an active user only deactivates it, so
-            # a teardown that skips the deactivate leaves the user behind still holding a
-            # licence slot, and reports success.
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'POST' -and $Path -eq '/api/v1/users/u1/lifecycle/deactivate'
-                }
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
-                }
-            }
-        }
-
-        It 'deletes the groups' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/groups/g1'
-                }
-            }
-        }
-
-        It 'deactivates a group rule before deleting it' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'POST' -and $Path -eq '/api/v1/groups/rules/r1/lifecycle/deactivate'
-                }
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/groups/rules/r1'
-                }
-            }
-        }
-
-        It 'removes the custom schema attributes last' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-                Should-Invoke New-OktaProfileAttribute -Times 1 -Exactly
-            }
-        }
-
-        It 'adds what the schema step removed to the tally and returns arrays' {
-            InModuleScope TestEnvironment {
-                Mock New-OktaProfileAttribute {
-                    [PSCustomObject]@{
-                        Removed = @('labSeedTag', 'labBadgeId')
-                        Errors = @('labRiskScore: refused')
-                    }
-                }
-
-                $result = Remove-OktaEnvironment -Force -PassThru
-
-                # The step's arrays are added to the tally's lists while the teardown runs, and
-                # the lists become arrays where the result is returned, as in every other result.
-                $schema = $result.Schema
-                Should-HaveType -Actual $schema.Removed -Expected ([string[]])
-                Should-HaveType -Actual $schema.Errors -Expected ([string[]])
-                ($schema.Removed -join ',') | Should-Be 'labSeedTag,labBadgeId'
-                ($schema.Errors -join ',') | Should-Be 'labRiskScore: refused'
-                foreach ($type in 'Users', 'Groups', 'Apps') {
-                    Should-HaveType -Actual $result.$type.Removed -Expected ([string[]])
-                    Should-HaveType -Actual $result.$type.Errors -Expected ([string[]])
-                }
-            }
-        }
-
-        It 'keeps the credential file unless asked to delete it' {
-            InModuleScope TestEnvironment {
-                Mock Remove-Item { }
-                Mock Test-Path { $true }
-
-                $null = Remove-OktaEnvironment -Force
-
-                Should-NotInvoke Remove-Item
-            }
-        }
-
-        It 'deletes the credential file when asked, from a folder whose name holds brackets too' {
-            # -Path would read [1] as a wildcard that matches the folder creds1, so the file in
-            # creds[1] would be reported missing and kept, with no error.
-            InModuleScope TestEnvironment -Parameters @{ Folder = Join-Path -Path $TestDrive -ChildPath 'creds[1]' } {
-                param($Folder)
-                $null = [System.IO.Directory]::CreateDirectory($Folder)
-                $script:CredentialFile = [System.IO.Path]::Combine($Folder, 'okta.json')
-                [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
-                Mock Get-OktaCredentialPath {
-                    # No credential record until the reset has run, so a missing reset fails a check
-                    # instead of stopping at a per-object prompt in an attached terminal.
-                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
-                        return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
-                    }
-                    $script:CredentialFile
-                }
-                Mock Import-OktaAppCredential { [PSCustomObject]@{ vaultName = $null; secretName = $null } }
-
-                $result = Remove-OktaEnvironment -Force -RemoveCredentialFile -PassThru
-
-                [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
-                @($result.ServiceApp.Removed) | Should-ContainCollection $script:CredentialFile
-            }
-        }
-    }
-
-    Context 'The sweeps added for policies, zones, hooks, origins, types and links' {
-
-        # These went in without tests, in the one function where deleting the wrong thing is
-        # unrecoverable. Each case asserts both halves: ours goes, theirs stays.
-
-        It 'deletes our event hook and leaves the production one' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/eventHooks/h1'
-                }
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/eventHooks/h2'
-                }
-            }
-        }
-
-        It 'deletes our trusted origin and leaves the corporate one' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/trustedOrigins/o1'
-                }
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/trustedOrigins/o2'
-                }
-            }
-        }
-
-        It 'deletes both our policies and leaves the org default' {
-            # The policy sweep queries per type, because there is no "all policies" listing.
-            # A sweep that forgot PASSWORD would leave that one behind and still report success.
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/policies/p1'
-                }
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/policies/p3'
-                }
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/policies/p2'
-                }
-            }
-        }
-
-        It 'deletes our network zone and leaves the unrelated one' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/zones/z1'
-                }
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/zones/z2'
-                }
-            }
-        }
-
-        It 'leaves the <Kind> named like a seeded one that holds something real, under -Force' -ForEach @(
-            @{ Kind = 'event hook'; Target = '/api/v1/eventHooks/h3'; Name = 'OKTALAB-Group-Watcher' }
-            @{ Kind = 'trusted origin'; Target = '/api/v1/trustedOrigins/o3'; Name = 'OKTALAB-Lab-Widget-Host' }
-            @{ Kind = 'policy'; Target = '/api/v1/policies/p4'; Name = 'OKTALAB-Standard-Session' }
-            @{ Kind = 'network zone'; Target = '/api/v1/zones/z3'; Name = 'OKTALAB-Suspect-Range' }
-            @{ Kind = 'group rule'; Target = '/api/v1/groups/rules/r3'; Name = 'OKTALAB-Rule-High-Clearance' }
-        ) {
-            # A naming convention gets copied, and Okta has no undo. Not deactivated either: a
-            # zone or a hook that stops working is the same outage as one that is gone.
-            InModuleScope TestEnvironment -Parameters @{ Kind = $Kind; Target = $Target; Name = $Name } {
-                param($Kind, $Target, $Name)
-                $script:ForeignTarget = $Target
-                $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
-                        Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -ne 'GET' -and $Path.StartsWith($script:ForeignTarget)
-                }
-                @($warnings | Where-Object { $_.Message -like "The $Kind '$Name'*left alone*" }) |
-                    Should-BeCollection -Count 1
-            }
-        }
-
-        It 'leaves a user type of our name without the marker, under -Force' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-OktaRequest {
-                    # Nothing is listed until the reset has run, so a missing reset fails a count
-                    # instead of stopping at a per-object prompt in an attached terminal.
-                    if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
-                        return @()
-                    }
-                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/types/user') {
-                        return @([PSCustomObject]@{ id = 't3'; name = 'oktalabContractor'; default = $false
-                                displayName = 'Contractor'; description = 'Our contractors'
-                            })
-                    }
-                    return $null
-                }
-
-                $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
-                        Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -like '/api/v1/meta/types/user/*'
-                }
-                @($warnings | Where-Object { $_.Message -like "The user type 'oktalabContractor'*left alone*" }) |
-                    Should-BeCollection -Count 1
-            }
-        }
-
-        It 'deletes our linked object definition and leaves the unproved one, under -Force' {
-            # Deleting a definition takes every link made with it, on every user, so a name from
-            # the seed data is not enough: the prefix and the marker have to be there as well.
-            InModuleScope TestEnvironment {
-                $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
-                        Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and
-                    $Path -eq '/api/v1/meta/schemas/user/linkedObjects/oktalabLabMentor'
-                }
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and
-                    $Path -eq '/api/v1/meta/schemas/user/linkedObjects/labMentor'
-                }
-                @($warnings | Where-Object { $_.Message -like "*'labMentor'*left in place*" }) |
-                    Should-BeCollection -Count 1
-            }
-        }
-
-        It 'leaves a prefixed definition without the marker in place' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-OktaRequest {
-                    # Nothing is listed until the reset has run, so a missing reset fails a count
-                    # instead of stopping at a per-object prompt in an attached terminal.
-                    if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
-                        return @()
-                    }
-                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/schemas/user/linkedObjects') {
-                        return @([PSCustomObject]@{
-                                primary = @{ name = 'oktalabLabMentor'; description = 'Mentor' }
-                                associated = @{ name = 'oktalabLabMentee'; description = 'Mentee' }
-                            })
-                    }
-                    return $null
-                }
-
-                $null = Remove-OktaEnvironment -Force -WarningAction SilentlyContinue
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -like '/api/v1/meta/schemas/user/linkedObjects/*'
-                }
-            }
-        }
-
-        It 'deletes our user type and never the default one' {
-            # Deleting the default user type would take every user in the org with it.
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/meta/types/user/t1'
-                }
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/meta/types/user/t0'
-                }
-            }
-        }
-
-        It 'removes zones only after the policies that reference them' {
-            # Okta refuses to delete a zone a policy rule still points at, so the order is a
-            # correctness requirement rather than a preference.
-            InModuleScope TestEnvironment {
-                $script:TestOrder = [System.Collections.Generic.List[string]]::new()
-                Mock Invoke-OktaRequest {
-                    # Nothing is listed until the reset has run, so a missing reset fails a count
-                    # instead of stopping at a per-object prompt in an attached terminal.
-                    if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
-                        return @()
-                    }
-                    if ($Method -eq 'DELETE' -and $Path -like '/api/v1/policies/*') {
-                        $script:TestOrder.Add('policy')
-                    }
-                    if ($Method -eq 'DELETE' -and $Path -like '/api/v1/zones/*') {
-                        $script:TestOrder.Add('zone')
-                    }
-                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') {
-                        return @([PSCustomObject]@{ id = 'p1'; name = 'OKTALAB-Admin-Session'
-                                description = 'Administrators [OKTALAB-seed]'
-                            })
-                    }
-                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/zones') {
-                        return @([PSCustomObject]@{ id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'
-                                gateways = @(@{ value = '198.51.100.0/24' }, @{ value = '203.0.113.0/24' })
-                            })
-                    }
-                    return $null
-                }
-
-                $null = Remove-OktaEnvironment -Force
-
-                $script:TestOrder.IndexOf('policy') | Should-BeLessThan $script:TestOrder.IndexOf('zone')
-            }
-        }
-
-        It 'removes nothing new under -Force -WhatIf either' {
-            # The -WhatIf guarantee has to hold for the sweeps added later, not just the
-            # original four.
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -WhatIf
-
-                # Not $path: inside a ParameterFilter that name is the bound parameter, so the
-                # comparison would be against itself.
-                foreach ($expectedPath in @('/api/v1/eventHooks/h1', '/api/v1/trustedOrigins/o1',
-                        '/api/v1/policies/p1', '/api/v1/zones/z1',
-                        '/api/v1/meta/types/user/t1',
-                        '/api/v1/meta/schemas/user/linkedObjects/oktalabLabMentor')) {
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                        $Method -eq 'DELETE' -and $Path -eq $expectedPath
+                        $Method -eq 'DELETE' -and $Path -match '^/api/v1/users/'
+                    }
+                }
+            }
+
+            It 'does not even deactivate a user' {
+                # The quieter half of the same bug. A deactivation that -WhatIf was meant to skip
+                # locks eight people out and reports that it did nothing.
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -WhatIf
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'POST' -and $Path -match '/lifecycle/deactivate$'
+                    }
+                }
+            }
+
+            It 'deletes no groups' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -WhatIf
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -match '^/api/v1/groups/'
+                    }
+                }
+            }
+
+            It 'deletes no group rules' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -WhatIf
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -match '^/api/v1/groups/rules/'
+                    }
+                }
+            }
+
+            It 'deletes no apps' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -WhatIf
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -match '^/api/v1/apps/'
+                    }
+                }
+            }
+
+            It 'reports nothing removed' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OktaEnvironment -Force -WhatIf -PassThru
+                    @($result.Users.Removed).Count | Should-Be 0
+                    @($result.Groups.Removed).Count | Should-Be 0
+                }
+            }
+
+            It 'does not delete the credential file' {
+                InModuleScope TestEnvironment {
+                    Mock Remove-Item { }
+                    Mock Test-Path { $true }
+
+                    $null = Remove-OktaEnvironment -Force -WhatIf -RemoveCredentialFile
+
+                    Should-NotInvoke Remove-Item
+                }
+            }
+        }
+
+        Context 'Force actually removes' {
+            # The counterpart to the tests above: proving -WhatIf is honoured is worthless if the
+            # real path stopped working too.
+
+            It 'deactivates and then deletes each user' {
+                # Okta needs both. A single DELETE against an active user only deactivates it, so
+                # a teardown that skips the deactivate leaves the user behind still holding a
+                # licence slot, and reports success.
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'POST' -and $Path -eq '/api/v1/users/u1/lifecycle/deactivate'
+                    }
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                    }
+                }
+            }
+
+            It 'deletes the groups' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/groups/g1'
+                    }
+                }
+            }
+
+            It 'deactivates a group rule before deleting it' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'POST' -and $Path -eq '/api/v1/groups/rules/r1/lifecycle/deactivate'
+                    }
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/groups/rules/r1'
+                    }
+                }
+            }
+
+            It 'removes the custom schema attributes last' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+                    Should-Invoke New-OktaProfileAttribute -Times 1 -Exactly
+                }
+            }
+
+            It 'adds what the schema step removed to the tally and returns arrays' {
+                InModuleScope TestEnvironment {
+                    Mock New-OktaProfileAttribute {
+                        [PSCustomObject]@{
+                            Removed = @('labSeedTag', 'labBadgeId')
+                            Errors = @('labRiskScore: refused')
+                        }
+                    }
+
+                    $result = Remove-OktaEnvironment -Force -PassThru
+
+                    # The step's arrays are added to the tally's lists while the teardown runs, and
+                    # the lists become arrays where the result is returned, as in every other result.
+                    $schema = $result.Schema
+                    Should-HaveType -Actual $schema.Removed -Expected ([string[]])
+                    Should-HaveType -Actual $schema.Errors -Expected ([string[]])
+                    ($schema.Removed -join ',') | Should-Be 'labSeedTag,labBadgeId'
+                    ($schema.Errors -join ',') | Should-Be 'labRiskScore: refused'
+                    foreach ($type in 'Users', 'Groups', 'Apps') {
+                        Should-HaveType -Actual $result.$type.Removed -Expected ([string[]])
+                        Should-HaveType -Actual $result.$type.Errors -Expected ([string[]])
+                    }
+                }
+            }
+
+            It 'keeps the credential file unless asked to delete it' {
+                InModuleScope TestEnvironment {
+                    Mock Remove-Item { }
+                    Mock Test-Path { $true }
+
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-NotInvoke Remove-Item
+                }
+            }
+
+            It 'deletes the credential file when asked, from a folder whose name holds brackets too' {
+                # -Path would read [1] as a wildcard that matches the folder creds1, so the file in
+                # creds[1] would be reported missing and kept, with no error.
+                InModuleScope TestEnvironment -Parameters @{ Folder = Join-Path -Path $TestDrive -ChildPath 'creds[1]' } {
+                    param($Folder)
+                    $null = [System.IO.Directory]::CreateDirectory($Folder)
+                    $script:CredentialFile = [System.IO.Path]::Combine($Folder, 'okta.json')
+                    [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
+                    Mock Get-OktaCredentialPath {
+                        # No credential record until the reset has run, so a missing reset fails a check
+                        # instead of stopping at a per-object prompt in an attached terminal.
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                        }
+                        $script:CredentialFile
+                    }
+                    Mock Import-OktaAppCredential { [PSCustomObject]@{ vaultName = $null; secretName = $null } }
+
+                    $result = Remove-OktaEnvironment -Force -RemoveCredentialFile -PassThru
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
+                    @($result.ServiceApp.Removed) | Should-ContainCollection $script:CredentialFile
+                }
+            }
+        }
+
+        Context 'The sweeps added for policies, zones, hooks, origins, types and links' {
+            # These went in without tests, in the one function where deleting the wrong thing is
+            # unrecoverable. Each case asserts both halves: ours goes, theirs stays.
+
+            It 'deletes our event hook and leaves the production one' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/eventHooks/h1'
+                    }
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/eventHooks/h2'
+                    }
+                }
+            }
+
+            It 'deletes our trusted origin and leaves the corporate one' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/trustedOrigins/o1'
+                    }
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/trustedOrigins/o2'
+                    }
+                }
+            }
+
+            It 'deletes both our policies and leaves the org default' {
+                # The policy sweep queries per type, because there is no "all policies" listing.
+                # A sweep that forgot PASSWORD would leave that one behind and still report success.
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/policies/p1'
+                    }
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/policies/p3'
+                    }
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/policies/p2'
+                    }
+                }
+            }
+
+            It 'deletes our network zone and leaves the unrelated one' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/zones/z1'
+                    }
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/zones/z2'
+                    }
+                }
+            }
+
+            It 'leaves the <Kind> named like a seeded one that holds something real, under -Force' -ForEach @(
+                @{ Kind = 'event hook'; Target = '/api/v1/eventHooks/h3'; Name = 'OKTALAB-Group-Watcher' }
+                @{ Kind = 'trusted origin'; Target = '/api/v1/trustedOrigins/o3'; Name = 'OKTALAB-Lab-Widget-Host' }
+                @{ Kind = 'policy'; Target = '/api/v1/policies/p4'; Name = 'OKTALAB-Standard-Session' }
+                @{ Kind = 'network zone'; Target = '/api/v1/zones/z3'; Name = 'OKTALAB-Suspect-Range' }
+                @{ Kind = 'group rule'; Target = '/api/v1/groups/rules/r3'; Name = 'OKTALAB-Rule-High-Clearance' }
+            ) {
+                # A naming convention gets copied, and Okta has no undo. Not deactivated either: a
+                # zone or a hook that stops working is the same outage as one that is gone.
+                InModuleScope TestEnvironment -Parameters @{ Kind = $Kind; Target = $Target; Name = $Name } {
+                    param($Kind, $Target, $Name)
+                    $script:ForeignTarget = $Target
+                    $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
+                            Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -ne 'GET' -and $Path.StartsWith($script:ForeignTarget)
+                    }
+                    @($warnings | Where-Object { $_.Message -like "The $Kind '$Name'*left alone*" }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'leaves a user type of our name without the marker, under -Force' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OktaRequest {
+                        # Nothing is listed until the reset has run, so a missing reset fails a count
+                        # instead of stopping at a per-object prompt in an attached terminal.
+                        if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return @()
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/types/user') {
+                            return @([PSCustomObject]@{ id = 't3'; name = 'oktalabContractor'; default = $false
+                                    displayName = 'Contractor'; description = 'Our contractors'
+                                })
+                        }
+                        return $null
+                    }
+
+                    $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
+                            Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -like '/api/v1/meta/types/user/*'
+                    }
+                    @($warnings | Where-Object { $_.Message -like "The user type 'oktalabContractor'*left alone*" }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'deletes our linked object definition and leaves the unproved one, under -Force' {
+                # Deleting a definition takes every link made with it, on every user, so a name from
+                # the seed data is not enough: the prefix and the marker have to be there as well.
+                InModuleScope TestEnvironment {
+                    $warnings = @(Remove-OktaEnvironment -Force 3>&1 |
+                            Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and
+                        $Path -eq '/api/v1/meta/schemas/user/linkedObjects/oktalabLabMentor'
+                    }
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and
+                        $Path -eq '/api/v1/meta/schemas/user/linkedObjects/labMentor'
+                    }
+                    @($warnings | Where-Object { $_.Message -like "*'labMentor'*left in place*" }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'leaves a prefixed definition without the marker in place' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OktaRequest {
+                        # Nothing is listed until the reset has run, so a missing reset fails a count
+                        # instead of stopping at a per-object prompt in an attached terminal.
+                        if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return @()
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/schemas/user/linkedObjects') {
+                            return @([PSCustomObject]@{
+                                    primary = @{ name = 'oktalabLabMentor'; description = 'Mentor' }
+                                    associated = @{ name = 'oktalabLabMentee'; description = 'Mentee' }
+                                })
+                        }
+                        return $null
+                    }
+
+                    $null = Remove-OktaEnvironment -Force -WarningAction SilentlyContinue
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -like '/api/v1/meta/schemas/user/linkedObjects/*'
+                    }
+                }
+            }
+
+            It 'deletes our user type and never the default one' {
+                # Deleting the default user type would take every user in the org with it.
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/meta/types/user/t1'
+                    }
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/meta/types/user/t0'
+                    }
+                }
+            }
+
+            It 'removes zones only after the policies that reference them' {
+                # Okta refuses to delete a zone a policy rule still points at, so the order is a
+                # correctness requirement rather than a preference.
+                InModuleScope TestEnvironment {
+                    $script:TestOrder = [System.Collections.Generic.List[string]]::new()
+                    Mock Invoke-OktaRequest {
+                        # Nothing is listed until the reset has run, so a missing reset fails a count
+                        # instead of stopping at a per-object prompt in an attached terminal.
+                        if ($Method -eq 'GET' -and $ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return @()
+                        }
+                        if ($Method -eq 'DELETE' -and $Path -like '/api/v1/policies/*') {
+                            $script:TestOrder.Add('policy')
+                        }
+                        if ($Method -eq 'DELETE' -and $Path -like '/api/v1/zones/*') {
+                            $script:TestOrder.Add('zone')
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') {
+                            return @([PSCustomObject]@{ id = 'p1'; name = 'OKTALAB-Admin-Session'
+                                    description = 'Administrators [OKTALAB-seed]'
+                                })
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/zones') {
+                            return @([PSCustomObject]@{ id = 'z1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'
+                                    gateways = @(@{ value = '198.51.100.0/24' }, @{ value = '203.0.113.0/24' })
+                                })
+                        }
+                        return $null
+                    }
+
+                    $null = Remove-OktaEnvironment -Force
+
+                    $script:TestOrder.IndexOf('policy') | Should-BeLessThan $script:TestOrder.IndexOf('zone')
+                }
+            }
+
+            It 'removes nothing new under -Force -WhatIf either' {
+                # The -WhatIf guarantee has to hold for the sweeps added later, not just the
+                # original four.
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -WhatIf
+
+                    # Not $path: inside a ParameterFilter that name is the bound parameter, so the
+                    # comparison would be against itself.
+                    foreach ($expectedPath in @('/api/v1/eventHooks/h1', '/api/v1/trustedOrigins/o1',
+                            '/api/v1/policies/p1', '/api/v1/zones/z1',
+                            '/api/v1/meta/types/user/t1',
+                            '/api/v1/meta/schemas/user/linkedObjects/oktalabLabMentor')) {
+                        Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                            $Method -eq 'DELETE' -and $Path -eq $expectedPath
+                        }
+                    }
+                }
+            }
+
+            It 'honours -Keep for each of them individually' {
+                InModuleScope TestEnvironment {
+                    $keep = @('EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones',
+                        'LinkedObjects', 'UserTypes')
+                    $null = Remove-OktaEnvironment -Force -Keep $keep
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $isHookOrOrigin = $Path -like '/api/v1/eventHooks/*' -or $Path -like '/api/v1/trustedOrigins/*'
+                        $isPolicyOrZone = $Path -like '/api/v1/policies/*' -or $Path -like '/api/v1/zones/*'
+                        $isSchema = $Path -like '/api/v1/meta/types/user/*' -or $Path -like '*linkedObjects/*'
+                        $Method -eq 'DELETE' -and ($isHookOrOrigin -or $isPolicyOrZone -or $isSchema)
                     }
                 }
             }
         }
 
-        It 'honours -Keep for each of them individually' {
-            InModuleScope TestEnvironment {
-                $keep = @('EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones',
-                    'LinkedObjects', 'UserTypes')
-                $null = Remove-OktaEnvironment -Force -Keep $keep
+        Context 'Keep' {
 
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $isHookOrOrigin = $Path -like '/api/v1/eventHooks/*' -or $Path -like '/api/v1/trustedOrigins/*'
-                    $isPolicyOrZone = $Path -like '/api/v1/policies/*' -or $Path -like '/api/v1/zones/*'
-                    $isSchema = $Path -like '/api/v1/meta/types/user/*' -or $Path -like '*linkedObjects/*'
-                    $Method -eq 'DELETE' -and ($isHookOrOrigin -or $isPolicyOrZone -or $isSchema)
+            It 'leaves the service app alone when kept, so the next seed can still authenticate' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -Keep ServiceApp
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -match '^/api/v1/apps/'
+                    }
+                }
+            }
+
+            It 'leaves the schema alone when kept' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -Keep Schema
+                    Should-NotInvoke New-OktaProfileAttribute
+                }
+            }
+
+            It 'still removes users when only the app is kept' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -Keep ServiceApp
+
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                    }
                 }
             }
         }
-    }
 
-    Context 'Keep' {
+        Context 'One question' {
 
-        It 'leaves the service app alone when kept, so the next seed can still authenticate' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -Keep ServiceApp
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -match '^/api/v1/apps/'
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Only the user is found, and only once the preference has been reset. Without the
+                    # reset there is nothing to delete, so the test fails on the missing delete rather
+                    # than stopping at a ShouldProcess prompt that an attached console would wait on.
+                    Mock Get-OktaSeededUser {
+                        if ($ConfirmPreference -ne 'None') { return @() }
+                        @([PSCustomObject]@{
+                                id = 'u1'
+                                status = 'ACTIVE'
+                                profile = [PSCustomObject]@{ login = 'awhitfield@oktalab.example.com' }
+                            })
+                    }
+                    Mock Get-OktaSeededGroup { @() }
+                    Mock Get-OktaSeededApp { @() }
+                    $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
+                    Mock Invoke-OktaRequest {
+                        if ($Method -eq 'GET') { return @() }
+                        $script:ConfirmSeen.Add([string]$ConfirmPreference)
+                        return $null
+                    }
                 }
             }
-        }
 
-        It 'leaves the schema alone when kept' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -Keep Schema
-                Should-NotInvoke New-OktaProfileAttribute
-            }
-        }
+            It 'deletes without asking again about each object once the question is answered yes' {
+                InModuleScope TestEnvironment {
+                    Mock Confirm-TestTeardown { $true }
 
-        It 'still removes users when only the app is kept' {
-            InModuleScope TestEnvironment {
-                $null = Remove-OktaEnvironment -Force -Keep ServiceApp
+                    $null = Remove-OktaEnvironment
 
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                    }
+                    $script:ConfirmSeen | Should-All { $_ -eq 'None' }
                 }
             }
-        }
-    }
 
-    Context 'One question' {
+            It 'deletes nothing when the question is answered no' {
+                InModuleScope TestEnvironment {
+                    Mock Confirm-TestTeardown { $false }
 
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # Only the user is found, and only once the preference has been reset. Without the
-                # reset there is nothing to delete, so the test fails on the missing delete rather
-                # than stopping at a ShouldProcess prompt that an attached console would wait on.
-                Mock Get-OktaSeededUser {
-                    if ($ConfirmPreference -ne 'None') { return @() }
-                    @([PSCustomObject]@{
-                            id = 'u1'
-                            status = 'ACTIVE'
-                            profile = [PSCustomObject]@{ login = 'awhitfield@oktalab.example.com' }
+                    $result = Remove-OktaEnvironment -PassThru
+
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
+                    Should-NotInvoke Get-OktaSeededUser
+                    $removed = @(foreach ($property in $result.PSObject.Properties) {
+                            if ($property.Value -is [System.Collections.IDictionary]) { $property.Value['Removed'] }
                         })
-                }
-                Mock Get-OktaSeededGroup { @() }
-                Mock Get-OktaSeededApp { @() }
-                $script:ConfirmSeen = [System.Collections.Generic.List[string]]::new()
-                Mock Invoke-OktaRequest {
-                    if ($Method -eq 'GET') { return @() }
-                    $script:ConfirmSeen.Add([string]$ConfirmPreference)
-                    return $null
+                    $removed | Should-BeCollection -Count 0
                 }
             }
-        }
 
-        It 'deletes without asking again about each object once the question is answered yes' {
-            InModuleScope TestEnvironment {
-                Mock Confirm-TestTeardown { $true }
+            It 'names every type the run deletes in its one question, and none it keeps' {
+                InModuleScope TestEnvironment {
+                    $script:Asked = [System.Collections.Generic.List[string]]::new()
+                    Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
+                    $types = $script:OktaTeardownType
+                    $kept = @('ServiceApp', 'Apps')
 
-                $null = Remove-OktaEnvironment
+                    $null = Remove-OktaEnvironment -Keep $kept
 
-                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                    $script:Asked | Should-BeCollection -Count 1
+                    $wrong = @(foreach ($name in $types.Keys) {
+                            if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
+                        })
+                    ($wrong -join ', ') | Should-Be ''
                 }
-                $script:ConfirmSeen | Should-All { $_ -eq 'None' }
             }
-        }
 
-        It 'deletes nothing when the question is answered no' {
-            InModuleScope TestEnvironment {
-                Mock Confirm-TestTeardown { $false }
-
-                $result = Remove-OktaEnvironment -PassThru
-
-                Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
-                Should-NotInvoke Get-OktaSeededUser
-                $removed = @(foreach ($property in $result.PSObject.Properties) {
-                        if ($property.Value -is [System.Collections.IDictionary]) { $property.Value['Removed'] }
-                    })
-                $removed | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'names every type the run deletes in its one question, and none it keeps' {
-            InModuleScope TestEnvironment {
-                $script:Asked = [System.Collections.Generic.List[string]]::new()
-                Mock Confirm-TestTeardown { $script:Asked.Add($Question); $false }
-                $types = $script:OktaTeardownType
-                $kept = @('ServiceApp', 'Apps')
-
-                $null = Remove-OktaEnvironment -Keep $kept
-
-                $script:Asked | Should-BeCollection -Count 1
-                $wrong = @(foreach ($name in $types.Keys) {
-                        if ($script:Asked[0].Contains($types[$name]) -eq ($kept -contains $name)) { $name }
-                    })
-                ($wrong -join ', ') | Should-Be ''
-            }
-        }
-
-        It 'describes exactly the types -Keep accepts' {
-            InModuleScope TestEnvironment {
-                $keep = (Get-Command -Name Remove-OktaEnvironment).Parameters['Keep']
-                $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
-                $set | Should-BeCollection -Count 1
-                (@($set[0].ValidValues | Sort-Object) -join ', ') |
-                    Should-Be (@($script:OktaTeardownType.Keys | Sort-Object) -join ', ')
+            It 'describes exactly the types -Keep accepts' {
+                InModuleScope TestEnvironment {
+                    $keep = (Get-Command -Name Remove-OktaEnvironment).Parameters['Keep']
+                    $set = @($keep.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })
+                    $set | Should-BeCollection -Count 1
+                    (@($set[0].ValidValues | Sort-Object) -join ', ') |
+                        Should-Be (@($script:OktaTeardownType.Keys | Sort-Object) -join ', ')
+                }
             }
         }
     }

@@ -122,7 +122,21 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Entra\New-EntraClientAssertion.Tests.ps1` | That the JWT verifies against its own public key, that `x5t` is the thumbprint **bytes** not its hex text, and that the audience is the v2.0 tenant endpoint |
 | `Providers\Entra\Invoke-EntraRequest.Tests.ps1` | UTF-8 both ways, query encoding, pagination and its loop guard, both retry policies, and that the inner exception is set rather than stringified |
 | `Providers\Entra\Invoke-EntraBatch.Tests.ps1` | Chunking at twenty, correlation by id rather than position, per-response status, and that only the throttled request is retried |
-| `Providers\Okta\Test-OktaSeededObject.Tests.ps1` | The second proof of each Okta type that has no tag of its own: the object the seed makes is proved, and the same object with one thing changed to somebody else's is not; that a seed step leaves such an object as it is; and that a group which cannot be read is an error, not a proof |
+| `Providers\Okta\Test-OktaSeededObject.Tests.ps1` | The second proof of each Okta type that has no tag of its own: the object the seed makes is proved, and the same object with one thing changed to somebody else's is not; and that a group which cannot be read is an error, not a proof |
+| `Providers\Okta\Get-OktaSeededObject.Tests.ps1` | That an object with only the name is left out, and named in a warning when asked |
+| `Providers\Okta\Select-OktaSeededObject.Tests.ps1` | That a name which belongs to somebody else is an error, and that each seed step leaves such an object as it is |
+| `Providers\Okta\Get-OktaSchemaPath.Tests.ps1` | That a user type which only has the name does not lend its schema |
+| `Providers\Okta\Get-OktaLinkedObjectName.Tests.ps1` | The identifier a linked object gets from the prefix and its name |
+| `Providers\Okta\Get-OktaSeededApp.Tests.ps1` | That an app is claimed by its tag or its URL's domain, never by the prefix alone, and the service app only on request |
+| `Providers\Okta\Get-OktaServiceApp.Tests.ps1` | That the private key is returned only when asked for, and an unencrypted one is warned about |
+| `Providers\Okta\Import-OktaAppCredential.Tests.ps1` | That a version 1 file is still read with a warning, and one whose parts disagree is refused |
+| `Providers\Okta\New-OktaRsaKeyPair.Tests.ps1` | That no private member reaches the public JWK |
+| `Providers\Okta\New-OktaGroupRule.Tests.ps1` | The target group resolved from the CSV key to an id, the expression sent verbatim, and an active rule deactivated before an update |
+| `Providers\Okta\New-OktaTrustedOrigin.Tests.ps1` | The scope list split into scopes, and every origin under a reserved domain |
+| `Providers\Okta\New-OktaEventHook.Tests.ps1` | The event list split into items, and hooks at a host that resolves |
+| `Providers\Okta\New-OktaLinkedObject.Tests.ps1` | The direction of each link, and a definition the seed did not make refused, with nobody linked by it |
+| `Providers\Okta\Revoke-OktaApiToken.Tests.ps1` | That one token is deleted, and none under `-WhatIf` |
+| `Providers\Okta\Test-OktaPrerequisite.Tests.ps1` | That a tenant full of the seed's own users can be seeded again, and one full of other people's cannot |
 | `Providers\Entra\Get-EntraSeededObject.Tests.ps1` | That the container is authoritative, that the fallback still runs when it is gone, and that neither claims **anybody else's** objects |
 | `Providers\Entra\New-EntraGroup.Tests.ps1` | That a dynamic rule without the seed prefix is refused, that an uncreatable group kind is refused, that nesting is built and groups are contained |
 | `Providers\Entra\New-EntraConditionalAccessPolicy.Tests.ps1` | That every policy is report-only, that no parameter can enable one, that an unscoped policy is refused, and that `includeLocations` survives JSON as an array |

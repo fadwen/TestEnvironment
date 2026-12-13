@@ -108,313 +108,319 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'runs the steps in dependency order' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -Confirm:$false
+    Context 'Core Functionality' {
 
-            $script:StepOrder |
-                Should-BeCollection @('UserTypes', 'Schema', 'Users', 'Groups', 'GroupRules', 'Apps',
-                    'LinkedObjects', 'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks',
-                    'ServiceApp')
+        It 'runs the steps in dependency order' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -Confirm:$false
+
+                $script:StepOrder |
+                    Should-BeCollection @('UserTypes', 'Schema', 'Users', 'Groups', 'GroupRules', 'Apps',
+                        'LinkedObjects', 'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks',
+                        'ServiceApp')
+            }
         }
-    }
 
-    It 'runs every step by default' {
-        InModuleScope TestEnvironment {
-            $result = New-OktaEnvironment -Confirm:$false -PassThru
-            $result.Summary.SuccessfulOperations | Should-Be 12
+        It 'runs every step by default' {
+            InModuleScope TestEnvironment {
+                $result = New-OktaEnvironment -Confirm:$false -PassThru
+                $result.Summary.SuccessfulOperations | Should-Be 12
+            }
         }
-    }
 
-    It 'counts a step that returns errors as failed, not successful' {
-        # The regression this exists for. Every component collects what it could not do into
-        # an Errors property and returns normally, so one bad row does not abandon the rest -
-        # which means "did not throw" says nothing about whether anything was created.
-        #
-        # A real run against a live org reported "Operations completed: 11/11" and "creation
-        # complete" while the custom user type, its ten schema attributes and the two users
-        # belonging to it had all failed. The errors were in the returned object the whole
-        # time and nothing looked at them, so the only red on screen was below a green
-        # success line.
-        InModuleScope TestEnvironment {
-            Mock New-OktaUserType {
-                $script:StepOrder.Add('UserTypes')
-                [PSCustomObject]@{
-                    CreatedTypes = 0; ExistingTypes = 0; Types = @()
-                    Errors = @("Failed to create user type 'oktalabContractor': HTTP 400")
+        It 'skips only what -Skip names' {
+            InModuleScope TestEnvironment {
+                $skip = @('ServiceApp', 'Schema', 'Apps', 'UserTypes', 'LinkedObjects',
+                    'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks')
+                $null = New-OktaEnvironment -Skip $skip -Confirm:$false
+
+                $script:StepOrder | Should-BeCollection @('Users', 'Groups', 'GroupRules')
+            }
+        }
+
+        It 'passes -UserCount through to the user step' {
+            # The step bodies are scriptblocks in a hashtable, invoked with &. They only see
+            # $UserCount because they close over the function's scope, which is easy to break by
+            # moving the definitions somewhere that does not.
+            InModuleScope TestEnvironment {
+                $skip = @('UserTypes', 'Groups', 'GroupRules', 'Apps', 'LinkedObjects',
+                    'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks', 'ServiceApp')
+                $null = New-OktaEnvironment -UserCount 3 -Skip $skip -Confirm:$false
+
+                Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter { $UserCount -eq 3 }
+            }
+        }
+
+        It 'passes -Tier through to the user step and nowhere else' {
+            InModuleScope TestEnvironment {
+                $skip = @('UserTypes', 'Apps', 'LinkedObjects', 'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks', 'ServiceApp')
+                $null = New-OktaEnvironment -Tier Core -Skip $skip -Confirm:$false
+
+                Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' }
+                Should-Invoke New-OktaGroup -Times 1 -Exactly
+
+                $null = New-OktaEnvironment -Skip $skip -Confirm:$false
+                Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter { $null -eq $Tier }
+            }
+        }
+
+        It 'does not ask for user headroom when users are skipped' {
+            # A groups-only rebuild against a full tenant is a legitimate thing to want, and
+            # demanding eight free slots for it would fail for no reason.
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -Skip Users -Confirm:$false
+
+                Should-Invoke Test-OktaPrerequisite -Times 1 -Exactly -ParameterFilter {
+                    $RequiredUserSlots -eq 0
                 }
             }
-
-            $result = New-OktaEnvironment -Confirm:$false -PassThru -ErrorAction SilentlyContinue
-
-            $result.Summary.SuccessfulOperations | Should-Be 11
-            $result.Summary.FailedOperations | Should-Be 1
-            $result.Operations['UserTypes'].Success | Should-BeFalse
         }
-    }
 
-    It 'surfaces the error text a failed step returned rather than swallowing it' {
-        InModuleScope TestEnvironment {
-            Mock New-OktaUserType {
-                $script:StepOrder.Add('UserTypes')
-                [PSCustomObject]@{
-                    CreatedTypes = 0; ExistingTypes = 0; Types = @()
-                    Errors = @('the specific thing that went wrong')
+        It 'still runs the step functions under -WhatIf, so the preview names real objects' {
+            # The orchestrator deliberately has no ShouldProcess gate of its own. Gating here made
+            # -WhatIf print "would perform step 2" instead of the eight users it would create,
+            # which is not a preview of anything. Each step function owns the decision, and each
+            # has its own -WhatIf test proving it creates nothing.
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -WhatIf
+
+                Should-Invoke New-OktaUser -Times 1 -Exactly
+                Should-Invoke New-OktaGroup -Times 1 -Exactly
+                Should-Invoke New-OktaServiceApp -Times 1 -Exactly
+            }
+        }
+
+        It 'propagates -WhatIf into the step functions' {
+            # The propagation is what makes the delegation safe. $WhatIfPreference is inherited by
+            # child scopes, so a step function called from here sees it without being passed it.
+            InModuleScope TestEnvironment {
+                Mock New-OktaUser {
+                    $script:StepOrder.Add("Users:WhatIf=$WhatIfPreference")
+                    [PSCustomObject]@{ CreatedUsers = 0; UpdatedUsers = 0; Errors = @() }
+                }
+
+                $skip = @('UserTypes', 'Groups', 'GroupRules', 'Apps', 'LinkedObjects',
+                    'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks', 'ServiceApp')
+                $null = New-OktaEnvironment -Skip $skip -WhatIf
+
+                $script:StepOrder | Should-ContainCollection 'Users:WhatIf=True'
+            }
+        }
+
+        It 'asks for headroom matching the requested user count' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -UserCount 4 -Confirm:$false
+
+                Should-Invoke Test-OktaPrerequisite -Times 1 -Exactly -ParameterFilter {
+                    $RequiredUserSlots -eq 4
                 }
             }
-
-            $errors = @()
-            $null = New-OktaEnvironment -Confirm:$false -PassThru -ErrorVariable errors -ErrorAction SilentlyContinue
-
-            ($errors -join ' ') | Should-MatchString 'the specific thing that went wrong'
         }
-    }
 
-    It 'skips only what -Skip names' {
-        InModuleScope TestEnvironment {
-            $skip = @('ServiceApp', 'Schema', 'Apps', 'UserTypes', 'LinkedObjects',
-                'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks')
-            $null = New-OktaEnvironment -Skip $skip -Confirm:$false
+        It 'forwards the service app label, -Force and the token to revoke' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -ServiceAppLabel 'My App' -Force -RevokeApiToken bootstrap -Confirm:$false
 
-            $script:StepOrder | Should-BeCollection @('Users', 'Groups', 'GroupRules')
+                Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
+                    $Label -eq 'My App' -and $Force -and $RevokeApiToken -eq 'bootstrap'
+                }
+            }
         }
-    }
 
-    It 'passes -UserCount through to the user step' {
-        # The step bodies are scriptblocks in a hashtable, invoked with &. They only see
-        # $UserCount because they close over the function's scope, which is easy to break by
-        # moving the definitions somewhere that does not.
-        InModuleScope TestEnvironment {
-            $skip = @('UserTypes', 'Groups', 'GroupRules', 'Apps', 'LinkedObjects',
-                'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks', 'ServiceApp')
-            $null = New-OktaEnvironment -UserCount 3 -Skip $skip -Confirm:$false
+        It 'forwards the service app scope and credential path' {
+            InModuleScope TestEnvironment {
+                $environmentArgs = @{
+                    ServiceAppScope = 'okta.users.read'
+                    CredentialPath = 'TestDrive:/cred.json'
+                    Confirm = $false
+                }
+                $null = New-OktaEnvironment @environmentArgs
 
-            Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter { $UserCount -eq 3 }
+                Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
+                    $Scope -contains 'okta.users.read' -and $CredentialPath -eq 'TestDrive:/cred.json'
+                }
+            }
         }
-    }
 
-    It 'passes -Tier through to the user step and nowhere else' {
-        InModuleScope TestEnvironment {
-            $skip = @('UserTypes', 'Apps', 'LinkedObjects', 'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks', 'ServiceApp')
-            $null = New-OktaEnvironment -Tier Core -Skip $skip -Confirm:$false
+        It 'forwards the vault name and password only when SecretStore was asked for' {
+            # The vault arguments are built conditionally, so passing -VaultName without
+            # -UseSecretStore must not reach the service app as a half-configured vault request.
+            InModuleScope TestEnvironment {
+                $vaultPassword = [System.Security.SecureString]::new()
+                foreach ($character in 'VaultPassw0rd!'.ToCharArray()) {
+                    $vaultPassword.AppendChar($character)
+                }
+                $vaultPassword.MakeReadOnly()
 
-            Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' }
-            Should-Invoke New-OktaGroup -Times 1 -Exactly
+                $environmentArgs = @{
+                    UseSecretStore = $true
+                    VaultName = 'MyVault'
+                    VaultPassword = $vaultPassword
+                    Confirm = $false
+                }
+                $null = New-OktaEnvironment @environmentArgs
 
-            $null = New-OktaEnvironment -Skip $skip -Confirm:$false
-            Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter { $null -eq $Tier }
+                Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
+                    $UseSecretStore -and $VaultName -eq 'MyVault' -and $null -ne $VaultPassword
+                }
+            }
         }
-    }
 
-    It 'does not ask for user headroom when users are skipped' {
-        # A groups-only rebuild against a full tenant is a legitimate thing to want, and
-        # demanding eight free slots for it would fail for no reason.
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -Skip Users -Confirm:$false
+        It 'leaves the service app on its own defaults when nothing was supplied' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -Confirm:$false
 
-            Should-Invoke Test-OktaPrerequisite -Times 1 -Exactly -ParameterFilter {
-                $RequiredUserSlots -eq 0
+                Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
+                    -not $Label -and -not $UseSecretStore -and -not $RevokeApiToken
+                }
+            }
+        }
+
+        It 'forwards the account password and the lifecycle switch to the user step' {
+            InModuleScope TestEnvironment {
+                # Built a character at a time rather than with ConvertTo-SecureString -AsPlainText.
+                # The result is identical, but the plaintext form is the pattern security scanners
+                # flag, and a test file is a poor place to demonstrate it.
+                $password = [System.Security.SecureString]::new()
+                foreach ($character in 'Lab-Passw0rd!'.ToCharArray()) {
+                    $password.AppendChar($character)
+                }
+                $password.MakeReadOnly()
+
+                $null = New-OktaEnvironment -AccountPassword $password -SkipLifecycleStates -Confirm:$false
+
+                Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter {
+                    $null -ne $AccountPassword -and $SkipLifecycleStates
+                }
+            }
+        }
+
+        It 'summarises what each step did with -ShowProgress' {
+            # Each step carries its own Report scriptblock so the summary can name what that step
+            # actually did. None of them run without -ShowProgress, so this is the only thing that
+            # exercises them - and a report block that throws would fail the step it describes,
+            # turning a reporting bug into a seeding failure.
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -ShowProgress -Confirm:$false -Verbose 4>&1 -OutVariable stream
+
+                $verbose = @($stream | Where-Object {
+                        $_ -is [System.Management.Automation.VerboseRecord] })
+                $text = @($verbose.Message) -join "`n"
+
+                $text | Should-MatchString '17 created, 30 memberships'
+                $text | Should-MatchString '3 created, 3 activated'
+                $text | Should-MatchString 'client_id 0oaTEST'
+            }
+        }
+
+        It 'stays quiet about step detail without -ShowProgress' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaEnvironment -Confirm:$false -Verbose 4>&1 -OutVariable stream
+
+                $verbose = @($stream | Where-Object {
+                        $_ -is [System.Management.Automation.VerboseRecord] })
+
+                (@($verbose.Message) -join "`n") | Should-NotMatchString '17 created, 30 memberships'
+            }
+        }
+
+        It 'reports the org, a correlation id and a duration' {
+            InModuleScope TestEnvironment {
+                $result = New-OktaEnvironment -Confirm:$false -PassThru
+
+                $result.OrgUrl | Should-Be 'https://trial-123456.okta.com'
+                $result.Prefix | Should-Be 'OKTALAB'
+                $result.CorrelationId | Should-HaveType ([guid])
+                $result.Duration | Should-NotBeNull
+                $result.Summary.TotalOperations | Should-Be 12
+                $result.Summary.FailedOperations | Should-Be 0
+            }
+        }
+
+        It 'keeps each step result under its own key' {
+            InModuleScope TestEnvironment {
+                $result = New-OktaEnvironment -Confirm:$false -PassThru
+
+                $result.Operations.Groups.Results.CreatedGroups | Should-Be 17
+                $result.Operations.GroupRules.Results.CreatedRules | Should-Be 3
+                $result.Operations.ServiceApp.Results.ClientId | Should-Be '0oaTEST'
+            }
+        }
+
+        It 'returns nothing without -PassThru' {
+            InModuleScope TestEnvironment {
+                $result = New-OktaEnvironment -Confirm:$false
+                $result | Should-BeNull
             }
         }
     }
 
-    It 'still runs the step functions under -WhatIf, so the preview names real objects' {
-        # The orchestrator deliberately has no ShouldProcess gate of its own. Gating here made
-        # -WhatIf print "would perform step 2" instead of the eight users it would create,
-        # which is not a preview of anything. Each step function owns the decision, and each
-        # has its own -WhatIf test proving it creates nothing.
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -WhatIf
+    Context 'Error Handling' {
 
-            Should-Invoke New-OktaUser -Times 1 -Exactly
-            Should-Invoke New-OktaGroup -Times 1 -Exactly
-            Should-Invoke New-OktaServiceApp -Times 1 -Exactly
-        }
-    }
+        It 'counts a step that returns errors as failed, not successful' {
+            # The regression this exists for. Every component collects what it could not do into
+            # an Errors property and returns normally, so one bad row does not abandon the rest -
+            # which means "did not throw" says nothing about whether anything was created.
+            #
+            # A real run against a live org reported "Operations completed: 11/11" and "creation
+            # complete" while the custom user type, its ten schema attributes and the two users
+            # belonging to it had all failed. The errors were in the returned object the whole
+            # time and nothing looked at them, so the only red on screen was below a green
+            # success line.
+            InModuleScope TestEnvironment {
+                Mock New-OktaUserType {
+                    $script:StepOrder.Add('UserTypes')
+                    [PSCustomObject]@{
+                        CreatedTypes = 0; ExistingTypes = 0; Types = @()
+                        Errors = @("Failed to create user type 'oktalabContractor': HTTP 400")
+                    }
+                }
 
-    It 'propagates -WhatIf into the step functions' {
-        # The propagation is what makes the delegation safe. $WhatIfPreference is inherited by
-        # child scopes, so a step function called from here sees it without being passed it.
-        InModuleScope TestEnvironment {
-            Mock New-OktaUser {
-                $script:StepOrder.Add("Users:WhatIf=$WhatIfPreference")
-                [PSCustomObject]@{ CreatedUsers = 0; UpdatedUsers = 0; Errors = @() }
-            }
+                $result = New-OktaEnvironment -Confirm:$false -PassThru -ErrorAction SilentlyContinue
 
-            $skip = @('UserTypes', 'Groups', 'GroupRules', 'Apps', 'LinkedObjects',
-                'NetworkZones', 'Policies', 'TrustedOrigins', 'EventHooks', 'ServiceApp')
-            $null = New-OktaEnvironment -Skip $skip -WhatIf
-
-            $script:StepOrder | Should-ContainCollection 'Users:WhatIf=True'
-        }
-    }
-
-    It 'carries on after a failing step rather than losing the others' {
-        InModuleScope TestEnvironment {
-            Mock New-OktaGroup { throw 'Okta POST /api/v1/groups failed with HTTP 403' }
-
-            $result = New-OktaEnvironment -Confirm:$false -PassThru -ErrorAction SilentlyContinue
-
-            $result.Summary.FailedOperations | Should-Be 1
-            $result.Summary.SuccessfulOperations | Should-Be 11
-            $result.Operations.Groups.Success | Should-BeFalse
-            $result.Operations.ServiceApp.Success | Should-BeTrue
-        }
-    }
-
-    It 'refuses to start when prerequisites are not met' {
-        InModuleScope TestEnvironment {
-            Mock Test-OktaPrerequisite { $false }
-
-            { New-OktaEnvironment -Confirm:$false } | Should-Throw -ExceptionMessage '*Prerequisites not met*'
-            Should-NotInvoke New-OktaUser
-        }
-    }
-
-    It 'asks for headroom matching the requested user count' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -UserCount 4 -Confirm:$false
-
-            Should-Invoke Test-OktaPrerequisite -Times 1 -Exactly -ParameterFilter {
-                $RequiredUserSlots -eq 4
+                $result.Summary.SuccessfulOperations | Should-Be 11
+                $result.Summary.FailedOperations | Should-Be 1
+                $result.Operations['UserTypes'].Success | Should-BeFalse
             }
         }
-    }
 
-    It 'forwards the service app label, -Force and the token to revoke' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -ServiceAppLabel 'My App' -Force -RevokeApiToken bootstrap -Confirm:$false
+        It 'surfaces the error text a failed step returned rather than swallowing it' {
+            InModuleScope TestEnvironment {
+                Mock New-OktaUserType {
+                    $script:StepOrder.Add('UserTypes')
+                    [PSCustomObject]@{
+                        CreatedTypes = 0; ExistingTypes = 0; Types = @()
+                        Errors = @('the specific thing that went wrong')
+                    }
+                }
 
-            Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
-                $Label -eq 'My App' -and $Force -and $RevokeApiToken -eq 'bootstrap'
+                $errors = @()
+                $null = New-OktaEnvironment -Confirm:$false -PassThru -ErrorVariable errors -ErrorAction SilentlyContinue
+
+                ($errors -join ' ') | Should-MatchString 'the specific thing that went wrong'
             }
         }
-    }
 
-    It 'forwards the service app scope and credential path' {
-        InModuleScope TestEnvironment {
-            $environmentArgs = @{
-                ServiceAppScope = 'okta.users.read'
-                CredentialPath = 'TestDrive:/cred.json'
-                Confirm = $false
-            }
-            $null = New-OktaEnvironment @environmentArgs
+        It 'carries on after a failing step rather than losing the others' {
+            InModuleScope TestEnvironment {
+                Mock New-OktaGroup { throw 'Okta POST /api/v1/groups failed with HTTP 403' }
 
-            Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
-                $Scope -contains 'okta.users.read' -and $CredentialPath -eq 'TestDrive:/cred.json'
+                $result = New-OktaEnvironment -Confirm:$false -PassThru -ErrorAction SilentlyContinue
+
+                $result.Summary.FailedOperations | Should-Be 1
+                $result.Summary.SuccessfulOperations | Should-Be 11
+                $result.Operations.Groups.Success | Should-BeFalse
+                $result.Operations.ServiceApp.Success | Should-BeTrue
             }
         }
-    }
 
-    It 'forwards the vault name and password only when SecretStore was asked for' {
-        # The vault arguments are built conditionally, so passing -VaultName without
-        # -UseSecretStore must not reach the service app as a half-configured vault request.
-        InModuleScope TestEnvironment {
-            $vaultPassword = [System.Security.SecureString]::new()
-            foreach ($character in 'VaultPassw0rd!'.ToCharArray()) {
-                $vaultPassword.AppendChar($character)
+        It 'refuses to start when prerequisites are not met' {
+            InModuleScope TestEnvironment {
+                Mock Test-OktaPrerequisite { $false }
+
+                { New-OktaEnvironment -Confirm:$false } | Should-Throw -ExceptionMessage '*Prerequisites not met*'
+                Should-NotInvoke New-OktaUser
             }
-            $vaultPassword.MakeReadOnly()
-
-            $environmentArgs = @{
-                UseSecretStore = $true
-                VaultName = 'MyVault'
-                VaultPassword = $vaultPassword
-                Confirm = $false
-            }
-            $null = New-OktaEnvironment @environmentArgs
-
-            Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
-                $UseSecretStore -and $VaultName -eq 'MyVault' -and $null -ne $VaultPassword
-            }
-        }
-    }
-
-    It 'leaves the service app on its own defaults when nothing was supplied' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -Confirm:$false
-
-            Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
-                -not $Label -and -not $UseSecretStore -and -not $RevokeApiToken
-            }
-        }
-    }
-
-    It 'forwards the account password and the lifecycle switch to the user step' {
-        InModuleScope TestEnvironment {
-            # Built a character at a time rather than with ConvertTo-SecureString -AsPlainText.
-            # The result is identical, but the plaintext form is the pattern security scanners
-            # flag, and a test file is a poor place to demonstrate it.
-            $password = [System.Security.SecureString]::new()
-            foreach ($character in 'Lab-Passw0rd!'.ToCharArray()) {
-                $password.AppendChar($character)
-            }
-            $password.MakeReadOnly()
-
-            $null = New-OktaEnvironment -AccountPassword $password -SkipLifecycleStates -Confirm:$false
-
-            Should-Invoke New-OktaUser -Times 1 -Exactly -ParameterFilter {
-                $null -ne $AccountPassword -and $SkipLifecycleStates
-            }
-        }
-    }
-
-    It 'summarises what each step did with -ShowProgress' {
-        # Each step carries its own Report scriptblock so the summary can name what that step
-        # actually did. None of them run without -ShowProgress, so this is the only thing that
-        # exercises them - and a report block that throws would fail the step it describes,
-        # turning a reporting bug into a seeding failure.
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -ShowProgress -Confirm:$false -Verbose 4>&1 -OutVariable stream
-
-            $verbose = @($stream | Where-Object {
-                    $_ -is [System.Management.Automation.VerboseRecord] })
-            $text = @($verbose.Message) -join "`n"
-
-            $text | Should-MatchString '17 created, 30 memberships'
-            $text | Should-MatchString '3 created, 3 activated'
-            $text | Should-MatchString 'client_id 0oaTEST'
-        }
-    }
-
-    It 'stays quiet about step detail without -ShowProgress' {
-        InModuleScope TestEnvironment {
-            $null = New-OktaEnvironment -Confirm:$false -Verbose 4>&1 -OutVariable stream
-
-            $verbose = @($stream | Where-Object {
-                    $_ -is [System.Management.Automation.VerboseRecord] })
-
-            (@($verbose.Message) -join "`n") | Should-NotMatchString '17 created, 30 memberships'
-        }
-    }
-
-    It 'reports the org, a correlation id and a duration' {
-        InModuleScope TestEnvironment {
-            $result = New-OktaEnvironment -Confirm:$false -PassThru
-
-            $result.OrgUrl | Should-Be 'https://trial-123456.okta.com'
-            $result.Prefix | Should-Be 'OKTALAB'
-            $result.CorrelationId | Should-HaveType ([guid])
-            $result.Duration | Should-NotBeNull
-            $result.Summary.TotalOperations | Should-Be 12
-            $result.Summary.FailedOperations | Should-Be 0
-        }
-    }
-
-    It 'keeps each step result under its own key' {
-        InModuleScope TestEnvironment {
-            $result = New-OktaEnvironment -Confirm:$false -PassThru
-
-            $result.Operations.Groups.Results.CreatedGroups | Should-Be 17
-            $result.Operations.GroupRules.Results.CreatedRules | Should-Be 3
-            $result.Operations.ServiceApp.Results.ClientId | Should-Be '0oaTEST'
-        }
-    }
-
-    It 'returns nothing without -PassThru' {
-        InModuleScope TestEnvironment {
-            $result = New-OktaEnvironment -Confirm:$false
-            $result | Should-BeNull
         }
     }
 }
