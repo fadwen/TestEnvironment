@@ -213,5 +213,159 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
                 }
             }
         }
+
+        Context 'What is not a failure' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Three of the four rows join a group, and each join is answered.
+                    $script:TestMemberRefusal = $null
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in $Request) {
+                            [PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $item.Reference
+                                Success = $null -eq $script:TestMemberRefusal
+                                Status = if ($script:TestMemberRefusal) { 400 } else { 204 }
+                                Body = $null
+                                Error = $script:TestMemberRefusal
+                            }
+                        }
+                    }
+                }
+            }
+
+            It 'takes a membership that already exists as there, and writes no error for it' {
+                InModuleScope TestEnvironment {
+                    $script:TestMemberRefusal = 'One or more added object references already exist'
+
+                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
+
+                    $output | Should-BeCollection -Count 4
+                    $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                    Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter { @($Request).Count -eq 3 }
+                }
+            }
+
+            It 'warns, and writes no error, for a group that was not seeded' {
+                InModuleScope TestEnvironment {
+                    Mock Resolve-EntraSeededId { }
+
+                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                    $output | Should-BeCollection -Count 4
+                    $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                    $warnings | Should-BeCollection -Count 3
+                    "$($warnings[0])" | Should-BeLikeString "Guest '*' names group '*', which does not exist. Skipping it."
+                    Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
+                }
+            }
+
+            It 'sends nothing and writes no error under -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-EntraGuestUser -PassThru -WhatIf -ErrorAction Continue 2>&1)
+
+                    $output | Should-BeCollection -Count 0
+                    @($script:SentRequests | Where-Object { $_.Method -ne 'GET' }) | Should-BeCollection -Count 0
+                    Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
+                }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        Context 'Refusals' {
+
+            It 'reports an invitation the tenant does not allow as an error that names the permission' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        throw 'Graph POST failed with HTTP 403: Guest invitations not allowed for your company.'
+                    } -ParameterFilter { $Path -eq '/invitations' }
+
+                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
+
+                    # Three rows are invited; the fourth is created directly and still is.
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 3
+                    $errors | Should-All { "$_" -like "Could not invite 'ENTRALAB-*@example.com': *Grant it User.Invite.All*" }
+                    $created = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                    $created | Should-BeCollection -Count 1
+                    $created[0].Key | Should-Be 'glocal'
+                }
+            }
+
+            It 'reports any other refused invitation as an error carrying what Graph said' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        throw 'Authorization_RequestDenied'
+                    } -ParameterFilter { $Path -eq '/invitations' }
+
+                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 3
+                    "$($errors[0])" |
+                        Should-Be "Could not invite 'ENTRALAB-gpending@example.com': Authorization_RequestDenied"
+                }
+            }
+
+            It 'reports a guest Graph refused to create directly as an error' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        throw 'Request_BadRequest'
+                    } -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/users' }
+
+                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 1
+                    "$($errors[0])" |
+                        Should-Be "Could not create 'ENTRALAB-glocal@contoso.onmicrosoft.com': Request_BadRequest"
+                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 3
+                }
+            }
+
+            It 'reports attributes it could not write as an error and still returns the identity' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        throw 'Authorization_RequestDenied'
+                    } -ParameterFilter { $Method -eq 'PATCH' }
+
+                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 4
+                    $errors | Should-All {
+                        "$_" -like "Created '*' but could not write its attributes: *Authorization_RequestDenied*"
+                    }
+                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 4
+                }
+            }
+
+            It 'reports each group membership Graph refused as an error' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in $Request) {
+                            [PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $item.Reference
+                                Success = $false
+                                Status = 403
+                                Body = $null
+                                Error = 'Authorization_RequestDenied'
+                            }
+                        }
+                    }
+
+                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 3
+                    $errors | Should-All { "$_" -like 'Could not add *->*: Authorization_RequestDenied' }
+                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 4
+                }
+            }
+        }
     }
 }

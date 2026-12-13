@@ -61,6 +61,20 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                 $created | Should-BeCollection -Count 1
             }
         }
+
+        It 'warns, and writes no error, when the Users administrative unit does not exist' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraSeededObject { }
+
+                $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0].Key | Should-Be 'zmueller'
+                $warnings | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString 'No ZZ-TEST-Users administrative unit exists*'
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
+            }
+        }
     }
 
     Context 'Error Handling' {
@@ -74,6 +88,66 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                 $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                 $errors | Should-BeCollection -Count 1
                 "$($errors[0])" | Should-BeLikeString "Could not create user 'hkobayashi'*complexity*"
+            }
+        }
+
+        It 'reports users that were created and could not be tagged as one error' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraBatch {
+                    foreach ($item in $Request) {
+                        $refused = $item.Method -eq 'PATCH'
+                        [PSCustomObject]@{
+                            PSTypeName = 'EntraBatchResult'
+                            Reference = $item.Reference
+                            Success = -not $refused
+                            Status = if ($refused) { 403 } else { 201 }
+                            Body = if ($refused) { $null } else { [PSCustomObject]@{ id = "id-$($item.Reference)" } }
+                            Error = if ($refused) { 'Authorization_RequestDenied' } else { $null }
+                        }
+                    }
+                }
+
+                $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" | Should-BeLikeString '2 user(s) were created but could not be tagged.*'
+                @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 2
+            }
+        }
+
+        It 'reports manager relationships Graph refused as one error naming the first refusal' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraSeedData {
+                    foreach ($row in @{ Key = 'zmueller'; Manager = 'hkobayashi' }, @{ Key = 'hkobayashi'; Manager = '' }) {
+                        [PSCustomObject]@{
+                            Key = $row.Key; DisplayName = $row.Key; GivenName = ''; Surname = ''; Department = ''
+                            JobTitle = ''; EmployeeId = ''; EmployeeType = ''; UsageLocation = 'US'
+                            AccountEnabled = 'TRUE'; Manager = $row.Manager; Tier = 'Core'
+                        }
+                    }
+                }
+                Mock Invoke-EntraBatch {
+                    foreach ($item in $Request) {
+                        $refused = $item.Method -eq 'PUT'
+                        [PSCustomObject]@{
+                            PSTypeName = 'EntraBatchResult'
+                            Reference = $item.Reference
+                            Success = -not $refused
+                            Status = if ($refused) { 403 } else { 201 }
+                            Body = if ($refused) { $null } else { [PSCustomObject]@{ id = "id-$($item.Reference)" } }
+                            Error = if ($refused) { 'Authorization_RequestDenied' } else { $null }
+                        }
+                    }
+                }
+
+                $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" |
+                    Should-Be '1 manager relationship(s) could not be set. First error: Authorization_RequestDenied'
+                @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 2
             }
         }
     }
