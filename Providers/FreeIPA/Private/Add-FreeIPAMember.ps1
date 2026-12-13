@@ -9,7 +9,7 @@ function Add-FreeIPAMember {
         the object's name as the argument and one list per member kind in the options. The
         call never fails as a whole; it answers with a count of completed changes and a
         'failed' tree, and 'This entry is already a member' in that tree is the normal
-        answer on a re-run. This makes the call once for every kind that has members, drops
+        answer on a re-run, as is 'ID View already applied' from idview_apply. This makes the call once for every kind that has members, drops
         the repeats, and returns what is left as errors the step records, so that each step
         does not carry the same twenty lines.
 
@@ -82,7 +82,8 @@ function Add-FreeIPAMember {
     $outcome = Invoke-FreeIPARequest @request
     if ($outcome -and $outcome.PSObject.Properties['completed']) { $result.Completed = [int]$outcome.completed }
     foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
-        if ($failure -like '*already a member*') { continue }
+        # A repeat on a re-run: the member, or the host an ID view applies to, is already there.
+        if ($failure -like '*already a member*' -or $failure -like '*ID View already applied*') { continue }
         $result.Errors.Add(('{0} on {1}: {2}' -f $Method, $Name, $failure))
     }
     return Complete-TestResult -Result $result

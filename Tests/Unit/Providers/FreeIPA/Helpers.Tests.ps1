@@ -197,6 +197,24 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
                 $added.Errors | Should-BeCollection -Count 0
             }
         }
+
+        It 'drops an ID view that is already applied, the answer idview_apply gives on a re-run' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    $failed = '{"host": [["zz-test-legacy01.zz-test-lab.example.com", "ID View already applied"]]}'
+                    ('{"completed": 0, "failed": {"memberhost": ' + $failed + '}}') | ConvertFrom-Json
+                }
+                $memberArgs = @{
+                    Method = 'idview_apply'
+                    Name = 'zz-test-legacy-view'
+                    Members = @{ host = @('zz-test-legacy01.zz-test-lab.example.com') }
+                    Connection = @{ BaseUrl = 'https://ipa.example.com' }
+                }
+                $applied = Add-FreeIPAMember @memberArgs
+
+                @($applied.Errors) | Should-BeCollection -Count 0
+            }
+        }
     }
 
     Context 'Error Handling' {
