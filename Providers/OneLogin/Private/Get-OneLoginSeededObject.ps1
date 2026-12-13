@@ -91,8 +91,11 @@ function Get-OneLoginSeededObject {
         None.
 
     .OUTPUTS
-        The OneLogin objects this module owns, of the requested type. Under -Unproven,
-        PSCustomObjects with Type, Id, Name and Reason.
+        System.Object. The OneLogin objects this module owns, of the requested type, as the
+        service returned them.
+
+        OneLoginUnprovenObject under -Unproven, with Type, Id, Name and Reason: the type asked for,
+        the object's id and name, and why its proof failed.
 
     .EXAMPLE
         Get-OneLoginSeededObject -Type Roles
@@ -115,7 +118,7 @@ function Get-OneLoginSeededObject {
     #>
 
     [CmdletBinding()]
-    [OutputType([object])]
+    [OutputType('System.Object', 'OneLoginUnprovenObject')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidateSet('Attributes', 'Users', 'Apps', 'Roles', 'Groups', 'Policies', 'Mappings', 'AppRules', 'Hooks', 'ApiAuthorizations', 'SelfRegistration')]
@@ -165,7 +168,13 @@ function Get-OneLoginSeededObject {
     $refuse = {
         param($object, [string]$reason, [string]$name)
         if (-not $name) { $name = [string]$object.name }
-        [PSCustomObject]@{ Type = $Type; Id = [string]$object.id; Name = $name; Reason = $reason }
+        [PSCustomObject]@{
+            PSTypeName = 'OneLoginUnprovenObject'
+            Type = $Type
+            Id = [string]$object.id
+            Name = $name
+            Reason = $reason
+        }
     }
     # Every list endpoint that does not page answers a bare array, which Windows PowerShell's
     # ConvertFrom-Json hands back as one object; ForEach-Object unrolls it on both editions.
