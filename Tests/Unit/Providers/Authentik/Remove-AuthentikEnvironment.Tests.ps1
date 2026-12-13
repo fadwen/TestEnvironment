@@ -201,6 +201,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
             It 'reports what it removed per type' {
                 InModuleScope TestEnvironment {
                     $r = Remove-AuthentikEnvironment -Force -PassThru
+                    $r | Should-HaveType 'AuthentikTeardownResult'
                     $r.Users.Removed | Should-BeCollection @('awhitfield')
                     @($r.Groups.Removed).Count | Should-Be 3
                     $r.Providers.Removed | Should-BeCollection @('ZZ-TEST-Payroll Console Provider')

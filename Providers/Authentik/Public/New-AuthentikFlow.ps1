@@ -6,7 +6,7 @@ function New-AuthentikFlow {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikFlowResult')]
     param(
         [Parameter()]
         [string[]]$FlowName,
@@ -79,6 +79,7 @@ function New-AuthentikFlow {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikFlowResult'
         TotalFlows = $flowRows.Count
         CreatedFlows = 0
         UpdatedFlows = 0
@@ -308,6 +309,7 @@ function New-AuthentikFlow {
             }
 
             $flows.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikFlow'
                     Id = [string]$flow.pk
                     Key = $row.Name
                     Name = $name

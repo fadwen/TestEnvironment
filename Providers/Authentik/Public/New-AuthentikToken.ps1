@@ -6,7 +6,7 @@ function New-AuthentikToken {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikTokenResult')]
     param(
         [Parameter()]
         [string[]]$Identifier,
@@ -28,6 +28,7 @@ function New-AuthentikToken {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikTokenResult'
         TotalTokens = $rows.Count
         CreatedTokens = 0
         UpdatedTokens = 0
@@ -101,6 +102,7 @@ function New-AuthentikToken {
             }
 
             $tokens.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikToken'
                     Identifier = $tokenIdentifier
                     Key = $row.Identifier
                     User = $row.User

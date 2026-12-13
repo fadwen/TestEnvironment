@@ -6,7 +6,7 @@ function New-AuthentikInvitation {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikInvitationResult')]
     param(
         [Parameter()]
         [string[]]$InvitationName,
@@ -28,6 +28,7 @@ function New-AuthentikInvitation {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikInvitationResult'
         TotalInvitations = $rows.Count
         CreatedInvitations = 0
         UpdatedInvitations = 0
@@ -109,6 +110,7 @@ function New-AuthentikInvitation {
             }
 
             $invitations.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikInvitation'
                     Id = [string]$invitation.pk
                     Key = $row.Name
                     Name = $name

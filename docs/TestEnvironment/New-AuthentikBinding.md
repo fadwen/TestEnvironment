@@ -179,9 +179,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikBindingResult
 
-Only when -PassThru is supplied: TotalBindings, CreatedBindings, ExistingBindings, one entry per binding under Bindings with its primary key, target, subject, order and enabled flag, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalBindings, CreatedBindings, ExistingBindings, one AuthentikBinding per binding under Bindings with its primary key, target, subject, order and enabled flag, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

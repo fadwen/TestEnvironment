@@ -11,12 +11,12 @@ function Get-AuthentikIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject with Provider, Target and Identities
+        AuthentikIdentitySnapshot with Provider, Target and Identities
     .EXAMPLE
         (Get-AuthentikIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikIdentitySnapshot')]
     param()
 
     $connection = Get-AuthentikConnection
@@ -29,5 +29,10 @@ function Get-AuthentikIdentitySnapshot {
         }
         New-TestIdentity @identity
     }
-    [PSCustomObject]@{ Provider = 'Authentik'; Target = $connection.BaseUrl; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'AuthentikIdentitySnapshot'
+        Provider = 'Authentik'
+        Target = $connection.BaseUrl
+        Identities = @($identities)
+    }
 }

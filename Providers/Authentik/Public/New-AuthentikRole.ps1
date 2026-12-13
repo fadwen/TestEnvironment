@@ -6,7 +6,7 @@ function New-AuthentikRole {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikRoleResult')]
     param(
         [Parameter()]
         [string[]]$RoleName,
@@ -31,6 +31,7 @@ function New-AuthentikRole {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikRoleResult'
         TotalRoles = $rows.Count
         CreatedRoles = 0
         UpdatedRoles = 0
@@ -119,6 +120,7 @@ function New-AuthentikRole {
             }
 
             $roles.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikRole'
                     Id = [string]$role.pk
                     Key = $row.Name
                     Name = $name

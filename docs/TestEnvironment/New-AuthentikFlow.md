@@ -203,9 +203,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikFlowResult
 
-Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one entry per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one AuthentikFlow per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

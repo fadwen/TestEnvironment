@@ -67,6 +67,8 @@ Describe 'New-AuthentikEntitlement' -Tag 'Unit', 'Public' {
         It 'creates every entitlement on its seeded application with the prefix, the tag and its key' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikEntitlement -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikEntitlementResult'
+                @($r.Entitlements) | Should-All { $_ | Should-HaveType 'AuthentikEntitlement' }
 
                 $r.TotalEntitlements | Should-Be 6
                 $r.CreatedEntitlements | Should-Be 6

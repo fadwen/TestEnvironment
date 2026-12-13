@@ -51,7 +51,7 @@ function Remove-AuthentikEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Prefix, StartTime, EndTime and a Removed and Errors list
+        AuthentikTeardownResult with BaseUrl, Prefix, StartTime, EndTime and a Removed and Errors list
         per object type.
 
     .EXAMPLE
@@ -79,7 +79,7 @@ function Remove-AuthentikEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Keep',
         Justification = 'Read inside the per-type sweep, which the analyzer does not follow.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikTeardownResult')]
     param(
         [Parameter()]
         [ValidateSet('Invitations', 'Tokens', 'Bindings', 'Policies', 'Entitlements', 'Outposts', 'Applications',
@@ -103,6 +103,7 @@ function Remove-AuthentikEnvironment {
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $results = [PSCustomObject]@{
+        PSTypeName = 'AuthentikTeardownResult'
         BaseUrl = $connection.BaseUrl
         Prefix = $connection.Prefix
         StartTime = Get-Date

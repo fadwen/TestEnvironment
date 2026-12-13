@@ -40,7 +40,7 @@ function New-AuthentikEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject with CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration,
+        AuthentikEnvironmentResult with CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration,
         Operations and Summary.
 
     .EXAMPLE
@@ -68,7 +68,7 @@ function New-AuthentikEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikEnvironmentResult')]
     param(
         [Parameter()]
         [ValidateSet('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings',
@@ -100,6 +100,7 @@ function New-AuthentikEnvironment {
         Write-TestMessage -Message "Authentik Test Environment Creation ($($connection.BaseUrl))" -Type Header
 
         $results = [PSCustomObject]@{
+            PSTypeName = 'AuthentikEnvironmentResult'
             CorrelationId = $correlationId
             BaseUrl = $connection.BaseUrl
             Prefix = $connection.Prefix

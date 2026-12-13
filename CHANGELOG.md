@@ -16,6 +16,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The Authentik seed commands name the objects they return.** Under `-PassThru` the thirteen
+  `New-Authentik*` step commands, from `New-AuthentikApplication` to `New-AuthentikUser`, return an
+  `Authentik<Noun>Result` whose entries are each an `Authentik<Noun>`, where they returned an unnamed
+  `PSCustomObject`; the properties are unchanged. A script that tests the type name, or a format file
+  keyed on it, sees the new names. (#81)
+
 - **The PingOne seed commands name the objects they return.** Under `-PassThru`,
   `New-PingOneProfileAttribute`, `New-PingOnePopulation`, `New-PingOneUser`, `New-PingOneGroup`,
   `New-PingOneResource` and `New-PingOneApplication` return a `PingOne<Noun>Result` whose entries are

@@ -35,7 +35,7 @@ function Get-AuthentikEnvironmentReport {
         None.
 
     .OUTPUTS
-        PSCustomObject. The report, when -PassThru is supplied or the format is Console with
+        AuthentikEnvironmentReport, the shape every provider returns. The report, when -PassThru is supplied or the format is Console with
         -PassThru.
 
     .EXAMPLE
@@ -61,7 +61,7 @@ function Get-AuthentikEnvironmentReport {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The console format exists to be read by a person at the console.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikEnvironmentReport')]
     param(
         [Parameter()]
         [ValidateSet('Console', 'JSON', 'HTML', 'CSV')]

@@ -59,6 +59,8 @@ Describe 'New-AuthentikRole' -Tag 'Unit', 'Public' {
         It 'creates every role with the prefix and grants its permissions by codename' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikRole -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikRoleResult'
+                @($r.Roles) | Should-All { $_ | Should-HaveType 'AuthentikRole' }
 
                 $r.TotalRoles | Should-Be 3
                 $r.CreatedRoles | Should-Be 3

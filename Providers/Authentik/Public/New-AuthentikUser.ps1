@@ -6,7 +6,7 @@ function New-AuthentikUser {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikUserResult')]
     param(
         [Parameter()]
         [string[]]$UserName,
@@ -42,6 +42,7 @@ function New-AuthentikUser {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikUserResult'
         TotalUsers = $rows.Count
         CreatedUsers = 0
         UpdatedUsers = 0
@@ -193,6 +194,7 @@ function New-AuthentikUser {
         }
         if ($made.PasswordSet) { $result.PasswordsSet++ }
         $users.Add([PSCustomObject]@{
+                PSTypeName = 'AuthentikUser'
                 Id = [int]$made.Pk
                 Username = $plan.Row.Username
                 Name = $plan.Row.Name

@@ -173,9 +173,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikEntitlementResult
 
-Only when -PassThru is supplied: TotalEntitlements, CreatedEntitlements, UpdatedEntitlements, one entry per entitlement under Entitlements with its policy-binding UUID, CSV key, name and application slug, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalEntitlements, CreatedEntitlements, UpdatedEntitlements, one AuthentikEntitlement per entitlement under Entitlements with its policy-binding UUID, CSV key, name and application slug, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

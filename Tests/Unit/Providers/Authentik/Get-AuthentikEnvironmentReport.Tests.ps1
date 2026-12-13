@@ -82,6 +82,7 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'reports every section, in the one shared order' {
             InModuleScope TestEnvironment {
                 $r = Get-AuthentikEnvironmentReport -PassThru
+                $r | Should-HaveType 'AuthentikEnvironmentReport'
                 @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
                 foreach ($section in $script:AuthentikReportSections) { $r.PSObject.Properties[$section] | Should-NotBeNull }
                 @($r.PSObject.Properties.Name | Where-Object { $script:AuthentikReportSections -contains $_ }) | Should-BeCollection $script:AuthentikReportSections

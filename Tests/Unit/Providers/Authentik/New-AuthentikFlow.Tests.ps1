@@ -148,6 +148,8 @@ Describe 'New-AuthentikFlow' -Tag 'Unit', 'Public', 'Safety' {
         It 'attaches each flow at the field its designation dictates' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikFlow -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikFlowResult'
+                @($r.Flows) | Should-All { $_ | Should-HaveType 'AuthentikFlow' }
 
                 $saml = ($script:Requests | Where-Object { $_.Method -eq 'PATCH' -and $_.Path -eq '/providers/saml/31/' }).Body
                 $saml.authentication_flow | Should-Be 'flow-zz-test-partner-authentication'

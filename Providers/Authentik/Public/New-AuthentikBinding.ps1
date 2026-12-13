@@ -6,7 +6,7 @@ function New-AuthentikBinding {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikBindingResult')]
     param(
         [Parameter()]
         [string[]]$Target,
@@ -28,6 +28,7 @@ function New-AuthentikBinding {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikBindingResult'
         TotalBindings = $rows.Count
         CreatedBindings = 0
         ExistingBindings = 0
@@ -131,6 +132,7 @@ function New-AuthentikBinding {
             }
 
             $bindings.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikBinding'
                     Id = [string]$binding.pk
                     Target = $row.Target
                     Subject = $row.Subject

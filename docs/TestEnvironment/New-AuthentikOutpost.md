@@ -173,9 +173,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikOutpostResult
 
-Only when -PassThru is supplied: TotalOutposts, CreatedOutposts, UpdatedOutposts, one entry per outpost under Outposts with its primary key, CSV key, name, type, the applications whose providers it carries and a Deployed flag that is always false, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalOutposts, CreatedOutposts, UpdatedOutposts, one AuthentikOutpost per outpost under Outposts with its primary key, CSV key, name, type, the applications whose providers it carries and a Deployed flag that is always false, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 
