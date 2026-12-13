@@ -44,213 +44,9 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    Context 'The record, written and read back' {
-
-        It 'writes a record the reader lists and the credential command returns as a PSCredential, with no secret on the pipeline' {
-            InModuleScope TestEnvironment {
-                $secret = 'app-secret-' + [char]0xE9 + '-42'
-                $secretArgs = @{
-                    Subdomain = 'Contoso'
-                    AppId = 4001
-                    AppKey = 'expenses'
-                    AppName = 'ZZ-TEST-Expenses Web'
-                    ClientId = 'client-4001'
-                    ClientSecret = ConvertTo-TestSecureString -PlainText $secret
-                    Confirm = $false
-                    WarningAction = 'SilentlyContinue'
-                }
-                $null = Export-OneLoginAppSecret @secretArgs
-
-                $path = Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.4001.json'
-                Test-Path -LiteralPath $path | Should-BeTrue
-                if ($env:OS -eq 'Windows_NT') {
-                    [IO.File]::ReadAllText($path).Contains($secret) | Should-BeFalse -Because 'on Windows the secret is DPAPI-protected'
-                }
-
-                $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
-                $records.Count | Should-Be 1
-                $records[0].AppKey | Should-Be 'expenses'
-                ($records[0].PSObject.Properties.Value -contains $secret) | Should-BeFalse
-
-                $app = @(Get-OneLoginAppCredential -WarningAction SilentlyContinue)
-                $app.Count | Should-Be 1
-                $app[0].Credential.UserName | Should-Be 'client-4001'
-                [string]::Equals($app[0].Credential.GetNetworkCredential().Password, $secret, [StringComparison]::Ordinal) | Should-BeTrue
-                ($app[0] | Select-Object Key, Name, AppId, Subdomain, Protection | ConvertTo-Json) | Should-NotMatchString ([regex]::Escape($secret))
-            }
-        }
-
-        It 'filters by key, and reads nothing for another account' {
-            InModuleScope TestEnvironment {
-                foreach ($entry in @(@{ Id = 1; Key = 'expenses' }, @{ Id = 2; Key = 'payroll' })) {
-                    $secretArgs = @{
-                        Subdomain = 'contoso'
-                        AppId = $entry.Id
-                        AppKey = $entry.Key
-                        AppName = "ZZ-TEST-$($entry.Key)"
-                        ClientId = "c$($entry.Id)"
-                        ClientSecret = ConvertTo-TestSecureString -PlainText "s$($entry.Id)"
-                        Confirm = $false
-                        WarningAction = 'SilentlyContinue'
-                    }
-                    $null = Export-OneLoginAppSecret @secretArgs
-                }
-                @(Get-OneLoginAppCredential -Key payroll -WarningAction SilentlyContinue).Key | Should-BeCollection @('payroll')
-                @(Get-OneLoginAppCredential -Subdomain fabrikam) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'ignores a file whose content names another app than its file name' {
-            InModuleScope TestEnvironment {
-                $secretArgs = @{
-                    Subdomain = 'contoso'
-                    AppId = 7
-                    AppKey = 'expenses'
-                    AppName = 'ZZ-TEST-Expenses Web'
-                    ClientId = 'c'
-                    ClientSecret = ConvertTo-TestSecureString -PlainText 's'
-                    Confirm = $false
-                    WarningAction = 'SilentlyContinue'
-                }
-                $null = Export-OneLoginAppSecret @secretArgs
-                Rename-Item -LiteralPath (Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.7.json') -NewName 'contoso.onelogin-app.8.json'
-                @(Get-OneLoginAppSecretRecord -Subdomain contoso -WarningAction SilentlyContinue) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'removes the record, and the vault secret it points to, only when ShouldProcess allows' {
-            InModuleScope TestEnvironment {
-                $secretArgs = @{
-                    Subdomain = 'contoso'
-                    AppId = 9
-                    AppKey = 'expenses'
-                    AppName = 'ZZ-TEST-Expenses Web'
-                    ClientId = 'c'
-                    ClientSecret = ConvertTo-TestSecureString -PlainText 's'
-                    Confirm = $false
-                    WarningAction = 'SilentlyContinue'
-                }
-                $null = Export-OneLoginAppSecret @secretArgs
-                $record = @(Get-OneLoginAppSecretRecord -Subdomain contoso)[0]
-
-                Remove-OneLoginAppSecret -Record $record -WhatIf | Should-BeFalse
-                Test-Path -LiteralPath $record.Path | Should-BeTrue
-
-                Mock Remove-TestVaultSecret { $true }
-                $vaulted = [PSCustomObject]@{ Path = $record.Path; AppId = '9'; AppName = 'x'; Protection = 'SecretStore'; VaultName = 'OneLoginEnvironment'; SecretName = 'OneLoginEnvironment-contoso-app-9' }
-                Remove-OneLoginAppSecret -Record $vaulted -Confirm:$false | Should-BeTrue
-                Test-Path -LiteralPath $record.Path | Should-BeFalse
-                Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $VaultName -eq 'OneLoginEnvironment' -and $SecretName -eq 'OneLoginEnvironment-contoso-app-9' }
-            }
-        }
-    }
-
-    Context 'Removing records from the pipeline' {
-
-        It 'removes every record Get-OneLoginAppSecretRecord pipes to it, as it removes one passed by parameter' {
-            # The help's own example pipes the reader into it; teardown passes one record at a time.
-            InModuleScope TestEnvironment {
-                foreach ($appId in 11, 12, 13) {
-                    $secretArgs = @{
-                        Subdomain = 'contoso'
-                        AppId = $appId
-                        AppKey = 'expenses'
-                        AppName = 'ZZ-TEST-Expenses Web'
-                        ClientId = 'c'
-                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
-                        Confirm = $false
-                        WarningAction = 'SilentlyContinue'
-                    }
-                    $null = Export-OneLoginAppSecret @secretArgs
-                }
-                $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
-                $records | Should-BeCollection -Count 3
-                $single = @($records | Where-Object { [string]$_.AppId -eq '13' })[0]
-                $rest = @($records | Where-Object { [string]$_.AppId -ne '13' })
-
-                $piped = @($rest | Remove-OneLoginAppSecret -Confirm:$false)
-                $piped | Should-BeCollection -Count 2
-                @($piped | Where-Object { $_ -eq $true }) | Should-BeCollection -Count 2
-                @($rest | Where-Object { Test-Path -LiteralPath $_.Path }) | Should-BeCollection -Count 0
-
-                Test-Path -LiteralPath $single.Path | Should-BeTrue
-                Remove-OneLoginAppSecret -Record $single -Confirm:$false | Should-BeTrue
-                Test-Path -LiteralPath $single.Path | Should-BeFalse
-            }
-        }
-
-        It 'gives one result for each record of an array passed by parameter, as it does for a piped one' {
-            InModuleScope TestEnvironment {
-                foreach ($appId in 21, 22) {
-                    $secretArgs = @{
-                        Subdomain = 'contoso'
-                        AppId = $appId
-                        AppKey = 'expenses'
-                        AppName = 'ZZ-TEST-Expenses Web'
-                        ClientId = 'c'
-                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
-                        Confirm = $false
-                        WarningAction = 'SilentlyContinue'
-                    }
-                    $null = Export-OneLoginAppSecret @secretArgs
-                }
-                $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso |
-                        Where-Object { [string]$_.AppId -in '21', '22' })
-                $records | Should-BeCollection -Count 2
-
-                $declined = @(Remove-OneLoginAppSecret -Record $records -WhatIf)
-                $declined | Should-BeCollection -Count 2
-                @($declined | Where-Object { $_ -eq $false }) | Should-BeCollection -Count 2
-
-                $removed = @(Remove-OneLoginAppSecret -Record $records -Confirm:$false)
-                $removed | Should-BeCollection -Count 2
-                @($removed | Where-Object { $_ -eq $true }) | Should-BeCollection -Count 2
-                @($records | Where-Object { Test-Path -LiteralPath $_.Path }) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'reports a record it cannot remove as an error and still removes the next one' {
-            InModuleScope TestEnvironment {
-                foreach ($appId in 31, 32) {
-                    $secretArgs = @{
-                        Subdomain = 'contoso'
-                        AppId = $appId
-                        AppKey = 'expenses'
-                        AppName = 'ZZ-TEST-Expenses Web'
-                        ClientId = 'c'
-                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
-                        Confirm = $false
-                        WarningAction = 'SilentlyContinue'
-                    }
-                    $null = Export-OneLoginAppSecret @secretArgs
-                }
-                $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso |
-                        Where-Object { [string]$_.AppId -in '31', '32' } |
-                        Sort-Object -Property AppId)
-                $records | Should-BeCollection -Count 2
-                $script:LockedPath = $records[0].Path
-                Mock Remove-Item { [System.IO.File]::Delete($LiteralPath) }
-                Mock Remove-Item -ParameterFilter { $LiteralPath -eq $script:LockedPath } {
-                    throw [System.IO.IOException]::new('The file is in use.')
-                }
-
-                $output = @(Remove-OneLoginAppSecret -Record $records -Confirm:$false -ErrorAction Continue 2>&1)
-                $errorRecords = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
-
-                $errorRecords | Should-BeCollection -Count 1
-                $errorRecords[0].Exception.Message | Should-Be 'The file is in use.'
-                $results | Should-BeCollection -Count 1
-                $results[0] | Should-BeTrue
-                Test-Path -LiteralPath $records[0].Path | Should-BeTrue
-                Test-Path -LiteralPath $records[1].Path | Should-BeFalse
-            }
-        }
-    }
-
-    Context 'New-OneLoginApp -SaveAppSecret' {
-
-        BeforeEach {
+    BeforeAll {
+        # Each feature's arrangement, dot-sourced by every context that tests it.
+        $script:ArrangeNewOneLoginAppSaveAppSecret = {
             InModuleScope TestEnvironment {
                 $script:Sent = [System.Collections.Generic.List[object]]::new()
                 Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } { }
@@ -263,82 +59,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                 Mock Export-OneLoginAppSecret { $script:Sent.Add([PSCustomObject]@{ AppKey = $AppKey; ClientId = $ClientId; ClientSecret = (ConvertFrom-TestSecureString -SecureString $ClientSecret); UseSecretStore = [bool]$UseSecretStore }) }
             }
         }
-
-        It 'keeps nothing without the switch' {
-            InModuleScope TestEnvironment {
-                $result = New-OneLoginApp -PassThru -Confirm:$false
-                Should-NotInvoke Export-OneLoginAppSecret
-                $result.SecretsSaved | Should-Be 0
-            }
-        }
-
-        It 'saves the two confidential clients only, from the create answer, and never returns a secret' {
-            InModuleScope TestEnvironment {
-                $result = New-OneLoginApp -SaveAppSecret -PassThru -Confirm:$false
-                ($script:Sent.AppKey | Sort-Object) | Should-BeCollection @('expenses', 'payroll')
-                foreach ($saved in $script:Sent) { $saved.ClientSecret | Should-MatchString '^secret-\d+$'; $saved.ClientId | Should-MatchString '^cid-\d+$' }
-                $result.SecretsSaved | Should-Be 2
-                ($result | ConvertTo-Json -Depth 6) | Should-NotMatchString 'secret-\d'
-            }
-        }
-
-        It 'passes -UseSecretStore through' {
-            InModuleScope TestEnvironment {
-                $null = New-OneLoginApp -Key expenses -SaveAppSecret -UseSecretStore -Confirm:$false
-                $script:Sent[0].UseSecretStore | Should-BeTrue
-            }
-        }
-
-        It 'says an app that already existed has no secret to save, and saves nothing for it' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } {
-                    [PSCustomObject]@{ id = 55; name = 'ZZ-TEST-Expenses Web'; description = 'Seeded by TestEnvironment. Safe to delete. [ZZ-TEST-seed]' }
-                }
-                $result = New-OneLoginApp -Key expenses -SaveAppSecret -PassThru -Confirm:$false -WarningVariable warned -WarningAction SilentlyContinue
-                Should-NotInvoke Export-OneLoginAppSecret
-                @($result.SecretsUnavailable) | Should-BeCollection @('expenses')
-                ($warned -join ' ') | Should-MatchString 'only when the app is created'
-            }
-        }
-
-        It 'does not warn about an existing app whose secret is already saved' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } {
-                    [PSCustomObject]@{ id = 55; name = 'ZZ-TEST-Expenses Web'; description = 'Seeded by TestEnvironment. Safe to delete. [ZZ-TEST-seed]' }
-                }
-                Mock Get-OneLoginAppSecretRecord { [PSCustomObject]@{ AppId = '55'; AppKey = 'expenses' } }
-                $result = New-OneLoginApp -Key expenses -SaveAppSecret -PassThru -Confirm:$false -WarningVariable warned
-                @($result.SecretsUnavailable) | Should-BeCollection -Count 0
-                @($warned) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'saves nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = New-OneLoginApp -SaveAppSecret -WhatIf
-                Should-NotInvoke Export-OneLoginAppSecret
-                Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' }
-            }
-        }
-
-        It 'is passed on by the orchestrator only when asked for' {
-            InModuleScope TestEnvironment {
-                foreach ($step in 'New-OneLoginCustomAttribute', 'New-OneLoginRole', 'New-OneLoginGroup', 'New-OneLoginPolicy', 'New-OneLoginAppRule',
-                    'New-OneLoginApiAuthorization', 'New-OneLoginMapping', 'New-OneLoginSmartHook', 'New-OneLoginSelfRegistration', 'New-OneLoginUser', 'New-OneLoginMfaFactor') {
-                    Mock $step { [PSCustomObject]@{ Errors = @() } }
-                }
-                Mock New-OneLoginApp { [PSCustomObject]@{ Errors = @() } }
-                $null = New-OneLoginEnvironment -Confirm:$false
-                Should-Invoke New-OneLoginApp -Times 1 -Exactly -ParameterFilter { -not $SaveAppSecret }
-                $null = New-OneLoginEnvironment -SaveAppSecret -UseSecretStore -Confirm:$false
-                Should-Invoke New-OneLoginApp -Times 1 -Exactly -ParameterFilter { $SaveAppSecret -and $UseSecretStore }
-            }
-        }
-    }
-
-    Context 'Teardown removes saved secrets with their apps' {
-
-        BeforeEach {
+        $script:ArrangeTeardownRemovesSavedSecretsWithTheirApps = {
             InModuleScope TestEnvironment {
                 # Seeded app 50 is deleted; app 60 is somebody else's and stays in the account;
                 # app 70 is already gone. Every app has a saved record, and another account has one too.
@@ -368,62 +89,370 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                 $script:TestLeft = { @(Get-ChildItem -LiteralPath $script:CredentialRoot -Filter '*.onelogin-app.*.json' | ForEach-Object Name | Sort-Object) }
             }
         }
+    }
 
-        It 'deletes the deleted app''s record and the orphan''s, and keeps the live app''s and the other account''s' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OneLoginEnvironment -Force -PassThru
-                $result.AppSecretsRemoved | Should-Be 2
-                (& $script:TestLeft) | Should-BeCollection @('contoso.onelogin-app.60.json', 'fabrikam.onelogin-app.50.json')
-                $result.TotalRemoved | Should-Be 1 -Because 'a saved secret is not an object in the account'
-            }
-        }
+    Context 'Core Functionality' {
 
-        It 'records a saved secret it cannot delete among the errors, and still deletes the orphan''s' {
-            InModuleScope TestEnvironment {
-                $script:LockedPath = Join-Path -Path $script:CredentialRoot -ChildPath (
-                    'contoso.onelogin-app.50.json')
-                Mock Remove-Item { [System.IO.File]::Delete($LiteralPath) }
-                Mock Remove-Item -ParameterFilter { $LiteralPath -eq $script:LockedPath } {
-                    throw [System.IO.IOException]::new('The file is in use.')
+        Context 'The record, written and read back' {
+
+            It 'writes a record the reader lists and the credential command returns as a PSCredential, with no secret on the pipeline' {
+                InModuleScope TestEnvironment {
+                    $secret = 'app-secret-' + [char]0xE9 + '-42'
+                    $secretArgs = @{
+                        Subdomain = 'Contoso'
+                        AppId = 4001
+                        AppKey = 'expenses'
+                        AppName = 'ZZ-TEST-Expenses Web'
+                        ClientId = 'client-4001'
+                        ClientSecret = ConvertTo-TestSecureString -PlainText $secret
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @secretArgs
+
+                    $path = Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.4001.json'
+                    Test-Path -LiteralPath $path | Should-BeTrue
+                    if ($env:OS -eq 'Windows_NT') {
+                        [IO.File]::ReadAllText($path).Contains($secret) | Should-BeFalse -Because 'on Windows the secret is DPAPI-protected'
+                    }
+
+                    $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
+                    $records.Count | Should-Be 1
+                    $records[0].AppKey | Should-Be 'expenses'
+                    ($records[0].PSObject.Properties.Value -contains $secret) | Should-BeFalse
+
+                    $app = @(Get-OneLoginAppCredential -WarningAction SilentlyContinue)
+                    $app.Count | Should-Be 1
+                    $app[0].Credential.UserName | Should-Be 'client-4001'
+                    [string]::Equals($app[0].Credential.GetNetworkCredential().Password, $secret, [StringComparison]::Ordinal) | Should-BeTrue
+                    ($app[0] | Select-Object Key, Name, AppId, Subdomain, Protection | ConvertTo-Json) | Should-NotMatchString ([regex]::Escape($secret))
                 }
-                $result = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
-                $result.AppSecretsRemoved | Should-Be 1
-                $failures = @($result.Errors |
-                        Where-Object { $_ -like '*Could not delete the saved client secret*' })
-                $failures | Should-BeCollection -Count 1
-                $failures[0] | Should-BeLikeString '*contoso.onelogin-app.50.json*The file is in use*'
-                $kept = @('contoso.onelogin-app.50.json', 'contoso.onelogin-app.60.json',
-                    'fabrikam.onelogin-app.50.json')
-                (& $script:TestLeft) | Should-BeCollection $kept
+            }
+
+            It 'filters by key, and reads nothing for another account' {
+                InModuleScope TestEnvironment {
+                    foreach ($entry in @(@{ Id = 1; Key = 'expenses' }, @{ Id = 2; Key = 'payroll' })) {
+                        $secretArgs = @{
+                            Subdomain = 'contoso'
+                            AppId = $entry.Id
+                            AppKey = $entry.Key
+                            AppName = "ZZ-TEST-$($entry.Key)"
+                            ClientId = "c$($entry.Id)"
+                            ClientSecret = ConvertTo-TestSecureString -PlainText "s$($entry.Id)"
+                            Confirm = $false
+                            WarningAction = 'SilentlyContinue'
+                        }
+                        $null = Export-OneLoginAppSecret @secretArgs
+                    }
+                    @(Get-OneLoginAppCredential -Key payroll -WarningAction SilentlyContinue).Key | Should-BeCollection @('payroll')
+                    @(Get-OneLoginAppCredential -Subdomain fabrikam) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'removes the record, and the vault secret it points to, only when ShouldProcess allows' {
+                InModuleScope TestEnvironment {
+                    $secretArgs = @{
+                        Subdomain = 'contoso'
+                        AppId = 9
+                        AppKey = 'expenses'
+                        AppName = 'ZZ-TEST-Expenses Web'
+                        ClientId = 'c'
+                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @secretArgs
+                    $record = @(Get-OneLoginAppSecretRecord -Subdomain contoso)[0]
+
+                    Remove-OneLoginAppSecret -Record $record -WhatIf | Should-BeFalse
+                    Test-Path -LiteralPath $record.Path | Should-BeTrue
+
+                    Mock Remove-TestVaultSecret { $true }
+                    $vaulted = [PSCustomObject]@{ Path = $record.Path; AppId = '9'; AppName = 'x'; Protection = 'SecretStore'; VaultName = 'OneLoginEnvironment'; SecretName = 'OneLoginEnvironment-contoso-app-9' }
+                    Remove-OneLoginAppSecret -Record $vaulted -Confirm:$false | Should-BeTrue
+                    Test-Path -LiteralPath $record.Path | Should-BeFalse
+                    Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $VaultName -eq 'OneLoginEnvironment' -and $SecretName -eq 'OneLoginEnvironment-contoso-app-9' }
+                }
             }
         }
 
-        It 'deletes nothing under -Force -WhatIf' {
-            InModuleScope TestEnvironment {
-                $result = Remove-OneLoginEnvironment -Force -WhatIf -PassThru
-                $result.AppSecretsRemoved | Should-Be 0
-                @(& $script:TestLeft).Count | Should-Be 4
+        Context 'Removing records from the pipeline' {
+
+            It 'removes every record Get-OneLoginAppSecretRecord pipes to it, as it removes one passed by parameter' {
+                # The help's own example pipes the reader into it; teardown passes one record at a time.
+                InModuleScope TestEnvironment {
+                    foreach ($appId in 11, 12, 13) {
+                        $secretArgs = @{
+                            Subdomain = 'contoso'
+                            AppId = $appId
+                            AppKey = 'expenses'
+                            AppName = 'ZZ-TEST-Expenses Web'
+                            ClientId = 'c'
+                            ClientSecret = ConvertTo-TestSecureString -PlainText 's'
+                            Confirm = $false
+                            WarningAction = 'SilentlyContinue'
+                        }
+                        $null = Export-OneLoginAppSecret @secretArgs
+                    }
+                    $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
+                    $records | Should-BeCollection -Count 3
+                    $single = @($records | Where-Object { [string]$_.AppId -eq '13' })[0]
+                    $rest = @($records | Where-Object { [string]$_.AppId -ne '13' })
+
+                    $piped = @($rest | Remove-OneLoginAppSecret -Confirm:$false)
+                    $piped | Should-BeCollection -Count 2
+                    @($piped | Where-Object { $_ -eq $true }) | Should-BeCollection -Count 2
+                    @($rest | Where-Object { Test-Path -LiteralPath $_.Path }) | Should-BeCollection -Count 0
+
+                    Test-Path -LiteralPath $single.Path | Should-BeTrue
+                    Remove-OneLoginAppSecret -Record $single -Confirm:$false | Should-BeTrue
+                    Test-Path -LiteralPath $single.Path | Should-BeFalse
+                }
+            }
+
+            It 'gives one result for each record of an array passed by parameter, as it does for a piped one' {
+                InModuleScope TestEnvironment {
+                    foreach ($appId in 21, 22) {
+                        $secretArgs = @{
+                            Subdomain = 'contoso'
+                            AppId = $appId
+                            AppKey = 'expenses'
+                            AppName = 'ZZ-TEST-Expenses Web'
+                            ClientId = 'c'
+                            ClientSecret = ConvertTo-TestSecureString -PlainText 's'
+                            Confirm = $false
+                            WarningAction = 'SilentlyContinue'
+                        }
+                        $null = Export-OneLoginAppSecret @secretArgs
+                    }
+                    $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso |
+                            Where-Object { [string]$_.AppId -in '21', '22' })
+                    $records | Should-BeCollection -Count 2
+
+                    $declined = @(Remove-OneLoginAppSecret -Record $records -WhatIf)
+                    $declined | Should-BeCollection -Count 2
+                    @($declined | Where-Object { $_ -eq $false }) | Should-BeCollection -Count 2
+
+                    $removed = @(Remove-OneLoginAppSecret -Record $records -Confirm:$false)
+                    $removed | Should-BeCollection -Count 2
+                    @($removed | Where-Object { $_ -eq $true }) | Should-BeCollection -Count 2
+                    @($records | Where-Object { Test-Path -LiteralPath $_.Path }) | Should-BeCollection -Count 0
+                }
             }
         }
 
-        It 'reads no saved secret at all under -Keep Apps' {
-            InModuleScope TestEnvironment {
-                Mock Get-OneLoginAppSecretRecord { throw 'Records must not be read when the apps are kept.' }
-                $result = Remove-OneLoginEnvironment -Force -Keep Apps -PassThru
-                $result.AppSecretsRemoved | Should-Be 0
-                @(& $script:TestLeft).Count | Should-Be 4
+        Context 'New-OneLoginApp -SaveAppSecret' {
+
+            BeforeEach {
+                . $script:ArrangeNewOneLoginAppSaveAppSecret
+            }
+
+            It 'keeps nothing without the switch' {
+                InModuleScope TestEnvironment {
+                    $result = New-OneLoginApp -PassThru -Confirm:$false
+                    Should-NotInvoke Export-OneLoginAppSecret
+                    $result.SecretsSaved | Should-Be 0
+                }
+            }
+
+            It 'saves the two confidential clients only, from the create answer, and never returns a secret' {
+                InModuleScope TestEnvironment {
+                    $result = New-OneLoginApp -SaveAppSecret -PassThru -Confirm:$false
+                    ($script:Sent.AppKey | Sort-Object) | Should-BeCollection @('expenses', 'payroll')
+                    foreach ($saved in $script:Sent) { $saved.ClientSecret | Should-MatchString '^secret-\d+$'; $saved.ClientId | Should-MatchString '^cid-\d+$' }
+                    $result.SecretsSaved | Should-Be 2
+                    ($result | ConvertTo-Json -Depth 6) | Should-NotMatchString 'secret-\d'
+                }
+            }
+
+            It 'passes -UseSecretStore through' {
+                InModuleScope TestEnvironment {
+                    $null = New-OneLoginApp -Key expenses -SaveAppSecret -UseSecretStore -Confirm:$false
+                    $script:Sent[0].UseSecretStore | Should-BeTrue
+                }
+            }
+
+            It 'says an app that already existed has no secret to save, and saves nothing for it' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } {
+                        [PSCustomObject]@{ id = 55; name = 'ZZ-TEST-Expenses Web'; description = 'Seeded by TestEnvironment. Safe to delete. [ZZ-TEST-seed]' }
+                    }
+                    $result = New-OneLoginApp -Key expenses -SaveAppSecret -PassThru -Confirm:$false -WarningVariable warned -WarningAction SilentlyContinue
+                    Should-NotInvoke Export-OneLoginAppSecret
+                    @($result.SecretsUnavailable) | Should-BeCollection @('expenses')
+                    ($warned -join ' ') | Should-MatchString 'only when the app is created'
+                }
+            }
+
+            It 'does not warn about an existing app whose secret is already saved' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } {
+                        [PSCustomObject]@{ id = 55; name = 'ZZ-TEST-Expenses Web'; description = 'Seeded by TestEnvironment. Safe to delete. [ZZ-TEST-seed]' }
+                    }
+                    Mock Get-OneLoginAppSecretRecord { [PSCustomObject]@{ AppId = '55'; AppKey = 'expenses' } }
+                    $result = New-OneLoginApp -Key expenses -SaveAppSecret -PassThru -Confirm:$false -WarningVariable warned
+                    @($result.SecretsUnavailable) | Should-BeCollection -Count 0
+                    @($warned) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'saves nothing under -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $null = New-OneLoginApp -SaveAppSecret -WhatIf
+                    Should-NotInvoke Export-OneLoginAppSecret
+                    Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' }
+                }
+            }
+
+            It 'is passed on by the orchestrator only when asked for' {
+                InModuleScope TestEnvironment {
+                    foreach ($step in 'New-OneLoginCustomAttribute', 'New-OneLoginRole', 'New-OneLoginGroup', 'New-OneLoginPolicy', 'New-OneLoginAppRule',
+                        'New-OneLoginApiAuthorization', 'New-OneLoginMapping', 'New-OneLoginSmartHook', 'New-OneLoginSelfRegistration', 'New-OneLoginUser', 'New-OneLoginMfaFactor') {
+                        Mock $step { [PSCustomObject]@{ Errors = @() } }
+                    }
+                    Mock New-OneLoginApp { [PSCustomObject]@{ Errors = @() } }
+                    $null = New-OneLoginEnvironment -Confirm:$false
+                    Should-Invoke New-OneLoginApp -Times 1 -Exactly -ParameterFilter { -not $SaveAppSecret }
+                    $null = New-OneLoginEnvironment -SaveAppSecret -UseSecretStore -Confirm:$false
+                    Should-Invoke New-OneLoginApp -Times 1 -Exactly -ParameterFilter { $SaveAppSecret -and $UseSecretStore }
+                }
             }
         }
 
-        It 'leaves the orphans when the account''s apps cannot be listed, and says so' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } { throw 'HTTP 503' }
-                $result = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
-                $result.AppSecretsRemoved | Should-Be 1
-                $left = & $script:TestLeft
-                ($left -contains 'contoso.onelogin-app.70.json') | Should-BeTrue -Because 'the orphan cannot be told from a live app without the listing'
-                ($left -contains 'contoso.onelogin-app.60.json') | Should-BeTrue
-                @($result.Errors | Where-Object { $_ -like '*Could not list the account''s apps*' }) | Should-BeCollection -Count 1
+        Context 'Teardown removes saved secrets with their apps' {
+
+            BeforeEach {
+                . $script:ArrangeTeardownRemovesSavedSecretsWithTheirApps
+            }
+
+            It 'deletes the deleted app''s record and the orphan''s, and keeps the live app''s and the other account''s' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -Force -PassThru
+                    $result.AppSecretsRemoved | Should-Be 2
+                    (& $script:TestLeft) | Should-BeCollection @('contoso.onelogin-app.60.json', 'fabrikam.onelogin-app.50.json')
+                    $result.TotalRemoved | Should-Be 1 -Because 'a saved secret is not an object in the account'
+                }
+            }
+
+            It 'deletes nothing under -Force -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-OneLoginEnvironment -Force -WhatIf -PassThru
+                    $result.AppSecretsRemoved | Should-Be 0
+                    @(& $script:TestLeft).Count | Should-Be 4
+                }
+            }
+
+            It 'reads no saved secret at all under -Keep Apps' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginAppSecretRecord { throw 'Records must not be read when the apps are kept.' }
+                    $result = Remove-OneLoginEnvironment -Force -Keep Apps -PassThru
+                    $result.AppSecretsRemoved | Should-Be 0
+                    @(& $script:TestLeft).Count | Should-Be 4
+                }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        Context 'The record, written and read back' {
+
+            It 'ignores a file whose content names another app than its file name' {
+                InModuleScope TestEnvironment {
+                    $secretArgs = @{
+                        Subdomain = 'contoso'
+                        AppId = 7
+                        AppKey = 'expenses'
+                        AppName = 'ZZ-TEST-Expenses Web'
+                        ClientId = 'c'
+                        ClientSecret = ConvertTo-TestSecureString -PlainText 's'
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $null = Export-OneLoginAppSecret @secretArgs
+                    Rename-Item -LiteralPath (Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.7.json') -NewName 'contoso.onelogin-app.8.json'
+                    @(Get-OneLoginAppSecretRecord -Subdomain contoso -WarningAction SilentlyContinue) | Should-BeCollection -Count 0
+                }
+            }
+        }
+
+        Context 'Removing records from the pipeline' {
+
+            It 'reports a record it cannot remove as an error and still removes the next one' {
+                InModuleScope TestEnvironment {
+                    foreach ($appId in 31, 32) {
+                        $secretArgs = @{
+                            Subdomain = 'contoso'
+                            AppId = $appId
+                            AppKey = 'expenses'
+                            AppName = 'ZZ-TEST-Expenses Web'
+                            ClientId = 'c'
+                            ClientSecret = ConvertTo-TestSecureString -PlainText 's'
+                            Confirm = $false
+                            WarningAction = 'SilentlyContinue'
+                        }
+                        $null = Export-OneLoginAppSecret @secretArgs
+                    }
+                    $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso |
+                            Where-Object { [string]$_.AppId -in '31', '32' } |
+                            Sort-Object -Property AppId)
+                    $records | Should-BeCollection -Count 2
+                    $script:LockedPath = $records[0].Path
+                    Mock Remove-Item { [System.IO.File]::Delete($LiteralPath) }
+                    Mock Remove-Item -ParameterFilter { $LiteralPath -eq $script:LockedPath } {
+                        throw [System.IO.IOException]::new('The file is in use.')
+                    }
+
+                    $output = @(Remove-OneLoginAppSecret -Record $records -Confirm:$false -ErrorAction Continue 2>&1)
+                    $errorRecords = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                    $errorRecords | Should-BeCollection -Count 1
+                    $errorRecords[0].Exception.Message | Should-Be 'The file is in use.'
+                    $results | Should-BeCollection -Count 1
+                    $results[0] | Should-BeTrue
+                    Test-Path -LiteralPath $records[0].Path | Should-BeTrue
+                    Test-Path -LiteralPath $records[1].Path | Should-BeFalse
+                }
+            }
+        }
+
+        Context 'Teardown removes saved secrets with their apps' {
+
+            BeforeEach {
+                . $script:ArrangeTeardownRemovesSavedSecretsWithTheirApps
+            }
+
+            It 'records a saved secret it cannot delete among the errors, and still deletes the orphan''s' {
+                InModuleScope TestEnvironment {
+                    $script:LockedPath = Join-Path -Path $script:CredentialRoot -ChildPath (
+                        'contoso.onelogin-app.50.json')
+                    Mock Remove-Item { [System.IO.File]::Delete($LiteralPath) }
+                    Mock Remove-Item -ParameterFilter { $LiteralPath -eq $script:LockedPath } {
+                        throw [System.IO.IOException]::new('The file is in use.')
+                    }
+                    $result = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
+                    $result.AppSecretsRemoved | Should-Be 1
+                    $failures = @($result.Errors |
+                            Where-Object { $_ -like '*Could not delete the saved client secret*' })
+                    $failures | Should-BeCollection -Count 1
+                    $failures[0] | Should-BeLikeString '*contoso.onelogin-app.50.json*The file is in use*'
+                    $kept = @('contoso.onelogin-app.50.json', 'contoso.onelogin-app.60.json',
+                        'fabrikam.onelogin-app.50.json')
+                    (& $script:TestLeft) | Should-BeCollection $kept
+                }
+            }
+
+            It 'leaves the orphans when the account''s apps cannot be listed, and says so' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } { throw 'HTTP 503' }
+                    $result = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
+                    $result.AppSecretsRemoved | Should-Be 1
+                    $left = & $script:TestLeft
+                    ($left -contains 'contoso.onelogin-app.70.json') | Should-BeTrue -Because 'the orphan cannot be told from a live app without the listing'
+                    ($left -contains 'contoso.onelogin-app.60.json') | Should-BeTrue
+                    @($result.Errors | Where-Object { $_ -like '*Could not list the account''s apps*' }) | Should-BeCollection -Count 1
+                }
             }
         }
     }
