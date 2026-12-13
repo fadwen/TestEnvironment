@@ -182,6 +182,10 @@ All notable changes to this module are recorded here. Format follows
   (#263)
 - **A device whose owner is not seeded is listed, not reported as an error.** `New-ADTestDevice`
   names such devices in `OwnersNotFound`. With `-Tier Core` that is every device with an owner. (#263)
+- **The Active Directory README finds every seeded object.** The one filter it gave for "all of them"
+  missed the two DNS zones, which are in another partition, and gave no error, so a check after a
+  teardown could say that nothing was left while both zones were. It now gives the second search,
+  and says how the Group Policy object, which has no tag, is recognised. (#268)
 - **The Active Directory vault removal lets `-WhatIf` beat `-Force` by itself.** Its two steps,
   deleting the module's secrets with the vault and resetting the SecretStore, were guarded by
   "`-Force` or `ShouldProcess`", so `-Force` skipped `ShouldProcess` and `-WhatIf` could not stop

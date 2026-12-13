@@ -85,19 +85,32 @@ and so on, and a contract test enforces that no function shadows a cmdlet.
 
 **If you use `adminDescription` for anything in your directory, read this before seeding.**
 
-Every object the AD provider creates — users, computers, groups, service accounts and the
-organisational units themselves — is stamped with the seed tag in the **`adminDescription`**
-attribute:
+Every object the AD provider creates — users, computers, groups, service accounts, the edge case
+contact, password settings objects, DNS zones and the organisational units themselves — is stamped
+with the seed tag in the **`adminDescription`** attribute. The Group Policy object is the one
+exception, below.
 
 ```
 adminDescription : ZZ-TEST-seed
 ```
 
-Find them all, and only them, with one filter:
+Find them, and only them, with one filter and two searches. `Get-ADObject` without a search base
+looks only in the domain partition, and the DNS zones live in a partition of their own, so the first
+search finds neither zone and says nothing about it:
 
 ```powershell
+# Everything but the DNS zones
 Get-ADObject -LDAPFilter '(adminDescription=ZZ-TEST-seed)'
+
+# The two DNS zones
+$zonePartition = "DC=DomainDnsZones,$((Get-ADDomain).DistinguishedName)"
+Get-ADObject -LDAPFilter '(adminDescription=ZZ-TEST-seed)' -SearchBase $zonePartition
 ```
+
+The Group Policy object carries no tag. It is claimed by its name and by a comment that starts with
+`ADTestEnvironment test data.`, and `Get-GPO -Name 'ZZ-TEST-Deny Service Account Logon'` shows it.
+
+With another `-Prefix` on the connection, the tag and the names begin with that prefix instead.
 
 **Why that attribute.** It is base schema — present in every AD since Windows 2000, so nothing is
 installed and **no schema extension is made**. It is defined on `top`, so one attribute covers
@@ -120,7 +133,7 @@ description.
 #### The tag is load-bearing at teardown, not decorative
 
 `Remove-ADEnvironment` does not delete an object because of where it sits. Being inside
-`OU=Test` is what makes an object a *candidate*; carrying `ZZ-TEST-seed` in `adminDescription`
+`OU=ZZ-TEST-TestData` is what makes an object a *candidate*; carrying `ZZ-TEST-seed` in `adminDescription`
 is what makes it a *target*. Anything in the seeded containers without the tag is left standing
 and reported:
 
