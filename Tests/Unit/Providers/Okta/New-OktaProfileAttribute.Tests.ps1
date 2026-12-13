@@ -193,7 +193,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
-        Context 'Removal' {
+        Context 'Missing User Type' {
 
             It 'treats a missing user type as already done when removing' {
                 # Teardown runs after the type may already be gone. That is the desired end state,
