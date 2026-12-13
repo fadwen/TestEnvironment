@@ -30,7 +30,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject describing the environment, when -PassThru is used
+        OktaEnvironmentReport describing the environment, when -PassThru is used
 
     .EXAMPLE
         Get-OktaEnvironmentReport
@@ -60,7 +60,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Console rendering is one of the supported output formats.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaEnvironmentReport')]
     param(
         [Parameter()]
         [ValidateSet('Console', 'JSON', 'HTML', 'CSV')]
@@ -115,6 +115,7 @@
                     Where-Object { $_.Name -like 'lab*' } |
                     ForEach-Object {
                         [PSCustomObject]@{
+                            PSTypeName = 'OktaReportCustomAttribute'
                             UserType = $type.name
                             Name = $_.Name
                             Title = $_.Value.title
@@ -136,6 +137,7 @@
 
     $userReport = @(foreach ($user in $users) {
             [PSCustomObject]@{
+                PSTypeName = 'OktaReportUser'
                 Login = $user.profile.login
                 Name = $user.profile.displayName
                 Status = $user.status
@@ -166,6 +168,7 @@
             }
 
             [PSCustomObject]@{
+                PSTypeName = 'OktaReportGroup'
                 Name = $group.profile.name
                 Description = $group.profile.description
                 MemberCount = $members.Count
@@ -201,6 +204,7 @@
             }
 
             [PSCustomObject]@{
+                PSTypeName = 'OktaReportApp'
                 Label = $app.label
                 Id = $app.id
                 Status = $app.status
@@ -214,6 +218,7 @@
 
     $ruleReport = @(foreach ($rule in $rules) {
             [PSCustomObject]@{
+                PSTypeName = 'OktaReportGroupRule'
                 Name = $rule.name
                 Status = $rule.status
                 Expression = $rule.conditions.expression.value
@@ -228,10 +233,16 @@
         CustomAttributes = $customAttributes
         Apps = $appReport
         UserTypes = @($ownedTypes | ForEach-Object {
-                [PSCustomObject]@{ Name = $_.name; DisplayName = $_.displayName; Id = $_.id }
+                [PSCustomObject]@{
+                    PSTypeName = 'OktaReportUserType'
+                    Name = $_.name
+                    DisplayName = $_.displayName
+                    Id = $_.id
+                }
             })
         NetworkZones = @($zones | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'OktaReportNetworkZone'
                     Name = $_.name
                     Usage = $_.usage
                     Status = $_.status
@@ -240,6 +251,7 @@
             })
         Policies = @($policies | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'OktaReportPolicy'
                     Name = $_.name
                     Type = $_.type
                     Status = $_.status
@@ -248,6 +260,7 @@
             })
         TrustedOrigins = @($origins | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'OktaReportTrustedOrigin'
                     Name = $_.name
                     Origin = $_.origin
                     Scopes = @($_.scopes | ForEach-Object { $_.type })
@@ -255,6 +268,7 @@
             })
         EventHooks = @($hooks | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'OktaReportEventHook'
                     Name = $_.name
                     Status = $_.status
                     Uri = $_.channel.config.uri
@@ -262,7 +276,11 @@
                 }
             })
         LinkedObjects = @($linkedObjects | ForEach-Object {
-                [PSCustomObject]@{ Primary = $_.primary.name; Associated = $_.associated.name }
+                [PSCustomObject]@{
+                    PSTypeName = 'OktaReportLinkedObject'
+                    Primary = $_.primary.name
+                    Associated = $_.associated.name
+                }
             })
     }
 

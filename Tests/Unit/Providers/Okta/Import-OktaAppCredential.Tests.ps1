@@ -63,6 +63,7 @@ Describe 'Import-OktaAppCredential' -Tag 'Unit', 'Private', 'Safety' {
 
                 $warnings = @()
                 $read = Import-OktaAppCredential -Path $path -WarningVariable warnings -WarningAction SilentlyContinue
+                $read | Should-HaveType 'OktaAppCredential'
 
                 $read.privateJwk.d | Should-Be 'U0VDUkVUS0VZTUFURVJJQUw'
                 $read.protection | Should-Be 'None'

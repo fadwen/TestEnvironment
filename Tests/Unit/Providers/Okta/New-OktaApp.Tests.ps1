@@ -75,6 +75,8 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
         It 'creates every seeded app' {
             InModuleScope TestEnvironment {
                 $r = New-OktaApp -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaAppResult'
+                @($r.Apps)[0] | Should-HaveType 'OktaApp'
                 $r.CreatedApps | Should-Be 8
             }
         }

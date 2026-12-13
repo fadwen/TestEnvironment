@@ -63,6 +63,8 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
         It 'creates every rule and names it consistently' {
             InModuleScope TestEnvironment {
                 $r = New-OktaGroupRule -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaGroupRuleResult'
+                @($r.Rules)[0] | Should-HaveType 'OktaGroupRule'
 
                 $r.TotalRules | Should-Be 3
                 $r.CreatedRules | Should-Be 3

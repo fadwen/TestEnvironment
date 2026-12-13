@@ -49,6 +49,8 @@ Describe 'New-OktaTrustedOrigin' -Tag 'Unit', 'Public' {
             # A trusted origin naming a domain somebody else controls is a real security finding.
             InModuleScope TestEnvironment {
                 $r = New-OktaTrustedOrigin -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaTrustedOriginResult'
+                @($r.Origins)[0] | Should-HaveType 'OktaTrustedOrigin'
                 $bad = @($r.Origins | Where-Object { ([uri]$_.Origin).Host -notlike '*example.com' })
                 @($bad).Count | Should-Be 0
             }

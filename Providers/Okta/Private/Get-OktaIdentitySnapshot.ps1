@@ -10,12 +10,12 @@ function Get-OktaIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject with Provider, Target and Identities
+        OktaIdentitySnapshot with Provider, Target and Identities
     .EXAMPLE
         (Get-OktaIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaIdentitySnapshot')]
     param()
 
     $connection = Get-OktaConnection
@@ -33,5 +33,10 @@ function Get-OktaIdentitySnapshot {
         }
         New-TestIdentity @identityArgs
     }
-    [PSCustomObject]@{ Provider = 'Okta'; Target = $connection.OrgUrl; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'OktaIdentitySnapshot'
+        Provider = 'Okta'
+        Target = $connection.OrgUrl
+        Identities = @($identities)
+    }
 }

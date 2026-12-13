@@ -42,7 +42,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject with AccessToken, TokenType, Scopes, ExpiresInSeconds and ExpiresUtc,
+        OktaAccessToken with AccessToken, TokenType, Scopes, ExpiresInSeconds and ExpiresUtc,
         or a String when -AsPlainText is used.
 
     .EXAMPLE
@@ -73,7 +73,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path, not a credential. The key it points at never appears here.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject], [string])]
+    [OutputType('OktaAccessToken', [string])]
     param(
         [Parameter()]
         [string]$CredentialPath,
@@ -152,6 +152,7 @@
     if ($AsPlainText) { return $response.access_token }
 
     return [PSCustomObject]@{
+        PSTypeName = 'OktaAccessToken'
         AccessToken = $response.access_token
         TokenType = $response.token_type
         Scopes = @($response.scope -split ' ' | Where-Object { $_ })

@@ -91,7 +91,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject summarising every operation, when -PassThru is used
+        OktaEnvironmentResult summarising every operation, when -PassThru is used
 
     .EXAMPLE
         Connect-OktaEnvironment -OrgUrl https://trial-123456.okta.com -ApiToken $token
@@ -146,7 +146,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaEnvironmentResult')]
     param(
         [Parameter()]
         [ValidateSet('UserTypes', 'Schema', 'Users', 'Groups', 'GroupRules', 'Apps',
@@ -232,6 +232,7 @@
         Write-TestMessage -Message "Okta Test Environment Creation ($($connection.OrgUrl))" -Type Header
 
         $results = [PSCustomObject]@{
+            PSTypeName = 'OktaEnvironmentResult'
             CorrelationId = $correlationId
             OrgUrl = $connection.OrgUrl
             Prefix = $connection.Prefix

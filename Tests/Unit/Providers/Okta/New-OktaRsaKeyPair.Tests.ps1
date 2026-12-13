@@ -24,6 +24,7 @@ Describe 'New-OktaRsaKeyPair' -Tag 'Unit', 'Private', 'Safety' {
             # signing key, and the request would still succeed, so nothing else would notice.
             InModuleScope TestEnvironment {
                 $keyPair = New-OktaRsaKeyPair -KeySize 2048
+                $keyPair | Should-HaveType 'OktaRsaKeyPair'
 
                 foreach ($secret in @('d', 'p', 'q', 'dp', 'dq', 'qi')) {
                     $keyPair.PublicJwk.Contains($secret) | Should-BeFalse

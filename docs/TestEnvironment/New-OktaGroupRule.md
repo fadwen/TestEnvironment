@@ -204,9 +204,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaGroupRuleResult
 
-Only when -PassThru is supplied: a summary with TotalRules, CreatedRules, UpdatedRules, ActivatedRules, Rules and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalRules, CreatedRules, UpdatedRules, ActivatedRules, Rules and Errors. Each entry in Rules is an OktaGroupRule. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

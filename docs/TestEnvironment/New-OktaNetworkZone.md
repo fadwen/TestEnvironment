@@ -178,9 +178,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaNetworkZoneResult
 
-Only when -PassThru is supplied: a summary with TotalZones, CreatedZones, ExistingZones, Zones and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalZones, CreatedZones, ExistingZones, Zones and Errors. Each entry in Zones is an OktaNetworkZone. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

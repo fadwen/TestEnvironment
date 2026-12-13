@@ -10,7 +10,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
         Justification = 'Deliberately weak shared lab password; -AccountPassword overrides it.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaUserResult')]
     param(
         [Parameter()]
         [ValidateRange(1, 8)]
@@ -47,6 +47,7 @@
             Select-Object -First $UserCount)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaUserResult'
         TotalUsers = $rows.Count
         CreatedUsers = 0
         UpdatedUsers = 0
@@ -187,6 +188,7 @@
             }
 
             $created.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaUser'
                     Id = $user.id
                     Login = $login
                     DisplayName = $row.DisplayName

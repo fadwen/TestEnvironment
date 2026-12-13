@@ -249,9 +249,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaUserResult
 
-Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Each entry in Users is an OktaUser. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

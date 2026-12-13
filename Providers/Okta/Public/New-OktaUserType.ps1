@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaUserTypeResult')]
     param(
         [Parameter()]
         [string[]]$TypeName,
@@ -26,6 +26,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaUserTypeResult'
         TotalTypes = $rows.Count
         CreatedTypes = 0
         ExistingTypes = 0
@@ -91,6 +92,7 @@
             }
 
             $types.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaUserType'
                     Id = $type.id
                     Key = $row.Name
                     Name = $userTypeName

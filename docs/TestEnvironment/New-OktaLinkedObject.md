@@ -180,9 +180,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaLinkedObjectResult
 
-Only when -PassThru is supplied: a summary with Definitions, LinksCreated and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with Definitions, LinksCreated and Errors. Each entry in Definitions is an OktaLinkedObject. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

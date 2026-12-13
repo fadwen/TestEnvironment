@@ -45,6 +45,8 @@ Describe 'New-OktaEventHook' -Tag 'Unit', 'Public' {
             # domain cannot be used here even though everything else uses it.
             InModuleScope TestEnvironment {
                 $r = New-OktaEventHook -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaEventHookResult'
+                @($r.Hooks)[0] | Should-HaveType 'OktaEventHook'
                 $bad = @($r.Hooks | Where-Object { ([uri]$_.Uri).Host -ne 'example.com' })
                 @($bad).Count | Should-Be 0
             }

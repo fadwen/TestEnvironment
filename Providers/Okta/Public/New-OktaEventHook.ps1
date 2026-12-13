@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaEventHookResult')]
     param(
         [Parameter()]
         [string[]]$HookName,
@@ -26,6 +26,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaEventHookResult'
         TotalHooks = $rows.Count
         CreatedHooks = 0
         ExistingHooks = 0
@@ -66,6 +67,7 @@
             }
 
             $hooks.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaEventHook'
                     Id = $hook.id
                     Key = $row.Name
                     Name = $name

@@ -28,7 +28,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject with KeyId, PublicJwk (hashtable, safe to send to Okta) and
+        OktaRsaKeyPair with KeyId, KeySize, PublicJwk (hashtable, safe to send to Okta) and
         PrivateJwk (hashtable, secret).
 
     .EXAMPLE
@@ -42,7 +42,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Nothing outside this process is changed; the key is returned, never stored.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaRsaKeyPair')]
     param(
         [Parameter()]
         [ValidateSet(2048, 3072, 4096)]
@@ -98,6 +98,7 @@
         }
 
         return [PSCustomObject]@{
+            PSTypeName = 'OktaRsaKeyPair'
             KeyId = $KeyId
             KeySize = $rsa.KeySize
             PublicJwk = $publicJwk

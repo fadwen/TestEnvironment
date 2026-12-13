@@ -46,6 +46,7 @@ Describe 'Connect-OktaEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $token = ConvertTo-SecureString 'good' -AsPlainText -Force
                 $c = Connect-OktaEnvironment -OrgUrl 'https://trial-1.okta.com' -ApiToken $token -PassThru
+                $c | Should-HaveType 'OktaConnection'
 
                 $c.PSObject.Properties.Name | Should-NotContainCollection 'AuthorizationHeader'
             }

@@ -13319,10 +13319,10 @@ so pass the bare name.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaAppResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ExistingApps, GroupsAssigned, UsersAssigned, Apps and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ExistingApps, GroupsAssigned, UsersAssigned, Apps and Errors. Each entry in Apps is an OktaApp. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13513,10 +13513,10 @@ error.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaEventHookResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalHooks, CreatedHooks, ExistingHooks, Hooks and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalHooks, CreatedHooks, ExistingHooks, Hooks and Errors. Each entry in Hooks is an OktaEventHook. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13727,10 +13727,10 @@ automatically, so pass the bare name.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, UpdatedGroups, MembersAdded, Groups and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, UpdatedGroups, MembersAdded, Groups and Errors. Each entry in Groups is an OktaGroup. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13940,10 +13940,10 @@ to test a compliance report against.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaGroupRuleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalRules, CreatedRules, UpdatedRules, ActivatedRules, Rules and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalRules, CreatedRules, UpdatedRules, ActivatedRules, Rules and Errors. Each entry in Rules is an OktaGroupRule. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -14132,10 +14132,10 @@ Errors and as a warning.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaLinkedObjectResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with Definitions, LinksCreated and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with Definitions, LinksCreated and Errors. Each entry in Definitions is an OktaLinkedObject. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -14323,10 +14323,10 @@ as it is and reported as an error.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaNetworkZoneResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalZones, CreatedZones, ExistingZones, Zones and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalZones, CreatedZones, ExistingZones, Zones and Errors. Each entry in Zones is an OktaNetworkZone. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -14514,10 +14514,10 @@ and reported as an error.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Each entry in Policies is an OktaPolicy. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -14730,7 +14730,7 @@ so this must run after the users are gone.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaProfileAttributeResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with Applied, Removed, Skipped and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -14920,10 +14920,10 @@ what teardown proves it by. Any other entry of that name is left as it is and re
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaTrustedOriginResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalOrigins, CreatedOrigins, ExistingOrigins, Origins and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalOrigins, CreatedOrigins, ExistingOrigins, Origins and Errors. Each entry in Origins is an OktaTrustedOrigin. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -15174,10 +15174,10 @@ users you want to keep.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Each entry in Users is an OktaUser. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -15365,10 +15365,10 @@ release gave it. Any other type of that name is left as it is and reported as an
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OktaUserTypeResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalTypes, CreatedTypes, ExistingTypes, Types and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalTypes, CreatedTypes, ExistingTypes, Types and Errors. Each entry in Types is an OktaUserType. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

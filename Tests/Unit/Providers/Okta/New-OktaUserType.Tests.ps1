@@ -50,6 +50,8 @@ Describe 'New-OktaUserType' -Tag 'Unit', 'Public' {
             # display name instead, which is what teardown and the report key off.
             InModuleScope TestEnvironment {
                 $r = New-OktaUserType -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaUserTypeResult'
+                @($r.Types)[0] | Should-HaveType 'OktaUserType'
 
                 $r.CreatedTypes | Should-Be 1
                 $r.Types[0].Name | Should-Be 'oktalabContractor'

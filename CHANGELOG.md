@@ -16,6 +16,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The Okta seed commands name the objects they return.** Under `-PassThru` the eleven `New-Okta*`
+  step commands, from `New-OktaApp` to `New-OktaUserType`, return an `Okta<Noun>Result` whose entries
+  are each an `Okta<Noun>`, where they returned an unnamed `PSCustomObject`; the properties are
+  unchanged. A script that tests the type name, or a format file keyed on it, sees the new names. (#81)
+
 - **The OneLogin seed commands name the objects they return.** Under `-PassThru` the twelve
   `New-OneLogin*` step commands, from `New-OneLoginApiAuthorization` to `New-OneLoginUser`, return a
   `OneLogin<Noun>Result`, and `Get-OneLoginAppCredential` returns `OneLoginAppCredential` objects,

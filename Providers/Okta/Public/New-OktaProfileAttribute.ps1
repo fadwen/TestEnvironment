@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaProfileAttributeResult')]
     param(
         [Parameter()]
         [string[]]$Attribute,
@@ -33,6 +33,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaProfileAttributeResult'
         Applied = [System.Collections.Generic.List[string]]::new()
         Removed = [System.Collections.Generic.List[string]]::new()
         Skipped = [System.Collections.Generic.List[string]]::new()

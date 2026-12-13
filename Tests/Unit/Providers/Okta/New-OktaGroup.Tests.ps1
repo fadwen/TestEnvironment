@@ -72,6 +72,8 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
         It 'creates every group in the CSV and prefixes the display name' {
             InModuleScope TestEnvironment {
                 $r = New-OktaGroup -SkipMemberAssignment -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaGroupResult'
+                @($r.Groups)[0] | Should-HaveType 'OktaGroup'
 
                 $r.TotalGroups | Should-Be 17
                 $r.CreatedGroups | Should-Be 17

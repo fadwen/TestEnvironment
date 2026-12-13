@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaPolicyResult')]
     param(
         [Parameter()]
         [string[]]$PolicyName,
@@ -28,6 +28,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaPolicyResult'
         TotalPolicies = $rows.Count
         CreatedPolicies = 0
         ExistingPolicies = 0
@@ -167,6 +168,7 @@
             }
 
             $policies.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaPolicy'
                     Id = $policy.id
                     Key = $row.Name
                     Name = $name

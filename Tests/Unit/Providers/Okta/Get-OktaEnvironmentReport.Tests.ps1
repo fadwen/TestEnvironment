@@ -155,6 +155,18 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
             # without a matching report section fails here.
             InModuleScope TestEnvironment {
                 $r = Get-OktaEnvironmentReport -PassThru
+                $r | Should-HaveType 'OktaEnvironmentReport'
+                @($r.Users)[0] | Should-HaveType 'OktaReportUser'
+                @($r.Groups)[0] | Should-HaveType 'OktaReportGroup'
+                @($r.GroupRules)[0] | Should-HaveType 'OktaReportGroupRule'
+                @($r.CustomAttributes)[0] | Should-HaveType 'OktaReportCustomAttribute'
+                @($r.Apps)[0] | Should-HaveType 'OktaReportApp'
+                @($r.UserTypes)[0] | Should-HaveType 'OktaReportUserType'
+                @($r.NetworkZones)[0] | Should-HaveType 'OktaReportNetworkZone'
+                @($r.Policies)[0] | Should-HaveType 'OktaReportPolicy'
+                @($r.TrustedOrigins)[0] | Should-HaveType 'OktaReportTrustedOrigin'
+                @($r.EventHooks)[0] | Should-HaveType 'OktaReportEventHook'
+                @($r.LinkedObjects)[0] | Should-HaveType 'OktaReportLinkedObject'
 
                 $expected = @{
                     'OktaUsers.csv' = 'Users'

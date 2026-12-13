@@ -132,6 +132,7 @@ Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $before = [DateTime]::UtcNow
                 $t = Get-OktaAccessToken -CredentialPath 'x'
+                $t | Should-HaveType 'OktaAccessToken'
 
                 $t.AccessToken | Should-Be 'eyJACCESS'
                 $t.TokenType | Should-Be 'Bearer'

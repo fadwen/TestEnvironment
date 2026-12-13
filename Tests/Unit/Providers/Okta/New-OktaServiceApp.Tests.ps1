@@ -80,6 +80,7 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             # a shared secret anywhere. A client secret would defeat the point of the exercise.
             InModuleScope TestEnvironment {
                 $r = New-OktaServiceApp -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaServiceApp'
 
                 $r.ClientId | Should-Be 'cid1'
                 Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {

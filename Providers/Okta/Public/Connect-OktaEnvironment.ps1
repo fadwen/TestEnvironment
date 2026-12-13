@@ -60,7 +60,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject describing the connection, when -PassThru is used
+        OktaConnection describing the connection, when -PassThru is used
 
     .EXAMPLE
         $token = Read-Host 'SSWS token' -AsSecureString
@@ -93,7 +93,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'ServiceApp',
         Justification = 'Selects the ServiceApp parameter set; the set name is what is read, not the switch.')]
     [CmdletBinding(DefaultParameterSetName = 'ApiToken')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaConnection')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidatePattern('^https://')]
@@ -202,6 +202,7 @@
         # The Authorization header is deliberately absent from what is returned. It is a live
         # credential and this object ends up in transcripts and PassThru result bundles.
         return [PSCustomObject]@{
+            PSTypeName = 'OktaConnection'
             OrgUrl = $candidate.OrgUrl
             AuthType = $candidate.AuthType
             Prefix = $candidate.Prefix
