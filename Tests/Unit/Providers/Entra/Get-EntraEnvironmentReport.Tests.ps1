@@ -39,7 +39,11 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                 Devices = @([PSCustomObject]@{ id = 'd1'; displayName = 'ZZ-TEST-SEA-ENG-001'; operatingSystem = 'Windows' })
                 Applications = @([PSCustomObject]@{ id = 'a1'; appId = 'app-1'; displayName = 'ZZ-TEST-Portal'; tags = @() })
                 ServicePrincipals = @([PSCustomObject]@{ id = 'sp1'; appId = 'app-1'; displayName = 'ZZ-TEST-Portal' })
-                DirectoryRoles = @()
+                DirectoryRoles = @(
+                    [PSCustomObject]@{ id = 'role-first' }
+                    [PSCustomObject]@{ id = 'role-two' }
+                    [PSCustomObject]@{ id = 'role-one' }
+                )
             }
             Mock Get-EntraSeededObject {
                 if ($Type -eq 'RoleEligibilities') { throw 'AadPremiumLicenseRequired' }
@@ -58,146 +62,154 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                     [PSCustomObject]@{ Reference = $item.Reference; Success = $true; Status = 200; Body = $body }
                 }
             }
+            # One request per role: the second role has two standing assignments and the third one.
+            # The first is refused only when $script:DenyFirstRole is set.
+            $script:DenyFirstRole = $false
             Mock Invoke-EntraRequest {
                 if ($Path -eq '/subscribedSkus') { return [PSCustomObject]@{ value = @() } }
-                @()
+                if ($Path -ne '/roleManagement/directory/roleAssignments') { return @() }
+                switch ($Query['$filter']) {
+                    "roleDefinitionId eq 'role-first'" {
+                        if ($script:DenyFirstRole) { throw 'Authorization_RequestDenied' }
+                    }
+                    "roleDefinitionId eq 'role-two'" {
+                        [PSCustomObject]@{ id = 'ra1'; principalId = 'p1'; directoryScopeId = '/' }
+                        [PSCustomObject]@{ id = 'ra2'; principalId = 'p2'; directoryScopeId = '/' }
+                    }
+                    "roleDefinitionId eq 'role-one'" {
+                        [PSCustomObject]@{ id = 'ra3'; principalId = 'p3'; directoryScopeId = '/' }
+                    }
+                }
             }
         }
     }
 
-    It 'returns the shared report shape with -PassThru, and reports an unreadable eligibility count as unknown' {
-        InModuleScope TestEnvironment {
-            $report = Get-EntraEnvironmentReport -PassThru -WarningAction SilentlyContinue
+    Context 'Parameter Validation' {
 
-            $report.PSObject.TypeNames[0] | Should-Be 'EntraEnvironmentReport'
-            $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
-            $report.Provider | Should-Be 'Entra'
-            $report.Target | Should-Be 'tenant-1'
-            @($report.Sections) | Should-BeCollection @('Users', 'Groups', 'Applications', 'Devices', 'NamedLocations', 'Policies', 'RoleEligibilities')
-            $report.Counts.Users | Should-Be 2
-            $report.Counts.Groups | Should-Be 1
-            $report.GuestsByUserType | Should-Be 1
-            $report.GuestsPendingAcceptance | Should-Be 1
-            $report.ServicePrincipals | Should-Be 1
-            $report.RoleEligibilityCount | Should-BeNull
-            $report.Groups[0].DirectMembers | Should-Be 3
-            $report.Users[0].Manager | Should-Be 'Ada Whitfield'
-        }
-    }
-
-    It 'reports zero eligibilities without asking when the connect read that the tenant has no P2' {
-        InModuleScope TestEnvironment {
-            Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; TenantName = 'Contoso Lab'; UpnSuffix = 'lab.example.com'; Capabilities = [PSCustomObject]@{ Known = $true; EntraP1 = $false; EntraP2 = $false } } }
-            $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
-            $report.RoleEligibilityCount | Should-Be 0
-            Should-NotInvoke Get-EntraSeededObject -ParameterFilter { $Type -eq 'RoleEligibilities' }
-            @($warnings) | Should-BeCollection -Count 0
-        }
-    }
-
-    Context 'Standing role assignments' {
-        BeforeEach {
-            # One request per role: the second role has two standing assignments and the third
-            # one. The first is refused only when $script:DenyFirstRole is set.
+        It 'refuses a format it does not write' {
             InModuleScope TestEnvironment {
-                $script:Fixture['DirectoryRoles'] = @(
-                    [PSCustomObject]@{ id = 'role-first' }
-                    [PSCustomObject]@{ id = 'role-two' }
-                    [PSCustomObject]@{ id = 'role-one' }
-                )
-                $script:DenyFirstRole = $false
-                Mock Invoke-EntraRequest {
-                    if ($Path -eq '/subscribedSkus') { return [PSCustomObject]@{ value = @() } }
-                    if ($Path -ne '/roleManagement/directory/roleAssignments') { return @() }
-                    switch ($Query['$filter']) {
-                        "roleDefinitionId eq 'role-first'" {
-                            if ($script:DenyFirstRole) { throw 'Authorization_RequestDenied' }
-                        }
-                        "roleDefinitionId eq 'role-two'" {
-                            [PSCustomObject]@{ id = 'ra1'; principalId = 'p1'; directoryScopeId = '/' }
-                            [PSCustomObject]@{ id = 'ra2'; principalId = 'p2'; directoryScopeId = '/' }
-                        }
-                        "roleDefinitionId eq 'role-one'" {
-                            [PSCustomObject]@{ id = 'ra3'; principalId = 'p3'; directoryScopeId = '/' }
-                        }
+                { Get-EntraEnvironmentReport -Format Object } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Get-EntraEnvironmentReport'
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'returns the shared report shape with -PassThru, and reports an unreadable eligibility count as unknown' {
+            InModuleScope TestEnvironment {
+                $report = Get-EntraEnvironmentReport -PassThru -WarningAction SilentlyContinue
+
+                $report.PSObject.TypeNames[0] | Should-Be 'EntraEnvironmentReport'
+                $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
+                $report.Provider | Should-Be 'Entra'
+                $report.Target | Should-Be 'tenant-1'
+                @($report.Sections) | Should-BeCollection @('Users', 'Groups', 'Applications', 'Devices', 'NamedLocations', 'Policies', 'RoleEligibilities')
+                $report.Counts.Users | Should-Be 2
+                $report.Counts.Groups | Should-Be 1
+                $report.GuestsByUserType | Should-Be 1
+                $report.GuestsPendingAcceptance | Should-Be 1
+                $report.ServicePrincipals | Should-Be 1
+                $report.RoleEligibilityCount | Should-BeNull
+                $report.Groups[0].DirectMembers | Should-Be 3
+                $report.Users[0].Manager | Should-Be 'Ada Whitfield'
+            }
+        }
+
+        It 'reports zero eligibilities without asking when the connect read that the tenant has no P2' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; TenantName = 'Contoso Lab'; UpnSuffix = 'lab.example.com'; Capabilities = [PSCustomObject]@{ Known = $true; EntraP1 = $false; EntraP2 = $false } } }
+                $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+                $report.RoleEligibilityCount | Should-Be 0
+                Should-NotInvoke Get-EntraSeededObject -ParameterFilter { $Type -eq 'RoleEligibilities' }
+                @($warnings) | Should-BeCollection -Count 0
+            }
+        }
+
+        Context 'Standing role assignments' {
+
+            It 'counts the standing assignments of every seeded role' {
+                InModuleScope TestEnvironment {
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    $report.RoleAssignments | Should-Be 3
+                    @($warnings | Where-Object { "$_" -like '*standing assignments*' }) | Should-BeCollection -Count 0
+                    Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter {
+                        $Path -eq '/roleManagement/directory/roleAssignments'
                     }
                 }
             }
         }
 
-        It 'counts the standing assignments of every seeded role' {
+        It 'still binds the names it had before the surface was unified' {
             InModuleScope TestEnvironment {
-                $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
-
-                $report.RoleAssignments | Should-Be 3
-                @($warnings | Where-Object { "$_" -like '*standing assignments*' }) | Should-BeCollection -Count 0
-                Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter {
-                    $Path -eq '/roleManagement/directory/roleAssignments'
-                }
+                $path = Join-Path -Path $TestDrive -ChildPath 'alias.json'
+                $null = Get-EntraEnvironmentReport -Format JSON -Path $path -WarningAction SilentlyContinue
+                Test-Path -LiteralPath $path | Should-BeTrue
             }
         }
 
-        It 'reports the count as unknown, not as the roles it could read, when one role is refused' {
-            # A partial count of 3 would read as the whole answer; the refusal is not fatal, and
-            # every role is still asked so each refused one is named.
+        It 'writes every file format as UTF-8 through the shared writer, and puts nothing on the pipeline without -PassThru' {
             InModuleScope TestEnvironment {
-                $script:DenyFirstRole = $true
-                $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+                $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
+                $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
+                $out = Get-EntraEnvironmentReport -OutputFormat JSON -OutputPath $json -WarningAction SilentlyContinue
+                $out | Should-BeNull
+                [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
 
-                $report.RoleAssignments | Should-BeNull
-                $roleWarnings = @($warnings | Where-Object { "$_" -like '*standing assignments*' })
-                $roleWarnings | Should-BeCollection -Count 1
-                "$($roleWarnings[0])" | Should-BeLikeString '*role-first*Authorization_RequestDenied*'
-                Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter {
-                    $Path -eq '/roleManagement/directory/roleAssignments'
-                }
-            }
-        }
+                $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
+                Get-EntraEnvironmentReport -OutputFormat CSV -OutputPath $folder -WarningAction SilentlyContinue
+                @(Get-ChildItem $folder -Filter 'EntraLab*.csv').Count | Should-Be 7
+                (Import-Csv (Join-Path -Path $folder -ChildPath 'EntraLabUsers.csv') -Encoding UTF8)[0].DisplayName | Should-Be $accented
 
-        It 'prints an unknown assignment count as unknown on the console' {
-            InModuleScope TestEnvironment {
-                $script:DenyFirstRole = $true
-                $script:HostLines = [System.Collections.Generic.List[string]]::new()
-                Mock Write-Host { $script:HostLines.Add([string]$Object) }
-
-                Get-EntraEnvironmentReport -WarningAction SilentlyContinue
-
-                $line = @($script:HostLines | Where-Object { $_ -like '*RoleAssignments*' })
-                $line | Should-BeCollection -Count 1
-                $line[0] | Should-BeLikeString '*RoleAssignments*unknown'
+                $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
+                Get-EntraEnvironmentReport -OutputFormat HTML -OutputPath $html -WarningAction SilentlyContinue
+                $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
+                $page | Should-MatchString '<h2>Users \(2\)</h2>'
+                $page | Should-MatchString 'Tenant Contoso Lab \(tenant-1\)'
             }
         }
     }
 
-    It 'still binds the names it had before the surface was unified' {
-        InModuleScope TestEnvironment {
-            $path = Join-Path -Path $TestDrive -ChildPath 'alias.json'
-            $null = Get-EntraEnvironmentReport -Format JSON -Path $path -WarningAction SilentlyContinue
-            Test-Path -LiteralPath $path | Should-BeTrue
-            { Get-EntraEnvironmentReport -Format Object } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Get-EntraEnvironmentReport'
+    Context 'Error Handling' {
+
+        Context 'Standing role assignments' {
+
+            It 'reports the count as unknown, not as the roles it could read, when one role is refused' {
+                # A partial count of 3 would read as the whole answer; the refusal is not fatal, and
+                # every role is still asked so each refused one is named.
+                InModuleScope TestEnvironment {
+                    $script:DenyFirstRole = $true
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    $report.RoleAssignments | Should-BeNull
+                    $roleWarnings = @($warnings | Where-Object { "$_" -like '*standing assignments*' })
+                    $roleWarnings | Should-BeCollection -Count 1
+                    "$($roleWarnings[0])" | Should-BeLikeString '*role-first*Authorization_RequestDenied*'
+                    Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter {
+                        $Path -eq '/roleManagement/directory/roleAssignments'
+                    }
+                }
+            }
+
+            It 'prints an unknown assignment count as unknown on the console' {
+                InModuleScope TestEnvironment {
+                    $script:DenyFirstRole = $true
+                    $script:HostLines = [System.Collections.Generic.List[string]]::new()
+                    Mock Write-Host { $script:HostLines.Add([string]$Object) }
+
+                    Get-EntraEnvironmentReport -WarningAction SilentlyContinue
+
+                    $line = @($script:HostLines | Where-Object { $_ -like '*RoleAssignments*' })
+                    $line | Should-BeCollection -Count 1
+                    $line[0] | Should-BeLikeString '*RoleAssignments*unknown'
+                }
+            }
         }
-    }
 
-    It 'writes every file format as UTF-8 through the shared writer, requires a path for one, and puts nothing on the pipeline without -PassThru' {
-        InModuleScope TestEnvironment {
-            { Get-EntraEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
-
-            $accented = 'Zo' + [string][char]0xEB + ' M' + [string][char]0xFC + 'ller'
-            $json = Join-Path -Path $TestDrive -ChildPath 'r.json'
-            $out = Get-EntraEnvironmentReport -OutputFormat JSON -OutputPath $json -WarningAction SilentlyContinue
-            $out | Should-BeNull
-            [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8) | Should-MatchString ([regex]::Escape($accented))
-
-            $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
-            Get-EntraEnvironmentReport -OutputFormat CSV -OutputPath $folder -WarningAction SilentlyContinue
-            @(Get-ChildItem $folder -Filter 'EntraLab*.csv').Count | Should-Be 7
-            (Import-Csv (Join-Path -Path $folder -ChildPath 'EntraLabUsers.csv') -Encoding UTF8)[0].DisplayName | Should-Be $accented
-
-            $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
-            Get-EntraEnvironmentReport -OutputFormat HTML -OutputPath $html -WarningAction SilentlyContinue
-            $page = [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8)
-            $page | Should-MatchString '<h2>Users \(2\)</h2>'
-            $page | Should-MatchString 'Tenant Contoso Lab \(tenant-1\)'
+        It 'requires a path for a file format' {
+            InModuleScope TestEnvironment {
+                { Get-EntraEnvironmentReport -OutputFormat JSON } | Should-Throw -ExceptionMessage '*-OutputPath*'
+            }
         }
     }
 }

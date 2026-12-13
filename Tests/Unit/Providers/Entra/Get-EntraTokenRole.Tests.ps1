@@ -28,48 +28,51 @@ Describe 'Get-EntraTokenRole' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'takes the token as a SecureString' -Tag 'Safety' {
-        InModuleScope TestEnvironment {
-            (Get-Command -Name Get-EntraTokenRole).Parameters['AccessToken'].ParameterType |
-                Should-Be ([System.Security.SecureString])
+    Context 'Core Functionality' {
+
+        It 'takes the token as a SecureString' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                (Get-Command -Name Get-EntraTokenRole).Parameters['AccessToken'].ParameterType |
+                    Should-Be ([System.Security.SecureString])
+            }
         }
-    }
 
-    It 'returns the application permissions of an app-only token, sorted' {
-        InModuleScope TestEnvironment {
-            $token = & $script:NewToken '{"roles":["User.ReadWrite.All","Directory.Read.All"]}'
+        It 'returns the application permissions of an app-only token, sorted' {
+            InModuleScope TestEnvironment {
+                $token = & $script:NewToken '{"roles":["User.ReadWrite.All","Directory.Read.All"]}'
 
-            $roles = @(Get-EntraTokenRole -AccessToken $token)
+                $roles = @(Get-EntraTokenRole -AccessToken $token)
 
-            $roles | Should-BeCollection -Count 2
-            $roles[0] | Should-Be 'Directory.Read.All'
-            $roles[1] | Should-Be 'User.ReadWrite.All'
+                $roles | Should-BeCollection -Count 2
+                $roles[0] | Should-Be 'Directory.Read.All'
+                $roles[1] | Should-Be 'User.ReadWrite.All'
+            }
         }
-    }
 
-    It 'returns the scopes of a delegated token, which carries them as one string' {
-        InModuleScope TestEnvironment {
-            $token = & $script:NewToken '{"scp":"User.Read Group.Read.All"}'
+        It 'returns the scopes of a delegated token, which carries them as one string' {
+            InModuleScope TestEnvironment {
+                $token = & $script:NewToken '{"scp":"User.Read Group.Read.All"}'
 
-            $roles = @(Get-EntraTokenRole -AccessToken $token)
+                $roles = @(Get-EntraTokenRole -AccessToken $token)
 
-            $roles | Should-BeCollection -Count 2
-            $roles[0] | Should-Be 'Group.Read.All'
-            $roles[1] | Should-Be 'User.Read'
+                $roles | Should-BeCollection -Count 2
+                $roles[0] | Should-Be 'Group.Read.All'
+                $roles[1] | Should-Be 'User.Read'
+            }
         }
-    }
 
-    It 'returns nothing for <Case>' -ForEach @(
-        @{ Case = 'a token that is not a JWT'; Text = 'opaque-token' }
-        @{ Case = 'a claims segment that is not JSON'; Text = 'header.bm90LWpzb24.signature' }
-        @{ Case = 'claims with neither roles nor scopes'; Text = 'header.eyJzdWIiOiJ4In0.signature' }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Text = $Text } {
-            $token = ConvertTo-TestSecureString -PlainText $Text
+        It 'returns nothing for <Case>' -ForEach @(
+            @{ Case = 'a token that is not a JWT'; Text = 'opaque-token' }
+            @{ Case = 'a claims segment that is not JSON'; Text = 'header.bm90LWpzb24.signature' }
+            @{ Case = 'claims with neither roles nor scopes'; Text = 'header.eyJzdWIiOiJ4In0.signature' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Text = $Text } {
+                $token = ConvertTo-TestSecureString -PlainText $Text
 
-            $roles = @(Get-EntraTokenRole -AccessToken $token -ErrorAction Stop)
+                $roles = @(Get-EntraTokenRole -AccessToken $token -ErrorAction Stop)
 
-            $roles | Should-BeCollection -Count 0
+                $roles | Should-BeCollection -Count 0
+            }
         }
     }
 }

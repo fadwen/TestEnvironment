@@ -94,167 +94,179 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
         }
     }
 
-    Context 'Dynamic membership' {
+    Context 'Core Functionality' {
 
-        It 'substitutes the connection prefix into the rule' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'dyn-engineering' -SkipMembership | Out-Null
+        Context 'Dynamic membership' {
 
-                $script:CreateBodies.Count | Should-Be 1
-                $script:CreateBodies[0].membershipRule | Should-MatchString 'ENTRALAB-'
-                $script:CreateBodies[0].membershipRule | Should-NotMatchString '\{Prefix\}'
-            }
-        }
+            It 'substitutes the connection prefix into the rule' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'dyn-engineering' -SkipMembership | Out-Null
 
-        It 'refuses a rule that does not scope itself to the prefix' {
-            InModuleScope TestEnvironment {
-                # The regression, at the code level. A rule reaching every guest in the
-                # directory must not be creatable even if the data says so.
-                Mock Get-EntraSeedData {
-                    @([PSCustomObject]@{
-                            Key = 'dyn-danger'; DisplayName = 'Dangerous'; GroupKind = 'Security'
-                            MembershipType = 'Dynamic'; MembershipRule = '(user.userType -eq "Guest")'
-                            Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'; Tier = 'Core'; Purpose = 'unsafe'
-                        })
+                    $script:CreateBodies.Count | Should-Be 1
+                    $script:CreateBodies[0].membershipRule | Should-MatchString 'ENTRALAB-'
+                    $script:CreateBodies[0].membershipRule | Should-NotMatchString '\{Prefix\}'
                 }
+            }
 
-                New-EntraGroup -ErrorAction SilentlyContinue | Out-Null
+            It 'marks the rule processing state On, so membership actually evaluates' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'dyn-engineering' -SkipMembership | Out-Null
+                    $script:CreateBodies[0].membershipRuleProcessingState | Should-Be 'On'
+                }
+            }
 
-                $script:CreateBodies.Count | Should-Be 0
+            It 'adds DynamicMembership without displacing the flavour groupTypes' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'dyn-engineering' -SkipMembership | Out-Null
+                    @($script:CreateBodies[0].groupTypes) | Should-ContainCollection @('DynamicMembership')
+                }
+            }
+
+            It 'assigns no members by hand, because Entra owns that membership' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'dyn-engineering' | Out-Null
+                    $script:MemberRefs.Count | Should-Be 0
+                }
             }
         }
 
-        It 'marks the rule processing state On, so membership actually evaluates' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'dyn-engineering' -SkipMembership | Out-Null
-                $script:CreateBodies[0].membershipRuleProcessingState | Should-Be 'On'
+        Context 'Group flavours' {
+
+            It 'creates a security group as security-enabled and not mail-enabled' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'dept-engineering' -SkipMembership | Out-Null
+
+                    $script:CreateBodies[0].securityEnabled | Should-BeTrue
+                    $script:CreateBodies[0].mailEnabled | Should-BeFalse
+                }
+            }
+
+            It 'creates a Microsoft 365 group as Unified and mail-enabled' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'm365-collab' -SkipMembership | Out-Null
+
+                    @($script:CreateBodies[0].groupTypes) | Should-ContainCollection @('Unified')
+                    $script:CreateBodies[0].mailEnabled | Should-BeTrue
+                }
+            }
+
+            It 'sets isAssignableToRole only where the data asks for it' {
+                InModuleScope TestEnvironment {
+                    # Immutable after creation, so getting it wrong means deleting and rebuilding.
+                    New-EntraGroup -GroupKey 'role-support' -SkipMembership | Out-Null
+                    $script:CreateBodies[0].isAssignableToRole | Should-BeTrue
+
+                    $script:CreateBodies.Clear()
+                    New-EntraGroup -GroupKey 'dept-it' -SkipMembership | Out-Null
+                    $script:CreateBodies[0].ContainsKey('isAssignableToRole') | Should-BeFalse
+                }
             }
         }
 
-        It 'adds DynamicMembership without displacing the flavour groupTypes' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'dyn-engineering' -SkipMembership | Out-Null
-                @($script:CreateBodies[0].groupTypes) | Should-ContainCollection @('DynamicMembership')
+        Context 'Ownership marker' {
+
+            It 'writes the seed tag into the description, which teardown requires' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'empty-hold' -SkipMembership | Out-Null
+                    ([string]$script:CreateBodies[0].description) | Should-MatchString 'ENTRALAB-seed'
+                }
+            }
+
+            It 'prefixes the display name' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'empty-hold' -SkipMembership | Out-Null
+                    ([string]$script:CreateBodies[0].displayName) | Should-MatchString '^ENTRALAB-'
+                }
+            }
+
+            It 'places every created group in the Groups administrative unit' {
+                InModuleScope TestEnvironment {
+                    # Containment is what teardown treats as proof, so a step that creates groups
+                    # and does not place them has done half its job.
+                    New-EntraGroup -GroupKey 'empty-hold', 'dept-it' -SkipMembership | Out-Null
+                    $script:Placed.Count | Should-Be 2
+                }
             }
         }
 
-        It 'assigns no members by hand, because Entra owns that membership' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'dyn-engineering' | Out-Null
-                $script:MemberRefs.Count | Should-Be 0
+        Context 'Membership' {
+
+            It 'nests a group inside another group' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -GroupKey 'nested-tier2', 'nested-tier3' | Out-Null
+
+                    # Tier 2 holds Tier 3 and no users of its own; Tier 3 holds two users.
+                    $nesting = @($script:MemberRefs | Where-Object { $_.Body.'@odata.id' -like '*created-nested-tier3' })
+                    $nesting.Count | Should-Be 1
+                }
+            }
+
+            It 'skips a member naming an object that does not exist' {
+                InModuleScope TestEnvironment {
+                    Mock Get-EntraSeededObject {
+                        if ($Type -eq 'AdministrativeUnits') { return @([PSCustomObject]@{ id = 'au-groups'; displayName = 'ENTRALAB-Groups' }) }
+                        return @()
+                    }
+
+                    New-EntraGroup -GroupKey 'dept-engineering' -WarningAction SilentlyContinue | Out-Null
+
+                    # The group is still created; only its unresolvable members are dropped.
+                    $script:CreateBodies.Count | Should-Be 1
+                    $script:MemberRefs.Count | Should-Be 0
+                }
+            }
+
+            It 'creates nothing under -WhatIf' {
+                InModuleScope TestEnvironment {
+                    New-EntraGroup -WhatIf | Out-Null
+                    $script:CreateBodies.Count | Should-Be 0
+                }
             }
         }
     }
 
-    Context 'Group flavours' {
+    Context 'Error Handling' {
 
-        It 'creates a security group as security-enabled and not mail-enabled' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'dept-engineering' -SkipMembership | Out-Null
+        Context 'Dynamic membership' {
 
-                $script:CreateBodies[0].securityEnabled | Should-BeTrue
-                $script:CreateBodies[0].mailEnabled | Should-BeFalse
-            }
-        }
+            It 'refuses a rule that does not scope itself to the prefix' {
+                InModuleScope TestEnvironment {
+                    # The regression, at the code level. A rule reaching every guest in the
+                    # directory must not be creatable even if the data says so.
+                    Mock Get-EntraSeedData {
+                        @([PSCustomObject]@{
+                                Key = 'dyn-danger'; DisplayName = 'Dangerous'; GroupKind = 'Security'
+                                MembershipType = 'Dynamic'; MembershipRule = '(user.userType -eq "Guest")'
+                                Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'; Tier = 'Core'; Purpose = 'unsafe'
+                            })
+                    }
 
-        It 'creates a Microsoft 365 group as Unified and mail-enabled' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'm365-collab' -SkipMembership | Out-Null
+                    New-EntraGroup -ErrorAction SilentlyContinue | Out-Null
 
-                @($script:CreateBodies[0].groupTypes) | Should-ContainCollection @('Unified')
-                $script:CreateBodies[0].mailEnabled | Should-BeTrue
-            }
-        }
-
-        It 'sets isAssignableToRole only where the data asks for it' {
-            InModuleScope TestEnvironment {
-                # Immutable after creation, so getting it wrong means deleting and rebuilding.
-                New-EntraGroup -GroupKey 'role-support' -SkipMembership | Out-Null
-                $script:CreateBodies[0].isAssignableToRole | Should-BeTrue
-
-                $script:CreateBodies.Clear()
-                New-EntraGroup -GroupKey 'dept-it' -SkipMembership | Out-Null
-                $script:CreateBodies[0].ContainsKey('isAssignableToRole') | Should-BeFalse
-            }
-        }
-
-        It 'refuses a group kind Graph cannot create' {
-            InModuleScope TestEnvironment {
-                # Verified live: Graph refuses distribution lists and mail-enabled security
-                # groups outright, whatever combination of flags is sent. The guard is written
-                # before the switch, because 'continue' inside a switch breaks the switch
-                # rather than the enclosing foreach and the group gets created anyway.
-                Mock Get-EntraSeedData {
-                    @([PSCustomObject]@{
-                            Key = 'dl'; DisplayName = 'Announcements'; GroupKind = 'Distribution'
-                            MembershipType = 'Assigned'; MembershipRule = ''
-                            Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'; Tier = 'Core'; Purpose = 'x'
-                        })
+                    $script:CreateBodies.Count | Should-Be 0
                 }
-
-                New-EntraGroup -ErrorAction SilentlyContinue | Out-Null
-                $script:CreateBodies.Count | Should-Be 0
-            }
-        }
-    }
-
-    Context 'Ownership marker' {
-
-        It 'writes the seed tag into the description, which teardown requires' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'empty-hold' -SkipMembership | Out-Null
-                ([string]$script:CreateBodies[0].description) | Should-MatchString 'ENTRALAB-seed'
             }
         }
 
-        It 'prefixes the display name' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'empty-hold' -SkipMembership | Out-Null
-                ([string]$script:CreateBodies[0].displayName) | Should-MatchString '^ENTRALAB-'
-            }
-        }
+        Context 'Group flavours' {
 
-        It 'places every created group in the Groups administrative unit' {
-            InModuleScope TestEnvironment {
-                # Containment is what teardown treats as proof, so a step that creates groups
-                # and does not place them has done half its job.
-                New-EntraGroup -GroupKey 'empty-hold', 'dept-it' -SkipMembership | Out-Null
-                $script:Placed.Count | Should-Be 2
-            }
-        }
-    }
+            It 'refuses a group kind Graph cannot create' {
+                InModuleScope TestEnvironment {
+                    # Verified live: Graph refuses distribution lists and mail-enabled security
+                    # groups outright, whatever combination of flags is sent. The guard is written
+                    # before the switch, because 'continue' inside a switch breaks the switch
+                    # rather than the enclosing foreach and the group gets created anyway.
+                    Mock Get-EntraSeedData {
+                        @([PSCustomObject]@{
+                                Key = 'dl'; DisplayName = 'Announcements'; GroupKind = 'Distribution'
+                                MembershipType = 'Assigned'; MembershipRule = ''
+                                Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'; Tier = 'Core'; Purpose = 'x'
+                            })
+                    }
 
-    Context 'Membership' {
-
-        It 'nests a group inside another group' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -GroupKey 'nested-tier2', 'nested-tier3' | Out-Null
-
-                # Tier 2 holds Tier 3 and no users of its own; Tier 3 holds two users.
-                $nesting = @($script:MemberRefs | Where-Object { $_.Body.'@odata.id' -like '*created-nested-tier3' })
-                $nesting.Count | Should-Be 1
-            }
-        }
-
-        It 'skips a member naming an object that does not exist' {
-            InModuleScope TestEnvironment {
-                Mock Get-EntraSeededObject {
-                    if ($Type -eq 'AdministrativeUnits') { return @([PSCustomObject]@{ id = 'au-groups'; displayName = 'ENTRALAB-Groups' }) }
-                    return @()
+                    New-EntraGroup -ErrorAction SilentlyContinue | Out-Null
+                    $script:CreateBodies.Count | Should-Be 0
                 }
-
-                New-EntraGroup -GroupKey 'dept-engineering' -WarningAction SilentlyContinue | Out-Null
-
-                # The group is still created; only its unresolvable members are dropped.
-                $script:CreateBodies.Count | Should-Be 1
-                $script:MemberRefs.Count | Should-Be 0
-            }
-        }
-
-        It 'creates nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                New-EntraGroup -WhatIf | Out-Null
-                $script:CreateBodies.Count | Should-Be 0
             }
         }
     }

@@ -63,257 +63,317 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
         }
     }
 
-    Context 'The container is authoritative' {
+    Context 'Core Functionality' {
 
-        It 'claims whatever the administrative unit holds' {
-            InModuleScope TestEnvironment {
-                # No name marker at all: membership of a unit this module created is proof on
-                # its own, because only this module puts things in it.
-                $script:UnitMembers = @([PSCustomObject]@{ id = 'u1'; displayName = 'Anything At All'; userPrincipalName = 'someone@contoso.com' })
-                $script:Fallback = @()
+        Context 'The container is authoritative' {
 
-                $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
-                $result.Count | Should-Be 1
-                $result[0].SeedProof | Should-Be 'unit'
-            }
-        }
+            It 'claims whatever the administrative unit holds' {
+                InModuleScope TestEnvironment {
+                    # No name marker at all: membership of a unit this module created is proof on
+                    # its own, because only this module puts things in it.
+                    $script:UnitMembers = @([PSCustomObject]@{ id = 'u1'; displayName = 'Anything At All'; userPrincipalName = 'someone@contoso.com' })
+                    $script:Fallback = @()
 
-        It 'records both routes when the container and the name agree' {
-            InModuleScope TestEnvironment {
-                $object = [PSCustomObject]@{
-                    id = 'u1'
-                    displayName = 'ENTRALAB-Ada Whitfield'
-                    userPrincipalName = 'ENTRALAB-awhitfield@contoso.onmicrosoft.com'
-                    onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
+                    $result.Count | Should-Be 1
+                    $result[0].SeedProof | Should-Be 'unit'
                 }
-                $script:UnitMembers = @($object)
-                $script:Fallback = @($object)
-
-                $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
-                # Unioned by id, so one object is one result however many routes found it.
-                $result.Count | Should-Be 1
-                $result[0].SeedProof | Should-MatchString 'unit'
-                $result[0].SeedProof | Should-MatchString 'upn'
             }
-        }
 
-        It 'falls back to the name when the container has been deleted' {
-            InModuleScope TestEnvironment {
-                # Without the fallback, deleting the unit would strand everything it held.
-                $script:Units = @()
-                $script:UnitMembers = @()
-                $script:Fallback = @([PSCustomObject]@{
+            It 'records both routes when the container and the name agree' {
+                InModuleScope TestEnvironment {
+                    $object = [PSCustomObject]@{
                         id = 'u1'
                         displayName = 'ENTRALAB-Ada Whitfield'
                         userPrincipalName = 'ENTRALAB-awhitfield@contoso.onmicrosoft.com'
                         onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
-                    })
+                    }
+                    $script:UnitMembers = @($object)
+                    $script:Fallback = @($object)
 
-                $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
-                $result.Count | Should-Be 1
-                $result[0].SeedProof | Should-Be 'upn+tag'
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
+                    # Unioned by id, so one object is one result however many routes found it.
+                    $result.Count | Should-Be 1
+                    $result[0].SeedProof | Should-MatchString 'unit'
+                    $result[0].SeedProof | Should-MatchString 'upn'
+                }
             }
-        }
 
-        It 'uses only the fallback when told to skip the container' {
-            InModuleScope TestEnvironment {
-                $script:UnitMembers = @([PSCustomObject]@{ id = 'u-only-in-unit'; displayName = 'x'; userPrincipalName = 'x@y.com' })
-                $script:Fallback = @()
+            It 'falls back to the name when the container has been deleted' {
+                InModuleScope TestEnvironment {
+                    # Without the fallback, deleting the unit would strand everything it held.
+                    $script:Units = @()
+                    $script:UnitMembers = @()
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'u1'
+                            displayName = 'ENTRALAB-Ada Whitfield'
+                            userPrincipalName = 'ENTRALAB-awhitfield@contoso.onmicrosoft.com'
+                            onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
+                        })
 
-                $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection -SkipUnitLookup)
-                $result.Count | Should-Be 0
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
+                    $result.Count | Should-Be 1
+                    $result[0].SeedProof | Should-Be 'upn+tag'
+                }
             }
-        }
-    }
 
-    Context 'Administrative units themselves' {
+            It 'uses only the fallback when told to skip the container' {
+                InModuleScope TestEnvironment {
+                    $script:UnitMembers = @([PSCustomObject]@{ id = 'u-only-in-unit'; displayName = 'x'; userPrincipalName = 'x@y.com' })
+                    $script:Fallback = @()
 
-        It 'claims a unit carrying the prefix and the seed tag' {
-            InModuleScope TestEnvironment {
-                $result = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $script:TestConnection)
-                $result.Count | Should-Be 4
-            }
-        }
-
-        It 'refuses a unit with the prefix but no tag' {
-            InModuleScope TestEnvironment {
-                $script:Units = @([PSCustomObject]@{ id = 'real'; displayName = 'ENTRALAB-Something'; description = 'made by hand' })
-
-                $result = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $script:TestConnection -WarningAction SilentlyContinue)
-                $result.Count | Should-Be 0
-            }
-        }
-
-        It 'leaves a real administrative unit alone' {
-            InModuleScope TestEnvironment {
-                $script:Units = @([PSCustomObject]@{ id = 'real'; displayName = 'Regional Admins EMEA'; description = 'Real container' })
-
-                $result = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $script:TestConnection)
-                $result.Count | Should-Be 0
-            }
-        }
-    }
-
-    Context 'The name-based fallback stays conservative' {
-
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                # The container is empty throughout this context, so every assertion is about
-                # the fallback and cannot pass because the unit happened to claim the object.
-                $script:UnitMembers = @()
-            }
-        }
-
-        It 'claims a user carrying only the seed tag, so an interrupted teardown can still find it' {
-            InModuleScope TestEnvironment {
-                $script:Fallback = @([PSCustomObject]@{
-                        id = 'u1'
-                        displayName = 'ENTRALAB-Renamed Later'
-                        userPrincipalName = 'somethingelse@contoso.onmicrosoft.com'
-                        onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
-                    })
-
-                $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
-                $result.Count | Should-Be 1
-                $result[0].SeedProof | Should-Be 'tag'
-            }
-        }
-
-        It 'refuses a user whose name matches the prefix but proves nothing' {
-            InModuleScope TestEnvironment {
-                $script:Fallback = @([PSCustomObject]@{
-                        id = 'real1'
-                        displayName = 'ENTRALAB-Looks Like Ours'
-                        userPrincipalName = 'realperson@contoso.com'
-                        onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = $null }
-                    })
-
-                $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
-                $result.Count | Should-Be 0
-            }
-        }
-
-        It 'refuses a user with the prefix on the WRONG domain' {
-            InModuleScope TestEnvironment {
-                $script:Fallback = @([PSCustomObject]@{
-                        id = 'other1'
-                        displayName = 'ENTRALAB-Elsewhere'
-                        userPrincipalName = 'ENTRALAB-someone@notourdomain.com'
-                        onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = $null }
-                    })
-
-                $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
-                $result.Count | Should-Be 0
-            }
-        }
-
-        It 'claims a group with both the name prefix and the tag in its description' {
-            InModuleScope TestEnvironment {
-                $script:Fallback = @([PSCustomObject]@{
-                        id = 'g1'; displayName = 'ENTRALAB-Department Finance'
-                        description = 'Seeded by EntraEnvironment. Safe to delete. [ENTRALAB-seed]'
-                    })
-
-                $result = @(Get-EntraSeededObject -Type Groups -Connection $script:TestConnection)
-                $result.Count | Should-Be 1
-                $result[0].SeedProof | Should-Be 'name+description'
-            }
-        }
-
-        It 'refuses a group with the prefix but no tag' {
-            InModuleScope TestEnvironment {
-                # Groups require BOTH markers precisely because a real group could plausibly
-                # satisfy either one alone.
-                $script:Fallback = @([PSCustomObject]@{
-                        id = 'real-g'; displayName = 'ENTRALAB-Department Finance'
-                        description = 'Created by hand by a colleague'
-                    })
-
-                $result = @(Get-EntraSeededObject -Type Groups -Connection $script:TestConnection -WarningAction SilentlyContinue)
-                $result.Count | Should-Be 0
-            }
-        }
-
-        It 'refuses an application with the prefix but no tag' {
-            InModuleScope TestEnvironment {
-                $script:Fallback = @([PSCustomObject]@{
-                        id = 'real-a'; appId = 'app2'; displayName = 'ENTRALAB-Real App'; tags = @('SomeOtherTag')
-                    })
-
-                $result = @(Get-EntraSeededObject -Type Applications -Connection $script:TestConnection -WarningAction SilentlyContinue)
-                $result.Count | Should-Be 0
-            }
-        }
-
-        It 'refuses a service principal with the prefix but no tag' {
-            InModuleScope TestEnvironment {
-                # Service principals cannot belong to an administrative unit at all, so the
-                # fallback is the only route they have and it has to hold.
-                $script:Fallback = @([PSCustomObject]@{
-                        id = 'real-sp'; appId = 'app3'; displayName = 'ENTRALAB-Real SP'; tags = @()
-                    })
-
-                $result = @(Get-EntraSeededObject -Type ServicePrincipals -Connection $script:TestConnection -WarningAction SilentlyContinue)
-                $result.Count | Should-Be 0
-            }
-        }
-
-        It 'leaves a real Conditional Access policy alone' {
-            InModuleScope TestEnvironment {
-                $script:Fallback = @(
-                    [PSCustomObject]@{ id = 'p1'; displayName = 'ENTRALAB-Require MFA for Seeded Staff' }
-                    [PSCustomObject]@{ id = 'p2'; displayName = 'REQUIRE - MFA for All Users' }
-                    [PSCustomObject]@{ id = 'p3'; displayName = 'BLOCK - Legacy Authentication' }
-                )
-
-                $result = @(Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $script:TestConnection)
-                $result.Count | Should-Be 1
-                $result[0].id | Should-Be 'p1'
-            }
-        }
-
-        It 'does not claim a name that merely starts with the same letters' {
-            InModuleScope TestEnvironment {
-                # Why the prefix is validated to end in a separator. ENTRALABORATORY starts
-                # with ENTRALAB but not with ENTRALAB-.
-                $script:Fallback = @([PSCustomObject]@{ id = 'x1'; displayName = 'ENTRALABORATORY Production Policy' })
-
-                $result = @(Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $script:TestConnection)
-                $result.Count | Should-Be 0
-            }
-        }
-    }
-
-    Context 'Query construction' {
-
-        It 'asks the container before it asks the directory' {
-            InModuleScope TestEnvironment {
-                Get-EntraSeededObject -Type Groups -Connection $script:TestConnection | Out-Null
-
-                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -like '/directory/administrativeUnits/*/members/microsoft.graph.group'
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection -SkipUnitLookup)
+                    $result.Count | Should-Be 0
                 }
             }
         }
 
-        It 'filters server-side on the prefix rather than listing the directory' {
-            InModuleScope TestEnvironment {
-                # A client-side scan would make the blast radius of a filter bug the whole
-                # tenant rather than one prefix, quite apart from being slow at this volume.
-                Get-EntraSeededObject -Type Groups -Connection $script:TestConnection | Out-Null
+        Context 'Administrative units themselves' {
 
-                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/groups' -and $Query['$filter'] -eq "startswith(displayName,'ENTRALAB-')"
+            It 'claims a unit carrying the prefix and the seed tag' {
+                InModuleScope TestEnvironment {
+                    $result = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $script:TestConnection)
+                    $result.Count | Should-Be 4
+                }
+            }
+
+            It 'refuses a unit with the prefix but no tag' {
+                InModuleScope TestEnvironment {
+                    $script:Units = @([PSCustomObject]@{ id = 'real'; displayName = 'ENTRALAB-Something'; description = 'made by hand' })
+
+                    $result = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $script:TestConnection -WarningAction SilentlyContinue)
+                    $result.Count | Should-Be 0
+                }
+            }
+
+            It 'leaves a real administrative unit alone' {
+                InModuleScope TestEnvironment {
+                    $script:Units = @([PSCustomObject]@{ id = 'real'; displayName = 'Regional Admins EMEA'; description = 'Real container' })
+
+                    $result = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $script:TestConnection)
+                    $result.Count | Should-Be 0
                 }
             }
         }
 
-        It 'queries users by userPrincipalName as well as displayName' {
-            InModuleScope TestEnvironment {
-                Get-EntraSeededObject -Type Users -Connection $script:TestConnection | Out-Null
+        Context 'The name-based fallback stays conservative' {
 
-                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/users' -and $Query['$filter'] -eq "startswith(userPrincipalName,'ENTRALAB-')"
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # The container is empty throughout this context, so every assertion is about
+                    # the fallback and cannot pass because the unit happened to claim the object.
+                    $script:UnitMembers = @()
+                }
+            }
+
+            It 'claims a user carrying only the seed tag, so an interrupted teardown can still find it' {
+                InModuleScope TestEnvironment {
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'u1'
+                            displayName = 'ENTRALAB-Renamed Later'
+                            userPrincipalName = 'somethingelse@contoso.onmicrosoft.com'
+                            onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = 'ENTRALAB-seed' }
+                        })
+
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
+                    $result.Count | Should-Be 1
+                    $result[0].SeedProof | Should-Be 'tag'
+                }
+            }
+
+            It 'refuses a user whose name matches the prefix but proves nothing' {
+                InModuleScope TestEnvironment {
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'real1'
+                            displayName = 'ENTRALAB-Looks Like Ours'
+                            userPrincipalName = 'realperson@contoso.com'
+                            onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = $null }
+                        })
+
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
+                    $result.Count | Should-Be 0
+                }
+            }
+
+            It 'refuses a user with the prefix on the WRONG domain' {
+                InModuleScope TestEnvironment {
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'other1'
+                            displayName = 'ENTRALAB-Elsewhere'
+                            userPrincipalName = 'ENTRALAB-someone@notourdomain.com'
+                            onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = $null }
+                        })
+
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
+                    $result.Count | Should-Be 0
+                }
+            }
+
+            It 'claims a group with both the name prefix and the tag in its description' {
+                InModuleScope TestEnvironment {
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'g1'; displayName = 'ENTRALAB-Department Finance'
+                            description = 'Seeded by EntraEnvironment. Safe to delete. [ENTRALAB-seed]'
+                        })
+
+                    $result = @(Get-EntraSeededObject -Type Groups -Connection $script:TestConnection)
+                    $result.Count | Should-Be 1
+                    $result[0].SeedProof | Should-Be 'name+description'
+                }
+            }
+
+            It 'refuses a group with the prefix but no tag' {
+                InModuleScope TestEnvironment {
+                    # Groups require BOTH markers precisely because a real group could plausibly
+                    # satisfy either one alone.
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'real-g'; displayName = 'ENTRALAB-Department Finance'
+                            description = 'Created by hand by a colleague'
+                        })
+
+                    $result = @(Get-EntraSeededObject -Type Groups -Connection $script:TestConnection -WarningAction SilentlyContinue)
+                    $result.Count | Should-Be 0
+                }
+            }
+
+            It 'refuses an application with the prefix but no tag' {
+                InModuleScope TestEnvironment {
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'real-a'; appId = 'app2'; displayName = 'ENTRALAB-Real App'; tags = @('SomeOtherTag')
+                        })
+
+                    $result = @(Get-EntraSeededObject -Type Applications -Connection $script:TestConnection -WarningAction SilentlyContinue)
+                    $result.Count | Should-Be 0
+                }
+            }
+
+            It 'refuses a service principal with the prefix but no tag' {
+                InModuleScope TestEnvironment {
+                    # Service principals cannot belong to an administrative unit at all, so the
+                    # fallback is the only route they have and it has to hold.
+                    $script:Fallback = @([PSCustomObject]@{
+                            id = 'real-sp'; appId = 'app3'; displayName = 'ENTRALAB-Real SP'; tags = @()
+                        })
+
+                    $result = @(Get-EntraSeededObject -Type ServicePrincipals -Connection $script:TestConnection -WarningAction SilentlyContinue)
+                    $result.Count | Should-Be 0
+                }
+            }
+
+            It 'leaves a real Conditional Access policy alone' {
+                InModuleScope TestEnvironment {
+                    $script:Fallback = @(
+                        [PSCustomObject]@{ id = 'p1'; displayName = 'ENTRALAB-Require MFA for Seeded Staff' }
+                        [PSCustomObject]@{ id = 'p2'; displayName = 'REQUIRE - MFA for All Users' }
+                        [PSCustomObject]@{ id = 'p3'; displayName = 'BLOCK - Legacy Authentication' }
+                    )
+
+                    $result = @(Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $script:TestConnection)
+                    $result.Count | Should-Be 1
+                    $result[0].id | Should-Be 'p1'
+                }
+            }
+
+            It 'does not claim a name that merely starts with the same letters' {
+                InModuleScope TestEnvironment {
+                    # Why the prefix is validated to end in a separator. ENTRALABORATORY starts
+                    # with ENTRALAB but not with ENTRALAB-.
+                    $script:Fallback = @([PSCustomObject]@{ id = 'x1'; displayName = 'ENTRALABORATORY Production Policy' })
+
+                    $result = @(Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $script:TestConnection)
+                    $result.Count | Should-Be 0
+                }
+            }
+        }
+
+        Context 'Query construction' {
+
+            It 'asks the container before it asks the directory' {
+                InModuleScope TestEnvironment {
+                    Get-EntraSeededObject -Type Groups -Connection $script:TestConnection | Out-Null
+
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -like '/directory/administrativeUnits/*/members/microsoft.graph.group'
+                    }
+                }
+            }
+
+            It 'filters server-side on the prefix rather than listing the directory' {
+                InModuleScope TestEnvironment {
+                    # A client-side scan would make the blast radius of a filter bug the whole
+                    # tenant rather than one prefix, quite apart from being slow at this volume.
+                    Get-EntraSeededObject -Type Groups -Connection $script:TestConnection | Out-Null
+
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/groups' -and $Query['$filter'] -eq "startswith(displayName,'ENTRALAB-')"
+                    }
+                }
+            }
+
+            It 'queries users by userPrincipalName as well as displayName' {
+                InModuleScope TestEnvironment {
+                    Get-EntraSeededObject -Type Users -Connection $script:TestConnection | Out-Null
+
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/users' -and $Query['$filter'] -eq "startswith(userPrincipalName,'ENTRALAB-')"
+                    }
+                }
+            }
+        }
+
+        Context 'The service app is never claimed' {
+
+            It 'never returns the bootstrapped app from ordinary application discovery' {
+                InModuleScope TestEnvironment {
+                    # The regression this guards is catastrophic rather than merely wrong: teardown
+                    # would delete its own credential partway through and strand the rest.
+                    $connection = @{
+                        TenantId = 't'; ClientId = 'c'; GraphBaseUri = 'https://graph.microsoft.com'
+                        Prefix = 'ENTRALAB-'; UpnSuffix = 'contoso.onmicrosoft.com'
+                        AccessToken = 'x'; TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1); TokenRoles = @()
+                    }
+
+                    Mock Invoke-EntraRequest {
+                        if ($Path -eq '/directory/administrativeUnits') { return @() }
+                        if ($Path -eq '/applications') {
+                            return @(
+                                [PSCustomObject]@{ id = 'seeded'; appId = 'a1'; displayName = 'ENTRALAB-Expense Portal'; tags = @('ENTRALAB-seed') }
+                                [PSCustomObject]@{ id = 'bootstrap'; appId = 'a2'; displayName = 'ENTRALAB-ServiceApp'; tags = @('ENTRALAB-seed', 'EntraEnvironmentServiceApp') }
+                            )
+                        }
+                        return @()
+                    }
+
+                    $found = @(Get-EntraSeededObject -Type Applications -Connection $connection)
+
+                    $found.Count | Should-Be 1
+                    $found[0].id | Should-Be 'seeded'
+                }
+            }
+
+            It 'never returns the bootstrapped service principal either' {
+                InModuleScope TestEnvironment {
+                    $connection = @{
+                        TenantId = 't'; ClientId = 'c'; GraphBaseUri = 'https://graph.microsoft.com'
+                        Prefix = 'ENTRALAB-'; UpnSuffix = 'contoso.onmicrosoft.com'
+                        AccessToken = 'x'; TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1); TokenRoles = @()
+                    }
+
+                    Mock Invoke-EntraRequest {
+                        if ($Path -eq '/directory/administrativeUnits') { return @() }
+                        if ($Path -eq '/servicePrincipals') {
+                            return @(
+                                [PSCustomObject]@{ id = 'seeded-sp'; appId = 'a1'; displayName = 'ENTRALAB-Expense Portal'; tags = @('ENTRALAB-seed') }
+                                [PSCustomObject]@{ id = 'bootstrap-sp'; appId = 'a2'; displayName = 'ENTRALAB-ServiceApp'; tags = @('ENTRALAB-seed', 'EntraEnvironmentServiceApp') }
+                            )
+                        }
+                        return @()
+                    }
+
+                    $found = @(Get-EntraSeededObject -Type ServicePrincipals -Connection $connection)
+
+                    $found.Count | Should-Be 1
+                    $found[0].id | Should-Be 'seeded-sp'
                 }
             }
         }

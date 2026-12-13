@@ -31,55 +31,61 @@ Describe 'Get-EntraCapability' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'reads a free tenant as neither P1 nor P2, and known' {
-        InModuleScope TestEnvironment {
-            $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'O365_BUSINESS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'EXCHANGE_S_STANDARD'; provisioningStatus = 'Success' }) })
-            $capability = Get-EntraCapability -Connection $script:TestConnection
-            $capability.Known | Should-BeTrue
-            $capability.EntraP1 | Should-BeFalse
-            $capability.EntraP2 | Should-BeFalse
-            @($capability.Plans) | Should-BeCollection @('EXCHANGE_S_STANDARD')
-            Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter { $Path -eq '/subscribedSkus' }
+    Context 'Core Functionality' {
+
+        It 'reads a free tenant as neither P1 nor P2, and known' {
+            InModuleScope TestEnvironment {
+                $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'O365_BUSINESS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'EXCHANGE_S_STANDARD'; provisioningStatus = 'Success' }) })
+                $capability = Get-EntraCapability -Connection $script:TestConnection
+                $capability.Known | Should-BeTrue
+                $capability.EntraP1 | Should-BeFalse
+                $capability.EntraP2 | Should-BeFalse
+                @($capability.Plans) | Should-BeCollection @('EXCHANGE_S_STANDARD')
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter { $Path -eq '/subscribedSkus' }
+            }
+        }
+
+        It 'reads P1 from a provisioned AAD_PREMIUM plan, and P2 or Governance as both' {
+            InModuleScope TestEnvironment {
+                $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'EMS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM'; provisioningStatus = 'Success' }) })
+                $p1 = Get-EntraCapability -Connection $script:TestConnection
+                $p1.EntraP1 | Should-BeTrue
+                $p1.EntraP2 | Should-BeFalse
+
+                $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'AAD_PREMIUM_P2'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM_P2'; provisioningStatus = 'Success' }) })
+                $p2 = Get-EntraCapability -Connection $script:TestConnection
+                $p2.EntraP1 | Should-BeTrue
+                $p2.EntraP2 | Should-BeTrue
+
+                $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'Microsoft_Entra_ID_Governance'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'Entra_Identity_Governance'; provisioningStatus = 'Success' }) })
+                (Get-EntraCapability -Connection $script:TestConnection).EntraP2 | Should-BeTrue
+            }
+        }
+
+        It 'ignores a plan on a suspended SKU and a plan that is not provisioned' {
+            InModuleScope TestEnvironment {
+                $script:Skus = @(
+                    [PSCustomObject]@{ skuPartNumber = 'AAD_PREMIUM_P2'; capabilityStatus = 'Suspended'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM_P2'; provisioningStatus = 'Success' }) }
+                    [PSCustomObject]@{ skuPartNumber = 'EMS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM'; provisioningStatus = 'Disabled' }) }
+                )
+                $capability = Get-EntraCapability -Connection $script:TestConnection
+                $capability.Known | Should-BeTrue
+                $capability.EntraP1 | Should-BeFalse
+                $capability.EntraP2 | Should-BeFalse
+            }
         }
     }
 
-    It 'reads P1 from a provisioned AAD_PREMIUM plan, and P2 or Governance as both' {
-        InModuleScope TestEnvironment {
-            $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'EMS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM'; provisioningStatus = 'Success' }) })
-            $p1 = Get-EntraCapability -Connection $script:TestConnection
-            $p1.EntraP1 | Should-BeTrue
-            $p1.EntraP2 | Should-BeFalse
+    Context 'Error Handling' {
 
-            $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'AAD_PREMIUM_P2'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM_P2'; provisioningStatus = 'Success' }) })
-            $p2 = Get-EntraCapability -Connection $script:TestConnection
-            $p2.EntraP1 | Should-BeTrue
-            $p2.EntraP2 | Should-BeTrue
-
-            $script:Skus = @([PSCustomObject]@{ skuPartNumber = 'Microsoft_Entra_ID_Governance'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'Entra_Identity_Governance'; provisioningStatus = 'Success' }) })
-            (Get-EntraCapability -Connection $script:TestConnection).EntraP2 | Should-BeTrue
-        }
-    }
-
-    It 'ignores a plan on a suspended SKU and a plan that is not provisioned' {
-        InModuleScope TestEnvironment {
-            $script:Skus = @(
-                [PSCustomObject]@{ skuPartNumber = 'AAD_PREMIUM_P2'; capabilityStatus = 'Suspended'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM_P2'; provisioningStatus = 'Success' }) }
-                [PSCustomObject]@{ skuPartNumber = 'EMS'; capabilityStatus = 'Enabled'; servicePlans = @([PSCustomObject]@{ servicePlanName = 'AAD_PREMIUM'; provisioningStatus = 'Disabled' }) }
-            )
-            $capability = Get-EntraCapability -Connection $script:TestConnection
-            $capability.Known | Should-BeTrue
-            $capability.EntraP1 | Should-BeFalse
-            $capability.EntraP2 | Should-BeFalse
-        }
-    }
-
-    It 'answers unknown, not unlicensed, when the SKUs cannot be read' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-EntraRequest { throw 'Graph GET /subscribedSkus failed with HTTP 403' }
-            $capability = Get-EntraCapability -Connection $script:TestConnection
-            $capability.Known | Should-BeFalse
-            $capability.EntraP1 | Should-BeFalse
-            $capability.EntraP2 | Should-BeFalse
+        It 'answers unknown, not unlicensed, when the SKUs cannot be read' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest { throw 'Graph GET /subscribedSkus failed with HTTP 403' }
+                $capability = Get-EntraCapability -Connection $script:TestConnection
+                $capability.Known | Should-BeFalse
+                $capability.EntraP1 | Should-BeFalse
+                $capability.EntraP2 | Should-BeFalse
+            }
         }
     }
 }

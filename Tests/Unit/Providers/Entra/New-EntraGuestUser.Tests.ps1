@@ -67,140 +67,150 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
         }
     }
 
-    Context 'Nothing ever leaves the tenant' {
+    Context 'Parameter Validation' {
 
-        It 'never asks Entra to send an invitation message' {
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
+        Context 'Nothing ever leaves the tenant' {
 
-                $invitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
-                $invitations.Count | Should-BeGreaterThan 0
-
-                foreach ($invitation in $invitations) {
-                    $invitation.Body.sendInvitationMessage | Should-BeFalse
-                }
-            }
-        }
-
-        It 'exposes no parameter that could make it send mail' {
-            $command = Get-Command New-EntraGuestUser
-            $command.Parameters.Keys | Should-NotContainCollection @('SendInvitationMessage')
-            $command.Parameters.Keys | Should-NotContainCollection @('SendMail')
-            $command.Parameters.Keys | Should-NotContainCollection @('Notify')
-        }
-
-        It 'invites only addresses nobody can receive' {
-            # Asserted on what is actually sent rather than on the CSV, because the address is
-            # built at run time by substituting the prefix and a template bug could put a real
-            # domain on the wire while the data still reads correctly.
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
-
-                $sentInvitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
-                $sentInvitations.Count | Should-BeGreaterThan 0
-                foreach ($invitation in $sentInvitations) {
-                    $domain = ($invitation.Body.invitedUserEmailAddress -split '@')[-1]
-                    @('example.com', 'example.net', 'example.org') | Should-ContainCollection @($domain)
-                }
-            }
-        }
-
-        It 'redirects redemption to a reserved domain too' {
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
-
-                $sentInvitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
-                $sentInvitations.Count | Should-BeGreaterThan 0
-                foreach ($invitation in $sentInvitations) {
-                    $invitation.Body.inviteRedirectUrl | Should-MatchString '^https://example\.com/'
-                }
+            It 'exposes no parameter that could make it send mail' {
+                $command = Get-Command New-EntraGuestUser
+                $command.Parameters.Keys | Should-NotContainCollection @('SendInvitationMessage')
+                $command.Parameters.Keys | Should-NotContainCollection @('SendMail')
+                $command.Parameters.Keys | Should-NotContainCollection @('Notify')
             }
         }
     }
 
-    Context 'The shape the rows exist to produce' {
+    Context 'Core Functionality' {
 
-        It 'carries the seed prefix into every invited address' {
-            # What keeps a B2B guest findable at teardown. Entra mints the UPN from this
-            # address, so the prefix survives into it only from the local part.
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
+        Context 'Nothing ever leaves the tenant' {
 
-                $sentInvitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
-                $sentInvitations.Count | Should-BeGreaterThan 0
-                foreach ($invitation in $sentInvitations) {
-                    $invitation.Body.invitedUserEmailAddress | Should-MatchString '^ENTRALAB-'
+            It 'never asks Entra to send an invitation message' {
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
+
+                    $invitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
+                    $invitations.Count | Should-BeGreaterThan 0
+
+                    foreach ($invitation in $invitations) {
+                        $invitation.Body.sendInvitationMessage | Should-BeFalse
+                    }
+                }
+            }
+
+            It 'invites only addresses nobody can receive' {
+                # Asserted on what is actually sent rather than on the CSV, because the address is
+                # built at run time by substituting the prefix and a template bug could put a real
+                # domain on the wire while the data still reads correctly.
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
+
+                    $sentInvitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
+                    $sentInvitations.Count | Should-BeGreaterThan 0
+                    foreach ($invitation in $sentInvitations) {
+                        $domain = ($invitation.Body.invitedUserEmailAddress -split '@')[-1]
+                        @('example.com', 'example.net', 'example.org') | Should-ContainCollection @($domain)
+                    }
+                }
+            }
+
+            It 'redirects redemption to a reserved domain too' {
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
+
+                    $sentInvitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
+                    $sentInvitations.Count | Should-BeGreaterThan 0
+                    foreach ($invitation in $sentInvitations) {
+                        $invitation.Body.inviteRedirectUrl | Should-MatchString '^https://example\.com/'
+                    }
                 }
             }
         }
 
-        It 'invites one external identity as a member rather than a guest' {
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
+        Context 'The shape the rows exist to produce' {
 
-                $invitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
-                @($invitations | Where-Object { $_.Body.invitedUserType -eq 'Member' }).Count |
-                    Should-BeGreaterThan 0
-                @($invitations | Where-Object { $_.Body.invitedUserType -eq 'Guest' }).Count |
-                    Should-BeGreaterThan 0
+            It 'carries the seed prefix into every invited address' {
+                # What keeps a B2B guest findable at teardown. Entra mints the UPN from this
+                # address, so the prefix survives into it only from the local part.
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
+
+                    $sentInvitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
+                    $sentInvitations.Count | Should-BeGreaterThan 0
+                    foreach ($invitation in $sentInvitations) {
+                        $invitation.Body.invitedUserEmailAddress | Should-MatchString '^ENTRALAB-'
+                    }
+                }
             }
-        }
 
-        It 'creates one guest locally, so userType and the UPN disagree in both directions' {
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
+            It 'invites one external identity as a member rather than a guest' {
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
 
-                $direct = @($script:SentRequests |
-                        Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/users' })
+                    $invitations = @($script:SentRequests | Where-Object { $_.Path -eq '/invitations' })
+                    @($invitations | Where-Object { $_.Body.invitedUserType -eq 'Member' }).Count |
+                        Should-BeGreaterThan 0
+                    @($invitations | Where-Object { $_.Body.invitedUserType -eq 'Guest' }).Count |
+                        Should-BeGreaterThan 0
+                }
+            }
 
-                $direct.Count | Should-BeGreaterThan 0
-                foreach ($post in $direct) {
-                    $post.Body.userType | Should-Be 'Guest'
+            It 'creates one guest locally, so userType and the UPN disagree in both directions' {
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
 
-                    # An ordinary in-tenant UPN. This is the row that has no #EXT# in it, which
-                    # is the whole reason it is created through a different endpoint.
-                    $post.Body.userPrincipalName | Should-MatchString '@contoso\.onmicrosoft\.com$'
+                    $direct = @($script:SentRequests |
+                            Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/users' })
+
+                    $direct.Count | Should-BeGreaterThan 0
+                    foreach ($post in $direct) {
+                        $post.Body.userType | Should-Be 'Guest'
+
+                        # An ordinary in-tenant UPN. This is the row that has no #EXT# in it, which
+                        # is the whole reason it is created through a different endpoint.
+                        $post.Body.userPrincipalName | Should-MatchString '@contoso\.onmicrosoft\.com$'
+                    }
+                }
+            }
+
+            It 'tags every identity it creates, whichever endpoint made it' {
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
+
+                    $patches = @($script:SentRequests | Where-Object { $_.Method -eq 'PATCH' })
+                    $patches.Count | Should-BeGreaterThan 0
+
+                    foreach ($patch in $patches) {
+                        $patch.Body.onPremisesExtensionAttributes.extensionAttribute15 |
+                            Should-MatchString '\S'
+                    }
+                }
+            }
+
+            It 'leaves at least one external identity with no usageLocation' {
+                # The default state of every invitation, and the state in which licence assignment
+                # fails. Sending a usageLocation on all four would quietly remove that case.
+                InModuleScope TestEnvironment {
+                    New-EntraGuestUser | Out-Null
+
+                    $patches = @($script:SentRequests | Where-Object { $_.Method -eq 'PATCH' })
+                    @($patches | Where-Object { -not $_.Body.ContainsKey('usageLocation') }).Count |
+                        Should-BeGreaterThan 0
                 }
             }
         }
 
-        It 'tags every identity it creates, whichever endpoint made it' {
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
+        Context 'A caller that stops early' {
 
-                $patches = @($script:SentRequests | Where-Object { $_.Method -eq 'PATCH' })
-                $patches.Count | Should-BeGreaterThan 0
+            It 'still places the guests in their unit when only the first object is taken' {
+                # The group joins and the placement run after the loop. Written as each guest is
+                # made, -PassThru would let Select-Object -First 1 end the command before them, and
+                # leave the guests outside the unit teardown finds them by.
+                InModuleScope TestEnvironment {
+                    $first = @(New-EntraGuestUser -PassThru | Select-Object -First 1)
 
-                foreach ($patch in $patches) {
-                    $patch.Body.onPremisesExtensionAttributes.extensionAttribute15 |
-                        Should-MatchString '\S'
+                    $first | Should-BeCollection -Count 1
+                    Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly
                 }
-            }
-        }
-
-        It 'leaves at least one external identity with no usageLocation' {
-            # The default state of every invitation, and the state in which licence assignment
-            # fails. Sending a usageLocation on all four would quietly remove that case.
-            InModuleScope TestEnvironment {
-                New-EntraGuestUser | Out-Null
-
-                $patches = @($script:SentRequests | Where-Object { $_.Method -eq 'PATCH' })
-                @($patches | Where-Object { -not $_.Body.ContainsKey('usageLocation') }).Count |
-                    Should-BeGreaterThan 0
-            }
-        }
-    }
-
-    Context 'A caller that stops early' {
-        It 'still places the guests in their unit when only the first object is taken' {
-            # The group joins and the placement run after the loop. Written as each guest is
-            # made, -PassThru would let Select-Object -First 1 end the command before them, and
-            # leave the guests outside the unit teardown finds them by.
-            InModuleScope TestEnvironment {
-                $first = @(New-EntraGuestUser -PassThru | Select-Object -First 1)
-
-                $first | Should-BeCollection -Count 1
-                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly
             }
         }
     }
