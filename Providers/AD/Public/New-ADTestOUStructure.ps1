@@ -10,7 +10,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Every creation goes through New-ADTestOU, which calls ShouldProcess.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestOUStructureResult')]
     param(
         [switch]$PassThru
     )
@@ -35,6 +35,7 @@
 
             # Initialize results
             $results = @{
+                PSTypeName = 'ADTestOUStructureResult'
                 Created = [System.Collections.Generic.List[string]]::new()
                 Skipped = [System.Collections.Generic.List[string]]::new()
                 Failed = [System.Collections.Generic.List[string]]::new()

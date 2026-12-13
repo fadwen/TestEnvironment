@@ -74,6 +74,7 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
         It 'resolves every rule through the resolver with the seed OU, and adds exactly what it returns' {
             InModuleScope TestEnvironment {
                 $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
+                $r | Should-HaveType 'ADTestSecurityGroupsResult'
 
                 Should-Invoke Resolve-ADTestGroupMember -Times 2 -Exactly -ParameterFilter { $SeedRoot -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
                 Should-NotInvoke Resolve-ADTestGroupMember -ParameterFilter { $Rule.GroupName -eq 'Zürich Site Access' }

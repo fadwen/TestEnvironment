@@ -8,7 +8,7 @@ function New-ADTestDnsZone {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestDnsZoneResult')]
     param(
         [Parameter()]
         [switch]$SkipDeviceRecords,
@@ -25,6 +25,7 @@ function New-ADTestDnsZone {
     $zone = Get-ADTestSeedZone -Marker $seed -Domain $domain
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'ADTestDnsZoneResult'
         DnsAvailable = $true
         ZonesCreated = 0
         ZonesExisting = 0

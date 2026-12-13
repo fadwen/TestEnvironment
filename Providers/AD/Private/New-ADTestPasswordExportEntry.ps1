@@ -41,14 +41,14 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing standardized password export entry
+        ADTestPasswordExportEntry containing standardized password export entry
 
     .NOTES
         Author: Jeffrey Stuhr
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestPasswordExportEntry')]
     # Builds and returns an object. Nothing is created, written or changed, so there is nothing for
     # ShouldProcess to guard.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -75,6 +75,7 @@
     )
 
     $entry = [PSCustomObject]@{
+        PSTypeName = 'ADTestPasswordExportEntry'
         ServiceAccountName = $ServiceAccountName
         Password = $Password
         CreatedDate = $CreatedDate

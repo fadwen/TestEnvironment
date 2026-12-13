@@ -62,7 +62,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing vault creation results
+        ADTestSecretVaultResult containing vault creation results
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -80,7 +80,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Its one caller asks ShouldProcess first; see the FUN-30 exception above.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestSecretVaultResult')]
     param(
         [Parameter()]
         [ValidateNotNullOrEmpty()]
@@ -107,6 +107,7 @@
         Write-Verbose "Starting New-ADTestSecretVault - CorrelationId: $correlationId"
 
         $result = @{
+            PSTypeName = 'ADTestSecretVaultResult'
             CorrelationId = $correlationId
             VaultName = $VaultName
             VaultCreated = $false

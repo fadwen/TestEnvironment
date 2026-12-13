@@ -744,7 +744,7 @@ accounts.</maml:para>
       </command:returnValue>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestSecretInfo</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>With -ListSecrets, one object per stored secret carrying its name and metadata rather than the password itself.</maml:para>
@@ -1722,7 +1722,7 @@ controller's capacity.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestDeviceResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
@@ -1926,7 +1926,7 @@ a warning and the step succeeds having created nothing.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestDnsZoneResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: DnsAvailable, ZonesCreated, ZonesExisting, DeviceRecords, ExtraRecords, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -2159,7 +2159,7 @@ See the note about extensionAttribute below.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestEdgeCaseResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: one entry per edge case, recording what it created and where.</maml:para>
@@ -2374,7 +2374,7 @@ account hardening finds a realistic object to read.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestGroupPolicyResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: the GPO created, the OU it was linked to and the number of accounts it denies.</maml:para>
@@ -2527,7 +2527,7 @@ preview mode.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestOUStructureResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: Created and Skipped name the organizational units made and those
@@ -2719,7 +2719,7 @@ which exists to give one account an imminent expiry.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestPasswordPolicyResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, SubjectsApplied, one entry per policy under Policies with its CSV key, name, precedence and the group it applies to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -2922,7 +2922,7 @@ the MemberOfGroup column, since that is member assignment too.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestSecurityGroupsResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: creation and membership counts, with any failures.</maml:para>
@@ -3462,7 +3462,7 @@ A manager left out by the tier is not set, rather than looked for and reported m
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestUserResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count

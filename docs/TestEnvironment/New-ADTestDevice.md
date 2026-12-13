@@ -178,7 +178,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### ADTestDeviceResult
 
 Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
 count the computers made and those that already existed, of TotalDevices. OwnersNotFound names

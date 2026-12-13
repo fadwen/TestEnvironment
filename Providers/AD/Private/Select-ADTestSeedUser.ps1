@@ -34,7 +34,7 @@ function Select-ADTestSeedUser {
         None.
 
     .OUTPUTS
-        PSCustomObject with Users, the rows to create in creation order, and ManagerAssignments,
+        ADTestSeedUserSelection with Users, the rows to create in creation order, and ManagerAssignments,
         the subset of those rows whose manager is also being created.
 
     .NOTES
@@ -43,7 +43,7 @@ function Select-ADTestSeedUser {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestSeedUserSelection')]
     param(
         [Parameter(Mandatory)]
         [string]$Path,
@@ -80,6 +80,7 @@ function Select-ADTestSeedUser {
         })
 
     [PSCustomObject]@{
+        PSTypeName = 'ADTestSeedUserSelection'
         Users = $ordered
         ManagerAssignments = $assignments
     }

@@ -29,6 +29,7 @@ Describe 'New-ADTestOUStructure' -Tag 'Unit', 'Public' {
         It 'reports no error for a tree that was created' {
             InModuleScope TestEnvironment {
                 $r = New-ADTestOUStructure -PassThru -Confirm:$false
+                $r | Should-HaveType 'ADTestOUStructureResult'
 
                 $r.Created | Should-ContainCollection @('Devices\Printers')
                 @($r.Errors) | Should-BeCollection -Count 0

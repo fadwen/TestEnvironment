@@ -182,7 +182,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### ADTestSecurityGroupsResult
 
 Only when -PassThru is supplied: creation and membership counts, with any failures.
 

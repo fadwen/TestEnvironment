@@ -12,12 +12,12 @@ function Get-ADIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject with Provider, Target and Identities
+        ADIdentitySnapshot with Provider, Target and Identities
     .EXAMPLE
         (Get-ADIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADIdentitySnapshot')]
     param()
 
     $domain = Get-ADTestDomain
@@ -51,5 +51,10 @@ function Get-ADIdentitySnapshot {
             New-TestIdentity @identityArgs
         }
     }
-    [PSCustomObject]@{ Provider = 'AD'; Target = $domain.DNSName; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'ADIdentitySnapshot'
+        Provider = 'AD'
+        Target = $domain.DNSName
+        Identities = @($identities)
+    }
 }

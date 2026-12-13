@@ -10,7 +10,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
         Justification = 'Exported name; renaming it would break callers.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestSecurityGroupsResult')]
     param(
         [switch]$SkipMemberAssignment,
 
@@ -365,6 +365,7 @@
 
             # Create summary
             $results = @{
+                PSTypeName = 'ADTestSecurityGroupsResult'
                 CorrelationId = $correlationId
                 TotalGroups = $totalGroups
                 CreatedGroups = $script:GroupsCreated

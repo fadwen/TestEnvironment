@@ -8,7 +8,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestGroupPolicyResult')]
     param(
         [Parameter()]
         [switch]$PassThru
@@ -22,6 +22,7 @@
         $policy = Get-ADTestPolicySetting -DomainDN $domain.DomainDN
 
         $result = [PSCustomObject]@{
+            PSTypeName = 'ADTestGroupPolicyResult'
             CorrelationId = $correlationId
             Name = $policy.Name
             Created = $false

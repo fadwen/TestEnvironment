@@ -91,6 +91,7 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                 $script:FailuresLeft = @{ 'New-ADUser' = 1; 'Set-ADUser' = 1 }
 
                 $r = New-ADTestUser -PassThru -Confirm:$false
+                $r | Should-HaveType 'ADTestUserResult'
 
                 @($r.Errors) | Should-BeCollection -Count 0
                 $r.CreatedUsers | Should-Be 1

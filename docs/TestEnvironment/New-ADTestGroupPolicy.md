@@ -152,7 +152,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### ADTestGroupPolicyResult
 
 Only when -PassThru is supplied: the GPO created, the OU it was linked to and the number of accounts it denies.
 

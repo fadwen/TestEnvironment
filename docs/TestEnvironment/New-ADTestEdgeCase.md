@@ -209,7 +209,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### ADTestEdgeCaseResult
 
 Only when -PassThru is supplied: one entry per edge case, recording what it created and where.
 

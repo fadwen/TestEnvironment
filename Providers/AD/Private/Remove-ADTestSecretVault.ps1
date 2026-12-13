@@ -51,7 +51,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing vault removal results
+        ADTestSecretVaultRemovalResult containing vault removal results
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -64,7 +64,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestSecretVaultRemovalResult')]
     param(
         [Parameter()]
         [ValidateNotNullOrEmpty()]
@@ -94,6 +94,7 @@
         Write-Verbose "Starting Remove-ADTestSecretVault - CorrelationId: $correlationId"
 
         $result = @{
+            PSTypeName = 'ADTestSecretVaultRemovalResult'
             CorrelationId = $correlationId
             VaultName = $VaultName
             VaultExists = $false

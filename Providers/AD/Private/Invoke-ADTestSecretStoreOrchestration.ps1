@@ -43,7 +43,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing orchestration results. PasswordsStored is how many of the
+        ADTestSecretStoreResult containing orchestration results. PasswordsStored is how many of the
         TotalPasswords the vault now holds, and SecretResult is what Set-ADTestPasswordSecret
         returned, with the skipped entries and their reasons.
 
@@ -57,7 +57,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestSecretStoreResult')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNull()]
@@ -82,6 +82,7 @@
         Write-Verbose "Starting Invoke-ADTestSecretStoreOrchestration - CorrelationId: $CorrelationId"
 
         $result = @{
+            PSTypeName = 'ADTestSecretStoreResult'
             CorrelationId = $CorrelationId
             VaultName = $VaultName
             VaultCreated = $false

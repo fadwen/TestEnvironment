@@ -6,7 +6,7 @@ function New-ADTestPasswordPolicy {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestPasswordPolicyResult')]
     param(
         [Parameter()]
         [string[]]$PolicyName,
@@ -28,6 +28,7 @@ function New-ADTestPasswordPolicy {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'ADTestPasswordPolicyResult'
         TotalPolicies = $rows.Count
         CreatedPolicies = 0
         UpdatedPolicies = 0

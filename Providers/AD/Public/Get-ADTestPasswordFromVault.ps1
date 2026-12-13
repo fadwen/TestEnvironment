@@ -10,7 +10,7 @@
     [OutputType([System.Security.SecureString], ParameterSetName = 'BySecretName')]
     [OutputType([string], ParameterSetName = 'ByServiceAccount')]
     [OutputType([string], ParameterSetName = 'BySecretName')]
-    [OutputType([PSCustomObject[]], ParameterSetName = 'ListSecrets')]
+    [OutputType('ADTestSecretInfo', ParameterSetName = 'ListSecrets')]
     param(
         [Parameter(ParameterSetName = 'ByServiceAccount', Mandatory = $true)]
         [string]$ServiceAccountName,
@@ -69,6 +69,7 @@
 
                 foreach ($secret in $secrets) {
                     $secretInfo = [PSCustomObject]@{
+                        PSTypeName = 'ADTestSecretInfo'
                         SecretName = $secret.Name
                         ServiceAccount = $secret.Metadata.ServiceAccount
                         CreatedDate = $secret.Metadata.CreatedDate

@@ -131,7 +131,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### ADTestOUStructureResult
 
 Only when -PassThru is supplied: Created and Skipped name the organizational units made and those
 that already existed. Errors names each one that could not be made, and Failed is the same list

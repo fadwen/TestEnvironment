@@ -257,7 +257,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### ADTestUserResult
 
 Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count
 the accounts made and those that already existed, of TotalUsers; ManagersSet and PhotosAdded count
