@@ -35,10 +35,17 @@ function Invoke-ADTestTransientRetry {
     How long to wait before the attempt.
 
     .EXAMPLE
-    $retry = Invoke-ADTestTransientRetry -Message $errors -Kind User -Row $users -NameProperty Name @jobArgs
+    $retryArgs = @{
+        Message = $errors
+        Kind = 'User'
+        Row = $users
+        NameProperty = 'Name'
+        ScriptBlock = $createUsers
+        ArgumentList = $jobArguments
+    }
+    $retry = Invoke-ADTestTransientRetry @retryArgs
 
-    Runs the user batch again for the users whose creation lost its connection. $jobArgs holds
-    ScriptBlock and ArgumentList.
+    Runs the user batch again for the users whose creation lost its connection.
 
     .INPUTS
     None.

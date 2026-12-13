@@ -62,6 +62,7 @@ BeforeAll {
     # what a workstation's Windows PowerShell usually has. Each is a real command of the module
     # named beside it; nothing else is accepted unresolved.
     $external = @{
+        'Get-ADDomain' = 'ActiveDirectory'
         'Get-ADObject' = 'ActiveDirectory'
         'Get-ADUser' = 'ActiveDirectory'
         'Get-GPO' = 'GroupPolicy'
