@@ -11,16 +11,21 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 Describe 'Provider connection cleanup' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        # Every test clears connections, so each one gets back what the one before it found.
+        $script:SavedTestConnection = Save-TestModuleConnection
         InModuleScope TestEnvironment {
-            $script:SavedConnection = @{}
-            foreach ($name in 'ADConnection', 'FreeIPAConnection', 'PingOneConnection', 'OneLoginConnection') {
-                $script:SavedConnection[$name] = Get-Variable -Name $name -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-            }
             $script:SavedDefault = $script:PSDefaultParameterValues
             $script:PSDefaultParameterValues = @{}
             Mock Write-Verbose { }
@@ -30,10 +35,8 @@ Describe 'Provider connection cleanup' -Tag 'Unit', 'Private', 'Safety' {
     }
 
     AfterEach {
+        Restore-TestModuleConnection -Saved $script:SavedTestConnection
         InModuleScope TestEnvironment {
-            foreach ($name in $script:SavedConnection.Keys) {
-                Set-Variable -Name $name -Scope Script -Value $script:SavedConnection[$name]
-            }
             $script:PSDefaultParameterValues = $script:SavedDefault
         }
     }

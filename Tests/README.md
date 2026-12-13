@@ -16,20 +16,24 @@ script blocks a command call is given, on the call or in a splatted table, and t
 table it cannot read: one it cannot find, one built from another table, and one changed after its
 literal on the way to the call. It follows a variable along every path that can lead to the call,
 through branches, loops, `try` and jumps, and finds each table it can hold there; `Get-TestSplatSet`
-gives the sets of tables one call can get, so that each is judged on its own; the
-contract suite and `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to
-read a splatted table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV
-file whose field count differs from the header's, which `Import-Csv` passes without a word:
+gives the sets of tables one call can get, so that each is judged on its own; the contract suite and
+`Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
+table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV file whose field
+count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
 the one line a test asserts is empty. Every provider's seed data suite and
-`Core\SeedPeople.Tests.ps1` dot-source it. `UnitTestGate.ps1` holds every decision
-`Invoke-UnitTest.ps1` makes about a run - whether it passed, the coverage paths and floor, the time
-budget, the error preference it runs under - as one function each; the script dot-sources it, and
-`Unit\UnitTestGate.Tests.ps1` proves that each one fails a run it should fail. `AnalyzerGate.ps1`
-does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step of the quality gate: it runs
-PSScriptAnalyzer again when the analyzer itself ends with an error, never for a finding, says which
-of the two failed the step, and writes the warning of a run that recovered as an annotation GitHub
-Actions shows. `Unit\AnalyzerGate.Tests.ps1` proves each.
+`Core\SeedPeople.Tests.ps1` dot-source it. `ModuleConnection.ps1` saves every provider connection
+the module holds and puts it back: a suite that sets `$script:EntraConnection` or any other inside
+`InModuleScope` calls `Save-TestModuleConnection` in its top-level `BeforeAll` and
+`Restore-TestModuleConnection` in its `AfterAll`, because the shuffled run otherwise hands what it
+left to a random suite after it, and the contract suite fails a file that sets one without both.
+`UnitTestGate.ps1` holds every decision `Invoke-UnitTest.ps1` makes about a run - whether it passed,
+the coverage paths and floor, the time budget, the error preference it runs under - as one function
+each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run
+it should fail. `AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
+of the quality gate: it runs PSScriptAnalyzer again when the analyzer itself ends with an error,
+never for a finding, says which of the two failed the step, and writes the warning of a run that
+recovered as an annotation GitHub Actions shows. `Unit\AnalyzerGate.Tests.ps1` proves each.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that

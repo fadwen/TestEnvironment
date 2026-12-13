@@ -13,6 +13,13 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 Describe 'Select-ADTestOwnedObject' -Tag 'Unit', 'Private', 'Safety' {
@@ -20,7 +27,6 @@ Describe 'Select-ADTestOwnedObject' -Tag 'Unit', 'Private', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             # The default prefix, as a connection made without -Prefix would leave it.
-            $script:SavedADConnection = $script:ADConnection
             $script:ADConnection = $null
             $tag = (Get-ADTestSeedMarker).Tag
             # What Get-ADGroup -Properties adminDescription emits: one object per group.
@@ -30,12 +36,6 @@ Describe 'Select-ADTestOwnedObject' -Tag 'Unit', 'Private', 'Safety' {
                 [PSCustomObject]@{ Name = 'ZZ-TEST-Finance'; DistinguishedName = 'CN=ZZ-TEST-Finance,OU=Groups'; adminDescription = $tag }
                 [PSCustomObject]@{ Name = 'Other Tag'; DistinguishedName = 'CN=Other Tag,OU=Groups'; adminDescription = 'CONTOSO-seed' }
             )
-        }
-    }
-
-    AfterEach {
-        InModuleScope TestEnvironment {
-            $script:ADConnection = $script:SavedADConnection
         }
     }
 

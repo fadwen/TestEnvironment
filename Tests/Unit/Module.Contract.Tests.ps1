@@ -883,6 +883,75 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         (@($found) -join '; ') | Should-Be ''
     }
 
+    It 'puts back every provider connection a test file sets in module scope' {
+        # The run shares one import and is shuffled, so a connection a suite leaves in the
+        # module is met by a random suite after it: a test of what a command does with nobody
+        # connected would pass or fail by the seed. Tests/Helpers/ModuleConnection.ps1 saves
+        # and restores them all, and a file that assigns one has to call both halves.
+        $connectionNames = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($folder in 'Core', 'Providers', 'Public') {
+            $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+            foreach ($file in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -Recurse -File) {
+                $text = [System.IO.File]::ReadAllText($file.FullName)
+                foreach ($match in [regex]::Matches($text, '\$script:(\w+Connection)\b')) {
+                    $null = $connectionNames.Add($match.Groups[1].Value)
+                }
+            }
+        }
+        $connectionNames.Count | Should-BeGreaterThan 6
+
+        $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        $assigning = 0
+        $offending = @(
+            foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
+                $assigned = @($ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                            $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                            $node.Left.VariablePath.IsScript -and
+                            $connectionNames.Contains(($node.Left.VariablePath.UserPath -replace '^script:', ''))
+                        }, $true))
+                if ($assigned.Count -eq 0) { continue }
+                $assigning++
+
+                $called = @($ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.CommandAst] -and
+                            $node.GetCommandName() -in 'Save-TestModuleConnection', 'Restore-TestModuleConnection'
+                        }, $true) | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
+                if ($called.Count -lt 2) {
+                    $file.FullName.Substring($script:ModuleRoot.Length + 1)
+                }
+            }
+        )
+
+        $assigning | Should-BeGreaterThan 20
+        $offending | Should-BeCollection @()
+    }
+
+    It 'restores a changed connection and removes one a test created' {
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+        $saved = Save-TestModuleConnection
+        try {
+            InModuleScope TestEnvironment {
+                $script:OktaConnection = @{ OrgUrl = 'https://changed.example.test' }
+                $script:ContractProbeConnection = 'created by the test'
+            }
+        } finally {
+            Restore-TestModuleConnection -Saved $saved
+        }
+
+        $after = Save-TestModuleConnection
+        $after.ContainsKey('ContractProbeConnection') | Should-BeFalse
+        $after.ContainsKey('OktaConnection') | Should-Be $saved.ContainsKey('OktaConnection')
+        if ($saved.ContainsKey('OktaConnection')) {
+            [object]::ReferenceEquals($after['OktaConnection'], $saved['OktaConnection']) | Should-BeTrue
+        }
+    }
+
     It 'never reaches into module scope from inside a background job' {
         # A Start-Job script block runs in a fresh runspace. Module scope does not travel there,
         # so $script:Anything is empty and any module function is undefined - and neither fails
