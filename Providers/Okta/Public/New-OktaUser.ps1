@@ -163,8 +163,9 @@
                 if ($row.PSObject.Properties['OktaUserType'] -and $row.OktaUserType) {
                     $typeName = Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey $row.OktaUserType
                     if (-not $userTypeIdByKey.ContainsKey($typeName)) {
-                        throw ("No seeded user type '$typeName' exists. Run New-OktaUserType " +
-                            'before creating users that belong to it.')
+                        throw ("No user type '$typeName' is proved to be the seed's. If none exists, " +
+                            'run New-OktaUserType first. If one does, it is somebody else''s: rename ' +
+                            'or delete it by hand.')
                     }
                     $body.type = @{ id = $userTypeIdByKey[$typeName] }
                 }
