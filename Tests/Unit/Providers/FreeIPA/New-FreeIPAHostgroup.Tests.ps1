@@ -1,0 +1,65 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    Host groups nest as groups do, and are easy to get silently wrong in the same way: a child
+    nested before its parent exists, and a re-run that creates a duplicate.
+#>
+
+BeforeAll {
+    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
+    # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
+    # fails there rather than hiding in file order.
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+
+Describe 'New-FreeIPAHostgroup' -Tag 'Unit', 'Public' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; Domain = 'ipa.example.com' } }
+            Mock Get-FreeIPASeededObject { @() }
+            $script:Calls = [System.Collections.Generic.List[object]]::new()
+            Mock Invoke-FreeIPARequest {
+                $script:Calls.Add(@{ Method = $Method; Arguments = @($Arguments); Options = $Options })
+                if ($Method -eq 'hostgroup_add_member') { return [PSCustomObject]@{ completed = @($Options.hostgroup).Count; failed = $null } }
+                [PSCustomObject]@{ result = [PSCustomObject]@{ cn = @($Arguments[0]) } }
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'creates the parent before the children and nests them under it in one call' {
+            InModuleScope TestEnvironment {
+                $r = New-FreeIPAHostgroup -HostgroupName web-servers, db-servers, all-servers -PassThru -Confirm:$false
+
+                $r.CreatedHostgroups | Should-Be 3
+                $adds = @($script:Calls | Where-Object { $_.Method -eq 'hostgroup_add' })
+                $adds.Arguments[0] | Should-Be 'zz-test-all-servers'
+                @($adds).Count | Should-BeGreaterThan 0
+                foreach ($add in $adds) { $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]$' }
+                $nests = @($script:Calls | Where-Object { $_.Method -eq 'hostgroup_add_member' })
+                $nests.Count | Should-Be 1
+                $nests[0].Arguments[0] | Should-Be 'zz-test-all-servers'
+                @($nests[0].Options.hostgroup | Sort-Object) | Should-BeCollection @('zz-test-db-servers', 'zz-test-web-servers')
+                $r.NestingsApplied | Should-Be 2
+            }
+        }
+
+        It 'modifies an existing host group and creates nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                Mock Get-FreeIPASeededObject { @([PSCustomObject]@{ cn = @('zz-test-all-servers'); description = @('Every server [ZZ-TEST-seed]') }) }
+                $r = New-FreeIPAHostgroup -HostgroupName all-servers -PassThru -Confirm:$false
+                $r.UpdatedHostgroups | Should-Be 1
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'hostgroup_mod' }
+
+                $null = New-FreeIPAHostgroup -WhatIf
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -like '*_add*' }
+            }
+        }
+    }
+}

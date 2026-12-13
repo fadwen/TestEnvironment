@@ -87,126 +87,129 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    It 'finds users by the tag server-side and excludes the service account unless asked' {
-        InModuleScope TestEnvironment {
-            $users = @(Get-FreeIPASeededObject -Type Users -Connection $script:TestConnection)
-            $users.uid | Should-BeCollection @('awhitfield')
-            $script:Queries[0].Options.userclass | Should-Be 'ZZ-TEST-seed'
-            $script:Queries[0].Find | Should-BeTrue
-            $script:Queries[0].Options.ContainsKey('preserved') | Should-BeFalse
+    Context 'Core Functionality' {
 
-            $withService = @(Get-FreeIPASeededObject -Type Users -IncludeServiceAccount -Connection $script:TestConnection)
-            $withService.Count | Should-Be 2
-        }
-    }
+        It 'finds users by the tag server-side and excludes the service account unless asked' {
+            InModuleScope TestEnvironment {
+                $users = @(Get-FreeIPASeededObject -Type Users -Connection $script:TestConnection)
+                $users.uid | Should-BeCollection @('awhitfield')
+                $script:Queries[0].Options.userclass | Should-Be 'ZZ-TEST-seed'
+                $script:Queries[0].Find | Should-BeTrue
+                $script:Queries[0].Options.ContainsKey('preserved') | Should-BeFalse
 
-    It 'asks for preserved and staged users separately' {
-        InModuleScope TestEnvironment {
-            $null = @(Get-FreeIPASeededObject -Type PreservedUsers -Connection $script:TestConnection)
-            $script:Queries[0].Method | Should-Be 'user_find'
-            $script:Queries[0].Options.preserved | Should-BeTrue
-            $script:Queries[0].Options.userclass | Should-Be 'ZZ-TEST-seed'
-
-            $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Connection $script:TestConnection)
-            $staged.uid | Should-BeCollection @('lchen')
-            $script:Queries[1].Method | Should-Be 'stageuser_find'
-        }
-    }
-
-    It 'requires both the prefix and the marker on a group, and on a host group' {
-        InModuleScope TestEnvironment {
-            @(Get-FreeIPASeededObject -Type Groups -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-all-staff')
-            $script:Queries[0].Arguments | Should-BeCollection @('zz-test-')
-            @(Get-FreeIPASeededObject -Type Hostgroups -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-web-servers')
-        }
-    }
-
-    It 'requires both the tag and the prefix on a host' {
-        InModuleScope TestEnvironment {
-            @(Get-FreeIPASeededObject -Type Hosts -Connection $script:TestConnection).fqdn | Should-BeCollection @('zz-test-web01.zz-test-lab.ipa.example.com')
-            $script:Queries[0].Options.userclass | Should-Be 'ZZ-TEST-seed'
-        }
-    }
-
-    It 'never claims a stock rule, an unmarked lookalike, or a command that existed before the seed' {
-        InModuleScope TestEnvironment {
-            @(Get-FreeIPASeededObject -Type HbacRules -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-staff-bastion')
-            @(Get-FreeIPASeededObject -Type SudoCommands -Connection $script:TestConnection).sudocmd | Should-BeCollection @('/usr/bin/vim')
-            # A command is searched by the marker, since its name is a path.
-            $script:Queries[-1].Arguments | Should-BeCollection @('[ZZ-TEST-seed]')
-            @(Get-FreeIPASeededObject -Type Permissions -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-read-lab-hosts')
-            @(Get-FreeIPASeededObject -Type ServiceDelegationRules -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-web-to-ldap')
-        }
-    }
-
-    It 'claims a password policy only when its group is seeded, and a service only on a seeded host' {
-        InModuleScope TestEnvironment {
-            @(Get-FreeIPASeededObject -Type PasswordPolicies -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-all-staff')
-            @(Get-FreeIPASeededObject -Type Services -Connection $script:TestConnection).krbcanonicalname | Should-BeCollection @('HTTP/zz-test-web01.zz-test-lab.ipa.example.com@IPA.EXAMPLE.COM')
-        }
-    }
-
-    It 'finds the identity detail by prefix and marker, tags automember rules with their kind, and never the default view or location' {
-        InModuleScope TestEnvironment {
-            @(Get-FreeIPASeededObject -Type OtpTokens -Connection $script:TestConnection).ipatokenuniqueid | Should-BeCollection @('zz-test-jnino-phone')
-            $rules = @(Get-FreeIPASeededObject -Type AutomemberRules -Connection $script:TestConnection)
-            @($rules | ForEach-Object { '{0}/{1}' -f $_.automembertype, $_.cn[0] }) | Should-BeCollection @('group/zz-test-contractors', 'hostgroup/zz-test-workstations')
-            # automember_find refuses the limits every other search takes.
-            @($script:Queries | Where-Object { $_.Method -eq 'automember_find' } | ForEach-Object { $_.Options.ContainsKey('timelimit') }) | Should-BeCollection @($false, $false)
-            @(Get-FreeIPASeededObject -Type AutomountLocations -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-lab')
-            @(Get-FreeIPASeededObject -Type IdViews -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-legacy-view')
-        }
-    }
-
-    It 'proves a certificate by its owner, asking the CA one seeded holder at a time with the full record' {
-        InModuleScope TestEnvironment {
-            @(Get-FreeIPASeededObject -Type CaAcls -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-user-certs')
-
-            $certs = @(Get-FreeIPASeededObject -Type Certificates -Connection $script:TestConnection)
-            @($certs | ForEach-Object { '{0}/{1}' -f $_.ownerkind, $_.serial_number }) | Should-BeCollection @('user/11', 'user/12', 'host/13')
-            $finds = @($script:Queries | Where-Object { $_.Method -eq 'cert_find' })
-            # One call per seeded entry that carries a certificate, never two owners in one
-            # call (the CA would answer with what both hold), and never for an entry
-            # without one: the service account, the lookalike user, the real host and the
-            # service are not asked about.
-            $finds.Count | Should-Be 2
-            @($finds | ForEach-Object { @($_.Options.user) + @($_.Options.host) + @($_.Options.service) | Where-Object { $_ } }) | Should-BeCollection @('awhitfield', 'zz-test-web01.zz-test-lab.ipa.example.com')
-            foreach ($find in $finds) {
-                $find.Options.all | Should-BeTrue
-                $find.Find | Should-BeTrue
-                (@($find.Options.user) + @($find.Options.host) + @($find.Options.service) | Where-Object { $_ }).Count | Should-Be 1
+                $withService = @(Get-FreeIPASeededObject -Type Users -IncludeServiceAccount -Connection $script:TestConnection)
+                $withService.Count | Should-Be 2
             }
-            # The holders are read from the full listings, so each is asked for once.
-            @($script:Queries | Where-Object { $_.Method -in 'user_find', 'host_find', 'service_find' -and $_.Options.all }).Count | Should-Be 3
         }
-    }
 
-    It 'proves a zone by the seed contact and one of the two derived names, and reads records per seeded zone' {
-        InModuleScope TestEnvironment {
-            $zones = @(Get-FreeIPASeededObject -Type DnsZones -Connection $script:TestConnection)
-            @($zones | ForEach-Object { '{0}/{1}' -f $_.zonekind, $_.idnsname[0].__dns_name__ }) | Should-BeCollection @('Forward/zz-test-lab.ipa.example.com.', 'Reverse/213.10.in-addr.arpa.')
-            $script:Queries[0].Method | Should-Be 'dnszone_find'
-            $script:Queries[0].Options.idnssoarname | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
+        It 'asks for preserved and staged users separately' {
+            InModuleScope TestEnvironment {
+                $null = @(Get-FreeIPASeededObject -Type PreservedUsers -Connection $script:TestConnection)
+                $script:Queries[0].Method | Should-Be 'user_find'
+                $script:Queries[0].Options.preserved | Should-BeTrue
+                $script:Queries[0].Options.userclass | Should-Be 'ZZ-TEST-seed'
 
-            $records = @(Get-FreeIPASeededObject -Type DnsRecords -Connection $script:TestConnection)
-            @($records | ForEach-Object { '{0} {1}' -f $_.zonename, $_.idnsname[0].__dns_name__ }) | Should-BeCollection @('zz-test-lab.ipa.example.com. @', 'zz-test-lab.ipa.example.com. zz-test-web01', '213.10.in-addr.arpa. 11.0')
-            @($script:Queries | Where-Object { $_.Method -eq 'dnsrecord_find' } | ForEach-Object { $_.Arguments[0] }) | Should-BeCollection @('zz-test-lab.ipa.example.com.', '213.10.in-addr.arpa.')
+                $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Connection $script:TestConnection)
+                $staged.uid | Should-BeCollection @('lchen')
+                $script:Queries[1].Method | Should-Be 'stageuser_find'
+            }
         }
-    }
 
-    It 'requires the marker on a proxy and, since a provider has no description, the prefix alone on one' {
-        InModuleScope TestEnvironment {
-            @(Get-FreeIPASeededObject -Type RadiusProxies -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-legacy-radius')
-            @(Get-FreeIPASeededObject -Type IdentityProviders -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-github')
+        It 'requires both the prefix and the marker on a group, and on a host group' {
+            InModuleScope TestEnvironment {
+                @(Get-FreeIPASeededObject -Type Groups -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-all-staff')
+                $script:Queries[0].Arguments | Should-BeCollection @('zz-test-')
+                @(Get-FreeIPASeededObject -Type Hostgroups -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-web-servers')
+            }
         }
-    }
 
-    It 'asks for every attribute only under -Detail' {
-        InModuleScope TestEnvironment {
-            $null = @(Get-FreeIPASeededObject -Type Groups -Connection $script:TestConnection)
-            $script:Queries[0].Options.ContainsKey('all') | Should-BeFalse
-            $null = @(Get-FreeIPASeededObject -Type Groups -Detail -Connection $script:TestConnection)
-            $script:Queries[1].Options.all | Should-BeTrue
+        It 'requires both the tag and the prefix on a host' {
+            InModuleScope TestEnvironment {
+                @(Get-FreeIPASeededObject -Type Hosts -Connection $script:TestConnection).fqdn | Should-BeCollection @('zz-test-web01.zz-test-lab.ipa.example.com')
+                $script:Queries[0].Options.userclass | Should-Be 'ZZ-TEST-seed'
+            }
+        }
+
+        It 'never claims a stock rule, an unmarked lookalike, or a command that existed before the seed' {
+            InModuleScope TestEnvironment {
+                @(Get-FreeIPASeededObject -Type HbacRules -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-staff-bastion')
+                @(Get-FreeIPASeededObject -Type SudoCommands -Connection $script:TestConnection).sudocmd | Should-BeCollection @('/usr/bin/vim')
+                # A command is searched by the marker, since its name is a path.
+                $script:Queries[-1].Arguments | Should-BeCollection @('[ZZ-TEST-seed]')
+                @(Get-FreeIPASeededObject -Type Permissions -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-read-lab-hosts')
+                @(Get-FreeIPASeededObject -Type ServiceDelegationRules -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-web-to-ldap')
+            }
+        }
+
+        It 'claims a password policy only when its group is seeded, and a service only on a seeded host' {
+            InModuleScope TestEnvironment {
+                @(Get-FreeIPASeededObject -Type PasswordPolicies -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-all-staff')
+                @(Get-FreeIPASeededObject -Type Services -Connection $script:TestConnection).krbcanonicalname | Should-BeCollection @('HTTP/zz-test-web01.zz-test-lab.ipa.example.com@IPA.EXAMPLE.COM')
+            }
+        }
+
+        It 'finds the identity detail by prefix and marker, tags automember rules with their kind, and never the default view or location' {
+            InModuleScope TestEnvironment {
+                @(Get-FreeIPASeededObject -Type OtpTokens -Connection $script:TestConnection).ipatokenuniqueid | Should-BeCollection @('zz-test-jnino-phone')
+                $rules = @(Get-FreeIPASeededObject -Type AutomemberRules -Connection $script:TestConnection)
+                @($rules | ForEach-Object { '{0}/{1}' -f $_.automembertype, $_.cn[0] }) | Should-BeCollection @('group/zz-test-contractors', 'hostgroup/zz-test-workstations')
+                # automember_find refuses the limits every other search takes.
+                @($script:Queries | Where-Object { $_.Method -eq 'automember_find' } | ForEach-Object { $_.Options.ContainsKey('timelimit') }) | Should-BeCollection @($false, $false)
+                @(Get-FreeIPASeededObject -Type AutomountLocations -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-lab')
+                @(Get-FreeIPASeededObject -Type IdViews -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-legacy-view')
+            }
+        }
+
+        It 'proves a certificate by its owner, asking the CA one seeded holder at a time with the full record' {
+            InModuleScope TestEnvironment {
+                @(Get-FreeIPASeededObject -Type CaAcls -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-user-certs')
+
+                $certs = @(Get-FreeIPASeededObject -Type Certificates -Connection $script:TestConnection)
+                @($certs | ForEach-Object { '{0}/{1}' -f $_.ownerkind, $_.serial_number }) | Should-BeCollection @('user/11', 'user/12', 'host/13')
+                $finds = @($script:Queries | Where-Object { $_.Method -eq 'cert_find' })
+                # One call per seeded entry that carries a certificate, never two owners in one
+                # call (the CA would answer with what both hold), and never for an entry
+                # without one: the service account, the lookalike user, the real host and the
+                # service are not asked about.
+                $finds.Count | Should-Be 2
+                @($finds | ForEach-Object { @($_.Options.user) + @($_.Options.host) + @($_.Options.service) | Where-Object { $_ } }) | Should-BeCollection @('awhitfield', 'zz-test-web01.zz-test-lab.ipa.example.com')
+                foreach ($find in $finds) {
+                    $find.Options.all | Should-BeTrue
+                    $find.Find | Should-BeTrue
+                    (@($find.Options.user) + @($find.Options.host) + @($find.Options.service) | Where-Object { $_ }).Count | Should-Be 1
+                }
+                # The holders are read from the full listings, so each is asked for once.
+                @($script:Queries | Where-Object { $_.Method -in 'user_find', 'host_find', 'service_find' -and $_.Options.all }).Count | Should-Be 3
+            }
+        }
+
+        It 'proves a zone by the seed contact and one of the two derived names, and reads records per seeded zone' {
+            InModuleScope TestEnvironment {
+                $zones = @(Get-FreeIPASeededObject -Type DnsZones -Connection $script:TestConnection)
+                @($zones | ForEach-Object { '{0}/{1}' -f $_.zonekind, $_.idnsname[0].__dns_name__ }) | Should-BeCollection @('Forward/zz-test-lab.ipa.example.com.', 'Reverse/213.10.in-addr.arpa.')
+                $script:Queries[0].Method | Should-Be 'dnszone_find'
+                $script:Queries[0].Options.idnssoarname | Should-Be 'hostmaster.zz-test-lab.ipa.example.com.'
+
+                $records = @(Get-FreeIPASeededObject -Type DnsRecords -Connection $script:TestConnection)
+                @($records | ForEach-Object { '{0} {1}' -f $_.zonename, $_.idnsname[0].__dns_name__ }) | Should-BeCollection @('zz-test-lab.ipa.example.com. @', 'zz-test-lab.ipa.example.com. zz-test-web01', '213.10.in-addr.arpa. 11.0')
+                @($script:Queries | Where-Object { $_.Method -eq 'dnsrecord_find' } | ForEach-Object { $_.Arguments[0] }) | Should-BeCollection @('zz-test-lab.ipa.example.com.', '213.10.in-addr.arpa.')
+            }
+        }
+
+        It 'requires the marker on a proxy and, since a provider has no description, the prefix alone on one' {
+            InModuleScope TestEnvironment {
+                @(Get-FreeIPASeededObject -Type RadiusProxies -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-legacy-radius')
+                @(Get-FreeIPASeededObject -Type IdentityProviders -Connection $script:TestConnection).cn | Should-BeCollection @('zz-test-github')
+            }
+        }
+
+        It 'asks for every attribute only under -Detail' {
+            InModuleScope TestEnvironment {
+                $null = @(Get-FreeIPASeededObject -Type Groups -Connection $script:TestConnection)
+                $script:Queries[0].Options.ContainsKey('all') | Should-BeFalse
+                $null = @(Get-FreeIPASeededObject -Type Groups -Detail -Connection $script:TestConnection)
+                $script:Queries[1].Options.all | Should-BeTrue
+            }
         }
     }
 }

@@ -45,82 +45,88 @@ Describe 'Invoke-FreeIPABatch' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'sends one batch method carrying the commands with their arguments, options and the API version, in chunks' {
-        InModuleScope TestEnvironment {
-            $commands = @(1..5 | ForEach-Object { @{ Method = 'user_add'; Arguments = @("u$_"); Options = @{ givenname = "G$_"; nothing = $null }; Tag = "u$_" } })
-            $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:TestConnection)
+    Context 'Core Functionality' {
 
-            $script:Batches.Count | Should-Be 3
-            @($script:Batches | ForEach-Object { $_.Method } | Sort-Object -Unique) | Should-BeCollection @('batch')
-            @($script:Batches | ForEach-Object { $_.Commands.Count }) | Should-BeCollection @(2, 2, 1)
-            $first = $script:Batches[0].Commands[0]
-            $first.method | Should-Be 'user_add'
-            @($first.params[0]) | Should-BeCollection @('u1')
-            $first.params[1].givenname | Should-Be 'G1'
-            $first.params[1].version | Should-Be '2.253'
-            # A null option is dropped rather than sent as null, as Invoke-FreeIPARequest drops it.
-            $first.params[1].ContainsKey('nothing') | Should-BeFalse
+        It 'sends one batch method carrying the commands with their arguments, options and the API version, in chunks' {
+            InModuleScope TestEnvironment {
+                $commands = @(1..5 | ForEach-Object { @{ Method = 'user_add'; Arguments = @("u$_"); Options = @{ givenname = "G$_"; nothing = $null }; Tag = "u$_" } })
+                $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:TestConnection)
 
-            $answers.Count | Should-Be 5
-            @($answers | ForEach-Object { $_.Command.Tag }) | Should-BeCollection @('u1', 'u2', 'u3', 'u4', 'u5')
-            @($answers | Where-Object { -not $_.Success }) | Should-BeCollection -Count 0
-            $answers[2].Result.result.uid | Should-BeCollection @('u3')
-        }
-    }
+                $script:Batches.Count | Should-Be 3
+                @($script:Batches | ForEach-Object { $_.Method } | Sort-Object -Unique) | Should-BeCollection @('batch')
+                @($script:Batches | ForEach-Object { $_.Commands.Count }) | Should-BeCollection @(2, 2, 1)
+                $first = $script:Batches[0].Commands[0]
+                $first.method | Should-Be 'user_add'
+                @($first.params[0]) | Should-BeCollection @('u1')
+                $first.params[1].givenname | Should-Be 'G1'
+                $first.params[1].version | Should-Be '2.253'
+                # A null option is dropped rather than sent as null, as Invoke-FreeIPARequest drops it.
+                $first.params[1].ContainsKey('nothing') | Should-BeFalse
 
-    It 'fails a refused command alone, ignores one whose error name was expected, and leaves the rest standing' {
-        InModuleScope TestEnvironment {
-            $script:Refuse['u2'] = @{ name = 'DuplicateEntry'; message = 'user with name "u2" already exists' }
-            $script:Refuse['u3'] = @{ name = 'EmptyModlist'; message = 'no modifications to be performed' }
-            $commands = @(
-                @{ Method = 'user_add'; Arguments = @('u1'); Tag = 'u1' }
-                @{ Method = 'user_add'; Arguments = @('u2'); Tag = 'u2' }
-                @{ Method = 'user_mod'; Arguments = @('u3'); IgnoreError = @('EmptyModlist'); Tag = 'u3' }
-            )
-            $answers = @(Invoke-FreeIPABatch -Command $commands -Connection $script:TestConnection)
-
-            $answers[0].Success | Should-BeTrue
-            $answers[1].Success | Should-BeFalse
-            $answers[1].ErrorName | Should-Be 'DuplicateEntry'
-            $answers[1].ErrorMessage | Should-MatchString 'user_add failed \(DuplicateEntry 4002\): user with name "u2" already exists'
-            $answers[2].Success | Should-BeTrue
-            $answers[2].Ignored | Should-BeTrue
-            $answers[2].Result | Should-BeNull
-        }
-    }
-
-    It 'fails every command in a chunk the realm could not take, with the same message, and still answers the other chunks' {
-        InModuleScope TestEnvironment {
-            $script:Calls = 0
-            Mock Invoke-FreeIPARequest {
-                $script:Calls++
-                if ($script:Calls -eq 1) { throw 'FreeIPA batch failed with HTTP 502: bad gateway' }
-                [PSCustomObject]@{ results = @(foreach ($call in @($Arguments)) { [PSCustomObject]@{ error = $null; result = @{} } }) }
+                $answers.Count | Should-Be 5
+                @($answers | ForEach-Object { $_.Command.Tag }) | Should-BeCollection @('u1', 'u2', 'u3', 'u4', 'u5')
+                @($answers | Where-Object { -not $_.Success }) | Should-BeCollection -Count 0
+                $answers[2].Result.result.uid | Should-BeCollection @('u3')
             }
-            $commands = @(1..3 | ForEach-Object { @{ Method = 'host_add'; Arguments = @("h$_"); Tag = "h$_" } })
-            $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:TestConnection)
+        }
 
-            @($answers | ForEach-Object { $_.Success }) | Should-BeCollection @($false, $false, $true)
-            $answers[0].ErrorName | Should-Be 'BatchFailed'
-            $answers[0].ErrorMessage | Should-MatchString 'HTTP 502'
-            $answers[1].ErrorMessage | Should-Be $answers[0].ErrorMessage
+        It 'sends nothing for no commands' {
+            InModuleScope TestEnvironment {
+                @(Invoke-FreeIPABatch -Command @() -Connection $script:TestConnection) | Should-BeCollection -Count 0
+                Should-NotInvoke Invoke-FreeIPARequest
+            }
         }
     }
 
-    It 'reports a command the realm left unanswered rather than dropping it' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-FreeIPARequest { [PSCustomObject]@{ results = @([PSCustomObject]@{ error = $null; result = @{} }) } }
-            $answers = @(Invoke-FreeIPABatch -Command @(@{ Method = 'host_add'; Arguments = @('h1') }, @{ Method = 'host_add'; Arguments = @('h2') }) -Connection $script:TestConnection)
-            $answers[0].Success | Should-BeTrue
-            $answers[1].Success | Should-BeFalse
-            $answers[1].ErrorName | Should-Be 'NoAnswer'
-        }
-    }
+    Context 'Error Handling' {
 
-    It 'sends nothing for no commands' {
-        InModuleScope TestEnvironment {
-            @(Invoke-FreeIPABatch -Command @() -Connection $script:TestConnection) | Should-BeCollection -Count 0
-            Should-NotInvoke Invoke-FreeIPARequest
+        It 'fails a refused command alone, ignores one whose error name was expected, and leaves the rest standing' {
+            InModuleScope TestEnvironment {
+                $script:Refuse['u2'] = @{ name = 'DuplicateEntry'; message = 'user with name "u2" already exists' }
+                $script:Refuse['u3'] = @{ name = 'EmptyModlist'; message = 'no modifications to be performed' }
+                $commands = @(
+                    @{ Method = 'user_add'; Arguments = @('u1'); Tag = 'u1' }
+                    @{ Method = 'user_add'; Arguments = @('u2'); Tag = 'u2' }
+                    @{ Method = 'user_mod'; Arguments = @('u3'); IgnoreError = @('EmptyModlist'); Tag = 'u3' }
+                )
+                $answers = @(Invoke-FreeIPABatch -Command $commands -Connection $script:TestConnection)
+
+                $answers[0].Success | Should-BeTrue
+                $answers[1].Success | Should-BeFalse
+                $answers[1].ErrorName | Should-Be 'DuplicateEntry'
+                $answers[1].ErrorMessage | Should-MatchString 'user_add failed \(DuplicateEntry 4002\): user with name "u2" already exists'
+                $answers[2].Success | Should-BeTrue
+                $answers[2].Ignored | Should-BeTrue
+                $answers[2].Result | Should-BeNull
+            }
+        }
+
+        It 'fails every command in a chunk the realm could not take, with the same message, and still answers the other chunks' {
+            InModuleScope TestEnvironment {
+                $script:Calls = 0
+                Mock Invoke-FreeIPARequest {
+                    $script:Calls++
+                    if ($script:Calls -eq 1) { throw 'FreeIPA batch failed with HTTP 502: bad gateway' }
+                    [PSCustomObject]@{ results = @(foreach ($call in @($Arguments)) { [PSCustomObject]@{ error = $null; result = @{} } }) }
+                }
+                $commands = @(1..3 | ForEach-Object { @{ Method = 'host_add'; Arguments = @("h$_"); Tag = "h$_" } })
+                $answers = @(Invoke-FreeIPABatch -Command $commands -ChunkSize 2 -Connection $script:TestConnection)
+
+                @($answers | ForEach-Object { $_.Success }) | Should-BeCollection @($false, $false, $true)
+                $answers[0].ErrorName | Should-Be 'BatchFailed'
+                $answers[0].ErrorMessage | Should-MatchString 'HTTP 502'
+                $answers[1].ErrorMessage | Should-Be $answers[0].ErrorMessage
+            }
+        }
+
+        It 'reports a command the realm left unanswered rather than dropping it' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest { [PSCustomObject]@{ results = @([PSCustomObject]@{ error = $null; result = @{} }) } }
+                $answers = @(Invoke-FreeIPABatch -Command @(@{ Method = 'host_add'; Arguments = @('h1') }, @{ Method = 'host_add'; Arguments = @('h2') }) -Connection $script:TestConnection)
+                $answers[0].Success | Should-BeTrue
+                $answers[1].Success | Should-BeFalse
+                $answers[1].ErrorName | Should-Be 'NoAnswer'
+            }
         }
     }
 }
