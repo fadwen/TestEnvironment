@@ -3,7 +3,7 @@
 Part of [TestEnvironment](../../README.md).
 
 Seeds a domain: volume, held in one container, with ownership proved before anything is deleted.
-`OU=TestData` is the container.
+`OU=ZZ-TEST-TestData` is the container: `TestData` after the connection's prefix.
 
 ```powershell
 Connect-TestEnvironment -Provider AD
@@ -59,9 +59,9 @@ rather than inert test data, and a review should find the constrained one and no
 number, so it wins for anyone who is also in a weaker group. One applies to a privileged group
 and never expires a password and never locks the account out. One has complexity off and
 reversible encryption on, the two settings a review should never find enabled. They live in the
-Password Settings Container rather than under `OU=TestData`, so a recursive delete of the tree
-cannot reach them, and like everything else they are claimed at teardown by the tag rather than
-by their names.
+Password Settings Container rather than under `OU=ZZ-TEST-TestData`, so a recursive delete of the
+tree cannot reach them, and like everything else they are claimed at teardown by the tag rather
+than by their names.
 
 ### Connecting, when there is nothing to authenticate
 
@@ -85,19 +85,37 @@ and so on, and a contract test enforces that no function shadows a cmdlet.
 
 **If you use `adminDescription` for anything in your directory, read this before seeding.**
 
-Every object the AD provider creates — users, computers, groups, service accounts and the
-organisational units themselves — is stamped with the seed tag in the **`adminDescription`**
-attribute:
+Every object the AD provider creates — users, computers, groups, service accounts, the edge case
+contact, password settings objects, DNS zones and the organisational units themselves — is stamped
+with the seed tag in the **`adminDescription`** attribute. There are two exceptions, below: the
+Group Policy object, and the DNS records in the seed's zones.
 
 ```
 adminDescription : ZZ-TEST-seed
 ```
 
-Find them all, and only them, with one filter:
+Find them, and only them, with one filter and two searches. `Get-ADObject` without a search base
+looks only in the domain partition, and the DNS zones live in a partition of their own, so the first
+search finds neither zone and says nothing about it:
 
 ```powershell
+# Everything but the DNS zones
 Get-ADObject -LDAPFilter '(adminDescription=ZZ-TEST-seed)'
+
+# The two DNS zones
+$zonePartition = "DC=DomainDnsZones,$((Get-ADDomain).DistinguishedName)"
+Get-ADObject -LDAPFilter '(adminDescription=ZZ-TEST-seed)' -SearchBase $zonePartition
 ```
+
+The Group Policy object carries no tag. It is claimed by its name and by the marker
+`ADTestEnvironment test data. Safe to delete with the test environment.` anywhere in its comment,
+and `Get-GPO -Name 'ZZ-TEST-Deny Service Account Logon'` shows it.
+
+The A, CNAME, TXT and PTR records in the seed's two zones carry no tag either, and the searches
+above do not return them. They belong to the zone that holds them: teardown removes a tagged zone
+whole, and its records with it.
+
+With another `-Prefix` on the connection, the tag and the names begin with that prefix instead.
 
 **Why that attribute.** It is base schema — present in every AD since Windows 2000, so nothing is
 installed and **no schema extension is made**. It is defined on `top`, so one attribute covers
@@ -120,9 +138,9 @@ description.
 #### The tag is load-bearing at teardown, not decorative
 
 `Remove-ADEnvironment` does not delete an object because of where it sits. Being inside
-`OU=Test` is what makes an object a *candidate*; carrying `ZZ-TEST-seed` in `adminDescription`
-is what makes it a *target*. Anything in the seeded containers without the tag is left standing
-and reported:
+`OU=ZZ-TEST-TestData` is what makes an object a *candidate*; carrying `ZZ-TEST-seed` in
+`adminDescription` is what makes it a *target*. Anything in the seeded containers without the tag
+is left standing and reported:
 
 ```
 WARNING: The group 'Finance Payroll Admins' is inside the seeded container but does not carry
