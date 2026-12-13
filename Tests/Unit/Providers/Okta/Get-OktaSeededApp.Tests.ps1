@@ -1,0 +1,131 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    What teardown may delete among the apps. Okta discards the profile on some app types, so an
+    app is proved by its tag or by the domain of its URL, and a shared prefix proves nothing.
+
+    The service app is separate because it is a trap: -Keep ServiceApp means "keep the credential
+    I authenticate with", and if that also kept the lab apps the user asked to be rid of, teardown
+    would silently under-deliver.
+#>
+
+BeforeAll {
+    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
+    # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
+    # fails there rather than hiding in file order.
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+Describe 'Get-OktaSeededApp' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Invoke-OktaRequest {
+                @(
+                    # An OIDC app, where Okta actually persists the profile marker.
+                    [PSCustomObject]@{ id = 'a1'; label = 'OKTALAB-Analytics Console'
+                        profile = [PSCustomObject]@{ labSeedTag = 'OKTALAB-seed' }
+                        settings = [PSCustomObject]@{ oauthClient = [PSCustomObject]@{
+                                redirect_uris = @('https://analytics.oktalab.example.com/cb')
+                            }
+                        }
+                    }
+                    # The service app: space delimiter, no markers at all.
+                    [PSCustomObject]@{ id = 'a2'; label = 'OKTALAB Test Environment Automation'
+                        profile = $null; settings = $null
+                    }
+                    # A real app that happens to share the prefix. No marker of any kind.
+                    [PSCustomObject]@{ id = 'a3'; label = 'OKTALAB-Real Production App'
+                        profile = $null
+                        settings = [PSCustomObject]@{ app = [PSCustomObject]@{
+                                url = 'https://real.contoso.com/'
+                            }
+                        }
+                    }
+                    # Somebody else's app entirely.
+                    [PSCustomObject]@{ id = 'a4'; label = 'Google Workspace'
+                        profile = $null; settings = $null
+                    }
+                    # A bookmark app of ours. Okta DISCARDS the profile on these, so the URL is
+                    # the only marker it carries - this is the case that broke teardown.
+                    [PSCustomObject]@{ id = 'a5'; label = 'OKTALAB-Intranet Portal'
+                        profile = $null
+                        settings = [PSCustomObject]@{ app = [PSCustomObject]@{
+                                url = 'https://intranet.oktalab.example.com/'
+                            }
+                        }
+                    }
+                    # The substring trap, the same one the user lookup guards against.
+                    [PSCustomObject]@{ id = 'a6'; label = 'OKTALAB-Impostor'
+                        profile = $null
+                        settings = [PSCustomObject]@{ app = [PSCustomObject]@{
+                                url = 'https://notoktalab.example.com.evil.test/'
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'returns an OIDC lab app by its profile marker' {
+            InModuleScope TestEnvironment {
+                @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com').id) |
+                    Should-ContainCollection 'a1'
+            }
+        }
+
+        It 'returns a bookmark lab app by its URL, since Okta discards the profile on those' {
+            # The regression. Okta ACCEPTS a profile on a bookmark or SWA app and then silently
+            # drops it - the POST succeeds, the response omits it, and a follow-up PUT does not
+            # help either. Keying teardown on the profile alone found one app out of eight and
+            # quietly abandoned the other seven.
+            InModuleScope TestEnvironment {
+                @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com').id) |
+                    Should-ContainCollection 'a5'
+            }
+        }
+
+        It 'matches the app URL domain as a suffix rather than as a substring' {
+            InModuleScope TestEnvironment {
+                @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com').id) |
+                    Should-NotContainCollection 'a6'
+            }
+        }
+
+        It 'leaves a prefixed app alone when it has no seed marker' {
+            # The trap: the tenant this was built against already held apps named after real
+            # things. A label-prefix match alone would eventually delete one.
+            InModuleScope TestEnvironment {
+                @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com').id) |
+                    Should-NotContainCollection 'a3'
+            }
+        }
+
+        It 'excludes the service app by default' {
+            InModuleScope TestEnvironment {
+                @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com').id) |
+                    Should-NotContainCollection 'a2'
+            }
+        }
+
+        It 'includes the service app on request' {
+            InModuleScope TestEnvironment {
+                @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com' -IncludeServiceApp).id) |
+                    Should-ContainCollection 'a2'
+            }
+        }
+
+        It 'never returns an unrelated app' {
+            InModuleScope TestEnvironment {
+                @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com' -IncludeServiceApp).id) |
+                    Should-NotContainCollection 'a4'
+            }
+        }
+    }
+}

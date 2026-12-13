@@ -9,8 +9,6 @@
     So the tests here are mostly completeness assertions, driven off the module's own data files
     rather than a hardcoded list, so that adding a seventh object type without reporting it
     fails here instead of misleading somebody later.
-
-    Also covered: the credential and token accessors, which had no suite of their own.
 #>
 
 BeforeAll {
@@ -150,292 +148,246 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
         }
     }
 
-    It 'reports every object type the module creates' {
-        # Driven off the Data folder rather than a hardcoded list, so a seventh CSV added
-        # without a matching report section fails here.
-        InModuleScope TestEnvironment {
-            $r = Get-OktaEnvironmentReport -PassThru
+    Context 'Core Functionality' {
 
-            $expected = @{
-                'OktaUsers.csv' = 'Users'
-                'OktaGroups.csv' = 'Groups'
-                'OktaGroupRules.csv' = 'GroupRules'
-                'OktaApps.csv' = 'Apps'
-                'OktaProfileAttributes.csv' = 'CustomAttributes'
-                'OktaUserTypes.csv' = 'UserTypes'
-                'OktaNetworkZones.csv' = 'NetworkZones'
-                'OktaPolicies.csv' = 'Policies'
-                'OktaTrustedOrigins.csv' = 'TrustedOrigins'
-                'OktaEventHooks.csv' = 'EventHooks'
-                'OktaLinkedObjects.csv' = 'LinkedObjects'
-            }
+        It 'reports every object type the module creates' {
+            # Driven off the Data folder rather than a hardcoded list, so a seventh CSV added
+            # without a matching report section fails here.
+            InModuleScope TestEnvironment {
+                $r = Get-OktaEnvironmentReport -PassThru
 
-            $csvs = @(Get-ChildItem -Path (Get-OktaDataPath) -Filter *.csv | ForEach-Object { $_.Name })
-            $unmapped = @($csvs | Where-Object { -not $expected.ContainsKey($_) })
-            @($unmapped).Count | Should-Be 0
-
-            $missing = @($expected.Values | Where-Object { -not $r.PSObject.Properties[$_] })
-            @($missing).Count | Should-Be 0
-        }
-    }
-
-    It 'reads every user type schema, not only the default' {
-        # Reading only the default schema is the exact mistake the second user type exists to
-        # expose, so the report itself must not make it.
-        InModuleScope TestEnvironment {
-            $r = Get-OktaEnvironmentReport -PassThru
-
-            @($r.CustomAttributes.UserType | Sort-Object -Unique) |
-                Should-BeCollection @('oktalabContractor', 'user')
-        }
-    }
-
-    It 'lists the linked object definitions the seed made and not the org''s own' {
-        # The same proof teardown uses, so the report names exactly what teardown would remove.
-        InModuleScope TestEnvironment {
-            $r = Get-OktaEnvironmentReport -PassThru
-
-            $r.LinkedObjects | Should-BeCollection -Count 1
-            $r.LinkedObjects[0].Primary | Should-Be 'oktalabLabMentor'
-        }
-    }
-
-    It 'leaves out of <Section> an object with the name and not the proof, and warns' -ForEach @(
-        @{ Section = 'EventHooks'; Listing = '/api/v1/eventHooks'; Name = 'OKTALAB-Group-Watcher' }
-        @{ Section = 'TrustedOrigins'; Listing = '/api/v1/trustedOrigins'; Name = 'OKTALAB-Lab-Portal' }
-        @{ Section = 'NetworkZones'; Listing = '/api/v1/zones'; Name = 'OKTALAB-Suspect-Range' }
-        @{ Section = 'GroupRules'; Listing = '/api/v1/groups/rules'; Name = 'OKTALAB-Rule-Engineering' }
-        @{ Section = 'UserTypes'; Listing = '/api/v1/meta/types/user'; Name = 'oktalabContractor' }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Section = $Section; Listing = $Listing; Name = $Name } {
-            param($Section, $Listing, $Name)
-            $script:Foreign = @{ Listing = $Listing; Name = $Name }
-            Mock Invoke-OktaRequest {
-                if ($Path -eq $script:Foreign.Listing) {
-                    return [PSCustomObject]@{ id = 'x'; name = $script:Foreign.Name }
+                $expected = @{
+                    'OktaUsers.csv' = 'Users'
+                    'OktaGroups.csv' = 'Groups'
+                    'OktaGroupRules.csv' = 'GroupRules'
+                    'OktaApps.csv' = 'Apps'
+                    'OktaProfileAttributes.csv' = 'CustomAttributes'
+                    'OktaUserTypes.csv' = 'UserTypes'
+                    'OktaNetworkZones.csv' = 'NetworkZones'
+                    'OktaPolicies.csv' = 'Policies'
+                    'OktaTrustedOrigins.csv' = 'TrustedOrigins'
+                    'OktaEventHooks.csv' = 'EventHooks'
+                    'OktaLinkedObjects.csv' = 'LinkedObjects'
                 }
-                return @()
+
+                $csvs = @(Get-ChildItem -Path (Get-OktaDataPath) -Filter *.csv | ForEach-Object { $_.Name })
+                $unmapped = @($csvs | Where-Object { -not $expected.ContainsKey($_) })
+                @($unmapped).Count | Should-Be 0
+
+                $missing = @($expected.Values | Where-Object { -not $r.PSObject.Properties[$_] })
+                @($missing).Count | Should-Be 0
             }
-
-            $output = @(Get-OktaEnvironmentReport -PassThru 3>&1)
-            $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-            $report = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
-
-            @($report.$Section) | Should-BeCollection -Count 0
-            @($warnings | Where-Object { $_.Message -like "*'$Name'*left alone*" }) |
-                Should-BeCollection -Count 1
         }
-    }
 
-    It 'queries policies per type, since there is no all-policies listing' {
-        InModuleScope TestEnvironment {
-            $null = Get-OktaEnvironmentReport -PassThru
+        It 'reads every user type schema, not only the default' {
+            # Reading only the default schema is the exact mistake the second user type exists to
+            # expose, so the report itself must not make it.
+            InModuleScope TestEnvironment {
+                $r = Get-OktaEnvironmentReport -PassThru
 
-            foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/api/v1/policies' -and $Query.type -eq $policyType
+                @($r.CustomAttributes.UserType | Sort-Object -Unique) |
+                    Should-BeCollection @('oktalabContractor', 'user')
+            }
+        }
+
+        It 'lists the linked object definitions the seed made and not the org''s own' {
+            # The same proof teardown uses, so the report names exactly what teardown would remove.
+            InModuleScope TestEnvironment {
+                $r = Get-OktaEnvironmentReport -PassThru
+
+                $r.LinkedObjects | Should-BeCollection -Count 1
+                $r.LinkedObjects[0].Primary | Should-Be 'oktalabLabMentor'
+            }
+        }
+
+        It 'leaves out of <Section> an object with the name and not the proof, and warns' -ForEach @(
+            @{ Section = 'EventHooks'; Listing = '/api/v1/eventHooks'; Name = 'OKTALAB-Group-Watcher' }
+            @{ Section = 'TrustedOrigins'; Listing = '/api/v1/trustedOrigins'; Name = 'OKTALAB-Lab-Portal' }
+            @{ Section = 'NetworkZones'; Listing = '/api/v1/zones'; Name = 'OKTALAB-Suspect-Range' }
+            @{ Section = 'GroupRules'; Listing = '/api/v1/groups/rules'; Name = 'OKTALAB-Rule-Engineering' }
+            @{ Section = 'UserTypes'; Listing = '/api/v1/meta/types/user'; Name = 'oktalabContractor' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Section = $Section; Listing = $Listing; Name = $Name } {
+                param($Section, $Listing, $Name)
+                $script:Foreign = @{ Listing = $Listing; Name = $Name }
+                Mock Invoke-OktaRequest {
+                    if ($Path -eq $script:Foreign.Listing) {
+                        return [PSCustomObject]@{ id = 'x'; name = $script:Foreign.Name }
+                    }
+                    return @()
                 }
+
+                $output = @(Get-OktaEnvironmentReport -PassThru 3>&1)
+                $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $report = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+                @($report.$Section) | Should-BeCollection -Count 0
+                @($warnings | Where-Object { $_.Message -like "*'$Name'*left alone*" }) |
+                    Should-BeCollection -Count 1
             }
         }
-    }
 
-    It 'includes the service app in the app listing' {
-        InModuleScope TestEnvironment {
-            $null = Get-OktaEnvironmentReport -PassThru
-            Should-Invoke Get-OktaSeededApp -Times 1 -Exactly -ParameterFilter { $IncludeServiceApp }
-        }
-    }
+        It 'queries policies per type, since there is no all-policies listing' {
+            InModuleScope TestEnvironment {
+                $null = Get-OktaEnvironmentReport -PassThru
 
-    It 'requires an output path for every format except Console' {
-        InModuleScope TestEnvironment {
-            foreach ($format in @('JSON', 'HTML', 'CSV')) {
-                { Get-OktaEnvironmentReport -OutputFormat $format } |
-                    Should-Throw -ExceptionMessage '*OutputPath is required*'
-            }
-        }
-    }
-
-    It 'counts a section holding one item as one in the console headings' {
-        # The mocks return one user, one group, one rule and one app. A section built by a bare
-        # foreach holds a lone object then, whose Count is empty on Windows PowerShell 5.1 and
-        # printed "Groups ():", so this test fails there when a section is not an array.
-        InModuleScope TestEnvironment {
-            $script:hostLines = [System.Collections.Generic.List[string]]::new()
-            Mock Write-Host { $script:hostLines.Add([string]$Object) }
-
-            $null = Get-OktaEnvironmentReport -OutputFormat Console
-            $console = $script:hostLines -join "`n"
-
-            $headings = @(
-                'Seeded users (1):'
-                'Groups (1):'
-                'Group rules (1):'
-                'Custom attributes (2 across all schemas):'
-                'Apps (1):'
-            )
-            $missing = @($headings | Where-Object { -not $console.Contains($_) })
-
-            $missing | Should-BeCollection @()
-        }
-    }
-
-    It 'writes JSON that parses back with every section' {
-        InModuleScope TestEnvironment {
-            $path = Join-Path -Path $script:Scratch -ChildPath 'r.json'
-            $null = Get-OktaEnvironmentReport -OutputFormat JSON -OutputPath $path
-
-            $parsed = Get-Content -Path $path -Raw -Encoding UTF8 | ConvertFrom-Json
-            $parsed.Licence.ActiveUserLimit | Should-Be 10
-            @($parsed.NetworkZones).Count | Should-Be 1
-            @($parsed.EventHooks).Count | Should-Be 1
-        }
-    }
-
-    It 'survives an app or group whose members cannot be read' {
-        # A 403 or a rate limit on one object's membership should cost you that object's counts,
-        # not the entire report. The group read originally had no handler at all, so a single
-        # 403 there took the whole thing down.
-        InModuleScope TestEnvironment {
-            Mock Invoke-OktaRequest {
-                if ($Path -like '*/users' -or $Path -like '*/groups') { throw 'HTTP 403' }
-                return @()
-            }
-
-            $r = Get-OktaEnvironmentReport -PassThru -WarningAction SilentlyContinue
-
-            @($r.Apps).Count | Should-Be 1
-            @($r.Groups).Count | Should-Be 1
-            $r.Groups[0].MemberCount | Should-Be 0
-        }
-    }
-
-    It 'writes one CSV per object type, creating the directory if it is missing' {
-        InModuleScope TestEnvironment {
-            $path = Join-Path -Path $script:Scratch -ChildPath 'csv-out'
-
-            $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
-
-            # One file per section, named by the section, as the shared writer does for every
-            # provider. The export used to stop at six of the eleven.
-            $expected = @((Get-OktaEnvironmentReport -PassThru).Sections | ForEach-Object { "OktaLab$_.csv" } | Sort-Object)
-            $expected.Count | Should-Be 11
-            @(Get-ChildItem -Path $path -Filter *.csv).Name | Sort-Object | Should-BeCollection $expected
-        }
-    }
-
-    It 'writes CSV as UTF-8, so the accented names survive the export' {
-        # Not incidental. Export-Csv defaults to ASCII on Windows PowerShell, and the seeded
-        # directory is full of names that do not survive it - the export would succeed and
-        # quietly produce mojibake, which is the failure mode the accented users exist to catch.
-        InModuleScope TestEnvironment {
-            Mock Get-OktaSeededUser {
-                @([PSCustomObject]@{
-                        id = 'u1'; status = 'ACTIVE'
-                        profile = [PSCustomObject]@{
-                            login = 'zmueller@oktalab.example.com'; displayName = 'Zoé Müller'
-                        }
-                    })
-            }
-
-            $path = Join-Path -Path $script:Scratch -ChildPath 'csv-utf8'
-            $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
-
-            $users = Import-Csv -Path (Join-Path -Path $path -ChildPath 'OktaLabUsers.csv') -Encoding UTF8
-            @($users.Name) | Should-ContainCollection 'Zoé Müller'
-        }
-    }
-
-    It 'flattens multi-valued columns rather than writing a type name' {
-        # A joined list is the whole reason these columns are projected. Left alone they
-        # export as "System.Object[]", which looks like data and is not.
-        InModuleScope TestEnvironment {
-            $path = Join-Path -Path $script:Scratch -ChildPath 'csv-flat'
-            $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
-
-            $groups = Import-Csv -Path (Join-Path -Path $path -ChildPath 'OktaLabGroups.csv') -Encoding UTF8
-            @($groups.Members | Where-Object { $_ -like '*System.Object*' }) |
-                Should-BeCollection -Count 0
-        }
-    }
-
-    It 'writes an HTML report with a section for every object type' {
-        InModuleScope TestEnvironment {
-            $path = Join-Path -Path $script:Scratch -ChildPath 'r.html'
-            $null = Get-OktaEnvironmentReport -OutputFormat HTML -OutputPath $path
-
-            $html = Get-Content -Path $path -Raw -Encoding UTF8
-            # Headed by section name and count, the same as every provider's page.
-            foreach ($section in @('Users', 'Groups', 'GroupRules', 'UserTypes',
-                    'CustomAttributes', 'NetworkZones', 'Policies', 'TrustedOrigins',
-                    'EventHooks', 'LinkedObjects', 'Apps')) {
-                $html | Should-MatchString ([regex]::Escape("<h2>$section (") + '\d+\)</h2>')
-            }
-        }
-    }
-
-    It 'marks an exhausted user licence in the HTML rather than just printing it' {
-        # The tenant cap is the constraint the whole module is shaped around, so a report that
-        # states it in the same voice as everything else buries the one number that blocks a
-        # re-seed. The mocked headroom here has nothing free.
-        InModuleScope TestEnvironment {
-            $path = Join-Path -Path $script:Scratch -ChildPath 'r-warn.html'
-            $null = Get-OktaEnvironmentReport -OutputFormat HTML -OutputPath $path
-
-            $html = Get-Content -Path $path -Raw -Encoding UTF8
-            $html | Should-MatchString 'class="warn"'
-            $html | Should-MatchString 'Active users: 10 of 10'
-        }
-    }
-}
-
-Describe 'Get-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
-
-    BeforeEach {
-        InModuleScope TestEnvironment {
-            Mock Import-OktaAppCredential {
-                [PSCustomObject]@{
-                    orgUrl = 'https://trial-1.okta.com'; clientId = '0oaX'; appId = '0oaX'
-                    label = 'Lab'; scopes = @('okta.users.manage'); protection = 'DPAPI'
-                    vaultName = $null; secretName = $null; createdUtc = '2026-08-07T00:00:00Z'
-                    privateJwk = [PSCustomObject]@{ kid = 'k'; d = 'SECRET' }
+                foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
+                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/api/v1/policies' -and $Query.type -eq $policyType
+                    }
                 }
             }
         }
-    }
 
-    It 'does not return the private key by default' {
-        # Nothing in normal use needs the key in a variable, and a function that returns one by
-        # default puts one in transcripts.
-        InModuleScope TestEnvironment {
-            $c = Get-OktaServiceApp -CredentialPath 'x'
-            $c.PSObject.Properties.Name | Should-NotContainCollection 'PrivateJwk'
+        It 'includes the service app in the app listing' {
+            InModuleScope TestEnvironment {
+                $null = Get-OktaEnvironmentReport -PassThru
+                Should-Invoke Get-OktaSeededApp -Times 1 -Exactly -ParameterFilter { $IncludeServiceApp }
+            }
         }
-    }
 
-    It 'returns the key only when asked, and reports it as encrypted' {
-        InModuleScope TestEnvironment {
-            $c = Get-OktaServiceApp -CredentialPath 'x' -IncludePrivateKey -Confirm:$false
-            $c.PrivateJwk.d | Should-Be 'SECRET'
-            $c.Encrypted | Should-BeTrue
+        It 'counts a section holding one item as one in the console headings' {
+            # The mocks return one user, one group, one rule and one app. A section built by a bare
+            # foreach holds a lone object then, whose Count is empty on Windows PowerShell 5.1 and
+            # printed "Groups ():", so this test fails there when a section is not an array.
+            InModuleScope TestEnvironment {
+                $script:hostLines = [System.Collections.Generic.List[string]]::new()
+                Mock Write-Host { $script:hostLines.Add([string]$Object) }
+
+                $null = Get-OktaEnvironmentReport -OutputFormat Console
+                $console = $script:hostLines -join "`n"
+
+                $headings = @(
+                    'Seeded users (1):'
+                    'Groups (1):'
+                    'Group rules (1):'
+                    'Custom attributes (2 across all schemas):'
+                    'Apps (1):'
+                )
+                $missing = @($headings | Where-Object { -not $console.Contains($_) })
+
+                $missing | Should-BeCollection @()
+            }
         }
-    }
 
-    It 'warns when the stored key is unprotected' {
-        InModuleScope TestEnvironment {
-            Mock Import-OktaAppCredential {
-                [PSCustomObject]@{
-                    orgUrl = 'https://trial-1.okta.com'; clientId = '0oaX'; appId = '0oaX'
-                    label = 'Lab'; scopes = @(); protection = 'None'
-                    vaultName = $null; secretName = $null; createdUtc = $null
-                    privateJwk = [PSCustomObject]@{ kid = 'k' }
+        It 'writes JSON that parses back with every section' {
+            InModuleScope TestEnvironment {
+                $path = Join-Path -Path $script:Scratch -ChildPath 'r.json'
+                $null = Get-OktaEnvironmentReport -OutputFormat JSON -OutputPath $path
+
+                $parsed = Get-Content -Path $path -Raw -Encoding UTF8 | ConvertFrom-Json
+                $parsed.Licence.ActiveUserLimit | Should-Be 10
+                @($parsed.NetworkZones).Count | Should-Be 1
+                @($parsed.EventHooks).Count | Should-Be 1
+            }
+        }
+
+        It 'writes one CSV per object type, creating the directory if it is missing' {
+            InModuleScope TestEnvironment {
+                $path = Join-Path -Path $script:Scratch -ChildPath 'csv-out'
+
+                $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
+
+                # One file per section, named by the section, as the shared writer does for every
+                # provider. The export used to stop at six of the eleven.
+                $expected = @((Get-OktaEnvironmentReport -PassThru).Sections | ForEach-Object { "OktaLab$_.csv" } | Sort-Object)
+                $expected.Count | Should-Be 11
+                @(Get-ChildItem -Path $path -Filter *.csv).Name | Sort-Object | Should-BeCollection $expected
+            }
+        }
+
+        It 'writes CSV as UTF-8, so the accented names survive the export' {
+            # Not incidental. Export-Csv defaults to ASCII on Windows PowerShell, and the seeded
+            # directory is full of names that do not survive it - the export would succeed and
+            # quietly produce mojibake, which is the failure mode the accented users exist to catch.
+            InModuleScope TestEnvironment {
+                Mock Get-OktaSeededUser {
+                    @([PSCustomObject]@{
+                            id = 'u1'; status = 'ACTIVE'
+                            profile = [PSCustomObject]@{
+                                login = 'zmueller@oktalab.example.com'; displayName = 'Zoé Müller'
+                            }
+                        })
+                }
+
+                $path = Join-Path -Path $script:Scratch -ChildPath 'csv-utf8'
+                $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
+
+                $users = Import-Csv -Path (Join-Path -Path $path -ChildPath 'OktaLabUsers.csv') -Encoding UTF8
+                @($users.Name) | Should-ContainCollection 'Zoé Müller'
+            }
+        }
+
+        It 'flattens multi-valued columns rather than writing a type name' {
+            # A joined list is the whole reason these columns are projected. Left alone they
+            # export as "System.Object[]", which looks like data and is not.
+            InModuleScope TestEnvironment {
+                $path = Join-Path -Path $script:Scratch -ChildPath 'csv-flat'
+                $null = Get-OktaEnvironmentReport -OutputFormat CSV -OutputPath $path
+
+                $groups = Import-Csv -Path (Join-Path -Path $path -ChildPath 'OktaLabGroups.csv') -Encoding UTF8
+                @($groups.Members | Where-Object { $_ -like '*System.Object*' }) |
+                    Should-BeCollection -Count 0
+            }
+        }
+
+        It 'writes an HTML report with a section for every object type' {
+            InModuleScope TestEnvironment {
+                $path = Join-Path -Path $script:Scratch -ChildPath 'r.html'
+                $null = Get-OktaEnvironmentReport -OutputFormat HTML -OutputPath $path
+
+                $html = Get-Content -Path $path -Raw -Encoding UTF8
+                # Headed by section name and count, the same as every provider's page.
+                foreach ($section in @('Users', 'Groups', 'GroupRules', 'UserTypes',
+                        'CustomAttributes', 'NetworkZones', 'Policies', 'TrustedOrigins',
+                        'EventHooks', 'LinkedObjects', 'Apps')) {
+                    $html | Should-MatchString ([regex]::Escape("<h2>$section (") + '\d+\)</h2>')
                 }
             }
+        }
 
-            $warnings = @()
-            $c = Get-OktaServiceApp -CredentialPath 'x' -WarningVariable warnings -WarningAction SilentlyContinue
+        It 'marks an exhausted user licence in the HTML rather than just printing it' {
+            # The tenant cap is the constraint the whole module is shaped around, so a report that
+            # states it in the same voice as everything else buries the one number that blocks a
+            # re-seed. The mocked headroom here has nothing free.
+            InModuleScope TestEnvironment {
+                $path = Join-Path -Path $script:Scratch -ChildPath 'r-warn.html'
+                $null = Get-OktaEnvironmentReport -OutputFormat HTML -OutputPath $path
 
-            $c.Encrypted | Should-BeFalse
-            (@($warnings) -join ' ') | Should-MatchString 'UNENCRYPTED'
+                $html = Get-Content -Path $path -Raw -Encoding UTF8
+                $html | Should-MatchString 'class="warn"'
+                $html | Should-MatchString 'Active users: 10 of 10'
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'requires an output path for every format except Console' {
+            InModuleScope TestEnvironment {
+                foreach ($format in @('JSON', 'HTML', 'CSV')) {
+                    { Get-OktaEnvironmentReport -OutputFormat $format } |
+                        Should-Throw -ExceptionMessage '*OutputPath is required*'
+                }
+            }
+        }
+
+        It 'survives an app or group whose members cannot be read' {
+            # A 403 or a rate limit on one object's membership should cost you that object's counts,
+            # not the entire report. The group read originally had no handler at all, so a single
+            # 403 there took the whole thing down.
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Path -like '*/users' -or $Path -like '*/groups') { throw 'HTTP 403' }
+                    return @()
+                }
+
+                $r = Get-OktaEnvironmentReport -PassThru -WarningAction SilentlyContinue
+
+                @($r.Apps).Count | Should-Be 1
+                @($r.Groups).Count | Should-Be 1
+                $r.Groups[0].MemberCount | Should-Be 0
+            }
         }
     }
 }

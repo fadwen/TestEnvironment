@@ -66,66 +66,69 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
         }
     }
 
-    It 'returns the users carrying the seed tag' {
-        InModuleScope TestEnvironment {
-            $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
-            @($found.id) | Should-ContainCollection 'u1'
-        }
-    }
+    Context 'Core Functionality' {
 
-    It 'returns users under the seed domain even without the tag' {
-        # This is the fallback that makes an interrupted teardown recoverable: if the schema
-        # attribute went first, the domain is all that is left to go on.
-        InModuleScope TestEnvironment {
-            $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
-            @($found.id) | Should-ContainCollection 'u2'
-        }
-    }
-
-    It 'returns a tagged user that moved off the seed domain' {
-        InModuleScope TestEnvironment {
-            $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
-            @($found.id) | Should-ContainCollection 'u3'
-        }
-    }
-
-    It 'leaves a real account with neither marker alone' {
-        InModuleScope TestEnvironment {
-            $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
-            @($found.id) | Should-NotContainCollection 'u4'
-        }
-    }
-
-    It 'leaves another lab sharing the tenant alone' {
-        InModuleScope TestEnvironment {
-            $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
-            @($found.id) | Should-NotContainCollection 'u5'
-        }
-    }
-
-    It 'matches the domain as a suffix rather than as a substring' {
-        # notoktalab.example.com.evil.test contains the seed domain. A -like or -match check
-        # would delete it.
-        InModuleScope TestEnvironment {
-            $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
-            @($found.id) | Should-NotContainCollection 'u6'
-        }
-    }
-
-    It 'returns each user once even when the two listings overlap' {
-        InModuleScope TestEnvironment {
-            # Both the default listing and the deprovisioned listing return the same user, as
-            # happens when a status changes between the two calls.
-            Mock Invoke-OktaRequest {
-                @([PSCustomObject]@{
-                        id = 'dupe'
-                        status = 'ACTIVE'
-                        profile = [PSCustomObject]@{ login = 'x@oktalab.example.com'; labSeedTag = 'OKTALAB-seed' }
-                    })
+        It 'returns the users carrying the seed tag' {
+            InModuleScope TestEnvironment {
+                $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
+                @($found.id) | Should-ContainCollection 'u1'
             }
+        }
 
-            $found = @(Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com')
-            $found.Count | Should-Be 1
+        It 'returns users under the seed domain even without the tag' {
+            # This is the fallback that makes an interrupted teardown recoverable: if the schema
+            # attribute went first, the domain is all that is left to go on.
+            InModuleScope TestEnvironment {
+                $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
+                @($found.id) | Should-ContainCollection 'u2'
+            }
+        }
+
+        It 'returns a tagged user that moved off the seed domain' {
+            InModuleScope TestEnvironment {
+                $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
+                @($found.id) | Should-ContainCollection 'u3'
+            }
+        }
+
+        It 'leaves a real account with neither marker alone' {
+            InModuleScope TestEnvironment {
+                $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
+                @($found.id) | Should-NotContainCollection 'u4'
+            }
+        }
+
+        It 'leaves another lab sharing the tenant alone' {
+            InModuleScope TestEnvironment {
+                $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
+                @($found.id) | Should-NotContainCollection 'u5'
+            }
+        }
+
+        It 'matches the domain as a suffix rather than as a substring' {
+            # notoktalab.example.com.evil.test contains the seed domain. A -like or -match check
+            # would delete it.
+            InModuleScope TestEnvironment {
+                $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
+                @($found.id) | Should-NotContainCollection 'u6'
+            }
+        }
+
+        It 'returns each user once even when the two listings overlap' {
+            InModuleScope TestEnvironment {
+                # Both the default listing and the deprovisioned listing return the same user, as
+                # happens when a status changes between the two calls.
+                Mock Invoke-OktaRequest {
+                    @([PSCustomObject]@{
+                            id = 'dupe'
+                            status = 'ACTIVE'
+                            profile = [PSCustomObject]@{ login = 'x@oktalab.example.com'; labSeedTag = 'OKTALAB-seed' }
+                        })
+                }
+
+                $found = @(Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com')
+                $found.Count | Should-Be 1
+            }
         }
     }
 }

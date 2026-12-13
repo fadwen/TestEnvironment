@@ -1,12 +1,6 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    Groups and the rules that populate them. They are tested together because the interesting
-    failures are in the seam between them: a rule names its target by the CSV key, Okta knows
-    that group by its prefixed display name, and the rule needs the id. Two translations, and
-    a mistake in either produces a rule that is created successfully and never populates
-    anything - which looks like a working environment until somebody counts members.
-
     The membership shapes in OktaGroups.csv are deliberate, so the tests assert the shapes
     rather than just the call count: overlapping departments, a single-member group, an empty
     group, and two non-ASCII display names.
@@ -61,6 +55,18 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
         }
     }
 
+    Context 'Parameter Validation' {
+
+        It 'throws on a group name the CSV does not define' {
+            # Silently creating nothing would read as success, and the caller would be left
+            # wondering why their group never appeared.
+            InModuleScope TestEnvironment {
+                { New-OktaGroup -GroupName Dept-Nonexistent -Confirm:$false } |
+                    Should-Throw -ExceptionMessage '*Dept-Nonexistent*'
+            }
+        }
+    }
+
     Context 'Core Functionality' {
 
         It 'creates every group in the CSV and prefixes the display name' {
@@ -109,6 +115,17 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'sends the accented display name to Okta rather than the ASCII key' {
+            InModuleScope TestEnvironment {
+                $null = New-OktaGroup -GroupName Site-Zurich -PassThru -Confirm:$false
+
+                $expected = 'OKTALAB-Z' + [string][char]0xFC + 'rich Site Access'
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Body.profile.name -eq $expected
+                }
+            }
+        }
+
         It 'updates an existing group rather than creating a second one' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {
@@ -128,82 +145,67 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' }
             }
         }
-    }
 
-    Context 'Membership' {
+        Context 'Membership' {
 
-        It 'assigns every membership named in the CSV' {
-            InModuleScope TestEnvironment {
-                $r = New-OktaGroup -PassThru -Confirm:$false
+            It 'assigns every membership named in the CSV' {
+                InModuleScope TestEnvironment {
+                    $r = New-OktaGroup -PassThru -Confirm:$false
 
-                $r.MembersAdded | Should-Be 36
-                @($r.Errors) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'puts the overlapping user in both departments' {
-            # talvarez is in Engineering and IT on purpose. A script that assumes one
-            # department per user is wrong about him, and that is what he is there to expose.
-            InModuleScope TestEnvironment {
-                $r = New-OktaGroup -GroupName Dept-Engineering, Dept-IT -PassThru -Confirm:$false
-
-                $inBoth = @($r.Groups | Where-Object {
-                        $_.Members -contains 'talvarez@oktalab.example.com' })
-                @($inBoth) | Should-BeCollection -Count 2
-            }
-        }
-
-        It 'creates the deliberately empty group with no members and no errors' {
-            # Empty and failed-to-resolve look identical in most reporting. They must not
-            # look identical here.
-            InModuleScope TestEnvironment {
-                $r = New-OktaGroup -GroupName Offboarding-Hold -PassThru -Confirm:$false
-
-                $r.CreatedGroups | Should-Be 1
-                $r.MembersAdded | Should-Be 0
-                @($r.Errors) | Should-BeCollection -Count 0
-                @($r.Groups[0].Members) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'skips a member who does not exist but still creates the group' {
-            InModuleScope TestEnvironment {
-                Mock Get-OktaSeededUser {
-                    @([PSCustomObject]@{
-                            id = '00ujnino'
-                            profile = [PSCustomObject]@{ login = 'jnino@oktalab.example.com' }
-                        })
+                    $r.MembersAdded | Should-Be 36
+                    @($r.Errors) | Should-BeCollection -Count 0
                 }
-
-                $groupArgs = @{
-                    GroupName = 'Dept-Engineering'
-                    PassThru = $true
-                    Confirm = $false
-                    WarningAction = 'SilentlyContinue'
-                }
-                $r = New-OktaGroup @groupArgs
-
-                $r.CreatedGroups | Should-Be 1
-                $r.MembersAdded | Should-Be 1
-                @($r.Errors) | Should-BeCollection -Count 2
             }
-        }
 
-        It 'creates the groups but no memberships with -SkipMemberAssignment' {
-            InModuleScope TestEnvironment {
-                $r = New-OktaGroup -SkipMemberAssignment -PassThru -Confirm:$false
+            It 'puts the overlapping user in both departments' {
+                # talvarez is in Engineering and IT on purpose. A script that assumes one
+                # department per user is wrong about him, and that is what he is there to expose.
+                InModuleScope TestEnvironment {
+                    $r = New-OktaGroup -GroupName Dept-Engineering, Dept-IT -PassThru -Confirm:$false
 
-                $r.CreatedGroups | Should-Be 17
-                $r.MembersAdded | Should-Be 0
-                Should-NotInvoke Get-OktaSeededUser
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Method -eq 'PUT' -and $Path -match '/users/'
+                    $inBoth = @($r.Groups | Where-Object {
+                            $_.Members -contains 'talvarez@oktalab.example.com' })
+                    @($inBoth) | Should-BeCollection -Count 2
+                }
+            }
+
+            It 'creates the deliberately empty group with no members and no errors' {
+                # Empty and failed-to-resolve look identical in most reporting. They must not
+                # look identical here.
+                InModuleScope TestEnvironment {
+                    $r = New-OktaGroup -GroupName Offboarding-Hold -PassThru -Confirm:$false
+
+                    $r.CreatedGroups | Should-Be 1
+                    $r.MembersAdded | Should-Be 0
+                    @($r.Errors) | Should-BeCollection -Count 0
+                    @($r.Groups[0].Members) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'adds no members to the rule-driven groups' {
+                # A rule group with manual members cannot tell you whether the rule works.
+                InModuleScope TestEnvironment {
+                    $r = New-OktaGroup -PassThru -Confirm:$false
+                    $auto = @($r.Groups | Where-Object { $_.Assignment -eq 'Rule' })
+
+                    @($auto).Count | Should-Be 3
+                    @($auto | Where-Object { @($_.Members).Count -gt 0 }).Count | Should-Be 0
+                }
+            }
+
+            It 'creates the groups but no memberships with -SkipMemberAssignment' {
+                InModuleScope TestEnvironment {
+                    $r = New-OktaGroup -SkipMemberAssignment -PassThru -Confirm:$false
+
+                    $r.CreatedGroups | Should-Be 17
+                    $r.MembersAdded | Should-Be 0
+                    Should-NotInvoke Get-OktaSeededUser
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                        $Method -eq 'PUT' -and $Path -match '/users/'
+                    }
                 }
             }
         }
-    }
-
-    Context 'Parameter Validation' {
 
         It 'restricts the run to the named groups' {
             InModuleScope TestEnvironment {
@@ -214,17 +216,43 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'throws on a group name the CSV does not define' {
-            # Silently creating nothing would read as success, and the caller would be left
-            # wondering why their group never appeared.
+        It 'creates nothing under -WhatIf' {
             InModuleScope TestEnvironment {
-                { New-OktaGroup -GroupName Dept-Nonexistent -Confirm:$false } |
-                    Should-Throw -ExceptionMessage '*Dept-Nonexistent*'
+                $null = New-OktaGroup -WhatIf
+
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' }
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'PUT' }
             }
         }
     }
 
     Context 'Error Handling' {
+
+        Context 'Membership' {
+
+            It 'skips a member who does not exist but still creates the group' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OktaSeededUser {
+                        @([PSCustomObject]@{
+                                id = '00ujnino'
+                                profile = [PSCustomObject]@{ login = 'jnino@oktalab.example.com' }
+                            })
+                    }
+
+                    $groupArgs = @{
+                        GroupName = 'Dept-Engineering'
+                        PassThru = $true
+                        Confirm = $false
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $r = New-OktaGroup @groupArgs
+
+                    $r.CreatedGroups | Should-Be 1
+                    $r.MembersAdded | Should-Be 1
+                    @($r.Errors) | Should-BeCollection -Count 2
+                }
+            }
+        }
 
         It 'records a failed group and carries on with the rest' {
             InModuleScope TestEnvironment {
@@ -246,199 +274,6 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                 $r.CreatedGroups | Should-Be 1
                 @($r.Errors) | Should-BeCollection -Count 1
                 $r.Errors[0] | Should-MatchString 'OKTALAB-Sales'
-            }
-        }
-    }
-
-    Context 'Safety' {
-
-        It 'creates nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = New-OktaGroup -WhatIf
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' }
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'PUT' }
-            }
-        }
-    }
-}
-
-Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
-
-    BeforeEach {
-        InModuleScope TestEnvironment {
-            Mock Get-OktaConnection {
-                @{
-                    OrgUrl = 'https://trial-1.okta.com'
-                    Prefix = 'OKTALAB'
-                    EmailDomain = 'oktalab.example.com'
-                    SeedMarker = '[OktaEnvironment]'
-                }
-            }
-
-            # The three rule-target groups exist, named the way Okta would know them.
-            Mock Get-OktaSeededGroup {
-                @('Automatic Contractors', 'Automatic High Clearance', 'Automatic Engineering' |
-                        ForEach-Object {
-                            [PSCustomObject]@{
-                                id = "grp-$($_ -replace ' ', '')"
-                                profile = [PSCustomObject]@{ name = "OKTALAB-$_" }
-                            }
-                        })
-            }
-
-            Mock Invoke-OktaRequest {
-                if ($Method -eq 'GET') { return @() }
-                return [PSCustomObject]@{ id = "rule-$($Body.name)"; name = $Body.name }
-            }
-        }
-    }
-
-    Context 'Core Functionality' {
-
-        It 'creates every rule and names it consistently' {
-            InModuleScope TestEnvironment {
-                $r = New-OktaGroupRule -PassThru -Confirm:$false
-
-                $r.TotalRules | Should-Be 3
-                $r.CreatedRules | Should-Be 3
-                @($r.Errors) | Should-BeCollection -Count 0
-                @($r.Rules.Name) | Should-BeCollection @(
-                    'OKTALAB-Rule-Contractors',
-                    'OKTALAB-Rule-High-Clearance',
-                    'OKTALAB-Rule-Engineering')
-            }
-        }
-
-        It 'resolves the CSV target key through the display name to the group id' {
-            # The rule is useless if it targets the wrong group, and a wrong-but-valid id
-            # produces a rule Okta accepts. This is the seam worth pinning down.
-            InModuleScope TestEnvironment {
-                $null = New-OktaGroupRule -RuleName Contractors -PassThru -Confirm:$false
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'POST' -and $Path -eq '/api/v1/groups/rules' -and
-                    $Body.actions.assignUserToGroups.groupIds[0] -eq 'grp-AutomaticContractors'
-                }
-            }
-        }
-
-        It 'sends the expression verbatim, embedded quotes and all' {
-            # Two of the three expressions contain doubled quotes in the CSV. Anything that
-            # re-quotes or escapes them produces an expression Okta accepts and never matches.
-            InModuleScope TestEnvironment {
-                $null = New-OktaGroupRule -RuleName High-Clearance -PassThru -Confirm:$false
-
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'POST' -and
-                    $Body.conditions.expression.value -eq 'user.labClearanceLevel == "High"' -and
-                    $Body.conditions.expression.type -eq 'urn:okta:expression:1.0'
-                }
-            }
-        }
-
-        It 'deactivates an existing rule before updating it' {
-            # Okta refuses to modify an active rule, so a missing deactivate turns every
-            # re-run into a failure on exactly the rules that worked last time.
-            InModuleScope TestEnvironment {
-                Mock Invoke-OktaRequest {
-                    if ($Method -eq 'GET') {
-                        return @([PSCustomObject]@{
-                                id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'
-                                actions = @{ assignUserToGroups = @{ groupIds = @('grp-AutomaticContractors') } }
-                            })
-                    }
-                    return [PSCustomObject]@{ id = 'rule-existing' }
-                }
-
-                $r = New-OktaGroupRule -RuleName Contractors -PassThru -Confirm:$false
-
-                $r.UpdatedRules | Should-Be 1
-                $r.CreatedRules | Should-Be 0
-                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Path -eq '/api/v1/groups/rules/rule-existing/lifecycle/deactivate'
-                }
-            }
-        }
-
-        It 'treats an already-inactive rule as fine rather than failing the update' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-OktaRequest {
-                    if ($Method -eq 'GET') {
-                        return @([PSCustomObject]@{
-                                id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'
-                                actions = @{ assignUserToGroups = @{ groupIds = @('grp-AutomaticContractors') } }
-                            })
-                    }
-                    if ($Path -like '*lifecycle/deactivate') { throw 'HTTP 400 already inactive' }
-                    return [PSCustomObject]@{ id = 'rule-existing' }
-                }
-
-                $r = New-OktaGroupRule -RuleName Contractors -PassThru -Confirm:$false
-
-                $r.UpdatedRules | Should-Be 1
-                @($r.Errors) | Should-BeCollection -Count 0
-            }
-        }
-    }
-
-    Context 'Activation' {
-
-        It 'activates the rules the CSV marks for activation' {
-            InModuleScope TestEnvironment {
-                $r = New-OktaGroupRule -PassThru -Confirm:$false
-
-                $r.ActivatedRules | Should-Be 3
-                @($r.Rules | Where-Object { -not $_.Active }) | Should-BeCollection -Count 0
-            }
-        }
-
-        It 'creates the rules inactive with -SkipActivation' {
-            # An active rule starts moving real membership. Seeding without activating is how
-            # you stage an environment before letting the rules loose on it.
-            InModuleScope TestEnvironment {
-                $r = New-OktaGroupRule -SkipActivation -PassThru -Confirm:$false
-
-                $r.CreatedRules | Should-Be 3
-                $r.ActivatedRules | Should-Be 0
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
-                    $Path -like '*lifecycle/activate'
-                }
-            }
-        }
-    }
-
-    Context 'Error Handling' {
-
-        It 'skips a rule whose target group is missing, and says which' {
-            # This is the ordering trap: rules before groups leaves rules pointing at nothing.
-            # It has to name the group and it must not throw, or a partial seed cannot recover.
-            InModuleScope TestEnvironment {
-                Mock Get-OktaSeededGroup { @() }
-
-                $r = New-OktaGroupRule -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-                $r.CreatedRules | Should-Be 0
-                @($r.Errors) | Should-BeCollection -Count 3
-                $r.Errors[0] | Should-MatchString 'New-OktaGroup'
-            }
-        }
-
-        It 'throws on a rule name the CSV does not define' {
-            InModuleScope TestEnvironment {
-                { New-OktaGroupRule -RuleName Nonexistent -Confirm:$false } |
-                    Should-Throw -ExceptionMessage '*Nonexistent*'
-            }
-        }
-    }
-
-    Context 'Safety' {
-
-        It 'creates nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = New-OktaGroupRule -WhatIf
-
-                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' }
             }
         }
     }

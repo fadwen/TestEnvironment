@@ -57,150 +57,156 @@ Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    It 'posts to the org authorisation server, not the default one' {
-        # /oauth2/default/v1/token issues a token that every management call then rejects.
-        InModuleScope TestEnvironment {
-            $null = Get-OktaAccessToken -CredentialPath 'x'
+    Context 'Core Functionality' {
 
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $Method -eq 'POST' -and $Path -eq '/oauth2/v1/token'
-            }
-        }
-    }
+        It 'posts to the org authorisation server, not the default one' {
+            # /oauth2/default/v1/token issues a token that every management call then rejects.
+            InModuleScope TestEnvironment {
+                $null = Get-OktaAccessToken -CredentialPath 'x'
 
-    It 'signs the assertion for the token endpoint as audience' {
-        InModuleScope TestEnvironment {
-            $null = Get-OktaAccessToken -CredentialPath 'x'
-
-            Should-Invoke New-OktaClientAssertion -Times 1 -Exactly -ParameterFilter {
-                $Audience -eq 'https://trial-1.okta.com/oauth2/v1/token' -and
-                $ClientId -eq '0oaCLIENT'
-            }
-        }
-    }
-
-    It 'sends no Authorization header' {
-        # The assertion in the body IS the credential. Sending both makes Okta reject it, and
-        # passing an explicit connection is also what stops this recursing through
-        # Get-OktaConnection when that function renews an expiring token.
-        InModuleScope TestEnvironment {
-            $null = Get-OktaAccessToken -CredentialPath 'x'
-
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $null -eq $Connection.AuthorizationHeader
-            }
-        }
-    }
-
-    It 'sends a form-encoded client_credentials grant with the assertion' {
-        InModuleScope TestEnvironment {
-            $null = Get-OktaAccessToken -CredentialPath 'x'
-
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $ContentType -eq 'application/x-www-form-urlencoded' -and
-                $Body -match 'grant_type=client_credentials' -and
-                $Body -match 'client_assertion=HEADER\.PAYLOAD\.SIGNATURE' -and
-                $Body -match ('client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3A' +
-                    'client-assertion-type%3Ajwt-bearer')
-            }
-        }
-    }
-
-    It 'requests the scopes recorded on the credential, space separated and encoded' {
-        InModuleScope TestEnvironment {
-            $null = Get-OktaAccessToken -CredentialPath 'x'
-
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $Body -match 'scope=okta\.users\.manage%20okta\.groups\.manage'
-            }
-        }
-    }
-
-    It 'lets -Scope narrow the request below what the app holds' {
-        InModuleScope TestEnvironment {
-            $null = Get-OktaAccessToken -CredentialPath 'x' -Scope 'okta.users.read'
-
-            Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                $Body -match 'scope=okta\.users\.read' -and $Body -notmatch 'groups'
-            }
-        }
-    }
-
-    It 'returns a typed result with the expiry computed from expires_in' {
-        InModuleScope TestEnvironment {
-            $before = [DateTime]::UtcNow
-            $t = Get-OktaAccessToken -CredentialPath 'x'
-
-            $t.AccessToken | Should-Be 'eyJACCESS'
-            $t.TokenType | Should-Be 'Bearer'
-            @($t.Scopes) | Should-BeCollection @('okta.users.manage', 'okta.groups.manage')
-            $t.ClientId | Should-Be '0oaCLIENT'
-            $t.ExpiresUtc | Should-BeGreaterThan $before.AddSeconds(3500)
-        }
-    }
-
-    It 'returns just the string with -AsPlainText' {
-        # Deliberately not the default: the object carries context, the bare string is a live
-        # bearer credential and nothing else.
-        InModuleScope TestEnvironment {
-            $t = Get-OktaAccessToken -CredentialPath 'x' -AsPlainText
-            $t | Should-Be 'eyJACCESS'
-            $t | Should-HaveType ([string])
-        }
-    }
-
-    It 'passes the vault password through when the key lives in a vault' {
-        InModuleScope TestEnvironment {
-            $vaultPassword = ConvertTo-SecureString 'vault' -AsPlainText -Force
-            $null = Get-OktaAccessToken -CredentialPath 'x' -VaultPassword $vaultPassword
-
-            Should-Invoke Import-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
-                $null -ne $VaultPassword
-            }
-        }
-    }
-
-    It 'throws when the token endpoint returns no access_token' {
-        InModuleScope TestEnvironment {
-            Mock Invoke-OktaRequest { [PSCustomObject]@{ token_type = 'Bearer' } }
-
-            { Get-OktaAccessToken -CredentialPath 'x' } |
-                Should-Throw -ExceptionMessage '*no access_token*'
-        }
-    }
-
-    It 'throws when the credential records no scopes and none were passed' {
-        # Asking for nothing yields a token that is authorised for nothing, which fails later
-        # and further away.
-        InModuleScope TestEnvironment {
-            Mock Import-OktaAppCredential {
-                [PSCustomObject]@{
-                    orgUrl = 'https://trial-1.okta.com'; clientId = '0oaX'; appId = '0oaX'
-                    scopes = @(); privateJwk = [PSCustomObject]@{ kid = 'k'; d = 'x' }
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/oauth2/v1/token'
                 }
             }
+        }
 
-            { Get-OktaAccessToken -CredentialPath 'x' } |
-                Should-Throw -ExceptionMessage '*records no scopes*'
+        It 'signs the assertion for the token endpoint as audience' {
+            InModuleScope TestEnvironment {
+                $null = Get-OktaAccessToken -CredentialPath 'x'
+
+                Should-Invoke New-OktaClientAssertion -Times 1 -Exactly -ParameterFilter {
+                    $Audience -eq 'https://trial-1.okta.com/oauth2/v1/token' -and
+                    $ClientId -eq '0oaCLIENT'
+                }
+            }
+        }
+
+        It 'sends no Authorization header' {
+            # The assertion in the body IS the credential. Sending both makes Okta reject it, and
+            # passing an explicit connection is also what stops this recursing through
+            # Get-OktaConnection when that function renews an expiring token.
+            InModuleScope TestEnvironment {
+                $null = Get-OktaAccessToken -CredentialPath 'x'
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $null -eq $Connection.AuthorizationHeader
+                }
+            }
+        }
+
+        It 'sends a form-encoded client_credentials grant with the assertion' {
+            InModuleScope TestEnvironment {
+                $null = Get-OktaAccessToken -CredentialPath 'x'
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $ContentType -eq 'application/x-www-form-urlencoded' -and
+                    $Body -match 'grant_type=client_credentials' -and
+                    $Body -match 'client_assertion=HEADER\.PAYLOAD\.SIGNATURE' -and
+                    $Body -match ('client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3A' +
+                        'client-assertion-type%3Ajwt-bearer')
+                }
+            }
+        }
+
+        It 'requests the scopes recorded on the credential, space separated and encoded' {
+            InModuleScope TestEnvironment {
+                $null = Get-OktaAccessToken -CredentialPath 'x'
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Body -match 'scope=okta\.users\.manage%20okta\.groups\.manage'
+                }
+            }
+        }
+
+        It 'lets -Scope narrow the request below what the app holds' {
+            InModuleScope TestEnvironment {
+                $null = Get-OktaAccessToken -CredentialPath 'x' -Scope 'okta.users.read'
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Body -match 'scope=okta\.users\.read' -and $Body -notmatch 'groups'
+                }
+            }
+        }
+
+        It 'returns a typed result with the expiry computed from expires_in' {
+            InModuleScope TestEnvironment {
+                $before = [DateTime]::UtcNow
+                $t = Get-OktaAccessToken -CredentialPath 'x'
+
+                $t.AccessToken | Should-Be 'eyJACCESS'
+                $t.TokenType | Should-Be 'Bearer'
+                @($t.Scopes) | Should-BeCollection @('okta.users.manage', 'okta.groups.manage')
+                $t.ClientId | Should-Be '0oaCLIENT'
+                $t.ExpiresUtc | Should-BeGreaterThan $before.AddSeconds(3500)
+            }
+        }
+
+        It 'returns just the string with -AsPlainText' {
+            # Deliberately not the default: the object carries context, the bare string is a live
+            # bearer credential and nothing else.
+            InModuleScope TestEnvironment {
+                $t = Get-OktaAccessToken -CredentialPath 'x' -AsPlainText
+                $t | Should-Be 'eyJACCESS'
+                $t | Should-HaveType ([string])
+            }
+        }
+
+        It 'passes the vault password through when the key lives in a vault' {
+            InModuleScope TestEnvironment {
+                $vaultPassword = ConvertTo-SecureString 'vault' -AsPlainText -Force
+                $null = Get-OktaAccessToken -CredentialPath 'x' -VaultPassword $vaultPassword
+
+                Should-Invoke Import-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
+                    $null -ne $VaultPassword
+                }
+            }
+        }
+
+        It 'falls back to the connected org when only a connection is available' {
+            InModuleScope TestEnvironment {
+                Mock Get-OktaConnection { @{ OrgUrl = 'https://trial-9.okta.com' } }
+
+                $null = Get-OktaAccessToken
+
+                Should-Invoke Get-OktaCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $OrgUrl -eq 'https://trial-9.okta.com'
+                }
+            }
         }
     }
 
-    It 'throws with guidance when there is nothing to locate the credential by' {
-        InModuleScope TestEnvironment {
-            Mock Get-OktaConnection { $null }
+    Context 'Error Handling' {
 
-            { Get-OktaAccessToken } | Should-Throw -ExceptionMessage '*connect first*'
+        It 'throws when the token endpoint returns no access_token' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest { [PSCustomObject]@{ token_type = 'Bearer' } }
+
+                { Get-OktaAccessToken -CredentialPath 'x' } |
+                    Should-Throw -ExceptionMessage '*no access_token*'
+            }
         }
-    }
 
-    It 'falls back to the connected org when only a connection is available' {
-        InModuleScope TestEnvironment {
-            Mock Get-OktaConnection { @{ OrgUrl = 'https://trial-9.okta.com' } }
+        It 'throws when the credential records no scopes and none were passed' {
+            # Asking for nothing yields a token that is authorised for nothing, which fails later
+            # and further away.
+            InModuleScope TestEnvironment {
+                Mock Import-OktaAppCredential {
+                    [PSCustomObject]@{
+                        orgUrl = 'https://trial-1.okta.com'; clientId = '0oaX'; appId = '0oaX'
+                        scopes = @(); privateJwk = [PSCustomObject]@{ kid = 'k'; d = 'x' }
+                    }
+                }
 
-            $null = Get-OktaAccessToken
+                { Get-OktaAccessToken -CredentialPath 'x' } |
+                    Should-Throw -ExceptionMessage '*records no scopes*'
+            }
+        }
 
-            Should-Invoke Get-OktaCredentialPath -Times 1 -Exactly -ParameterFilter {
-                $OrgUrl -eq 'https://trial-9.okta.com'
+        It 'throws with guidance when there is nothing to locate the credential by' {
+            InModuleScope TestEnvironment {
+                Mock Get-OktaConnection { $null }
+
+                { Get-OktaAccessToken } | Should-Throw -ExceptionMessage '*connect first*'
             }
         }
     }

@@ -128,7 +128,24 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Entra\Split-EntraOwnedObject.Tests.ps1` | That an app the connected identity does not own is set aside before anything is deleted, and that one whose owners cannot be read is attempted |
 | `Providers\Entra\Remove-EntraEnvironment.Tests.ps1` | That `-WhatIf` beats `-Force`, the licence-before-group, untrust-before-delete and units-last ordering, and that the bin purge spares objects that are not ours |
 | `Providers\Entra\New-EntraEnvironment.Tests.ps1` | Step ordering, `-Skip`, failure isolation, and a backstop that fails loudly if any step escapes the mocks and reaches a real tenant |
-| `Providers\Okta\Test-OktaSeededObject.Tests.ps1` | The second proof of each Okta type that has no tag of its own: the object the seed makes is proved, and the same object with one thing changed to somebody else's is not; that a seed step leaves such an object as it is; and that a group which cannot be read is an error, not a proof |
+| `Providers\Okta\Test-OktaSeededObject.Tests.ps1` | The second proof of each Okta type that has no tag of its own: the object the seed makes is proved, and the same object with one thing changed to somebody else's is not; and that a group which cannot be read is an error, not a proof |
+| `Providers\Okta\Get-OktaSeededObject.Tests.ps1` | That an object with only the name is left out, and named in a warning when asked |
+| `Providers\Okta\Select-OktaSeededObject.Tests.ps1` | That a name which belongs to somebody else is an error |
+| `Providers\Okta\Get-OktaSchemaPath.Tests.ps1` | That a user type which only has the name does not lend its schema |
+| `Providers\Okta\Get-OktaLinkedObjectName.Tests.ps1` | The identifier a linked object gets from the prefix and its name |
+| `Providers\Okta\Get-OktaSeededApp.Tests.ps1` | That an app is claimed by its tag or its URL's domain, never by the prefix alone, and the service app only on request |
+| `Providers\Okta\Get-OktaServiceApp.Tests.ps1` | That the private key is returned only when asked for, and an unencrypted one is warned about |
+| `Providers\Okta\Import-OktaAppCredential.Tests.ps1` | That a version 1 file is still read with a warning, and one whose parts disagree is refused |
+| `Providers\Okta\New-OktaRsaKeyPair.Tests.ps1` | That no private member reaches the public JWK |
+| `Providers\Okta\New-OktaGroupRule.Tests.ps1` | The target group resolved from the CSV key to an id, the expression sent verbatim, and an active rule deactivated before an update, and a name that belongs to somebody else left as it is and reported |
+| `Providers\Okta\New-OktaTrustedOrigin.Tests.ps1` | The scope list split into scopes, and every origin under a reserved domain, and a name that belongs to somebody else left as it is and reported |
+| `Providers\Okta\New-OktaEventHook.Tests.ps1` | The event list split into items, and hooks at a host that resolves, and a name that belongs to somebody else left as it is and reported |
+| `Providers\Okta\New-OktaNetworkZone.Tests.ps1` | The gateway type inferred from the shape of each value, and a name that belongs to somebody else left as it is and reported |
+| `Providers\Okta\New-OktaPolicy.Tests.ps1` | That a group which does not resolve never leaves a policy without a group condition, which would apply to the whole org, and a name that belongs to somebody else left as it is and reported |
+| `Providers\Okta\New-OktaUserType.Tests.ps1` | The create sent through the request that waits out a previous type's deletion, and a name that belongs to somebody else left as it is and reported |
+| `Providers\Okta\New-OktaLinkedObject.Tests.ps1` | The direction of each link, and a definition the seed did not make refused, with nobody linked by it |
+| `Providers\Okta\Revoke-OktaApiToken.Tests.ps1` | That one token is deleted, and none under `-WhatIf` |
+| `Providers\Okta\Test-OktaPrerequisite.Tests.ps1` | That a tenant full of the seed's own users can be seeded again, and one full of other people's cannot |
 | `Providers\AD\SeedData.Tests.ps1` | The shape and referential integrity of all 1,114 rows in the four AD files it reads: the 20-character `sAMAccountName` cap, the tier on every user with the shared people Core, dangling managers and group nesting, group scopes AD will actually accept, and that the people are still shared with the Entra data |
 | `Providers\AD\Remove-ADEnvironment.Tests.ps1` | That `-WhatIf` beats `-Force`, that the group sweep searches the whole container rather than one sub-OU, and that a search which fails is an error while a container that is not there is not |
 | `Providers\AD\Test-ADTestNotFoundError.Tests.ps1` | That an object which is not there is told from a server that cannot answer, by the category or code the real cmdlets give and never by the message |
@@ -172,8 +189,6 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\FreeIPA\New-FreeIPAPasswordPolicy.Tests.ps1` | One password policy per seeded group in the API's attribute names, and never the global policy |
 | `Providers\FreeIPA\New-FreeIPAService.Tests.ps1` | Services forced on seeded hosts, and delegation targets created before the rules that name them |
 | `Providers\FreeIPA\New-FreeIPANetgroup.Tests.ps1` | That every netgroup exists before any is given members |
-| `Providers\FreeIPA\New-FreeIPAGroup.Tests.ps1` | Depth order, the prefix and the marker on every create, the type flags, nesting applied as membership of the parent after every group exists, a re-run that modifies rather than adds, and 'already a member' treated as success |
-| `Providers\FreeIPA\New-FreeIPAHostgroup.Tests.ps1` | That a parent host group exists before its children are nested under it in one call, a re-run modifies rather than duplicates, and `-WhatIf` creates nothing |
 | `Providers\FreeIPA\New-FreeIPAIdView.Tests.ps1` | Views before their overrides with only the fields a row fills, and the Default Trust View never named |
 | `Providers\FreeIPA\New-FreeIPAOtpToken.Tests.ps1` | Tokens enrolled with the QR code suppressed, and the secret never kept or returned |
 | `Providers\FreeIPA\New-FreeIPAAutomemberRule.Tests.ps1` | Conditions with the exclusive regex kept apart, and the rebuild scoped to the seeded entries by name in batches |
