@@ -1,11 +1,12 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    Groups are the containers everything else joins, and two things about them are easy to get silently wrong: a child nested before its parent exists, and a
-    re-run that creates a duplicate or changes a type FreeIPA cannot change. Pinned: depth
-    order, the prefix and the marker on every create, the type flags, nesting applied as
-    membership of the parent after every group exists, a re-run that modifies rather than
-    adds and tolerates an empty modlist, and the 'already a member' answer treated as success.
+    Groups are the containers everything else joins, and two things about them are easy to get
+    silently wrong: a child nested before its parent exists, and a re-run that creates a
+    duplicate or changes a type FreeIPA cannot change. Pinned: depth order, the prefix and the
+    marker on every create, the type flags, nesting applied as membership of the parent after
+    every group exists, a re-run that modifies rather than adds and tolerates an empty modlist,
+    and the 'already a member' answer treated as success.
 #>
 
 BeforeAll {

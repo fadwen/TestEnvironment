@@ -172,6 +172,8 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\FreeIPA\New-FreeIPAPasswordPolicy.Tests.ps1` | One password policy per seeded group in the API's attribute names, and never the global policy |
 | `Providers\FreeIPA\New-FreeIPAService.Tests.ps1` | Services forced on seeded hosts, and delegation targets created before the rules that name them |
 | `Providers\FreeIPA\New-FreeIPANetgroup.Tests.ps1` | That every netgroup exists before any is given members |
+| `Providers\FreeIPA\New-FreeIPAGroup.Tests.ps1` | Depth order, the prefix and the marker on every create, the type flags, nesting applied as membership of the parent after every group exists, a re-run that modifies rather than adds, and 'already a member' treated as success |
+| `Providers\FreeIPA\New-FreeIPAHostgroup.Tests.ps1` | That a parent host group exists before its children are nested under it in one call, a re-run modifies rather than duplicates, and `-WhatIf` creates nothing |
 | `Providers\FreeIPA\New-FreeIPAIdView.Tests.ps1` | Views before their overrides with only the fields a row fills, and the Default Trust View never named |
 | `Providers\FreeIPA\New-FreeIPAOtpToken.Tests.ps1` | Tokens enrolled with the QR code suppressed, and the secret never kept or returned |
 | `Providers\FreeIPA\New-FreeIPAAutomemberRule.Tests.ps1` | Conditions with the exclusive regex kept apart, and the rebuild scoped to the seeded entries by name in batches |

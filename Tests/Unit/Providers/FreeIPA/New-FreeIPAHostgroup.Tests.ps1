@@ -50,15 +50,20 @@ Describe 'New-FreeIPAHostgroup' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'modifies an existing host group and creates nothing under -WhatIf' {
+        It 'modifies an existing host group' {
             InModuleScope TestEnvironment {
                 Mock Get-FreeIPASeededObject { @([PSCustomObject]@{ cn = @('zz-test-all-servers'); description = @('Every server [ZZ-TEST-seed]') }) }
                 $r = New-FreeIPAHostgroup -HostgroupName all-servers -PassThru -Confirm:$false
                 $r.UpdatedHostgroups | Should-Be 1
                 Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'hostgroup_mod' }
+            }
+        }
 
+        It 'creates nothing under -WhatIf' {
+            # With no host group in the realm, so the create path is the one -WhatIf has to stop.
+            InModuleScope TestEnvironment {
                 $null = New-FreeIPAHostgroup -WhatIf
-                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -like '*_add*' }
+                Should-NotInvoke Invoke-FreeIPARequest
             }
         }
     }
