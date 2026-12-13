@@ -127,7 +127,9 @@
         None.
 
     .OUTPUTS
-        Hashtable containing summary of operations performed
+        ADEnvironmentResult. Only when -PassThru is supplied: CorrelationId, StartTime, EndTime,
+        Duration, Summary with the operation counts, and Operations with each step's Attempted,
+        Success and Results.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -155,7 +157,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([System.Collections.Hashtable])]
+    [OutputType('ADEnvironmentResult')]
     param(
         [ValidateSet('OUStructure', 'Users', 'Devices', 'ServiceAccounts', 'Groups',
             'PasswordPolicies', 'Dns')]
@@ -210,6 +212,7 @@
             Write-TestMessage -Message "Active Directory Test Environment Creation" -Type Header
 
             $results = @{
+                PSTypeName = 'ADEnvironmentResult'
                 CorrelationId = $correlationId
                 StartTime = Get-Date
                 Operations = @{

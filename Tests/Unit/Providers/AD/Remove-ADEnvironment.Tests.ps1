@@ -443,6 +443,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
             It 'reports the cancellation, with nothing removed' {
                 InModuleScope TestEnvironment {
                     $result = Remove-ADEnvironment -PassThru
+                    $result | Should-HaveType 'ADTeardownResult'
                     $result.Cancelled | Should-BeTrue
                     $result.TotalRemoved | Should-Be 0
                 }
@@ -453,6 +454,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 # working out which one it was handed.
                 InModuleScope TestEnvironment {
                     $result = Remove-ADEnvironment -Force -PassThru
+                    $result | Should-HaveType 'ADTeardownResult'
                     $result.Cancelled | Should-BeFalse
                 }
             }

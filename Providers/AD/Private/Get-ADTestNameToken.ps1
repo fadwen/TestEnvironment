@@ -39,8 +39,8 @@ function Get-ADTestNameToken {
         None.
 
     .OUTPUTS
-        System.String[], the tokens a password for this account must not contain. Empty when
-        the name yields nothing long enough to matter.
+        System.String, one for each token a password for this account must not contain.
+        Nothing when the name yields nothing long enough to matter.
 
     .EXAMPLE
         Get-ADTestNameToken -DisplayName 'ZZ-TEST-Web Application Service' -SamAccountName 'svc-webapp'
@@ -56,7 +56,7 @@ function Get-ADTestNameToken {
     #>
 
     [CmdletBinding()]
-    [OutputType([string[]])]
+    [OutputType([string])]
     param(
         [Parameter()]
         [AllowNull()]

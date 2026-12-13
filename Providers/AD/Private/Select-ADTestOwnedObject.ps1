@@ -29,7 +29,7 @@ function Select-ADTestOwnedObject {
         System.Object. Directory objects, each read with adminDescription among its properties.
 
     .OUTPUTS
-        The subset carrying the seed tag.
+        The directory objects carrying the seed tag, one at a time, as they were passed in.
 
     .EXAMPLE
         $groups | Select-ADTestOwnedObject -Kind group
@@ -45,7 +45,7 @@ function Select-ADTestOwnedObject {
     #>
 
     [CmdletBinding()]
-    [OutputType([object[]])]
+    [OutputType([object])]
     param(
         [Parameter(ValueFromPipeline = $true)]
         [AllowNull()]

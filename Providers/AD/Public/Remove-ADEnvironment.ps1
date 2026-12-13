@@ -87,7 +87,9 @@
         None.
 
     .OUTPUTS
-        Hashtable with removal results and statistics
+        ADTeardownResult. Only when -PassThru is supplied: the removal counts, TotalRemoved,
+        Errors, OUsRequested, and Cancelled, which is true when the run was refused at the
+        confirmation and nothing was removed.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -104,7 +106,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([System.Collections.Hashtable])]
+    [OutputType('ADTeardownResult')]
     param(
         [Parameter()]
         [ValidateSet('Users', 'Devices', 'ServiceAccounts', 'Groups', 'PasswordPolicies',
@@ -208,6 +210,7 @@
             # otherwise see.
             if ($PassThru) {
                 return [PSCustomObject]@{
+                    PSTypeName = 'ADTeardownResult'
                     CorrelationId = $correlationId
                     Cancelled = $true
                     UsersRemoved = 0
@@ -1004,6 +1007,7 @@
 
             # Create summary
             $results = @{
+                PSTypeName = 'ADTeardownResult'
                 CorrelationId = $correlationId
                 # Present on both paths, so a caller can branch on one key without having to
                 # know which shape it was handed.
