@@ -56,7 +56,7 @@
             switch ($result.Action) {
                 'Created' { $results.Created.Add($script:ADTestRootName) }
                 'Skipped' { $results.Skipped.Add($script:ADTestRootName) }
-                'Failed' { $results.Failed.Add("{0}: {1}" -f $script:ADTestRootName, $result.Message) }
+                'Failed' { $results.Failed.Add(('{0}: {1}' -f $script:ADTestRootName, $result.Message)) }
             }
 
             $testDataOU = "OU=$($script:ADTestRootName),$($domain.DomainDN)"

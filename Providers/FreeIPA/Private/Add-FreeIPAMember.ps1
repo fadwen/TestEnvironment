@@ -83,7 +83,7 @@ function Add-FreeIPAMember {
     if ($outcome -and $outcome.PSObject.Properties['completed']) { $result.Completed = [int]$outcome.completed }
     foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
         if ($failure -like '*already a member*') { continue }
-        $result.Errors.Add('{0} on {1}: {2}' -f $Method, $Name, $failure)
+        $result.Errors.Add(('{0} on {1}: {2}' -f $Method, $Name, $failure))
     }
     return Complete-TestResult -Result $result
 }

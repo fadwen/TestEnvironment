@@ -626,6 +626,23 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         @($errors).Count | Should-Be 0
     }
 
+    It '<Name> formats no method argument with an -f that the argument commas cut short' -ForEach $script:FunctionFile {
+        # In .Add('{0}: {1}' -f $a, $b) the commas end the argument, so -f is given $a alone and
+        # throws on {1}, the first time the line runs. That is usually an error path no test
+        # reached, so the step fails at the moment it should be reporting a failure.
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$null)
+        $calls = @($ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                    $node.Arguments.Count -gt 1 -and
+                    $node.Arguments[0] -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $node.Arguments[0].Operator -eq 'Format'
+                }, $true))
+        $lines = @(foreach ($call in $calls) { $call.Extent.StartLineNumber })
+
+        $lines | Should-BeCollection -Count 0 -Because "wrap the -f in parentheses of its own on line(s) $($lines -join ', ')"
+    }
+
     It '<Name> shadows no existing cmdlet' -ForEach $script:FunctionFile {
         # A private helper called Get-Content would be loaded ahead of the real one for every
         # other function in the module, and nothing would say so.

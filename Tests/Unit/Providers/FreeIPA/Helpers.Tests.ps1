@@ -198,6 +198,28 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
             }
         }
     }
+
+    Context 'Error Handling' {
+
+        It 'names the method, the target and the reason of a member the realm refused' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    '{"completed": 0, "failed": {"member": {"user": [["ghost", "no such entry"]]}}}' |
+                        ConvertFrom-Json
+                }
+                $memberArgs = @{
+                    Method = 'group_add_member'
+                    Name = 'zz-test-all-staff'
+                    Members = @{ user = @('ghost') }
+                    Connection = @{ BaseUrl = 'https://ipa.example.com' }
+                }
+                $added = Add-FreeIPAMember @memberArgs
+
+                @($added.Errors) | Should-BeCollection -Count 1
+                @($added.Errors)[0] | Should-BeLikeString 'group_add_member on zz-test-all-staff: *ghost*no such entry*'
+            }
+        }
+    }
 }
 
 Describe 'Connect-FreeIPASession' -Tag 'Unit', 'Private' {

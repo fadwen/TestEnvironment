@@ -197,6 +197,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A FreeIPA member the realm refused, or an AD root OU that could not be created, ended the step.**
+  The message for either was built with `-f` inside a method call's argument list, where the commas
+  cut the format arguments short, so the step threw `Error formatting a string` at the moment it
+  should have recorded the failure and gone on. The failure is now recorded with its reason, and a
+  contract test refuses the pattern in every shipped function. (#283)
+
 - **`New-TestEnvironment -Provider Entra` no longer calls a step completed when its objects failed.**
   A step that wrote an error for an object Graph refused was still `Completed`, so a seed in which
   every device was refused ended with no failure named. A step that writes an error is now
