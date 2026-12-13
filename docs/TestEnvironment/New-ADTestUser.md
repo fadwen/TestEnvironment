@@ -259,7 +259,10 @@ This command does not accept pipeline input.
 
 ### System.Management.Automation.PSObject
 
-Only when -PassThru is supplied: creation results and statistics per batch.
+Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count
+the accounts made and those that already existed, of TotalUsers; ManagersSet and PhotosAdded count
+the managers and photos written. Errors holds one message for each user, manager or photo that
+could not be written; the step succeeded when it is empty.
 
 ## NOTES
 

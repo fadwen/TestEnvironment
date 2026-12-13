@@ -18,7 +18,8 @@
         The steps are held as a table in dependency order, and every step is attempted, recorded
         and reported the same way. A step that throws, or that returns errors for some of its
         objects, is recorded as failed and the run goes on, unless the domain controller stopped
-        answering during it, in which case the run stops and says so once. This is the main entry point for setting up the entire test environment.
+        answering during it, in which case the run stops and says so once. This is the main entry
+        point for setting up the entire test environment.
 
     .PARAMETER Skip
         Specify which components to skip during creation. Valid values:

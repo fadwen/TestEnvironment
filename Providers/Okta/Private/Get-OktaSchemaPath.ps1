@@ -12,13 +12,11 @@
         why almost every script only ever touches that one and silently misses the rest.
 
         A type of the seed's name that is not proved to be the seed's is refused, because the
-        caller writes attributes into the schema and teardown deletes them from it.
+        caller writes attributes into the schema and teardown deletes them from it. The name is
+        built from the prefix of the connection, the one the proof reads.
 
     .PARAMETER UserTypeKey
         The CSV user type key, for example Contractor. Empty or absent means the default type.
-
-    .PARAMETER Prefix
-        The connection prefix, used to build the type's API name
 
     .INPUTS
         None.
@@ -27,12 +25,12 @@
         String path to the schema
 
     .EXAMPLE
-        Get-OktaSchemaPath -Prefix 'OKTALAB'
+        Get-OktaSchemaPath
 
         Returns the default user schema path
 
     .EXAMPLE
-        Get-OktaSchemaPath -UserTypeKey 'Contractor' -Prefix 'OKTALAB'
+        Get-OktaSchemaPath -UserTypeKey 'Contractor'
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -43,23 +41,22 @@
     param(
         [Parameter()]
         [AllowEmptyString()]
-        [string]$UserTypeKey,
-
-        [Parameter(Mandatory = $true)]
-        [string]$Prefix
+        [string]$UserTypeKey
     )
 
     if ([string]::IsNullOrWhiteSpace($UserTypeKey)) {
         return '/api/v1/meta/schemas/user/default'
     }
 
-    $typeName = Get-OktaUserTypeName -Prefix $Prefix -UserTypeKey $UserTypeKey
-    $match = @(Get-OktaSeededObject -Type UserTypes -Connection (Get-OktaConnection) |
+    $connection = Get-OktaConnection
+    $typeName = Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey $UserTypeKey
+    $match = @(Get-OktaSeededObject -Type UserTypes -Connection $connection |
             Where-Object { $_.name -eq $typeName })
 
     if ($match.Count -eq 0) {
-        throw ("No seeded user type '$typeName' exists, so its schema cannot be reached. Run " +
-            'New-OktaUserType first.')
+        throw ("No user type '$typeName' is proved to be the seed's, so its schema is not written. " +
+            'If none exists, run New-OktaUserType. If one does, it is somebody else''s: rename or ' +
+            'delete it by hand.')
     }
 
     if (-not $match[0]._links -or -not $match[0]._links.schema -or -not $match[0]._links.schema.href) {

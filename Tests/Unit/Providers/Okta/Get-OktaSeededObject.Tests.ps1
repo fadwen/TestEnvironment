@@ -72,5 +72,43 @@ Describe 'Get-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 $found.name | Should-BeCollection @('ZZ-TEST-OKTA_SIGN_ON', 'ZZ-TEST-PASSWORD')
             }
         }
+
+        It 'asks for every policy type the seed data creates' {
+            InModuleScope TestEnvironment {
+                $dataFolder = Join-Path -Path $TestDrive -ChildPath 'data'
+                $null = New-Item -ItemType Directory -Path $dataFolder -Force
+                $rows = '"Name","Type"', '"A","OKTA_SIGN_ON"', '"B","MFA_ENROLL"', '"C","MFA_ENROLL"'
+                Set-Content -LiteralPath (Join-Path -Path $dataFolder -ChildPath 'OktaPolicies.csv') -Value $rows
+                $script:DataFolder = $dataFolder
+                Mock Get-OktaDataPath { $script:DataFolder }
+                Mock Invoke-OktaRequest { }
+
+                $null = @(Get-OktaSeededObject -Type Policies -Connection $script:Tenant)
+
+                Should-Invoke Invoke-OktaRequest -Times 2 -Exactly
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Query.type -eq 'MFA_ENROLL'
+                }
+            }
+        }
+
+        It 'lists the seeded groups once for all the group rules it proves' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    foreach ($ruleName in 'ZZ-TEST-Rule-Contractors', 'ZZ-TEST-Rule-Engineering') {
+                        $targets = [PSCustomObject]@{ groupIds = @('g1') }
+                        [PSCustomObject]@{ id = $ruleName; name = $ruleName
+                            actions = [PSCustomObject]@{ assignUserToGroups = $targets }
+                        }
+                    }
+                }
+                Mock Get-OktaSeededGroup { @([PSCustomObject]@{ id = 'g1' }) }
+
+                $found = @(Get-OktaSeededObject -Type GroupRules -Connection $script:Tenant)
+
+                $found | Should-BeCollection -Count 2
+                Should-Invoke Get-OktaSeededGroup -Times 1 -Exactly
+            }
+        }
     }
 }
