@@ -1,0 +1,146 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    New-ADTestDevice creates its computers on background jobs. Here Start-Job is mocked with a body
+    that runs the job's script block in this session, so what the block does is tested against
+    mocked directory cmdlets. What a real job cannot see - module scope - is the contract suite's.
+#>
+
+BeforeAll {
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Write-TestMessage { }
+            Mock Write-Host { }
+            Mock Write-Progress { }
+            Mock Start-Sleep { }
+            Mock Get-ADTestDomain { @{ DNSName = 'lab.local'; DomainDN = 'DC=lab,DC=local'; ForestDN = 'DC=lab,DC=local' } }
+            Mock Import-Csv {
+                foreach ($name in 'WS-01', 'WS-02') {
+                    [PSCustomObject]@{
+                        DeviceName = $name; DeviceType = 'Workstation'; AssignedUser = 'Ada Byron'; Office = 'Oslo'
+                        Description = 'A workstation'; OperatingSystem = ''; SerialNumber = ''; AssetTag = ''
+                        Manufacturer = ''; Model = ''; Department = ''; Enabled = 'TRUE'
+                    }
+                }
+            }
+
+            Mock Start-Job {
+                $script:JobArguments = $ArgumentList
+                [PSCustomObject]@{ Name = $Name; State = 'Completed'; Output = (& $ScriptBlock @ArgumentList) }
+            }
+            Mock Receive-Job -RemoveParameterType Job { $Job.Output }
+            Mock Remove-Job -RemoveParameterType Job { }
+
+            Mock Import-Module { }
+            Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ Name = 'Workstations' } }
+            Mock Get-ADUser { [PSCustomObject]@{ DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local' } }
+            $script:Made = [System.Collections.Generic.List[string]]::new()
+            Mock Get-ADComputer { @($script:Made | Where-Object { $Filter -like "*'$_'*" }) }
+            Mock New-ADComputer { $script:Made.Add($Name) }
+
+            # Loses the connection as many times as a test asks, when the owner of WS-01 is written.
+            $script:OwnerFailuresLeft = 0
+            Mock Set-ADComputer {
+                if ($ManagedBy -and $Identity -eq 'WS-01' -and $script:OwnerFailuresLeft -gt 0) {
+                    $script:OwnerFailuresLeft--
+                    throw ('A connection to the directory on which to process the request was unavailable. ' +
+                        'This is likely a transient condition.')
+                }
+            }
+        }
+    }
+
+    AfterEach {
+        InModuleScope TestEnvironment { $script:ADConnection = $null; Set-ADTestServerPin -Clear }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'creates every device with its owner' {
+            InModuleScope TestEnvironment {
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                $r.CreatedDevices | Should-Be 2
+                @($r.Errors) | Should-BeCollection -Count 0
+                Should-Invoke New-ADComputer -Times 2 -Exactly
+                Should-Invoke Set-ADComputer -Times 2 -Exactly -ParameterFilter {
+                    $ManagedBy -eq 'CN=Ada Byron,DC=lab,DC=local'
+                }
+            }
+        }
+
+        It 'sends the calls of a job to the controller the connection chose' {
+            # The session's pin does not travel to a job, and discovery there handed back a
+            # controller that was registered and switched off.
+            InModuleScope TestEnvironment {
+                $script:ADConnection = [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Server = 'dc01.lab.local' }
+
+                $null = New-ADTestDevice -PassThru -Confirm:$false
+
+                Should-Invoke New-ADComputer -Times 2 -Exactly -ParameterFilter { $Server -eq 'dc01.lab.local' }
+            }
+        }
+
+        It 'lists a device whose owner is not seeded, and does not call it an error' {
+            # -Tier Core leaves out every person the devices belong to.
+            InModuleScope TestEnvironment {
+                Mock Get-ADUser { }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                $r.CreatedDevices | Should-Be 2
+                @($r.OwnersNotFound) | Should-BeCollection @('WS-01', 'WS-02')
+                @($r.Errors) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'writes the owner again when the first attempt lost its connection' {
+            InModuleScope TestEnvironment {
+                $script:OwnerFailuresLeft = 1
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 0
+                $r.CreatedDevices | Should-Be 2
+                Should-Invoke New-ADComputer -Times 2 -Exactly
+                Should-Invoke Set-ADComputer -Times 2 -Exactly -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-01' }
+                Should-Invoke Set-ADComputer -Times 1 -Exactly -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-02' }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'keeps the error when the second attempt loses its connection too' {
+            InModuleScope TestEnvironment {
+                $script:OwnerFailuresLeft = 2
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString 'Managed by error for WS-01: *transient condition*'
+            }
+        }
+
+        It 'reports a device whose OU cannot be read, and creates nothing for it' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADOrganizationalUnit { throw 'Directory object not found' }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 2
+                $r.Errors[0] | Should-BeLikeString 'OU check error for WS-01: *Directory object not found'
+                Should-NotInvoke New-ADComputer
+            }
+        }
+    }
+}

@@ -29,6 +29,9 @@ New-ADTestUser [[-BatchSize] <int>] [[-ThrottleLimit] <int>] [[-AccountPassword]
 Creates user accounts in Active Directory based on data from ADUsers.csv. Users are placed in
 appropriate department OUs and configured with photos, manager relationships, and other attributes.
 
+A user that lost the connection to the directory while it was created, or while its manager was set,
+is tried once more after the batches. What still failed is in Errors.
+
 ## EXAMPLES
 
 ### Example 1: Creates all users from ADUsers.csv

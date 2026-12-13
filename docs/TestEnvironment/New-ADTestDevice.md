@@ -28,6 +28,10 @@ New-ADTestDevice [[-BatchSize] <int>] [[-ThrottleLimit] <int>] [-PassThru] [-Wha
 Creates computer objects in Active Directory based on data from ADDevices.csv. Devices are placed in
 appropriate type OUs (Workstations, Servers, etc.).
 
+A device that lost the connection to the directory while it was created, or while its owner was set,
+is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
+the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.
+
 ## EXAMPLES
 
 ### Example 1: Creates all devices from ADDevices.csv using default batch size

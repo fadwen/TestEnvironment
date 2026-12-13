@@ -160,6 +160,9 @@
                     "user creation") -Type Warning
             }
 
+            # What every seed step calls the rows it could not do. Failed keeps its name for callers.
+            $results.Errors = $results.Failed
+
             # Display summary
             Write-Verbose "TestData OU Structure:"
             Write-Verbose "  TestData"

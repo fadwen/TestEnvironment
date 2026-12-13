@@ -120,7 +120,9 @@ A job and a worker runspace both start without this session's state: `$script:An
 there, and in a job the module's functions are undefined as well, and neither fails loudly. The AD
 provider once did this for its prefix: a live run created 688 computers with no prefix and silently
 failed to create all 296 users. Pass values through `-ArgumentList` on a job and `-Parameter` on the
-pool. A contract test walks every `Start-Job` body for `$script:` reads and module-function calls,
+pool. The same goes for the controller the AD connection pins its calls to: the pin is module scope,
+so every AD job takes `$Server` and sets its own, or discovery in the job hands back a controller
+that is registered and switched off. A contract test walks every `Start-Job` body for `$script:` reads and module-function calls,
 and every `Invoke-TestParallel` block for `$script:` reads. Through `Tests/Helpers/CommandAst.ps1`
 it reads every block a call is given, on the call or in a splatted table whatever the key, and fails
 a splat whose table it cannot read as well as a call with no block. It follows the variable along

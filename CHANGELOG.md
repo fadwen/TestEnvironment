@@ -166,6 +166,22 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestEnvironment -Provider AD` no longer reports success for a step that returned errors.**
+  The organisational unit, user, device, service account, group and edge case steps counted as
+  successful unless they threw, so a seed that lost objects ended with every operation completed and
+  `Test environment creation complete!`. Every step is now judged by the errors it returns, and one
+  error names the step and its first five. The deny-logon policy is still created when one service
+  account failed. `New-ADTestOUStructure` returns its failures in `Errors` as well as `Failed`. (#263)
+- **The Active Directory user and device jobs use the domain controller the connection chose.** The
+  choice did not reach the background jobs, which discovered a controller of their own and could get
+  one that is registered in DNS and switched off. A row that still loses its connection is tried
+  once more. An error that cost a device its owner was dropped without a word when another device
+  was retried, and is now reported. (#263)
+- **A lost connection no longer puts a seeded user in the domain's Users container.** The user step
+  took any error from reading the department's organisational unit to mean that it did not exist.
+  (#263)
+- **A device whose owner is not seeded is listed, not reported as an error.** `New-ADTestDevice`
+  names such devices in `OwnersNotFound`. With `-Tier Core` that is every device with an owner. (#263)
 - **The Active Directory vault removal lets `-WhatIf` beat `-Force` by itself.** Its two steps,
   deleting the module's secrets with the vault and resetting the SecretStore, were guarded by
   "`-Force` or `ShouldProcess`", so `-Force` skipped `ShouldProcess` and `-WhatIf` could not stop

@@ -36,7 +36,7 @@ BeforeDiscovery {
         @{ Name = 'New-ADTestSecurityGroups'; LookupCount = 5 }
         @{ Name = 'Resolve-ADTestGroupMember'; LookupCount = 1 }
         @{ Name = 'New-ADTestUser'; LookupCount = 1 }
-        @{ Name = 'New-ADTestDevice'; LookupCount = 2 }
+        @{ Name = 'New-ADTestDevice'; LookupCount = 1 }
         @{ Name = 'New-ADTestServiceAccount'; LookupCount = 1 }
         @{ Name = 'New-ADTestPasswordPolicy'; LookupCount = 1 }
         @{ Name = 'New-ADTestEdgeCase'; LookupCount = 1 }
@@ -229,7 +229,7 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
 
     It 'passes the seed root OU into the manager job' {
         $text = Get-Content -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\AD\Public\New-ADTestUser.ps1') -Raw
-        $text | Should-MatchString 'param\([^)]*\$SeedRoot\)'
+        $text | Should-MatchString 'param\([^)]*\$SeedRoot[,)]'
         $text | Should-MatchString '"OU=\$\(\$script:ADTestRootName\),\$\(\$domain\.DomainDN\)"'
     }
 

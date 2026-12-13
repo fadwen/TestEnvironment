@@ -1,0 +1,52 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    New-ADTestOUStructure creates the tree everything else is placed in. A part of it that failed
+    has to reach New-ADEnvironment under the name every step uses for its failures.
+#>
+
+BeforeAll {
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+Describe 'New-ADTestOUStructure' -Tag 'Unit', 'Public' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Write-TestMessage { }
+            Mock Write-Host { }
+            Mock Get-ADTestDomain { @{ DNSName = 'lab.local'; DomainName = 'lab.local'; DomainDN = 'DC=lab,DC=local' } }
+            Mock New-ADTestOU { [PSCustomObject]@{ Action = 'Created'; Message = '' } }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'reports no error for a tree that was created' {
+            InModuleScope TestEnvironment {
+                $r = New-ADTestOUStructure -PassThru -Confirm:$false
+
+                $r.Created | Should-ContainCollection @('Devices\Printers')
+                @($r.Errors) | Should-BeCollection -Count 0
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'returns an OU that failed in Errors as well as in Failed' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestOU -ParameterFilter { $Name -eq 'Printers' } { [PSCustomObject]@{ Action = 'Failed'; Message = 'access denied' } }
+
+                $r = New-ADTestOUStructure -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection @('Devices\Printers: access denied')
+                @($r.Failed) | Should-BeCollection @('Devices\Printers: access denied')
+            }
+        }
+    }
+}

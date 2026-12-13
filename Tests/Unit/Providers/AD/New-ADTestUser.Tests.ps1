@@ -1,9 +1,10 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    New-ADTestUser creates its users on background jobs, which a unit test cannot stand in for. The
-    decisions it makes before any job starts are in Select-ADTestSeedUser and tested there. What the
-    command itself is held to is that it asks that helper for the tier it was given.
+    New-ADTestUser creates its users on background jobs. The decisions it makes before any job starts
+    are in Select-ADTestSeedUser and tested there. Here Start-Job is mocked with a body that runs the
+    job's script block in this session, against mocked directory cmdlets. What a real job cannot see
+    - module scope - is the contract suite's.
 #>
 
 BeforeAll {
@@ -15,6 +16,51 @@ BeforeAll {
 }
 
 Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
+
+    BeforeAll {
+        InModuleScope TestEnvironment {
+            function script:Set-TestUserSeed {
+                # One user with a manager, and jobs that run their block in this session.
+                $script:ADConnection = [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Server = 'dc01.lab.local' }
+                $script:FailuresLeft = @{}
+                $fail = {
+                    param($name)
+                    if ($script:FailuresLeft[$name] -gt 0) {
+                        $script:FailuresLeft[$name]--
+                        throw 'This is likely a transient condition.'
+                    }
+                }
+                $script:FailOnce = $fail
+                Mock Write-TestMessage { }
+                Mock Write-Host { }
+                Mock Write-Progress { }
+                Mock Start-Sleep { }
+                Mock Import-Module { }
+                Mock Get-ADTestDomain { @{ DNSName = 'lab.local'; DomainDN = 'DC=lab,DC=local'; ForestDN = 'DC=lab,DC=local' } }
+                Mock Select-ADTestSeedUser {
+                    $row = [PSCustomObject]@{ Name = 'Ada Byron'; SamAccountName = 'abyron'; Manager = 'CN=Grace Hopper'; Department = 'IT'; Enabled = 'TRUE' }
+                    [PSCustomObject]@{ Users = @($row); ManagerAssignments = @($row) }
+                }
+                Mock Start-Job {
+                    [PSCustomObject]@{ Name = $Name; State = 'Completed'; Output = (& $ScriptBlock @ArgumentList) }
+                }
+                Mock Receive-Job -RemoveParameterType Job { $Job.Output }
+                Mock Remove-Job -RemoveParameterType Job { }
+                Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ Name = 'IT' } }
+                Mock Get-ADUser { if ($Filter -like 'Name -eq*') { [PSCustomObject]@{ DistinguishedName = 'CN=Grace Hopper,DC=lab,DC=local' } } }
+                Mock New-ADUser { & $script:FailOnce 'New-ADUser' }
+                Mock Set-ADUser { & $script:FailOnce 'Set-ADUser' }
+            }
+        }
+    }
+
+    AfterEach {
+        InModuleScope TestEnvironment { $script:ADConnection = $null; Set-ADTestServerPin -Clear }
+    }
+
+    AfterAll {
+        InModuleScope TestEnvironment { Remove-Item -Path function:Set-TestUserSeed }
+    }
 
     Context 'Core Functionality' {
 
@@ -29,6 +75,48 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
 
                 Should-Invoke Select-ADTestSeedUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $Path -like '*ADUsers.csv' }
                 Should-NotInvoke Start-Job
+            }
+        }
+
+        It 'creates a user and sets a manager again when the first attempt lost its connection' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                $script:FailuresLeft = @{ 'New-ADUser' = 1; 'Set-ADUser' = 1 }
+
+                $r = New-ADTestUser -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 0
+                $r.CreatedUsers | Should-Be 1
+                $r.ManagersSet | Should-Be 1
+                Should-Invoke New-ADUser -Times 2 -Exactly -ParameterFilter { $Server -eq 'dc01.lab.local' }
+                Should-Invoke Set-ADUser -Times 2 -Exactly -ParameterFilter { $Server -eq 'dc01.lab.local' }
+            }
+        }
+
+        It 'falls back to the Users container only for an OU that is not there' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Get-ADOrganizationalUnit { Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop }
+
+                $null = New-ADTestUser -PassThru -Confirm:$false
+
+                Should-Invoke New-ADUser -Times 1 -Exactly -ParameterFilter { $Path -eq 'CN=Users,DC=lab,DC=local' }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'creates no user outside the seed when the OU cannot be read' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Get-ADOrganizationalUnit { throw 'The server is not operational' }
+
+                $r = New-ADTestUser -PassThru -Confirm:$false
+
+                Should-NotInvoke New-ADUser
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString 'User creation error for Ada Byron: *not operational*'
             }
         }
     }

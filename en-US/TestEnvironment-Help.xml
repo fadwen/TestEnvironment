@@ -1610,7 +1610,11 @@ one machine.</maml:para>
     </command:details>
     <maml:description>
       <maml:para>Creates computer objects in Active Directory based on data from ADDevices.csv. Devices are placed in
-appropriate type OUs (Workstations, Servers, etc.).</maml:para>
+appropriate type OUs (Workstations, Servers, etc.).
+
+A device that lost the connection to the directory while it was created, or while its owner was set,
+is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
+the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -3281,7 +3285,10 @@ user. A warning names its path.</maml:para>
     </command:details>
     <maml:description>
       <maml:para>Creates user accounts in Active Directory based on data from ADUsers.csv. Users are placed in
-appropriate department OUs and configured with photos, manager relationships, and other attributes.</maml:para>
+appropriate department OUs and configured with photos, manager relationships, and other attributes.
+
+A user that lost the connection to the directory while it was created, or while its manager was set,
+is tried once more after the batches. What still failed is in Errors.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
