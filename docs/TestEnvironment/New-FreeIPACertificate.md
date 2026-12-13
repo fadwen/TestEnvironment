@@ -179,7 +179,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPACertificateResult
 
 Only when -PassThru is supplied: TotalCertificates, Issued, Revoked, Existing, one entry per row under Certificates with its key, principal, serial number, subject, state and expiry, and Errors. No private key is in it; none is kept. Nothing is written to the pipeline otherwise.
 

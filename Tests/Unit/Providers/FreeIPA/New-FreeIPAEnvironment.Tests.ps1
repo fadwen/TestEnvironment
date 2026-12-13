@@ -71,6 +71,7 @@ Describe 'New-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
         It 'skips what it is told to and attempts the rest' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAEnvironment -Skip Hosts, Hostgroups, Dns, IdentityProviders, Services, IdViews, OtpTokens, AutomemberRules, Automount, SelinuxUserMaps, CertMapRules, CaAcls, Certificates -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAEnvironmentResult'
                 $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies')
                 $r.Operations.Hosts.Attempted | Should-BeFalse
                 $r.Summary.TotalOperations | Should-Be 7

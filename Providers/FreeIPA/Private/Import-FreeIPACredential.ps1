@@ -18,7 +18,7 @@ function Import-FreeIPACredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Username, Password, CaCertificate, Protection, VaultName,
+        FreeIPACredential with BaseUrl, Username, Password, CaCertificate, Protection, VaultName,
         SecretName, CreatedUtc and Path.
 
     .EXAMPLE
@@ -35,7 +35,7 @@ function Import-FreeIPACredential {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPACredential')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -56,6 +56,7 @@ function Import-FreeIPACredential {
     $read = Import-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
+        PSTypeName = 'FreeIPACredential'
         BaseUrl = [string]$read.Record.baseUrl
         Username = [string]$read.Record.username
         Password = $read.Secret

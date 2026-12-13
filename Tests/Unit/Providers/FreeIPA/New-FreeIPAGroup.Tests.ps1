@@ -50,6 +50,7 @@ Describe 'New-FreeIPAGroup' -Tag 'Unit', 'Public' {
         It 'creates the chain in depth order, with the prefix, the marker and the type each row asks for' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAGroup -GroupName team-platform, all-staff, dept-engineering, ext-partners, ext-partners-posix -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAGroupResult'
 
                 $r.CreatedGroups | Should-Be 5
                 $r.Errors | Should-BeCollection -Count 0

@@ -60,6 +60,7 @@ Describe 'New-FreeIPAUser' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates a manager before the person who reports to them, with the tag and class in userclass' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAUser -UserName zmueller, jnino, awhitfield -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAUserResult'
 
                 $r.CreatedUsers | Should-Be 3
                 $adds = @($script:Calls | Where-Object { $_.Method -eq 'user_add' })

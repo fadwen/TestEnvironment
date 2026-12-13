@@ -36,6 +36,7 @@ Describe 'New-FreeIPAAutomount' -Tag 'Unit', 'Public' {
         It 'creates the location, the maps and the keys, with the NFS host under the realm domain and the session prefix' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAAutomount -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAAutomountResult'
                 $r.LocationsCreated | Should-Be 2
                 $r.MapsCreated | Should-Be 3
                 $r.KeysCreated | Should-Be 4

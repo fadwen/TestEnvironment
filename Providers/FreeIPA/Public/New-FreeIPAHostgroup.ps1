@@ -6,7 +6,7 @@ function New-FreeIPAHostgroup {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAHostgroupResult')]
     param(
         [Parameter()]
         [string[]]$HostgroupName,
@@ -51,6 +51,7 @@ function New-FreeIPAHostgroup {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Name } }, Name)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAHostgroupResult'
         TotalHostgroups = $rows.Count
         CreatedHostgroups = 0
         UpdatedHostgroups = 0

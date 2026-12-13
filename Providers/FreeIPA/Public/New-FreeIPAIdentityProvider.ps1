@@ -6,7 +6,7 @@ function New-FreeIPAIdentityProvider {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAIdentityProviderResult')]
     param(
         [Parameter()]
         [string[]]$ProviderName,
@@ -28,6 +28,7 @@ function New-FreeIPAIdentityProvider {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAIdentityProviderResult'
         TotalProviders = $rows.Count
         CreatedProxies = 0
         UpdatedProxies = 0

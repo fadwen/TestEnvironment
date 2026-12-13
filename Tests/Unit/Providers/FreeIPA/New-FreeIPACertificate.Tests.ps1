@@ -63,6 +63,7 @@ Describe 'New-FreeIPACertificate' -Tag 'Unit', 'Public', 'Safety' {
         It 'asks the CA for each row with the right subject, principal, profile and SAN, and revokes the revoked ones with their reason' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPACertificate -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPACertificateResult'
                 $r.TotalCertificates | Should-Be 10
                 $r.Issued | Should-Be 10
                 $r.Revoked | Should-Be 3

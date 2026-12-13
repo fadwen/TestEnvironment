@@ -63,6 +63,7 @@ Describe 'New-FreeIPADnsZone' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates the forward zone by name and the reverse zone from the subnet, both with the contact, then the records with the prefix and zone substituted' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPADnsZone -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPADnsZoneResult'
                 $r.DnsEnabled | Should-BeTrue
                 $r.ZonesCreated | Should-Be 2
                 $r.RecordsCreated | Should-Be 11

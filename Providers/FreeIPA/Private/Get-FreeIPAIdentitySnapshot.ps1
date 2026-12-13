@@ -11,12 +11,12 @@ function Get-FreeIPAIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject with Provider, Target and Identities
+        FreeIPAIdentitySnapshot with Provider, Target and Identities
     .EXAMPLE
         (Get-FreeIPAIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAIdentitySnapshot')]
     param()
 
     $connection = Get-FreeIPAConnection
@@ -44,5 +44,5 @@ function Get-FreeIPAIdentitySnapshot {
         }
         New-TestIdentity @identityArgs
     }
-    [PSCustomObject]@{ Provider = 'FreeIPA'; Target = $connection.BaseUrl; Identities = @($identities) }
+    [PSCustomObject]@{ PSTypeName = 'FreeIPAIdentitySnapshot'; Provider = 'FreeIPA'; Target = $connection.BaseUrl; Identities = @($identities) }
 }

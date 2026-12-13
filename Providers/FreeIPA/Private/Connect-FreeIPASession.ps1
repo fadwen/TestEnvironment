@@ -20,7 +20,7 @@ function Connect-FreeIPASession {
         None.
 
     .OUTPUTS
-        PSCustomObject with Success and Reason.
+        FreeIPALoginResult with Success and Reason.
 
     .EXAMPLE
         $login = Connect-FreeIPASession -Connection $candidate
@@ -36,7 +36,7 @@ function Connect-FreeIPASession {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPALoginResult')]
     param(
         [Parameter(Mandatory = $true)]
         [hashtable]$Connection
@@ -51,13 +51,13 @@ function Connect-FreeIPASession {
     $response = Send-FreeIPAHttpRequest @requestArgs
 
     if ($response.StatusCode -eq 200) {
-        return [PSCustomObject]@{ Success = $true; Reason = $null }
+        return [PSCustomObject]@{ PSTypeName = 'FreeIPALoginResult'; Success = $true; Reason = $null }
     }
 
     if ($response.StatusCode -eq 401) {
         $reason = 'denied'
         if ($response.Headers.ContainsKey('X-IPA-Rejection-Reason')) { $reason = [string]$response.Headers['X-IPA-Rejection-Reason'] }
-        return [PSCustomObject]@{ Success = $false; Reason = $reason }
+        return [PSCustomObject]@{ PSTypeName = 'FreeIPALoginResult'; Success = $false; Reason = $reason }
     }
 
     $firstLine = @(($response.Body -split "`r?`n") | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1)

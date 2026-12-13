@@ -171,7 +171,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPASelinuxUserMapResult
 
 Only when -PassThru is supplied: TotalMaps, CreatedMaps, UpdatedMaps, MembershipsApplied, one entry per map under Maps with its CSV key, name, SELinux user and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
 

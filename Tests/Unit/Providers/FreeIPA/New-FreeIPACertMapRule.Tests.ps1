@@ -35,6 +35,7 @@ Describe 'New-FreeIPACertMapRule' -Tag 'Unit', 'Public' {
         It 'creates the three rules with the domain and the realm escaped into the match rules, and disables the disabled one' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPACertMapRule -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPACertMapRuleResult'
                 $r.CreatedRules | Should-Be 3
                 $realm = ($script:Calls | Where-Object { $_.Method -eq 'certmaprule_add' -and $_.Arguments[0] -eq 'zz-test-realm-ca' }).Options
                 $realm.ipacertmapmatchrule | Should-Be '<ISSUER>CN=Certificate Authority,O=IPA\.EXAMPLE\.COM'

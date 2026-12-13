@@ -37,6 +37,7 @@ Describe 'New-FreeIPAService' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates each service on its seeded host with force, an indicator where the row has one, and managed-by through the host' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAService -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAServiceResult'
                 $r.CreatedServices | Should-Be 4
                 $adds = @($script:Calls | Where-Object { $_.Method -eq 'service_add' })
                 $adds.Arguments | Should-BeCollection @('HTTP/zz-test-web01.zz-test-lab.ipa.example.com', 'postgres/zz-test-db01.zz-test-lab.ipa.example.com', 'ldap/zz-test-legacy01.zz-test-lab.ipa.example.com', 'HTTP/zz-test-bastion01.zz-test-lab.ipa.example.com')

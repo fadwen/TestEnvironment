@@ -169,7 +169,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPACertMapRuleResult
 
 Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, one entry per rule under Rules with its CSV key, name, priority and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
 

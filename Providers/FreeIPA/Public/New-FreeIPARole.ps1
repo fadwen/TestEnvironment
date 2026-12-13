@@ -6,7 +6,7 @@ function New-FreeIPARole {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPARoleResult')]
     param(
         [Parameter()]
         [string[]]$RoleName,
@@ -32,6 +32,7 @@ function New-FreeIPARole {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPARoleResult'
         TotalRoles = $roleRows.Count
         CreatedRoles = 0
         UpdatedRoles = 0

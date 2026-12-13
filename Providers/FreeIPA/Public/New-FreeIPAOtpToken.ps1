@@ -6,7 +6,7 @@ function New-FreeIPAOtpToken {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAOtpTokenResult')]
     param(
         [Parameter()]
         [string[]]$TokenId,
@@ -27,6 +27,7 @@ function New-FreeIPAOtpToken {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAOtpTokenResult'
         TotalTokens = $rows.Count
         CreatedTokens = 0
         UpdatedTokens = 0

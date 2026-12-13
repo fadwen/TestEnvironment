@@ -63,6 +63,7 @@ Describe 'New-FreeIPAHbacRule' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates services and service groups before the rules, sending a stock service by its own name and never creating it' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAHbacRule -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAHbacRuleResult'
 
                 $r.ServicesCreated | Should-Be 3
                 $r.ServiceGroupsCreated | Should-Be 3

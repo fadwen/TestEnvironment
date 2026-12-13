@@ -69,6 +69,7 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
         It 'deletes nothing under -WhatIf, even with -Force' {
             InModuleScope TestEnvironment {
                 $r = Remove-FreeIPAEnvironment -WhatIf -Force -PassThru
+                $r | Should-HaveType 'FreeIPATeardownResult'
                 Should-NotInvoke Invoke-FreeIPARequest
                 (@('Hosts', 'Hostgroups', 'Users', 'Groups') | ForEach-Object { @($r.$_.Removed).Count } | Measure-Object -Sum).Sum | Should-Be 0
             }

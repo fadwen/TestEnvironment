@@ -6,7 +6,7 @@ function New-FreeIPAAutomemberRule {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAAutomemberRuleResult')]
     param(
         [Parameter()]
         [string[]]$Target,
@@ -30,6 +30,7 @@ function New-FreeIPAAutomemberRule {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAAutomemberRuleResult'
         TotalRules = $rows.Count
         CreatedRules = 0
         UpdatedRules = 0

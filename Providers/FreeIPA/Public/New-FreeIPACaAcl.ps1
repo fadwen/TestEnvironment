@@ -6,7 +6,7 @@ function New-FreeIPACaAcl {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPACaAclResult')]
     param(
         [Parameter()]
         [string[]]$AclName,
@@ -27,6 +27,7 @@ function New-FreeIPACaAcl {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPACaAclResult'
         TotalAcls = $rows.Count
         CreatedAcls = 0
         UpdatedAcls = 0

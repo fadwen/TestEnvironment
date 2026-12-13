@@ -172,3 +172,55 @@ Describe 'Test-FreeIPAPrerequisite' -Tag 'Unit', 'Private' {
         }
     }
 }
+
+Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
+
+    Context 'Core Functionality' {
+
+        It 'counts the completed changes and drops a repeat from the errors' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    '{"completed": 1, "failed": {"member": {"user": [["jnino", "This entry is already a member"]]}}}' |
+                        ConvertFrom-Json
+                }
+                $connection = @{ BaseUrl = 'https://ipa.example.com' }
+                $memberArgs = @{
+                    Method = 'group_add_member'
+                    Name = 'zz-test-all-staff'
+                    Members = @{ user = @('jnino', 'awhitfield') }
+                    Connection = $connection
+                }
+                $added = Add-FreeIPAMember @memberArgs
+
+                $added | Should-HaveType 'FreeIPAMemberResult'
+                $added.Completed | Should-Be 1
+                $added.Errors | Should-BeCollection -Count 0
+            }
+        }
+    }
+}
+
+Describe 'Connect-FreeIPASession' -Tag 'Unit', 'Private' {
+
+    Context 'Core Functionality' {
+
+        It 'answers success, and a refusal with the reason the server gave' {
+            InModuleScope TestEnvironment {
+                $connection = @{ BaseUrl = 'https://ipa.example.com'; Username = 'svc'; Password = 'pw' }
+                Mock Send-FreeIPAHttpRequest { [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '' } }
+                $login = Connect-FreeIPASession -Connection $connection
+                $login | Should-HaveType 'FreeIPALoginResult'
+                $login.Success | Should-BeTrue
+
+                Mock Send-FreeIPAHttpRequest {
+                    $headers = @{ 'X-IPA-Rejection-Reason' = 'password-expired' }
+                    [PSCustomObject]@{ StatusCode = 401; Headers = $headers; Body = '' }
+                }
+                $refused = Connect-FreeIPASession -Connection $connection
+                $refused | Should-HaveType 'FreeIPALoginResult'
+                $refused.Success | Should-BeFalse
+                $refused.Reason | Should-Be 'password-expired'
+            }
+        }
+    }
+}

@@ -6,7 +6,7 @@ function New-FreeIPAService {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAServiceResult')]
     param(
         [Parameter()]
         [string[]]$Principal,
@@ -30,6 +30,7 @@ function New-FreeIPAService {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAServiceResult'
         TotalServices = $serviceRows.Count
         CreatedServices = 0
         UpdatedServices = 0

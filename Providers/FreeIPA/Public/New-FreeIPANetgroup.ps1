@@ -6,7 +6,7 @@ function New-FreeIPANetgroup {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPANetgroupResult')]
     param(
         [Parameter()]
         [string[]]$NetgroupName,
@@ -27,6 +27,7 @@ function New-FreeIPANetgroup {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPANetgroupResult'
         TotalNetgroups = $rows.Count
         CreatedNetgroups = 0
         UpdatedNetgroups = 0

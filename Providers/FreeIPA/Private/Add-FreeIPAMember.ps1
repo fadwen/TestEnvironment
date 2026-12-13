@@ -31,7 +31,7 @@ function Add-FreeIPAMember {
         None.
 
     .OUTPUTS
-        PSCustomObject with Completed and Errors.
+        FreeIPAMemberResult with Completed and Errors.
 
     .EXAMPLE
         $members = @{ group = @('zz-test-all-staff') }
@@ -51,7 +51,7 @@ function Add-FreeIPAMember {
     # answered, for creating the object or for the membership itself. A second question here would
     # ask -Confirm again for the same change.
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAMemberResult')]
     param(
         [Parameter(Mandatory = $true)]
         [ValidatePattern('^[a-z][a-z0-9_]*$')]
@@ -73,7 +73,7 @@ function Add-FreeIPAMember {
         if ($names.Count -gt 0) { $options[[string]$kind] = [object[]]$names }
     }
 
-    $result = [PSCustomObject]@{ Completed = 0; Errors = [System.Collections.Generic.List[string]]::new() }
+    $result = [PSCustomObject]@{ PSTypeName = 'FreeIPAMemberResult'; Completed = 0; Errors = [System.Collections.Generic.List[string]]::new() }
     if ($options.Count -eq 0) { return Complete-TestResult -Result $result }
 
     $activeConnection = $Connection

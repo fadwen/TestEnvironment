@@ -36,6 +36,7 @@ Describe 'New-FreeIPASelinuxUserMap' -Tag 'Unit', 'Public' {
         It 'scopes a map by its HBAC rule with no members, or by members with no rule, and disables the disabled one' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPASelinuxUserMap -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPASelinuxUserMapResult'
                 $r.CreatedMaps | Should-Be 3
                 $staff = ($script:Calls | Where-Object { $_.Method -eq 'selinuxusermap_add' -and $_.Arguments[0] -eq 'zz-test-engineering-staff' }).Options
                 $staff.seealso | Should-Be 'zz-test-engineering-ssh'
