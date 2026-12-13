@@ -227,7 +227,7 @@ The same password in plain text, when -AsPlainText is supplied.
 
 ### ADTestSecretInfo
 
-With -ListSecrets, one object per stored secret carrying its name and metadata rather than the password itself.
+With -ListSecrets, one object per stored secret carrying its name and metadata rather than the password itself: SecretName, and from the metadata ServiceAccount, CreatedDate, StoredDate, Description, Department, ExpirationDate, CorrelationId and Source. IsExpired is true when ExpirationDate has passed.
 
 ## NOTES
 

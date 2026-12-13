@@ -154,7 +154,7 @@ This command does not accept pipeline input.
 
 ### ADTestGroupPolicyResult
 
-Only when -PassThru is supplied: the GPO created, the OU it was linked to and the number of accounts it denies.
+Only when -PassThru is supplied: one object. CorrelationId identifies the run and Name is the name of the GPO. Created is true when this run created the GPO and false when it reused one, Linked is true when the GPO is linked, LinkTarget is the distinguished name of the OU it is linked to, and AccountCount is the number of accounts it denies logon. Errors holds a message for each failure, and Warnings the reason when the run stopped before writing the policy; the step succeeded when Errors is empty.
 
 ## NOTES
 
