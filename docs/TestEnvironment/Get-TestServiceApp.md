@@ -87,19 +87,19 @@ This command does not accept pipeline input.
 
 ### AuthentikServiceAppStatus
 
-The Authentik provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+The Authentik provider's description of the stored service account: BaseUrl, Username, UserPk, how the token is protected (Protection, VaultName, SecretName), CredentialPath, CreatedUtc, AccountExists, and CredentialWorks, the result of a sign-in when -TestCredential asks for one.
 
 ### EntraServiceAppStatus
 
-The Entra provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+The Entra provider's description of the stored service app: TenantId, TenantName, DisplayName, ClientId, the certificate (CertificateThumbprint, CertificateExpires, CertificatePresent) and how its key is protected (KeyProtection, VaultName), ApplicationExists, GrantedAtBootstrap, GrantedNow, RecordPath, CreatedOn, and CredentialWorks, the result of a sign-in when -TestCredential asks for one.
 
 ### FreeIPAServiceAppStatus
 
-The FreeIPA provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+The FreeIPA provider's description of the stored service account: BaseUrl, Username, how the password is protected (Protection, VaultName, SecretName), PinnedCa, CredentialPath, CreatedUtc, AccountExists, and CredentialWorks, the result of a sign-in when -TestCredential asks for one.
 
 ### OktaServiceAppStatus
 
-The Okta provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.
+The Okta provider's description of the stored service app: OrgUrl, ClientId, AppId, Label, Scopes, how the private key is protected (Protection, Encrypted, VaultName, SecretName), CredentialPath and CreatedUtc. It carries no sign-in result. With -IncludePrivateKey it also carries the key, in PrivateJwk.
 
 ## NOTES
 

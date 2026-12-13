@@ -602,6 +602,28 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # command that is no cmdlet searches all those modules each time it is asked.
         $script:CmdletName = [System.Collections.Generic.HashSet[string]]::new(
             [string[]]@((Get-Command -CommandType Cmdlet).Name), [System.StringComparer]::OrdinalIgnoreCase)
+
+        # The names a function's [OutputType()] declares, a string and a type alike: 'Named' for
+        # 'Named', and for [psobject[]] the name as written, psobject[]. A test that judges the
+        # declaration reads it here, never from the attribute's text, which has as many spellings
+        # as the type has names.
+        $script:ReadDeclaredOutputType = {
+            param($Function)
+            $paramBlock = $Function.Body.ParamBlock
+            if ($null -eq $paramBlock) { return }
+            $attributes = @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })
+            foreach ($attribute in $attributes) {
+                foreach ($argument in $attribute.PositionalArguments) {
+                    if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                        $argument.Value
+                    } elseif ($argument -is [System.Management.Automation.Language.TypeExpressionAst]) {
+                        $argument.TypeName.FullName
+                    } else {
+                        $argument.Extent.Text
+                    }
+                }
+            }
+        }
     }
 
     It '<Name> defines exactly one function' -ForEach $script:FunctionFile {
@@ -2241,29 +2263,91 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # a function with no declaration says less. An object the module builds carries a
         # PSTypeName and is declared by it; what a service, a file or a cmdlet returned as it came
         # is declared [object]. The seed generators under Data and Tools are scripts, not module
-        # functions.
+        # functions. The type is judged, not its spelling: [psobject] is the same type as
+        # [PSCustomObject], and either can be written with its namespace, as an array or as a
+        # string.
+        $script:ModuleSource.Count | Should-BeGreaterThan 300
+
+        $findUndeclaredOutputType = {
+            param($Ast, [string]$Path)
+
+            $bare = 'PSCustomObject', 'PSObject', 'System.Management.Automation.PSCustomObject',
+                'System.Management.Automation.PSObject'
+            $functions = $Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
+                }, $true)
+            foreach ($function in $functions) {
+                $paramBlock = $function.Body.ParamBlock
+                $outputType = @()
+                if ($null -ne $paramBlock) {
+                    $outputType = @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })
+                }
+                $where = '{0}:{1} {2}' -f $Path, $function.Extent.StartLineNumber, $function.Name
+                if ($outputType.Count -eq 0) {
+                    "$where declares no output type"
+                    continue
+                }
+                $declared = @(& $script:ReadDeclaredOutputType $function)
+                if ($declared.Count -eq 0) {
+                    "$where declares an output type that names nothing"
+                }
+                foreach ($name in $declared) {
+                    # -contains compares without case, as a type name is resolved.
+                    if ($bare -contains ($name -replace '[\[\]\s,]+$').Trim()) {
+                        "$where declares $name"
+                    }
+                }
+            }
+        }
+
+        # The rule itself, on one snippet holding every spelling it refuses and what it allows.
+        $snippet = @(
+            'function Get-None { param() }'
+            'function Get-NoParam { 1 }'
+            'function Get-Empty { [OutputType()] param() }'
+            'function Get-Custom { [OutputType([PSCustomObject])] param() }'
+            'function Get-Lower { [OutputType([pscustomobject])] param() }'
+            'function Get-Object { [OutputType([psobject])] param() }'
+            'function Get-FullCustom { [OutputType([System.Management.Automation.PSCustomObject])] param() }'
+            'function Get-FullObject { [OutputType([System.Management.Automation.PSObject])] param() }'
+            'function Get-Array { [OutputType([PSCustomObject[]])] param() }'
+            'function Get-ObjectArray { [OutputType([psobject[]])] param() }'
+            'function Get-FullArray { [OutputType([System.Management.Automation.PSObject[]])] param() }'
+            'function Get-Text { [OutputType(''PSCustomObject'')] param() }'
+            'function Get-TextObject { [OutputType("PSObject")] param() }'
+            'function Get-TextArray { [OutputType(''System.Management.Automation.PSCustomObject[]'')] param() }'
+            'function Get-Second { [OutputType(''Named'', [psobject])] param() }'
+            'function Get-Split { [OutputType(''Named'')] [OutputType([PSCustomObject])] param() }'
+            'function Get-Named { [OutputType(''Named'')] param() }'
+            'function Get-Raw { [OutputType([object])] param() }'
+            'function Get-Typed { [OutputType([string], [void])] param() }'
+            'function Get-NamedLike { [OutputType(''PSObjectReport'', [Example.PSObject])] param() }'
+        ) -join [Environment]::NewLine
+        $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+        $found = @(& $findUndeclaredOutputType $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
+        $found | Should-BeCollection -Count 16
+        $found[0] | Should-Be 'Get-None declares no output type'
+        $found[1] | Should-Be 'Get-NoParam declares no output type'
+        $found[2] | Should-Be 'Get-Empty declares an output type that names nothing'
+        $found[3] | Should-Be 'Get-Custom declares PSCustomObject'
+        $found[4] | Should-Be 'Get-Lower declares pscustomobject'
+        $found[5] | Should-Be 'Get-Object declares psobject'
+        $found[6] | Should-Be 'Get-FullCustom declares System.Management.Automation.PSCustomObject'
+        $found[7] | Should-Be 'Get-FullObject declares System.Management.Automation.PSObject'
+        $found[8] | Should-Be 'Get-Array declares PSCustomObject[]'
+        $found[9] | Should-Be 'Get-ObjectArray declares psobject[]'
+        $found[10] | Should-Be 'Get-FullArray declares System.Management.Automation.PSObject[]'
+        $found[11] | Should-Be 'Get-Text declares PSCustomObject'
+        $found[12] | Should-Be 'Get-TextObject declares PSObject'
+        $found[13] | Should-Be 'Get-TextArray declares System.Management.Automation.PSCustomObject[]'
+        $found[14] | Should-Be 'Get-Second declares psobject'
+        $found[15] | Should-Be 'Get-Split declares PSCustomObject'
+
         $offending = @(
             foreach ($source in $script:ModuleSource) {
                 if ($source.Path -match '[\\/](Data|Tools)[\\/]') { continue }
-                $functions = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                    }, $true)
-                foreach ($function in $functions) {
-                    $paramBlock = $function.Body.ParamBlock
-                    $outputType = @()
-                    if ($null -ne $paramBlock) {
-                        $outputType = @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })
-                    }
-                    if ($outputType.Count -eq 0) {
-                        '{0}:{1} {2} declares no output type' -f $source.Path, $function.Extent.StartLineNumber, $function.Name
-                    }
-                    foreach ($attribute in $outputType) {
-                        if ($attribute.Extent.Text -match '\[PSCustomObject(\[\])?\]') {
-                            '{0}:{1} {2} declares PSCustomObject' -f $source.Path, $function.Extent.StartLineNumber, $function.Name
-                        }
-                    }
-                }
+                & $findUndeclaredOutputType $source.Ast $source.Path
             }
         )
 
@@ -2274,19 +2358,47 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # A dispatcher returns whatever the active provider's command returns, so its declaration
         # is the union of theirs, less [void]. Written out by hand it drifts the first time a
         # provider renames a type or a new provider arrives; read from the source it cannot.
-        $readDeclared = {
+        #
+        # What makes a function a dispatcher is read from its dynamicparam block, which asks
+        # Get-TestProviderParameter for the parameters of '<pattern>' -f $script:ActiveProvider,
+        # and not from the process block that is then judged: a dispatcher whose process block
+        # stops formatting that pattern is a failure by name, not one fewer to look at. The
+        # dispatchers are also listed by name below, so one that stops asking the helper that way
+        # fails the list; adding or removing a dispatcher means changing it.
+        $findDispatcher = {
             param($Function)
-            $paramBlock = $Function.Body.ParamBlock
-            if ($null -eq $paramBlock) { return }
-            foreach ($attribute in @($paramBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'OutputType' })) {
-                foreach ($argument in $attribute.PositionalArguments) {
-                    if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
-                        $argument.Value
-                    } elseif ($argument.TypeName.FullName -ne 'void') {
-                        $argument.TypeName.FullName
-                    }
+            $dynamicParam = $Function.Body.DynamicParamBlock
+            if ($null -eq $dynamicParam) { return }
+            $calls = @($dynamicParam.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -eq 'Get-TestProviderParameter'
+                    }, $true))
+            foreach ($call in $calls) {
+                $formats = @($call.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                            $node.Operator -eq [System.Management.Automation.Language.TokenKind]::Format -and
+                            $node.Left -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                            $node.Right.Extent.Text -eq '$script:ActiveProvider'
+                        }, $true))
+                if ($formats.Count -gt 0) {
+                    $formats[0].Left.Value
+                    return
                 }
             }
+        }
+        $findProcessFormat = {
+            param($Function)
+            $processBlock = $Function.Body.ProcessBlock
+            if ($null -eq $processBlock) { return }
+            $processBlock.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $node.Operator -eq [System.Management.Automation.Language.TokenKind]::Format -and
+                    $node.Left -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                    $node.Right.Extent.Text -eq '$script:ActiveProvider'
+                }, $true) | ForEach-Object { $_.Left.Value }
         }
 
         $byName = @{}
@@ -2301,36 +2413,51 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $providers = @(Get-ChildItem -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -Directory |
                 ForEach-Object { $_.Name })
 
-        $checked = 0
+        $judged = [System.Collections.Generic.List[string]]::new()
         $offending = @(
             foreach ($source in @($script:ModuleSource | Where-Object { $_.Path -like 'Public*' })) {
-                $assignments = @($source.Ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                            $node.Left.Extent.Text -eq '$target' -and
-                            $node.Right.Extent.Text -like "'*{0}*' -f `$script:ActiveProvider"
-                        }, $true))
-                if ($assignments.Count -eq 0) { continue }
-                $pattern = $assignments[0].Right.Expression.Left.Value
-                $dispatcher = @($source.Ast.FindAll({
+                $functions = @($source.Ast.FindAll({
                             param($node)
                             $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                        }, $true))[0]
-                $expected = @(
-                    foreach ($provider in $providers) {
-                        $name = $pattern -f $provider
-                        if ($byName.ContainsKey($name)) { & $readDeclared $byName[$name] }
+                        }, $true))
+                foreach ($dispatcher in $functions) {
+                    $pattern = & $findDispatcher $dispatcher
+                    if ($null -eq $pattern) { continue }
+                    $judged.Add($dispatcher.Name)
+                    if (@(& $findProcessFormat $dispatcher) -cnotcontains $pattern) {
+                        "{0}: its process block does not call '{1}' -f `$script:ActiveProvider" -f
+                            $dispatcher.Name, $pattern
                     }
-                ) | Sort-Object -Unique
-                $actual = @(& $readDeclared $dispatcher) | Sort-Object -Unique
-                $checked++
-                if (($expected -join ',') -cne ($actual -join ',')) {
-                    '{0}: declares {1}; its providers declare {2}' -f $dispatcher.Name, ($actual -join ', '), ($expected -join ', ')
+                    $expected = @(
+                        foreach ($provider in $providers) {
+                            $name = $pattern -f $provider
+                            if ($byName.ContainsKey($name)) { & $script:ReadDeclaredOutputType $byName[$name] }
+                        }
+                    ) | Where-Object { $_ -ne 'void' } | Sort-Object -Unique
+                    if (@($expected).Count -eq 0) {
+                        "{0}: no provider command matches '{1}' and declares a type" -f $dispatcher.Name, $pattern
+                    }
+                    $actual = @(& $script:ReadDeclaredOutputType $dispatcher) | Sort-Object -Unique
+                    if ((@($expected) -join ',') -cne (@($actual) -join ',')) {
+                        '{0}: declares {1}; its providers declare {2}' -f
+                            $dispatcher.Name, (@($actual) -join ', '), (@($expected) -join ', ')
+                    }
                 }
             }
         )
 
-        $checked | Should-BeGreaterThan 7
+        $expectedDispatchers = @(
+            'Disconnect-TestEnvironment'
+            'Get-TestAccessToken'
+            'Get-TestEnvironmentReport'
+            'Get-TestServiceApp'
+            'New-TestEnvironment'
+            'New-TestServiceApp'
+            'Remove-TestEnvironment'
+            'Test-TestEnvironment'
+            'Update-TestContainment'
+        )
+        (@($judged | Sort-Object) -join ', ') | Should-Be ($expectedDispatchers -join ', ')
         $offending | Should-BeCollection @()
     }
 

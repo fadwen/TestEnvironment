@@ -449,7 +449,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>ADEnvironmentDisconnectResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The AD provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
+          <maml:para>The AD provider's disconnect result, when -PassThru is mirrored through and supplied: Disconnected, which says whether a connection was cleared, and DNSName.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -457,7 +457,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>AuthentikDisconnectResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Authentik provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
+          <maml:para>The Authentik provider's disconnect result, when -PassThru is mirrored through and supplied: the BaseUrl and Identity of the connection.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -465,7 +465,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraDisconnectResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
+          <maml:para>The Entra provider's disconnect result, when -PassThru is mirrored through and supplied: Cleared, which says whether a connection was cleared, TenantId and TenantName.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -473,7 +473,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>FreeIPADisconnectResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The FreeIPA provider's disconnect result, when -PassThru is mirrored through and supplied.</maml:para>
+          <maml:para>The FreeIPA provider's disconnect result, when -PassThru is mirrored through and supplied: the BaseUrl and Identity of the connection.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1051,7 +1051,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>AuthentikAccessToken</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Authentik provider's token object, carrying the token and its expiry.</maml:para>
+          <maml:para>The Authentik provider's token object: the token as a SecureString in Token, with BaseUrl, Identity, AuthType and CredentialPath. It has no expiry property.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1059,7 +1059,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraAccessToken</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra provider's token object, carrying the token and its expiry.</maml:para>
+          <maml:para>The Entra provider's description of its cached token: TenantId, ClientId, ExpiresOn, ExpiresInMinutes and the Roles the token grants. The object does not hold the token; -AsPlainText is the way to get it.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1067,7 +1067,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>FreeIPAAccessToken</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The FreeIPA provider's token object, carrying the token and its expiry.</maml:para>
+          <maml:para>The FreeIPA provider's session object: the session cookie's value as a SecureString in Token, with BaseUrl, Identity, AuthType, CookieName and Referer. It has no expiry property.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1075,7 +1075,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>OktaAccessToken</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Okta provider's token object, carrying the token and its expiry.</maml:para>
+          <maml:para>The Okta provider's token object: the token as text in AccessToken, with TokenType, Scopes, ExpiresInSeconds, ExpiresUtc, ClientId, OrgUrl and CredentialPath.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1083,7 +1083,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>OneLoginAccessToken</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The OneLogin provider's token object, carrying the token and its expiry.</maml:para>
+          <maml:para>The OneLogin provider's description of its current token: Subdomain, AccountId, ClientId, ExpiresUtc and ExpiresInSeconds. The object does not hold the token; -AsPlainText is the way to get it.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1091,7 +1091,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>PingOneAccessToken</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The PingOne provider's token object, carrying the token and its expiry.</maml:para>
+          <maml:para>The PingOne provider's description of its current token: EnvironmentId, AuthEnvironmentId, ClientId, ExpiresUtc, ExpiresInSeconds and Scopes. The object does not hold the token; -AsPlainText is the way to get it.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1099,7 +1099,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>System.String</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The bare token, when the provider mirrors -AsPlainText and it is supplied.</maml:para>
+          <maml:para>The bare token, or for FreeIPA the session cookie's value, when the provider mirrors -AsPlainText and it is supplied.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1637,7 +1637,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>AuthentikServiceAppStatus</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Authentik provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+          <maml:para>The Authentik provider's description of the stored service account: BaseUrl, Username, UserPk, how the token is protected (Protection, VaultName, SecretName), CredentialPath, CreatedUtc, AccountExists, and CredentialWorks, the result of a sign-in when -TestCredential asks for one.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1645,7 +1645,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraServiceAppStatus</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+          <maml:para>The Entra provider's description of the stored service app: TenantId, TenantName, DisplayName, ClientId, the certificate (CertificateThumbprint, CertificateExpires, CertificatePresent) and how its key is protected (KeyProtection, VaultName), ApplicationExists, GrantedAtBootstrap, GrantedNow, RecordPath, CreatedOn, and CredentialWorks, the result of a sign-in when -TestCredential asks for one.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1653,7 +1653,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>FreeIPAServiceAppStatus</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The FreeIPA provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+          <maml:para>The FreeIPA provider's description of the stored service account: BaseUrl, Username, how the password is protected (Protection, VaultName, SecretName), PinnedCa, CredentialPath, CreatedUtc, AccountExists, and CredentialWorks, the result of a sign-in when -TestCredential asks for one.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -1661,7 +1661,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>OktaServiceAppStatus</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Okta provider's description of the stored service app: its identifiers, where the credential lives, and the result of a sign-in when one is requested.</maml:para>
+          <maml:para>The Okta provider's description of the stored service app: OrgUrl, ClientId, AppId, Label, Scopes, how the private key is protected (Protection, Encrypted, VaultName, SecretName), CredentialPath and CreatedUtc. It carries no sign-in result. With -IncludePrivateKey it also carries the key, in PrivateJwk.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19314,7 +19314,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>ADEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+          <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19322,7 +19322,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>AuthentikEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Authentik seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+          <maml:para>The Authentik seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19330,7 +19330,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.
+          <maml:para>The Entra seed result, when -PassThru is mirrored through and supplied: TenantId, TenantName, Prefix, UpnSuffix, TotalCount, and Steps, where each step has Step, Status, Count, Items, Error, Errors and Reason. Nothing is written to the pipeline without -PassThru.
 
 The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.</maml:para>
         </maml:description>
@@ -19340,7 +19340,7 @@ The result has one entry per step, and a step's Count is the number of objects i
           <maml:name>FreeIPAEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The FreeIPA seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+          <maml:para>The FreeIPA seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19348,7 +19348,7 @@ The result has one entry per step, and a step's Count is the number of objects i
           <maml:name>OktaEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Okta seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+          <maml:para>The Okta seed result, when -PassThru is mirrored through and supplied: CorrelationId, OrgUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19356,7 +19356,7 @@ The result has one entry per step, and a step's Count is the number of objects i
           <maml:name>OneLoginEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The OneLogin seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+          <maml:para>The OneLogin seed result, when -PassThru is mirrored through and supplied: CorrelationId, Subdomain, Prefix, StartTime, EndTime, Duration, Skipped, Summary with the step counts, and Steps, where each step has Name, Attempted, Success, Result and Errors. Nothing is written to the pipeline without -PassThru.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19364,7 +19364,7 @@ The result has one entry per step, and a step's Count is the number of objects i
           <maml:name>PingOneEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The PingOne seed result, when -PassThru is mirrored through and supplied: what each step did and any errors. Nothing is written to the pipeline without -PassThru.</maml:para>
+          <maml:para>The PingOne seed result, when -PassThru is mirrored through and supplied: CorrelationId, EnvironmentId, EnvironmentName, Prefix, StartTime, EndTime, Duration, Summary with the step counts, and Steps, where each step has Name, Attempted, Success, Result and Errors. Nothing is written to the pipeline without -PassThru.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19533,7 +19533,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>AuthentikServiceApp</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Authentik provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+          <maml:para>The Authentik provider's description of the service account it created, when -PassThru is supplied: BaseUrl, Username, UserPk, SuperuserGroup, CredentialPath, Protection, VaultName, HandoverVerified and Warnings.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19541,7 +19541,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraServiceApp</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+          <maml:para>The Entra provider's description of the app it created, when -PassThru is supplied: TenantId, TenantName, DisplayName, ClientId, ApplicationObjectId, ServicePrincipalId, CertificateThumbprint, KeyProtection, VaultName, GrantedPermissions, RefusedPermissions, HandoverVerified, HandoverRoles and RecordPath.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19549,7 +19549,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>FreeIPAServiceApp</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The FreeIPA provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+          <maml:para>The FreeIPA provider's description of the service account it created, when -PassThru is supplied: BaseUrl, Username, AdminGroup, CredentialPath, Protection, VaultName, HandoverVerified and Warnings.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19557,7 +19557,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>OktaServiceApp</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Okta provider's description of the app it created and where the credential was stored, when -PassThru is supplied.</maml:para>
+          <maml:para>The Okta provider's description of the app it created, when -PassThru is supplied: ClientId, AppId, Label, Scopes, AdminRoles, CredentialPath, Protection, VaultName, ApiTokenRevoked and Warnings.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19718,7 +19718,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>ADTeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The AD teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The AD teardown result, when -PassThru is supplied: a count for each kind of object removed (UsersRemoved, ContactsRemoved, DevicesRemoved, GroupsRemoved, OUsRemoved, PoliciesRemoved, GroupPoliciesRemoved, DnsZonesRemoved, VaultsRemoved and SecretsRemoved), TotalRemoved, OUsRequested, Errors, CorrelationId, and Cancelled, which is true when the run was refused at the confirmation and nothing was removed. The result has no list of what was left alone.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19726,7 +19726,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>AuthentikTeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Authentik teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The Authentik teardown result, when -PassThru is supplied: BaseUrl, Prefix, StartTime, EndTime, and one property for each object type, such as Users, Groups and Applications, and one for ServiceAccount. Each of those holds Removed, the names of what was removed, and Errors. The result has no list of what was left alone.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19734,7 +19734,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraTeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The Entra teardown result, when -PassThru is supplied: TenantId, TenantName, Prefix, Cancelled, Removed with RemovedCount, and Skipped with SkippedCount. Each entry of Removed and Skipped has Type, Name, Id, Outcome and Detail. Skipped holds what was not removed: an Outcome of Failed for a deletion that failed, or of Skipped for one that was not attempted, with the reason in Detail.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19742,7 +19742,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>FreeIPATeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The FreeIPA teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The FreeIPA teardown result, when -PassThru is supplied: BaseUrl, Prefix, StartTime, EndTime, and one property for each object type, such as Users, Hosts and HbacRules, and one for ServiceAccount. Each of those holds Removed, the names of what was removed, and Errors. The result has no list of what was left alone.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19750,7 +19750,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>OktaTeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Okta teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The Okta teardown result, when -PassThru is supplied: OrgUrl, Prefix, StartTime, EndTime, and one property for each object type, such as Users, Groups and Apps, and one each for ServiceApp and Schema. Each of those holds Removed, the names of what was removed, and Errors. The result has no list of what was left alone.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19758,7 +19758,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>OneLoginTeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The OneLogin teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The OneLogin teardown result, when -PassThru is supplied: CorrelationId, Subdomain, Cancelled, Removed, which holds a count for each object type, TotalRemoved, AppSecretsRemoved, Errors, and LeftAlone, the objects teardown found and did not delete because it could not prove the module owned them.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19766,7 +19766,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>PingOneTeardownResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The PingOne teardown result, when -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.</maml:para>
+          <maml:para>The PingOne teardown result, when -PassThru is supplied: CorrelationId, EnvironmentId, EnvironmentName, Cancelled, Removed, which holds a count for each object type, TotalRemoved and Errors. The result has no list of what was left alone.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

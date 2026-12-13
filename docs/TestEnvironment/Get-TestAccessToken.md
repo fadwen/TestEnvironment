@@ -87,31 +87,31 @@ This command does not accept pipeline input.
 
 ### AuthentikAccessToken
 
-The Authentik provider's token object, carrying the token and its expiry.
+The Authentik provider's token object: the token as a SecureString in Token, with BaseUrl, Identity, AuthType and CredentialPath. It has no expiry property.
 
 ### EntraAccessToken
 
-The Entra provider's token object, carrying the token and its expiry.
+The Entra provider's description of its cached token: TenantId, ClientId, ExpiresOn, ExpiresInMinutes and the Roles the token grants. The object does not hold the token; -AsPlainText is the way to get it.
 
 ### FreeIPAAccessToken
 
-The FreeIPA provider's token object, carrying the token and its expiry.
+The FreeIPA provider's session object: the session cookie's value as a SecureString in Token, with BaseUrl, Identity, AuthType, CookieName and Referer. It has no expiry property.
 
 ### OktaAccessToken
 
-The Okta provider's token object, carrying the token and its expiry.
+The Okta provider's token object: the token as text in AccessToken, with TokenType, Scopes, ExpiresInSeconds, ExpiresUtc, ClientId, OrgUrl and CredentialPath.
 
 ### OneLoginAccessToken
 
-The OneLogin provider's token object, carrying the token and its expiry.
+The OneLogin provider's description of its current token: Subdomain, AccountId, ClientId, ExpiresUtc and ExpiresInSeconds. The object does not hold the token; -AsPlainText is the way to get it.
 
 ### PingOneAccessToken
 
-The PingOne provider's token object, carrying the token and its expiry.
+The PingOne provider's description of its current token: EnvironmentId, AuthEnvironmentId, ClientId, ExpiresUtc, ExpiresInSeconds and Scopes. The object does not hold the token; -AsPlainText is the way to get it.
 
 ### System.String
 
-The bare token, when the provider mirrors -AsPlainText and it is supplied.
+The bare token, or for FreeIPA the session cookie's value, when the provider mirrors -AsPlainText and it is supplied.
 
 ## NOTES
 
