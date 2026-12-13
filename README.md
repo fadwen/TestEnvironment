@@ -164,7 +164,8 @@ Remove-TestEnvironment -Keep Users, Groups -Force # rebuild everything above the
 ```
 
 **Teardown asks the container, then proves ownership.** Entra enumerates the administrative
-units it created, AD enumerates `OU=TestData`, Okta reads the seed tag, Authentik lists the
+units it created, AD enumerates `OU=TestData`, Okta reads the seed tag and proves
+a zone, origin, hook or group rule by what it holds, Authentik lists the
 users under the seed path, FreeIPA filters on the tag in `userclass` and requires the marker in a
 description, PingOne asks the populations it created before falling back to a custom attribute
 carrying the tag, and OneLogin proves a person by the tag in a custom field and a role, group or

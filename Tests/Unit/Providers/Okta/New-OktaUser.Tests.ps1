@@ -43,7 +43,9 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/meta/types/user') {
                     return @(
                         [PSCustomObject]@{ id = 'oty0'; name = 'user'; default = $true }
-                        [PSCustomObject]@{ id = 'otyContractor'; name = 'oktalabContractor'; default = $false }
+                        [PSCustomObject]@{ id = 'otyContractor'; name = 'oktalabContractor'; default = $false
+                            description = 'A second user type. [OKTALAB-seed]'
+                        }
                     )
                 }
                 # A GET for a specific login is the existence probe. Throwing is "not found",

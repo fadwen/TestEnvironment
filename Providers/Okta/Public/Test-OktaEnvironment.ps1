@@ -3,15 +3,19 @@ function Test-OktaEnvironment {
     .SYNOPSIS
         Verifies that the seeded Okta org matches the seed data
     .DESCRIPTION
-        Reads the users, groups and applications the module owns in the connected org, the same
-        way teardown finds them, and compares them with the seed files: every seeded login, group
-        name and application label should be present, nothing the module owns should be there that
+        Reads the users, groups, applications, user types, group rules, network zones, policies,
+        trusted origins and event hooks the module owns in the connected org, the same way
+        teardown finds them, and compares them with the seed files: every seeded login, group
+        name, application label and object name should be present, nothing the module owns should be there that
         the data does not describe, every display name should match the data by codepoint, and
         every membership a group row lists should hold.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
         exists to catch. Logins are compared case-insensitively because Okta folds them.
+
+        An object that has a seeded name and is not proved to be the seed's counts as missing, and
+        a warning names it, because teardown would leave it too.
 
         Memberships are judged on what is missing only: a group rule adds members the data never
         lists, and that is not a fault.
@@ -92,6 +96,37 @@ function Test-OktaEnvironment {
     $expected = @($appRows | ForEach-Object { & $named $_.Label })
     $found = @($apps | ForEach-Object { [string]$_.label })
     $checks.Add((New-TestEnvironmentCheck -Name 'Applications' -Expected $expected -Found $found))
+
+    # --- The types Test-OktaSeededObject proves --------------------------------------------
+    $seededArgs = @{ Connection = $connection; WarnUnproven = $true }
+    $seedNames = {
+        param($type)
+        foreach ($row in (& $read "Okta$type.csv")) {
+            Get-OktaSeedName -Type $type -Key $row.Name -Connection $connection
+        }
+    }
+
+    $found = @(Get-OktaSeededObject -Type UserTypes @seededArgs | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'User types' -Expected @(& $seedNames 'UserTypes') -Found $found))
+
+    $groupIds = @($groups | ForEach-Object { [string]$_.id })
+    $found = @(Get-OktaSeededObject -Type GroupRules -SeededGroupId $groupIds @seededArgs |
+            ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Group rules' -Expected @(& $seedNames 'GroupRules') -Found $found))
+
+    $found = @(Get-OktaSeededObject -Type NetworkZones @seededArgs | ForEach-Object { [string]$_.name })
+    $expected = @(& $seedNames 'NetworkZones')
+    $checks.Add((New-TestEnvironmentCheck -Name 'Network zones' -Expected $expected -Found $found))
+
+    $found = @(Get-OktaSeededObject -Type Policies @seededArgs | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Policies' -Expected @(& $seedNames 'Policies') -Found $found))
+
+    $found = @(Get-OktaSeededObject -Type TrustedOrigins @seededArgs | ForEach-Object { [string]$_.name })
+    $expected = @(& $seedNames 'TrustedOrigins')
+    $checks.Add((New-TestEnvironmentCheck -Name 'Trusted origins' -Expected $expected -Found $found))
+
+    $found = @(Get-OktaSeededObject -Type EventHooks @seededArgs | ForEach-Object { [string]$_.name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Event hooks' -Expected @(& $seedNames 'EventHooks') -Found $found))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {

@@ -42,10 +42,11 @@
         if (-not $PSCmdlet.ShouldProcess($name, "Create Okta network zone ($($row.Usage))")) { continue }
 
         try {
-            $existing = @($existingZones | Where-Object { $_.name -eq $name })
+            $proofArgs = @{ Type = 'NetworkZones'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $name -Existing $existingZones @proofArgs
 
-            if ($existing.Count -gt 0) {
-                $zone = $existing[0]
+            if ($null -ne $existing) {
+                $zone = $existing
                 $result.ExistingZones++
                 Write-Verbose "Reusing network zone $name"
             } else {

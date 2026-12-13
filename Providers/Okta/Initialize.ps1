@@ -24,8 +24,26 @@ $script:OktaRepairStep = @{
         'Groups' = 'Groups'
         'Group memberships' = 'Groups'
         'Applications' = 'Apps'
+        'User types' = 'UserTypes'
+        'Group rules' = 'GroupRules'
+        'Network zones' = 'NetworkZones'
+        'Policies' = 'Policies'
+        'Trusted origins' = 'TrustedOrigins'
+        'Event hooks' = 'EventHooks'
     }
-    Always = @()
+    # A user type put back has an empty schema, and the users on it cannot carry the seed tag until
+    # the attributes are there. The step only ever writes the same definitions again.
+    Always = @('Schema')
+}
+
+# What one object of each type Test-OktaSeededObject proves is called in a message.
+$script:OktaProvedTypeLabel = @{
+    EventHooks = 'event hook'
+    TrustedOrigins = 'trusted origin'
+    Policies = 'policy'
+    NetworkZones = 'network zone'
+    GroupRules = 'group rule'
+    UserTypes = 'user type'
 }
 
 # What each -Keep type's step deletes, in the order the teardown runs them, for the one question

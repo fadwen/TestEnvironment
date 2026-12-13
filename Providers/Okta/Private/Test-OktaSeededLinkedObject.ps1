@@ -61,28 +61,10 @@ function Test-OktaSeededLinkedObject {
         return $false
     }
 
-    # The API answers with objects and the suites build hashtables; a definition missing a field
-    # is not the seed's, and under strict mode reading an absent property would be an error.
-    $readField = {
-        param($source, $fieldName)
-        if ($source -is [System.Collections.IDictionary]) {
-            if ($source.Contains($fieldName)) { return $source[$fieldName] }
-            return $null
-        }
-        $property = $source.PSObject.Properties[$fieldName]
-        if ($null -ne $property) { return $property.Value }
-        return $null
-    }
-
     $namePrefix = Get-OktaUserTypeName -Prefix $Prefix -UserTypeKey ''
     foreach ($halfName in 'primary', 'associated') {
-        $half = & $readField $Definition $halfName
-        if ($null -eq $half) {
-            return $false
-        }
-
-        $name = [string](& $readField $half 'name')
-        $description = [string](& $readField $half 'description')
+        $name = [string](Get-OktaObjectProperty -InputObject $Definition -Path "$halfName.name")
+        $description = [string](Get-OktaObjectProperty -InputObject $Definition -Path "$halfName.description")
         $hasPrefix = $name.StartsWith($namePrefix, [System.StringComparison]::Ordinal) -and
             $name.Length -gt $namePrefix.Length
         $hasMarker = $description.EndsWith($SeedMarker, [System.StringComparison]::OrdinalIgnoreCase)

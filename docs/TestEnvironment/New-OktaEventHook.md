@@ -43,6 +43,10 @@ and does resolve, which makes it the only address that is both safe and acceptab
 Nothing is listening at the other end, so deliveries will fail. That is fine and expected for a lab,
 and it is itself worth having: a hook whose deliveries fail is a state monitoring should notice.
 
+A re-run reuses a hook of its name only when the hook posts to the address in the seed data, which is
+also what teardown proves it by. Any other hook of that name is left as it is and reported as an
+error.
+
 ## EXAMPLES
 
 ### Example 1: Creates every event hook and returns the results

@@ -45,6 +45,10 @@ Password policies carry their settings on the policy itself. Sign-on policies ca
 useful until a rule is added, which is why each sign-on row here also defines one - a sign-on policy
 with no rules is inert, and inert-but-present is a confusing thing to find in a lab.
 
+Each policy's description ends with the seed marker, which teardown proves it by. A re-run reuses a
+policy of its name only when it carries the marker. Any other policy of that name is left as it is
+and reported as an error.
+
 ## EXAMPLES
 
 ### Example 1: Creates every policy and its rules, returning the results

@@ -173,8 +173,10 @@ TEARDOWN PROVES OWNERSHIP
     Remove-TestEnvironment never deletes an object for merely matching a name
     pattern. The Entra provider enumerates the administrative units the module
     created; the AD provider enumerates OU=TestData; the Okta provider reads the
-    seed tag; the FreeIPA provider filters on the tag in userclass and requires
-    the marker in a description; the PingOne provider enumerates the populations
+    seed tag, and proves a network zone, trusted origin, event hook or group rule
+    by the ranges, address or seeded groups it holds; the FreeIPA provider
+    filters on the tag in userclass and requires the marker in a description;
+    the PingOne provider enumerates the populations
     it created and requires the tag and the prefix on everything else; the
     OneLogin provider proves a role, group, policy, mapping, app rule or hook by
     holding or naming seeded objects and nothing else, and leaves a prefixed one

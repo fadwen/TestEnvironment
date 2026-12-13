@@ -64,7 +64,7 @@
     # does not exist is worth failing loudly on rather than silently creating a default user.
     $userTypeIdByKey = @{}
     if (@($rows | Where-Object { $_.PSObject.Properties['OktaUserType'] -and $_.OktaUserType })) {
-        foreach ($type in (Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')) {
+        foreach ($type in (Get-OktaSeededObject -Type UserTypes -Connection $connection)) {
             $userTypeIdByKey[$type.name] = $type.id
         }
     }
@@ -163,8 +163,9 @@
                 if ($row.PSObject.Properties['OktaUserType'] -and $row.OktaUserType) {
                     $typeName = Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey $row.OktaUserType
                     if (-not $userTypeIdByKey.ContainsKey($typeName)) {
-                        throw ("User type '$typeName' does not exist. Run New-OktaUserType " +
-                            'before creating users that belong to it.')
+                        throw ("No user type '$typeName' is proved to be the seed's. If none exists, " +
+                            'run New-OktaUserType first. If one does, it is somebody else''s: rename ' +
+                            'or delete it by hand.')
                     }
                     $body.type = @{ id = $userTypeIdByKey[$typeName] }
                 }

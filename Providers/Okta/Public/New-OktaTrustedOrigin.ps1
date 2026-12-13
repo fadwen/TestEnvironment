@@ -48,10 +48,11 @@
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Okta trusted origin')) { continue }
 
         try {
-            $existing = @($existingOrigins | Where-Object { $_.name -eq $name })
+            $proofArgs = @{ Type = 'TrustedOrigins'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $name -Existing $existingOrigins @proofArgs
 
-            if ($existing.Count -gt 0) {
-                $origin = $existing[0]
+            if ($null -ne $existing) {
+                $origin = $existing
                 $result.ExistingOrigins++
                 Write-Verbose "Reusing trusted origin $name"
             } else {

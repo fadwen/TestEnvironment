@@ -18,7 +18,8 @@
         [switch]$PassThru
     )
 
-    $connection = Get-OktaConnection
+    # Fails here, before any schema is read, when nothing is connected.
+    $null = Get-OktaConnection
 
     $definitionPath = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaProfileAttributes.csv'
     $definitions = @(Import-Csv -LiteralPath $definitionPath -Encoding UTF8)
@@ -78,10 +79,11 @@
     foreach ($userTypeKey in @($byUserType.Keys)) {
         $schemaPath = $null
         try {
-            $schemaPath = Get-OktaSchemaPath -UserTypeKey $userTypeKey -Prefix $connection.Prefix
+            $schemaPath = Get-OktaSchemaPath -UserTypeKey $userTypeKey
         } catch {
-            # A missing type is only fatal when adding. During teardown it means the type has
-            # already gone, which is the desired end state anyway.
+            # A type that is missing or not proved to be the seed's is only fatal when adding.
+            # During teardown a missing type has already gone, which is the desired end state, and
+            # one that is somebody else's must keep its attributes: skip it, never delete from it.
             if ($Remove) {
                 Write-Verbose "Skipping schema for '$userTypeKey': $($_.Exception.Message)"
                 continue

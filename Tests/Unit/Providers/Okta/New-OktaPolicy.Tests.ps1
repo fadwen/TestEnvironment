@@ -52,7 +52,10 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
             Mock Invoke-OktaRequest {
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/zones') {
-                    return @([PSCustomObject]@{ id = 'nzo1'; name = 'OKTALAB-Corporate-Egress' })
+                    return @([PSCustomObject]@{
+                            id = 'nzo1'; name = 'OKTALAB-Corporate-Egress'; usage = 'POLICY'
+                            gateways = @(@{ value = '198.51.100.0/24' }, @{ value = '203.0.113.0/24' })
+                        })
                 }
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/policies') { return @() }
                 if ($Method -eq 'GET' -and $Path -like '*/rules') { return @() }

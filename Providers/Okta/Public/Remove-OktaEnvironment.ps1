@@ -9,8 +9,13 @@
 
         First, ownership is proven rather than assumed. Users must carry the labSeedTag
         attribute or sit under the seed email domain; groups must have both the name prefix
-        and the seed marker in their description, and so must both halves of a linked object
-        definition. Nothing is deleted because its name looked familiar.
+        and the seed marker in their description, and so must a policy and both halves of a
+        linked object definition. The second user type is proved by the marker in its
+        description too. Okta gives the rest no description the seed relies on, so each is proved
+        by what it holds: an event hook by its address, a trusted origin by its origin, a network
+        zone by its gateways and usage, and a group rule by assigning to seeded groups alone. An
+        object with a seeded name and not the proof is reported with a warning and left in place,
+        also under -Force. Nothing is deleted because its name looked familiar.
 
         Second, the order is forced by Okta's own dependencies and runs in reverse of
         creation:
@@ -167,8 +172,8 @@
 
     # --- 0. Outbound integrations, policies and zones -----------------------------------
     # First, because they reference the groups and zones that later steps delete, and Okta
-    # refuses to delete a zone a policy rule still points at. Each is a simple prefix match on
-    # a name this module owns, and each deactivates before deleting where the API requires it.
+    # refuses to delete a zone a policy rule still points at. Each deactivates before deleting
+    # where the API requires it.
     # Singular is carried explicitly rather than derived by trimming an "s", which turned
     # "policies" into "Delete Okta policie" in the confirmation prompt.
     $simpleSweeps = @(
@@ -191,26 +196,7 @@
 
         Write-TestMessage -Message "Removing $($sweep.Label)" -Type Info
         try {
-            $query = @{ limit = 200 }
-            # The policy list endpoint requires a type; there is no "all policies" listing.
-            $items = if ($sweep.Key -eq 'Policies') {
-                @(foreach ($policyType in @('OKTA_SIGN_ON', 'PASSWORD')) {
-                        $requestArgs = @{
-                            Method = 'GET'
-                            Path = $sweep.Path
-                            Query = @{ type = $policyType; limit = 200 }
-                            Paginate = $true
-                        }
-                        Invoke-OktaRequest @requestArgs
-                    })
-            } else {
-                @(Invoke-OktaRequest -Method GET -Path $sweep.Path -Query $query -Paginate)
-            }
-
-            $owned = @($items | Where-Object {
-                    $_.name -and
-                    $_.name.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
-                })
+            $owned = @(Get-OktaSeededObject -Type $sweep.Key -Connection $connection -WarnUnproven)
 
             foreach ($item in $owned) {
                 $what = 'Delete Okta {0}' -f $sweep.One
@@ -245,17 +231,8 @@
     if ('GroupRules' -notin $Keep) {
         Write-TestMessage -Message 'Step 1: Removing group rules' -Type Info
         try {
-            $rulePrefix = '{0}-Rule-' -f $connection.Prefix
-            $requestArgs = @{
-                Method = 'GET'
-                Path = '/api/v1/groups/rules'
-                Query = @{ limit = 200 }
-                Paginate = $true
-            }
-            $rules = @(Invoke-OktaRequest @requestArgs |
-                    Where-Object {
-                        $_.name -and $_.name.StartsWith($rulePrefix, [StringComparison]::OrdinalIgnoreCase)
-                    })
+            # Before the groups go, because a rule is proved by the seeded groups it assigns to.
+            $rules = @(Get-OktaSeededObject -Type GroupRules -Connection $connection -WarnUnproven)
 
             foreach ($rule in $rules) {
                 if (-not $PSCmdlet.ShouldProcess($rule.name, 'Delete group rule')) { continue }
@@ -524,20 +501,16 @@
     if ('UserTypes' -notin $Keep) {
         Write-TestMessage -Message 'Removing the second user type' -Type Info
         try {
-            $typeFile = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaUserTypes.csv'
-            $typeRows = @(Import-Csv -LiteralPath $typeFile -Encoding UTF8)
-            $liveTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
+            $ownedTypes = @(Get-OktaSeededObject -Type UserTypes -Connection $connection -WarnUnproven)
 
-            foreach ($typeRow in $typeRows) {
-                $typeName = Get-OktaUserTypeName -Prefix $connection.Prefix -UserTypeKey $typeRow.Name
-                $match = @($liveTypes | Where-Object { $_.name -eq $typeName -and -not $_.default })
-                if ($match.Count -eq 0) { continue }
+            foreach ($ownedType in $ownedTypes) {
+                $typeName = $ownedType.name
                 if (-not $PSCmdlet.ShouldProcess($typeName, 'Delete Okta user type')) { continue }
 
                 $deleted = $false
                 foreach ($attempt in 1..2) {
                     try {
-                        $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/meta/types/user/$($match[0].id)"
+                        $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/meta/types/user/$($ownedType.id)"
                         $deleted = $true
                         break
                     } catch {
