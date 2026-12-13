@@ -39,7 +39,11 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                 Devices = @([PSCustomObject]@{ id = 'd1'; displayName = 'ZZ-TEST-SEA-ENG-001'; operatingSystem = 'Windows' })
                 Applications = @([PSCustomObject]@{ id = 'a1'; appId = 'app-1'; displayName = 'ZZ-TEST-Portal'; tags = @() })
                 ServicePrincipals = @([PSCustomObject]@{ id = 'sp1'; appId = 'app-1'; displayName = 'ZZ-TEST-Portal' })
-                DirectoryRoles = @()
+                DirectoryRoles = @(
+                    [PSCustomObject]@{ id = 'role-first' }
+                    [PSCustomObject]@{ id = 'role-two' }
+                    [PSCustomObject]@{ id = 'role-one' }
+                )
             }
             Mock Get-EntraSeededObject {
                 if ($Type -eq 'RoleEligibilities') { throw 'AadPremiumLicenseRequired' }
@@ -58,6 +62,8 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                     [PSCustomObject]@{ Reference = $item.Reference; Success = $true; Status = 200; Body = $body }
                 }
             }
+            # One request per role: the second role has two standing assignments and the third one.
+            # The first is refused only when $script:DenyFirstRole is set.
             $script:DenyFirstRole = $false
             Mock Invoke-EntraRequest {
                 if ($Path -eq '/subscribedSkus') { return [PSCustomObject]@{ value = @() } }
@@ -121,18 +127,6 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
 
         Context 'Standing role assignments' {
 
-            BeforeEach {
-                # One request per role: the second role has two standing assignments and the third
-                # one. The first is refused only when $script:DenyFirstRole is set.
-                InModuleScope TestEnvironment {
-                    $script:Fixture['DirectoryRoles'] = @(
-                        [PSCustomObject]@{ id = 'role-first' }
-                        [PSCustomObject]@{ id = 'role-two' }
-                        [PSCustomObject]@{ id = 'role-one' }
-                    )
-                }
-            }
-
             It 'counts the standing assignments of every seeded role' {
                 InModuleScope TestEnvironment {
                     $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
@@ -179,18 +173,6 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
     Context 'Error Handling' {
 
         Context 'Standing role assignments' {
-
-            BeforeEach {
-                # One request per role: the second role has two standing assignments and the third
-                # one. The first is refused only when $script:DenyFirstRole is set.
-                InModuleScope TestEnvironment {
-                    $script:Fixture['DirectoryRoles'] = @(
-                        [PSCustomObject]@{ id = 'role-first' }
-                        [PSCustomObject]@{ id = 'role-two' }
-                        [PSCustomObject]@{ id = 'role-one' }
-                    )
-                }
-            }
 
             It 'reports the count as unknown, not as the roles it could read, when one role is refused' {
                 # A partial count of 3 would read as the whole answer; the refusal is not fatal, and
