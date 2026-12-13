@@ -16,9 +16,10 @@
         8. Creating the edge-case states, only with -IncludeEdgeCase
 
         The steps are held as a table in dependency order, and every step is attempted, recorded
-        and reported the same way. A step that throws is recorded as failed and the run goes on,
-        unless the domain controller stopped answering during it, in which case the run stops and
-        says so once. This is the main entry point for setting up the entire test environment.
+        and reported the same way. A step that throws, or that returns errors for some of its
+        objects, is recorded as failed and the run goes on, unless the domain controller stopped
+        answering during it, in which case the run stops and says so once. This is the main entry
+        point for setting up the entire test environment.
 
     .PARAMETER Skip
         Specify which components to skip during creation. Valid values:
@@ -269,8 +270,9 @@
             # The companion policy carries the deny-logon rights the service accounts are
             # documented to have and that New-ADUser cannot express. It only makes sense once
             # the accounts it names exist, so it runs right after them rather than as a step of
-            # its own, only when the accounts step succeeded - not after it threw, and not
-            # under -WhatIf, where nothing it could name exists - and a failure is a warning:
+            # its own, only when the accounts step returned - not after it threw, and not
+            # under -WhatIf, where nothing it could name exists. One account that failed does
+            # not cost the others their policy, which names whoever is there. A failure is a warning:
             # the accounts are still valid test data without it, and the environment should
             # not fail over a policy.
             $denyLogonPolicy = {
@@ -297,12 +299,11 @@
             #   Run        the call; what it returns is the step's Results
             #   Failed     what the error names when the call throws
             #   Lost       what the abort message names when the domain controller stopped
-            #              answering during the step; absent for the one step whose failure is
-            #              never that, because it is the first thing that touches the directory
-            #   ByErrors   Success reads the Errors the result carries rather than "did not
-            #              throw", for the steps that collect their failures and return
-            #   Then       runs after a successful call, inside the step's own try
-            #   After      runs after the step is recorded, only when it succeeded
+            #              answering during the step; absent for the first, which is the first
+            #              thing that touches the directory, and the last, which nothing follows
+            #   Then       runs after the call returned, inside the step's own try
+            #   After      runs after the step is recorded, when the call returned, whether or not
+            #              it reported errors
             #   Wanted     an opt-in step runs only when this says so, and says why otherwise
             #   Report     what -ShowProgress writes, one line per string
             $steps = @(
@@ -344,12 +345,6 @@
                     Target = 'Service Accounts'; Action = 'Create AD Test Service Accounts'
                     Run = {
                         $serviceAccountResults = New-ADTestServiceAccount @serviceAccountArguments
-                        # This step collects its failures rather than throwing, so a directory
-                        # that went away during it is only visible by asking.
-                        if (-not (Test-ADTestDirectoryReachable)) {
-                            $null = & $abortIfDirectoryLost 'the service accounts'
-                        }
-
                         # The step is always asked for its result, so its own warning says the
                         # passwords are in that result. Without -PassThru here the result goes
                         # no further than this function, and the passwords with it.
@@ -418,7 +413,7 @@
                     Skipped = 'Password Policies'
                     Target = 'Password Policies'; Action = 'Create AD Fine-Grained Password Policies'
                     Run = { New-ADTestPasswordPolicy -PassThru }
-                    Failed = 'Password policy creation'; Lost = 'the password policies'; ByErrors = $true
+                    Failed = 'Password policy creation'; Lost = 'the password policies'
                     Report = {
                         param($r)
                         "Created $($r.CreatedPolicies) policies, applied to $($r.SubjectsApplied) groups"
@@ -432,7 +427,7 @@
                     Key = 'Dns'; Title = 'Step 7: Creating DNS Zones and Records'; Skipped = 'DNS Zones'
                     Target = 'DNS Zones'; Action = 'Create AD Test DNS Zones and Records'
                     Run = { New-ADTestDnsZone -PassThru -ShowProgress:$ShowProgress }
-                    Failed = 'DNS creation'; Lost = 'the DNS zones'; ByErrors = $true
+                    Failed = 'DNS creation'; Lost = 'the DNS zones'
                     Report = { param($r) "Created $($r.ZonesCreated) zones, $($r.DeviceRecords) device records" }
                 }
                 # Last, because the delegation and orphaned-SID states attach to objects the
@@ -477,15 +472,19 @@
                 $operation.Attempted = $true
                 $results.Summary.TotalOperations++
 
+                $returned = $false
+                $stepErrors = @()
                 try {
                     if ($PSCmdlet.ShouldProcess($step.Target, $step.Action)) {
                         $stepResult = & $step.Run
                         $operation.Results = $stepResult
-                        $operation.Success = if ($step.ByErrors) {
-                            @($stepResult.Errors).Count -eq 0
-                        } else {
-                            $true
-                        }
+                        $returned = $true
+
+                        # A step that did not throw has not necessarily worked. Each one collects
+                        # what it could not do in Errors and returns, so that one bad row does not
+                        # cost the others.
+                        $stepErrors = @($stepResult.Errors | Where-Object { $_ })
+                        $operation.Success = $stepErrors.Count -eq 0
                         if ($operation.Success) {
                             $results.Summary.SuccessfulOperations++
                         } else {
@@ -505,7 +504,16 @@
                     if ($step.Lost) { $null = & $abortIfDirectoryLost $step.Lost }
                 }
 
-                if ($step.After -and $operation.Success) { & $step.After }
+                # Outside the try, so that a caller whose preference is Stop gets this error and
+                # not a second one from the catch.
+                if ($stepErrors.Count -gt 0) {
+                    if ($step.Lost) { $null = & $abortIfDirectoryLost $step.Lost }
+                    $shown = @($stepErrors | Select-Object -First 5) -join '; '
+                    if ($stepErrors.Count -gt 5) { $shown += "; and $($stepErrors.Count - 5) more" }
+                    Write-Error "$($step.Failed) reported $($stepErrors.Count) error(s): $shown"
+                }
+
+                if ($step.After -and $returned -and -not $seedState.DirectoryLost) { & $step.After }
             }
 
             # Final Summary

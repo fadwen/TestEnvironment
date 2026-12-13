@@ -69,6 +69,12 @@
         # module to ask for the marker.
         $seedMarker = Get-ADTestSeedMarker
 
+        # Every call in a job goes to the controller the connection chose.
+        $server = $null
+        if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server']) {
+            $server = $script:ADConnection.Server
+        }
+
         # Counters
         $script:UsersCreated = 0
         $script:UsersSkipped = 0
@@ -162,148 +168,165 @@
                 $jobName = "UserBatch_$batchNumber"
                 Write-Verbose "Starting batch $batchNumber with $($batch.Count) users"
 
-                $job = Start-Job -Name $jobName -ScriptBlock {
-                    # $RootName is passed in because a job runs in a fresh runspace: module
-                    # scope does not travel, so $script:ADTestRootName is empty inside here and
-                    # every OU path built from it would be 'OU=Users,OU=,DC=...'.
-                    param($BatchRecord, $Domain, $IncludePhotos, $imageFolder,
-                        $WhatIfPreference, $VerbosePreference, $AccountPassword, $RootName, $SeedTag)
+                $jobArgs = @{
+                    Name = $jobName
+                    ScriptBlock = {
+                        # $RootName is passed in because a job runs in a fresh runspace: module
+                        # scope does not travel, so $script:ADTestRootName is empty inside here and
+                        # every OU path built from it would be 'OU=Users,OU=,DC=...'.
+                        param($BatchRecord, $Domain, $IncludePhotos, $imageFolder,
+                            $WhatIfPreference, $VerbosePreference, $AccountPassword, $RootName, $SeedTag, $Server)
 
-                    # Import required modules in job
-                    Import-Module ActiveDirectory -Verbose:$false
+                        # Import required modules in job
+                        Import-Module ActiveDirectory -Verbose:$false
 
-                    $batchResults = @{
-                        Created = 0
-                        Skipped = 0
-                        PhotosAdded = 0
-                        Errors = [System.Collections.Generic.List[string]]::new()
-                    }
+                        # The session's pin does not reach a job, and discovery can hand back a controller
+                        # that is registered and switched off.
+                        if ($Server) { $PSDefaultParameterValues['*-AD*:Server'] = $Server }
 
-                    foreach ($user in $BatchRecord) {
-                        try {
-                            # Debug: Check if required objects are available
-                            if (-not $Domain) {
-                                throw "Domain parameter is null"
-                            }
-                            if (-not $Domain.DomainDN) {
-                                throw "Domain.DomainDN is null"
-                            }
-                            if (-not $user) {
-                                throw "User object is null"
-                            }
+                        $batchResults = @{
+                            Created = 0
+                            Skipped = 0
+                            PhotosAdded = 0
+                            Errors = [System.Collections.Generic.List[string]]::new()
+                        }
 
-                            # Skip if user already exists
-                            $existingUser = Get-ADUser -Filter ("SamAccountName -eq " +
-                                "'$($user.SamAccountName)'") -ErrorAction SilentlyContinue
-                            if ($existingUser) {
-                                Write-Verbose "User $($user.SamAccountName) already exists, skipping"
-                                $batchResults.Skipped++
-                                continue
-                            }
-
-                            # Determine OU path
-                            $ouPath = "OU=$($user.Department),OU=Users,OU=$RootName,$($Domain.DomainDN)"
-
-                            # Verify OU exists
+                        foreach ($user in $BatchRecord) {
                             try {
-                                Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
-                            } catch {
-                                Write-Verbose "OU not found: $ouPath. Using default Users container."
-                                $ouPath = "CN=Users,$($Domain.DomainDN)"
-                            }
-
-                            # Generate domain-dependent fields dynamically
-                            $dynamicEmail = if ([string]::IsNullOrWhiteSpace($user.mail)) {
-                                "$($user.SamAccountName)@$($Domain.DNSName)"
-                            } else {
-                                "$($user.mail)@$($Domain.DNSName)"
-                            }
-
-                            $dynamicUPN = if ([string]::IsNullOrWhiteSpace($user.UserPrincipalName)) {
-                                $dynamicEmail
-                            } else {
-                                "$($user.UserPrincipalName)@$($Domain.DNSName)"
-                            }
-
-                            # Prepare user parameters
-                            $userParams = @{
-                                Name = $user.Name
-                                SamAccountName = $user.SamAccountName
-                                UserPrincipalName = $dynamicUPN
-                                GivenName = $user.GivenName
-                                Surname = $user.Surname
-                                DisplayName = $user.Name
-                                EmailAddress = $dynamicEmail
-                                Title = $user.Title
-                                Department = $user.Department
-                                OfficePhone = $user.OfficePhone
-                                MobilePhone = $user.MobilePhone
-                                Office = $user.Office
-                                StreetAddress = $user.StreetAddress
-                                City = $user.City
-                                State = $user.State
-                                PostalCode = $user.PostalCode
-                                Description = $user.Description
-                                EmployeeID = $user.EmployeeID
-                                # adminDescription carries the seed tag. The seeded people are the
-                                # one thing this module does not prefix, so this attribute is what
-                                # proves the account is ours once it is out of its container.
-                                OtherAttributes = @{
-                                    EmployeeType = $user.EmployeeType
-                                    adminDescription = $SeedTag
+                                # Debug: Check if required objects are available
+                                if (-not $Domain) {
+                                    throw "Domain parameter is null"
                                 }
-                                Path = $ouPath
-                                Enabled = if ([string]::IsNullOrWhiteSpace($user.Enabled)) {
-                                    $true
+                                if (-not $Domain.DomainDN) {
+                                    throw "Domain.DomainDN is null"
+                                }
+                                if (-not $user) {
+                                    throw "User object is null"
+                                }
+
+                                # Skip if user already exists. Stop fails only a lookup that could not
+                                # be made, which the retry can then see; no match is no error.
+                                #
+                                # A retry does not finish a user that exists, as the device step
+                                # finishes a computer. This check is domain-wide by sAMAccountName,
+                                # so the account it finds may be a real person's, and the only thing
+                                # left to write after New-ADUser is the photo.
+                                $existingUser = Get-ADUser -Filter ("SamAccountName -eq " +
+                                    "'$($user.SamAccountName)'") -ErrorAction Stop
+                                if ($existingUser) {
+                                    Write-Verbose "User $($user.SamAccountName) already exists, skipping"
+                                    $batchResults.Skipped++
+                                    continue
+                                }
+
+                                # Determine OU path
+                                $ouPath = "OU=$($user.Department),OU=Users,OU=$RootName,$($Domain.DomainDN)"
+
+                                # Verify OU exists
+                                try {
+                                    Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
+                                } catch {
+                                    # Only an OU that is not there. A lost connection would otherwise
+                                    # put the user outside the seed's own tree.
+                                    if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw }
+                                    Write-Verbose "OU not found: $ouPath. Using default Users container."
+                                    $ouPath = "CN=Users,$($Domain.DomainDN)"
+                                }
+
+                                # Generate domain-dependent fields dynamically
+                                $dynamicEmail = if ([string]::IsNullOrWhiteSpace($user.mail)) {
+                                    "$($user.SamAccountName)@$($Domain.DNSName)"
                                 } else {
-                                    [bool]::Parse($user.Enabled)
+                                    "$($user.mail)@$($Domain.DNSName)"
                                 }
-                                PasswordNeverExpires = $true
-                                CannotChangePassword = $false
-                                # Built by the caller and passed in. A SecureString survives
-                                # Start-Job -ArgumentList intact - verified, not assumed -
-                                # so the value never has to exist as plain text in here.
-                                AccountPassword = $AccountPassword
-                            }
 
-                            # Create user
-                            if (-not $WhatIfPreference) {
-                                Write-Verbose "Creating user: $($user.Name) in $ouPath"
-                                New-ADUser @userParams
-                                $batchResults.Created++
+                                $dynamicUPN = if ([string]::IsNullOrWhiteSpace($user.UserPrincipalName)) {
+                                    $dynamicEmail
+                                } else {
+                                    "$($user.UserPrincipalName)@$($Domain.DNSName)"
+                                }
 
-                                # Add photo if requested and available
-                                if ($IncludePhotos) {
-                                    $photoPath = Join-Path -Path $imageFolder -ChildPath "$($user.Name).jpg"
-                                    if (Test-Path -LiteralPath $photoPath) {
-                                        try {
-                                            $photo = [System.IO.File]::ReadAllBytes($photoPath)
-                                            Set-ADUser -Identity $user.SamAccountName -Replace @{
-                                                thumbnailPhoto = $photo
+                                # Prepare user parameters
+                                $userParams = @{
+                                    Name = $user.Name
+                                    SamAccountName = $user.SamAccountName
+                                    UserPrincipalName = $dynamicUPN
+                                    GivenName = $user.GivenName
+                                    Surname = $user.Surname
+                                    DisplayName = $user.Name
+                                    EmailAddress = $dynamicEmail
+                                    Title = $user.Title
+                                    Department = $user.Department
+                                    OfficePhone = $user.OfficePhone
+                                    MobilePhone = $user.MobilePhone
+                                    Office = $user.Office
+                                    StreetAddress = $user.StreetAddress
+                                    City = $user.City
+                                    State = $user.State
+                                    PostalCode = $user.PostalCode
+                                    Description = $user.Description
+                                    EmployeeID = $user.EmployeeID
+                                    # adminDescription carries the seed tag. The seeded people are the
+                                    # one thing this module does not prefix, so this attribute is what
+                                    # proves the account is ours once it is out of its container.
+                                    OtherAttributes = @{
+                                        EmployeeType = $user.EmployeeType
+                                        adminDescription = $SeedTag
+                                    }
+                                    Path = $ouPath
+                                    Enabled = if ([string]::IsNullOrWhiteSpace($user.Enabled)) {
+                                        $true
+                                    } else {
+                                        [bool]::Parse($user.Enabled)
+                                    }
+                                    PasswordNeverExpires = $true
+                                    CannotChangePassword = $false
+                                    # Built by the caller and passed in. A SecureString survives
+                                    # Start-Job -ArgumentList intact - verified, not assumed -
+                                    # so the value never has to exist as plain text in here.
+                                    AccountPassword = $AccountPassword
+                                }
+
+                                # Create user
+                                if (-not $WhatIfPreference) {
+                                    Write-Verbose "Creating user: $($user.Name) in $ouPath"
+                                    New-ADUser @userParams
+                                    $batchResults.Created++
+
+                                    # Add photo if requested and available
+                                    if ($IncludePhotos) {
+                                        $photoPath = Join-Path -Path $imageFolder -ChildPath "$($user.Name).jpg"
+                                        if (Test-Path -LiteralPath $photoPath) {
+                                            try {
+                                                $photo = [System.IO.File]::ReadAllBytes($photoPath)
+                                                Set-ADUser -Identity $user.SamAccountName -Replace @{
+                                                    thumbnailPhoto = $photo
+                                                }
+                                                Write-Verbose "Added photo for $($user.Name)"
+                                                $batchResults.PhotosAdded++
+                                            } catch {
+                                                $batchResults.Errors.Add("Photo error for $($user.Name): " +
+                                                    "$($_.Exception.Message)")
                                             }
-                                            Write-Verbose "Added photo for $($user.Name)"
-                                            $batchResults.PhotosAdded++
-                                        } catch {
-                                            $batchResults.Errors.Add("Photo error for $($user.Name): " +
-                                                "$($_.Exception.Message)")
                                         }
                                     }
+                                } else {
+                                    Write-Verbose "Would create user: $($user.Name) in $ouPath"
+                                    $batchResults.Created++
                                 }
-                            } else {
-                                Write-Verbose "Would create user: $($user.Name) in $ouPath"
-                                $batchResults.Created++
+                            } catch {
+                                $batchResults.Errors.Add("User creation error for $($user.Name): " +
+                                    "$($_.Exception.Message)")
                             }
-                        } catch {
-                            $batchResults.Errors.Add("User creation error for $($user.Name): " +
-                                "$($_.Exception.Message)")
                         }
-                    }
 
-                    return $batchResults
-                } -ArgumentList (
-                    $batch, $domain, $IncludePhotos, $imageFolder,
-                    $WhatIfPreference, $VerbosePreference, $AccountPassword,
-                    $script:ADTestRootName, $seedMarker.Tag)
+                        return $batchResults
+                    }
+                    ArgumentList = @($batch, $domain, $IncludePhotos, $imageFolder,
+                        $WhatIfPreference, $VerbosePreference, $AccountPassword,
+                        $script:ADTestRootName, $seedMarker.Tag, $server)
+                }
+                $job = Start-Job @jobArgs
 
                 $script:ProcessingJobs.Add($job)
             }
@@ -345,6 +368,28 @@
                     $percentComplete = ($completedBatches / $userBatches.Count) * 80
                     Write-Progress -Activity "Creating User Batches" -Status ("Completed $completedBatches of " +
                         "$($userBatches.Count) batches") -PercentComplete $percentComplete
+                }
+            }
+
+            # One more attempt for the users whose creation lost its connection, before the pass that
+            # looks them up as managers.
+            if ($userBatches.Count -gt 0) {
+                $retryArgs = @{
+                    Message = $script:Errors.ToArray()
+                    Kind = 'User'
+                    Row = $sortedUsers
+                    NameProperty = 'Name'
+                    ScriptBlock = $jobArgs.ScriptBlock
+                    ArgumentList = @($domain, $IncludePhotos, $imageFolder,
+                        $WhatIfPreference, $VerbosePreference, $AccountPassword,
+                        $script:ADTestRootName, $seedMarker.Tag, $server)
+                }
+                $retry = Invoke-ADTestTransientRetry @retryArgs
+                $script:Errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
+                if ($null -ne $retry.Result) {
+                    $script:UsersCreated += $retry.Result.Created
+                    $script:UsersSkipped += $retry.Result.Skipped
+                    $script:PhotosAdded += $retry.Result.PhotosAdded
                 }
             }
 
@@ -421,55 +466,65 @@
                         $jobName = "ManagerBatch_$managerBatchNumber"
                         Write-Verbose "Starting manager batch $managerBatchNumber with $($batch.Count) assignments"
 
-                        $job = Start-Job -Name $jobName -ScriptBlock {
-                            # $SeedRoot scopes the manager lookup to the seed's own OU. A lookup by
-                            # display name across the whole domain would give a seeded person a real
-                            # account of the same name as their manager.
-                            param($BatchRecord, $VerbosePreference, $SeedRoot)
+                        $managerJobArgs = @{
+                            Name = $jobName
+                            ScriptBlock = {
+                                # $SeedRoot scopes the manager lookup to the seed's own OU. A lookup by
+                                # display name across the whole domain would give a seeded person a real
+                                # account of the same name as their manager.
+                                param($BatchRecord, $VerbosePreference, $SeedRoot, $Server)
 
-                            # Import required modules in job
-                            Import-Module ActiveDirectory -Verbose:$false
+                                # Import required modules in job
+                                Import-Module ActiveDirectory -Verbose:$false
 
-                            $batchResults = @{
-                                ManagersSet = 0
-                                Errors = [System.Collections.Generic.List[string]]::new()
-                            }
+                                # The session's pin does not reach a job, and discovery can hand back a controller
+                                # that is registered and switched off.
+                                if ($Server) { $PSDefaultParameterValues['*-AD*:Server'] = $Server }
 
-                            foreach ($user in $BatchRecord) {
-                                try {
-                                    # Extract manager name from CN format
-                                    $managerName = $user.Manager -replace "^CN=", ""
-                                    # Escape single quotes in the name for AD filter
-                                    $escapedManagerName = $managerName -replace "'", "''"
-                                    $managerArgs = @{
-                                        Filter = "Name -eq '$escapedManagerName'"
-                                        SearchBase = $SeedRoot
-                                        ErrorAction = 'SilentlyContinue'
-                                    }
-                                    $managerUser = Get-ADUser @managerArgs
-
-                                    if ($managerUser) {
-                                        $setADUserArgs1 = @{
-                                            Identity = $user.SamAccountName
-                                            Manager = $managerUser.DistinguishedName
-                                        }
-                                        Set-ADUser @setADUserArgs1
-                                        Write-Verbose "Set manager for $($user.Name): $managerName"
-                                        $batchResults.ManagersSet++
-                                    } else {
-                                        $batchResults.Errors.Add(("Manager not found for $($user.Name): " +
-                                                "$managerName"))
-                                    }
-                                } catch {
-                                    $batchResults.Errors.Add("Manager assignment error for $($user.Name): " +
-                                        "$($_.Exception.Message)")
+                                $batchResults = @{
+                                    ManagersSet = 0
+                                    Errors = [System.Collections.Generic.List[string]]::new()
                                 }
-                            }
 
-                            return $batchResults
-                        } -ArgumentList (
-                            $batch, $VerbosePreference,
-                            "OU=$($script:ADTestRootName),$($domain.DomainDN)")
+                                foreach ($user in $BatchRecord) {
+                                    try {
+                                        # Extract manager name from CN format
+                                        $managerName = $user.Manager -replace "^CN=", ""
+                                        # Escape single quotes in the name for AD filter
+                                        $escapedManagerName = $managerName -replace "'", "''"
+                                        $managerArgs = @{
+                                            Filter = "Name -eq '$escapedManagerName'"
+                                            SearchBase = $SeedRoot
+                                            # Stop, so a lookup that lost its connection is
+                                            # retried and not reported as a missing manager.
+                                            ErrorAction = 'Stop'
+                                        }
+                                        $managerUser = Get-ADUser @managerArgs
+
+                                        if ($managerUser) {
+                                            $setADUserArgs1 = @{
+                                                Identity = $user.SamAccountName
+                                                Manager = $managerUser.DistinguishedName
+                                            }
+                                            Set-ADUser @setADUserArgs1
+                                            Write-Verbose "Set manager for $($user.Name): $managerName"
+                                            $batchResults.ManagersSet++
+                                        } else {
+                                            $batchResults.Errors.Add(("Manager not found for $($user.Name): " +
+                                                    "$managerName"))
+                                        }
+                                    } catch {
+                                        $batchResults.Errors.Add("Manager assignment error for $($user.Name): " +
+                                            "$($_.Exception.Message)")
+                                    }
+                                }
+
+                                return $batchResults
+                            }
+                            ArgumentList = @($batch, $VerbosePreference,
+                                "OU=$($script:ADTestRootName),$($domain.DomainDN)", $server)
+                        }
+                        $job = Start-Job @managerJobArgs
 
                         $script:ManagerJobs.Add($job)
                     }
@@ -511,6 +566,21 @@
                                 "$completedManagerBatches of $($managerBatches.Count) " +
                                 "batches") -PercentComplete $percentComplete
                         }
+                    }
+
+                    $retryArgs = @{
+                        Message = $script:Errors.ToArray()
+                        Kind = 'Manager'
+                        Row = $usersWithManagers
+                        NameProperty = 'Name'
+                        ScriptBlock = $managerJobArgs.ScriptBlock
+                        ArgumentList = @($VerbosePreference,
+                            "OU=$($script:ADTestRootName),$($domain.DomainDN)", $server)
+                    }
+                    $retry = Invoke-ADTestTransientRetry @retryArgs
+                    $script:Errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
+                    if ($null -ne $retry.Result) {
+                        $script:ManagersSet += $retry.Result.ManagersSet
                     }
 
                     Write-Verbose "Manager assignment processing completed"

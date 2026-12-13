@@ -45,11 +45,19 @@
         # cannot call back into the module to ask for it.
         $seedMarker = Get-ADTestSeedMarker
 
+        # Every call in a job goes to the controller the connection chose.
+        $server = $null
+        if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server']) {
+            $server = $script:ADConnection.Server
+        }
+
         # Counters
         $script:DevicesCreated = 0
         $script:DevicesSkipped = 0
+        $script:OwnersNotFound = [System.Collections.Generic.List[string]]::new()
         $script:Errors = [System.Collections.Generic.List[string]]::new()
-        $script:ProcessingJobs = [System.Collections.Generic.List[System.Management.Automation.Job]]::new()
+        # Untyped, so a suite can stand a recorded object in for a job.
+        $script:ProcessingJobs = [System.Collections.Generic.List[object]]::new()
 
         Write-Verbose "Batch processing configuration: BatchSize=$BatchSize, ThrottleLimit=$ThrottleLimit"
     }
@@ -115,6 +123,8 @@
                             # Aggregate results
                             $script:DevicesCreated += $result.Created
                             $script:DevicesSkipped += $result.Skipped
+                            $owners = [string[]]@($result.OwnersNotFound | Where-Object { $_ })
+                            $script:OwnersNotFound.AddRange($owners)
 
                             $completedBatches++
                         }
@@ -131,176 +141,200 @@
                 $jobName = "DeviceBatch_$batchNumber"
                 Write-Verbose "Starting batch $batchNumber with $($batch.Count) devices"
 
-                $job = Start-Job -Name $jobName -ScriptBlock {
-                    param($DeviceBatch, $Domain, $WhatIfPreference, $VerbosePreference, $RootName, $SeedPrefix,
-                        $SeedTag)
+                $jobArgs = @{
+                    Name = $jobName
+                    ScriptBlock = {
+                        param($DeviceBatch, $Domain, $WhatIfPreference, $VerbosePreference, $RootName, $SeedPrefix,
+                            $SeedTag, $Server, $FinishExisting)
 
-                    # Import required modules in job
-                    Import-Module ActiveDirectory -Verbose:$false
+                        # Import required modules in job
+                        Import-Module ActiveDirectory -Verbose:$false
 
-                    $batchResults = @{
-                        Created = 0
-                        Skipped = 0
-                        Errors = [System.Collections.Generic.List[string]]::new()
-                    }
+                        # The session's pin does not reach a job, and discovery can hand back a controller
+                        # that is registered and switched off.
+                        if ($Server) { $PSDefaultParameterValues['*-AD*:Server'] = $Server }
 
-                    foreach ($device in $DeviceBatch) {
-                        try {
-                            # Matched on the PREFIXED name, because that is what gets created.
-                            # Comparing the bare name found nothing on a re-run, so all 688
-                            # devices were attempted again and the directory rejected every one
-                            # with "the specified account already exists" - the sAMAccountName
-                            # is unprefixed and does collide. The object counts still came out
-                            # right, which is exactly why a count-based idempotency check
-                            # missed it and a re-run had to be watched to find it.
-                            $existingDevice = Get-ADComputer -Filter ("Name -eq " +
-                                "'$SeedPrefix$($device.DeviceName)'") -ErrorAction SilentlyContinue
-                            if ($existingDevice) {
-                                Write-Verbose "Device $($device.DeviceName) already exists, skipping"
-                                $batchResults.Skipped++
-                                continue
-                            }
-
-                            # Determine OU path based on device type
-                            $ouPath = switch ($device.DeviceType) {
-                                'Workstation' { "OU=Workstations,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Database Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Domain Controller' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Exchange Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'File Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Mobile Device' { "OU=Mobile,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Mobile' { "OU=Mobile,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Printer' { "OU=Printers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Laptop' { "OU=Workstations,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                'Tablet' { "OU=Mobile,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                                default { "OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
-                            }
-
-                            # Verify OU exists
-                            try {
-                                Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
-                            } catch {
-                                $batchResults.Errors.Add("OU not found for $($device.DeviceName): $ouPath")
-                                $batchResults.Skipped++
-                                continue
-                            }
-
-                            # Prepare device parameters
-                            $deviceParams = @{
-                                # The prefix goes on the CN only. A computer's sAMAccountName is
-                                # capped at 20 characters including its trailing $, and
-                                # 'ZZ-TEST-' plus even the shortest device name overruns it -
-                                # verified against a live domain, which rejects it as "not a
-                                # properly formed account name". The same domain accepts a long
-                                # prefixed CN beside a short account name, and finds it by
-                                # Name -like 'ZZ-TEST-*'.
-                                Name = '{0}{1}' -f $SeedPrefix, $device.DeviceName
-                                SamAccountName = "$($device.DeviceName)$"
-                                Path = $ouPath
-                                Enabled = [bool]::Parse($device.Enabled)
-                                Description = $device.Description
-                                OtherAttributes = @{ adminDescription = $SeedTag }
-                            }
-
-                            # Create computer object
-                            if (-not $WhatIfPreference) {
-                                Write-Verbose "Creating device: $($device.DeviceName) in $ouPath"
-                                New-ADComputer @deviceParams
-
-                                # Set additional attributes
-                                $additionalAttributes = @{}
-
-                                if (-not [string]::IsNullOrWhiteSpace($device.OperatingSystem)) {
-                                    $additionalAttributes['OperatingSystem'] = $device.OperatingSystem
-                                }
-
-                                if (-not [string]::IsNullOrWhiteSpace($device.Office)) {
-                                    $additionalAttributes['Location'] = $device.Office
-                                }
-
-                                # Store additional info in Description field if needed
-                                if (-not [string]::IsNullOrWhiteSpace($device.SerialNumber) -or
-                                    -not [string]::IsNullOrWhiteSpace($device.AssetTag) -or
-                                    -not [string]::IsNullOrWhiteSpace($device.Manufacturer) -or
-                                    -not [string]::IsNullOrWhiteSpace($device.Model)) {
-
-                                    $additionalInfo = @(
-                                        if (-not [string]::IsNullOrWhiteSpace($device.SerialNumber)) {
-                                            "SN:$($device.SerialNumber)"
-                                        }
-                                        if (-not [string]::IsNullOrWhiteSpace($device.AssetTag)) {
-                                            "Asset:$($device.AssetTag)"
-                                        }
-                                        if (-not [string]::IsNullOrWhiteSpace($device.Manufacturer)) {
-                                            "Make:$($device.Manufacturer)"
-                                        }
-                                        if (-not [string]::IsNullOrWhiteSpace($device.Model)) {
-                                            "Model:$($device.Model)"
-                                        }
-                                    )
-
-                                    # Append to existing description
-                                    $enhancedDescription = ("$($device.Description) | " +
-                                        "$($additionalInfo -join ' | ')")
-                                    $additionalAttributes['Description'] = $enhancedDescription
-                                }
-
-                                if (-not [string]::IsNullOrWhiteSpace($device.Department)) {
-                                    $additionalAttributes['Department'] = $device.Department
-                                }
-
-                                # Apply additional attributes if any
-                                if ($additionalAttributes.Count -gt 0) {
-                                    Set-ADComputer -Identity $device.DeviceName -Replace $additionalAttributes
-                                    Write-Verbose "Set additional attributes for $($device.DeviceName)"
-                                }
-
-                                # Set managed by user if specified
-                                if (-not [string]::IsNullOrWhiteSpace($device.AssignedUser)) {
-                                    try {
-                                        # Escape single quotes in the name for AD filter
-                                        $escapedAssignedUser = $device.AssignedUser -replace "'", "''"
-                                        # Scoped to the seed OU: a real account of the same
-                                        # display name must never become a seeded device's owner.
-                                        $assignedUserArgs = @{
-                                            Filter = "Name -eq '$escapedAssignedUser'"
-                                            SearchBase = "OU=$RootName,$($Domain.DomainDN)"
-                                            ErrorAction = 'SilentlyContinue'
-                                        }
-                                        $assignedUser = Get-ADUser @assignedUserArgs
-                                        if ($assignedUser) {
-                                            $setADComputerArgs1 = @{
-                                                Identity = $device.DeviceName
-                                                ManagedBy = $assignedUser.DistinguishedName
-                                            }
-                                            Set-ADComputer @setADComputerArgs1
-                                            Write-Verbose ("Set managed by for $($device.DeviceName): " +
-                                                "$($device.AssignedUser)")
-                                        } else {
-                                            $batchResults.Errors.Add("Assigned user not found for " +
-                                                "$($device.DeviceName): $($device.AssignedUser)")
-                                        }
-                                    } catch {
-                                        $batchResults.Errors.Add("Managed by error for $($device.DeviceName): " +
-                                            "$($_.Exception.Message)")
-                                    }
-                                }
-
-                                $batchResults.Created++
-                            } else {
-                                Write-Verbose "Would create device: $($device.DeviceName) in $ouPath"
-                                $batchResults.Created++
-                            }
-                        } catch {
-                            $batchResults.Errors.Add("Device creation error for $($device.DeviceName): " +
-                                "$($_.Exception.Message)")
+                        $batchResults = @{
+                            Created = 0
+                            Skipped = 0
+                            OwnersNotFound = [System.Collections.Generic.List[string]]::new()
+                            Errors = [System.Collections.Generic.List[string]]::new()
                         }
-                    }
 
-                    return $batchResults
-                } -ArgumentList $batch, $domain, $WhatIfPreference, $VerbosePreference, $script:ADTestRootName,
-                    $seedMarker.Prefix, $seedMarker.Tag
+                        foreach ($device in $DeviceBatch) {
+                            try {
+                                # Matched on the PREFIXED name, because that is what gets created.
+                                # Comparing the bare name found nothing on a re-run, so all 688
+                                # devices were attempted again and the directory rejected every one
+                                # with "the specified account already exists" - the sAMAccountName
+                                # is unprefixed and does collide. The object counts still came out
+                                # right, which is exactly why a count-based idempotency check
+                                # missed it and a re-run had to be watched to find it.
+                                #
+                                # A filter that matches nothing answers nothing without an error, so
+                                # -ErrorAction Stop fails only a lookup that could not be made, and
+                                # the row's catch reports it where the retry can see it.
+                                $existingDevice = Get-ADComputer -Filter ("Name -eq " +
+                                    "'$SeedPrefix$($device.DeviceName)'") -ErrorAction Stop
+                                # A retry finishes a device whose attributes or owner were lost after
+                                # the object was made.
+                                if ($existingDevice -and -not $FinishExisting) {
+                                    Write-Verbose "Device $($device.DeviceName) already exists, skipping"
+                                    $batchResults.Skipped++
+                                    continue
+                                }
+
+                                # Determine OU path based on device type
+                                $ouPath = switch ($device.DeviceType) {
+                                    'Workstation' { "OU=Workstations,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Database Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Domain Controller' {
+                                        "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)"
+                                    }
+                                    'Exchange Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'File Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Server' { "OU=Servers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Mobile Device' { "OU=Mobile,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Mobile' { "OU=Mobile,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Printer' { "OU=Printers,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Laptop' { "OU=Workstations,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    'Tablet' { "OU=Mobile,OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                    default { "OU=Devices,OU=$RootName,$($Domain.DomainDN)" }
+                                }
+
+                                # Verify OU exists
+                                try {
+                                    Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
+                                } catch {
+                                    $batchResults.Errors.Add("OU check error for $($device.DeviceName): " +
+                                        "$ouPath - $($_.Exception.Message)")
+                                    continue
+                                }
+
+                                # Prepare device parameters
+                                $deviceParams = @{
+                                    # The prefix goes on the CN only. A computer's sAMAccountName is
+                                    # capped at 20 characters including its trailing $, and
+                                    # 'ZZ-TEST-' plus even the shortest device name overruns it -
+                                    # verified against a live domain, which rejects it as "not a
+                                    # properly formed account name". The same domain accepts a long
+                                    # prefixed CN beside a short account name, and finds it by
+                                    # Name -like 'ZZ-TEST-*'.
+                                    Name = '{0}{1}' -f $SeedPrefix, $device.DeviceName
+                                    SamAccountName = "$($device.DeviceName)$"
+                                    Path = $ouPath
+                                    Enabled = [bool]::Parse($device.Enabled)
+                                    Description = $device.Description
+                                    OtherAttributes = @{ adminDescription = $SeedTag }
+                                }
+
+                                # Create computer object
+                                if (-not $WhatIfPreference) {
+                                    if (-not $existingDevice) {
+                                        Write-Verbose "Creating device: $($device.DeviceName) in $ouPath"
+                                        New-ADComputer @deviceParams
+                                        $batchResults.Created++
+                                    }
+
+                                    # Set additional attributes
+                                    $additionalAttributes = @{}
+
+                                    if (-not [string]::IsNullOrWhiteSpace($device.OperatingSystem)) {
+                                        $additionalAttributes['OperatingSystem'] = $device.OperatingSystem
+                                    }
+
+                                    if (-not [string]::IsNullOrWhiteSpace($device.Office)) {
+                                        $additionalAttributes['Location'] = $device.Office
+                                    }
+
+                                    # Store additional info in Description field if needed
+                                    if (-not [string]::IsNullOrWhiteSpace($device.SerialNumber) -or
+                                        -not [string]::IsNullOrWhiteSpace($device.AssetTag) -or
+                                        -not [string]::IsNullOrWhiteSpace($device.Manufacturer) -or
+                                        -not [string]::IsNullOrWhiteSpace($device.Model)) {
+
+                                        $additionalInfo = @(
+                                            if (-not [string]::IsNullOrWhiteSpace($device.SerialNumber)) {
+                                                "SN:$($device.SerialNumber)"
+                                            }
+                                            if (-not [string]::IsNullOrWhiteSpace($device.AssetTag)) {
+                                                "Asset:$($device.AssetTag)"
+                                            }
+                                            if (-not [string]::IsNullOrWhiteSpace($device.Manufacturer)) {
+                                                "Make:$($device.Manufacturer)"
+                                            }
+                                            if (-not [string]::IsNullOrWhiteSpace($device.Model)) {
+                                                "Model:$($device.Model)"
+                                            }
+                                        )
+
+                                        # Append to existing description
+                                        $enhancedDescription = ("$($device.Description) | " +
+                                            "$($additionalInfo -join ' | ')")
+                                        $additionalAttributes['Description'] = $enhancedDescription
+                                    }
+
+                                    if (-not [string]::IsNullOrWhiteSpace($device.Department)) {
+                                        $additionalAttributes['Department'] = $device.Department
+                                    }
+
+                                    # Apply additional attributes if any
+                                    if ($additionalAttributes.Count -gt 0) {
+                                        Set-ADComputer -Identity $device.DeviceName -Replace $additionalAttributes
+                                        Write-Verbose "Set additional attributes for $($device.DeviceName)"
+                                    }
+
+                                    # Set managed by user if specified
+                                    if (-not [string]::IsNullOrWhiteSpace($device.AssignedUser)) {
+                                        try {
+                                            # Escape single quotes in the name for AD filter
+                                            $escapedAssignedUser = $device.AssignedUser -replace "'", "''"
+                                            # Scoped to the seed OU: a real account of the same
+                                            # display name must never become a seeded device's owner.
+                                            $assignedUserArgs = @{
+                                                Filter = "Name -eq '$escapedAssignedUser'"
+                                                SearchBase = "OU=$RootName,$($Domain.DomainDN)"
+                                                # Stop, so a lookup that lost its connection is an
+                                                # error and not an owner that is not seeded.
+                                                ErrorAction = 'Stop'
+                                            }
+                                            $assignedUser = Get-ADUser @assignedUserArgs
+                                            if ($assignedUser) {
+                                                $setADComputerArgs1 = @{
+                                                    Identity = $device.DeviceName
+                                                    ManagedBy = $assignedUser.DistinguishedName
+                                                }
+                                                Set-ADComputer @setADComputerArgs1
+                                                Write-Verbose ("Set managed by for $($device.DeviceName): " +
+                                                    "$($device.AssignedUser)")
+                                            } else {
+                                                # Not an error: -Tier Core and -Skip Users leave
+                                                # owners out on purpose, and a user that failed is
+                                                # reported by the users step.
+                                                $batchResults.OwnersNotFound.Add($device.DeviceName)
+                                            }
+                                        } catch {
+                                            $ownerError = "Managed by error for $($device.DeviceName): " +
+                                                "$($_.Exception.Message)"
+                                            $batchResults.Errors.Add($ownerError)
+                                        }
+                                    }
+                                } else {
+                                    Write-Verbose "Would create device: $($device.DeviceName) in $ouPath"
+                                    $batchResults.Created++
+                                }
+                            } catch {
+                                $batchResults.Errors.Add("Device creation error for $($device.DeviceName): " +
+                                    "$($_.Exception.Message)")
+                            }
+                        }
+
+                        return $batchResults
+                    }
+                    ArgumentList = @($batch, $domain, $WhatIfPreference, $VerbosePreference,
+                        $script:ADTestRootName, $seedMarker.Prefix, $seedMarker.Tag, $server, $false)
+                }
+                $job = Start-Job @jobArgs
 
                 $script:ProcessingJobs.Add($job)
             }
@@ -333,6 +367,7 @@
                         # Aggregate results
                         $script:DevicesCreated += $result.Created
                         $script:DevicesSkipped += $result.Skipped
+                        $script:OwnersNotFound.AddRange([string[]]@($result.OwnersNotFound | Where-Object { $_ }))
 
                         $completedBatches++
                     }
@@ -346,177 +381,23 @@
 
             Write-Progress -Activity "Creating Device Batches" -Status "Complete" -PercentComplete 100 -Completed
 
-            # Retry transient errors
-            $transientErrors = [System.Collections.Generic.List[hashtable]]::new()
-            $permanentErrors = [System.Collections.Generic.List[string]]::new()
-            $retriedDevices = [System.Collections.Generic.List[string]]::new()
-
-            # Identify transient connection errors.
-            #
-            # $deviceError, not $error. $error is the automatic variable holding the
-            # session's error history; using it as a loop variable overwrites that history
-            # for the rest of the scope, and PSScriptAnalyzer rejects it outright.
-            foreach ($deviceError in $script:Errors) {
-                if ($deviceError -like "*transient condition*" -or
-                    $deviceError -like "*connection to the directory*was unavailable*" -or
-                    $deviceError -like "*server is not operational*" -or
-                    $deviceError -like "*RPC server is unavailable*") {
-
-                    # Extract device name from error message
-                    if ($deviceError -match "Device creation error for ([^:]+):") {
-                        $deviceName = $matches[1]
-                        $transientErrors.Add(@{
-                                DeviceName = $deviceName
-                                OriginalError = $deviceError
-                            })
-                    }
-                } else {
-                    $permanentErrors.Add($deviceError)
+            # One more attempt for the rows that lost their connection, without the load of the jobs.
+            if ($deviceBatches.Count -gt 0) {
+                $retryArgs = @{
+                    Message = $script:Errors.ToArray()
+                    Kind = 'Device'
+                    Row = $devices
+                    NameProperty = 'DeviceName'
+                    ScriptBlock = $jobArgs.ScriptBlock
+                    ArgumentList = @($domain, $WhatIfPreference, $VerbosePreference,
+                        $script:ADTestRootName, $seedMarker.Prefix, $seedMarker.Tag, $server, $true)
                 }
-            }
-
-            # Retry transient errors if any found
-            if ($transientErrors.Count -gt 0) {
-                Write-TestMessage -Message ("Retrying $($transientErrors.Count) devices with transient " +
-                    "connection errors...") -Type Info
-
-                $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                foreach ($transientError in $transientErrors) {
-                    $deviceName = $transientError.DeviceName
-                    $device = $devices | Where-Object { $_.DeviceName -eq $deviceName }
-
-                    if ($device) {
-                        Write-Verbose "Retrying device creation for: $deviceName"
-
-                        try {
-                            # Add small delay to help with transient issues
-                            Start-Sleep -Milliseconds 500
-
-                            # Prefixed here too - $deviceName came out of an error message and is
-                            # the bare CSV name, not what the object is called in the directory.
-                            $existingDevice = Get-ADComputer -Filter ("Name -eq " +
-                                "'$($seedMarker.Prefix)$deviceName'") -ErrorAction SilentlyContinue
-                            if ($existingDevice) {
-                                Write-Verbose "Device $deviceName now exists, removing from error list"
-                                $retriedDevices.Add($deviceName)
-                                $script:DevicesCreated++
-                                continue
-                            }
-
-                            # Determine OU path based on device type
-                            $ouPath = switch ($device.DeviceType) {
-                                'Workstation' { "OU=Workstations,OU=Devices,$seedRoot" }
-                                'Database Server' { "OU=Servers,OU=Devices,$seedRoot" }
-                                'Domain Controller' { "OU=Servers,OU=Devices,$seedRoot" }
-                                'Exchange Server' { "OU=Servers,OU=Devices,$seedRoot" }
-                                'File Server' { "OU=Servers,OU=Devices,$seedRoot" }
-                                'Server' { "OU=Servers,OU=Devices,$seedRoot" }
-                                'Mobile Device' { "OU=Mobile,OU=Devices,$seedRoot" }
-                                'Mobile' { "OU=Mobile,OU=Devices,$seedRoot" }
-                                'Printer' { "OU=Printers,OU=Devices,$seedRoot" }
-                                'Laptop' { "OU=Workstations,OU=Devices,$seedRoot" }
-                                'Tablet' { "OU=Mobile,OU=Devices,$seedRoot" }
-                                default { "OU=Devices,$seedRoot" }
-                            }
-
-                            # Prepare device parameters
-                            $deviceParams = @{
-                                # The prefix goes on the CN only. A computer's sAMAccountName is
-                                # capped at 20 characters including its trailing $, and
-                                # 'ZZ-TEST-' plus even the shortest device name overruns it -
-                                # verified against a live domain, which rejects it as "not a
-                                # properly formed account name". The same domain accepts a long
-                                # prefixed CN beside a short account name, and finds it by
-                                # Name -like 'ZZ-TEST-*'.
-                                Name = '{0}{1}' -f $seedMarker.Prefix, $device.DeviceName
-                                SamAccountName = "$($device.DeviceName)$"
-                                Path = $ouPath
-                                Enabled = [bool]::Parse($device.Enabled)
-                                Description = $device.Description
-                                OtherAttributes = @{ adminDescription = $seedMarker.Tag }
-                            }
-
-                            # Retry device creation
-                            if (-not $WhatIfPreference) {
-                                Write-Verbose "Retrying creation of device: $deviceName in $ouPath"
-                                New-ADComputer @deviceParams -ErrorAction Stop
-
-                                # Set additional attributes if needed
-                                $additionalAttributes = @{}
-
-                                if (-not [string]::IsNullOrWhiteSpace($device.OperatingSystem)) {
-                                    $additionalAttributes['OperatingSystem'] = $device.OperatingSystem
-                                }
-
-                                if (-not [string]::IsNullOrWhiteSpace($device.Office)) {
-                                    $additionalAttributes['Location'] = $device.Office
-                                }
-
-                                if (-not [string]::IsNullOrWhiteSpace($device.Department)) {
-                                    $additionalAttributes['Department'] = $device.Department
-                                }
-
-                                # Apply additional attributes if any
-                                if ($additionalAttributes.Count -gt 0) {
-                                    $setADComputerArgs2 = @{
-                                        Identity = $device.DeviceName
-                                        Replace = $additionalAttributes
-                                        ErrorAction = 'SilentlyContinue'
-                                    }
-                                    Set-ADComputer @setADComputerArgs2
-                                }
-
-                                # Set managed by user if specified
-                                if (-not [string]::IsNullOrWhiteSpace($device.AssignedUser)) {
-                                    try {
-                                        $escapedAssignedUser = $device.AssignedUser -replace "'", "''"
-                                        $assignedUserArgs = @{
-                                            Filter = "Name -eq '$escapedAssignedUser'"
-                                            SearchBase = $seedRoot
-                                            ErrorAction = 'SilentlyContinue'
-                                        }
-                                        $assignedUser = Get-ADUser @assignedUserArgs
-                                        if ($assignedUser) {
-                                            $setADComputerArgs3 = @{
-                                                Identity = $device.DeviceName
-                                                ManagedBy = $assignedUser.DistinguishedName
-                                                ErrorAction = 'SilentlyContinue'
-                                            }
-                                            Set-ADComputer @setADComputerArgs3
-                                        }
-                                    } catch {
-                                        # ManagedBy is cosmetic on test data, so a failure
-                                        # here must not fail the retry that created the
-                                        # computer object. Recorded rather than swallowed
-                                        # silently, so -Verbose still shows what was lost.
-                                        Write-Verbose ("Could not set ManagedBy on " +
-                                            "$($device.DeviceName): $($_.Exception.Message)")
-                                    }
-                                }
-
-                                $retriedDevices.Add($deviceName)
-                                $script:DevicesCreated++
-                                Write-Verbose "Successfully retried device creation for: $deviceName"
-                            } else {
-                                Write-Verbose "Would retry creating device: $deviceName in $ouPath"
-                                $retriedDevices.Add($deviceName)
-                                $script:DevicesCreated++
-                            }
-                        } catch {
-                            Write-Verbose "Retry failed for device $deviceName : $($_.Exception.Message)"
-                            # Keep original error but mark as retry failed
-                            $permanentErrors.Add(("Retry failed for $deviceName : $($_.Exception.Message) " +
-                                    "(Original: $($transientError.OriginalError))"))
-                        }
-                    }
-                }
-
-                # Update error list - remove successfully retried devices
-                $script:Errors = $permanentErrors
-
-                if ($retriedDevices.Count -gt 0) {
-                    Write-TestMessage -Message ("Successfully retried $($retriedDevices.Count) devices with " +
-                        "transient errors") -Type Success
+                $retry = Invoke-ADTestTransientRetry @retryArgs
+                $script:Errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
+                if ($null -ne $retry.Result) {
+                    $script:DevicesCreated += $retry.Result.Created
+                    $owners = [string[]]@($retry.Result.OwnersNotFound | Where-Object { $_ })
+                    $script:OwnersNotFound.AddRange($owners)
                 }
             }
 
@@ -529,6 +410,7 @@
                 BatchesProcessed = $deviceBatches.Count
                 BatchSize = $BatchSize
                 ThrottleLimit = $ThrottleLimit
+                OwnersNotFound = $script:OwnersNotFound.ToArray()
                 Errors = $script:Errors.ToArray()
             }
 
@@ -538,6 +420,10 @@
             Write-Host "  Batch Size: $($results.BatchSize)" -ForegroundColor Cyan
             Write-Host "  Devices Created: $($results.CreatedDevices)" -ForegroundColor Green
             Write-Host "  Devices Skipped: $($results.SkippedDevices)" -ForegroundColor Yellow
+            if ($results.OwnersNotFound.Count -gt 0) {
+                Write-Host ("  Devices whose owner is not seeded: " +
+                    "$($results.OwnersNotFound.Count)") -ForegroundColor Yellow
+            }
 
             if ($results.Errors.Count -gt 0) {
                 Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red

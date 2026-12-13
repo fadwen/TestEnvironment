@@ -310,16 +310,71 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'counts a password policy or DNS step that returned errors as failed, without throwing' {
-            InModuleScope TestEnvironment {
-                Mock New-ADTestPasswordPolicy { $script:StepOrder.Add('PasswordPolicies'); [PSCustomObject]@{ CreatedPolicies = 2; SubjectsApplied = 2; Errors = @('group missing') } }
+        It 'counts the <Key> step as failed when it returned errors, and names them' -ForEach @(
+            @{ Key = 'OUStructure'; Command = 'New-ADTestOUStructure' }
+            @{ Key = 'Users'; Command = 'New-ADTestUser' }
+            @{ Key = 'Devices'; Command = 'New-ADTestDevice' }
+            @{ Key = 'ServiceAccounts'; Command = 'New-ADTestServiceAccount' }
+            @{ Key = 'Groups'; Command = 'New-ADTestSecurityGroups' }
+            @{ Key = 'PasswordPolicies'; Command = 'New-ADTestPasswordPolicy' }
+            @{ Key = 'Dns'; Command = 'New-ADTestDnsZone' }
+            @{ Key = 'EdgeCases'; Command = 'New-ADTestEdgeCase' }
+        ) {
+            # A live run lost the owner of one computer and said 8 of 8 operations had completed.
+            InModuleScope TestEnvironment -Parameters @{ Key = $Key; Command = $Command } {
+                param($Key, $Command)
+                Mock $Command { [PSCustomObject]@{ Created = @(); Errors = @('one row was lost') } }
 
-                $r = New-ADEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $output = @(New-ADEnvironment -IncludeEdgeCase -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+                $failures = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $r = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })[0]
 
-                $r.Operations.PasswordPolicies.Success | Should-BeFalse
+                $r.Operations[$Key].Success | Should-BeFalse
+                @($r.Operations[$Key].Results.Errors) | Should-BeCollection @('one row was lost')
+                $r.Summary.TotalOperations | Should-Be 8
                 $r.Summary.FailedOperations | Should-Be 1
-                $r.Summary.SuccessfulOperations | Should-Be 6
-                $script:StepOrder | Should-ContainCollection @('Dns')
+                $r.Summary.SuccessfulOperations | Should-Be 7
+                $failures | Should-BeCollection -Count 1
+                $failures[0].ToString() | Should-BeLikeString '*reported 1 error(s): one row was lost'
+                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*creation complete!*' }
+            }
+        }
+
+        It 'names the first five errors of a step and counts the rest' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestUser { [PSCustomObject]@{ Errors = @(1..8 | ForEach-Object { "row $_" }) } }
+
+                $output = @(New-ADEnvironment -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0].ToString() | Should-BeLikeString '*reported 8 error(s): row 1; row 2; row 3; row 4; row 5; and 3 more'
+            }
+        }
+
+        It 'still creates the deny-logon policy when one service account failed' {
+            # The policy names the accounts that are there. They must not go without it because of
+            # the one that is not.
+            InModuleScope TestEnvironment {
+                Mock New-ADTestServiceAccount { [PSCustomObject]@{ CreatedAccounts = 24; Errors = @('svc-sql refused') } }
+
+                $r = New-ADEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                Should-Invoke New-ADTestGroupPolicy -Times 1 -Exactly
+                $r.Operations.ServiceAccounts.Success | Should-BeFalse
+            }
+        }
+
+        It 'stops after a step that returned errors because the domain controller stopped answering' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 3; Errors = @('a', 'b') } }
+                Mock Test-ADTestDirectoryReachable { $false }
+
+                $r = New-ADEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                $script:StepOrder | Should-BeCollection @('OUStructure', 'Users', 'Devices', 'ServiceAccounts')
+                Should-NotInvoke New-ADTestGroupPolicy
+                $r.Operations.Groups.Attempted | Should-BeFalse
+                $r.Summary.FailedOperations | Should-Be 1
             }
         }
 

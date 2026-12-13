@@ -120,18 +120,20 @@ A job and a worker runspace both start without this session's state: `$script:An
 there, and in a job the module's functions are undefined as well, and neither fails loudly. The AD
 provider once did this for its prefix: a live run created 688 computers with no prefix and silently
 failed to create all 296 users. Pass values through `-ArgumentList` on a job and `-Parameter` on the
-pool. A contract test walks every `Start-Job` body for `$script:` reads and module-function calls,
-and every `Invoke-TestParallel` block for `$script:` reads. Through `Tests/Helpers/CommandAst.ps1`
-it reads every block a call is given, on the call or in a splatted table whatever the key, and fails
-a splat whose table it cannot read as well as a call with no block. It follows the variable along
-every path the source can take to the call - branches, loop passes, a `try` that stops anywhere, a
-jump out, a later call of the function - and judges every hashtable literal the variable can hold
-there. A key added after the literal, a table built from another, and a path with no assignment are
-unreadable, because no literal shows what the call gets. A block given to `ForEach-Object`,
-`Where-Object`, `.ForEach()` or `.Where()`, or dot-sourced, runs in the scope around it, so an
-assignment there is one to the outer table. The module functions it looks for are the ones the
-module's source defines, not a naming pattern. It counts the calls, so adding or removing a job or a
-worker call means changing that count too.
+pool. The same goes for the controller the AD connection pins its calls to: the pin is module scope,
+so every AD job takes `$Server` and sets its own, or discovery in the job hands back a controller
+that is registered and switched off. A contract test walks every `Start-Job` body for `$script:`
+reads and module-function calls, and every `Invoke-TestParallel` block for `$script:` reads. Through
+`Tests/Helpers/CommandAst.ps1` it reads every block a call is given, on the call or in a splatted
+table whatever the key, and fails a splat whose table it cannot read as well as a call with no
+block. It follows the variable along every path the source can take to the call - branches, loop
+passes, a `try` that stops anywhere, a jump out, a later call of the function - and judges every
+hashtable literal the variable can hold there. A key added after the literal, a table built from
+another, and a path with no assignment are unreadable, because no literal shows what the call gets.
+A block given to `ForEach-Object`, `Where-Object`, `.ForEach()` or `.Where()`, or dot-sourced, runs
+in the scope around it, so an assignment there is one to the outer table. The module functions it
+looks for are the ones the module's source defines, not a naming pattern. It counts the calls, so
+adding or removing a job or a worker call means changing that count too.
 
 ### The AD commands keep a `Test` infix; the others do not
 
