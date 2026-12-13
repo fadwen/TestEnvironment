@@ -86,7 +86,10 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'grants no resource scopes to a SAML application' {
             InModuleScope TestEnvironment {
-                $null = New-PingOneApplication -Key wiki-saml -Confirm:$false
+                $result = New-PingOneApplication -Key wiki-saml -PassThru -Confirm:$false
+                $result | Should-HaveType 'PingOneApplicationResult'
+                @($result.Applications) | Should-BeCollection -Count 1
+                $result.Applications[0] | Should-HaveType 'PingOneApplication'
                 $script:Created.Count | Should-Be 1
                 $script:Created[0].protocol | Should-Be 'SAML'
                 $script:Grants | Should-BeCollection -Count 0

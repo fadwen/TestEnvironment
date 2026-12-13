@@ -52,7 +52,8 @@ function New-PingOneEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject describing every step, when -PassThru is used.
+        PingOneEnvironmentResult describing every step, when -PassThru is used. Each of its
+        Steps is a PingOneEnvironmentStep, and its Summary a PingOneEnvironmentSummary.
 
     .EXAMPLE
         New-TestEnvironment -WhatIf
@@ -84,7 +85,7 @@ function New-PingOneEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneEnvironmentResult')]
     param(
         [Parameter()]
         [ValidateSet('Attributes', 'Populations', 'Groups', 'Users', 'Resources', 'Applications')]
@@ -143,6 +144,7 @@ function New-PingOneEnvironment {
         if ($Skip -contains $step.Name) {
             Write-Host ("Step {0}: Skipping {1}" -f $number, $step.Name.ToLowerInvariant())
             $steps.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneEnvironmentStep'
                     Name = $step.Name
                     Attempted = $false
                     Success = $false
@@ -159,6 +161,7 @@ function New-PingOneEnvironment {
             $stepErrors = @()
             if ($result -and $result.Errors) { $stepErrors = @($result.Errors) }
             $steps.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneEnvironmentStep'
                     Name = $step.Name
                     Attempted = $true
                     Success = ($stepErrors.Count -eq 0)
@@ -170,6 +173,7 @@ function New-PingOneEnvironment {
             # after it that do not depend on it still happen and the summary says what stopped.
             Write-Warning "Step $($step.Name) failed: $($_.Exception.Message)"
             $steps.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneEnvironmentStep'
                     Name = $step.Name
                     Attempted = $true
                     Success = $false
@@ -192,6 +196,7 @@ function New-PingOneEnvironment {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'PingOneEnvironmentResult'
             CorrelationId = $correlationId
             EnvironmentId = $connection.EnvironmentId
             EnvironmentName = $connection.EnvironmentName
@@ -201,6 +206,7 @@ function New-PingOneEnvironment {
             Duration = $endTime - $startTime
             Steps = $steps.ToArray()
             Summary = [PSCustomObject]@{
+                PSTypeName = 'PingOneEnvironmentSummary'
                 TotalSteps = $steps.Count
                 AttemptedSteps = $attempted.Count
                 SuccessfulSteps = $attempted.Count - $failed.Count

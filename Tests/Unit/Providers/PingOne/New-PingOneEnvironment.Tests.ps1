@@ -61,6 +61,9 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 $r = New-PingOneEnvironment -Skip Resources, Applications -PassThru -Confirm:$false
 
                 $script:StepOrder | Should-BeCollection @('Attributes', 'Populations', 'Groups', 'Users')
+                $r | Should-HaveType 'PingOneEnvironmentResult'
+                $r.Summary | Should-HaveType 'PingOneEnvironmentSummary'
+                @($r.Steps | ForEach-Object { $_.PSObject.TypeNames[0] }) | Should-All { $_ -eq 'PingOneEnvironmentStep' }
                 @($r.Steps | Where-Object Name -eq 'Resources').Attempted | Should-BeFalse
                 $r.Summary.TotalSteps | Should-Be 6
                 $r.Summary.AttemptedSteps | Should-Be 4

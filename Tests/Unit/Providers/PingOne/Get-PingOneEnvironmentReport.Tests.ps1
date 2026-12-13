@@ -64,6 +64,12 @@ Describe 'Get-PingOneEnvironmentReport' -Tag 'Unit', 'Public' {
                 ($report.Populations | Where-Object Name -eq 'ZZ-TEST-Employees').Users | Should-Be 2
                 ($report.Users | Where-Object Username -eq 'zz-test-jnino').Population | Should-Be 'ZZ-TEST-Employees'
                 $report.Groups[0].Kind | Should-Be 'Static'
+                $report.Attributes[0] | Should-HaveType 'PingOneReportAttribute'
+                $report.Populations[0] | Should-HaveType 'PingOneReportPopulation'
+                $report.Users[0] | Should-HaveType 'PingOneReportUser'
+                $report.Groups[0] | Should-HaveType 'PingOneReportGroup'
+                $report.Resources[0] | Should-HaveType 'PingOneReportResource'
+                $report.Applications[0] | Should-HaveType 'PingOneReportApplication'
             }
         }
 

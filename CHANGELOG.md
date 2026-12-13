@@ -16,6 +16,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The PingOne seed commands name the objects they return.** Under `-PassThru`,
+  `New-PingOneProfileAttribute`, `New-PingOnePopulation`, `New-PingOneUser`, `New-PingOneGroup`,
+  `New-PingOneResource` and `New-PingOneApplication` return a `PingOne<Noun>Result` whose entries are
+  each a `PingOne<Noun>`, where they returned an unnamed `PSCustomObject`; the properties are
+  unchanged. A script that tests the type name, or a format file keyed on it, sees the new names.
+  (#81)
+
 - **`Remove-TestEnvironment -Provider Entra` asks once, naming the tenant.** It asked about each
   object it was about to delete, so an interactive teardown asked hundreds of questions and none
   of them said which tenant was about to be emptied, and an unattended run without `-Force` failed

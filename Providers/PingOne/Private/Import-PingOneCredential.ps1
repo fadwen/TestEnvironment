@@ -26,7 +26,7 @@ function Import-PingOneCredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with EnvironmentId, ClientId, ClientSecret, Protection and Path. EnvironmentId
+        PingOneCredential with EnvironmentId, ClientId, ClientSecret, Protection and Path. EnvironmentId
         and ClientId are empty and Protection is 'Legacy' when the secret came from the older file.
     .EXAMPLE
         $path = Get-PingOneCredentialPath -EnvironmentId $environmentId
@@ -41,7 +41,7 @@ function Import-PingOneCredential {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneCredential')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -72,6 +72,7 @@ function Import-PingOneCredential {
             'credential record; that removes this file.')
 
         return [PSCustomObject]@{
+            PSTypeName = 'PingOneCredential'
             EnvironmentId = ''
             ClientId = ''
             ClientSecret = $secret
@@ -94,6 +95,7 @@ function Import-PingOneCredential {
     $read = Import-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
+        PSTypeName = 'PingOneCredential'
         EnvironmentId = [string]$read.Record.environmentId
         ClientId = [string]$read.Record.clientId
         ClientSecret = ConvertTo-TestSecureString -PlainText $read.Secret

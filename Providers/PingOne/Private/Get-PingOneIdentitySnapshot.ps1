@@ -12,12 +12,12 @@ function Get-PingOneIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject with Provider, Target and Identities
+        PingOneIdentitySnapshot with Provider, Target and Identities
     .EXAMPLE
         (Get-PingOneIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneIdentitySnapshot')]
     param()
 
     $connection = Get-PingOneConnection
@@ -38,5 +38,10 @@ function Get-PingOneIdentitySnapshot {
         }
         New-TestIdentity @identity
     }
-    [PSCustomObject]@{ Provider = 'PingOne'; Target = $connection.EnvironmentId; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'PingOneIdentitySnapshot'
+        Provider = 'PingOne'
+        Target = $connection.EnvironmentId
+        Identities = @($identities)
+    }
 }

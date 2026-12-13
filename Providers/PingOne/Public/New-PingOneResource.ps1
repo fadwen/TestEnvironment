@@ -6,7 +6,7 @@ function New-PingOneResource {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneResourceResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -41,7 +41,12 @@ function New-PingOneResource {
         if ($existing.ContainsKey($name)) {
             Write-Verbose "Resource $name already exists; reusing"
             $resource = $existing[$name]
-            $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $resource.id })
+            $reused.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneResource'
+                    Key = $row.Key
+                    Name = $name
+                    Id = $resource.id
+                })
         } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create PingOne resource')) { continue }
 
@@ -57,7 +62,12 @@ function New-PingOneResource {
             try {
                 $requestArgs = @{ Method = 'POST'; Path = 'resources'; Body = $body; Connection = $connection }
                 $resource = Invoke-PingOneRequest @requestArgs
-                $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $resource.id })
+                $created.Add([PSCustomObject]@{
+                        PSTypeName = 'PingOneResource'
+                        Key = $row.Key
+                        Name = $name
+                        Id = $resource.id
+                    })
                 Write-Verbose "Created resource $name"
             } catch {
                 $errors.Add("Could not create resource ${name}: $($_.Exception.Message)")
@@ -92,6 +102,7 @@ function New-PingOneResource {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'PingOneResourceResult'
             TotalResources = @($rows).Count
             CreatedResources = $created.Count
             ReusedResources = $reused.Count

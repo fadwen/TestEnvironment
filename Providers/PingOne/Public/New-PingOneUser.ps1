@@ -6,7 +6,7 @@ function New-PingOneUser {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneUserResult')]
     param(
         [Parameter()]
         [string[]]$Username,
@@ -98,7 +98,12 @@ function New-PingOneUser {
         if ($existing) {
             Write-Verbose "User $login already exists; reusing"
             $user = $existing[0]
-            $reused.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Id = $user.id })
+            $reused.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneUser'
+                    Key = $row.Key
+                    Username = $login
+                    Id = $user.id
+                })
         } else {
             if (-not $PSCmdlet.ShouldProcess($login, 'Create PingOne user')) { continue }
 
@@ -123,7 +128,12 @@ function New-PingOneUser {
 
             try {
                 $user = Invoke-PingOneRequest -Method POST -Path 'users' -Body $body -Connection $connection
-                $created.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Id = $user.id })
+                $created.Add([PSCustomObject]@{
+                        PSTypeName = 'PingOneUser'
+                        Key = $row.Key
+                        Username = $login
+                        Id = $user.id
+                    })
             } catch {
                 $errors.Add("Could not create user ${login}: $($_.Exception.Message)")
                 Write-Warning "Could not create user ${login}: $($_.Exception.Message)"
@@ -186,6 +196,7 @@ function New-PingOneUser {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'PingOneUserResult'
             TotalUsers = @($rows).Count
             CreatedUsers = $created.Count
             ReusedUsers = $reused.Count

@@ -184,9 +184,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### PingOneResourceResult
 
-Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Each entry in Resources is a PingOneResource. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

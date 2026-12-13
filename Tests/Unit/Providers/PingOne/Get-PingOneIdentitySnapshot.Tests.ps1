@@ -28,6 +28,7 @@ Describe 'Get-PingOneIdentitySnapshot' -Tag 'Unit', 'Private' {
                 Mock Get-PingOneConnection { @{ EnvironmentId = 'env-1'; Prefix = 'ZZ-TEST-' } }
                 Mock Get-PingOneSeededObject { @([PSCustomObject]@{ id = 'u1'; username = 'zz-test-jnino'; name = [PSCustomObject]@{ given = 'José'; family = 'Niño' }; enabled = $false }) }
                 $snapshot = Get-PingOneIdentitySnapshot
+                $snapshot | Should-HaveType 'PingOneIdentitySnapshot'
                 $snapshot.Provider | Should-Be 'PingOne'
                 $snapshot.Target | Should-Be 'env-1'
                 $snapshot.Identities[0].Key | Should-Be 'jnino'
