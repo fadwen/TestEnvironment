@@ -50,6 +50,12 @@
     }
 
     process {
+        # The error for each group that could not be created, written once the step has done
+        # the rest of its work and returned its result. Written where it happened, it ended the
+        # step at the first such group for a caller whose preference is Stop, before the error
+        # was recorded and before any group after it, or any membership, was created.
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        $results = $null
         try {
             Write-TestMessage -Message "Creating Active Directory Test Security Groups" -Type Header
             Write-TestMessage -Message "Loading security group data from CSV..." -Type Info
@@ -195,8 +201,12 @@
                         Write-Host $wouldCreate -ForegroundColor Green
                     }
                 } catch {
-                    Write-Error "Failed to create group $($group.GroupName): $($_.Exception.Message)"
                     $script:Errors.Add("Group creation error for $($group.GroupName): $($_.Exception.Message)")
+                    $notCreated = [System.InvalidOperationException]::new(
+                        "Failed to create group $($group.GroupName): $($_.Exception.Message)", $_.Exception)
+                    $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                            $notCreated, 'ADTestSecurityGroupNotCreated',
+                            $_.CategoryInfo.Category, $group.GroupName))
                 }
             }
 
@@ -389,12 +399,21 @@
                 $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
             }
 
-            if ($PassThru) {
-                return [PSCustomObject]$results
-            }
-
         } catch {
             Write-Error "Failed to create security groups: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        # The result, after the try: written inside it, an error from a command further down
+        # the caller's pipeline would arrive in the catch above and be reported as this step's
+        # failure, and the errors below would never be written.
+        if ($PassThru -and $null -ne $results) {
+            [PSCustomObject]$results
+        }
+
+        # After the try, so that an error a caller turns into a terminating one is this one and
+        # not a second from the catch above, and after the result is written.
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
         }
     }
 

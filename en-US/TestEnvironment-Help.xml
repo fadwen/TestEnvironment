@@ -2979,7 +2979,11 @@ populated, and which an environment built only from names cannot exercise:
 - Mail          the local part of a mail address; the domain is appended at run time
 - Info          free-text notes, the attribute group inventory reports surface
 - ManagedBy     a display name, resolved to the owner's distinguished name inside the seed OU
-- MemberOfGroup groups this group is nested into, semicolon separated</maml:para>
+- MemberOfGroup groups this group is nested into, semicolon separated
+
+A group the domain refuses does not stop the run: the remaining groups are created, nested and
+filled. The error for it is written last, after the result -PassThru returns, so under
+-ErrorAction Stop it ends the command only once the rest of the work is done.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -3166,7 +3170,18 @@ takes only some of them is reported with the accounts it did not take and the re
 Both switches work only on the run that creates the accounts. A later run skips the accounts that
 exist and generates no password, so adding a switch then stores and writes nothing. When the
 passwords of a run were kept nowhere, remove the seed with Remove-TestEnvironment and seed again
-with one of the switches, or reset the passwords of the accounts.</maml:para>
+with one of the switches, or reset the passwords of the accounts.
+
+An account the domain refuses does not stop the run. Whatever it left behind is removed, when it
+carries the seed tag, so that the next run can make it again, and the remaining accounts are still
+created. The error for it is written last: after the passwords of the accounts that were created
+have gone to the vault or the file, and after the result -PassThru returns. Under -ErrorAction Stop
+that error ends the command, so a command further down the pipeline has received the result by
+then. A variable assigned from the call is not assigned: it keeps whatever it held before, which
+in a retry loop is the result of an earlier run, with that run's passwords and not this one's. A
+variable named with -OutVariable is filled before the error ends the command, and is the way to
+stop and still hold the result. Ask for -UseSecretStore or -ExportPasswordFile where the passwords
+must survive in any case; -ErrorAction Continue gives the result and the errors and does not stop.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>

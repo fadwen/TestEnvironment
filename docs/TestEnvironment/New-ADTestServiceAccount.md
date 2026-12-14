@@ -41,6 +41,17 @@ exist and generates no password, so adding a switch then stores and writes nothi
 passwords of a run were kept nowhere, remove the seed with Remove-TestEnvironment and seed again
 with one of the switches, or reset the passwords of the accounts.
 
+An account the domain refuses does not stop the run. Whatever it left behind is removed, when it
+carries the seed tag, so that the next run can make it again, and the remaining accounts are still
+created. The error for it is written last: after the passwords of the accounts that were created
+have gone to the vault or the file, and after the result -PassThru returns. Under -ErrorAction Stop
+that error ends the command, so a command further down the pipeline has received the result by
+then. A variable assigned from the call is not assigned: it keeps whatever it held before, which
+in a retry loop is the result of an earlier run, with that run's passwords and not this one's. A
+variable named with -OutVariable is filled before the error ends the command, and is the way to
+stop and still hold the result. Ask for -UseSecretStore or -ExportPasswordFile where the passwords
+must survive in any case; -ErrorAction Continue gives the result and the errors and does not stop.
+
 ## EXAMPLES
 
 ### Example 1: Creates all service accounts from ADServiceAccounts.csv and displays summary
