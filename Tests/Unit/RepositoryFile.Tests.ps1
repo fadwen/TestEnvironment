@@ -3,7 +3,7 @@
 <#
     The contract tests that read every script in the repository take their file list from
     Tests/Helpers/RepositoryFile.ps1. A worktree checked out below the repository folder once made
-    one of them fail 6,533 times, once for each file of eighteen such copies, so what the walk
+    one of them fail thousands of times, once for each file of eighteen such copies, so what the walk
     leaves out is pinned here on a folder built for the purpose.
 #>
 
@@ -130,8 +130,19 @@ Describe 'Get-TestRepositoryFile' -Tag 'Unit', 'Gate' {
         It 'throws for a root that does not exist' {
             $missing = Join-Path -Path $TestDrive -ChildPath 'absent'
 
-            { Get-TestRepositoryFile -RepositoryRoot $missing -ErrorAction Stop } |
+            # No -ErrorAction here: none of the callers passes one, and the walk has to end on
+            # its own. The preference is set to Continue because the suite's runner sets Stop.
+            $ErrorActionPreference = 'Continue'
+            { Get-TestRepositoryFile -RepositoryRoot $missing } |
                 Should-Throw -ExceptionType ([System.Management.Automation.ItemNotFoundException])
+        }
+
+        It 'throws for a folder it cannot list, and does not return a shorter list' {
+            Mock Get-ChildItem { Write-Error 'Access to the path is denied.' }
+
+            $ErrorActionPreference = 'Continue'
+            { Get-TestRepositoryFile -RepositoryRoot $script:root } |
+                Should-Throw -ExceptionMessage '*Access to the path is denied*'
         }
     }
 }
