@@ -129,7 +129,7 @@
                     Path = '/servicePrincipals'
                     Connection = $connection
                     RetryOnNotFound = $true
-                    RetryOnErrorMatch = 'does not reference a valid application object'
+                    RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
                     Body = @{
                         appId = $schemaApp.appId
                         tags = @($marker.Tag)
