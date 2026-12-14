@@ -16,6 +16,14 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite calls the real Disconnect-ADEnvironment, which drops the connection in the module
+    # the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 

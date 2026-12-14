@@ -68,6 +68,40 @@ Describe 'Set-EntraLicense' -Tag 'Unit', 'Public' {
                 $group[0].Succeeded | Should-BeTrue
             }
         }
+
+        It 'warns, and writes no error, when no subscribed SKU has a free unit' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest {
+                    $units = [PSCustomObject]@{ enabled = 10 }
+                    [PSCustomObject]@{
+                        value = @([PSCustomObject]@{
+                                skuId = 'sku-1'; skuPartNumber = 'FLOW_FREE'; prepaidUnits = $units; consumedUnits = 10
+                            })
+                    }
+                } -ParameterFilter { $Path -eq '/subscribedSkus' }
+
+                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 0
+                $warnings | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString 'No subscribed SKU has a free unit*'
+                Should-Invoke -CommandName Invoke-EntraRequest -Times 0 -Exactly -ParameterFilter { $Method -ne 'GET' }
+            }
+        }
+
+        It 'warns, and writes no error, for a licence group and users that were not seeded' {
+            InModuleScope TestEnvironment {
+                Mock Resolve-EntraSeededId { }
+
+                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 0
+                $warnings | Should-BeCollection -Count 3
+                "$($warnings[0])" | Should-BeLikeString 'The seeded licence group does not exist*'
+                "$($warnings[1])" | Should-BeLikeString "Seeded user 'praghunathan' does not exist*"
+                "$($warnings[2])" | Should-BeLikeString "Seeded user 'ofitzgerald' does not exist*"
+            }
+        }
     }
 
     Context 'Error Handling' {
