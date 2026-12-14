@@ -1,5 +1,12 @@
 # Entra provider initialisation.
 
+# What Graph says when a service principal is asked for before the application behind it has
+# replicated. It arrives as a 400 or as a 403, about an application created moments earlier, so
+# the status cannot tell it from a real refusal and the retry matches the message. The second
+# wording is Graph's own, missing word included.
+$script:EntraServicePrincipalRaceMatch = ('does not reference a valid application object|' +
+    'backing application of the service principal being created must in the local tenant')
+
 # Which seed step owns each check Test-EntraEnvironment judges, for Repair-TestEnvironment, and
 # the steps that run alongside any repair: the units first, so a re-created object has a
 # container, and containment last, so it lands in one. Memberships live on the groups step,
