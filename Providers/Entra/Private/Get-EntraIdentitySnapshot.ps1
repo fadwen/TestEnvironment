@@ -37,5 +37,10 @@ function Get-EntraIdentitySnapshot {
         }
         New-TestIdentity @identityArgs
     }
-    [PSCustomObject]@{ PSTypeName = 'EntraIdentitySnapshot'; Provider = 'Entra'; Target = $connection.TenantId; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'EntraIdentitySnapshot'
+        Provider = 'Entra'
+        Target = $connection.TenantId
+        Identities = @($identities)
+    }
 }
