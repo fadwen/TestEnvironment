@@ -242,6 +242,41 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        Context 'Refusals' {
+
+            It 'reports an eligibility Graph refused as an error, which the seed counts as a failed step' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        if ($Method -eq 'GET') { return @() }
+                        throw 'Authorization_RequestDenied: Insufficient privileges to complete the operation.'
+                    }
+
+                    $output = @(New-EntraRoleEligibility -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                    # Three seeded rows, each refused.
+                    $output | Should-BeCollection -Count 3
+                    $output | Should-All { $_ -is [System.Management.Automation.ErrorRecord] }
+                    "$($output[0])" | Should-BeLikeString "Could not create the eligibility '*': Authorization_RequestDenied*"
+                    $warnings | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'warns, and writes no error, when the refusal is the tenant having no P2' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        if ($Method -eq 'GET') { return @() }
+                        throw 'The tenant needs to have Microsoft Entra ID P2 or Microsoft Entra ID Governance license.'
+                    }
+
+                    $output = @(New-EntraRoleEligibility -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                    $output | Should-BeCollection -Count 0
+                    $warnings | Should-BeCollection -Count 3
+                    "$($warnings[0])" | Should-BeLikeString "Could not create the eligibility '*'*requires Entra ID P2*"
+                }
+            }
+        }
+
         Context 'Idempotence' {
 
             It 'treats an already-exists conflict as the ordinary answer, not a failure' {
@@ -255,9 +290,11 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
                     }
 
                     $warnings = @()
-                    New-EntraRoleEligibility -WarningVariable warnings -WarningAction SilentlyContinue | Out-Null
+                    $output = @(New-EntraRoleEligibility -WarningVariable warnings -WarningAction SilentlyContinue -ErrorAction Continue 2>&1)
 
                     @($warnings | Where-Object { $_ -match 'Could not create' }).Count | Should-Be 0
+                    @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                        Should-BeCollection -Count 0
                 }
             }
         }

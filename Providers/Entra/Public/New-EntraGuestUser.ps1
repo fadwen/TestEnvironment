@@ -140,14 +140,14 @@ function New-EntraGuestUser {
                 # app requests as optional. So the message points there rather than at the tenant
                 # setting - the setting is the gate, but the permission is what opens it.
                 if ($message -match 'Guest invitations not allowed') {
-                    Write-Warning ("Could not invite '$email': this tenant restricts who may invite guests " +
+                    Write-Error ("Could not invite '$email': this tenant restricts who may invite guests " +
                         '(see allowInvitesFrom on /policies/authorizationPolicy) and this application is not ' +
                         'permitted. Grant it User.Invite.All - verified insufficient are User.ReadWrite.All ' +
                         'alone and the Guest Inviter directory role - or skip the step with -Skip GuestUsers.')
                     continue
                 }
 
-                Write-Warning "Could not invite '$email': $message"
+                Write-Error "Could not invite '$email': $message"
                 continue
             }
         } else {
@@ -168,7 +168,7 @@ function New-EntraGuestUser {
                 }
                 $newId = $user.id
             } catch {
-                Write-Warning "Could not create '$target': $($_.Exception.Message)"
+                Write-Error "Could not create '$target': $($_.Exception.Message)"
                 continue
             }
         }
@@ -196,7 +196,7 @@ function New-EntraGuestUser {
         try {
             Invoke-EntraRequest -Method PATCH -Path "/users/$newId" -Body $patch -RetryOnNotFound -Connection $connection | Out-Null
         } catch {
-            Write-Warning ("Created '$target' but could not write its attributes: " +
+            Write-Error ("Created '$target' but could not write its attributes: " +
                 "$(Get-TestErrorMessage -ErrorRecord $_). " +
                 'It remains identifiable by its prefixed UPN and its administrative unit.')
         }
@@ -261,7 +261,7 @@ function New-EntraGuestUser {
                     Write-Verbose "Membership $($result.Reference) already existed"
                     continue
                 }
-                Write-Warning "Could not add $($result.Reference): $($result.Error)"
+                Write-Error "Could not add $($result.Reference): $($result.Error)"
             }
         }
     }

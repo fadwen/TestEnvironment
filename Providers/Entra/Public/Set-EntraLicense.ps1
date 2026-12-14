@@ -85,7 +85,21 @@
             }
             Write-Verbose "Assigned $($sku.skuPartNumber) to the seeded licence group"
         } catch {
-            Write-Warning "Group licence assignment failed: $($_.Exception.Message)"
+            if ($_.Exception.Message -match 'No update in the group licenses') {
+                # A re-run: the group already holds the licence, which is what was asked for.
+                Write-Verbose 'The seeded licence group already holds the licence'
+                $groupAssignment = [PSCustomObject]@{
+                    PSTypeName = 'EntraLicenseAssignment'
+                    Target = 'lic-powerbi'
+                    TargetType = 'Group'
+                    SkuPartNumber = $sku.skuPartNumber
+                    Path = 'Group-based'
+                    Succeeded = $true
+                    Detail = 'Already assigned; members inherit this licence'
+                }
+            } else {
+                Write-Error "Group licence assignment failed: $($_.Exception.Message)"
+            }
         }
 
         if ($PassThru -and $null -ne $groupAssignment) { $groupAssignment }
@@ -95,7 +109,9 @@
     # has no usageLocation, which is the point of him.
     $directTargets = @(
         [PSCustomObject]@{ Key = 'praghunathan'; Note = 'Also inherits this SKU from the group, so her assignment path is ambiguous' }
-        [PSCustomObject]@{ Key = 'ofitzgerald'; Note = 'Has no usageLocation, so Entra refuses the assignment' }
+        [PSCustomObject]@{ Key = 'ofitzgerald'; Note = 'Has no usageLocation, so Entra refuses the assignment'
+            Refusal = 'invalid usage location'
+        }
     )
 
     $index = 0
@@ -135,10 +151,15 @@
             }
             Write-Verbose "Assigned $($sku.skuPartNumber) directly to '$($target.Key)'"
         } catch {
-            # Owen is expected to land here. Reported rather than thrown, because a seeding
-            # step that stops the run over a failure it was designed to produce is worse than
-            # useless.
-            Write-Warning "Direct licence assignment to '$($target.Key)' failed: $($_.Exception.Message)"
+            # Owen is expected to land here, and his refusal is the result rather than an error:
+            # a seed that reports a failure it was designed to produce would fail on every run.
+            # Any other refusal is an error.
+            $refusal = $target.PSObject.Properties['Refusal']
+            if ($null -ne $refusal -and $_.Exception.Message -match [regex]::Escape($refusal.Value)) {
+                Write-Verbose "Entra refused the licence for '$($target.Key)', as the seed intends"
+            } else {
+                Write-Error "Direct licence assignment to '$($target.Key)' failed: $($_.Exception.Message)"
+            }
             $assignment = [PSCustomObject]@{
                 PSTypeName = 'EntraLicenseAssignment'
                 Target = $target.Key

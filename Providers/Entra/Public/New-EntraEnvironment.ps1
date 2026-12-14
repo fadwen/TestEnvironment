@@ -42,14 +42,23 @@
         A failing step does not stop the run. Steps are isolated because the common failure
         is a permission the app does not hold for one object type, and abandoning the whole
         environment over it would leave a half-seeded tenant that is harder to clean up than
-        a complete one. What failed is reported, and the summary says which steps produced
-        nothing.
+        a complete one. A step has failed when it threw or when it wrote an error, such as one
+        object Graph refused, and the closing warning names it. A step that threw keeps the
+        objects and the errors it wrote before it did. Every error, the one a step threw
+        included, is passed on once every step has run, so -ErrorAction Stop ends the command
+        then rather than partway through the tenant. A warning, such as a tenant without a free
+        licence or a directory that has not settled yet, does not fail a step.
 
-        Re-running over an existing environment is safe but not a no-op. Objects whose names
-        already exist will fail to create and be reported; memberships that already exist are
-        recognised and skipped quietly. To rebuild cleanly, tear down first with
-        -PurgeRecycleBin, because a soft-deleted group keeps its name reserved for thirty
-        days and the re-seed will collide with it.
+        Re-running over an existing environment is safe but not a no-op. Administrative units,
+        groups, guest users, applications, directory extensions, custom roles, role
+        eligibilities, named locations, authentication strengths and Conditional Access
+        policies are looked for first, and the ones that exist are returned rather than
+        created again. Users are not looked for: every create is sent, a user whose
+        userPrincipalName already exists is taken as present, and the step reports 0 created
+        without an error. Devices are not looked for either. Memberships, owners, assignments
+        and a group licence that already exist are recognised and skipped quietly. To rebuild
+        cleanly, tear down first with -PurgeRecycleBin, because a soft-deleted group keeps its
+        name reserved for thirty days and the re-seed will collide with it.
 
     .PARAMETER Skip
         Steps to leave out. Takes the same names as Remove-EntraEnvironment's -Keep.
@@ -65,9 +74,11 @@
         Draws a progress bar
 
     .PARAMETER PassThru
-        Returns a summary of each step. A step's Count is the number of objects it wrote: most
-        steps write the objects they found already present as well as those they created, while
-        Users and Devices write only what they created, so on a re-run those two report 0.
+        Returns a summary of each step. Status is Completed, Failed or Skipped, and Errors holds
+        every error a failed step wrote or threw, with Error the first of them. A step's Count
+        is the number of objects it wrote: most steps write the objects they found already
+        present as well as those they created, while Users and Devices write only what they
+        created, so on a re-run Users reports 0.
 
     .INPUTS
         None.
@@ -135,47 +146,63 @@
     Write-Verbose ("Seeding into tenant '$($connection.TenantName)' ($($connection.TenantId)) " +
         "under prefix '$($marker.Prefix)' on '$($marker.UpnSuffix)'")
 
+    # Every step is called with these. -ErrorAction Continue is what lets a step be judged: a
+    # step reports an object it could not write as a non-terminating error and goes on with the
+    # rest, and under Continue those errors reach the stream whatever the caller passed, so the
+    # caller's -ErrorAction can neither hide them from the count nor end the run partway.
+    $stepArgs = @{
+        PassThru = $true
+        ShowProgress = $ShowProgress
+        ErrorAction = 'Continue'
+    }
+
     # Named rather than positional so that reordering them is a deliberate edit rather than a
     # diff that looks like a reformat.
     $steps = @(
-        [PSCustomObject]@{ Name = 'AdministrativeUnits'; Action = { New-EntraAdministrativeUnit -PassThru:$true -ShowProgress:$ShowProgress } }
-        [PSCustomObject]@{ Name = 'Users'; Action = { New-EntraUser -PassThru:$true -ShowProgress:$ShowProgress } }
-        [PSCustomObject]@{ Name = 'Groups'; Action = { New-EntraGroup -PassThru:$true -ShowProgress:$ShowProgress } }
+        [PSCustomObject]@{ Name = 'AdministrativeUnits'; Action = { New-EntraAdministrativeUnit @stepArgs } }
+        [PSCustomObject]@{ Name = 'Users'; Action = { New-EntraUser @stepArgs } }
+        [PSCustomObject]@{ Name = 'Groups'; Action = { New-EntraGroup @stepArgs } }
         # After the groups, because three of the four external identities are placed in one and
         # the group has to exist to be joined. This is the only step that runs out of the order
         # its object type would suggest: guests are users, but they join groups rather than
         # being listed by them, so they cannot go with the rest of the users.
-        [PSCustomObject]@{ Name = 'GuestUsers'; Action = { New-EntraGuestUser -PassThru:$true -ShowProgress:$ShowProgress } }
+        [PSCustomObject]@{ Name = 'GuestUsers'; Action = { New-EntraGuestUser @stepArgs } }
         [PSCustomObject]@{ Name = 'Licenses'; Action = {
                 if ($SkuPartNumber) {
-                    Set-EntraLicense -SkuPartNumber $SkuPartNumber -PassThru:$true -ShowProgress:$ShowProgress
+                    Set-EntraLicense -SkuPartNumber $SkuPartNumber @stepArgs
                 } else {
-                    Set-EntraLicense -PassThru:$true -ShowProgress:$ShowProgress
+                    Set-EntraLicense @stepArgs
                 }
             }
         }
-        [PSCustomObject]@{ Name = 'Devices'; Action = { New-EntraDevice -PassThru:$true -ShowProgress:$ShowProgress } }
-        [PSCustomObject]@{ Name = 'Applications'; Action = { New-EntraApplication -PassThru:$true -ShowProgress:$ShowProgress } }
+        [PSCustomObject]@{ Name = 'Devices'; Action = { New-EntraDevice @stepArgs } }
+        [PSCustomObject]@{ Name = 'Applications'; Action = { New-EntraApplication @stepArgs } }
         # After the applications, because the extension attributes are owned by an application
         # this step creates, and it places that application in the same unit as the others.
-        [PSCustomObject]@{ Name = 'DirectoryExtensions'; Action = { New-EntraDirectoryExtension -PassThru:$true -ShowProgress:$ShowProgress } }
-        [PSCustomObject]@{ Name = 'DirectoryRoles'; Action = { New-EntraDirectoryRole -PassThru:$true -ShowProgress:$ShowProgress } }
+        [PSCustomObject]@{ Name = 'DirectoryExtensions'; Action = { New-EntraDirectoryExtension @stepArgs } }
+        [PSCustomObject]@{ Name = 'DirectoryRoles'; Action = { New-EntraDirectoryRole @stepArgs } }
         # After the roles it makes principals eligible for, and after the groups and units it
         # names as principal and scope. Eligible only, never active - see the function's help.
         # This is the one step that needs Entra ID P2; without it the step warns and the rest of
         # the environment is unaffected.
-        [PSCustomObject]@{ Name = 'RoleEligibilities'; Action = { New-EntraRoleEligibility -PassThru:$true -ShowProgress:$ShowProgress } }
-        [PSCustomObject]@{ Name = 'NamedLocations'; Action = { New-EntraNamedLocation -PassThru:$true -ShowProgress:$ShowProgress } }
+        [PSCustomObject]@{ Name = 'RoleEligibilities'; Action = { New-EntraRoleEligibility @stepArgs } }
+        [PSCustomObject]@{ Name = 'NamedLocations'; Action = { New-EntraNamedLocation @stepArgs } }
         # Before the policies, which reference a strength by name and fall back to a built-in
         # if the custom one does not exist yet.
-        [PSCustomObject]@{ Name = 'AuthenticationStrengths'; Action = { New-EntraAuthenticationStrength -PassThru:$true -ShowProgress:$ShowProgress } }
-        [PSCustomObject]@{ Name = 'ConditionalAccessPolicies'; Action = { New-EntraConditionalAccessPolicy -PassThru:$true -ShowProgress:$ShowProgress } }
+        [PSCustomObject]@{
+            Name = 'AuthenticationStrengths'
+            Action = { New-EntraAuthenticationStrength @stepArgs }
+        }
+        [PSCustomObject]@{
+            Name = 'ConditionalAccessPolicies'
+            Action = { New-EntraConditionalAccessPolicy @stepArgs }
+        }
         # Last, and not optional in practice. Placement happens seconds after each object is
         # created, so it loses races with replication and a batch that exhausts its retries
         # leaves objects that exist, work, and are simply not in their container. Nothing looks
         # broken until teardown falls back to matching on names. This pass reconciles the
         # difference once the directory has settled.
-        [PSCustomObject]@{ Name = 'Containment'; Action = { Update-EntraContainment -PassThru:$true -ShowProgress:$ShowProgress } }
+        [PSCustomObject]@{ Name = 'Containment'; Action = { Update-EntraContainment @stepArgs } }
     )
 
     # What the tenant cannot hold, decided once from the licences the connect read. A tenant
@@ -195,6 +222,7 @@
     }
 
     $outcomes = [System.Collections.Generic.List[object]]::new()
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $stepIndex = 0
 
     foreach ($step in $steps) {
@@ -215,6 +243,7 @@
                     Count = 0
                     Items = @()
                     Error = $null
+                    Errors = @()
                     Reason = $reason
                 })
             continue
@@ -228,40 +257,55 @@
         }
         Write-TestProgress @progressArgs
 
+        # Not throwing says nothing about whether a step worked, so its errors are read from
+        # the stream. Both lists are filled as the records arrive, so a step that throws keeps
+        # what it wrote and created before it did.
+        $stepErrors = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        $items = [System.Collections.Generic.List[object]]::new()
         try {
-            $items = @(& $step.Action)
-            $outcomes.Add([PSCustomObject]@{
-                    PSTypeName = 'EntraEnvironmentStep'
-                    Step = $step.Name
-                    Status = 'Completed'
-                    Count = $items.Count
-                    Items = $items
-                    Error = $null
-                    Reason = $null
-                })
-            Write-Verbose "Step $($step.Name) produced $($items.Count) object(s)"
+            & $step.Action 2>&1 | ForEach-Object {
+                if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                    $stepErrors.Add($_)
+                } else {
+                    $items.Add($_)
+                }
+            }
         } catch {
             # Isolated on purpose. See the description: abandoning the run leaves a
             # half-seeded tenant, which is harder to clean up than a complete one.
             Write-Warning "Step '$($step.Name)' failed: $($_.Exception.Message)"
-            $outcomes.Add([PSCustomObject]@{
-                    PSTypeName = 'EntraEnvironmentStep'
-                    Step = $step.Name
-                    Status = 'Failed'
-                    Count = 0
-                    Items = @()
-                    Error = $_.Exception.Message
-                    Reason = $null
-                })
+            $stepErrors.Add($_)
         }
+
+        # Passed on once every step has run, so -ErrorAction Stop ends the command then.
+        $passOn.AddRange($stepErrors)
+        $messages = @($stepErrors | ForEach-Object { $_.Exception.Message })
+        $status = 'Completed'
+        $firstError = $null
+        if ($messages.Count -gt 0) {
+            $status = 'Failed'
+            $firstError = $messages[0]
+        }
+        $outcomes.Add([PSCustomObject]@{
+                PSTypeName = 'EntraEnvironmentStep'
+                Step = $step.Name
+                Status = $status
+                Count = $items.Count
+                Items = $items.ToArray()
+                Error = $firstError
+                Errors = $messages
+                Reason = $null
+            })
+        Write-Verbose "Step $($step.Name) produced $($items.Count) object(s) and $($messages.Count) error(s)"
     }
 
     Write-TestProgress -Activity 'Seeding Entra test environment' -Completed -ShowProgress:$ShowProgress
 
     $failed = @($outcomes | Where-Object { $_.Status -eq 'Failed' })
     if ($failed) {
-        Write-Warning ("$($failed.Count) step(s) failed: $(($failed.Step) -join ', '). The rest of the " +
-            "environment was still seeded.")
+        $named = @($failed | ForEach-Object { '{0} ({1} error(s))' -f $_.Step, @($_.Errors).Count }) -join ', '
+        Write-Warning ("$($failed.Count) step(s) failed: $named. The rest of the environment was still " +
+            'seeded. -PassThru returns each step''s errors.')
     }
 
     $result = [PSCustomObject]@{
@@ -277,6 +321,10 @@
     if (-not $WhatIfPreference) {
         Write-Verbose ("Seeding complete: $($result.TotalCount) object(s) across " +
             "$(@($outcomes | Where-Object Status -eq 'Completed').Count) step(s)")
+    }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
     }
 
     if ($PassThru) { return $result }

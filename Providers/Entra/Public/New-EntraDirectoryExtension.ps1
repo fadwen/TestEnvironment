@@ -129,7 +129,7 @@
                     Path = '/servicePrincipals'
                     Connection = $connection
                     RetryOnNotFound = $true
-                    RetryOnErrorMatch = 'does not reference a valid application object'
+                    RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
                     Body = @{
                         appId = $schemaApp.appId
                         tags = @($marker.Tag)
@@ -141,7 +141,7 @@
                 # appears, so the availability poll below does the actual waiting.
                 Start-Sleep -Seconds 15
             } catch {
-                Write-Warning ("Could not create the schema application's service principal: " +
+                Write-Error ("Could not create the schema application's service principal: " +
                     "$(Get-TestErrorMessage -ErrorRecord $_). " +
                     'Extension attributes cannot be written to until one exists.')
             }
@@ -307,7 +307,9 @@
         if ($confirmed.Count -gt 0) {
             $lost = @($created | Where-Object { -not $confirmed.ContainsKey($_.PropertyName) })
             if ($lost.Count -gt 0) {
-                Write-Warning ("$($lost.Count) extension attribute(s) could not be created and are excluded: " +
+                # A warning, not an error: on the lab tenant all four that one run excluded this
+                # way were there on the next, so the read that missed them was only behind.
+                Write-Warning ("$($lost.Count) extension attribute(s) could not be confirmed and are excluded: " +
                     ($lost.Name -join ', '))
                 $surviving = @($created | Where-Object { $confirmed.ContainsKey($_.PropertyName) })
                 $created.Clear()
@@ -460,7 +462,7 @@
 
             $failed = @($results | Where-Object { -not $_.Success })
             if ($failed.Count -gt 0) {
-                Write-Warning "$($failed.Count) object(s) did not receive their extension values. First error: $($failed[0].Error)"
+                Write-Error "$($failed.Count) object(s) did not receive their extension values. First error: $($failed[0].Error)"
             }
         }
     }

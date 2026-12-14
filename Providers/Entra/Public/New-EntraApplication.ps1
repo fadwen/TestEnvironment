@@ -133,12 +133,13 @@
                 # in the module, and it does so as a 400 rather than a 404 - Graph says the
                 # appId "does not reference a valid application object" about an application
                 # it created moments earlier. Status code alone cannot distinguish that from
-                # a genuinely bad request, so the retry matches the message.
+                # a genuinely bad request, so the retry matches the message. The same race also
+                # arrives as a 403 saying the backing application must be in the local tenant.
                 $requestArgs = @{
                     Method = 'POST'
                     Path = '/servicePrincipals'
                     RetryOnNotFound = $true
-                    RetryOnErrorMatch = 'does not reference a valid application object'
+                    RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
                     Body = @{
                         appId = $application.appId
                         tags = $tags
@@ -148,7 +149,7 @@
                 $servicePrincipalId = $servicePrincipal.id
                 Write-Verbose "Created service principal for '$displayName' ($servicePrincipalId)"
             } catch {
-                Write-Warning ("Created application '$displayName' but its service principal failed: " +
+                Write-Error ("Created application '$displayName' but its service principal failed: " +
                     "$(Get-TestErrorMessage -ErrorRecord $_). Nothing can be assigned to it until one exists.")
             }
         }
@@ -184,7 +185,7 @@
                     if ($_.Exception.Message -match 'already exist|Permission being assigned already exists') {
                         Write-Verbose "'$key' is already assigned to '$displayName'"
                     } else {
-                        Write-Warning "Could not assign '$key' to '$displayName': $($_.Exception.Message)"
+                        Write-Error "Could not assign '$key' to '$displayName': $($_.Exception.Message)"
                     }
                 }
             }

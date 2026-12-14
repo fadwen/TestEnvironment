@@ -131,5 +131,107 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                 $script:TestWrites[2] | Should-Be 'PATCH /devices/d1'
             }
         }
+
+        It 'asks for the service principal with the retry that covers both wordings of the replication race' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest { } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/servicePrincipals' }
+                $script:TestPrincipalPattern = $null
+                Mock Invoke-EntraRequest {
+                    $script:TestPrincipalPattern = $RetryOnErrorMatch
+                    [PSCustomObject]@{ id = 'sp-new' }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/servicePrincipals' }
+
+                $null = New-EntraDirectoryExtension -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue
+
+                # The 400, and the 403 in Graph's own words: it says "must in", not "must be in".
+                $badRequest = 'Request_BadRequest: The appId does not reference a valid application object.'
+                $forbidden = 'backing application of the service principal being created must in the local tenant'
+                $badRequest | Should-MatchString $script:TestPrincipalPattern
+                $forbidden | Should-MatchString $script:TestPrincipalPattern
+                'Authorization_RequestDenied: Insufficient privileges' | Should-NotMatchString $script:TestPrincipalPattern
+            }
+        }
+
+        It 'warns, and writes no error, for an extension the directory has not listed yet' {
+            InModuleScope TestEnvironment {
+                # The listing leaves out the first seeded extension every time it is read.
+                Mock Invoke-EntraRequest {
+                    $compact = '11111111222233334444555555555555'
+                    Get-EntraSeedData -Name 'EntraDirectoryExtensions' | Select-Object -Skip 1 | ForEach-Object {
+                        $name = 'extension_{0}_{1}' -f $compact, $_.Name
+                        [PSCustomObject]@{ id = "id-$name"; name = $name }
+                    }
+                } -ParameterFilter { $Method -eq 'GET' -and $Path -like '*/extensionProperties' }
+
+                $output = @(New-EntraDirectoryExtension -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $unconfirmed = @($warnings | Where-Object { "$_" -like '*could not be confirmed*' })
+                $unconfirmed | Should-BeCollection -Count 1
+                "$($unconfirmed[0])" |
+                    Should-Be '1 extension attribute(s) could not be confirmed and are excluded: labSeedTag'
+                @($output | Where-Object { $_.Name -eq 'labSeedTag' }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'warns, and writes no error, for an extension that is not yet available to write to' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest {
+                    $compact = '11111111222233334444555555555555'
+                    $available = @(Get-EntraSeedData -Name 'EntraDirectoryExtensions' | Select-Object -Skip 1 |
+                            ForEach-Object { [PSCustomObject]@{ name = 'extension_{0}_{1}' -f $compact, $_.Name } })
+                    [PSCustomObject]@{ value = $available }
+                } -ParameterFilter { $Path -eq '/directoryObjects/getAvailableExtensionProperties' }
+
+                $output = @(New-EntraDirectoryExtension -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $warnings | Should-BeCollection -Count 1
+                "$($warnings[0])" |
+                    Should-BeLikeString '1 extension attribute(s) exist but are not yet available to write to: labSeedTag.*'
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+        It 'reports a service principal Graph refused as an error' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest { } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/servicePrincipals' }
+                Mock Invoke-EntraRequest {
+                    throw 'Authorization_RequestDenied'
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/servicePrincipals' }
+
+                $output = @(New-EntraDirectoryExtension -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+                "$($output[0])" | Should-BeLikeString ("Could not create the schema application's service principal: " +
+                    '*Authorization_RequestDenied*Extension attributes cannot be written to until one exists.')
+            }
+        }
+
+        It 'reports objects that did not receive their values as one error naming the first refusal' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraBatch {
+                    foreach ($item in $Request) {
+                        [PSCustomObject]@{
+                            PSTypeName = 'EntraBatchResult'
+                            Reference = $item.Reference
+                            Success = $false
+                            Status = 400
+                            Body = $null
+                            Error = 'Request_BadRequest'
+                        }
+                    }
+                }
+
+                $output = @(New-EntraDirectoryExtension -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+                "$($output[0])" |
+                    Should-Be '3 object(s) did not receive their extension values. First error: Request_BadRequest'
+            }
+        }
     }
 }

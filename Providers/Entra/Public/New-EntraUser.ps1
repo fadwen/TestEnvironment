@@ -109,8 +109,11 @@
     foreach ($result in $createResults) {
         if ($result.Success -and $result.Body.id) {
             $idByKey[$result.Reference] = $result.Body.id
+        } elseif ([string]$result.Error -match 'same value for property userPrincipalName already exists') {
+            # A re-run over a seeded tenant. The user is there, which is what was asked for.
+            Write-Verbose "User '$($result.Reference)' already exists"
         } else {
-            Write-Warning "Could not create user '$($result.Reference)': $($result.Error)"
+            Write-Error "Could not create user '$($result.Reference)': $($result.Error)"
         }
     }
     Write-Verbose "Created $($idByKey.Count) of $($createRequests.Count) user(s)"
@@ -139,7 +142,7 @@
         $tagResults = @(Invoke-EntraBatch @batchArgs)
         $untagged = @($tagResults | Where-Object { -not $_.Success })
         if ($untagged.Count -gt 0) {
-            Write-Warning ("$($untagged.Count) user(s) were created but could not be tagged. They remain " +
+            Write-Error ("$($untagged.Count) user(s) were created but could not be tagged. They remain " +
                 "identifiable by their prefixed UPN and their administrative unit, so teardown will still find them.")
         }
     }
@@ -175,7 +178,7 @@
             $managerResults = @(Invoke-EntraBatch @batchArgs)
             $failed = @($managerResults | Where-Object { -not $_.Success })
             if ($failed.Count -gt 0) {
-                Write-Warning "$($failed.Count) manager relationship(s) could not be set. First error: $($failed[0].Error)"
+                Write-Error "$($failed.Count) manager relationship(s) could not be set. First error: $($failed[0].Error)"
             }
             Write-Verbose "Set $(@($managerResults | Where-Object Success).Count) manager relationship(s)"
         }

@@ -211,7 +211,7 @@ function New-EntraRoleEligibility {
                     'Management requires Entra ID P2 - without it the custom roles still exist, and nothing is ' +
                     'eligible for them. Skip this step with -Skip RoleEligibilities.')
             } else {
-                Write-Warning "Could not create the eligibility '$($definition.Key)': $message"
+                Write-Error "Could not create the eligibility '$($definition.Key)': $message"
             }
             continue
         }
