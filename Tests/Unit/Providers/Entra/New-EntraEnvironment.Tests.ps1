@@ -419,6 +419,50 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 }
             }
 
+            It 'fills -OutVariable with the result when -ErrorAction Stop ends the command, and leaves an assigned variable as it was' {
+                InModuleScope TestEnvironment {
+                    $assigned = 'the previous run'
+
+                    $kept = $null
+                    $caught = $null
+                    try {
+                        $assigned = New-EntraEnvironment -PassThru -ErrorAction Stop -OutVariable kept -WarningAction SilentlyContinue
+                    } catch {
+                        $caught = $_
+                    }
+
+                    "$caught" | Should-BeLikeString "*'d1'*"
+                    $assigned | Should-Be 'the previous run'
+                    @($kept) | Should-BeCollection -Count 1
+                    $kept[0] | Should-HaveType 'EntraEnvironmentResult'
+                    @($kept[0].Steps | Where-Object { $_.Status -eq 'Failed' }) | Should-BeCollection -Count 1
+                }
+            }
+
+            It 'gives the result to a pipeline through the dispatcher too, before -ErrorAction Stop ends it' {
+                # New-EntraEnvironment is not exported: every user reaches it through
+                # New-TestEnvironment, which has to write what it is given as it arrives. A
+                # dispatcher that collected the output first would lose the result again.
+                InModuleScope TestEnvironment {
+                    $savedProvider = $script:ActiveProvider
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        $script:ActiveProvider = 'Entra'
+                        {
+                            New-TestEnvironment -PassThru -ErrorAction Stop -WarningAction SilentlyContinue |
+                                ForEach-Object { $received.Add($_) }
+                        } | Should-Throw -ExceptionMessage "*'d1'*"
+                    } finally {
+                        $script:ActiveProvider = $savedProvider
+                    }
+
+                    $received | Should-BeCollection -Count 1
+                    $received[0] | Should-HaveType 'EntraEnvironmentResult'
+                    @($received[0].Steps | Where-Object { $_.Step -eq 'Devices' -and $_.Status -eq 'Failed' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
             It 'writes the result first and then each error under -ErrorAction Continue' {
                 InModuleScope TestEnvironment {
                     $output = @(New-EntraEnvironment -PassThru -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)

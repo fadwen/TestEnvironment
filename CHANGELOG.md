@@ -238,8 +238,9 @@ All notable changes to this module are recorded here. Format follows
   `-ErrorAction Stop`, or a session whose error preference is `Stop` as in a GitHub Actions step, the
   first error ended the command and nothing was returned, although every step had run and the closing
   warning pointed at `-PassThru` for the detail. The result is now written first, so a command further
-  down the pipeline receives it. A variable assigned from the call is still empty when the command
-  ends with an error; `-ErrorAction Continue` returns the result and the errors both. (#302)
+  down the pipeline receives it and a variable named with `-OutVariable` holds it. A variable assigned
+  from the call is still not assigned when the command ends with an error, and keeps its earlier
+  value; `-ErrorAction Continue` returns the result and the errors both. (#302)
 
 - **`New-TestServiceApp -Provider Entra` waits out both answers Graph gives while a new application
   replicates.** Creating the service principal moments after its application can be answered with a
