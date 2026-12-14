@@ -1018,6 +1018,30 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
         $names = @(Get-TestModuleConnectionName)
         (@(Get-TestModuleConnectionName -ModuleRoot $script:ModuleRoot) -join ',') | Should-Be ($names -join ',')
+
+        # Save and restore name the loaded module's root, so that form has to be served from the
+        # cache as well: about sixty calls a run read the whole source again when it was not. A
+        # planted answer proves the source is not read, and another root is never cached.
+        $loadedRoot = (Get-Module -Name TestEnvironment).ModuleBase
+        $cacheKey = Get-TestModuleConnectionCacheKey -ModuleRoot $loadedRoot
+        $cacheKey | Should-NotBeEmptyString
+        $kept = [System.AppDomain]::CurrentDomain.GetData($cacheKey)
+        try {
+            [System.AppDomain]::CurrentDomain.SetData($cacheKey, [string[]]@('PlantedConnection'))
+            @(Get-TestModuleConnectionName) | Should-BeCollection @('PlantedConnection')
+            @(Get-TestModuleConnectionName -ModuleRoot $loadedRoot) | Should-BeCollection @('PlantedConnection')
+        } finally {
+            [System.AppDomain]::CurrentDomain.SetData($cacheKey, $kept)
+        }
+        $otherRoot = Join-Path -Path $TestDrive -ChildPath 'OtherModule'
+        foreach ($folder in 'Core', 'Providers', 'Public') {
+            $null = New-Item -Path (Join-Path -Path $otherRoot -ChildPath $folder) -ItemType Directory -Force
+        }
+        $otherFile = Join-Path -Path (Join-Path -Path $otherRoot -ChildPath 'Core') -ChildPath 'Other.ps1'
+        Set-Content -LiteralPath $otherFile -Value '$script:OtherConnection = $null' -Encoding ascii
+        Get-TestModuleConnectionCacheKey -ModuleRoot $otherRoot | Should-BeNull
+        @(Get-TestModuleConnectionName -ModuleRoot $otherRoot) | Should-BeCollection @('OtherConnection')
+        @(Get-TestModuleConnectionName) | Should-BeCollection $names
         $names | Should-ContainCollection 'OktaConnection'
         $names | Should-ContainCollection 'OneLoginConnection'
         $providerRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers'

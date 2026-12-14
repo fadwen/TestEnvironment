@@ -1,3 +1,56 @@
+function Get-TestModuleConnectionCacheKey {
+    <#
+    .SYNOPSIS
+    Gets the key the loaded module's connection names are cached under, or nothing.
+
+    .DESCRIPTION
+    Returns the AppDomain data key for a root that is the loaded TestEnvironment module's own
+    folder, and nothing for any other root, whose names are not cached. The key names the
+    module object, so a module imported again is another object and is read again.
+
+    .PARAMETER ModuleRoot
+    The root the names are asked for.
+
+    .EXAMPLE
+    Get-TestModuleConnectionCacheKey -ModuleRoot (Get-Module -Name TestEnvironment).ModuleBase
+
+    Returns the key the loaded module's names are kept under.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The key, or nothing when the root is not the loaded module's.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$ModuleRoot
+    )
+
+    $module = Get-Module -Name TestEnvironment
+    if ($null -eq $module) {
+        return
+    }
+
+    $separators = [char[]]@('\', '/')
+    $asked = [System.IO.Path]::GetFullPath($ModuleRoot).TrimEnd($separators)
+    $loaded = [System.IO.Path]::GetFullPath($module.ModuleBase).TrimEnd($separators)
+    $onWindows = $PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows
+    $comparison = [System.StringComparison]::Ordinal
+    if ($onWindows) {
+        $comparison = [System.StringComparison]::OrdinalIgnoreCase
+    }
+    if (-not [string]::Equals($asked, $loaded, $comparison)) {
+        return
+    }
+
+    'TestEnvironment.Tests.ConnectionName|{0}|{1}' -f $loaded,
+        [System.Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($module)
+}
+
+
 function Get-TestModuleConnectionName {
     <#
     .SYNOPSIS
@@ -35,15 +88,14 @@ function Get-TestModuleConnectionName {
         [string]$ModuleRoot
     )
 
-    $cacheKey = $null
+    # Every suite that saves and restores asks twice, and reading the source takes about
+    # 200 ms, so the answer for the loaded module is kept for the process, whether the caller
+    # named its root or left it out. Any other root is read every time.
     if (-not $ModuleRoot) {
-        # Every suite that saves and restores asks twice, and reading the source takes about
-        # 300 ms, so the answer for the loaded module is kept for the process. The key names
-        # the module object, and a module imported again is another object and is read again.
-        $module = Get-Module -Name TestEnvironment
-        $ModuleRoot = $module.ModuleBase
-        $cacheKey = 'TestEnvironment.Tests.ConnectionName|{0}|{1}' -f $ModuleRoot,
-            [System.Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($module)
+        $ModuleRoot = (Get-Module -Name TestEnvironment).ModuleBase
+    }
+    $cacheKey = Get-TestModuleConnectionCacheKey -ModuleRoot $ModuleRoot
+    if ($null -ne $cacheKey) {
         $cached = [System.AppDomain]::CurrentDomain.GetData($cacheKey)
         if ($null -ne $cached) {
             return $cached
