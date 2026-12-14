@@ -233,6 +233,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **One service account or group the domain refused no longer ends the AD step when errors stop the
+  session.** Under an error preference of `Stop`, which is what a GitHub Actions step and a script
+  that sets `$ErrorActionPreference = 'Stop'` run with, `New-ADTestServiceAccount` ended at the first
+  account that failed: the accounts already created stayed in the domain with their passwords stored
+  nowhere and not returned, a later run could not make them again, and the half-created account the
+  step is meant to remove was left behind. `New-ADTestSecurityGroups` ended at the first group that
+  failed, before recording the error and before creating any later group or any membership. Both
+  steps now record the failure, clean up, finish the rest of their work, keep the passwords and write
+  the result first; the error for each failed account or group is written last. (#301)
+
 - **A teardown no longer reads a SecretStore vault it could not look up as a vault that is not
   there.** `Remove-TestEnvironment -Provider AD` asked for the vault with every error silenced, so a
   lookup that failed printed `vault was not found`, skipped the step and reported no error while the

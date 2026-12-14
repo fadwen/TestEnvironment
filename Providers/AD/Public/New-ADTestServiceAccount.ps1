@@ -62,6 +62,13 @@
             param($template)
             ([string]$template).Replace('{prefix}', $spnPrefix).Replace('{zone}', $spnZone.Forward)
         }
+
+        # The error for each account that failed, written once the passwords are kept and the
+        # result is out. Written where it happened, it ended the step there for a caller whose
+        # preference is Stop: the accounts made so far stayed in the domain with their passwords
+        # kept nowhere, and a later run could not make them again because it skips an account
+        # that exists.
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         try {
             Write-TestMessage -Message "Creating Active Directory Test Service Accounts" -Type Header
             Write-TestMessage -Message "Loading service account data from CSV..." -Type Info
@@ -283,10 +290,17 @@
                             "$($serviceAccount.SamAccountName)") -ForegroundColor Green
                     }
                 } catch {
-                    Write-Error ("Failed to create service account $($serviceAccount.SamAccountName): " +
-                        "$($_.Exception.Message)")
+                    # Recorded and cleaned up first, reported last: nothing below may depend on
+                    # what the caller wants done with an error.
+                    $failure = $_
                     $script:Errors.Add(("Service account creation error for $($serviceAccount.SamAccountName): " +
-                        "$($_.Exception.Message)"))
+                        "$($failure.Exception.Message)"))
+                    $notCreated = [System.InvalidOperationException]::new(
+                        ("Failed to create service account $($serviceAccount.SamAccountName): " +
+                        "$($failure.Exception.Message)"), $failure.Exception)
+                    $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                            $notCreated, 'ADTestServiceAccountNotCreated',
+                            $failure.CategoryInfo.Category, $serviceAccount.SamAccountName))
 
                     # A New-ADUser that is refused on the password still creates the object.
                     # Verified against a live domain: the account exists afterwards with no
@@ -298,25 +312,29 @@
                     # The tag is read here rather than taken from the loop, because a failure
                     # early enough would leave $seed unset and an ownership test of $null
                     # against a missing adminDescription would pass on an object nobody tagged.
-                    $ownTag = (Get-ADTestSeedMarker).Tag
-                    if (-not $WhatIfPreference -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
-                        $userArgs = @{
-                            Filter = ("SamAccountName -eq " +
-                                "'$($serviceAccount.SamAccountName)'")
-                            Properties = 'adminDescription'
-                            ErrorAction = 'SilentlyContinue'
-                        }
-                        $orphan = Get-ADUser @userArgs
-                        if ($orphan -and $orphan.adminDescription -eq $ownTag) {
-                            try {
+                    #
+                    # The whole cleanup is in a try of its own. A lookup that throws here, as
+                    # one does when the controller has stopped answering, would otherwise leave
+                    # the loop and take the passwords of every account already made with it.
+                    try {
+                        $ownTag = (Get-ADTestSeedMarker).Tag
+                        if (-not $WhatIfPreference -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
+                            $userArgs = @{
+                                Filter = ("SamAccountName -eq " +
+                                    "'$($serviceAccount.SamAccountName)'")
+                                Properties = 'adminDescription'
+                                ErrorAction = 'SilentlyContinue'
+                            }
+                            $orphan = Get-ADUser @userArgs
+                            if ($orphan -and $orphan.adminDescription -eq $ownTag) {
                                 Remove-ADUser -Identity $orphan -Confirm:$false -ErrorAction Stop
                                 Write-Verbose ("Removed the half-created account " +
                                     "$($serviceAccount.SamAccountName) so the next run can retry it")
-                            } catch {
-                                $script:Errors.Add(("Could not remove the half-created account " +
-                                    "$($serviceAccount.SamAccountName): $($_.Exception.Message)"))
                             }
                         }
+                    } catch {
+                        $script:Errors.Add(("Could not remove the half-created account " +
+                            "$($serviceAccount.SamAccountName): $($_.Exception.Message)"))
                     }
                 }
             }
@@ -358,9 +376,10 @@
                 Errors = $script:Errors.ToArray()
             }
 
-            # Display summary or return results
+            # Display summary or return results. The result is written, not returned with a
+            # return: the errors for the accounts that failed follow it, below.
             if ($PassThru) {
-                return [PSCustomObject]$results
+                [PSCustomObject]$results
             } else {
                 Write-TestMessage -Message "Service Account Creation Summary" -Type Success
                 Write-Host "  Accounts Created: $($results.CreatedAccounts)" -ForegroundColor Green
@@ -393,6 +412,13 @@
 
         } catch {
             Write-Error "Failed to create service accounts: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        # After the try, so that an error a caller turns into a terminating one is this one and
+        # not a second from the catch above, and after the passwords are kept and the result is
+        # written, so that neither is lost to it.
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
         }
     }
 

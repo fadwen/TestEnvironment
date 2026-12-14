@@ -158,5 +158,52 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                 $r.MembersAdded | Should-Be 1
             }
         }
+
+        Context 'One group the domain refuses' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # The second of the three rows. The first and the third still have to be
+                    # created, and the first still has to get its members.
+                    Mock New-ADGroup {
+                        if ($Name -like '*Sales Management') { throw 'The specified group already exists' }
+                        $script:Created.Add($Name)
+                    }
+                }
+            }
+
+            It 'creates the groups after it, adds the members and only then ends under -ErrorAction Stop' {
+                InModuleScope TestEnvironment {
+                    $received = [System.Collections.Generic.List[object]]::new()
+
+                    {
+                        New-ADTestSecurityGroups -PassThru -Confirm:$false -ErrorAction Stop -WarningAction SilentlyContinue |
+                            ForEach-Object { $received.Add($_) }
+                    } | Should-Throw -FullyQualifiedErrorId 'ADTestSecurityGroupNotCreated,New-ADTestSecurityGroups'
+
+                    $script:Created | Should-BeCollection -Count 2
+                    @($script:Created | Where-Object { $_ -like '*Site Access' }) | Should-BeCollection -Count 1
+                    $received | Should-BeCollection -Count 1
+                    $received[0].CreatedGroups | Should-Be 2
+                    @($received[0].Errors | Where-Object { $_ -like 'Group creation error for Sales Management:*already exists*' }) |
+                        Should-BeCollection -Count 1
+                    $script:Added.Count | Should-BeGreaterThan 0
+                }
+            }
+
+            It 'returns the result and then one error for the group under -ErrorAction Continue' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-ADTestSecurityGroups -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 1
+                    $errors[0].FullyQualifiedErrorId | Should-Be 'ADTestSecurityGroupNotCreated,New-ADTestSecurityGroups'
+                    "$($errors[0])" | Should-BeLikeString 'Failed to create group Sales Management:*already exists'
+                    $errors[0].TargetObject | Should-Be 'Sales Management'
+                    $output[0].CreatedGroups | Should-Be 2
+                    $output[0] -is [System.Management.Automation.ErrorRecord] | Should-BeFalse
+                }
+            }
+        }
     }
 }

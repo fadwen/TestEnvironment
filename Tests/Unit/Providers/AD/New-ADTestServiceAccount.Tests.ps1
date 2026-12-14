@@ -273,6 +273,110 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        Context 'One account the domain refuses' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    $script:Refused = 'svc-sqlengine'
+                    Mock New-ADUser {
+                        if ($SamAccountName -eq $script:Refused) {
+                            throw 'The password does not meet the requirements of the domain'
+                        }
+                        $script:Created.Add(@{ Name = $Name; Sam = $SamAccountName; Spns = $ServicePrincipalNames })
+                        [PSCustomObject]@{ DistinguishedName = "CN=$Name,OU=ServiceAccounts,DC=contoso,DC=com"; SamAccountName = $SamAccountName }
+                    }
+                    # The refused create leaves the object behind, as a live domain does. The
+                    # existence check at the top of the loop has no Properties; the cleanup asks
+                    # for adminDescription.
+                    $script:OrphanTag = (Get-ADTestSeedMarker).Tag
+                    Mock Get-ADUser {
+                        if ($Properties -and "$Filter" -like "*'$($script:Refused)'*") {
+                            return [PSCustomObject]@{
+                                SamAccountName = $script:Refused
+                                adminDescription = $script:OrphanTag
+                            }
+                        }
+                    }
+                    Mock Remove-ADUser { }
+                }
+            }
+
+            It 'goes on to every other account, keeps their passwords and only then ends under -ErrorAction Stop' {
+                InModuleScope TestEnvironment {
+                    $received = [System.Collections.Generic.List[object]]::new()
+
+                    {
+                        New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction Stop -WarningAction SilentlyContinue |
+                            ForEach-Object { $received.Add($_) }
+                    } | Should-Throw -FullyQualifiedErrorId 'ADTestServiceAccountNotCreated,New-ADTestServiceAccount'
+
+                    $script:Created | Should-BeCollection -Count 24
+                    $received | Should-BeCollection -Count 1
+                    $received[0] | Should-HaveType 'ADTestServiceAccountResult'
+                    $received[0].CreatedAccounts | Should-Be 24
+                    @($received[0].PasswordData) | Should-BeCollection -Count 24
+                    @($received[0].Errors | Where-Object { $_ -like 'Service account creation error for svc-sqlengine:*' }) |
+                        Should-BeCollection -Count 1
+                    Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
+                        @($PasswordData).Count -eq 24
+                    }
+                }
+            }
+
+            It 'returns the result and then one error for the account under -ErrorAction Continue' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                    $output | Should-BeCollection -Count 2
+                    $output[0] | Should-HaveType 'ADTestServiceAccountResult'
+                    $output[0].CreatedAccounts | Should-Be 24
+                    $output[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+                    $output[1].FullyQualifiedErrorId | Should-Be 'ADTestServiceAccountNotCreated,New-ADTestServiceAccount'
+                    "$($output[1])" | Should-BeLikeString 'Failed to create service account svc-sqlengine:*requirements of the domain'
+                    $output[1].TargetObject | Should-Be 'svc-sqlengine'
+                }
+            }
+
+            It 'removes the half-created account when it carries the seed tag, under -ErrorAction Stop as well' {
+                InModuleScope TestEnvironment {
+                    { New-ADTestServiceAccount -Confirm:$false -ErrorAction Stop -WarningAction SilentlyContinue } |
+                        Should-Throw -FullyQualifiedErrorId 'ADTestServiceAccountNotCreated,New-ADTestServiceAccount'
+
+                    Should-Invoke Remove-ADUser -Times 1 -Exactly -ParameterFilter {
+                        $Identity.SamAccountName -eq 'svc-sqlengine'
+                    }
+                }
+            }
+
+            It 'leaves an account of that name alone when it does not carry the seed tag' {
+                InModuleScope TestEnvironment {
+                    $script:OrphanTag = 'somebody-elses'
+
+                    $result = New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                    Should-NotInvoke Remove-ADUser
+                    $result.CreatedAccounts | Should-Be 24
+                }
+            }
+
+            It 'records a cleanup that could not look the account up, and still goes on and keeps the passwords' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADUser {
+                        if ($Properties) { throw 'Unable to contact the server' }
+                    }
+
+                    $result = New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                    $result.CreatedAccounts | Should-Be 24
+                    @($result.Errors | Where-Object { $_ -like 'Could not remove the half-created account svc-sqlengine:*contact the server*' }) |
+                        Should-BeCollection -Count 1
+                    Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
+                        @($PasswordData).Count -eq 24
+                    }
+                }
+            }
+        }
+
         It 'shows how many passwords the vault took when it took only some, and none kept when it took none' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 1; Errors = @() } }

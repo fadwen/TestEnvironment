@@ -52,6 +52,10 @@ populated, and which an environment built only from names cannot exercise:
 - ManagedBy     a display name, resolved to the owner's distinguished name inside the seed OU
 - MemberOfGroup groups this group is nested into, semicolon separated
 
+A group the domain refuses does not stop the run: the remaining groups are created, nested and
+filled. The error for it is written last, after the result -PassThru returns, so under
+-ErrorAction Stop it ends the command only once the rest of the work is done.
+
 ## EXAMPLES
 
 ### Example 1: Creates all groups from ADSecurityGroups.csv with automatic membership
