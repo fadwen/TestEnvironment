@@ -84,6 +84,7 @@
 
     $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection)
     $results = [System.Collections.Generic.List[object]]::new()
+    $unplacedTypes = [System.Collections.Generic.List[string]]::new()
     $index = 0
 
     foreach ($type in $ObjectType) {
@@ -140,6 +141,10 @@
                     ShowProgress = $ShowProgress
                 }
                 $added = Add-EntraUnitMember @memberArgs
+
+                # Judged only here, where the placement was attempted. Under -WhatIf or a
+                # declined -Confirm nothing was tried, so nothing failed.
+                if ($added -lt $missing.Count) { $unplacedTypes.Add($type) }
             }
         }
 
@@ -158,8 +163,7 @@
 
     Write-TestProgress -Activity 'Reconciling containment' -Completed -ShowProgress:$ShowProgress
 
-    $stillMissing = @($results | Where-Object { $_.Missing -gt $_.Placed })
-    if ($stillMissing.Count -gt 0) {
+    if ($unplacedTypes.Count -gt 0) {
         Write-Error ("Some objects could not be placed in their administrative unit. They remain identifiable " +
             "by the name prefix, so teardown will still find them, but by the weaker route. Run this again once " +
             "the directory has settled.")

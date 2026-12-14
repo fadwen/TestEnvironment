@@ -84,8 +84,9 @@ function Get-ADTestNameToken {
         $null = $tokens.Add($SamAccountName)
     }
 
-    # A typed empty array rather than a one-element array wrapping an empty one, which is what
-    # the comma operator produces and what a caller counting the result would then see as one
-    # forbidden token that is not there.
-    return [string[]]@($tokens)
+    # Each token is written by itself, so a name with no token of three characters gives the
+    # caller nothing rather than one forbidden token that is not there.
+    foreach ($token in $tokens) {
+        $token
+    }
 }

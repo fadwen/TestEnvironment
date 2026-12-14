@@ -36,7 +36,7 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Saf
                 # Nothing to delete until the reset has run, so a missing reset fails a count
                 # instead of stopping at a per-object prompt in an attached terminal.
                 if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
-                if ($Type -eq 'Roles') { [PSCustomObject]@{ Type = 'Roles'; Id = '99'; Name = 'ZZ-TEST-Someone else'; Reason = 'It holds 1 user(s) that are not seeded' } }
+                if ($Type -eq 'Roles') { [PSCustomObject]@{ PSTypeName = 'OneLoginUnprovenObject'; Type = 'Roles'; Id = '99'; Name = 'ZZ-TEST-Someone else'; Reason = 'It holds 1 user(s) that are not seeded' } }
             }
             Mock Get-OneLoginSeededObject -ParameterFilter { -not $Unproven } {
                 # Nothing to delete until the reset has run, so a missing reset fails a count
@@ -132,6 +132,7 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Saf
                 InModuleScope TestEnvironment {
                     $result = Remove-OneLoginEnvironment -Force -PassThru
                     @($result.LeftAlone).Count | Should-Be 1
+                    $result.LeftAlone[0] | Should-HaveType 'OneLoginUnprovenObject'
                     $result.LeftAlone[0].Name | Should-Be 'ZZ-TEST-Someone else'
                     Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'roles/99' }
                 }
