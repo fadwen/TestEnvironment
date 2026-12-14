@@ -90,6 +90,7 @@ Describe 'Invoke-TestWebRequest' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 $r = Invoke-TestWebRequest -Uri 'https://api.example.com/x' -Method GET
 
+                $r | Should-HaveType 'TestWebRequestResult'
                 ($r.Content | ConvertFrom-Json).name | Should-Be 'José Niño 姜'
                 $r.StatusCode | Should-Be 200
                 $r.Headers['Content-Type'] | Should-Be 'application/json'

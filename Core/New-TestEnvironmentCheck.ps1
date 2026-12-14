@@ -49,7 +49,7 @@ function New-TestEnvironmentCheck {
         None.
 
     .OUTPUTS
-        PSCustomObject typed TestEnvironmentCheck, with Name, Kind, Expected, Found, Missing,
+        TestEnvironmentCheck with Name, Kind, Expected, Found, Missing,
         Unexpected and Passed. Passed is $null for an observational count.
     .EXAMPLE
         New-TestEnvironmentCheck -Name 'Users' -Expected $upns -Found $directory.userPrincipalName -IgnoreCase
@@ -63,7 +63,7 @@ function New-TestEnvironmentCheck {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds a result object in memory and changes nothing outside it.')]
     [CmdletBinding(DefaultParameterSetName = 'Identity')]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestEnvironmentCheck')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Name,

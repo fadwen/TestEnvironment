@@ -41,7 +41,8 @@ function Export-FreeIPACredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with Path, Protection, VaultName and SecretName.
+        TestCredentialRecordFile with Path, Protection, VaultName and SecretName, from
+        Export-TestCredentialRecord.
 
     .EXAMPLE
         Export-FreeIPACredential -Path $path -BaseUrl $url -Username $name -Password $password -Confirm:$false
@@ -59,7 +60,7 @@ function Export-FreeIPACredential {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingUsernameAndPasswordParams', '',
         Justification = 'The record stores exactly a login and its password; a PSCredential here would be unwrapped on the next line.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestCredentialRecordFile')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,

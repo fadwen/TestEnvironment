@@ -58,6 +58,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
                 $secret = 'kty-RSA-d-VERYSECRETKEYMATERIAL'
                 $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret)
 
+                $protected | Should-HaveType 'TestProtectedSecret'
                 $protected.Value | Should-NotBe $secret
                 $protected.Value.Contains('VERYSECRET') | Should-BeFalse
                 $protected.Value.Contains($secret) | Should-BeFalse
@@ -146,6 +147,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
                 $secure = ConvertTo-TestSecureString -PlainText $secret
                 $protected = Protect-TestSecret -Secret $secure -WarningAction SilentlyContinue
 
+                $protected | Should-HaveType 'TestProtectedSecret'
                 $protected.Method | Should-Be 'None'
                 [string]::Equals($protected.Value, $secret, [StringComparison]::Ordinal) | Should-BeTrue
             }

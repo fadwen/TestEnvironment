@@ -61,7 +61,8 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                         Confirm = $false
                         WarningAction = 'SilentlyContinue'
                     }
-                    $null = Export-OneLoginAppSecret @secretArgs
+                    $written = Export-OneLoginAppSecret @secretArgs
+                    $written | Should-HaveType 'TestCredentialRecordFile'
 
                     $path = Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.4001.json'
                     Test-Path -LiteralPath $path | Should-BeTrue

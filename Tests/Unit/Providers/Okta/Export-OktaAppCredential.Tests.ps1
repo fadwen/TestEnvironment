@@ -82,6 +82,7 @@ Describe 'Export-OktaAppCredential' -Tag 'Unit', 'Private', 'Safety' {
                     Confirm = $false
                 }
                 $result = Export-OktaAppCredential @credentialArgs
+                $result | Should-HaveType 'OktaAppCredentialFile'
 
                 $stored = Get-Content -Path $path -Raw | ConvertFrom-Json
                 $stored.schemaVersion | Should-Be 2

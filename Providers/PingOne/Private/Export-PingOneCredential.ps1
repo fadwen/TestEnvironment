@@ -30,7 +30,8 @@ function Export-PingOneCredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with Path, Protection, VaultName and SecretName.
+        TestCredentialRecordFile with Path, Protection, VaultName and SecretName, from
+        Export-TestCredentialRecord.
     .EXAMPLE
         $client = @{ ClientId = $id; ClientSecret = $secret }
         Export-PingOneCredential -Path $path -EnvironmentId $environmentId @client -Confirm:$false
@@ -44,7 +45,7 @@ function Export-PingOneCredential {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('TestCredentialRecordFile')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
