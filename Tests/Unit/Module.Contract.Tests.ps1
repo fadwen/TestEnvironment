@@ -626,6 +626,55 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         @($errors).Count | Should-Be 0
     }
 
+    It '<Name> formats no method argument with an -f that the argument commas cut short' -ForEach $script:FunctionFile {
+        # In .Add('{0}: {1}' -f $a, $b) the commas end the argument, so -f is given $a alone and
+        # throws on {1}, the first time the line runs. That is usually an error path no test
+        # reached, so the step fails at the moment it should be reporting a failure.
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$null)
+        $lines = @(foreach ($call in @(Get-TestCutShortFormat -Ast $ast)) { $call.Line })
+
+        $lines | Should-BeCollection -Count 0 -Because "wrap the -f in parentheses of its own on line(s) $($lines -join ', ')"
+    }
+
+    It 'finds a cut-short -f in <Case>' -ForEach @(
+        @{ Case = 'the first argument'; Source = '$list.Add(''{0}: {1}'' -f $a, $b)'; Expected = 1 }
+        @{ Case = 'a later argument'; Source = '$list.Insert(0, ''{0}: {1}'' -f $a, $b)'; Expected = 1 }
+        @{
+            Case = 'a static call'
+            Source = '[string]::Concat($x, ''{0}: {1}'' -f $a, $b)'
+            Expected = 1
+        }
+        @{
+            Case = 'an argument under another operator'
+            Source = '$list.Add(''x: '' + ''{0}: {1}'' -f $a, $b)'
+            Expected = 1
+        }
+        @{ Case = 'parentheses of its own'; Source = '$list.Add((''{0}: {1}'' -f $a, $b))'; Expected = 0 }
+        @{ Case = 'the last argument'; Source = '$list.Insert(0, ''{0}'' -f $a)'; Expected = 0 }
+        @{ Case = 'the only argument'; Source = '$list.Add(''{0}'' -f $a)'; Expected = 0 }
+        @{
+            Case = 'a nested call that is sound'
+            Source = '$list.Insert($other.IndexOf((''{0}: {1}'' -f $a, $b)), $c)'
+            Expected = 0
+        }
+        @{
+            Case = 'a nested call that is not'
+            Source = '$list.Insert($other.IndexOf(''{0}: {1}'' -f $a, $b), $c)'
+            Expected = 1
+        }
+        @{ Case = 'a command argument'; Source = 'Write-Verbose (''{0}: {1}'' -f $a, $b)'; Expected = 0 }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestCutShortFormat -Ast $ast)
+
+        $found | Should-BeCollection -Count $Expected
+        if ($Expected -gt 0) {
+            $found[0] | Should-HaveType 'TestEnvironment.Tests.CutShortFormat'
+            $found[0].Line | Should-Be 1
+        }
+    }
+
     It '<Name> shadows no existing cmdlet' -ForEach $script:FunctionFile {
         # A private helper called Get-Content would be loaded ahead of the real one for every
         # other function in the module, and nothing would say so.

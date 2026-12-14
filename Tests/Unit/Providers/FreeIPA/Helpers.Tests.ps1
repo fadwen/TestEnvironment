@@ -197,6 +197,46 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
                 $added.Errors | Should-BeCollection -Count 0
             }
         }
+
+        It 'drops an ID view that is already applied, the answer idview_apply gives on a re-run' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    $failed = '{"host": [["zz-test-legacy01.zz-test-lab.example.com", "ID View already applied"]]}'
+                    ('{"completed": 0, "failed": {"memberhost": ' + $failed + '}}') | ConvertFrom-Json
+                }
+                $memberArgs = @{
+                    Method = 'idview_apply'
+                    Name = 'zz-test-legacy-view'
+                    Members = @{ host = @('zz-test-legacy01.zz-test-lab.example.com') }
+                    Connection = @{ BaseUrl = 'https://ipa.example.com' }
+                }
+                $applied = Add-FreeIPAMember @memberArgs
+
+                @($applied.Errors) | Should-BeCollection -Count 0
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'names the method, the target and the reason of a member the realm refused' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    '{"completed": 0, "failed": {"member": {"user": [["ghost", "no such entry"]]}}}' |
+                        ConvertFrom-Json
+                }
+                $memberArgs = @{
+                    Method = 'group_add_member'
+                    Name = 'zz-test-all-staff'
+                    Members = @{ user = @('ghost') }
+                    Connection = @{ BaseUrl = 'https://ipa.example.com' }
+                }
+                $added = Add-FreeIPAMember @memberArgs
+
+                @($added.Errors) | Should-BeCollection -Count 1
+                @($added.Errors)[0] | Should-BeLikeString 'group_add_member on zz-test-all-staff: *ghost*no such entry*'
+            }
+        }
     }
 }
 

@@ -49,5 +49,17 @@ Describe 'New-ADTestOUStructure' -Tag 'Unit', 'Public' {
                 @($r.Failed) | Should-BeCollection @('Devices\Printers: access denied')
             }
         }
+
+        It 'names the root OU and the reason when the root cannot be created' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestOU -ParameterFilter { $Path -eq 'DC=lab,DC=local' } {
+                    [PSCustomObject]@{ Action = 'Failed'; Message = 'access denied' }
+                }
+
+                $r = New-ADTestOUStructure -PassThru -Confirm:$false
+
+                @($r.Failed) | Should-ContainCollection @("$($script:ADTestRootName): access denied")
+            }
+        }
     }
 }
