@@ -130,19 +130,35 @@ Describe 'Get-TestRepositoryFile' -Tag 'Unit', 'Gate' {
         It 'throws for a root that does not exist' {
             $missing = Join-Path -Path $TestDrive -ChildPath 'absent'
 
-            # No -ErrorAction here: none of the callers passes one, and the walk has to end on
-            # its own. The preference is set to Continue because the suite's runner sets Stop.
+            # No -ErrorAction on the call: none of the callers passes one, and the walk has to
+            # end on its own. Should-Throw is not used, because it runs its block under a
+            # preference of Stop, where the error counts as thrown whether the walk ends or not.
             $ErrorActionPreference = 'Continue'
-            { Get-TestRepositoryFile -RepositoryRoot $missing } |
-                Should-Throw -ExceptionType ([System.Management.Automation.ItemNotFoundException])
+            $caught = $null
+            try {
+                $null = @(Get-TestRepositoryFile -RepositoryRoot $missing 2>$null)
+            } catch {
+                $caught = $_
+            }
+
+            $caught | Should-NotBeNull
+            $caught.Exception | Should-HaveType ([System.Management.Automation.ItemNotFoundException])
         }
 
         It 'throws for a folder it cannot list, and does not return a shorter list' {
             Mock Get-ChildItem { Write-Error 'Access to the path is denied.' }
 
+            # Called outside Should-Throw for the reason given in the test above.
             $ErrorActionPreference = 'Continue'
-            { Get-TestRepositoryFile -RepositoryRoot $script:root } |
-                Should-Throw -ExceptionMessage '*Access to the path is denied*'
+            $caught = $null
+            try {
+                $null = @(Get-TestRepositoryFile -RepositoryRoot $script:root 2>$null)
+            } catch {
+                $caught = $_
+            }
+
+            $caught | Should-NotBeNull
+            $caught.Exception.Message | Should-BeLikeString '*Access to the path is denied*'
         }
     }
 }

@@ -323,6 +323,25 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
+            It 'fills -OutVariable with the result under -ErrorAction Stop, and leaves an assigned variable as it was' {
+                InModuleScope TestEnvironment {
+                    $assigned = 'the previous run'
+                    $kept = $null
+                    $caught = $null
+                    try {
+                        $assigned = New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction Stop -OutVariable kept -WarningAction SilentlyContinue
+                    } catch {
+                        $caught = $_
+                    }
+
+                    $caught.FullyQualifiedErrorId | Should-Be 'ADTestServiceAccountNotCreated,New-ADTestServiceAccount'
+                    $assigned | Should-Be 'the previous run'
+                    @($kept) | Should-BeCollection -Count 1
+                    $kept[0] | Should-HaveType 'ADTestServiceAccountResult'
+                    @($kept[0].PasswordData) | Should-BeCollection -Count 24
+                }
+            }
+
             It 'returns the result and then one error for the account under -ErrorAction Continue' {
                 InModuleScope TestEnvironment {
                     $output = @(New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
