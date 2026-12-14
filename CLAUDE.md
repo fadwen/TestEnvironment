@@ -490,9 +490,11 @@ help says so.
 
 Not all of the module is under this rule yet, and no contract test enforces it.
 `New-ADTestServiceAccount`, `New-ADTestSecurityGroups` and `New-EntraEnvironment` follow it.
-`New-ADTestDnsZone`, `New-ADTestGroupPolicy`, `New-ADTestPasswordPolicy` and `New-ADTestOU` still
-call `Write-Error` in the per-item `catch`: they record first and lose no data, but under `Stop`
-they lose the rest of the step. `New-ADEnvironment` reports after each step and does not collect,
+`New-ADTestDnsZone`, `New-ADTestGroupPolicy` and `New-ADTestPasswordPolicy` still call
+`Write-Error` in the per-item `catch`: they record first and lose no data, but under `Stop` they
+lose the rest of the step. `New-ADTestOU` makes one unit and writes the error before it returns
+its failure record, so under `Stop` its caller gets the error and not the record, and
+`New-ADTestOUStructure` ends at the first unit that fails. `New-ADEnvironment` reports after each step and does not collect,
 so under `Stop` it ends at the first failed step and writes no result, and the Authentik, FreeIPA
 and Okta orchestrators report per step in the same way. That work is #80 and #311; this paragraph
 goes when it lands.
