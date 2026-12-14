@@ -9,9 +9,10 @@ function Add-FreeIPAMember {
         the object's name as the argument and one list per member kind in the options. The
         call never fails as a whole; it answers with a count of completed changes and a
         'failed' tree, and 'This entry is already a member' in that tree is the normal
-        answer on a re-run, as is 'ID View already applied' from idview_apply. This makes the call once for every kind that has members, drops
-        the repeats, and returns what is left as errors the step records, so that each step
-        does not carry the same twenty lines.
+        answer on a re-run, as is 'ID View already applied' from idview_apply. This makes
+        the call once for every kind that has members, drops the repeats, and returns what
+        is left as errors the step records, so that each step does not carry the same
+        twenty lines.
 
     .PARAMETER Method
         The add-member method: group_add_member, hbacrule_add_user, sudorule_add_runasuser
