@@ -233,6 +233,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A teardown no longer reads a SecretStore vault it could not look up as a vault that is not
+  there.** `Remove-TestEnvironment -Provider AD` asked for the vault with every error silenced, so a
+  lookup that failed printed `vault was not found`, skipped the step and reported no error while the
+  vault and the service account passwords in it stayed behind. A failed lookup is now a warning and
+  an entry in the result's `Errors`, and neither the vault removal nor `-ResetSecretStore` is
+  attempted on a store that could not be read. The Okta, Authentik, FreeIPA and OneLogin teardowns
+  get the same distinction when they delete a stored credential. A vault that is not registered is
+  still a clean result. (#303)
+
 - **`New-TestEnvironment -Provider Entra -PassThru` no longer loses its result when a step failed and
   the caller asked to stop.** The errors the steps wrote were passed on before the result, so under
   `-ErrorAction Stop`, or a session whose error preference is `Stop` as in a GitHub Actions step, the

@@ -139,8 +139,16 @@
             }
 
             if ($modulesAvailable) {
-                # Check if vault exists
-                $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+                # Check if vault exists. A lookup that failed is recorded as an error and is not
+                # read as a vault that was already removed.
+                $existingVault = $null
+                $lookupFailed = $false
+                try {
+                    $existingVault = Get-TestSecretVault -VaultName $VaultName
+                } catch {
+                    $lookupFailed = $true
+                    $result.Errors.Add("Could not look for vault '$VaultName': $($_.Exception.Message)")
+                }
 
                 if ($existingVault) {
                     $result.VaultExists = $true
@@ -217,14 +225,16 @@
                         $result.Errors.Add($errorMsg)
                         Write-Error $errorMsg
                     }
-                } else {
+                } elseif (-not $lookupFailed) {
                     Write-Verbose "Vault '$VaultName' does not exist - nothing to remove"
                     $result.Warnings.Add("Vault '$VaultName' was not found (may have been already removed)")
                 }
 
                 # Reset-SecretStore deletes every secret in the store as well as its configuration,
-                # so the action says both: it is the line -WhatIf prints.
-                if ($ResetSecretStore) {
+                # so the action says both: it is the line -WhatIf prints. It is not attempted
+                # after a lookup that failed, as Remove-ADEnvironment does not attempt it: a
+                # store that could not be read is not one to wipe.
+                if ($ResetSecretStore -and -not $lookupFailed) {
                     try {
                         Write-Verbose "Resetting SecretStore configuration..."
 

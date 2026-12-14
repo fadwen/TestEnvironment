@@ -112,6 +112,42 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
+            It 'says <Expected> and still removes the policy when the unlink <Case>' -ForEach @(
+                @{ Case = 'worked'; Fails = $false; Expected = 'Unlinked from*'; Other = 'Could not unlink from*' }
+                @{ Case = 'failed'; Fails = $true; Expected = 'Could not unlink from*Access is denied*'; Other = 'Unlinked from*' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Fails = $Fails; Expected = $Expected; Other = $Other } {
+                    param($Fails, $Expected, $Other)
+
+                    Mock Write-Verbose { }
+                    Mock Get-GPO {
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                        [PSCustomObject]@{
+                            Id = [guid]'11111111-2222-3333-4444-555555555555'
+                            DisplayName = $script:TestPolicyName
+                            Description = $script:PolicyMarker
+                        }
+                    }
+                    Mock Get-GPInheritance {
+                        [PSCustomObject]@{ GpoLinks = @([PSCustomObject]@{ DisplayName = $script:TestPolicyName }) }
+                    }
+                    # Module scope, because a mock's body and filter run in scopes of their own.
+                    $script:UnlinkFails = $Fails
+                    $script:ExpectedLine = $Expected
+                    $script:OtherLine = $Other
+                    Mock Remove-GPLink {
+                        if ($script:UnlinkFails) { Write-Error 'Access is denied.' }
+                    }
+
+                    $null = Remove-ADEnvironment -Force
+
+                    Should-Invoke Remove-GPLink -Times 1 -Exactly
+                    Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { "$Message" -like $script:ExpectedLine }
+                    Should-NotInvoke Write-Verbose -ParameterFilter { "$Message" -like $script:OtherLine }
+                    Should-Invoke Remove-GPO -Times 1 -Exactly
+                }
+            }
+
             It 'leaves a same-named policy alone when the marker is absent' {
                 InModuleScope TestEnvironment {
                     Mock Get-GPO {
@@ -1291,6 +1327,75 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
                     Should-NotInvoke Remove-ADTestSecretVault
                     @($result.Errors) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'reads the error for a vault that is not registered as no vault, and reports no error' {
+                InModuleScope TestEnvironment {
+                    # As SecretManagement 1.1.2 answers a name that is not registered.
+                    Mock Get-SecretVault {
+                        Write-Error -ErrorRecord ([System.Management.Automation.ErrorRecord]::new(
+                                [System.Management.Automation.ItemNotFoundException]::new(
+                                    'Vault ADTestEnvironment does not exist in registry.'),
+                                'GetSecretVaultNotFound',
+                                [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                                'ADTestEnvironment'))
+                    }
+
+                    $result = Remove-ADEnvironment -Confirm:$false -PassThru -WarningAction SilentlyContinue
+
+                    Should-NotInvoke Remove-ADTestSecretVault
+                    @($result.Errors) | Should-BeCollection -Count 0
+                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like "*vault 'ADTestEnvironment' was not found*" }
+                }
+            }
+        }
+
+        Context 'A vault lookup that fails' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
+                    Mock Get-ADUser { @() }
+                    Mock Get-ADComputer { @() }
+                    Mock Get-ADGroup { @() }
+                    Mock Get-ADOrganizationalUnit { @() }
+                    Mock Get-ADFineGrainedPasswordPolicy { @() }
+                    Mock Get-ADObject { @() }
+                    Mock Get-SecretVault {
+                        throw [System.IO.IOException]::new('The vault registry file is in use.')
+                    }
+                    Mock Remove-ADTestSecretVault {
+                        @{
+                            VaultRemoved = $true; VaultExists = $true; SecretStoreReset = $true
+                            SecretsRemoved = 0; Errors = @()
+                        }
+                    }
+                    Mock Confirm-TestTeardown { $true }
+                }
+            }
+
+            It 'reports the failure as an error and does not say the vault was not found' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-ADEnvironment -Confirm:$false -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    $found = @($result.Errors | Where-Object { $_ -like 'SecretStore vault search error:*registry file is in use*' })
+                    $found | Should-BeCollection -Count 1
+                    @($warnings | Where-Object { "$_" -like "*looking for SecretStore vault 'ADTestEnvironment'*" }) |
+                        Should-BeCollection -Count 1
+                    Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*was not found*' }
+                    Should-NotInvoke Remove-ADTestSecretVault
+                }
+            }
+
+            It 'does not reset a store it could not read, even under -ResetSecretStore' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-ADEnvironment -ResetSecretStore -Confirm:$false -PassThru -WarningAction SilentlyContinue
+
+                    Should-NotInvoke Remove-ADTestSecretVault
+                    $result.VaultsRemoved | Should-Be 0
+                    @($result.Errors | Where-Object { $_ -like 'SecretStore vault search error:*' }) |
+                        Should-BeCollection -Count 1
                 }
             }
         }

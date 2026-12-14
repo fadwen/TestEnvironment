@@ -1,0 +1,107 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    Remove-TestVaultSecret is what the Okta, Authentik, FreeIPA and OneLogin teardowns call to
+    delete a service credential from a SecretStore vault. A secret that is already gone, in a
+    vault that is registered or not, is the end state a teardown wants and is not an error. A
+    vault lookup that failed is something else: the secret may still be there, so the caller has
+    to hear about it.
+#>
+
+BeforeAll {
+    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+    # Pester can only mock a command it can resolve, and the CI runner has no SecretManagement.
+    # The stubs supply the commands there. See Tests/Stubs/README.md.
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+
+Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            # Neither the real module list nor the real store is read.
+            Mock Get-Module { [PSCustomObject]@{ Name = 'Microsoft.PowerShell.SecretManagement' } } -ParameterFilter {
+                $ListAvailable
+            }
+            Mock Import-Module { }
+            Mock Get-TestSecretVault { [PSCustomObject]@{ Name = $VaultName } }
+            Mock Get-SecretInfo { [PSCustomObject]@{ Name = $Name } }
+            Mock Remove-Secret { }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'removes the secret and says so' {
+            InModuleScope TestEnvironment {
+                $removed = Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false
+
+                $removed | Should-BeTrue
+                Should-Invoke Remove-Secret -Times 1 -Exactly -ParameterFilter { $Name -eq 'key' -and $Vault -eq 'Lab' }
+            }
+        }
+
+        It 'removes nothing and reports no error when the vault is not registered' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretVault { }
+
+                $removed = Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false -ErrorAction Stop
+
+                $removed | Should-BeFalse
+                Should-NotInvoke Remove-Secret
+            }
+        }
+
+        It 'removes nothing when the secret is already gone' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretInfo { }
+
+                $removed = Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false
+
+                $removed | Should-BeFalse
+                Should-NotInvoke Remove-Secret
+            }
+        }
+
+        It 'removes nothing under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $removed = Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -WhatIf
+
+                $removed | Should-BeFalse
+                Should-NotInvoke Remove-Secret
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'passes on a vault lookup that failed, and removes nothing' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretVault {
+                    throw [System.IO.IOException]::new('The vault registry file is in use.')
+                }
+
+                { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
+                    Should-Throw -ExceptionMessage '*registry file is in use*'
+                Should-NotInvoke Remove-Secret
+            }
+        }
+
+        It 'passes on a secret lookup that failed, as a locked store makes it, and removes nothing' {
+            InModuleScope TestEnvironment {
+                # Written as the cmdlet writes it: non-terminating, which -ErrorAction Stop raises.
+                Mock Get-SecretInfo { Write-Error 'A valid password is required to access the vault.' }
+
+                $ErrorActionPreference = 'Continue'
+                { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
+                    Should-Throw -ExceptionMessage '*valid password is required*'
+                Should-NotInvoke Remove-Secret
+            }
+        }
+    }
+}
