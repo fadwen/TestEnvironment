@@ -191,6 +191,21 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
+            It 'lets a failure further down the pipeline through as itself' {
+                InModuleScope TestEnvironment {
+                    $caught = $null
+                    try {
+                        New-ADTestSecurityGroups -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>$null |
+                            ForEach-Object { throw 'downstream broke' }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    "$caught" | Should-Be 'downstream broke'
+                    "$caught" | Should-NotBeLikeString '*Failed to create security groups*'
+                }
+            }
+
             It 'returns the result and then one error for the group under -ErrorAction Continue' {
                 InModuleScope TestEnvironment {
                     $output = @(New-ADTestSecurityGroups -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)

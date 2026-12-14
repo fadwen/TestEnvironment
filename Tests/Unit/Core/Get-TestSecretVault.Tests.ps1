@@ -59,8 +59,10 @@ Describe 'Get-TestSecretVault' -Tag 'Unit', 'Safety' {
 
                 $vault | Should-BeCollection -Count 1
                 $vault[0].Name | Should-Be 'Lab'
+                # The -ErrorAction the helper passed, not the session's preference: the runner
+                # sets that to Stop, and a filter on it would pass whatever the helper asked for.
                 Should-Invoke Get-SecretVault -Times 1 -Exactly -ParameterFilter {
-                    $Name -eq 'Lab' -and $ErrorActionPreference -eq 'Stop'
+                    $Name -eq 'Lab' -and $PesterBoundParameters['ErrorAction'] -eq 'Stop'
                 }
             }
         }

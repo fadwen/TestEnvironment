@@ -348,6 +348,33 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
+            It 'says the account could not be removed when it was found and the removal failed' {
+                InModuleScope TestEnvironment {
+                    Mock Remove-ADUser { throw 'Access is denied' }
+
+                    $result = New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                    @($result.Errors | Where-Object { $_ -like 'Could not remove the half-created account svc-sqlengine:*Access is denied*' }) |
+                        Should-BeCollection -Count 1
+                    @($result.Errors | Where-Object { $_ -like 'Could not check*' }) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'lets a failure further down the pipeline through as itself' {
+                InModuleScope TestEnvironment {
+                    $caught = $null
+                    try {
+                        New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>$null |
+                            ForEach-Object { throw 'downstream broke' }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    "$caught" | Should-Be 'downstream broke'
+                    "$caught" | Should-NotBeLikeString '*Failed to create service accounts*'
+                }
+            }
+
             It 'leaves an account of that name alone when it does not carry the seed tag' {
                 InModuleScope TestEnvironment {
                     $script:OrphanTag = 'somebody-elses'
@@ -368,8 +395,10 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     $result = New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 
                     $result.CreatedAccounts | Should-Be 24
-                    @($result.Errors | Where-Object { $_ -like 'Could not remove the half-created account svc-sqlengine:*contact the server*' }) |
-                        Should-BeCollection -Count 1
+                    # The lookup failed, so no account was found: the line may not say one was.
+                    $cleanup = 'Could not check whether a half-created account was left behind for svc-sqlengine:*contact the server*'
+                    @($result.Errors | Where-Object { $_ -like $cleanup }) | Should-BeCollection -Count 1
+                    @($result.Errors | Where-Object { $_ -like 'Could not remove*' }) | Should-BeCollection -Count 0
                     Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                         @($PasswordData).Count -eq 24
                     }

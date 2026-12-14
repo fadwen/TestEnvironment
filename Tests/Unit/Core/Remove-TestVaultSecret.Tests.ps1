@@ -91,5 +91,17 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
                 Should-NotInvoke Remove-Secret
             }
         }
+
+        It 'passes on a secret lookup that failed, as a locked store makes it, and removes nothing' {
+            InModuleScope TestEnvironment {
+                # Written as the cmdlet writes it: non-terminating, which -ErrorAction Stop raises.
+                Mock Get-SecretInfo { Write-Error 'A valid password is required to access the vault.' }
+
+                $ErrorActionPreference = 'Continue'
+                { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
+                    Should-Throw -ExceptionMessage '*valid password is required*'
+                Should-NotInvoke Remove-Secret
+            }
+        }
     }
 }

@@ -55,6 +55,7 @@
         # step at the first such group for a caller whose preference is Stop, before the error
         # was recorded and before any group after it, or any membership, was created.
         $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        $results = $null
         try {
             Write-TestMessage -Message "Creating Active Directory Test Security Groups" -Type Header
             Write-TestMessage -Message "Loading security group data from CSV..." -Type Info
@@ -398,13 +399,15 @@
                 $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
             }
 
-            # Written, not returned with a return: the errors for the groups that failed follow.
-            if ($PassThru) {
-                [PSCustomObject]$results
-            }
-
         } catch {
             Write-Error "Failed to create security groups: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        # The result, after the try: written inside it, an error from a command further down
+        # the caller's pipeline would arrive in the catch above and be reported as this step's
+        # failure, and the errors below would never be written.
+        if ($PassThru -and $null -ne $results) {
+            [PSCustomObject]$results
         }
 
         # After the try, so that an error a caller turns into a terminating one is this one and

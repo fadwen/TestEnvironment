@@ -11,8 +11,8 @@
         A missing secret is not an error. Teardown runs this after the app has been deleted, and
         the common reason for the secret being absent is that a previous teardown already
         removed it, which is the desired end state either way. A vault that is not registered is
-        the same. A vault lookup that failed for any other reason is an error, because the secret
-        may still be there.
+        the same. A lookup that failed, of the vault for any other reason or of the secret, as
+        with a store that is locked, is an error, because the secret may still be there.
 
     .PARAMETER VaultName
         The vault to remove the secret from
@@ -54,7 +54,9 @@
         return $false
     }
 
-    if (-not (Get-SecretInfo -Name $SecretName -Vault $VaultName -ErrorAction SilentlyContinue)) {
+    # -Name is a filter here: a name with no match is answered with nothing and no error, so an
+    # error is a store that could not be read, and it is passed on like a failed vault lookup.
+    if (-not (Get-SecretInfo -Name $SecretName -Vault $VaultName -ErrorAction Stop)) {
         Write-Verbose "Secret '$SecretName' is not present in '$VaultName'."
         return $false
     }
