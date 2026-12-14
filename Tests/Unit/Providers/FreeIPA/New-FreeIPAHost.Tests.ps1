@@ -50,6 +50,7 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates every host as a forced record in the seed zone, with the tag and class in userclass and the address the row gives' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAHost -HostName web01, bastion01, orphan01 -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAHostResult'
 
                 $r.CreatedHosts | Should-Be 3
                 $adds = @($script:Calls | Where-Object { $_.Method -eq 'host_add' })

@@ -48,6 +48,7 @@ Describe 'New-FreeIPAIdentityProvider' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates each proxy at a seeded host with the marker, and each provider from its template with the seed client, with a random secret sent once' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAIdentityProvider -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAIdentityProviderResult'
                 $r.TotalProviders | Should-Be 4
                 $r.CreatedProxies | Should-Be 2
                 $r.CreatedIdps | Should-Be 2

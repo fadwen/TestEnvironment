@@ -172,3 +172,98 @@ Describe 'Test-FreeIPAPrerequisite' -Tag 'Unit', 'Private' {
         }
     }
 }
+
+Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
+
+    Context 'Core Functionality' {
+
+        It 'counts the completed changes and drops a repeat from the errors' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    $refusal = '[["jnino", "This entry is already a member"]]'
+                    ('{"completed": 1, "failed": {"member": {"user": ' + $refusal + '}}}') | ConvertFrom-Json
+                }
+                $connection = @{ BaseUrl = 'https://ipa.example.com' }
+                $memberArgs = @{
+                    Method = 'group_add_member'
+                    Name = 'zz-test-all-staff'
+                    Members = @{ user = @('jnino', 'awhitfield') }
+                    Connection = $connection
+                }
+                $added = Add-FreeIPAMember @memberArgs
+
+                $added | Should-HaveType 'FreeIPAMemberResult'
+                $added.Completed | Should-Be 1
+                $added.Errors | Should-BeCollection -Count 0
+            }
+        }
+    }
+}
+
+Describe 'Connect-FreeIPASession' -Tag 'Unit', 'Private' {
+
+    Context 'Core Functionality' {
+
+        It 'answers success with no reason, after one form post to the login endpoint' {
+            InModuleScope TestEnvironment {
+                Mock Send-FreeIPAHttpRequest { [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Body = '' } }
+                $connection = @{ BaseUrl = 'https://ipa.example.com'; Username = 'svc'; Password = 'pw' }
+
+                $login = Connect-FreeIPASession -Connection $connection
+
+                $login | Should-HaveType 'FreeIPALoginResult'
+                $login.Success | Should-BeTrue
+                $login.Reason | Should-BeNull
+                Should-Invoke Send-FreeIPAHttpRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '/ipa/session/login_password' -and $Accept -eq 'text/plain' -and
+                    $Form['user'] -eq 'svc' -and $Form['password'] -eq 'pw'
+                }
+            }
+        }
+
+        It 'answers a refusal with the reason the server gave' {
+            InModuleScope TestEnvironment {
+                Mock Send-FreeIPAHttpRequest {
+                    $headers = @{ 'X-IPA-Rejection-Reason' = 'password-expired' }
+                    [PSCustomObject]@{ StatusCode = 401; Headers = $headers; Body = '' }
+                }
+                $connection = @{ BaseUrl = 'https://ipa.example.com'; Username = 'svc'; Password = 'pw' }
+
+                $refused = Connect-FreeIPASession -Connection $connection
+
+                $refused | Should-HaveType 'FreeIPALoginResult'
+                $refused.Success | Should-BeFalse
+                $refused.Reason | Should-Be 'password-expired'
+            }
+        }
+
+        It 'answers a refusal that names no reason as denied' {
+            InModuleScope TestEnvironment {
+                Mock Send-FreeIPAHttpRequest { [PSCustomObject]@{ StatusCode = 401; Headers = @{}; Body = '' } }
+                $connection = @{ BaseUrl = 'https://ipa.example.com'; Username = 'svc'; Password = 'pw' }
+
+                $refused = Connect-FreeIPASession -Connection $connection
+
+                $refused | Should-HaveType 'FreeIPALoginResult'
+                $refused.Success | Should-BeFalse
+                $refused.Reason | Should-Be 'denied'
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'throws the status and the first line of the body for any other answer' {
+            InModuleScope TestEnvironment {
+                Mock Send-FreeIPAHttpRequest {
+                    $body = "`r`nService Unavailable`r`nThe directory server is down"
+                    [PSCustomObject]@{ StatusCode = 503; Headers = @{}; Body = $body }
+                }
+                $connection = @{ BaseUrl = 'https://ipa.example.com'; Username = 'svc'; Password = 'pw' }
+
+                $expected = 'FreeIPA login at https://ipa.example.com answered HTTP 503: Service Unavailable'
+                { Connect-FreeIPASession -Connection $connection } | Should-Throw -ExceptionMessage $expected
+            }
+        }
+    }
+}

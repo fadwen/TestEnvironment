@@ -6,7 +6,7 @@ function New-FreeIPAHbacRule {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAHbacRuleResult')]
     param(
         [Parameter()]
         [string[]]$RuleName,
@@ -30,6 +30,7 @@ function New-FreeIPAHbacRule {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAHbacRuleResult'
         TotalRules = $ruleRows.Count
         CreatedRules = 0
         UpdatedRules = 0

@@ -66,7 +66,7 @@ function Remove-FreeIPAEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Prefix, StartTime, EndTime and a Removed and Errors list
+        FreeIPATeardownResult with BaseUrl, Prefix, StartTime, EndTime and a Removed and Errors list
         per object type.
 
     .EXAMPLE
@@ -94,7 +94,7 @@ function Remove-FreeIPAEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'attribute',
         Justification = 'Read inside the name-of script block the sweep is handed, which the analyzer does not follow.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPATeardownResult')]
     param(
         [Parameter()]
         [ValidateSet('Certificates', 'CaAcls', 'CertMapRules', 'SelinuxUserMaps', 'Automount', 'AutomemberRules', 'OtpTokens', 'IdViews', 'Services',
@@ -118,6 +118,7 @@ function Remove-FreeIPAEnvironment {
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $results = [PSCustomObject]@{
+        PSTypeName = 'FreeIPATeardownResult'
         BaseUrl = $connection.BaseUrl
         Prefix = $connection.Prefix
         StartTime = Get-Date

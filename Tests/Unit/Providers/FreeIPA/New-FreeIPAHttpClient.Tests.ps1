@@ -22,6 +22,7 @@ Describe 'New-FreeIPAHttpClient' -Tag 'Unit', 'Private', 'Safety' {
         It 'builds a client that follows no redirect, so the session cookie stays with the realm' {
             InModuleScope TestEnvironment {
                 $http = New-FreeIPAHttpClient -BaseUrl 'https://ipa.example.com'
+                $http | Should-HaveType 'FreeIPAHttpClient'
                 try {
                     # The handler is a private field of the client, named differently by the
                     # two frameworks.

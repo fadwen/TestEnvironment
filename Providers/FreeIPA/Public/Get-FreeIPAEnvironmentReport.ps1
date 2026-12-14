@@ -37,7 +37,7 @@ function Get-FreeIPAEnvironmentReport {
         None.
 
     .OUTPUTS
-        PSCustomObject. The report, when -PassThru is supplied.
+        FreeIPAEnvironmentReport. The report, when -PassThru is supplied.
 
     .EXAMPLE
         Get-FreeIPAEnvironmentReport
@@ -62,7 +62,7 @@ function Get-FreeIPAEnvironmentReport {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The console format exists to be read by a person at the console.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAEnvironmentReport')]
     param(
         [Parameter()]
         [ValidateSet('Console', 'JSON', 'HTML', 'CSV')]

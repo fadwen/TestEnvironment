@@ -42,6 +42,7 @@ Describe 'New-FreeIPASudoRule' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates every command with the marker, then the groups, then the rules' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPASudoRule -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPASudoRuleResult'
                 $r.CommandsCreated | Should-Be 8
                 $r.CommandGroupsCreated | Should-Be 4
                 $r.CreatedRules | Should-Be 7

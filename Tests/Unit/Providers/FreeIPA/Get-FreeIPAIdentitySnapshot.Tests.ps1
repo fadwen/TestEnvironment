@@ -31,6 +31,7 @@ Describe 'Get-FreeIPAIdentitySnapshot' -Tag 'Unit', 'Private' {
                         [PSCustomObject]@{ uid = @('talvarez'); displayname = @('Tomás Álvarez'); givenname = @('Tomás'); sn = @('Álvarez'); nsaccountlock = $true }
                     ) }
                 $snapshot = Get-FreeIPAIdentitySnapshot
+                $snapshot | Should-HaveType 'FreeIPAIdentitySnapshot'
                 @($snapshot.Identities | ForEach-Object { $_.Key }) | Should-BeCollection @('jnino', 'talvarez')
                 @($snapshot.Identities | ForEach-Object { $_.Enabled }) | Should-BeCollection @($true, $false)
                 $snapshot.Identities[0].DisplayName | Should-Be 'José Niño'

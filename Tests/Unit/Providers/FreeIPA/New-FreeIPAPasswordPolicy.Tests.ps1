@@ -35,6 +35,7 @@ Describe 'New-FreeIPAPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates one policy per seeded group with the API''s attribute names, and never names the global policy' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAPasswordPolicy -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAPasswordPolicyResult'
                 $r.CreatedPolicies | Should-Be 3
                 $adds = @($script:Calls | Where-Object { $_.Method -eq 'pwpolicy_add' })
                 $adds.Arguments | Should-BeCollection @('zz-test-lab-admins', 'zz-test-contractors', 'zz-test-dept-sales')

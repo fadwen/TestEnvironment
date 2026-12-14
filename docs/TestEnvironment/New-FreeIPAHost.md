@@ -244,7 +244,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPAHostResult
 
 Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class and host groups, and Errors. Nothing is written to the pipeline otherwise.
 

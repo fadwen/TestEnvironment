@@ -38,6 +38,7 @@ Describe 'New-FreeIPACaAcl' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates each rule with the marker, resolves members to realm names, names a profile or CA only as builtin, and disables the paused one' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPACaAcl -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPACaAclResult'
                 $r.CreatedAcls | Should-Be 4
                 $r.Errors | Should-BeCollection -Count 0
 

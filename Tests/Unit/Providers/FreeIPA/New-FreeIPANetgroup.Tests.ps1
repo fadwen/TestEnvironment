@@ -35,6 +35,7 @@ Describe 'New-FreeIPANetgroup' -Tag 'Unit', 'Public' {
         It 'creates every netgroup before adding members, so a nested netgroup exists when it is named' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPANetgroup -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPANetgroupResult'
                 $r.CreatedNetgroups | Should-Be 4
                 $methods = [string[]]@($script:Calls | ForEach-Object { $_.Method })
                 [array]::LastIndexOf($methods, 'netgroup_add') | Should-BeLessThan ([array]::IndexOf($methods, 'netgroup_add_member'))

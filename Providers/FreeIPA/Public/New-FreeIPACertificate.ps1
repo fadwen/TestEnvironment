@@ -6,7 +6,7 @@ function New-FreeIPACertificate {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPACertificateResult')]
     param(
         [Parameter()]
         [string[]]$CertificateKey,
@@ -27,6 +27,7 @@ function New-FreeIPACertificate {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPACertificateResult'
         TotalCertificates = $rows.Count
         Issued = 0
         Revoked = 0

@@ -96,6 +96,7 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'folds every container into one users list with the lifecycle named and the tag stripped from the class' {
             InModuleScope TestEnvironment {
                 $r = Get-FreeIPAEnvironmentReport -PassThru
+                $r | Should-HaveType 'FreeIPAEnvironmentReport'
                 @($r.Users.Login) | Should-BeCollection @('jnino', 'lchen', 'praghunathan', 'rokafor', 'talvarez')
                 ($r.Users | Where-Object Login -eq 'praghunathan').AuthLink | Should-Be 'zz-test-legacy-radius'
                 ($r.Users | Where-Object Login -eq 'jnino').AuthLink | Should-Be ''

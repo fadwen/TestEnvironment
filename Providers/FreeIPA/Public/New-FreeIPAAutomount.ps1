@@ -6,7 +6,7 @@ function New-FreeIPAAutomount {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAAutomountResult')]
     param(
         [Parameter()]
         [switch]$PassThru
@@ -19,6 +19,7 @@ function New-FreeIPAAutomount {
     $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAAutomountResult'
         LocationsCreated = 0
         MapsCreated = 0
         MapsUpdated = 0

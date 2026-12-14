@@ -174,7 +174,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPAIdentityProviderResult
 
 Only when -PassThru is supplied: TotalProviders, CreatedProxies, UpdatedProxies, CreatedIdps, UpdatedIdps, one entry per row under Providers with its CSV key, name and kind, and Errors. No secret is in it. Nothing is written to the pipeline otherwise.
 

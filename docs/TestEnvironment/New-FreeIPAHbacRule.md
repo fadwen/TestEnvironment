@@ -178,7 +178,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPAHbacRuleResult
 
 Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ServicesCreated, ServiceGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
 

@@ -59,6 +59,7 @@ Describe 'Export-FreeIPACredential' -Tag 'Unit', 'Private', 'Safety' {
                 $text | Should-MatchString '"provider": *"FreeIPA"'
 
                 $back = Import-FreeIPACredential -Path $script:TestRecord -WarningAction SilentlyContinue
+                $back | Should-HaveType 'FreeIPACredential'
                 $back.Password | Should-Be 'SECRET-PASSWORD'
                 $back.Username | Should-Be 'zz-test-automation'
                 $back.BaseUrl | Should-Be 'https://ipa.example.com'

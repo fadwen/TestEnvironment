@@ -6,7 +6,7 @@ function New-FreeIPAGroup {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAGroupResult')]
     param(
         [Parameter()]
         [string[]]$GroupName,
@@ -54,6 +54,7 @@ function New-FreeIPAGroup {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Name } }, Name)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAGroupResult'
         TotalGroups = $rows.Count
         CreatedGroups = 0
         UpdatedGroups = 0

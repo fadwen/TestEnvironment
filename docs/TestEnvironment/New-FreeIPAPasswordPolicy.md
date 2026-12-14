@@ -174,7 +174,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPAPasswordPolicyResult
 
 Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, one entry per policy under Policies with its group key, the group's name in the realm and its priority, and Errors. Nothing is written to the pipeline otherwise.
 

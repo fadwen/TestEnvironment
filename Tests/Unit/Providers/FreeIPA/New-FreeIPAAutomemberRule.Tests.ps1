@@ -44,6 +44,7 @@ Describe 'New-FreeIPAAutomemberRule' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates each rule with its kind, keeps an exclusive regex apart from an inclusive one, and rebuilds only the seeded entries in batches' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAAutomemberRule -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAAutomemberRuleResult'
                 $r.CreatedRules | Should-Be 5
                 $r.ConditionsApplied | Should-Be 5
                 $adds = @($script:Calls | Where-Object { $_.Method -eq 'automember_add' })

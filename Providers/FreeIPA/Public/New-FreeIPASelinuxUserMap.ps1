@@ -6,7 +6,7 @@ function New-FreeIPASelinuxUserMap {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPASelinuxUserMapResult')]
     param(
         [Parameter()]
         [string[]]$MapName,
@@ -27,6 +27,7 @@ function New-FreeIPASelinuxUserMap {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPASelinuxUserMapResult'
         TotalMaps = $rows.Count
         CreatedMaps = 0
         UpdatedMaps = 0

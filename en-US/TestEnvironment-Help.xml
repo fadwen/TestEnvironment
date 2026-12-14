@@ -9254,7 +9254,7 @@ of them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAAutomemberRuleResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ConditionsApplied, EntriesRebuilt, one entry per rule under Rules with its CSV key, name, kind and conditions, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -9424,7 +9424,7 @@ never named.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAAutomountResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: LocationsCreated, MapsCreated, MapsUpdated, KeysCreated, KeysUpdated, one entry per key under Keys with its location, map, key and mount information as written, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -9615,7 +9615,7 @@ description, and the stock rule is never named.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPACaAclResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalAcls, CreatedAcls, UpdatedAcls, MembershipsApplied, one entry per rule under Acls with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -9811,7 +9811,7 @@ continue.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPACertificateResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalCertificates, Issued, Revoked, Existing, one entry per row under Certificates with its key, principal, serial number, subject, state and expiry, and Errors. No private key is in it; none is kept. Nothing is written to the pipeline otherwise.</maml:para>
@@ -9997,7 +9997,7 @@ on its name and the seed marker at the end of its description.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPACertMapRuleResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, one entry per rule under Rules with its CSV key, name, priority and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -10191,7 +10191,7 @@ hosts without addresses, as it always could.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPADnsZoneResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: DnsEnabled, ZonesCreated, ZonesExisting, RecordsCreated, RecordsUpdated, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -10429,7 +10429,7 @@ the AD provider). Defaults to both.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAGroupResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -10638,7 +10638,7 @@ all of them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAHbacRuleResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ServicesCreated, ServiceGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -10885,7 +10885,7 @@ the AD provider). Defaults to both.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAHostResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class and host groups, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -11111,7 +11111,7 @@ description, which together are what teardown proves ownership by.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAHostgroupResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -11302,7 +11302,7 @@ in its description, and a provider, which has no description, is owned by its pr
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAIdentityProviderResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalProviders, CreatedProxies, UpdatedProxies, CreatedIdps, UpdatedIdps, one entry per row under Providers with its CSV key, name and kind, and Errors. No secret is in it. Nothing is written to the pipeline otherwise.</maml:para>
@@ -11489,7 +11489,7 @@ named, and the seed data test pins that no row does.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAIdViewResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalViews, CreatedViews, UpdatedViews, OverridesCreated, OverridesUpdated, HostsApplied, one entry per view under Views with its CSV key, name and override count, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -11680,7 +11680,7 @@ description, which together are what teardown proves ownership by.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPANetgroupResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalNetgroups, CreatedNetgroups, UpdatedNetgroups, MembershipsApplied, one entry per netgroup under Netgroups with its CSV key and name, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -11870,7 +11870,7 @@ description, which together are what teardown proves ownership by.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAOtpTokenResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one entry per token under Tokens with its CSV key, identifier, owner, type and whether it is enabled or expired, and Errors. The token secret is never in it. Nothing is written to the pipeline otherwise.</maml:para>
@@ -12061,7 +12061,7 @@ satisfy, which is the state a report has to describe.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAPasswordPolicyResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, one entry per policy under Policies with its group key, the group's name in the realm and its priority, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -12252,7 +12252,7 @@ all of them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPARoleResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsCreated, PrivilegesCreated, MembershipsApplied, one entry per role under Roles with its CSV key, name and privileges, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -12440,7 +12440,7 @@ description.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPASelinuxUserMapResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalMaps, CreatedMaps, UpdatedMaps, MembershipsApplied, one entry per map under Maps with its CSV key, name, SELinux user and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -12631,7 +12631,7 @@ Defaults to all of them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAServiceResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalServices, CreatedServices, UpdatedServices, DelegationRulesCreated, DelegationTargetsCreated, MembershipsApplied, one entry per service under Services with its CSV key and principal, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -12826,7 +12826,7 @@ all of them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPASudoRuleResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, CommandsCreated, CommandsReused, CommandGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name, order and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -13104,7 +13104,7 @@ the AD provider). Defaults to both.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>FreeIPAUserResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, StagedUsers, PreservedUsers, DisabledUsers, PasswordsSet, MembershipsApplied, one entry per user under Users with its login, name, lifecycle, class and memberships, and Errors. Nothing is written to the pipeline otherwise.</maml:para>

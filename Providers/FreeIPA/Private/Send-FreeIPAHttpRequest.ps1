@@ -33,7 +33,7 @@ function Send-FreeIPAHttpRequest {
         None.
 
     .OUTPUTS
-        PSCustomObject with StatusCode, Headers and Body.
+        FreeIPAHttpResponse with StatusCode, Headers and Body.
 
     .EXAMPLE
         $path = '/ipa/session/json'
@@ -50,7 +50,7 @@ function Send-FreeIPAHttpRequest {
     #>
 
     [CmdletBinding(DefaultParameterSetName = 'Json')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAHttpResponse')]
     param(
         [Parameter(Mandatory = $true)]
         [hashtable]$Connection,
@@ -95,6 +95,7 @@ function Send-FreeIPAHttpRequest {
             foreach ($header in $response.Headers) { $headers[[string]$header.Key] = (@($header.Value) -join ', ') }
 
             return [PSCustomObject]@{
+                PSTypeName = 'FreeIPAHttpResponse'
                 StatusCode = [int]$response.StatusCode
                 Headers = $headers
                 Body = $body

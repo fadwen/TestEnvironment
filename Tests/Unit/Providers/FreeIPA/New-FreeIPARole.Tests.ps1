@@ -37,6 +37,7 @@ Describe 'New-FreeIPARole' -Tag 'Unit', 'Public', 'Safety' {
         It 'builds the chain from the bottom, with the tag substituted into the write permission''s filter' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPARole -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPARoleResult'
                 $r.PermissionsCreated | Should-Be 3
                 $r.PrivilegesCreated | Should-Be 3
                 $r.CreatedRoles | Should-Be 4

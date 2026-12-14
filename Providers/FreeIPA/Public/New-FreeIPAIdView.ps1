@@ -6,7 +6,7 @@ function New-FreeIPAIdView {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAIdViewResult')]
     param(
         [Parameter()]
         [string[]]$ViewName,
@@ -30,6 +30,7 @@ function New-FreeIPAIdView {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAIdViewResult'
         TotalViews = $viewRows.Count
         CreatedViews = 0
         UpdatedViews = 0

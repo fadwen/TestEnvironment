@@ -6,7 +6,7 @@ function New-FreeIPAPasswordPolicy {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAPasswordPolicyResult')]
     param(
         [Parameter()]
         [string[]]$GroupName,
@@ -27,6 +27,7 @@ function New-FreeIPAPasswordPolicy {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAPasswordPolicyResult'
         TotalPolicies = $rows.Count
         CreatedPolicies = 0
         UpdatedPolicies = 0

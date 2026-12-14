@@ -29,7 +29,7 @@ function New-FreeIPAHttpClient {
         None.
 
     .OUTPUTS
-        PSCustomObject with Client, the HttpClient with cookies enabled and the Referer header
+        FreeIPAHttpClient with Client, the HttpClient with cookies enabled and the Referer header
         set, and Cookies, the container the session cookie lands in.
 
     .EXAMPLE
@@ -48,7 +48,7 @@ function New-FreeIPAHttpClient {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds an in-memory client and changes nothing outside the process.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAHttpClient')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$BaseUrl,
@@ -137,6 +137,7 @@ namespace TestEnvironment.FreeIPA
     $client.DefaultRequestHeaders.Referrer = [uri]('{0}/ipa' -f $BaseUrl.TrimEnd('/'))
 
     return [PSCustomObject]@{
+        PSTypeName = 'FreeIPAHttpClient'
         Client = $client
         Cookies = $handler.CookieContainer
     }

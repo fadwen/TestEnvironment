@@ -6,7 +6,7 @@ function New-FreeIPASudoRule {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPASudoRuleResult')]
     param(
         [Parameter()]
         [string[]]$RuleName,
@@ -30,6 +30,7 @@ function New-FreeIPASudoRule {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPASudoRuleResult'
         TotalRules = $ruleRows.Count
         CreatedRules = 0
         UpdatedRules = 0

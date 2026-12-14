@@ -196,7 +196,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPAAutomemberRuleResult
 
 Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ConditionsApplied, EntriesRebuilt, one entry per rule under Rules with its CSV key, name, kind and conditions, and Errors. Nothing is written to the pipeline otherwise.
 

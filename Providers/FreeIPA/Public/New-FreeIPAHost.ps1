@@ -6,7 +6,7 @@ function New-FreeIPAHost {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAHostResult')]
     param(
         [Parameter()]
         [string[]]$HostName,
@@ -39,6 +39,7 @@ function New-FreeIPAHost {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAHostResult'
         TotalHosts = $rows.Count
         CreatedHosts = 0
         UpdatedHosts = 0

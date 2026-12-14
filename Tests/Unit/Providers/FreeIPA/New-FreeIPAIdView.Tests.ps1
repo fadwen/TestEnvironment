@@ -39,6 +39,7 @@ Describe 'New-FreeIPAIdView' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates the view, then its overrides with only the fields each row fills, then applies it' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAIdView -ViewName legacy-view -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAIdViewResult'
                 $r.CreatedViews | Should-Be 1
                 $r.OverridesCreated | Should-Be 3
                 $r.HostsApplied | Should-Be 1

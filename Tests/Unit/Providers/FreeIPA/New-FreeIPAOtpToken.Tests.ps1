@@ -36,6 +36,7 @@ Describe 'New-FreeIPAOtpToken' -Tag 'Unit', 'Public', 'Safety' {
         It 'enrols each token on its owner with the QR code suppressed, and never keeps or returns the secret' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAOtpToken -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAOtpTokenResult'
                 $r.CreatedTokens | Should-Be 4
                 $adds = @($script:Calls | Where-Object { $_.Method -eq 'otptoken_add' })
                 $adds.Arguments | Should-BeCollection @('zz-test-jnino-phone', 'zz-test-zmueller-key', 'zz-test-talvarez-old', 'zz-test-mbell-expired')

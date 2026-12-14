@@ -6,7 +6,7 @@ function New-FreeIPADnsZone {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPADnsZoneResult')]
     param(
         [Parameter()]
         [switch]$SkipRecords,
@@ -23,6 +23,7 @@ function New-FreeIPADnsZone {
     $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPADnsZoneResult'
         DnsEnabled = $true
         ZonesCreated = 0
         ZonesExisting = 0

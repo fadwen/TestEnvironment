@@ -36,6 +36,7 @@ Describe 'New-FreeIPAHostgroup' -Tag 'Unit', 'Public' {
         It 'creates the parent before the children and nests them under it in one call' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAHostgroup -HostgroupName web-servers, db-servers, all-servers -PassThru -Confirm:$false
+                $r | Should-HaveType 'FreeIPAHostgroupResult'
 
                 $r.CreatedHostgroups | Should-Be 3
                 $adds = @($script:Calls | Where-Object { $_.Method -eq 'hostgroup_add' })

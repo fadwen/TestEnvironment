@@ -150,7 +150,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### FreeIPAAutomountResult
 
 Only when -PassThru is supplied: LocationsCreated, MapsCreated, MapsUpdated, KeysCreated, KeysUpdated, one entry per key under Keys with its location, map, key and mount information as written, and Errors. Nothing is written to the pipeline otherwise.
 

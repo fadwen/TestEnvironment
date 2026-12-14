@@ -6,7 +6,7 @@ function New-FreeIPACertMapRule {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPACertMapRuleResult')]
     param(
         [Parameter()]
         [string[]]$RuleName,
@@ -27,6 +27,7 @@ function New-FreeIPACertMapRule {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPACertMapRuleResult'
         TotalRules = $rows.Count
         CreatedRules = 0
         UpdatedRules = 0

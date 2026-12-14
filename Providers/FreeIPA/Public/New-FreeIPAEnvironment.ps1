@@ -43,7 +43,7 @@ function New-FreeIPAEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject with CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration,
+        FreeIPAEnvironmentResult with CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration,
         Operations and Summary.
 
     .EXAMPLE
@@ -71,7 +71,7 @@ function New-FreeIPAEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAEnvironmentResult')]
     param(
         [Parameter()]
         [ValidateSet('Groups', 'IdentityProviders', 'Users', 'Hostgroups', 'Dns', 'Hosts', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles',
@@ -104,6 +104,7 @@ function New-FreeIPAEnvironment {
         Write-TestMessage -Message "FreeIPA Test Environment Creation ($($connection.BaseUrl))" -Type Header
 
         $results = [PSCustomObject]@{
+            PSTypeName = 'FreeIPAEnvironmentResult'
             CorrelationId = $correlationId
             BaseUrl = $connection.BaseUrl
             Prefix = $connection.Prefix

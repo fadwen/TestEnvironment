@@ -6,7 +6,7 @@ function New-FreeIPAUser {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('FreeIPAUserResult')]
     param(
         [Parameter()]
         [string[]]$UserName,
@@ -57,6 +57,7 @@ function New-FreeIPAUser {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Username } }, Username)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'FreeIPAUserResult'
         TotalUsers = $rows.Count
         CreatedUsers = 0
         UpdatedUsers = 0
