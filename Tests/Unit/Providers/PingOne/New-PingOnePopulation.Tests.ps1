@@ -72,6 +72,9 @@ Describe 'New-PingOnePopulation' -Tag 'Unit', 'Public', 'Safety' {
                     [PSCustomObject]@{ id = 'existing'; name = 'ZZ-TEST-Staff' }
                 }
                 $result = New-PingOnePopulation -Key staff -PassThru -Confirm:$false
+                $result | Should-HaveType 'PingOnePopulationResult'
+                @($result.Populations) | Should-BeCollection -Count 1
+                $result.Populations[0] | Should-HaveType 'PingOnePopulation'
                 $result.ReusedPopulations | Should-Be 1
                 $result.CreatedPopulations | Should-Be 0
                 Should-NotInvoke Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' }

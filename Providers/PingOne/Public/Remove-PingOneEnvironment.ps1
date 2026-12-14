@@ -45,7 +45,7 @@ function Remove-PingOneEnvironment {
         None.
 
     .OUTPUTS
-        PSCustomObject describing what was removed, when -PassThru is used.
+        PingOneTeardownResult describing what was removed, when -PassThru is used.
 
     .EXAMPLE
         Remove-TestEnvironment -WhatIf
@@ -74,7 +74,7 @@ function Remove-PingOneEnvironment {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The summary is for the person watching; the result carries it for scripts.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneTeardownResult')]
     param(
         [Parameter()]
         [ValidateSet('Applications', 'Resources', 'Users', 'Groups', 'Populations', 'Attributes')]
@@ -105,6 +105,7 @@ function Remove-PingOneEnvironment {
     $buildResult = {
         param([bool]$Cancelled)
         [PSCustomObject]@{
+            PSTypeName = 'PingOneTeardownResult'
             CorrelationId = $correlationId
             EnvironmentId = $connection.EnvironmentId
             EnvironmentName = $connection.EnvironmentName

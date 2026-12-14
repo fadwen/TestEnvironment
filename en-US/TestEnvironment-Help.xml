@@ -17987,10 +17987,10 @@ All of them by default.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>PingOneApplicationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalApplications, CreatedApplications, ReusedApplications, GrantsApplied, Applications and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalApplications, CreatedApplications, ReusedApplications, GrantsApplied, Applications and Errors. Each entry in Applications is a PingOneApplication with Key, Name, Id and Protocol, whether this run created the application or found it already present; Protocol is the one PingOne holds for an application that was found. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18191,10 +18191,10 @@ All of them by default.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>PingOneGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, ReusedGroups, NestingsApplied, Groups and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, ReusedGroups, NestingsApplied, Groups and Errors. Each entry in Groups is a PingOneGroup with Key, Name, Id and Filter, whether this run created the group or found it already present; Filter is the membership filter of a dynamic group and empty for a static one. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18382,10 +18382,10 @@ All of them by default.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>PingOnePopulationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalPopulations, CreatedPopulations, ReusedPopulations, Populations and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalPopulations, CreatedPopulations, ReusedPopulations, Populations and Errors. Each entry in Populations is a PingOnePopulation with Key, Name and Id, whether this run created the population or found it already present. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18583,10 +18583,10 @@ All of them by default.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>PingOneProfileAttributeResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with SchemaId, TotalAttributes, CreatedAttributes, ExistingAttributes, Attributes and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with SchemaId, TotalAttributes, CreatedAttributes, ExistingAttributes, Attributes and Errors. Each entry in Attributes is a PingOneProfileAttribute with Name, Id and Type, one for each attribute this run created; an attribute that already existed is counted in ExistingAttributes and has no entry. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18776,10 +18776,10 @@ All of them by default.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>PingOneResourceResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Each entry in Resources is a PingOneResource with Key, Name and Id, whether this run created the resource or found it already present. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19021,10 +19021,10 @@ Both by default.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>PingOneUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, MembershipsApplied, Users and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, MembershipsApplied, Users and Errors. Each entry in Users is a PingOneUser with Key, Username and Id, whether this run created the user or found it already present. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

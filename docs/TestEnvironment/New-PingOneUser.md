@@ -249,9 +249,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### PingOneUserResult
 
-Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, MembershipsApplied, Users and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, MembershipsApplied, Users and Errors. Each entry in Users is a PingOneUser with Key, Username and Id, whether this run created the user or found it already present. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

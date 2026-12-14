@@ -61,7 +61,7 @@ function Get-PingOneEnvironmentReport {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The summary is for a person reading it; -PassThru returns the object for scripts.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneEnvironmentReport')]
     param(
         [Parameter()]
         [ValidateSet('Console', 'JSON', 'HTML', 'CSV')]
@@ -104,6 +104,7 @@ function Get-PingOneEnvironmentReport {
             'Static'
         }
         [PSCustomObject]@{
+            PSTypeName = 'PingOneReportGroup'
             Name = $group.name
             Kind = $kind
             DirectUsers = [int]$group.directMemberCounts.users
@@ -113,6 +114,7 @@ function Get-PingOneEnvironmentReport {
 
     $applicationRows = foreach ($application in ($applications | Sort-Object name)) {
         [PSCustomObject]@{
+            PSTypeName = 'PingOneReportApplication'
             Name = $application.name
             Protocol = $application.protocol
             Type = $application.type
@@ -122,6 +124,7 @@ function Get-PingOneEnvironmentReport {
 
     $populationRows = foreach ($population in ($populations | Sort-Object name)) {
         [PSCustomObject]@{
+            PSTypeName = 'PingOneReportPopulation'
             Name = $population.name
             Description = $population.description
             Users = @($users | Where-Object { [string]$_.population.id -eq [string]$population.id }).Count
@@ -129,6 +132,7 @@ function Get-PingOneEnvironmentReport {
     }
     $userRows = foreach ($user in ($users | Sort-Object username)) {
         [PSCustomObject]@{
+            PSTypeName = 'PingOneReportUser'
             Username = $user.username
             GivenName = $user.name.given
             FamilyName = $user.name.family
@@ -138,10 +142,16 @@ function Get-PingOneEnvironmentReport {
         }
     }
     $resourceRows = foreach ($resource in ($resources | Sort-Object name)) {
-        [PSCustomObject]@{ Name = $resource.name; Audience = $resource.audience; Type = $resource.type }
+        [PSCustomObject]@{
+            PSTypeName = 'PingOneReportResource'
+            Name = $resource.name
+            Audience = $resource.audience
+            Type = $resource.type
+        }
     }
     $attributeRows = foreach ($attribute in ($attributes | Sort-Object name)) {
         [PSCustomObject]@{
+            PSTypeName = 'PingOneReportAttribute'
             Name = $attribute.name
             Type = $attribute.type
             Required = [bool]$attribute.required

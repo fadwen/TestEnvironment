@@ -6,7 +6,7 @@ function New-PingOneProfileAttribute {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneProfileAttributeResult')]
     param(
         [Parameter()]
         [string[]]$Name,
@@ -70,7 +70,12 @@ function New-PingOneProfileAttribute {
                 Connection = $connection
             }
             $result = Invoke-PingOneRequest @requestArgs
-            $created.Add([PSCustomObject]@{ Name = $row.Name; Id = $result.id; Type = $row.Type })
+            $created.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneProfileAttribute'
+                    Name = $row.Name
+                    Id = $result.id
+                    Type = $row.Type
+                })
             Write-Verbose "Created attribute $($row.Name)"
         } catch {
             $errors.Add("Could not create attribute $($row.Name): $($_.Exception.Message)")
@@ -80,6 +85,7 @@ function New-PingOneProfileAttribute {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'PingOneProfileAttributeResult'
             SchemaId = $schemaId
             TotalAttributes = @($rows).Count
             CreatedAttributes = $created.Count

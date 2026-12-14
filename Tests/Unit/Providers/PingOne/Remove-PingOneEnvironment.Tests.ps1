@@ -155,6 +155,7 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
             It 'removes one of each type with -Force' {
                 InModuleScope TestEnvironment {
                     $result = Remove-PingOneEnvironment -Force -PassThru 6>$null
+                    $result | Should-HaveType 'PingOneTeardownResult'
                     $result.Cancelled | Should-BeFalse
                     $result.TotalRemoved | Should-Be 6
                 }

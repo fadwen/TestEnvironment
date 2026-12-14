@@ -6,7 +6,7 @@ function New-PingOneGroup {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneGroupResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -55,7 +55,13 @@ function New-PingOneGroup {
         if ($groupByName.ContainsKey($name)) {
             Write-Verbose "Group $name already exists; reusing"
             $idByKey[$row.Key] = $groupByName[$name].id
-            $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $groupByName[$name].id })
+            $reused.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneGroup'
+                    Key = $row.Key
+                    Name = $name
+                    Id = $groupByName[$name].id
+                    Filter = $groupByName[$name].userFilter
+                })
             continue
         }
 
@@ -100,6 +106,7 @@ function New-PingOneGroup {
             $result = Invoke-PingOneRequest -Method POST -Path 'groups' -Body $body -Connection $connection
             $idByKey[$row.Key] = $result.id
             $created.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneGroup'
                     Key = $row.Key
                     Name = $name
                     Id = $result.id
@@ -154,6 +161,7 @@ function New-PingOneGroup {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'PingOneGroupResult'
             TotalGroups = @($rows).Count
             CreatedGroups = $created.Count
             ReusedGroups = $reused.Count

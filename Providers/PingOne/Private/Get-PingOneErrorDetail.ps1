@@ -28,7 +28,7 @@ function Get-PingOneErrorDetail {
         None.
 
     .OUTPUTS
-        PSCustomObject with Status, Code, Message, Target, CorrelationId and Summary. Summary is
+        PingOneErrorDetail with Status, Code, Message, Target, CorrelationId and Summary. Summary is
         the one-line form worth putting in an exception message.
 
     .EXAMPLE
@@ -45,7 +45,7 @@ function Get-PingOneErrorDetail {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneErrorDetail')]
     param(
         [Parameter(Mandatory = $true)]
         [System.Management.Automation.ErrorRecord]$ErrorRecord
@@ -94,6 +94,7 @@ function Get-PingOneErrorDetail {
     if ($correlationId) { $summary = '{0} (correlation id {1})' -f $summary, $correlationId }
 
     return [PSCustomObject]@{
+        PSTypeName = 'PingOneErrorDetail'
         Status = $status
         Code = $code
         Message = $message

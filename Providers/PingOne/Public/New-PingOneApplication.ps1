@@ -6,7 +6,7 @@ function New-PingOneApplication {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOneApplicationResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -68,7 +68,13 @@ function New-PingOneApplication {
         if ($existing.ContainsKey($name)) {
             Write-Verbose "Application $name already exists; reusing"
             $application = $existing[$name]
-            $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $application.id })
+            $reused.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOneApplication'
+                    Key = $row.Key
+                    Name = $name
+                    Id = $application.id
+                    Protocol = $application.protocol
+                })
         } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create PingOne application')) { continue }
 
@@ -111,6 +117,7 @@ function New-PingOneApplication {
                 $requestArgs = @{ Method = 'POST'; Path = 'applications'; Body = $body; Connection = $connection }
                 $application = Invoke-PingOneRequest @requestArgs
                 $created.Add([PSCustomObject]@{
+                        PSTypeName = 'PingOneApplication'
                         Key = $row.Key
                         Name = $name
                         Id = $application.id
@@ -185,6 +192,7 @@ function New-PingOneApplication {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'PingOneApplicationResult'
             TotalApplications = @($rows).Count
             CreatedApplications = $created.Count
             ReusedApplications = $reused.Count

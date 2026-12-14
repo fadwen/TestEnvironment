@@ -46,6 +46,7 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private', 'Safety' {
                 $read = Import-PingOneCredential -Path $script:RecordPath -WarningAction SilentlyContinue
 
                 $written.Path | Should-Be $script:RecordPath
+                $read | Should-HaveType 'PingOneCredential'
                 $read.EnvironmentId | Should-Be $script:TestEnvironmentId
                 $read.ClientId | Should-Be $script:TestClientId
                 $read.ClientSecret | Should-HaveType ([System.Security.SecureString])
@@ -72,6 +73,7 @@ Describe 'Import-PingOneCredential' -Tag 'Unit', 'Private', 'Safety' {
 
                 @($legacyWarning) | Should-BeCollection -Count 1
                 [string]$legacyWarning[0] | Should-BeLikeString '*-ClientSecret and -SaveSecret*'
+                $read | Should-HaveType 'PingOneCredential'
                 ConvertFrom-TestSecureString -SecureString $read.ClientSecret | Should-Be 'older-worker-value'
                 $read.Protection | Should-Be 'Legacy'
                 $read.ClientId | Should-Be ''

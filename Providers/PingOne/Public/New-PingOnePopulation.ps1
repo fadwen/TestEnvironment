@@ -6,7 +6,7 @@ function New-PingOnePopulation {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('PingOnePopulationResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -38,7 +38,12 @@ function New-PingOnePopulation {
 
         if ($existing.ContainsKey($name)) {
             Write-Verbose "Population $name already exists; reusing it"
-            $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $existing[$name].id })
+            $reused.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOnePopulation'
+                    Key = $row.Key
+                    Name = $name
+                    Id = $existing[$name].id
+                })
             continue
         }
 
@@ -53,7 +58,12 @@ function New-PingOnePopulation {
 
         try {
             $result = Invoke-PingOneRequest -Method POST -Path 'populations' -Body $body -Connection $connection
-            $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id })
+            $created.Add([PSCustomObject]@{
+                    PSTypeName = 'PingOnePopulation'
+                    Key = $row.Key
+                    Name = $name
+                    Id = $result.id
+                })
             Write-Verbose "Created population $name"
         } catch {
             $errors.Add("Could not create population ${name}: $($_.Exception.Message)")
@@ -63,6 +73,7 @@ function New-PingOnePopulation {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'PingOnePopulationResult'
             TotalPopulations = @($rows).Count
             CreatedPopulations = $created.Count
             ReusedPopulations = $reused.Count

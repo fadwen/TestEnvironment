@@ -198,9 +198,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### PingOneApplicationResult
 
-Only when -PassThru is supplied: a summary with TotalApplications, CreatedApplications, ReusedApplications, GrantsApplied, Applications and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalApplications, CreatedApplications, ReusedApplications, GrantsApplied, Applications and Errors. Each entry in Applications is a PingOneApplication with Key, Name, Id and Protocol, whether this run created the application or found it already present; Protocol is the one PingOne holds for an application that was found. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

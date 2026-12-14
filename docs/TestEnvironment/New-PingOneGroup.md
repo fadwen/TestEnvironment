@@ -195,9 +195,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### PingOneGroupResult
 
-Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, ReusedGroups, NestingsApplied, Groups and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, ReusedGroups, NestingsApplied, Groups and Errors. Each entry in Groups is a PingOneGroup with Key, Name, Id and Filter, whether this run created the group or found it already present; Filter is the membership filter of a dynamic group and empty for a static one. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 
