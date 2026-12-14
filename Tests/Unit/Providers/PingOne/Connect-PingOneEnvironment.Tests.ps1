@@ -11,13 +11,19 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:SavedPingOneConnection = $script:PingOneConnection
             $script:PingOneConnection = $null
             $script:TestSecret = ConvertTo-TestSecureString -PlainText 'example-worker-value'
             $script:TestTarget = @{
@@ -37,12 +43,6 @@ Describe 'Connect-PingOneEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             Mock Get-PingOneCredentialPath {
                 if ($Legacy) { 'C:\records\environment.pingone.secret' } else { 'C:\records\environment.pingone.json' }
             }
-        }
-    }
-
-    AfterEach {
-        InModuleScope TestEnvironment {
-            $script:PingOneConnection = $script:SavedPingOneConnection
         }
     }
 

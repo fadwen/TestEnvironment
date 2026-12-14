@@ -16,6 +16,13 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 
@@ -23,7 +30,6 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:TestSavedEntraConnection = $script:EntraConnection
             $script:EntraConnection = @{
                 TenantId = '00000000-0000-0000-0000-000000000001'
                 TenantName = 'Contoso'
@@ -92,12 +98,6 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                     }
                 }
             }
-        }
-    }
-
-    AfterEach {
-        InModuleScope TestEnvironment {
-            $script:EntraConnection = $script:TestSavedEntraConnection
         }
     }
 
