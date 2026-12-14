@@ -3177,8 +3177,11 @@ carries the seed tag, so that the next run can make it again, and the remaining 
 created. The error for it is written last: after the passwords of the accounts that were created
 have gone to the vault or the file, and after the result -PassThru returns. Under -ErrorAction Stop
 that error ends the command, so a command further down the pipeline has received the result by
-then, while a variable assigned from the call stays empty. Ask for -UseSecretStore or
--ExportPasswordFile where the passwords must survive that, or use -ErrorAction Continue.</maml:para>
+then. A variable assigned from the call is not assigned: it keeps whatever it held before, which
+in a retry loop is the result of an earlier run, with that run's passwords and not this one's. A
+variable named with -OutVariable is filled before the error ends the command, and is the way to
+stop and still hold the result. Ask for -UseSecretStore or -ExportPasswordFile where the passwords
+must survive in any case; -ErrorAction Continue gives the result and the errors and does not stop.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
