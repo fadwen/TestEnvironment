@@ -3857,10 +3857,11 @@ Describe 'Scripts that run on Windows PowerShell' -Tag 'Unit', 'Contract' {
         # later: the seed generators, the test runner, the stub generator. A function file has no
         # param block of its own, and a test file is run by Pester.
         $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+        . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/RepositoryFile.ps1')
         $script:DesktopScript = @(
-            foreach ($file in Get-ChildItem -LiteralPath $repositoryRoot -Filter '*.ps1' -Recurse -File) {
+            foreach ($file in Get-TestRepositoryFile -RepositoryRoot $repositoryRoot) {
                 $relative = $file.FullName.Substring($repositoryRoot.Length).TrimStart('\', '/')
-                if ($relative -match '^(\.git|out)[\\/]' -or $file.Name -like '*.Tests.ps1') {
+                if ($file.Name -like '*.Tests.ps1') {
                     continue
                 }
                 $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
@@ -3920,18 +3921,17 @@ Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
         # param block, unless the module loads it or another script dot-sources it: then it runs
         # in its loader's scope and must not change that scope's strict mode. The module loads
         # the files directly under Core/ and Public/, each provider's Private/ and Public/, and
-        # its Initialize.ps1 (TestEnvironment.psm1). The test files are run by Pester, and out/
-        # is a staged copy.
+        # its Initialize.ps1 (TestEnvironment.psm1). The test files are run by Pester. The
+        # staged copy in out/ and a worktree checked out below this folder are other copies of
+        # these files, and Get-TestRepositoryFile leaves them out.
         $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+        . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/RepositoryFile.ps1')
         $moduleLoaded = @('Core/*.ps1', 'Public/*.ps1', 'Providers/*/Private/*.ps1',
             'Providers/*/Public/*.ps1', 'Providers/*/Initialize.ps1')
         $parsed = @(
-            foreach ($file in Get-ChildItem -LiteralPath $repositoryRoot -Filter '*.ps1' -Recurse -File) {
+            foreach ($file in Get-TestRepositoryFile -RepositoryRoot $repositoryRoot) {
                 $relative = $file.FullName.Substring($repositoryRoot.Length).TrimStart('\', '/')
                 $relative = $relative.Replace('\', '/')
-                if ($relative -like '.git/*' -or $relative -like 'out/*') {
-                    continue
-                }
                 # -like lets * cross a /, so a pattern counts only when the path has its depth.
                 $depth = $relative.Split('/').Count
                 $loaded = @($moduleLoaded | Where-Object {
@@ -3986,7 +3986,7 @@ Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
         $Names | Should-ContainCollection 'Tests/Stubs/Update-ADTestStub.ps1'
         $Names | Should-ContainCollection 'Providers/PingOne/Tools/New-PingOneTestSeedData.ps1'
         $leftOut = @('Core/Get-TestRuntime.ps1', 'Providers/Okta/Initialize.ps1', 'Add-ADTestStubPath.ps1',
-            'SeedGeneratorHelper.ps1', 'CommandAst.ps1')
+            'SeedGeneratorHelper.ps1', 'CommandAst.ps1', 'RepositoryFile.ps1')
         foreach ($name in $leftOut) {
             @($Names | Where-Object { $_ -like "*$name" }).Count | Should-Be 0
         }
