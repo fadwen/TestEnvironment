@@ -233,6 +233,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestServiceApp -Provider Entra` waits out both answers Graph gives while a new application
+  replicates.** Creating the service principal moments after its application can be answered with a
+  400, which was retried, or with a 403, `backing application of the service principal being created
+  must in the local tenant`, which was reported as a failure to create the service app. Both are now
+  retried, as the seed already did for the applications it creates. (#299)
+
 - **A FreeIPA member the realm refused, or an AD root OU that could not be created, ended the step.**
   The message for either was built with `-f` inside a method call's argument list, where the commas
   cut the format arguments short, so the step threw `Error formatting a string` at the moment it
