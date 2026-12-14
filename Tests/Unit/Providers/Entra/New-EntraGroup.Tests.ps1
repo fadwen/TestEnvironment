@@ -229,6 +229,44 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                     $script:CreateBodies.Count | Should-Be 0
                 }
             }
+
+            It 'warns, and writes no error, for members that were not seeded' {
+                InModuleScope TestEnvironment {
+                    Mock Get-EntraSeededObject {
+                        if ($Type -eq 'AdministrativeUnits') { return @([PSCustomObject]@{ id = 'au-groups'; displayName = 'ENTRALAB-Groups' }) }
+                        return @()
+                    }
+
+                    $output = @(New-EntraGroup -GroupKey 'dept-engineering' -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                    $output | Should-BeCollection -Count 0
+                    $warnings | Should-BeCollection -Count 1
+                    "$($warnings[0])" | Should-BeLikeString '*group member reference(s) named an object that does not exist*'
+                }
+            }
+
+            It 'takes a membership that already exists as there, and writes no error for it' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in $Request) {
+                            $isMember = $item.Url -like '*/members/$ref'
+                            [PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $item.Reference
+                                Success = -not $isMember
+                                Status = if ($isMember) { 400 } else { 201 }
+                                Body = if ($isMember) { $null } else { [PSCustomObject]@{ id = "created-$($item.Reference)" } }
+                                Error = if ($isMember) { 'One or more added object references already exist' } else { $null }
+                            }
+                        }
+                    }
+
+                    $output = @(New-EntraGroup -GroupKey 'nested-tier3' -PassThru -ErrorAction Continue 2>&1)
+
+                    $output | Should-BeCollection -Count 1
+                    $output[0].Key | Should-Be 'nested-tier3'
+                }
+            }
         }
     }
 
@@ -278,6 +316,33 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                     $errors.Count | Should-BeGreaterThan 0
                     @($errors | Where-Object { "$_" -notlike 'Could not create group*Request_BadRequest*' }) |
                         Should-BeCollection -Count 0
+                }
+            }
+
+            It 'reports memberships Graph refused as one error naming how many and the first refusal' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in $Request) {
+                            $isMember = $item.Url -like '*/members/$ref'
+                            [PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $item.Reference
+                                Success = -not $isMember
+                                Status = if ($isMember) { 403 } else { 201 }
+                                Body = if ($isMember) { $null } else { [PSCustomObject]@{ id = "created-$($item.Reference)" } }
+                                Error = if ($isMember) { 'Authorization_RequestDenied' } else { $null }
+                            }
+                        }
+                    }
+
+                    # Tier 3 holds two users.
+                    $output = @(New-EntraGroup -GroupKey 'nested-tier3' -PassThru -ErrorAction Continue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 1
+                    "$($errors[0])" |
+                        Should-Be '2 group membership(s) could not be added. First error: Authorization_RequestDenied'
+                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 1
                 }
             }
         }
