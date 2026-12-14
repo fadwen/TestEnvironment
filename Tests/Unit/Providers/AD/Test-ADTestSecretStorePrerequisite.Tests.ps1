@@ -45,6 +45,7 @@ Describe 'Test-ADTestSecretStorePrerequisite' -Tag 'Unit', 'Private', 'Safety' {
         It 'installs and imports a missing module by default' {
             InModuleScope TestEnvironment {
                 $result = Test-ADTestSecretStorePrerequisite
+                $result | Should-HaveType 'ADTestSecretStorePrerequisite'
 
                 $result.AllModulesAvailable | Should-BeFalse
                 @($result.ModulesInstalled) | Should-BeCollection -Count 2

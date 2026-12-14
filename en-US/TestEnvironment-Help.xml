@@ -744,10 +744,10 @@ accounts.</maml:para>
       </command:returnValue>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestSecretInfo</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>With -ListSecrets, one object per stored secret carrying its name and metadata rather than the password itself.</maml:para>
+          <maml:para>With -ListSecrets, one object per stored secret carrying its name and metadata rather than the password itself: SecretName, and from the metadata ServiceAccount, CreatedDate, StoredDate, Description, Department, ExpirationDate, CorrelationId and Source. IsExpired is true when ExpirationDate has passed.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1722,13 +1722,15 @@ controller's capacity.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestDeviceResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
 count the computers made and those that already existed, of TotalDevices. OwnersNotFound names
 the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
-each device that could not be created or given its owner; the step succeeded when it is empty.</maml:para>
+each device that could not be created or given its owner; the step succeeded when it is empty.
+CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the
+devices were divided among the jobs.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1926,7 +1928,7 @@ a warning and the step succeeds having created nothing.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestDnsZoneResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: DnsAvailable, ZonesCreated, ZonesExisting, DeviceRecords, ExtraRecords, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -2159,10 +2161,10 @@ See the note about extensionAttribute below.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestEdgeCaseResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: one entry per edge case, recording what it created and where.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run, EdgeCaseRoot is the distinguished name of the organizational unit the edge cases live under, and Requested is the value of -EdgeCase. Created holds one entry per edge case that was made, with its name in EdgeCase and what was made in Detail. Errors holds one message for each edge case that could not be made; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2374,10 +2376,10 @@ account hardening finds a realistic object to read.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestGroupPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: the GPO created, the OU it was linked to and the number of accounts it denies.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object. CorrelationId identifies the run and Name is the name of the GPO. Created is true when this run created the GPO and false when it reused one, Linked is true when the GPO is linked, LinkTarget is the distinguished name of the OU it is linked to, and AccountCount is the number of accounts it denies logon. Errors holds a message for each failure, and Warnings the reason when the run stopped before writing the policy; the step succeeded when Errors is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2527,7 +2529,7 @@ preview mode.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestOUStructureResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: Created and Skipped name the organizational units made and those
@@ -2719,7 +2721,7 @@ which exists to give one account an imminent expiry.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestPasswordPolicyResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, SubjectsApplied, one entry per policy under Policies with its CSV key, name, precedence and the group it applies to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -2922,10 +2924,10 @@ the MemberOfGroup column, since that is member assignment too.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestSecurityGroupsResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation and membership counts, with any failures.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3462,13 +3464,14 @@ A manager left out by the tier is not set, rather than looked for and reported m
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestUserResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count
 the accounts made and those that already existed, of TotalUsers; ManagersSet and PhotosAdded count
 the managers and photos written. Errors holds one message for each user, manager or photo that
-could not be written; the step succeeded when it is empty.</maml:para>
+could not be written; the step succeeded when it is empty. CorrelationId identifies the run, and
+BatchesProcessed, BatchSize and ThrottleLimit record how the users were divided among the jobs.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

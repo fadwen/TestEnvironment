@@ -8,7 +8,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestEdgeCaseResult')]
     param(
         [Parameter()]
         [ValidateSet('All', 'AclDelegation', 'OrphanedSid', 'LegacyEncryption',
@@ -789,6 +789,7 @@
             #endregion
 
             $results = [PSCustomObject]@{
+                PSTypeName = 'ADTestEdgeCaseResult'
                 CorrelationId = $correlationId
                 EdgeCaseRoot = $edgeOU
                 Requested = $EdgeCase

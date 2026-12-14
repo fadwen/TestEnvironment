@@ -12,7 +12,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
         Justification = 'Passed into the job and read by the preference system, not by name.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestDeviceResult')]
     param(
         [switch]$PassThru,
 
@@ -403,6 +403,7 @@
 
             # Create summary
             $results = @{
+                PSTypeName = 'ADTestDeviceResult'
                 CorrelationId = $correlationId
                 TotalDevices = $totalDevices
                 CreatedDevices = $script:DevicesCreated

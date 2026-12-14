@@ -40,7 +40,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing storage operation results. TotalStored is how many of the
+        ADTestPasswordSecretResult containing storage operation results. TotalStored is how many of the
         TotalPasswords the vault now holds; StoredSecrets, SkippedSecrets and FailedSecrets
         hold one entry for each password, and a skipped entry carries its SkipReason.
 
@@ -54,7 +54,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true)]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestPasswordSecretResult')]
     # Declared so -WhatIf and -Confirm bind and forward. Set-TestVaultSecret calls ShouldProcess
     # once per secret, which is the granularity worth confirming; prompting here as well would ask
     # twice for one write.
@@ -83,6 +83,7 @@
         Write-Verbose "Starting Set-ADTestPasswordSecret - CorrelationId: $CorrelationId"
 
         $result = @{
+            PSTypeName = 'ADTestPasswordSecretResult'
             CorrelationId = $CorrelationId
             VaultName = $VaultName
             TotalPasswords = $PasswordData.Count

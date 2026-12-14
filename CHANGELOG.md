@@ -16,6 +16,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The AD seed commands name the objects they return.** Under `-PassThru`, `New-ADTestOUStructure`,
+  `New-ADTestUser`, `New-ADTestDevice`, `New-ADTestSecurityGroups`, `New-ADTestEdgeCase`,
+  `New-ADTestDnsZone`, `New-ADTestGroupPolicy` and `New-ADTestPasswordPolicy` return an
+  `ADTest<Noun>Result`, and `Get-ADTestPasswordFromVault -ListSecrets` returns `ADTestSecretInfo`
+  objects, where each returned an unnamed `PSCustomObject`; the properties are unchanged. A script that
+  tests the type name, or a format file keyed on it, sees the new names. (#81)
+
 - **The Authentik seed commands name the objects they return.** Under `-PassThru` the thirteen
   `New-Authentik*` step commands, from `New-AuthentikApplication` to `New-AuthentikUser`, return an
   `Authentik<Noun>Result` whose entries are each an `Authentik<Noun>`, where they returned an unnamed

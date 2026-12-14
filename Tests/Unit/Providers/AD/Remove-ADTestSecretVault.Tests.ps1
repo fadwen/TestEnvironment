@@ -81,6 +81,7 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
             It 'reports the number actually removed, not the number found' {
                 InModuleScope TestEnvironment {
                     $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+                    $result | Should-HaveType 'ADTestSecretVaultRemovalResult'
                     $result.SecretsRemoved | Should-Be 2
                 }
             }

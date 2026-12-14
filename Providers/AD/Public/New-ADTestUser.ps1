@@ -14,7 +14,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', '',
         Justification = 'AccountPassword arrives as a SecureString through -ArgumentList.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestUserResult')]
     param(
         [switch]$IncludePhotos,
 
@@ -593,6 +593,7 @@
 
             # Create summary
             $results = @{
+                PSTypeName = 'ADTestUserResult'
                 CorrelationId = $correlationId
                 TotalUsers = $totalUsers
                 CreatedUsers = $script:UsersCreated

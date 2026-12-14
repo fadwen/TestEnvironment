@@ -101,9 +101,21 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
 
             It 'stamps the marker into the comment, which teardown matches on' {
                 InModuleScope TestEnvironment {
-                    $marker = (Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com').Marker
+                    $setting = Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com'
+                    $setting | Should-HaveType 'ADTestPolicySetting'
+                    $marker = $setting.Marker
                     $null = New-ADTestGroupPolicy
                     Should-Invoke New-GPO -ParameterFilter { $Comment -like "*$marker*" } -Times 1 -Exactly
+                }
+            }
+
+            It 'returns one ADTestGroupPolicyResult naming the policy with -PassThru' {
+                InModuleScope TestEnvironment {
+                    $result = @(New-ADTestGroupPolicy -PassThru)
+
+                    $result | Should-BeCollection -Count 1
+                    $result[0] | Should-HaveType 'ADTestGroupPolicyResult'
+                    $result[0].Name | Should-Be 'ZZ-TEST-Deny Service Account Logon'
                 }
             }
         }

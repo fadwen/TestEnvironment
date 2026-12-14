@@ -38,7 +38,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject containing prerequisite check results
+        ADTestSecretStorePrerequisite containing prerequisite check results
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -49,7 +49,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestSecretStorePrerequisite')]
     param(
         [Parameter()]
         [switch]$SkipInstall,
@@ -77,6 +77,7 @@
         )
 
         $results = @{
+            PSTypeName = 'ADTestSecretStorePrerequisite'
             CorrelationId = $correlationId
             RequiredModules = [System.Collections.Generic.List[object]]::new()
             AllModulesAvailable = $true

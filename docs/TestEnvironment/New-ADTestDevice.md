@@ -178,12 +178,14 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### ADTestDeviceResult
 
 Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
 count the computers made and those that already existed, of TotalDevices. OwnersNotFound names
 the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
 each device that could not be created or given its owner; the step succeeded when it is empty.
+CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the
+devices were divided among the jobs.
 
 ## NOTES
 

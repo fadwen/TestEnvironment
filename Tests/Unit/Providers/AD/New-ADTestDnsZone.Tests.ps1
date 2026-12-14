@@ -57,6 +57,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates the forward zone by name and the reverse zone from the range, and tags both so teardown can prove them' {
             InModuleScope TestEnvironment {
                 $r = New-ADTestDnsZone -SkipDeviceRecords -PassThru -Confirm:$false
+                $r | Should-HaveType 'ADTestDnsZoneResult'
 
                 $r.DnsAvailable | Should-BeTrue
                 $r.ZonesCreated | Should-Be 2

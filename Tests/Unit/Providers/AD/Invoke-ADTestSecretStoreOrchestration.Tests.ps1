@@ -47,6 +47,7 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private', 'Safety
         It 'reports every password as stored when the vault took them all' {
             InModuleScope TestEnvironment {
                 $result = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab'
+                $result | Should-HaveType 'ADTestSecretStoreResult'
 
                 $result.PasswordsStored | Should-Be 3
                 $result.TotalPasswords | Should-Be 3

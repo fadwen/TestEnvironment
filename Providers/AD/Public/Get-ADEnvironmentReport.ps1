@@ -55,8 +55,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject], ParameterSetName = 'PassThru')]
-    [OutputType([void], ParameterSetName = 'Default')]
+    [OutputType('ADEnvironmentReport')]
     param(
         [ValidateSet('Console', 'JSON', 'HTML', 'CSV')]
         [string]$OutputFormat = 'Console',

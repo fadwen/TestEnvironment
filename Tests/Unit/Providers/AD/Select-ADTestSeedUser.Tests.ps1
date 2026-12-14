@@ -25,6 +25,7 @@ Describe 'Select-ADTestSeedUser' -Tag 'Unit', 'Private' {
             InModuleScope TestEnvironment -Parameters @{ Path = $script:UsersCsv } {
                 param($Path)
                 $selection = Select-ADTestSeedUser -Path $Path
+                $selection | Should-HaveType 'ADTestSeedUserSelection'
 
                 @($selection.Users).Count | Should-Be 311
                 # Every row with no manager comes before every row with one.

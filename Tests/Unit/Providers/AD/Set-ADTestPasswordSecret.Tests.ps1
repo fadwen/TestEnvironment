@@ -48,6 +48,7 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private', 'Safety' {
                 $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
 
                 $result = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false
+                $result | Should-HaveType 'ADTestPasswordSecretResult'
 
                 $script:Stored | Should-BeCollection -Count 1
                 [object]::ReferenceEquals($script:Stored[0].Secret, $password) | Should-BeTrue

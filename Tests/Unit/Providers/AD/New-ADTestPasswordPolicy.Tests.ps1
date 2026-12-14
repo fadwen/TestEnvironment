@@ -79,6 +79,7 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates each policy with the prefix, the tag, and protection off so teardown can remove it' {
             InModuleScope TestEnvironment {
                 $r = New-ADTestPasswordPolicy -PassThru -Confirm:$false
+                $r | Should-HaveType 'ADTestPasswordPolicyResult'
 
                 $r.TotalPolicies | Should-Be 3
                 $r.CreatedPolicies | Should-Be 3

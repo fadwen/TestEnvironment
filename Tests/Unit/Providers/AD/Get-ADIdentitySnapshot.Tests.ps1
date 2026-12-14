@@ -36,6 +36,7 @@ Describe 'Get-ADIdentitySnapshot' -Tag 'Unit', 'Private' {
                         [PSCustomObject]@{ SamAccountName = 'intruder'; DisplayName = 'Not Ours'; Enabled = $true; adminDescription = $null }
                     ) }
                 $snapshot = Get-ADIdentitySnapshot -WarningAction SilentlyContinue
+                $snapshot | Should-HaveType 'ADIdentitySnapshot'
                 @($snapshot.Identities | ForEach-Object { $_.Key }) | Should-BeCollection @('josen')
                 $snapshot.Target | Should-Be 'contoso.com'
                 Should-Invoke Get-ADUser -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }

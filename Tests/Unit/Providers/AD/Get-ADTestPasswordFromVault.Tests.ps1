@@ -125,5 +125,33 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 Should-Invoke ConvertFrom-TestSecureString -Times 1 -Exactly
             }
         }
+
+        It 'lists each stored secret as an ADTestSecretInfo, without reading a password, with -ListSecrets' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretInfo {
+                    [PSCustomObject]@{
+                        Name = 'svc-app1-20261210'
+                        Metadata = @{
+                            ServiceAccount = 'svc-app1'
+                            CreatedDate = '2026-12-10'
+                            StoredDate = '2026-12-10'
+                            Description = 'App service account'
+                            Department = 'IT'
+                            ExpirationDate = $null
+                            CorrelationId = 'c'
+                            Source = 'New-ADTestServiceAccount'
+                        }
+                    }
+                }
+
+                $result = @(Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab')
+
+                $result | Should-BeCollection -Count 1
+                $result[0] | Should-HaveType 'ADTestSecretInfo'
+                $result[0].SecretName | Should-Be 'svc-app1-20261210'
+                $result[0].ServiceAccount | Should-Be 'svc-app1'
+                Should-Invoke Get-Secret -Times 0 -Exactly
+            }
+        }
     }
 }

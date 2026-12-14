@@ -75,6 +75,7 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
         It 'creates every device with its owner' {
             InModuleScope TestEnvironment {
                 $r = New-ADTestDevice -PassThru -Confirm:$false
+                $r | Should-HaveType 'ADTestDeviceResult'
 
                 $r.CreatedDevices | Should-Be 2
                 @($r.Errors) | Should-BeCollection -Count 0

@@ -30,7 +30,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject describing the policy: Name, Comment, LinkTarget and Right.
+        ADTestPolicySetting describing the policy: Name, Comment, LinkTarget and Right.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -39,7 +39,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('ADTestPolicySetting')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$DomainDN
@@ -51,6 +51,7 @@
     $marker = 'ADTestEnvironment test data. Safe to delete with the test environment.'
 
     [PSCustomObject]@{
+        PSTypeName = 'ADTestPolicySetting'
         # Prefixed like everything else this module creates. One literal, read by both the
         # function that creates the policy and the one that removes it, so they cannot disagree.
         Name = '{0}Deny Service Account Logon' -f (Get-ADTestSeedMarker).Prefix
