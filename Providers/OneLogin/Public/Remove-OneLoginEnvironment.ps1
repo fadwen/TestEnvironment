@@ -67,6 +67,8 @@ function Remove-OneLoginEnvironment {
 
     .OUTPUTS
         OneLoginTeardownResult describing what was removed and what was left alone, when -PassThru is used.
+        LeftAlone holds a OneLoginUnprovenObject, with Type, Id, Name and Reason, for each object that
+        carries the prefix and could not be proved seeded.
 
     .EXAMPLE
         Remove-TestEnvironment -WhatIf

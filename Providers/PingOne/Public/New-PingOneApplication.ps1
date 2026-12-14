@@ -73,6 +73,7 @@ function New-PingOneApplication {
                     Key = $row.Key
                     Name = $name
                     Id = $application.id
+                    Protocol = $application.protocol
                 })
         } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create PingOne application')) { continue }
