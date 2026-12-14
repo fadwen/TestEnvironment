@@ -52,6 +52,7 @@ Describe 'Get-ADEnvironmentReport' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $report = Get-ADEnvironmentReport -PassThru
 
+                $report | Should-HaveType 'ADEnvironmentReport'
                 $report.PSObject.TypeNames[0] | Should-Be 'ADEnvironmentReport'
                 $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
                 $report.Provider | Should-Be 'AD'

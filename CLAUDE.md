@@ -285,9 +285,10 @@ FreeIPA reaches the same result through `HttpClient`: `StringContent` with UTF-8
 `ReadAsByteArrayAsync` decoded as UTF-8 in. `Invoke-TestWebRequest.Tests.ps1` pins all four things
 once, and the Okta, Entra, Authentik and PingOne `Invoke-*Request` suites each still pin both
 directions through their own function: a test that the body reaches `Invoke-WebRequest` as UTF-8
-bytes, and a test that an accented response is read correctly from the raw stream. FreeIPA's encoding has no test, because it
-lives in `Send-FreeIPAHttpRequest`, the one function that suite mocks away; keep that in mind before
-changing it.
+bytes, and a test that an accented response is read correctly from the raw stream. FreeIPA's encoding
+lives in `Send-FreeIPAHttpRequest`, the one function every other FreeIPA suite mocks away, so
+`Send-FreeIPAHttpRequest.Tests.ps1` runs the real function over a compiled stub `HttpMessageHandler`
+and pins both directions there, with no request leaving the process.
 
 These lessons were in the code from 1.0.0 and not written down, and the PingOne provider was written
 without them. It shipped a string body, and the fault was found only because the seed data carries

@@ -31,7 +31,7 @@ Describe 'Import-OneLoginCredential' -Tag 'Unit', 'Private', 'Safety' {
 
                 $credential = Import-OneLoginCredential -Path 'TestDrive:\contoso.onelogin.json'
 
-                $credential | Should-HaveType 'OneLoginStoredCredential'
+                $credential | Should-HaveType 'OneLoginCredential'
                 $credential.Subdomain | Should-Be 'contoso'
                 $credential.ClientId | Should-Be 'client-1'
                 $credential.Protection | Should-Be 'DPAPI'

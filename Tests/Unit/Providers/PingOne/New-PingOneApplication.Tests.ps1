@@ -96,6 +96,34 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'lists a reused application with the properties of a created one' {
+            InModuleScope TestEnvironment {
+                # The listing holds one of the two applications asked for, so one is reused and
+                # one is created in the same run.
+                Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'applications' } {
+                    [PSCustomObject]@{ id = 'app-existing'; name = 'ZZ-TEST-Wiki SAML'; protocol = 'SAML' }
+                }
+
+                $result = New-PingOneApplication -Key wiki-saml, payroll -PassThru -Confirm:$false
+
+                $result.ReusedApplications | Should-Be 1
+                $result.CreatedApplications | Should-Be 1
+                @($result.Applications) | Should-BeCollection -Count 2
+                $reused = @($result.Applications | Where-Object { $_.Key -eq 'wiki-saml' })
+                $created = @($result.Applications | Where-Object { $_.Key -eq 'payroll' })
+                $reused | Should-BeCollection -Count 1
+                $created | Should-BeCollection -Count 1
+                $reused[0] | Should-HaveType 'PingOneApplication'
+                $created[0] | Should-HaveType 'PingOneApplication'
+                $reused[0].Id | Should-Be 'app-existing'
+                $reused[0].Protocol | Should-Be 'SAML'
+                $created[0].Protocol | Should-Be 'OPENID_CONNECT'
+                $expected = 'Key', 'Name', 'Id', 'Protocol'
+                ($reused[0].PSObject.Properties.Name -join ',') | Should-Be ($expected -join ',')
+                ($created[0].PSObject.Properties.Name -join ',') | Should-Be ($expected -join ',')
+            }
+        }
+
         It 'restricts access to groups through access control' {
             InModuleScope TestEnvironment {
                 $null = New-PingOneApplication -Key payroll -Confirm:$false

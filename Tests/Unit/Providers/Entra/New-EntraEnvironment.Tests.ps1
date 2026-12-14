@@ -285,7 +285,7 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 InModuleScope TestEnvironment {
                     Mock New-EntraGroup { throw 'Graph said no' }
 
-                    $result = New-EntraEnvironment -PassThru -WarningAction SilentlyContinue
+                    $result = New-EntraEnvironment -PassThru -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 
                     # Everything downstream of the failure still ran, including the containment
                     # pass, which is what makes a partially failed seed still cleanable.
@@ -301,7 +301,7 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 InModuleScope TestEnvironment {
                     Mock New-EntraGroup { throw 'Graph said no' }
 
-                    $result = New-EntraEnvironment -PassThru -WarningAction SilentlyContinue
+                    $result = New-EntraEnvironment -PassThru -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 
                     # Fourteen steps returning one object each, less the one that failed.
                     $result.TotalCount | Should-Be 13
@@ -359,6 +359,71 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
             }
         }
 
+        Context 'A step that writes an error and then throws' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock New-EntraDevice {
+                        $script:StepOrder.Add('Devices')
+                        Write-Error "Could not create device 'd1': Graph said no"
+                        [PSCustomObject]@{ Key = 'd2' }
+                        throw 'The device seed file went missing'
+                    }
+                }
+            }
+
+            It 'keeps the object and the error it wrote before it threw' {
+                InModuleScope TestEnvironment {
+                    $result = New-EntraEnvironment -PassThru -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                    $devices = @($result.Steps | Where-Object { $_.Step -eq 'Devices' })
+                    $devices | Should-BeCollection -Count 1
+                    $devices[0].Status | Should-Be 'Failed'
+                    $devices[0].Count | Should-Be 1
+                    $devices[0].Items[0].Key | Should-Be 'd2'
+                    @($devices[0].Errors) | Should-BeCollection -Count 2
+                    $devices[0].Errors[0] | Should-BeLikeString "*'d1'*"
+                    $devices[0].Errors[1] | Should-BeLikeString '*seed file went missing*'
+                    $devices[0].Error | Should-BeLikeString "*'d1'*"
+                }
+            }
+
+            It 'passes on the error it wrote and the error it threw, in that order' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-EntraEnvironment -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 2
+                    "$($errors[0])" | Should-BeLikeString "*'d1'*"
+                    "$($errors[1])" | Should-BeLikeString '*seed file went missing*'
+                    $closing = @($warnings | Where-Object { "$_" -like '*step(s) failed*' })
+                    "$($closing[0])" | Should-BeLikeString '*Devices (2 error(s))*'
+                }
+            }
+
+            It 'ends the command under -ErrorAction Stop, and only after the last step has run' {
+                InModuleScope TestEnvironment {
+                    { New-EntraEnvironment -ErrorAction Stop -WarningAction SilentlyContinue } |
+                        Should-Throw -ExceptionMessage "*'d1'*"
+                    $script:StepOrder.IndexOf('Devices') | Should-BeLessThan $script:StepOrder.IndexOf('Containment')
+                    $script:StepOrder.IndexOf('Containment') | Should-Be ($script:StepOrder.Count - 1)
+                }
+            }
+
+            It 'ends the command under -ErrorAction Stop for a step that only threw' {
+                # A step that ends in a terminating error, as Set-EntraLicense does for a SKU
+                # with no free units, is a failure the caller asked to be stopped for.
+                InModuleScope TestEnvironment {
+                    Mock Set-EntraLicense { $script:StepOrder.Add('Licenses'); throw 'SKU has no free units' }
+                    Mock New-EntraDevice { $script:StepOrder.Add('Devices'); @([PSCustomObject]@{ Key = 'd' }) }
+
+                    { New-EntraEnvironment -ErrorAction Stop -WarningAction SilentlyContinue } |
+                        Should-Throw -ExceptionMessage '*no free units*'
+                    @($script:StepOrder) | Should-ContainCollection @('Devices', 'Containment')
+                }
+            }
+        }
+
         Context 'A step that only warns' {
 
             It 'still calls the step completed' {
@@ -375,6 +440,135 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                     $licences[0].Status | Should-Be 'Completed'
                     @($licences[0].Errors) | Should-BeCollection -Count 0
                     @($result.Steps | Where-Object { $_.Status -eq 'Failed' }) | Should-BeCollection -Count 0
+                }
+            }
+        }
+    }
+}
+
+
+<#
+    The same judgement with two step functions left real, because a mocked step cannot show
+    that the -ErrorAction Continue each step is called with governs the step itself, or that
+    -WhatIf reaches it. New-EntraDevice is the step whose refusals started this, and
+    Update-EntraContainment is the one that reported a placement nobody attempted. Graph is
+    mocked at Invoke-EntraBatch and Invoke-EntraRequest, below both.
+#>
+Describe 'New-EntraEnvironment with real step functions' -Tag 'Unit' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            $script:EntraConnection = @{
+                TenantId = '00000000-0000-0000-0000-000000000001'
+                TenantName = 'Contoso'
+                ClientId = '00000000-0000-0000-0000-000000000002'
+                GraphBaseUri = 'https://graph.microsoft.com'
+                Prefix = 'ENTRALAB-'
+                UpnSuffix = 'contoso.onmicrosoft.com'
+                AccessToken = 'test-token'
+                TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
+                TokenRoles = @()
+            }
+
+            Mock New-EntraAdministrativeUnit { @([PSCustomObject]@{ Key = 'au' }) }
+            Mock New-EntraUser { @([PSCustomObject]@{ Key = 'u' }) }
+            Mock New-EntraGroup { @([PSCustomObject]@{ Key = 'g' }) }
+            Mock New-EntraGuestUser { @([PSCustomObject]@{ Key = 'gu' }) }
+            Mock Set-EntraLicense { @([PSCustomObject]@{ Target = 'l' }) }
+            Mock New-EntraApplication { @([PSCustomObject]@{ Key = 'a' }) }
+            Mock New-EntraNamedLocation { @([PSCustomObject]@{ Key = 'n' }) }
+            Mock New-EntraConditionalAccessPolicy { @([PSCustomObject]@{ Key = 'p' }) }
+            Mock New-EntraDirectoryExtension { @([PSCustomObject]@{ Key = 'x' }) }
+            Mock New-EntraDirectoryRole { @([PSCustomObject]@{ Key = 'r' }) }
+            Mock New-EntraRoleEligibility { @([PSCustomObject]@{ Key = 'e' }) }
+            Mock New-EntraAuthenticationStrength { @([PSCustomObject]@{ Key = 's' }) }
+
+            Mock Write-TestProgress { }
+            Mock Get-EntraSeedData {
+                foreach ($key in 'd1', 'd2', 'd3') {
+                    [PSCustomObject]@{
+                        Key = $key; DisplayName = "Device $key"; OperatingSystem = 'Windows'
+                        OperatingSystemVersion = '10.0.26100'; IsCompliant = 'TRUE'; IsManaged = 'TRUE'
+                        AccountEnabled = 'TRUE'; RegisteredOwner = ''; Tier = 'Core'; Purpose = 'x'
+                    }
+                }
+            }
+
+            # One seeded user sits outside its unit, so the containment step has a placement to make.
+            Mock Get-EntraSeededObject {
+                switch ($Type) {
+                    'AdministrativeUnits' {
+                        [PSCustomObject]@{ id = 'au-users'; displayName = 'ENTRALAB-Users' }
+                        [PSCustomObject]@{ id = 'au-devices'; displayName = 'ENTRALAB-Devices' }
+                    }
+                    'Users' { [PSCustomObject]@{ id = 'user-outside'; userPrincipalName = 'ENTRALAB-a@contoso.onmicrosoft.com' } }
+                }
+            }
+            Mock Invoke-EntraRequest { }
+
+            # Graph refuses the first two devices and creates the third; every placement succeeds.
+            Mock Invoke-EntraBatch {
+                foreach ($item in $Request) {
+                    $refused = $item.Url -eq '/devices' -and $item.Reference -ne 'd3'
+                    [PSCustomObject]@{
+                        PSTypeName = 'EntraBatchResult'
+                        Reference = $item.Reference
+                        Success = -not $refused
+                        Status = if ($refused) { 403 } else { 201 }
+                        Body = if ($refused) { $null } else { [PSCustomObject]@{ id = "id-$($item.Reference)" } }
+                        Error = if ($refused) { 'Authorization_RequestDenied' } else { $null }
+                    }
+                }
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'leaves no step failed and writes no error under -WhatIf' {
+            # The seeded user outside its unit is a placement -WhatIf declines, not one that failed.
+            InModuleScope TestEnvironment {
+                $output = @(New-EntraEnvironment -WhatIf -PassThru -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $result | Should-BeCollection -Count 1
+                $result[0].Steps | Should-BeCollection -Count 14
+                @($result[0].Steps | Where-Object { $_.Status -ne 'Completed' }) | Should-BeCollection -Count 0
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'counts the errors a real step writes, whatever -ErrorAction the caller passed' {
+            InModuleScope TestEnvironment {
+                $result = New-EntraEnvironment -PassThru -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+
+                $devices = @($result.Steps | Where-Object { $_.Step -eq 'Devices' })
+                $devices[0].Status | Should-Be 'Failed'
+                $devices[0].Count | Should-Be 1
+                @($devices[0].Errors) | Should-BeCollection -Count 2
+                $devices[0].Errors[0] | Should-Be "Could not create device 'd1': Authorization_RequestDenied"
+                $devices[0].Errors[1] | Should-Be "Could not create device 'd2': Authorization_RequestDenied"
+                ($result.Steps | Where-Object { $_.Step -eq 'Containment' }).Status | Should-Be 'Completed'
+            }
+        }
+
+        It 'lets a real step finish under -ErrorAction Stop, and stops once the last step has run' {
+            # Under the caller's Stop the step's first refusal would end it, and the run with it.
+            # It goes on to place the device it did create, and containment still runs.
+            InModuleScope TestEnvironment {
+                { New-EntraEnvironment -ErrorAction Stop -WarningAction SilentlyContinue } |
+                    Should-Throw -ExceptionMessage "Could not create device 'd1': Authorization_RequestDenied"
+
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                    $Activity -eq 'Placing devices in their administrative unit'
+                }
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                    $Activity -eq 'Placing Users in ENTRALAB-Users'
                 }
             }
         }
