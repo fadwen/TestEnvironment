@@ -31,7 +31,7 @@ function Split-EntraOwnedObject {
         None.
 
     .OUTPUTS
-        PSCustomObject with Owned and Unowned, each an array of the input objects.
+        EntraOwnedObjectSplit with Owned and Unowned, each an array of the input objects.
 
     .EXAMPLE
         $identity = $capability.IdentityObjectId
@@ -48,7 +48,7 @@ function Split-EntraOwnedObject {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('EntraOwnedObjectSplit')]
     param(
         [Parameter()]
         [AllowEmptyCollection()]
@@ -87,6 +87,7 @@ function Split-EntraOwnedObject {
     }
 
     return [PSCustomObject]@{
+        PSTypeName = 'EntraOwnedObjectSplit'
         Owned = $owned.ToArray()
         Unowned = $unowned.ToArray()
     }

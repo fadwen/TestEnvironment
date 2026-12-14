@@ -11,12 +11,12 @@ function Get-EntraIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject with Provider, Target and Identities
+        EntraIdentitySnapshot with Provider, Target and Identities
     .EXAMPLE
         (Get-EntraIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('EntraIdentitySnapshot')]
     param()
 
     $connection = Get-EntraConnection
@@ -37,5 +37,10 @@ function Get-EntraIdentitySnapshot {
         }
         New-TestIdentity @identityArgs
     }
-    [PSCustomObject]@{ Provider = 'Entra'; Target = $connection.TenantId; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'EntraIdentitySnapshot'
+        Provider = 'Entra'
+        Target = $connection.TenantId
+        Identities = @($identities)
+    }
 }

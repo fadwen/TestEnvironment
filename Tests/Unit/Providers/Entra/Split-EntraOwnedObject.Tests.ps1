@@ -42,6 +42,7 @@ Describe 'Split-EntraOwnedObject' -Tag 'Unit', 'Private', 'Safety' {
 
                 $split = Split-EntraOwnedObject -Object $objects -Type $Type -IdentityObjectId 'me' -Connection $script:Tenant
 
+                $split | Should-HaveType 'EntraOwnedObjectSplit'
                 @($split.Owned.id) | Should-BeCollection @('mine')
                 @($split.Unowned) | Should-BeCollection -Count 2
                 @($split.Unowned.id) | Should-BeCollection @('theirs', 'ownerless')

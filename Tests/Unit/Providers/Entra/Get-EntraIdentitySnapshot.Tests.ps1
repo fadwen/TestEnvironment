@@ -33,6 +33,7 @@ Describe 'Get-EntraIdentitySnapshot' -Tag 'Unit', 'Private' {
                         [PSCustomObject]@{ id = 'g1'; userPrincipalName = 'guest_example.com#EXT#@lab.example.com'; displayName = 'Guest'; accountEnabled = $true; userType = 'Guest' }
                     ) }
                 $snapshot = Get-EntraIdentitySnapshot
+                $snapshot | Should-HaveType 'EntraIdentitySnapshot'
                 @($snapshot.Identities).Count | Should-Be 1
                 $snapshot.Identities[0].Key | Should-Be 'jnino'
                 $snapshot.Identities[0].DisplayName | Should-Be 'José Niño'
