@@ -272,7 +272,7 @@ This command does not accept pipeline input.
 
 ### OneLoginAppResult
 
-Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ReusedApps, GrantsApplied, Apps and Errors. Apps carries each app's key, name, id and connector, and never a client secret. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ReusedApps, GrantsApplied, SecretsSaved, SecretsUnavailable, Apps and Errors. SecretsSaved is the number of client secrets this run saved, which is 0 without -SaveAppSecret. SecretsUnavailable holds the key of each confidential app whose secret -SaveAppSecret could not save because the app already existed; a secret that OneLogin did not return for a new app, or that could not be written, is reported in Errors. Apps carries each app's key, name, id and connector. No property holds a client secret. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

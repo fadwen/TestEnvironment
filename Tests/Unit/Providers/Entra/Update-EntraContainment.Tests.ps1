@@ -1,0 +1,128 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    Containment is the seed's last step, and what it reports decides whether the seed calls
+    itself failed. An object it tried to place and could not is an error. An object it was
+    never allowed to try, under -WhatIf or a declined -Confirm, is not, and neither is a type
+    whose administrative unit does not exist.
+#>
+
+BeforeAll {
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    if (-not (Get-Module -Name TestEnvironment)) {
+        Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; GraphBaseUri = 'https://graph.microsoft.com' } }
+            Mock Get-EntraSeedMarker {
+                [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; UpnSuffix = 'lab.example.com' }
+            }
+            Mock Write-TestProgress { }
+
+            # Two seeded users, one of them already in the unit.
+            $script:TestUnits = @([PSCustomObject]@{ id = 'au-users'; displayName = 'ZZ-TEST-Users' })
+            Mock Get-EntraSeededObject {
+                switch ($Type) {
+                    'AdministrativeUnits' { $script:TestUnits }
+                    'Users' {
+                        [PSCustomObject]@{ id = 'user-inside' }
+                        [PSCustomObject]@{ id = 'user-outside' }
+                    }
+                }
+            }
+            Mock Invoke-EntraRequest { [PSCustomObject]@{ id = 'user-inside' } }
+            Mock Add-EntraUnitMember { @($ObjectId).Count }
+        }
+    }
+
+    Context 'Parameter Validation' {
+
+        It 'rejects an object type that has no administrative unit' {
+            InModuleScope TestEnvironment {
+                { Update-EntraContainment -ObjectType 'Policies' } |
+                    Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Update-EntraContainment'
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'places what is outside its unit and writes no error when all of it was placed' {
+            InModuleScope TestEnvironment {
+                $output = @(Update-EntraContainment -ObjectType Users -PassThru -ErrorAction Continue 2>&1)
+
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                $output | Should-BeCollection -Count 1
+                $output[0].Missing | Should-Be 1
+                $output[0].Placed | Should-Be 1
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                    @($ObjectId).Count -eq 1 -and $ObjectId[0] -eq 'user-outside'
+                }
+            }
+        }
+
+        It 'writes no error under -WhatIf for a placement it did not attempt' {
+            InModuleScope TestEnvironment {
+                $output = @(Update-EntraContainment -ObjectType Users -PassThru -WhatIf -ErrorAction Continue 2>&1)
+
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                $output | Should-BeCollection -Count 1
+                $output[0].Missing | Should-Be 1
+                $output[0].Placed | Should-Be 0
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
+            }
+        }
+
+        It 'warns, and writes no error, for a type whose administrative unit does not exist' {
+            InModuleScope TestEnvironment {
+                $script:TestUnits = @()
+
+                $output = @(Update-EntraContainment -ObjectType Users -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 0
+                $warnings | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString "No administrative unit called 'ZZ-TEST-Users' exists*"
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'reports objects it tried to place and could not as an error' {
+            InModuleScope TestEnvironment {
+                Mock Add-EntraUnitMember { 0 }
+
+                $output = @(Update-EntraContainment -ObjectType Users -PassThru -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" | Should-BeLikeString 'Some objects could not be placed in their administrative unit.*'
+                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $results | Should-BeCollection -Count 1
+                $results[0].Placed | Should-Be 0
+            }
+        }
+
+        It 'reports a unit whose members could not be read as an error, and places nothing in it' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest { throw 'Authorization_RequestDenied' }
+
+                $output = @(Update-EntraContainment -ObjectType Users -PassThru -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+                "$($output[0])" |
+                    Should-Be "Could not read the members of 'ZZ-TEST-Users': Authorization_RequestDenied"
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
+            }
+        }
+    }
+}

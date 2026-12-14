@@ -1488,3 +1488,88 @@ function Get-TestPositionalJoinPath {
         }
     }
 }
+
+function Get-TestCutShortFormat {
+    <#
+    .SYNOPSIS
+    Finds method calls in which the argument commas cut an argument's -f short.
+
+    .DESCRIPTION
+    In .Add('{0}: {1}' -f $a, $b) the comma ends the argument, so -f is given $a alone and throws
+    on {1} the first time the line runs. That is usually an error path no test reached, so a step
+    fails at the moment it should be reporting a failure.
+
+    This reads every method call with more than one argument and emits each one that has a -f
+    in any argument but the last, outside parentheses of its own. The -f need not be the whole
+    argument: 'x: ' + '{0}: {1}' -f $a, $b is cut short in the same way. The last argument is
+    safe, because no comma follows it. A -f inside parentheses, a subexpression, an array
+    expression, a hashtable, a script block or a nested method call is not cut short by the
+    commas of this call; a nested call is judged as a call of its own.
+
+    .PARAMETER Ast
+    The parsed source to read.
+
+    .EXAMPLE
+    Get-TestCutShortFormat -Ast $ast
+
+    Emits one object for each method call in $ast whose -f the argument commas cut short.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.CutShortFormat. Line, the line of the call, and Text, the call.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.CutShortFormat')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $language = 'System.Management.Automation.Language'
+    $enclosing = @(
+        "$language.ParenExpressionAst"
+        "$language.SubExpressionAst"
+        "$language.ArrayExpressionAst"
+        "$language.HashtableAst"
+        "$language.ScriptBlockAst"
+        "$language.InvokeMemberExpressionAst"
+    )
+    $calls = $Ast.FindAll({
+            param($node)
+            $node -is "$language.InvokeMemberExpressionAst" -and $node.Arguments.Count -gt 1
+        }, $true)
+
+    foreach ($call in $calls) {
+        $isCutShort = $false
+        $leading = @($call.Arguments | Select-Object -First ($call.Arguments.Count - 1))
+        foreach ($argument in $leading) {
+            $formats = $argument.FindAll({
+                    param($node)
+                    $node -is "$language.BinaryExpressionAst" -and $node.Operator -eq 'Format'
+                }, $true)
+            foreach ($format in $formats) {
+                # Walk from the -f up to the argument. Anything that closes the expression on
+                # the way keeps this call's commas away from it.
+                $isEnclosed = $false
+                $node = $format
+                while (-not [object]::ReferenceEquals($node, $argument)) {
+                    $node = $node.Parent
+                    foreach ($typeName in $enclosing) {
+                        if ($node -is $typeName) { $isEnclosed = $true }
+                    }
+                }
+                if (-not $isEnclosed) { $isCutShort = $true }
+            }
+        }
+
+        if ($isCutShort) {
+            [PSCustomObject]@{
+                PSTypeName = 'TestEnvironment.Tests.CutShortFormat'
+                Line = $call.Extent.StartLineNumber
+                Text = $call.Extent.Text
+            }
+        }
+    }
+}

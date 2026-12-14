@@ -29,8 +29,10 @@ All notable changes to this module are recorded here. Format follows
 
 - **The FreeIPA seed commands name the objects they return.** Under `-PassThru` the twenty
   `New-FreeIPA*` step commands, from `New-FreeIPAAutomemberRule` to `New-FreeIPAUser`, return a
-  `FreeIPA<Noun>Result`, where they returned an unnamed `PSCustomObject`; the properties are unchanged.
-  A script that tests the type name, or a format file keyed on it, sees the new names. (#81)
+  `FreeIPA<Noun>Result`, `New-TestEnvironment -Provider FreeIPA -PassThru` returns a
+  `FreeIPAEnvironmentResult` and `Remove-TestEnvironment -Provider FreeIPA -PassThru` a
+  `FreeIPATeardownResult`, where each returned an unnamed `PSCustomObject`; the properties are
+  unchanged. A script that tests the type name, or a format file keyed on it, sees the new names. (#81)
 
 - **The AD seed commands name the objects they return.** Under `-PassThru`, `New-ADTestOUStructure`,
   `New-ADTestUser`, `New-ADTestDevice`, `New-ADTestSecurityGroups`, `New-ADTestEdgeCase`,
@@ -42,15 +44,27 @@ All notable changes to this module are recorded here. Format follows
 - **The Authentik seed commands name the objects they return.** Under `-PassThru` the thirteen
   `New-Authentik*` step commands, from `New-AuthentikApplication` to `New-AuthentikUser`, return an
   `Authentik<Noun>Result` whose entries are each an `Authentik<Noun>`, where they returned an unnamed
-  `PSCustomObject`; the properties are unchanged. A script that tests the type name, or a format file
-  keyed on it, sees the new names. (#81)
+  `PSCustomObject`; the properties are unchanged. `New-TestEnvironment -Provider Authentik -PassThru`
+  returns an `AuthentikEnvironmentResult` and `Remove-TestEnvironment -Provider Authentik -PassThru`
+  an `AuthentikTeardownResult`. `Get-TestEnvironmentReport -Provider Authentik -PassThru` returns
+  the `AuthentikEnvironmentReport` it already did, and each row of a section is now an
+  `AuthentikReport<Noun>` named for its section, such as `AuthentikReportUser` or
+  `AuthentikReportNotificationRule`; the JSON, CSV and HTML files are unchanged. A script that tests
+  the type name, or a format file keyed on it, sees the new names. (#81)
 
-- **The PingOne seed commands name the objects they return.** Under `-PassThru`,
+- **The PingOne commands name the objects they return.** Under `-PassThru`,
   `New-PingOneProfileAttribute`, `New-PingOnePopulation`, `New-PingOneUser`, `New-PingOneGroup`,
   `New-PingOneResource` and `New-PingOneApplication` return a `PingOne<Noun>Result` whose entries are
-  each a `PingOne<Noun>`, where they returned an unnamed `PSCustomObject`; the properties are
-  unchanged. A script that tests the type name, or a format file keyed on it, sees the new names.
-  (#81)
+  each a `PingOne<Noun>`, where they returned an unnamed `PSCustomObject`. With `-Provider PingOne`,
+  `New-TestEnvironment -PassThru` returns a `PingOneEnvironmentResult` holding `PingOneEnvironmentStep`
+  entries and a `PingOneEnvironmentSummary`, `Remove-TestEnvironment -PassThru` returns a
+  `PingOneTeardownResult`, and the section rows of `Get-TestEnvironmentReport -PassThru` are
+  `PingOneReportAttribute`, `PingOneReportPopulation`, `PingOneReportGroup`, `PingOneReportUser`,
+  `PingOneReportResource` and `PingOneReportApplication`. A script that tests the type name, or a
+  format file keyed on it, sees the new names. The properties are unchanged but for two: an
+  application or group that a re-run found already present is listed with the same properties as one
+  it created, so a reused `PingOneApplication` now has `Protocol` and a reused `PingOneGroup` has
+  `Filter`, each read from PingOne. The six help pages list the properties of each entry. (#81)
 
 - **`Remove-TestEnvironment -Provider Entra` asks once, naming the tenant.** It asked about each
   object it was about to delete, so an interactive teardown asked hundreds of questions and none
@@ -215,10 +229,12 @@ All notable changes to this module are recorded here. Format follows
   every device was refused ended with no failure named. A step that writes an error is now
   `Failed`, keeps the objects it did create, and lists its errors in a new `Errors` property; the
   closing warning names it with its error count. A warning, such as a tenant without a free licence
-  or a directory that has not settled yet, still does not fail a step. The errors are passed on
-  once every step has run, so `-ErrorAction Stop` ends the command then rather than partway
-  through the tenant. The Entra seed commands now report an object they could not create, tag,
-  own, join, license, assign, place or give its extension values as a non-terminating error
+  or a directory that has not settled yet, still does not fail a step, and neither does a change
+  `-WhatIf` or a declined `-Confirm` kept from being attempted. A step that threw keeps the
+  objects and the errors it wrote before it did. Every error, the one a step threw included, is
+  passed on once every step has run, so `-ErrorAction Stop` ends the command then rather than
+  partway through the tenant. The Entra seed commands now report an object they could not create,
+  tag, own, join, license, assign, place or give its extension values as a non-terminating error
   rather than a warning, so a script that stops on errors stops on these too. (#273)
 
 - **`New-TestEnvironment -Provider AD` no longer reports success for a step that returned errors.**
