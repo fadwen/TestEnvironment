@@ -112,6 +112,42 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
+            It 'says <Expected> and still removes the policy when the unlink <Case>' -ForEach @(
+                @{ Case = 'worked'; Fails = $false; Expected = 'Unlinked from*'; Other = 'Could not unlink from*' }
+                @{ Case = 'failed'; Fails = $true; Expected = 'Could not unlink from*Access is denied*'; Other = 'Unlinked from*' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Fails = $Fails; Expected = $Expected; Other = $Other } {
+                    param($Fails, $Expected, $Other)
+
+                    Mock Write-Verbose { }
+                    Mock Get-GPO {
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
+                        [PSCustomObject]@{
+                            Id = [guid]'11111111-2222-3333-4444-555555555555'
+                            DisplayName = $script:TestPolicyName
+                            Description = $script:PolicyMarker
+                        }
+                    }
+                    Mock Get-GPInheritance {
+                        [PSCustomObject]@{ GpoLinks = @([PSCustomObject]@{ DisplayName = $script:TestPolicyName }) }
+                    }
+                    # Module scope, because a mock's body and filter run in scopes of their own.
+                    $script:UnlinkFails = $Fails
+                    $script:ExpectedLine = $Expected
+                    $script:OtherLine = $Other
+                    Mock Remove-GPLink {
+                        if ($script:UnlinkFails) { Write-Error 'Access is denied.' }
+                    }
+
+                    $null = Remove-ADEnvironment -Force
+
+                    Should-Invoke Remove-GPLink -Times 1 -Exactly
+                    Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { "$Message" -like $script:ExpectedLine }
+                    Should-NotInvoke Write-Verbose -ParameterFilter { "$Message" -like $script:OtherLine }
+                    Should-Invoke Remove-GPO -Times 1 -Exactly
+                }
+            }
+
             It 'leaves a same-named policy alone when the marker is absent' {
                 InModuleScope TestEnvironment {
                     Mock Get-GPO {
