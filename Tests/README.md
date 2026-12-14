@@ -22,7 +22,11 @@ table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CS
 count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
 the one line a test asserts is empty. Every provider's seed data suite and
-`Core\SeedPeople.Tests.ps1` dot-source it. `ModuleConnection.ps1` saves every provider connection
+`Core\SeedPeople.Tests.ps1` dot-source it. `RepositoryFile.ps1` gives the files of the repository
+without the copies of it that can sit in its folder: `Get-TestRepositoryFile` does not enter `.git`,
+the staged `out`, or a worktree or clone checked out below the root, which a plain recursive listing
+reads as this repository's own files. A test that walks the whole repository takes its list from it;
+the contract suite and `Get-DocumentedExample.ps1` do. `ModuleConnection.ps1` saves every provider connection
 the module holds and puts it back: a suite that sets `$script:EntraConnection` or any other inside
 `InModuleScope`, or calls a command that does without mocking it, such as `Disconnect-ADEnvironment`,
 calls `Save-TestModuleConnection` in its top-level `BeforeAll` and `Restore-TestModuleConnection` in

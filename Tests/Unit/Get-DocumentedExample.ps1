@@ -27,6 +27,9 @@ None.
 System.Collections.Hashtable.
 #>
 
+# The README walk below leaves out a checkout nested in the repository, as the contract tests do.
+. (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/RepositoryFile.ps1')
+
 
 function Get-DocumentedExample {
     <#
@@ -67,7 +70,7 @@ function Get-DocumentedExample {
 
     # The fenced PowerShell blocks of README files and of the help Markdown.
     $markdown = @(
-        Get-ChildItem -LiteralPath $ModuleRoot -Filter 'README.md' -Recurse -File |
+        Get-TestRepositoryFile -RepositoryRoot $ModuleRoot -Filter 'README.md' |
             Where-Object { $_.FullName -notmatch $excluded }
         Get-ChildItem -LiteralPath (Join-Path -Path $ModuleRoot -ChildPath 'docs') -Filter '*.md' -Recurse -File
     )
