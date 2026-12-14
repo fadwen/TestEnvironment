@@ -171,10 +171,12 @@ All notable changes to this module are recorded here. Format follows
   every device was refused ended with no failure named. A step that writes an error is now
   `Failed`, keeps the objects it did create, and lists its errors in a new `Errors` property; the
   closing warning names it with its error count. A warning, such as a tenant without a free licence
-  or a directory that has not settled yet, still does not fail a step. The errors are passed on
-  once every step has run, so `-ErrorAction Stop` ends the command then rather than partway
-  through the tenant. The Entra seed commands now report an object they could not create, tag,
-  own, join, license, assign, place or give its extension values as a non-terminating error
+  or a directory that has not settled yet, still does not fail a step, and neither does a change
+  `-WhatIf` or a declined `-Confirm` kept from being attempted. A step that threw keeps the
+  objects and the errors it wrote before it did. Every error, the one a step threw included, is
+  passed on once every step has run, so `-ErrorAction Stop` ends the command then rather than
+  partway through the tenant. The Entra seed commands now report an object they could not create,
+  tag, own, join, license, assign, place or give its extension values as a non-terminating error
   rather than a warning, so a script that stops on errors stops on these too. (#273)
 
 - **`New-TestEnvironment -Provider AD` no longer reports success for a step that returned errors.**

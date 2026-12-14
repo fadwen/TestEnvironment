@@ -139,8 +139,7 @@
                     Method = 'POST'
                     Path = '/servicePrincipals'
                     RetryOnNotFound = $true
-                    RetryOnErrorMatch = ('does not reference a valid application object|' +
-                        'backing application of the service principal being created must in the local tenant')
+                    RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
                     Body = @{
                         appId = $application.appId
                         tags = $tags
