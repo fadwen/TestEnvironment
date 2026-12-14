@@ -231,8 +231,10 @@
                 }
 
                 # Reset-SecretStore deletes every secret in the store as well as its configuration,
-                # so the action says both: it is the line -WhatIf prints.
-                if ($ResetSecretStore) {
+                # so the action says both: it is the line -WhatIf prints. It is not attempted
+                # after a lookup that failed, as Remove-ADEnvironment does not attempt it: a
+                # store that could not be read is not one to wipe.
+                if ($ResetSecretStore -and -not $lookupFailed) {
                     try {
                         Write-Verbose "Resetting SecretStore configuration..."
 

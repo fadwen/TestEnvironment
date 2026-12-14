@@ -48,10 +48,14 @@
         included, is passed on once every step has run, so -ErrorAction Stop ends the command
         then rather than partway through the tenant. With -PassThru the result is written before
         those errors, so a command further down the pipeline receives it even when
-        -ErrorAction Stop then ends this one. A variable assigned from the call stays empty in
-        that case, because the statement that assigns it is the one the error ends; use
-        -ErrorAction Continue to get the result and the errors both. A warning, such as a tenant without a free
-        licence or a directory that has not settled yet, does not fail a step.
+        -ErrorAction Stop then ends this one. A variable assigned from the call is not assigned
+        in that case, because the statement that assigns it is the one the error ends: it keeps
+        whatever it held before, which in a retry loop is the result of the previous run. To stop
+        and still have the result, name a variable with -OutVariable, which is filled before the
+        error ends the command, or pipe the call to the command that reads it. -ErrorAction
+        Continue gives the result and the errors both and does not stop. A warning, such as a
+        tenant without a free licence or a directory that has not settled yet, does not fail a
+        step.
 
         Re-running over an existing environment is safe but not a no-op. Administrative units,
         groups, guest users, applications, directory extensions, custom roles, role

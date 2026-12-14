@@ -47,14 +47,29 @@ function Get-TestRepositoryFile {
         [string]$Filter = '*.ps1'
     )
 
-    $root = (Convert-Path -LiteralPath $RepositoryRoot).TrimEnd('\', '/')
+    # A root that is not there, and a folder that cannot be read, end the walk whatever the
+    # caller's error preference is. A contract test that went on with a shorter list would pass
+    # for scripts it never judged.
+    try {
+        $root = (Convert-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).TrimEnd('\', '/')
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+
     $pending = [System.Collections.Generic.Stack[string]]::new()
     $pending.Push($root)
     while ($pending.Count -gt 0) {
         $folder = $pending.Pop()
-        Get-ChildItem -LiteralPath $folder -Filter $Filter -File
+        try {
+            $files = @(Get-ChildItem -LiteralPath $folder -Filter $Filter -File -ErrorAction Stop)
+            $children = @(Get-ChildItem -LiteralPath $folder -Directory -ErrorAction Stop)
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
 
-        foreach ($child in Get-ChildItem -LiteralPath $folder -Directory) {
+        $files
+
+        foreach ($child in $children) {
             if ($folder -eq $root -and $child.Name -in '.git', 'out') {
                 continue
             }

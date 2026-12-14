@@ -274,6 +274,22 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                     Should-NotInvoke Unregister-SecretVault
                 }
             }
+
+            It 'does not reset the store under -ResetSecretStore either' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretVault {
+                        throw [System.IO.IOException]::new('The vault registry file is in use.')
+                    }
+                    Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+                    Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
+                    Mock Reset-SecretStore { }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
+
+                    @($result.Errors) | Should-BeCollection -Count 1
+                    Should-NotInvoke Reset-SecretStore
+                }
+            }
         }
 
         # -GlobalVault was declared, documented with its own example, and threaded down from
