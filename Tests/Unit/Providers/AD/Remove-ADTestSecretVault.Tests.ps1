@@ -255,6 +255,27 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
             }
         }
 
+        Context 'A vault lookup that fails' {
+
+            It 'records the failure as an error, not as a vault that was already removed' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretVault {
+                        throw [System.IO.IOException]::new('The vault registry file is in use.')
+                    }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                    $result.VaultExists | Should-BeFalse
+                    $result.VaultRemoved | Should-BeFalse
+                    @($result.Errors) | Should-BeCollection -Count 1
+                    $result.Errors[0] | Should-BeLikeString "Could not look for vault 'V':*registry file is in use*"
+                    @($result.Warnings | Where-Object { $_ -like '*was not found*' }) | Should-BeCollection -Count 0
+                    Should-NotInvoke Remove-Secret
+                    Should-NotInvoke Unregister-SecretVault
+                }
+            }
+        }
+
         # -GlobalVault was declared, documented with its own example, and threaded down from
         # Remove-ADEnvironment, but never read. These pin it to actually being consulted:
         # the switch is meaningless again the moment nothing asserts on it.

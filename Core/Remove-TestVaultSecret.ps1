@@ -10,7 +10,9 @@
 
         A missing secret is not an error. Teardown runs this after the app has been deleted, and
         the common reason for the secret being absent is that a previous teardown already
-        removed it, which is the desired end state either way.
+        removed it, which is the desired end state either way. A vault that is not registered is
+        the same. A vault lookup that failed for any other reason is an error, because the secret
+        may still be there.
 
     .PARAMETER VaultName
         The vault to remove the secret from
@@ -45,7 +47,9 @@
 
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false
 
-    if (-not (Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue)) {
+    # Throws when the lookup itself failed, which the calling teardown reports: only a vault that
+    # is not registered means there is nothing to remove.
+    if (-not (Get-TestSecretVault -VaultName $VaultName)) {
         Write-Verbose "Vault '$VaultName' is not registered; nothing to remove."
         return $false
     }

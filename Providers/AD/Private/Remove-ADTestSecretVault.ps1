@@ -139,8 +139,16 @@
             }
 
             if ($modulesAvailable) {
-                # Check if vault exists
-                $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+                # Check if vault exists. A lookup that failed is recorded as an error and is not
+                # read as a vault that was already removed.
+                $existingVault = $null
+                $lookupFailed = $false
+                try {
+                    $existingVault = Get-TestSecretVault -VaultName $VaultName
+                } catch {
+                    $lookupFailed = $true
+                    $result.Errors.Add("Could not look for vault '$VaultName': $($_.Exception.Message)")
+                }
 
                 if ($existingVault) {
                     $result.VaultExists = $true
@@ -217,7 +225,7 @@
                         $result.Errors.Add($errorMsg)
                         Write-Error $errorMsg
                     }
-                } else {
+                } elseif (-not $lookupFailed) {
                     Write-Verbose "Vault '$VaultName' does not exist - nothing to remove"
                     $result.Warnings.Add("Vault '$VaultName' was not found (may have been already removed)")
                 }

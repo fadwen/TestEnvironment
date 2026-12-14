@@ -594,10 +594,19 @@
                                 Guid = $testGpo.Id
                                 Target = $policy.LinkTarget
                                 ErrorAction = 'SilentlyContinue'
+                                ErrorVariable = 'gpLinkFailure'
                             }
                             Remove-GPLink @gpLinkArgs |
                                 Out-Null
-                            Write-Verbose "Unlinked from $($policy.LinkTarget)"
+                            # Remove-GPO below drops the link with the policy, so a link that
+                            # could not be removed here is not an error; the line only has to
+                            # say what happened.
+                            if (@($gpLinkFailure).Count -gt 0) {
+                                Write-Verbose ("Could not unlink from $($policy.LinkTarget): " +
+                                    "$(@($gpLinkFailure)[0].Exception.Message)")
+                            } else {
+                                Write-Verbose "Unlinked from $($policy.LinkTarget)"
+                            }
                         }
 
                         Remove-GPO -Guid $testGpo.Id -ErrorAction Stop
@@ -951,9 +960,19 @@
                 # not the vault is still there. The question is not gated by anything discovery
                 # found, so on a machine with no vault it was the one ShouldProcess a run reached
                 # whatever the domain held. The lookup is the one Remove-ADTestSecretVault makes.
+                #
+                # A lookup that failed is not a vault that is absent. Like the directory searches
+                # above, it means this step does not know what it left behind, so it is reported
+                # and the step does nothing more: neither the removal nor the reset is attempted
+                # on a store that could not be read.
                 $existingVault = $null
-                if (Get-Command -Name Get-SecretVault -ErrorAction SilentlyContinue) {
-                    $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+                $vaultLookupFailed = $false
+                try {
+                    $existingVault = Get-TestSecretVault -VaultName $VaultName
+                } catch {
+                    $vaultLookupFailed = $true
+                    Write-Warning "Error looking for SecretStore vault '$VaultName': $($_.Exception.Message)"
+                    $script:Errors.Add("SecretStore vault search error: $($_.Exception.Message)")
                 }
 
                 # Same fix as the AD guards above. This one mattered doubly: with -Force the
@@ -962,14 +981,14 @@
                 $vaultAction = @(
                     if ($null -ne $existingVault) {
                         'Remove the vault and the secrets this module stored in it'
-                    } else {
+                    } elseif (-not $vaultLookupFailed) {
                         Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
                     }
                     if ($ResetSecretStore) {
                         'Delete every secret in the SecretStore and reset it to no authentication'
                     }
                 ) -join '; '
-                $hasVaultWork = $null -ne $existingVault -or $ResetSecretStore
+                $hasVaultWork = -not $vaultLookupFailed -and ($null -ne $existingVault -or $ResetSecretStore)
                 if ($hasVaultWork -and $PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", $vaultAction)) {
                     $removeADTestSecretVaultArgs2 = @{
                         VaultName = $VaultName
