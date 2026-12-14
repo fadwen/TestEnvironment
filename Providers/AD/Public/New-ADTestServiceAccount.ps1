@@ -69,6 +69,7 @@
         # kept nowhere, and a later run could not make them again because it skips an account
         # that exists.
         $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        $results = $null
         try {
             Write-TestMessage -Message "Creating Active Directory Test Service Accounts" -Type Header
             Write-TestMessage -Message "Loading service account data from CSV..." -Type Info
@@ -316,6 +317,7 @@
                     # The whole cleanup is in a try of its own. A lookup that throws here, as
                     # one does when the controller has stopped answering, would otherwise leave
                     # the loop and take the passwords of every account already made with it.
+                    $orphanFound = $false
                     try {
                         $ownTag = (Get-ADTestSeedMarker).Tag
                         if (-not $WhatIfPreference -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
@@ -327,14 +329,23 @@
                             }
                             $orphan = Get-ADUser @userArgs
                             if ($orphan -and $orphan.adminDescription -eq $ownTag) {
+                                $orphanFound = $true
                                 Remove-ADUser -Identity $orphan -Confirm:$false -ErrorAction Stop
                                 Write-Verbose ("Removed the half-created account " +
                                     "$($serviceAccount.SamAccountName) so the next run can retry it")
                             }
                         }
                     } catch {
-                        $script:Errors.Add(("Could not remove the half-created account " +
-                            "$($serviceAccount.SamAccountName): $($_.Exception.Message)"))
+                        # Two different things to go and look at. A lookup that failed has found
+                        # no account, and when the controller is down there is one such line for
+                        # each remaining account, none of which was made.
+                        $cleanupFailure = if ($orphanFound) {
+                            'Could not remove the half-created account'
+                        } else {
+                            'Could not check whether a half-created account was left behind for'
+                        }
+                        $script:Errors.Add(("$cleanupFailure $($serviceAccount.SamAccountName): " +
+                            "$($_.Exception.Message)"))
                     }
                 }
             }
@@ -376,11 +387,9 @@
                 Errors = $script:Errors.ToArray()
             }
 
-            # Display summary or return results. The result is written, not returned with a
-            # return: the errors for the accounts that failed follow it, below.
-            if ($PassThru) {
-                [PSCustomObject]$results
-            } else {
+            # The summary, when no result was asked for. The result itself is written after
+            # this try.
+            if (-not $PassThru) {
                 Write-TestMessage -Message "Service Account Creation Summary" -Type Success
                 Write-Host "  Accounts Created: $($results.CreatedAccounts)" -ForegroundColor Green
                 Write-Host "  Accounts Skipped: $($results.SkippedAccounts)" -ForegroundColor Yellow
@@ -412,6 +421,13 @@
 
         } catch {
             Write-Error "Failed to create service accounts: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        # The result, after the try: written inside it, an error from a command further down
+        # the caller's pipeline would arrive in the catch above and be reported as this step's
+        # failure, and the errors below would never be written.
+        if ($PassThru -and $null -ne $results) {
+            [PSCustomObject]$results
         }
 
         # After the try, so that an error a caller turns into a terminating one is this one and
