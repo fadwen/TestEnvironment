@@ -16,10 +16,10 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
-- **`New-ADTestServiceAccount -PassThru` returns an `ADTestServiceAccountResult`.** It was documented and
-  declared as a hashtable and returned an unnamed `PSCustomObject`; the AD seed and teardown results
-  behind `New-TestEnvironment` and `Remove-TestEnvironment` are now `ADEnvironmentResult` and
-  `ADTeardownResult` in the same way. The properties are unchanged. (#81)
+- **`New-ADTestServiceAccount -PassThru` returns an `ADTestServiceAccountResult`.** It was declared as
+  a hashtable, documented as a `PSObject`, and returned an unnamed `PSCustomObject`; the AD seed and
+  teardown results behind `New-TestEnvironment` and `Remove-TestEnvironment` are now
+  `ADEnvironmentResult` and `ADTeardownResult` in the same way. The properties are unchanged. (#81)
 
 - **The Okta seed commands name the objects they return.** Under `-PassThru` the eleven `New-Okta*`
   step commands, from `New-OktaApp` to `New-OktaUserType`, return an `Okta<Noun>Result` whose entries
