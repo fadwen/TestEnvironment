@@ -109,6 +109,9 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                     @(Get-OneLoginSeededObject -Type Apps -Connection $script:TestConnection).id | Should-BeCollection @(1)
                     $unproven = @(Get-OneLoginSeededObject -Type Apps -Unproven -Connection $script:TestConnection)
                     $unproven.Id | Should-BeCollection @('3')
+                    $unproven[0] | Should-HaveType 'OneLoginUnprovenObject'
+                    $unproven[0].Type | Should-Be 'Apps'
+                    $unproven[0].Name | Should-Be 'ZZ-TEST-Made by a person'
                     $unproven[0].Reason | Should-MatchString 'seed tag'
                 }
             }

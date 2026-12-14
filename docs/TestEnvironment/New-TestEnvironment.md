@@ -140,7 +140,7 @@ The Authentik seed result, when -PassThru is mirrored through and supplied: Corr
 
 The Entra seed result, when -PassThru is mirrored through and supplied: TenantId, TenantName, Prefix, UpnSuffix, TotalCount, and Steps, where each step has Step, Status, Count, Items, Error, Errors and Reason. Nothing is written to the pipeline without -PassThru.
 
-The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.
+The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run Users reports 0.
 
 ### FreeIPAEnvironmentResult
 

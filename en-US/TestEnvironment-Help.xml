@@ -771,7 +771,7 @@ accounts.</maml:para>
           <maml:name>ADTestSecretInfo</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>With -ListSecrets, one object per stored secret carrying its name and metadata rather than the password itself.</maml:para>
+          <maml:para>With -ListSecrets, one object per stored secret carrying its name and metadata rather than the password itself: SecretName, and from the metadata ServiceAccount, CreatedDate, StoredDate, Description, Department, ExpirationDate, CorrelationId and Source. IsExpired is true when ExpirationDate has passed.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -1870,7 +1870,9 @@ controller's capacity.</maml:para>
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
 count the computers made and those that already existed, of TotalDevices. OwnersNotFound names
 the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
-each device that could not be created or given its owner; the step succeeded when it is empty.</maml:para>
+each device that could not be created or given its owner; the step succeeded when it is empty.
+CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the
+devices were divided among the jobs.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2304,7 +2306,7 @@ See the note about extensionAttribute below.</maml:para>
           <maml:name>ADTestEdgeCaseResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: one entry per edge case, recording what it created and where.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run, EdgeCaseRoot is the distinguished name of the organizational unit the edge cases live under, and Requested is the value of -EdgeCase. Created holds one entry per edge case that was made, with its name in EdgeCase and what was made in Detail. Errors holds one message for each edge case that could not be made; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2519,7 +2521,7 @@ account hardening finds a realistic object to read.</maml:para>
           <maml:name>ADTestGroupPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: the GPO created, the OU it was linked to and the number of accounts it denies.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object. CorrelationId identifies the run and Name is the name of the GPO. Created is true when this run created the GPO and false when it reused one, Linked is true when the GPO is linked, LinkTarget is the distinguished name of the OU it is linked to, and AccountCount is the number of accounts it denies logon. Errors holds a message for each failure, and Warnings the reason when the run stopped before writing the policy; the step succeeded when Errors is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3067,7 +3069,7 @@ the MemberOfGroup column, since that is member assignment too.</maml:para>
           <maml:name>ADTestSecurityGroupsResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation and membership counts, with any failures.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3610,7 +3612,8 @@ A manager left out by the tier is not set, rather than looked for and reported m
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count
 the accounts made and those that already existed, of TotalUsers; ManagersSet and PhotosAdded count
 the managers and photos written. Errors holds one message for each user, manager or photo that
-could not be written; the step succeeded when it is empty.</maml:para>
+could not be written; the step succeeded when it is empty. CorrelationId identifies the run, and
+BatchesProcessed, BatchSize and ThrottleLimit record how the users were divided among the jobs.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -15952,7 +15955,7 @@ With -Tier Bulk alone no role is created, so the apps are created and granted to
           <maml:name>OneLoginAppResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ReusedApps, GrantsApplied, Apps and Errors. Apps carries each app's key, name, id and connector, and never a client secret. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ReusedApps, GrantsApplied, SecretsSaved, SecretsUnavailable, Apps and Errors. SecretsSaved is the number of client secrets this run saved, which is 0 without -SaveAppSecret. SecretsUnavailable holds the key of each confidential app whose secret -SaveAppSecret could not save because the app already existed; a secret that OneLogin did not return for a new app, or that could not be written, is reported in Errors. Apps carries each app's key, name, id and connector. No property holds a client secret. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18132,7 +18135,7 @@ All of them by default.</maml:para>
           <maml:name>PingOneApplicationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalApplications, CreatedApplications, ReusedApplications, GrantsApplied, Applications and Errors. Each entry in Applications is a PingOneApplication. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalApplications, CreatedApplications, ReusedApplications, GrantsApplied, Applications and Errors. Each entry in Applications is a PingOneApplication with Key, Name, Id and Protocol, whether this run created the application or found it already present; Protocol is the one PingOne holds for an application that was found. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18336,7 +18339,7 @@ All of them by default.</maml:para>
           <maml:name>PingOneGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, ReusedGroups, NestingsApplied, Groups and Errors. Each entry in Groups is a PingOneGroup. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, ReusedGroups, NestingsApplied, Groups and Errors. Each entry in Groups is a PingOneGroup with Key, Name, Id and Filter, whether this run created the group or found it already present; Filter is the membership filter of a dynamic group and empty for a static one. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18527,7 +18530,7 @@ All of them by default.</maml:para>
           <maml:name>PingOnePopulationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalPopulations, CreatedPopulations, ReusedPopulations, Populations and Errors. Each entry in Populations is a PingOnePopulation. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalPopulations, CreatedPopulations, ReusedPopulations, Populations and Errors. Each entry in Populations is a PingOnePopulation with Key, Name and Id, whether this run created the population or found it already present. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18728,7 +18731,7 @@ All of them by default.</maml:para>
           <maml:name>PingOneProfileAttributeResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with SchemaId, TotalAttributes, CreatedAttributes, ExistingAttributes, Attributes and Errors. Each entry in Attributes is a PingOneProfileAttribute. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with SchemaId, TotalAttributes, CreatedAttributes, ExistingAttributes, Attributes and Errors. Each entry in Attributes is a PingOneProfileAttribute with Name, Id and Type, one for each attribute this run created; an attribute that already existed is counted in ExistingAttributes and has no entry. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -18921,7 +18924,7 @@ All of them by default.</maml:para>
           <maml:name>PingOneResourceResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Each entry in Resources is a PingOneResource. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Each entry in Resources is a PingOneResource with Key, Name and Id, whether this run created the resource or found it already present. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19166,7 +19169,7 @@ Both by default.</maml:para>
           <maml:name>PingOneUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, MembershipsApplied, Users and Errors. Each entry in Users is a PingOneUser. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, MembershipsApplied, Users and Errors. Each entry in Users is a PingOneUser with Key, Username and Id, whether this run created the user or found it already present. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19332,7 +19335,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
         <maml:description>
           <maml:para>The Entra seed result, when -PassThru is mirrored through and supplied: TenantId, TenantName, Prefix, UpnSuffix, TotalCount, and Steps, where each step has Step, Status, Count, Items, Error, Errors and Reason. Nothing is written to the pipeline without -PassThru.
 
-The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run those two report 0.</maml:para>
+The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run Users reports 0.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
