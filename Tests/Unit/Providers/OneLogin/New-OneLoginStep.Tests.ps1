@@ -41,9 +41,9 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
-    BeforeAll {
-        # Each feature's arrangement, dot-sourced by every context that tests it.
-        $script:ArrangeNewOneLoginMapping = {
+    Context 'New-OneLoginMapping' {
+
+        BeforeEach {
             InModuleScope TestEnvironment {
                 Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } {
                     [PSCustomObject]@{ id = 31; name = 'ZZ-TEST-Finance' }
@@ -53,7 +53,51 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'mappings' } { $script:Sent.Add($Body); [PSCustomObject]@{ id = 1 } }
             }
         }
-        $script:ArrangeNewOneLoginUser = {
+
+        Context 'Parameter Validation' {
+
+            It 'has no parameter that could leave the gate out or widen the match' {
+                InModuleScope TestEnvironment {
+                    @((Get-Command New-OneLoginMapping).Parameters.Keys | Where-Object { $_ -match 'Gate|Match|Condition|Ungated' }) | Should-BeCollection -Count 0
+                }
+            }
+        }
+
+        Context 'Core Functionality' {
+
+            It 'gates every mapping on the seed tag with match all, and adds only a role' {
+                InModuleScope TestEnvironment {
+                    $null = New-OneLoginMapping -Confirm:$false
+                    $script:Sent.Count | Should-Be 2
+                    foreach ($body in $script:Sent) {
+                        $body.match | Should-Be 'all'
+                        @($body.conditions | Where-Object { $_.source -ceq 'custom_attribute_zztest_seed_tag' -and $_.operator -eq '=' -and $_.value -ceq 'ZZ-TEST-seed' }) | Should-BeCollection -Count 1
+                        @($body.actions | ForEach-Object action) | Should-BeCollection @('add_role')
+                    }
+                    ($script:Sent | Where-Object { $_.enabled }).actions[0].value | Should-BeCollection @('31')
+                }
+            }
+        }
+
+        Context 'Error Handling' {
+
+            It 'refuses to reuse a prefixed mapping someone made without the gate' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'mappings' -and -not $Query } {
+                        , @([PSCustomObject]@{ id = 9; name = 'ZZ-TEST-Finance department gets Finance'; match = 'all'; enabled = $true; conditions = @([PSCustomObject]@{ source = 'department'; operator = '='; value = 'Finance' }) })
+                    }
+                    $result = New-OneLoginMapping -Key finance-dept -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginMappingResult'
+                    $result.Errors[0] | Should-MatchString 'without the seed-tag condition'
+                    $script:Sent | Should-BeCollection -Count 0
+                }
+            }
+        }
+    }
+
+    Context 'New-OneLoginUser' {
+
+        BeforeEach {
             InModuleScope TestEnvironment {
                 $script:NextId = 5000
                 # One person already seeded, exactly as the data describes her; nothing else in the
@@ -106,82 +150,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 Mock Start-Sleep { }
             }
         }
-        $script:ArrangeTheStepsThatCouldReachOutOfTheSeedAndDoNot = {
-            InModuleScope TestEnvironment {
-                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } { [PSCustomObject]@{ id = 4001; username = 'zz-test-awhitfield' } }
-                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } {
-                    [PSCustomObject]@{ id = 31; name = 'ZZ-TEST-All Staff' }
-                    [PSCustomObject]@{ id = 32; name = 'ZZ-TEST-Engineering' }
-                    [PSCustomObject]@{ id = 33; name = 'ZZ-TEST-Finance' }
-                    [PSCustomObject]@{ id = 34; name = 'ZZ-TEST-Contractors' }
-                }
-                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Apps' } {
-                    foreach ($name in 'Expenses Web', 'Payroll Console', 'Contractor Portal SPA', 'Field App', 'Wiki SAML') { [PSCustomObject]@{ id = 700 + $name.Length; name = "ZZ-TEST-$name" } }
-                }
-                Mock Invoke-OneLoginRequest -ParameterFilter { $Method -in 'POST', 'PUT' } { $script:Sent.Add([PSCustomObject]@{ Path = $Path; Body = $Body; Method = $Method }); [PSCustomObject]@{ id = 99 } }
-            }
-        }
-    }
 
-    Context 'Parameter Validation' {
-
-        Context 'New-OneLoginMapping' {
-
-            BeforeEach {
-                . $script:ArrangeNewOneLoginMapping
-            }
-
-            It 'has no parameter that could leave the gate out or widen the match' {
-                InModuleScope TestEnvironment {
-                    @((Get-Command New-OneLoginMapping).Parameters.Keys | Where-Object { $_ -match 'Gate|Match|Condition|Ungated' }) | Should-BeCollection -Count 0
-                }
-            }
-        }
-
-        Context 'The steps that could reach out of the seed, and do not' {
-
-            BeforeEach {
-                . $script:ArrangeTheStepsThatCouldReachOutOfTheSeedAndDoNot
-            }
-
-            It 'has no parameter on any step that could loosen what keeps the seed in' {
-                InModuleScope TestEnvironment {
-                    foreach ($command in 'New-OneLoginPolicy', 'New-OneLoginApiAuthorization', 'New-OneLoginAppRule', 'New-OneLoginSmartHook', 'New-OneLoginSelfRegistration', 'New-OneLoginMfaFactor', 'New-OneLoginMapping', 'New-OneLoginUser') {
-                        @((Get-Command $command).Parameters.Keys | Where-Object { $_ -match 'Enable|Disable|Default|Moderat|Domain|Gate|Condition|Admin|Verified|Group$|Role$' }) |
-                            Should-BeCollection -Count 0 -Because "$command must not be able to reach beyond the seed"
-                    }
-                }
-            }
-        }
-    }
-
-    Context 'Core Functionality' {
-
-        Context 'New-OneLoginMapping' {
-
-            BeforeEach {
-                . $script:ArrangeNewOneLoginMapping
-            }
-
-            It 'gates every mapping on the seed tag with match all, and adds only a role' {
-                InModuleScope TestEnvironment {
-                    $null = New-OneLoginMapping -Confirm:$false
-                    $script:Sent.Count | Should-Be 2
-                    foreach ($body in $script:Sent) {
-                        $body.match | Should-Be 'all'
-                        @($body.conditions | Where-Object { $_.source -ceq 'custom_attribute_zztest_seed_tag' -and $_.operator -eq '=' -and $_.value -ceq 'ZZ-TEST-seed' }) | Should-BeCollection -Count 1
-                        @($body.actions | ForEach-Object action) | Should-BeCollection @('add_role')
-                    }
-                    ($script:Sent | Where-Object { $_.enabled }).actions[0].value | Should-BeCollection @('31')
-                }
-            }
-        }
-
-        Context 'New-OneLoginUser' {
-
-            BeforeEach {
-                . $script:ArrangeNewOneLoginUser
-            }
+        Context 'Core Functionality' {
 
             It 'waits until OneLogin shows every grant it sent, and says so if it never does' {
                 InModuleScope TestEnvironment {
@@ -342,11 +312,53 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        Context 'The steps that could reach out of the seed, and do not' {
+        Context 'Error Handling' {
 
-            BeforeEach {
-                . $script:ArrangeTheStepsThatCouldReachOutOfTheSeedAndDoNot
+            It 'says when OneLogin left a person it was asked to approve unlicensed' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } {
+                        if ($script:Sent.Count -gt 0) {
+                            [PSCustomObject]@{ id = 5001; username = 'zz-test-jnino'; status = 1; state = 3 }
+                        }
+                    }
+                    $result = New-OneLoginUser -Username jnino -PassThru -Confirm:$false
+                    @($result.Errors | Where-Object { $_ -like '1 person(s) the data approves were made Unlicensed*zz-test-jnino*' }) | Should-BeCollection -Count 1
+                }
             }
+        }
+    }
+
+    Context 'The steps that could reach out of the seed, and do not' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } { [PSCustomObject]@{ id = 4001; username = 'zz-test-awhitfield' } }
+                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } {
+                    [PSCustomObject]@{ id = 31; name = 'ZZ-TEST-All Staff' }
+                    [PSCustomObject]@{ id = 32; name = 'ZZ-TEST-Engineering' }
+                    [PSCustomObject]@{ id = 33; name = 'ZZ-TEST-Finance' }
+                    [PSCustomObject]@{ id = 34; name = 'ZZ-TEST-Contractors' }
+                }
+                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Apps' } {
+                    foreach ($name in 'Expenses Web', 'Payroll Console', 'Contractor Portal SPA', 'Field App', 'Wiki SAML') { [PSCustomObject]@{ id = 700 + $name.Length; name = "ZZ-TEST-$name" } }
+                }
+                Mock Invoke-OneLoginRequest -ParameterFilter { $Method -in 'POST', 'PUT' } { $script:Sent.Add([PSCustomObject]@{ Path = $Path; Body = $Body; Method = $Method }); [PSCustomObject]@{ id = 99 } }
+            }
+        }
+
+        Context 'Parameter Validation' {
+
+            It 'has no parameter on any step that could loosen what keeps the seed in' {
+                InModuleScope TestEnvironment {
+                    foreach ($command in 'New-OneLoginPolicy', 'New-OneLoginApiAuthorization', 'New-OneLoginAppRule', 'New-OneLoginSmartHook', 'New-OneLoginSelfRegistration', 'New-OneLoginMfaFactor', 'New-OneLoginMapping', 'New-OneLoginUser') {
+                        @((Get-Command $command).Parameters.Keys | Where-Object { $_ -match 'Enable|Disable|Default|Moderat|Domain|Gate|Condition|Admin|Verified|Group$|Role$' }) |
+                            Should-BeCollection -Count 0 -Because "$command must not be able to reach beyond the seed"
+                    }
+                }
+            }
+        }
+
+        Context 'Core Functionality' {
 
             It 'attaches a policy only to groups the seed may use, never makes it the default, and leaves a real group alone' {
                 InModuleScope TestEnvironment {
@@ -476,7 +488,24 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        Context 'New-OneLoginGroup and New-OneLoginCustomAttribute' {
+        Context 'Error Handling' {
+
+            It 'refuses a same-named policy it cannot prove, and attaches it to nothing' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Groups' } { [PSCustomObject]@{ id = 610; name = 'ZZ-TEST-Seattle HQ' } }
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Policies' } { }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'policies' } { , @([PSCustomObject]@{ id = 5; name = 'ZZ-TEST-Strict Office'; is_default = $false }) }
+                    $result = New-OneLoginPolicy -Key strict-office -PassThru -Confirm:$false
+                    $result.Errors[0] | Should-MatchString 'left alone'
+                    $script:Sent | Should-BeCollection -Count 0
+                }
+            }
+        }
+    }
+
+    Context 'New-OneLoginGroup and New-OneLoginCustomAttribute' {
+
+        Context 'Core Functionality' {
 
             It 'creates every group in scope under the prefix and reports what it created' {
                 InModuleScope TestEnvironment {
@@ -505,24 +534,11 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
         }
+    }
 
-        Context 'New-OneLoginRole and New-OneLoginApp' {
+    Context 'New-OneLoginRole and New-OneLoginApp' {
 
-            It 'leaves a prefixed role that holds somebody else alone, and creates the rest' {
-                InModuleScope TestEnvironment {
-                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'roles' } {
-                        [PSCustomObject]@{ id = 31; name = 'ZZ-TEST-All Staff'; users = @(900000001) }
-                    }
-                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } { }
-                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'roles' } { $script:Sent.Add($Body.name); [PSCustomObject]@{ id = 40 } }
-
-                    $result = New-OneLoginRole -PassThru -Confirm:$false
-                    $result | Should-HaveType 'OneLoginRoleResult'
-                    $result.Errors[0] | Should-MatchString "'ZZ-TEST-All Staff' already exists and holds"
-                    $script:Sent | Should-NotContainCollection 'ZZ-TEST-All Staff'
-                    $script:Sent.Count | Should-Be 3
-                }
-            }
+        Context 'Core Functionality' {
 
             It 'keeps no client secret, gives a public client PKCE, and grants apps to seeded roles as one JSON array per role' {
                 InModuleScope TestEnvironment {
@@ -558,67 +574,24 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
         }
-    }
 
-    Context 'Error Handling' {
+        Context 'Error Handling' {
 
-        Context 'New-OneLoginMapping' {
-
-            BeforeEach {
-                . $script:ArrangeNewOneLoginMapping
-            }
-
-            It 'refuses to reuse a prefixed mapping someone made without the gate' {
+            It 'leaves a prefixed role that holds somebody else alone, and creates the rest' {
                 InModuleScope TestEnvironment {
-                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'mappings' -and -not $Query } {
-                        , @([PSCustomObject]@{ id = 9; name = 'ZZ-TEST-Finance department gets Finance'; match = 'all'; enabled = $true; conditions = @([PSCustomObject]@{ source = 'department'; operator = '='; value = 'Finance' }) })
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'roles' } {
+                        [PSCustomObject]@{ id = 31; name = 'ZZ-TEST-All Staff'; users = @(900000001) }
                     }
-                    $result = New-OneLoginMapping -Key finance-dept -PassThru -Confirm:$false
-                    $result | Should-HaveType 'OneLoginMappingResult'
-                    $result.Errors[0] | Should-MatchString 'without the seed-tag condition'
-                    $script:Sent | Should-BeCollection -Count 0
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } { }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'roles' } { $script:Sent.Add($Body.name); [PSCustomObject]@{ id = 40 } }
+
+                    $result = New-OneLoginRole -PassThru -Confirm:$false
+                    $result | Should-HaveType 'OneLoginRoleResult'
+                    $result.Errors[0] | Should-MatchString "'ZZ-TEST-All Staff' already exists and holds"
+                    $script:Sent | Should-NotContainCollection 'ZZ-TEST-All Staff'
+                    $script:Sent.Count | Should-Be 3
                 }
             }
-        }
-
-        Context 'New-OneLoginUser' {
-
-            BeforeEach {
-                . $script:ArrangeNewOneLoginUser
-            }
-
-            It 'says when OneLogin left a person it was asked to approve unlicensed' {
-                InModuleScope TestEnvironment {
-                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } {
-                        if ($script:Sent.Count -gt 0) {
-                            [PSCustomObject]@{ id = 5001; username = 'zz-test-jnino'; status = 1; state = 3 }
-                        }
-                    }
-                    $result = New-OneLoginUser -Username jnino -PassThru -Confirm:$false
-                    @($result.Errors | Where-Object { $_ -like '1 person(s) the data approves were made Unlicensed*zz-test-jnino*' }) | Should-BeCollection -Count 1
-                }
-            }
-        }
-
-        Context 'The steps that could reach out of the seed, and do not' {
-
-            BeforeEach {
-                . $script:ArrangeTheStepsThatCouldReachOutOfTheSeedAndDoNot
-            }
-
-            It 'refuses a same-named policy it cannot prove, and attaches it to nothing' {
-                InModuleScope TestEnvironment {
-                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Groups' } { [PSCustomObject]@{ id = 610; name = 'ZZ-TEST-Seattle HQ' } }
-                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Policies' } { }
-                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'policies' } { , @([PSCustomObject]@{ id = 5; name = 'ZZ-TEST-Strict Office'; is_default = $false }) }
-                    $result = New-OneLoginPolicy -Key strict-office -PassThru -Confirm:$false
-                    $result.Errors[0] | Should-MatchString 'left alone'
-                    $script:Sent | Should-BeCollection -Count 0
-                }
-            }
-        }
-
-        Context 'New-OneLoginRole and New-OneLoginApp' {
 
             It 'names the trial''s limit when OneLogin refuses a role for the plan' {
                 InModuleScope TestEnvironment {

@@ -1,0 +1,178 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    An application whose service principal or assignment Graph refuses is an error the seed
+    counts as a failed step. An assignment that is already there is a re-run, and an assignee
+    nobody seeded is a gap in the data the step warns about and goes on from.
+
+    The service principal is asked for moments after its application is created, and Graph
+    answers that race in two wordings. The retry matches the message, so a change to either
+    wording here turns the retry off with nothing else failing; the first test pins both.
+#>
+
+BeforeAll {
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    if (-not (Get-Module -Name TestEnvironment)) {
+        Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+}
+
+Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; GraphBaseUri = 'https://graph.microsoft.com' } }
+            Mock Get-EntraSeedMarker {
+                [PSCustomObject]@{
+                    Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; UpnSuffix = 'lab.example.com'
+                    Description = '[ZZ-TEST-seed]'
+                }
+            }
+            Mock Write-TestProgress { }
+            Mock Get-EntraSeedData {
+                [PSCustomObject]@{
+                    Key = 'app-assigned'; DisplayName = 'Expense Portal'; SignInAudience = 'AzureADMyOrg'
+                    CreateServicePrincipal = 'TRUE'; Tags = ''; AppRoleAssignments = 'dept-finance;praghunathan'
+                    WebRedirectUris = 'https://example.com/entralab/expense/callback'; SpaRedirectUris = ''
+                    Purpose = 'x'
+                }
+            }
+            Mock Get-EntraSeededObject {
+                if ($Type -eq 'AdministrativeUnits') {
+                    [PSCustomObject]@{ id = 'au-apps'; displayName = 'ZZ-TEST-Applications' }
+                }
+            }
+            Mock Add-EntraUnitMember { @($ObjectId).Count }
+
+            # Keys nobody seeded resolve to nothing, as either kind.
+            $script:TestUnseeded = @()
+            Mock Resolve-EntraSeededId {
+                if ($script:TestUnseeded -contains $Key) { return $null }
+                "id-$Key"
+            }
+
+            $script:TestPrincipalRefusal = $null
+            $script:TestAssignmentRefusal = $null
+            $script:TestPrincipalRequests = [System.Collections.Generic.List[object]]::new()
+            Mock Invoke-EntraRequest {
+                if ($Path -eq '/applications') {
+                    return [PSCustomObject]@{ id = 'app-1'; appId = '11111111-2222-3333-4444-555555555555' }
+                }
+                if ($Path -eq '/servicePrincipals') {
+                    $script:TestPrincipalRequests.Add([PSCustomObject]@{
+                            RetryOnErrorMatch = $RetryOnErrorMatch
+                            RetryOnNotFound = [bool]$RetryOnNotFound
+                        })
+                    if ($script:TestPrincipalRefusal) { throw $script:TestPrincipalRefusal }
+                    return [PSCustomObject]@{ id = 'sp-1' }
+                }
+                if ($Path -like '*/appRoleAssignedTo' -and $script:TestAssignmentRefusal) {
+                    throw $script:TestAssignmentRefusal
+                }
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'retries the service principal on both wordings Graph gives the replication race' {
+            InModuleScope TestEnvironment {
+                $null = New-EntraApplication -PassThru -ErrorAction Continue
+
+                $script:TestPrincipalRequests | Should-BeCollection -Count 1
+                $pattern = $script:TestPrincipalRequests[0].RetryOnErrorMatch
+                $script:TestPrincipalRequests[0].RetryOnNotFound | Should-BeTrue
+
+                # The 400, and the 403 in Graph's own words: it says "must in", not "must be in".
+                $badRequest = 'Request_BadRequest: The appId does not reference a valid application object.'
+                $forbidden = 'backing application of the service principal being created must in the local tenant'
+                $badRequest | Should-MatchString $pattern
+                $forbidden | Should-MatchString $pattern
+
+                # A refusal that is not the race is not retried.
+                $denied = 'Authorization_RequestDenied: Insufficient privileges to complete the operation.'
+                $denied | Should-NotMatchString $pattern
+            }
+        }
+
+        It 'creates the application, its service principal and its assignments without an error' {
+            InModuleScope TestEnvironment {
+                $output = @(New-EntraApplication -PassThru -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-HaveType 'EntraApplication'
+                $output[0].ServicePrincipalId | Should-Be 'sp-1'
+                Should-Invoke -CommandName Invoke-EntraRequest -Times 2 -Exactly -ParameterFilter {
+                    $Path -eq '/servicePrincipals/sp-1/appRoleAssignedTo'
+                }
+            }
+        }
+
+        It 'takes an assignment that already exists as there, and writes no error for it' {
+            InModuleScope TestEnvironment {
+                $script:TestAssignmentRefusal = 'Request_BadRequest: Permission being assigned already exists on the object'
+
+                $output = @(New-EntraApplication -PassThru -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-HaveType 'EntraApplication'
+            }
+        }
+
+        It 'warns, and writes no error, for an assignee that was not seeded' {
+            InModuleScope TestEnvironment {
+                $script:TestUnseeded = @('praghunathan')
+
+                $output = @(New-EntraApplication -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-HaveType 'EntraApplication'
+                $warnings | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString "*assigns 'praghunathan', which matches no seeded user*"
+            }
+        }
+
+        It 'sends nothing and writes no error under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $output = @(New-EntraApplication -PassThru -WhatIf -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 0
+                Should-Invoke -CommandName Invoke-EntraRequest -Times 0 -Exactly
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'reports a service principal Graph refused as an error and still returns the application' {
+            InModuleScope TestEnvironment {
+                $script:TestPrincipalRefusal = 'Authorization_RequestDenied: Insufficient privileges'
+
+                $output = @(New-EntraApplication -PassThru -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" | Should-BeLikeString ("Created application 'ZZ-TEST-Expense Portal' but its " +
+                    'service principal failed: *Authorization_RequestDenied*Nothing can be assigned to it*')
+                $created = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $created | Should-BeCollection -Count 1
+                $created[0].ServicePrincipalId | Should-BeNull
+            }
+        }
+
+        It 'reports each assignment Graph refused as an error' {
+            InModuleScope TestEnvironment {
+                $script:TestAssignmentRefusal = 'Authorization_RequestDenied'
+
+                $output = @(New-EntraApplication -PassThru -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 2
+                "$($errors[0])" |
+                    Should-Be "Could not assign 'dept-finance' to 'ZZ-TEST-Expense Portal': Authorization_RequestDenied"
+                "$($errors[1])" |
+                    Should-Be "Could not assign 'praghunathan' to 'ZZ-TEST-Expense Portal': Authorization_RequestDenied"
+            }
+        }
+    }
+}

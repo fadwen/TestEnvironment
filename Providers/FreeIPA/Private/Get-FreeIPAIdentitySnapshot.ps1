@@ -44,5 +44,10 @@ function Get-FreeIPAIdentitySnapshot {
         }
         New-TestIdentity @identityArgs
     }
-    [PSCustomObject]@{ PSTypeName = 'FreeIPAIdentitySnapshot'; Provider = 'FreeIPA'; Target = $connection.BaseUrl; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'FreeIPAIdentitySnapshot'
+        Provider = 'FreeIPA'
+        Target = $connection.BaseUrl
+        Identities = @($identities)
+    }
 }

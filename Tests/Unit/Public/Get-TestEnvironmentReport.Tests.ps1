@@ -18,6 +18,15 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite calls Connect-TestEnvironment with the two provider commands it reaches mocked.
+    # The contract suite cannot read which provider a call names, so the connections are saved
+    # here and put back in AfterAll, as in every suite that calls a command that can set one.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 Describe 'The shared command surface' -Tag 'Unit', 'Contract' {

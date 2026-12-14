@@ -194,7 +194,7 @@ This command does not accept pipeline input.
 
 ### PingOneProfileAttributeResult
 
-Only when -PassThru is supplied: a summary with SchemaId, TotalAttributes, CreatedAttributes, ExistingAttributes, Attributes and Errors. Each entry in Attributes is a PingOneProfileAttribute. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with SchemaId, TotalAttributes, CreatedAttributes, ExistingAttributes, Attributes and Errors. Each entry in Attributes is a PingOneProfileAttribute with Name, Id and Type, one for each attribute this run created; an attribute that already existed is counted in ExistingAttributes and has no entry. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 
