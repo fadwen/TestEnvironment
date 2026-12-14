@@ -6,6 +6,11 @@ function Get-TestServiceApp {
     #>
 
     [CmdletBinding()]
+    [OutputType(
+        'AuthentikServiceAppStatus',
+        'EntraServiceAppStatus',
+        'FreeIPAServiceAppStatus',
+        'OktaServiceAppStatus')]
     param()
 
     dynamicparam {

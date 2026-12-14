@@ -16,6 +16,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The shared commands declare and document the types they return.** `New-TestEnvironment`,
+  `Remove-TestEnvironment`, `Get-TestEnvironmentReport`, `Get-TestAccessToken`, `Get-TestServiceApp`,
+  `New-TestServiceApp`, `Disconnect-TestEnvironment` and `Update-TestContainment` had no `OutputType`,
+  and their help named types such as `TestEnvironmentResult` that no object carries. Each now declares,
+  and its help lists, the type every provider behind it returns, such as `EntraEnvironmentResult` or
+  `OktaTeardownResult`, so `Get-Command -Name New-TestEnvironment | Select-Object -ExpandProperty
+  OutputType` and `Get-Help` tell a script what it will receive. Nothing they return has changed. (#81)
+
 - **`New-ADTestServiceAccount -PassThru` returns an `ADTestServiceAccountResult`.** It was declared as
   a hashtable, documented as a `PSObject`, and returned an unnamed `PSCustomObject`; the AD seed and
   teardown results behind `New-TestEnvironment` and `Remove-TestEnvironment` are now

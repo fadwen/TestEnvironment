@@ -129,9 +129,33 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestEnvironmentTeardownResult
+### ADTeardownResult
 
-When -PassThru is supplied: what was removed per object type, and what was left alone because the module could not prove it owned it.
+The AD teardown result, when -PassThru is supplied: a count for each kind of object removed (UsersRemoved, ContactsRemoved, DevicesRemoved, GroupsRemoved, OUsRemoved, PoliciesRemoved, GroupPoliciesRemoved, DnsZonesRemoved, VaultsRemoved and SecretsRemoved), TotalRemoved, OUsRequested, Errors, CorrelationId, and Cancelled, which is true when the run was refused at the confirmation and nothing was removed. The result has no list of what was left alone.
+
+### AuthentikTeardownResult
+
+The Authentik teardown result, when -PassThru is supplied: BaseUrl, Prefix, StartTime, EndTime, and one property for each object type, such as Users, Groups and Applications, and one for ServiceAccount. Each of those holds Removed, the names of what was removed, and Errors. The result has no list of what was left alone.
+
+### EntraTeardownResult
+
+The Entra teardown result, when -PassThru is supplied: TenantId, TenantName, Prefix, Cancelled, Removed with RemovedCount, and Skipped with SkippedCount. Each entry of Removed and Skipped has Type, Name, Id, Outcome and Detail. Skipped holds what was not removed: an Outcome of Failed for a deletion that failed, or of Skipped for one that was not attempted, with the reason in Detail.
+
+### FreeIPATeardownResult
+
+The FreeIPA teardown result, when -PassThru is supplied: BaseUrl, Prefix, StartTime, EndTime, and one property for each object type, such as Users, Hosts and HbacRules, and one for ServiceAccount. Each of those holds Removed, the names of what was removed, and Errors. The result has no list of what was left alone.
+
+### OktaTeardownResult
+
+The Okta teardown result, when -PassThru is supplied: OrgUrl, Prefix, StartTime, EndTime, and one property for each object type, such as Users, Groups and Apps, and one each for ServiceApp and Schema. Each of those holds Removed, the names of what was removed, and Errors. The result has no list of what was left alone.
+
+### OneLoginTeardownResult
+
+The OneLogin teardown result, when -PassThru is supplied: CorrelationId, Subdomain, Cancelled, Removed, which holds a count for each object type, TotalRemoved, AppSecretsRemoved, Errors, and LeftAlone, the objects teardown found and did not delete because it could not prove the module owned them.
+
+### PingOneTeardownResult
+
+The PingOne teardown result, when -PassThru is supplied: CorrelationId, EnvironmentId, EnvironmentName, Cancelled, Removed, which holds a count for each object type, TotalRemoved and Errors. The result has no list of what was left alone.
 
 ## NOTES
 

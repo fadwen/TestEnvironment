@@ -99,11 +99,33 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestEnvironmentReport
+### ADEnvironmentReport
 
-The report object, when -PassThru is requested: Provider, Target, GeneratedOn, the provider's own
-facts, Counts, Sections, and one property per section. Otherwise the report is written to the console
-or to the file named, and nothing reaches the pipeline.
+The AD report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+
+### AuthentikEnvironmentReport
+
+The Authentik report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+
+### EntraEnvironmentReport
+
+The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+
+### FreeIPAEnvironmentReport
+
+The FreeIPA report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+
+### OktaEnvironmentReport
+
+The Okta report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+
+### OneLoginEnvironmentReport
+
+The OneLogin report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+
+### PingOneEnvironmentReport
+
+The PingOne report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
 
 ## NOTES
 

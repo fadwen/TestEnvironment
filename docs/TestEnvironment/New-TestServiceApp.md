@@ -128,9 +128,21 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestServiceApp
+### AuthentikServiceApp
 
-The provider's description of the app it created and where the credential was stored, when -PassThru is supplied.
+The Authentik provider's description of the service account it created, when -PassThru is supplied: BaseUrl, Username, UserPk, SuperuserGroup, CredentialPath, Protection, VaultName, HandoverVerified and Warnings.
+
+### EntraServiceApp
+
+The Entra provider's description of the app it created, when -PassThru is supplied: TenantId, TenantName, DisplayName, ClientId, ApplicationObjectId, ServicePrincipalId, CertificateThumbprint, KeyProtection, VaultName, GrantedPermissions, RefusedPermissions, HandoverVerified, HandoverRoles and RecordPath.
+
+### FreeIPAServiceApp
+
+The FreeIPA provider's description of the service account it created, when -PassThru is supplied: BaseUrl, Username, AdminGroup, CredentialPath, Protection, VaultName, HandoverVerified and Warnings.
+
+### OktaServiceApp
+
+The Okta provider's description of the app it created, when -PassThru is supplied: ClientId, AppId, Label, Scopes, AdminRoles, CredentialPath, Protection, VaultName, ApiTokenRevoked and Warnings.
 
 ## NOTES
 

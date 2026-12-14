@@ -23,7 +23,7 @@
         None.
 
     .OUTPUTS
-        System.Management.Automation.PSCustomObject[]
+        System.Object. The rows as Import-Csv reads them, one at a time
 
     .EXAMPLE
         Get-EntraSeedData -Name EntraUsers
@@ -39,7 +39,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject[]])]
+    [OutputType([object])]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Name

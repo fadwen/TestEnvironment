@@ -128,11 +128,35 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestEnvironmentResult
+### ADEnvironmentResult
 
-The provider's seed result when -PassThru is mirrored through and supplied: counts per object type and any errors. Nothing is written to the pipeline otherwise.
+The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-For Entra, the result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run Users reports 0.
+### AuthentikEnvironmentResult
+
+The Authentik seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
+
+### EntraEnvironmentResult
+
+The Entra seed result, when -PassThru is mirrored through and supplied: TenantId, TenantName, Prefix, UpnSuffix, TotalCount, and Steps, where each step has Step, Status, Count, Items, Error, Errors and Reason. Nothing is written to the pipeline without -PassThru.
+
+The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run Users reports 0.
+
+### FreeIPAEnvironmentResult
+
+The FreeIPA seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
+
+### OktaEnvironmentResult
+
+The Okta seed result, when -PassThru is mirrored through and supplied: CorrelationId, OrgUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
+
+### OneLoginEnvironmentResult
+
+The OneLogin seed result, when -PassThru is mirrored through and supplied: CorrelationId, Subdomain, Prefix, StartTime, EndTime, Duration, Skipped, Summary with the step counts, and Steps, where each step has Name, Attempted, Success, Result and Errors. Nothing is written to the pipeline without -PassThru.
+
+### PingOneEnvironmentResult
+
+The PingOne seed result, when -PassThru is mirrored through and supplied: CorrelationId, EnvironmentId, EnvironmentName, Prefix, StartTime, EndTime, Duration, Summary with the step counts, and Steps, where each step has Name, Attempted, Success, Result and Errors. Nothing is written to the pipeline without -PassThru.
 
 ## NOTES
 

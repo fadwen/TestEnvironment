@@ -129,9 +129,21 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### TestEnvironmentDisconnectResult
+### ADEnvironmentDisconnectResult
 
-Whatever the active provider's disconnect command returns, which is a result object only when -PassThru is mirrored through and supplied.
+The AD provider's disconnect result, when -PassThru is mirrored through and supplied: Disconnected, which says whether a connection was cleared, and DNSName.
+
+### AuthentikDisconnectResult
+
+The Authentik provider's disconnect result, when -PassThru is mirrored through and supplied: the BaseUrl and Identity of the connection.
+
+### EntraDisconnectResult
+
+The Entra provider's disconnect result, when -PassThru is mirrored through and supplied: Cleared, which says whether a connection was cleared, TenantId and TenantName.
+
+### FreeIPADisconnectResult
+
+The FreeIPA provider's disconnect result, when -PassThru is mirrored through and supplied: the BaseUrl and Identity of the connection.
 
 ## NOTES
 

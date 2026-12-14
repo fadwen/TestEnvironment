@@ -15,6 +15,14 @@
     [CmdletBinding(SupportsShouldProcess = $true)]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Forwards -WhatIf and -Confirm; the provider command it calls asks ShouldProcess.')]
+    [OutputType(
+        'ADTeardownResult',
+        'AuthentikTeardownResult',
+        'EntraTeardownResult',
+        'FreeIPATeardownResult',
+        'OktaTeardownResult',
+        'OneLoginTeardownResult',
+        'PingOneTeardownResult')]
     param()
 
     dynamicparam {
