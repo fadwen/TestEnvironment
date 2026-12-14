@@ -6,7 +6,7 @@ function New-AuthentikEntitlement {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikEntitlementResult')]
     param(
         [Parameter()]
         [string[]]$EntitlementName,
@@ -29,6 +29,7 @@ function New-AuthentikEntitlement {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikEntitlementResult'
         TotalEntitlements = $rows.Count
         CreatedEntitlements = 0
         UpdatedEntitlements = 0
@@ -102,6 +103,7 @@ function New-AuthentikEntitlement {
             }
 
             $entitlements.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikEntitlement'
                     PbmUuid = [string]$entitlement.pbm_uuid
                     Key = $key
                     Name = $name

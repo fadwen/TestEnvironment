@@ -61,6 +61,8 @@ Describe 'New-AuthentikPolicy' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates every policy and binds the targeted ones to the application by its policy-binding UUID' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikPolicy -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikPolicyResult'
+                @($r.Policies) | Should-All { $_ | Should-HaveType 'AuthentikPolicy' }
 
                 $r.CreatedPolicies | Should-Be 7
                 $r.BindingsCreated | Should-Be 5

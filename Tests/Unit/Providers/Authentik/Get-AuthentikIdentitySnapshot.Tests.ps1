@@ -28,6 +28,7 @@ Describe 'Get-AuthentikIdentitySnapshot' -Tag 'Unit', 'Private' {
                 Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com'; Prefix = 'ZZ-TEST-' } }
                 Mock Get-AuthentikSeededObject { @([PSCustomObject]@{ pk = 1; username = 'jnino'; name = 'José Niño'; is_active = $true }) }
                 $snapshot = Get-AuthentikIdentitySnapshot
+                $snapshot | Should-HaveType 'AuthentikIdentitySnapshot'
                 $snapshot.Identities[0].Key | Should-Be 'jnino'
                 $snapshot.Identities[0].DisplayName | Should-Be 'José Niño'
                 $snapshot.Identities[0].GivenName | Should-BeNull

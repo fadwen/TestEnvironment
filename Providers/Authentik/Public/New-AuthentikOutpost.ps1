@@ -6,7 +6,7 @@ function New-AuthentikOutpost {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikOutpostResult')]
     param(
         [Parameter()]
         [string[]]$OutpostName,
@@ -28,6 +28,7 @@ function New-AuthentikOutpost {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikOutpostResult'
         TotalOutposts = $rows.Count
         CreatedOutposts = 0
         UpdatedOutposts = 0
@@ -122,6 +123,7 @@ function New-AuthentikOutpost {
             }
 
             $outposts.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikOutpost'
                     Id = [string]$outpost.pk
                     Key = $row.Name
                     Name = $name

@@ -59,6 +59,8 @@ Describe 'New-AuthentikScopeMapping' -Tag 'Unit', 'Public' {
         It 'creates every mapping with the prefix and the scope name as written' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikScopeMapping -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikScopeMappingResult'
+                @($r.Mappings) | Should-All { $_ | Should-HaveType 'AuthentikScopeMapping' }
 
                 $r.TotalMappings | Should-Be 3
                 $r.CreatedMappings | Should-Be 3

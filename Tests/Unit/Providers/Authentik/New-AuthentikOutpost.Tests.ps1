@@ -54,6 +54,8 @@ Describe 'New-AuthentikOutpost' -Tag 'Unit', 'Public' {
         It 'creates every outpost with the prefix, its type and the providers of the applications it names' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikOutpost -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikOutpostResult'
+                @($r.Outposts) | Should-All { $_ | Should-HaveType 'AuthentikOutpost' }
 
                 $r.TotalOutposts | Should-Be 3
                 $r.CreatedOutposts | Should-Be 3

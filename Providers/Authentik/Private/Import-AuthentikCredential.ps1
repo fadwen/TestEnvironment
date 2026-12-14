@@ -18,7 +18,7 @@ function Import-AuthentikCredential {
         None.
 
     .OUTPUTS
-        PSCustomObject with BaseUrl, Username, UserPk, Token, Protection, VaultName, SecretName,
+        AuthentikCredential with BaseUrl, Username, UserPk, Token, Protection, VaultName, SecretName,
         CreatedUtc and Path.
 
     .EXAMPLE
@@ -35,7 +35,7 @@ function Import-AuthentikCredential {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikCredential')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -56,6 +56,7 @@ function Import-AuthentikCredential {
     $read = Import-TestCredentialRecord @recordArgs
 
     return [PSCustomObject]@{
+        PSTypeName = 'AuthentikCredential'
         BaseUrl = [string]$read.Record.baseUrl
         Username = [string]$read.Record.username
         UserPk = [int]$read.Record.userPk

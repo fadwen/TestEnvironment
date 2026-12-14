@@ -169,9 +169,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikNotificationRuleResult
 
-Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one entry per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one AuthentikNotificationRule per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

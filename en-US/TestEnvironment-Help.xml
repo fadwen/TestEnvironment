@@ -3691,10 +3691,10 @@ the slug prefix, is what teardown proves ownership by.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikApplicationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalApplications, CreatedApplications, UpdatedApplications, ProvidersCreated, one entry per application under Applications with its primary key, policy-binding UUID, slug, provider type and provider primary key, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalApplications, CreatedApplications, UpdatedApplications, ProvidersCreated, one AuthentikApplication per application under Applications with its primary key, policy-binding UUID, slug, provider type and provider primary key, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3887,10 +3887,10 @@ entitlement:expenses/Approver. Defaults to all of them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikBindingResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalBindings, CreatedBindings, ExistingBindings, one entry per binding under Bindings with its primary key, target, subject, order and enabled flag, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalBindings, CreatedBindings, ExistingBindings, one AuthentikBinding per binding under Bindings with its primary key, target, subject, order and enabled flag, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4085,10 +4085,10 @@ all of them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikEntitlementResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalEntitlements, CreatedEntitlements, UpdatedEntitlements, one entry per entitlement under Entitlements with its policy-binding UUID, CSV key, name and application slug, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalEntitlements, CreatedEntitlements, UpdatedEntitlements, one AuthentikEntitlement per entitlement under Entitlements with its policy-binding UUID, CSV key, name and application slug, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4304,10 +4304,10 @@ them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikFlowResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one entry per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one AuthentikFlow per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4538,10 +4538,10 @@ the AD provider). Defaults to both.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one entry per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4743,10 +4743,10 @@ enrolment flow at it.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikInvitationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one entry per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the seeded flow it is tied to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one AuthentikInvitation per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the seeded flow it is tied to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4929,10 +4929,10 @@ ownership evidence for both.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikNotificationRuleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one entry per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one AuthentikNotificationRule per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5115,10 +5115,10 @@ Authentik's own.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikOutpostResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalOutposts, CreatedOutposts, UpdatedOutposts, one entry per outpost under Outposts with its primary key, CSV key, name, type, the applications whose providers it carries and a Deployed flag that is always false, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalOutposts, CreatedOutposts, UpdatedOutposts, one AuthentikOutpost per outpost under Outposts with its primary key, CSV key, name, type, the applications whose providers it carries and a Deployed flag that is always false, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5331,10 +5331,10 @@ of ownership they can carry.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one entry per policy under Policies with its primary key, name, the slug it is bound to, its order and whether the binding is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug it is bound to, its order and whether the binding is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5539,10 +5539,10 @@ replacing them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikRoleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsAssigned, GroupsAssigned, one entry per role under Roles with its primary key, CSV key, name, permissions and the groups it was assigned to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsAssigned, GroupsAssigned, one AuthentikRole per role under Roles with its primary key, CSV key, name, permissions and the groups it was assigned to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5747,10 +5747,10 @@ one belongs to Authentik itself.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikScopeMappingResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalMappings, CreatedMappings, UpdatedMappings, ProvidersUpdated, one entry per mapping under Mappings with its primary key, CSV key, name, scope name and the applications it was attached to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalMappings, CreatedMappings, UpdatedMappings, ProvidersUpdated, one AuthentikScopeMapping per mapping under Mappings with its primary key, CSV key, name, scope name and the applications it was attached to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5943,10 +5943,10 @@ ownership by.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikTokenResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one entry per token under Tokens with its identifier, CSV key, user, intent, expiry and whether it has already expired, and Errors. No entry carries the secret. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one AuthentikToken per token under Tokens with its identifier, CSV key, user, intent, expiry and whether it has already expired, and Errors. No entry carries the secret. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6209,10 +6209,10 @@ the AD provider). Defaults to both.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>AuthentikUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one entry per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

@@ -82,9 +82,73 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'reports every section, in the one shared order' {
             InModuleScope TestEnvironment {
                 $r = Get-AuthentikEnvironmentReport -PassThru
+                $r | Should-HaveType 'AuthentikEnvironmentReport'
                 @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
                 foreach ($section in $script:AuthentikReportSections) { $r.PSObject.Properties[$section] | Should-NotBeNull }
                 @($r.PSObject.Properties.Name | Where-Object { $script:AuthentikReportSections -contains $_ }) | Should-BeCollection $script:AuthentikReportSections
+            }
+        }
+
+        It 'names the rows of every section after the section' {
+            InModuleScope TestEnvironment {
+                $rowType = [ordered]@{
+                    Users = 'AuthentikReportUser'
+                    Groups = 'AuthentikReportGroup'
+                    Roles = 'AuthentikReportRole'
+                    Applications = 'AuthentikReportApplication'
+                    Outposts = 'AuthentikReportOutpost'
+                    Certificates = 'AuthentikReportCertificate'
+                    Flows = 'AuthentikReportFlow'
+                    ScopeMappings = 'AuthentikReportScopeMapping'
+                    Entitlements = 'AuthentikReportEntitlement'
+                    Policies = 'AuthentikReportPolicy'
+                    NotificationRules = 'AuthentikReportNotificationRule'
+                    Tokens = 'AuthentikReportToken'
+                    Invitations = 'AuthentikReportInvitation'
+                }
+                # A section added to the report without a row name fails here, not silently.
+                @($rowType.Keys) | Should-BeCollection $script:AuthentikReportSections
+
+                $r = Get-AuthentikEnvironmentReport -PassThru
+
+                foreach ($section in $script:AuthentikReportSections) {
+                    $expected = $rowType[$section]
+                    # Should-All fails on an empty section, so a name cannot pass by having no rows.
+                    @($r.$section) | Should-All { $_.PSObject.TypeNames[0] -ceq $expected }
+                    @($r.$section)[0] | Should-HaveType $expected
+                }
+            }
+        }
+
+        It 'keeps the row names out of the JSON, CSV and HTML files' {
+            # The name is a type name, not a property: a PSTypeName column or key in a file would
+            # change what a script reading last month's report finds.
+            InModuleScope TestEnvironment {
+                $json = Join-Path -Path $TestDrive -ChildPath 'names.json'
+                $null = Get-AuthentikEnvironmentReport -OutputFormat JSON -OutputPath $json
+                $jsonText = [System.IO.File]::ReadAllText($json, [System.Text.Encoding]::UTF8)
+                $jsonText | Should-NotMatchString 'PSTypeName|AuthentikReport'
+                $user = @(($jsonText | ConvertFrom-Json).Users)[0]
+                $userKeys = 'Username', 'Name', 'Type', 'Active', 'Groups', 'Department', 'Clearance',
+                    'Contractor', 'RiskScore'
+                @($user.PSObject.Properties.Name) -join ',' | Should-Be ($userKeys -join ',')
+
+                $csv = Join-Path -Path $TestDrive -ChildPath 'names-csv'
+                $null = Get-AuthentikEnvironmentReport -OutputFormat CSV -OutputPath $csv
+                $files = @(Get-ChildItem -LiteralPath $csv -Filter 'AuthentikLab*.csv')
+                $files.Count | Should-Be $script:AuthentikReportSections.Count
+                foreach ($file in $files) {
+                    $csvText = [System.IO.File]::ReadAllText($file.FullName, [System.Text.Encoding]::UTF8)
+                    $csvText | Should-NotMatchString 'PSTypeName|AuthentikReport|#TYPE'
+                }
+                $usersCsv = Join-Path -Path $csv -ChildPath 'AuthentikLabUsers.csv'
+                $header = @([System.IO.File]::ReadAllLines($usersCsv, [System.Text.Encoding]::UTF8))[0]
+                $header.TrimStart([char]0xFEFF) | Should-Be ('"' + ($userKeys -join '","') + '"')
+
+                $html = Join-Path -Path $TestDrive -ChildPath 'names.html'
+                $null = Get-AuthentikEnvironmentReport -OutputFormat HTML -OutputPath $html
+                [System.IO.File]::ReadAllText($html, [System.Text.Encoding]::UTF8) |
+                    Should-NotMatchString 'PSTypeName|AuthentikReport'
             }
         }
 

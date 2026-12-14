@@ -54,6 +54,8 @@ Describe 'New-AuthentikToken' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates every token on its seeded user with the slug prefix on the identifier' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikToken -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikTokenResult'
+                @($r.Tokens) | Should-All { $_ | Should-HaveType 'AuthentikToken' }
 
                 $r.TotalTokens | Should-Be 3
                 $r.CreatedTokens | Should-Be 3

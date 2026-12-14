@@ -72,6 +72,8 @@ Describe 'New-AuthentikNotificationRule' -Tag 'Unit', 'Public' {
         It 'creates both rules and both transports by default' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikNotificationRule -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikNotificationRuleResult'
+                @($r.Rules) | Should-All { $_ | Should-HaveType 'AuthentikNotificationRule' }
                 $r.CreatedRules | Should-Be 2
                 $r.TransportsCreated | Should-Be 2
             }

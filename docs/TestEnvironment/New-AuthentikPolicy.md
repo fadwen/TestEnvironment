@@ -204,9 +204,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikPolicyResult
 
-Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one entry per policy under Policies with its primary key, name, the slug it is bound to, its order and whether the binding is enabled, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug it is bound to, its order and whether the binding is enabled, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

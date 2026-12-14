@@ -64,6 +64,7 @@ Describe 'New-AuthentikEnvironment' -Tag 'Unit', 'Public' {
         It 'skips what it is told to and attempts the rest' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikEnvironment -Skip Policies, NotificationRules -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikEnvironmentResult'
 
                 $script:StepOrder | Should-BeCollection @('Groups', 'Users', 'Roles', 'Applications', 'Outposts', 'Flows', 'ScopeMappings', 'Entitlements', 'Bindings', 'Tokens', 'Invitations')
                 $r.Operations.Policies.Attempted | Should-BeFalse

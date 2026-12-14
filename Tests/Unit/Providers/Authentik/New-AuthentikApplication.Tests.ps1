@@ -53,6 +53,8 @@ Describe 'New-AuthentikApplication' -Tag 'Unit', 'Public' {
         It 'creates every application with the slug prefix and the marker in its description' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikApplication -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikApplicationResult'
+                @($r.Applications) | Should-All { $_ | Should-HaveType 'AuthentikApplication' }
 
                 $r.TotalApplications | Should-Be 9
                 $r.CreatedApplications | Should-Be 9

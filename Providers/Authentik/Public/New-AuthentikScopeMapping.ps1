@@ -6,7 +6,7 @@ function New-AuthentikScopeMapping {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikScopeMappingResult')]
     param(
         [Parameter()]
         [string[]]$MappingName,
@@ -31,6 +31,7 @@ function New-AuthentikScopeMapping {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikScopeMappingResult'
         TotalMappings = $rows.Count
         CreatedMappings = 0
         UpdatedMappings = 0
@@ -138,6 +139,7 @@ function New-AuthentikScopeMapping {
             }
 
             $mappings.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikScopeMapping'
                     Id = [string]$mapping.pk
                     Key = $row.Name
                     Name = $name

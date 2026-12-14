@@ -40,6 +40,7 @@ Describe 'Import-AuthentikCredential' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 & $script:WriteRecord (@{ baseUrl = 'https://auth.example.com'; username = 'u'; userPk = 1; protection = 'None'; tokenProtected = 'plain' } | ConvertTo-Json)
                 $back = Import-AuthentikCredential -Path $script:TestRecord -WarningVariable warnings -WarningAction SilentlyContinue
+                $back | Should-HaveType 'AuthentikCredential'
                 $back.Token | Should-Be 'plain'
                 @($warnings | Where-Object { $_ -like '*unprotected*' }).Count | Should-Be 1
             }

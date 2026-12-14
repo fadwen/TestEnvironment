@@ -6,7 +6,7 @@ function New-AuthentikNotificationRule {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikNotificationRuleResult')]
     param(
         [Parameter()]
         [string[]]$RuleName,
@@ -28,6 +28,7 @@ function New-AuthentikNotificationRule {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikNotificationRuleResult'
         TotalRules = $rows.Count
         CreatedRules = 0
         UpdatedRules = 0
@@ -101,6 +102,7 @@ function New-AuthentikNotificationRule {
             }
 
             $rules.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikNotificationRule'
                     Id = [string]$rule.pk
                     Key = $row.Name
                     Name = $name

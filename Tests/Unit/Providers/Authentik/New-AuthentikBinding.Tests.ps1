@@ -62,6 +62,8 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ expected = $script:BindingRows.Count } {
                 param($expected)
                 $r = New-AuthentikBinding -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikBindingResult'
+                @($r.Bindings) | Should-All { $_ | Should-HaveType 'AuthentikBinding' }
 
                 $r.TotalBindings | Should-Be $expected
                 $r.CreatedBindings | Should-Be $expected

@@ -6,7 +6,7 @@ function New-AuthentikPolicy {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikPolicyResult')]
     param(
         [Parameter()]
         [string[]]$PolicyName,
@@ -49,6 +49,7 @@ function New-AuthentikPolicy {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikPolicyResult'
         TotalPolicies = $rows.Count
         CreatedPolicies = 0
         UpdatedPolicies = 0
@@ -157,6 +158,7 @@ function New-AuthentikPolicy {
             }
 
             $policies.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikPolicy'
                     Id = [string]$policy.pk
                     Key = $row.Name
                     Name = $name

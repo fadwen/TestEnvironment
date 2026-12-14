@@ -211,9 +211,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikApplicationResult
 
-Only when -PassThru is supplied: TotalApplications, CreatedApplications, UpdatedApplications, ProvidersCreated, one entry per application under Applications with its primary key, policy-binding UUID, slug, provider type and provider primary key, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalApplications, CreatedApplications, UpdatedApplications, ProvidersCreated, one AuthentikApplication per application under Applications with its primary key, policy-binding UUID, slug, provider type and provider primary key, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

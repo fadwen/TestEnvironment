@@ -48,6 +48,8 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
         It 'creates every invitation with the slug prefix and the tag in its fixed data' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikInvitation -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikInvitationResult'
+                @($r.Invitations) | Should-All { $_ | Should-HaveType 'AuthentikInvitation' }
 
                 $r.TotalInvitations | Should-Be 3
                 $r.CreatedInvitations | Should-Be 3

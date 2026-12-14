@@ -20,7 +20,8 @@ function Get-AuthentikEnvironmentReport {
         writer every provider shares, as UTF-8, because the seeded names carry accents on
         purpose and the default encoding on Windows PowerShell would destroy them. The report
         object is the shape every provider returns: Provider, Target, GeneratedOn, the instance's
-        own facts, Counts, Sections, and one property per section.
+        own facts, Counts, Sections, and one property per section. Each row of a section is an
+        AuthentikReport<Noun> named for its section, such as AuthentikReportUser.
 
     .PARAMETER OutputFormat
         Console, JSON, HTML or CSV.
@@ -35,8 +36,7 @@ function Get-AuthentikEnvironmentReport {
         None.
 
     .OUTPUTS
-        PSCustomObject. The report, when -PassThru is supplied or the format is Console with
-        -PassThru.
+        AuthentikEnvironmentReport, the shape every provider returns, when -PassThru is supplied.
 
     .EXAMPLE
         Get-AuthentikEnvironmentReport
@@ -61,7 +61,7 @@ function Get-AuthentikEnvironmentReport {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The console format exists to be read by a person at the console.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikEnvironmentReport')]
     param(
         [Parameter()]
         [ValidateSet('Console', 'JSON', 'HTML', 'CSV')]
@@ -239,6 +239,7 @@ function Get-AuthentikEnvironmentReport {
     $sections = [ordered]@{
         Users = @($users | Sort-Object username | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportUser'
                     Username = $_.username
                     Name = $_.name
                     Type = $_.type
@@ -252,6 +253,7 @@ function Get-AuthentikEnvironmentReport {
             })
         Groups = @($groups | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportGroup'
                     Name = $_.name
                     Parents = (@(& $namesOf $_.parents $groupNameByPk) -join '; ')
                     MemberCount = $(if ($memberCountByGroup.ContainsKey([string]$_.pk)) {
@@ -265,12 +267,14 @@ function Get-AuthentikEnvironmentReport {
             })
         Roles = @($roles | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportRole'
                     Name = $_.name
                     Groups = (@($groupsByRole[[string]$_.pk]) -join '; ')
                 }
             })
         Applications = @($applications | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportApplication'
                     Name = $_.name
                     Slug = $_.slug
                     ProviderType = $(if ($_.provider_obj) { $_.provider_obj.verbose_name } else { 'None' })
@@ -281,6 +285,7 @@ function Get-AuthentikEnvironmentReport {
             })
         Outposts = @($outposts | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportOutpost'
                     Name = $_.name
                     Type = $_.type
                     Providers = (@(& $namesOf $_.providers $providerNameByPk -KeepUnknown) -join '; ')
@@ -290,6 +295,7 @@ function Get-AuthentikEnvironmentReport {
         Certificates = @($keypairs | Sort-Object name | ForEach-Object {
                 $expiresAt = & $asOffset $_.cert_expiry
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportCertificate'
                     Name = $_.name
                     Subject = $_.cert_subject
                     Expires = $(if ($expiresAt) { $expiresAt.UtcDateTime } else { $null })
@@ -297,6 +303,7 @@ function Get-AuthentikEnvironmentReport {
             })
         Flows = @($flows | Sort-Object slug | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportFlow'
                     Name = $_.name
                     Slug = $_.slug
                     Designation = $_.designation
@@ -305,6 +312,7 @@ function Get-AuthentikEnvironmentReport {
             })
         ScopeMappings = @($mappings | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportScopeMapping'
                     Name = $_.name
                     Scope = $_.scope_name
                     Description = $_.description
@@ -312,6 +320,7 @@ function Get-AuthentikEnvironmentReport {
             })
         Entitlements = @($entitlements | Sort-Object app_slug, name | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportEntitlement'
                     Application = $_.app_slug
                     Name = $_.name
                     GrantedTo = (@($grantedTo[[string]$_.pbm_uuid]) -join '; ')
@@ -320,6 +329,7 @@ function Get-AuthentikEnvironmentReport {
         Policies = @($policies | Sort-Object name | ForEach-Object {
                 $bindings = @($boundTo[[string]$_.pk])
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportPolicy'
                     Name = $_.name
                     Type = $_.verbose_name
                     BoundTo = (@($bindings | ForEach-Object { $_.Slug }) -join '; ')
@@ -328,6 +338,7 @@ function Get-AuthentikEnvironmentReport {
             })
         NotificationRules = @($rules | Sort-Object name | ForEach-Object {
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportNotificationRule'
                     Name = $_.name
                     Severity = $_.severity
                     Transports = (@(& $namesOf $_.transports $transportNameByPk -KeepUnknown) -join '; ')
@@ -344,6 +355,7 @@ function Get-AuthentikEnvironmentReport {
                 $expiresAt = $null
                 if ($_.expiring) { $expiresAt = & $asOffset $_.expires }
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportToken'
                     Identifier = $_.identifier
                     User = $(if ($_.user_obj) { $_.user_obj.username } else { $_.user })
                     Intent = $_.intent
@@ -354,6 +366,7 @@ function Get-AuthentikEnvironmentReport {
         Invitations = @($invitations | Sort-Object name | ForEach-Object {
                 $expiresAt = & $asOffset $_.expires
                 [PSCustomObject]@{
+                    PSTypeName = 'AuthentikReportInvitation'
                     Name = $_.name
                     Expires = $(if ($expiresAt) { $expiresAt.UtcDateTime } else { $null })
                     SingleUse = [bool]$_.single_use

@@ -175,9 +175,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikTokenResult
 
-Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one entry per token under Tokens with its identifier, CSV key, user, intent, expiry and whether it has already expired, and Errors. No entry carries the secret. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one AuthentikToken per token under Tokens with its identifier, CSV key, user, intent, expiry and whether it has already expired, and Errors. No entry carries the secret. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

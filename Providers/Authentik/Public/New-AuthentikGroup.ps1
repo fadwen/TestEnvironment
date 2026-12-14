@@ -6,7 +6,7 @@ function New-AuthentikGroup {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikGroupResult')]
     param(
         [Parameter()]
         [string[]]$GroupName,
@@ -54,6 +54,7 @@ function New-AuthentikGroup {
     $rows = @($rows | Sort-Object -Property @{ Expression = { & $depthOf $_.Name } }, Name)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikGroupResult'
         TotalGroups = $rows.Count
         CreatedGroups = 0
         UpdatedGroups = 0
@@ -131,6 +132,7 @@ function New-AuthentikGroup {
             $pkByKey[$row.Name] = [string]$group.pk
 
             $groups.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikGroup'
                     Id = [string]$group.pk
                     Key = $row.Name
                     Name = $name

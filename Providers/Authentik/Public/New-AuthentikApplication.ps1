@@ -6,7 +6,7 @@ function New-AuthentikApplication {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('AuthentikApplicationResult')]
     param(
         [Parameter()]
         [string[]]$ApplicationName,
@@ -31,6 +31,7 @@ function New-AuthentikApplication {
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'AuthentikApplicationResult'
         TotalApplications = $rows.Count
         CreatedApplications = 0
         UpdatedApplications = 0
@@ -246,6 +247,7 @@ function New-AuthentikApplication {
             }
 
             $applications.Add([PSCustomObject]@{
+                    PSTypeName = 'AuthentikApplication'
                     Id = [string]$application.pk
                     PbmUuid = [string]$application.pbm_uuid
                     Key = $row.Name

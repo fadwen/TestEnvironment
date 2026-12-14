@@ -55,6 +55,8 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment -Parameters @{ expected = $script:GroupRows.Count } {
                 param($expected)
                 $r = New-AuthentikGroup -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikGroupResult'
+                @($r.Groups) | Should-All { $_ | Should-HaveType 'AuthentikGroup' }
 
                 $r.TotalGroups | Should-Be $expected
                 $r.CreatedGroups | Should-Be $expected

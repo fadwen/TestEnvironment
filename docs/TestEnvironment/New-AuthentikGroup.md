@@ -232,9 +232,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### AuthentikGroupResult
 
-Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one entry per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

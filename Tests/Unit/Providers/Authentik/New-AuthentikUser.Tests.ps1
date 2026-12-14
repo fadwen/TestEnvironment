@@ -74,6 +74,8 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment -Parameters @{ expected = $script:UserRows.Count } {
                 param($expected)
                 $r = New-AuthentikUser -PassThru -Confirm:$false
+                $r | Should-HaveType 'AuthentikUserResult'
+                @($r.Users) | Should-All { $_ | Should-HaveType 'AuthentikUser' }
 
                 $r.TotalUsers | Should-Be $expected
                 $r.CreatedUsers | Should-Be $expected
