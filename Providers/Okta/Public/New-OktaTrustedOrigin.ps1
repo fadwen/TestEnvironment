@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaTrustedOriginResult')]
     param(
         [Parameter()]
         [string[]]$OriginName,
@@ -26,6 +26,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaTrustedOriginResult'
         TotalOrigins = $rows.Count
         CreatedOrigins = 0
         ExistingOrigins = 0
@@ -72,6 +73,7 @@
             }
 
             $origins.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaTrustedOrigin'
                     Id = $origin.id
                     Key = $row.Name
                     Name = $name

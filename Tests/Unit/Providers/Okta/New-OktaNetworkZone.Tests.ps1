@@ -35,6 +35,8 @@ Describe 'New-OktaNetworkZone' -Tag 'Unit', 'Public' {
             # survive from the CSV rather than defaulting.
             InModuleScope TestEnvironment {
                 $r = New-OktaNetworkZone -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaNetworkZoneResult'
+                @($r.Zones)[0] | Should-HaveType 'OktaNetworkZone'
 
                 $r.CreatedZones | Should-Be 2
                 @($r.Zones.Usage | Sort-Object -Unique) | Should-BeCollection @('BLOCKLIST', 'POLICY')

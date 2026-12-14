@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaGroupResult')]
     param(
         [Parameter()]
         [string[]]$GroupName,
@@ -30,6 +30,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaGroupResult'
         TotalGroups = $rows.Count
         CreatedGroups = 0
         UpdatedGroups = 0
@@ -115,6 +116,7 @@
             }
 
             $groups.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaGroup'
                     Id = $group.id
                     Key = $row.Name
                     Name = $oktaName

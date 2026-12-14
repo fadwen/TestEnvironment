@@ -124,6 +124,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
         It 'runs every step by default' {
             InModuleScope TestEnvironment {
                 $result = New-OktaEnvironment -Confirm:$false -PassThru
+                $result | Should-HaveType 'OktaEnvironmentResult'
                 $result.Summary.SuccessfulOperations | Should-Be 12
             }
         }

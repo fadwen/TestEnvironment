@@ -66,6 +66,8 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
         It 'creates every seeded user' {
             InModuleScope TestEnvironment {
                 $result = New-OktaUser -PassThru -Confirm:$false
+                $result | Should-HaveType 'OktaUserResult'
+                @($result.Users)[0] | Should-HaveType 'OktaUser'
                 $result.CreatedUsers | Should-Be 8
             }
         }

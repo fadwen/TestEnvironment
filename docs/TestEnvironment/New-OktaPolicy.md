@@ -177,9 +177,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaPolicyResult
 
-Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Each entry in Policies is an OktaPolicy. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

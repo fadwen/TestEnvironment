@@ -66,7 +66,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject with per-component Removed and Errors collections
+        OktaTeardownResult with per-component Removed and Errors collections
 
     .EXAMPLE
         Remove-OktaEnvironment -WhatIf
@@ -102,7 +102,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaTeardownResult')]
     param(
         [Parameter()]
         [ValidateSet('UserTypes', 'Schema', 'Users', 'Groups', 'GroupRules', 'Apps',
@@ -123,6 +123,7 @@
     $connection = Get-OktaConnection
 
     $results = [PSCustomObject]@{
+        PSTypeName = 'OktaTeardownResult'
         OrgUrl = $connection.OrgUrl
         Prefix = $connection.Prefix
         StartTime = Get-Date

@@ -37,6 +37,7 @@ Describe 'Get-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             # default puts one in transcripts.
             InModuleScope TestEnvironment {
                 $c = Get-OktaServiceApp -CredentialPath 'x'
+                $c | Should-HaveType 'OktaServiceAppStatus'
                 $c.PSObject.Properties.Name | Should-NotContainCollection 'PrivateJwk'
             }
         }

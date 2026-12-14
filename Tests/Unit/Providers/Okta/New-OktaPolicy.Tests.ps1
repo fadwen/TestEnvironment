@@ -72,6 +72,8 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates every seeded policy' {
             InModuleScope TestEnvironment {
                 $r = New-OktaPolicy -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaPolicyResult'
+                @($r.Policies)[0] | Should-HaveType 'OktaPolicy'
                 $r.CreatedPolicies | Should-Be 3
             }
         }

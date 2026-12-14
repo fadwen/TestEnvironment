@@ -31,7 +31,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject describing the credential
+        OktaServiceAppStatus describing the credential
 
     .EXAMPLE
         Get-OktaServiceApp
@@ -62,7 +62,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path, not a credential. The key it points at never appears here.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaServiceAppStatus')]
     param(
         [Parameter()]
         [string]$CredentialPath,
@@ -94,6 +94,7 @@
     $credential = Import-OktaAppCredential @importArgs
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaServiceAppStatus'
         OrgUrl = $credential.orgUrl
         ClientId = $credential.clientId
         AppId = $credential.appId

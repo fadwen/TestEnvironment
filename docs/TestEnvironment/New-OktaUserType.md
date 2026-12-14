@@ -175,9 +175,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaUserTypeResult
 
-Only when -PassThru is supplied: a summary with TotalTypes, CreatedTypes, ExistingTypes, Types and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalTypes, CreatedTypes, ExistingTypes, Types and Errors. Each entry in Types is an OktaUserType. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

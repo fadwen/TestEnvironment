@@ -193,7 +193,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaProfileAttributeResult
 
 Only when -PassThru is supplied: a summary with Applied, Removed, Skipped and Errors. Nothing is written to the pipeline otherwise.
 

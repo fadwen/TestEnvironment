@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaNetworkZoneResult')]
     param(
         [Parameter()]
         [string[]]$ZoneName,
@@ -26,6 +26,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaNetworkZoneResult'
         TotalZones = $rows.Count
         CreatedZones = 0
         ExistingZones = 0
@@ -72,6 +73,7 @@
             }
 
             $zones.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaNetworkZone'
                     Id = $zone.id
                     Key = $row.Name
                     Name = $name

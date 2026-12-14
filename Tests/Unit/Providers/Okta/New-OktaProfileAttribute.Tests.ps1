@@ -62,6 +62,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
             It 'writes a schema update for the default type and for each named type' {
                 InModuleScope TestEnvironment {
                     $r = New-OktaProfileAttribute -PassThru -Confirm:$false
+                    $r | Should-HaveType 'OktaProfileAttributeResult'
 
                     Should-Invoke Invoke-OktaPendingCleanupRequest -Times 2 -Exactly
                     @($r.Errors) | Should-BeCollection -Count 0

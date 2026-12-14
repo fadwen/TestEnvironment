@@ -53,6 +53,7 @@ Describe 'Get-OktaUserHeadroom' -Tag 'Unit', 'Private' {
                 }
 
                 $headroom = Get-OktaUserHeadroom -ActiveUserLimit 10
+                $headroom | Should-HaveType 'OktaUserHeadroom'
                 $headroom.InUse | Should-Be 4
                 $headroom.Available | Should-Be 6
             }

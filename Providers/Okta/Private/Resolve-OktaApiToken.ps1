@@ -28,7 +28,7 @@
         None.
 
     .OUTPUTS
-        The matching token object
+        System.Object. The matching token object, as Okta returned it
 
     .EXAMPLE
         $token = Resolve-OktaApiToken -NameOrId 'ci-automation'
@@ -38,7 +38,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType([object])]
     param(
         [Parameter(Mandatory = $true)]
         [string]$NameOrId

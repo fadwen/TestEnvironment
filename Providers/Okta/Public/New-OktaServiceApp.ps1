@@ -97,7 +97,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject with ClientId, AppId, Label, Scopes, AdminRoles, CredentialPath and
+        OktaServiceApp with ClientId, AppId, Label, Scopes, AdminRoles, CredentialPath and
         Warnings
 
     .EXAMPLE
@@ -142,7 +142,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path, not a credential. The key it points at never appears here.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaServiceApp')]
     param(
         [Parameter()]
         [string]$Label,
@@ -216,6 +216,7 @@
     $resolvedCredentialPath = Get-OktaCredentialPath -OrgUrl $connection.OrgUrl -Path $CredentialPath
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaServiceApp'
         ClientId = $null
         AppId = $null
         Label = $appLabel

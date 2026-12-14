@@ -25,7 +25,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject with orgUrl, clientId, appId, label, scopes, protection and privateJwk.
+        OktaAppCredential with orgUrl, clientId, appId, label, scopes, protection and privateJwk.
 
     .EXAMPLE
         $credential = Import-OktaAppCredential -Path $path
@@ -41,7 +41,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaAppCredential')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Path,
@@ -94,6 +94,7 @@
     }
 
     return [PSCustomObject]@{
+        PSTypeName = 'OktaAppCredential'
         orgUrl = $record.orgUrl
         clientId = $record.clientId
         appId = $record.appId

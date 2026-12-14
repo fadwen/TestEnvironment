@@ -179,9 +179,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaEventHookResult
 
-Only when -PassThru is supplied: a summary with TotalHooks, CreatedHooks, ExistingHooks, Hooks and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalHooks, CreatedHooks, ExistingHooks, Hooks and Errors. Each entry in Hooks is an OktaEventHook. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

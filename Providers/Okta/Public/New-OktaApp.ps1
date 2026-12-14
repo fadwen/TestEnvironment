@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaAppResult')]
     param(
         [Parameter()]
         [string[]]$AppName,
@@ -31,6 +31,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaAppResult'
         TotalApps = $rows.Count
         CreatedApps = 0
         ExistingApps = 0
@@ -202,6 +203,7 @@
             }
 
             $apps.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaApp'
                     Id = $app.id
                     Key = $row.Name
                     Label = $label

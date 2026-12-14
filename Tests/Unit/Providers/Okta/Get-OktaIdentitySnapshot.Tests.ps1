@@ -31,6 +31,7 @@ Describe 'Get-OktaIdentitySnapshot' -Tag 'Unit', 'Private' {
                         [PSCustomObject]@{ id = 'u2'; status = 'SUSPENDED'; profile = [PSCustomObject]@{ login = 'mbell@oktalab.example.com'; displayName = 'Marcus Bell'; firstName = 'Marcus'; lastName = 'Bell' } }
                     ) }
                 $snapshot = Get-OktaIdentitySnapshot
+                $snapshot | Should-HaveType 'OktaIdentitySnapshot'
                 @($snapshot.Identities | ForEach-Object { $_.Key }) | Should-BeCollection @('jnino', 'mbell')
                 @($snapshot.Identities | ForEach-Object { $_.Enabled }) | Should-BeCollection @($true, $false)
                 $snapshot.Identities[0].Surname | Should-Be 'Niño'

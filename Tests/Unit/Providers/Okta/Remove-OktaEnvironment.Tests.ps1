@@ -315,6 +315,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     }
 
                     $result = Remove-OktaEnvironment -Force -PassThru
+                    $result | Should-HaveType 'OktaTeardownResult'
 
                     # The step's arrays are added to the tally's lists while the teardown runs, and
                     # the lists become arrays where the result is returned, as in every other result.

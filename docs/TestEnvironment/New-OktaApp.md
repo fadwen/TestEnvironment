@@ -194,9 +194,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaAppResult
 
-Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ExistingApps, GroupsAssigned, UsersAssigned, Apps and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ExistingApps, GroupsAssigned, UsersAssigned, Apps and Errors. Each entry in Apps is an OktaApp. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

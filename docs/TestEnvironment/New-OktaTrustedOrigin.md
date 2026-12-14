@@ -172,9 +172,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaTrustedOriginResult
 
-Only when -PassThru is supplied: a summary with TotalOrigins, CreatedOrigins, ExistingOrigins, Origins and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalOrigins, CreatedOrigins, ExistingOrigins, Origins and Errors. Each entry in Origins is an OktaTrustedOrigin. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

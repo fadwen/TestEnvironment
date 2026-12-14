@@ -27,7 +27,7 @@
         None.
 
     .OUTPUTS
-        PSCustomObject with Limit, InUse, Available, SeededInUse, AvailableForSeed and
+        OktaUserHeadroom with Limit, InUse, Available, SeededInUse, AvailableForSeed and
         ExistingLogins
 
     .EXAMPLE
@@ -39,7 +39,7 @@
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaUserHeadroom')]
     param(
         [Parameter()]
         [ValidateRange(1, 10000)]
@@ -67,6 +67,7 @@
     $available = [Math]::Max(0, $ActiveUserLimit - $inUse)
 
     return [PSCustomObject]@{
+        PSTypeName = 'OktaUserHeadroom'
         Limit = $ActiveUserLimit
         InUse = $inUse
         Available = $available

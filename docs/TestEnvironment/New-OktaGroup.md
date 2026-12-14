@@ -195,9 +195,9 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OktaGroupResult
 
-Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, UpdatedGroups, MembersAdded, Groups and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, UpdatedGroups, MembersAdded, Groups and Errors. Each entry in Groups is an OktaGroup. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

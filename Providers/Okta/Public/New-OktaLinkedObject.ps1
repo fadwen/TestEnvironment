@@ -6,7 +6,7 @@ function New-OktaLinkedObject {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaLinkedObjectResult')]
     param(
         [Parameter()]
         [switch]$SkipLinks,
@@ -21,6 +21,7 @@ function New-OktaLinkedObject {
     $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaLinkedObjectResult'
         Definitions = @()
         LinksCreated = 0
         Errors = [System.Collections.Generic.List[string]]::new()
@@ -133,6 +134,7 @@ function New-OktaLinkedObject {
 
             if ($definitionReady -or $createDefinition) {
                 $definitions.Add([PSCustomObject]@{
+                        PSTypeName = 'OktaLinkedObject'
                         Primary = $primaryName
                         Associated = $associatedName
                         Links = $linked.ToArray()

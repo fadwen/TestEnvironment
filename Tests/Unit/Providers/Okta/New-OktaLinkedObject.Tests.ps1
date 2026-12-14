@@ -45,6 +45,8 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates the definition and all three links' {
             InModuleScope TestEnvironment {
                 $r = New-OktaLinkedObject -PassThru -Confirm:$false
+                $r | Should-HaveType 'OktaLinkedObjectResult'
+                @($r.Definitions)[0] | Should-HaveType 'OktaLinkedObject'
                 $r.LinksCreated | Should-Be 3
             }
         }

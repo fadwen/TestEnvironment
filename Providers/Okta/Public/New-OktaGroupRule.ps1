@@ -6,7 +6,7 @@
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OktaGroupRuleResult')]
     param(
         [Parameter()]
         [string[]]$RuleName,
@@ -31,6 +31,7 @@
     }
 
     $result = [PSCustomObject]@{
+        PSTypeName = 'OktaGroupRuleResult'
         TotalRules = $rows.Count
         CreatedRules = 0
         UpdatedRules = 0
@@ -130,6 +131,7 @@
             }
 
             $rules.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaGroupRule'
                     Id = $rule.id
                     Name = $ruleFullName
                     TargetGroup = $targetOktaName
