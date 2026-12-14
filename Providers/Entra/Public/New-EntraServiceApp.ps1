@@ -271,7 +271,7 @@
             Path = '/servicePrincipals'
             Connection = $connection
             RetryOnNotFound = $true
-            RetryOnErrorMatch = 'does not reference a valid application object'
+            RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
             Body = @{
                 appId = $application.appId
                 tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
@@ -304,6 +304,9 @@
     if ($graphPrincipal) {
         foreach ($permission in $wanted) {
             try {
+                # Not $script:EntraServicePrincipalRaceMatch: this request assigns a role and
+                # creates no service principal, so the 403 about one being created is not an
+                # answer to it. The phrase is the 400's without the object it names.
                 $requestArgs = @{
                     Method = 'POST'
                     Connection = $connection

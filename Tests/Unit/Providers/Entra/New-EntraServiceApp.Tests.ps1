@@ -63,7 +63,13 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
             Mock Save-TestCertificate { $true }
 
             Mock Invoke-EntraRequest {
-                $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                $script:Calls.Add([PSCustomObject]@{
+                        Method = $Method
+                        Path = $Path
+                        Body = $Body
+                        RetryOnErrorMatch = $RetryOnErrorMatch
+                        RetryOnNotFound = [bool]$RetryOnNotFound
+                    })
 
                 if ($Method -eq 'GET' -and $Path -eq '/applications') { return @() }
                 if ($Path -like "*servicePrincipals?`$filter=appId eq '00000003*") {
@@ -181,6 +187,49 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                     } finally {
                         $opened.Dispose()
                     }
+                }
+            }
+        }
+
+        Context 'Replication' {
+
+            It 'retries the service principal on both wordings Graph gives the replication race' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
+
+                    $created = @($script:Calls | Where-Object {
+                            $_.Method -eq 'POST' -and $_.Path -eq '/servicePrincipals'
+                        })
+                    $created | Should-BeCollection -Count 1
+                    $created[0].RetryOnNotFound | Should-BeTrue
+                    $pattern = $created[0].RetryOnErrorMatch
+
+                    # The 400, and the 403 in Graph's own words: it says "must in", not "must be in".
+                    $badRequest = 'Request_BadRequest: The appId does not reference a valid application object.'
+                    $forbidden = 'backing application of the service principal being created must in the local tenant'
+                    $badRequest | Should-MatchString $pattern
+                    $forbidden | Should-MatchString $pattern
+
+                    # A refusal that is not the race is not retried: the bootstrap has no other
+                    # app to fall back on, so a real denial has to be reported at once.
+                    $denied = 'Authorization_RequestDenied: Insufficient privileges to complete the operation.'
+                    $denied | Should-NotMatchString $pattern
+                }
+            }
+
+            It 'retries a grant on the 400 about an object that is not there yet, and not on a denial' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false -Scope User.ReadWrite.All 6>$null | Out-Null
+
+                    $grants = @($script:Calls | Where-Object { $_.Path -like '*/appRoleAssignments' })
+                    $grants | Should-BeCollection -Count 1
+                    $grants[0].RetryOnNotFound | Should-BeTrue
+                    $pattern = $grants[0].RetryOnErrorMatch
+
+                    'Request_BadRequest: The principalId does not reference a valid object.' |
+                        Should-MatchString $pattern
+                    'Authorization_RequestDenied: Insufficient privileges to complete the operation.' |
+                        Should-NotMatchString $pattern
                 }
             }
         }

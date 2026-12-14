@@ -882,7 +882,9 @@ Every one of these actually happened while building this, against a real tenant.
 **Replication lag is real, reproducible, and reported three different ways.** A `DELETE`, `PATCH`
 or `$ref` POST issued seconds after a create returns **404**. Creating a service principal for a
 just-created application returns **400** — *"The appId does not reference a valid application
-object"* — which is indistinguishable from a malformed request by status code alone. And a
+object"* — which is indistinguishable from a malformed request by status code alone, or **403** —
+*"backing application of the service principal being created must in the local tenant"* — which
+reads as a refusal. Both are retried on their message, by the seed and by `New-EntraServiceApp`. And a
 **read** lags too: immediately after placing 305 users in an administrative unit, the unit
 reported 72 members, then 684, then all of them. That last one matters most, because a report run
 too early looks like a failure that never happened.
