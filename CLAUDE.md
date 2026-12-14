@@ -455,6 +455,44 @@ judge. It does not see a change written in both branches of `if ($Force) { } els
 ($PSCmdlet.ShouldProcess(...)) { }`, or a variable given another value besides the answer, so a new
 destructive command still needs a `-Force -WhatIf` test of its own.
 
+### A step does the same work under Stop as under Continue
+
+The global error preference is `Stop` in a workflow step, in a script started with `-File` that
+sets it as ERR-01 asks, and in the unit suite, which `Invoke-UnitTestUnderStop` runs that way on
+purpose. A module function reads that global value, and under it `Write-Error` is a terminating
+error: nothing after it in the same block runs. So in the `catch` for one item of a loop, the
+record in `Errors` and any cleanup come first and the report comes last, through
+`$PSCmdlet.WriteError()`, and whatever the step has made so far is kept on every path out of it.
+`New-ADTestServiceAccount` called `Write-Error` first in its per-account `catch`. Under `Stop` one
+refused account ended the step: the half-created account the lines below were written to remove
+stayed, and the passwords of the accounts already created reached neither the vault, the file nor
+the result, with no later run able to generate them again. The group step had the same order.
+
+The test of that path existed and passed `-ErrorAction SilentlyContinue`, which is the one
+argument that hides the fault. A test of a failure path runs it with `-ErrorAction Stop` and with
+`-ErrorAction Continue` and asserts the same work was done under both; `SilentlyContinue` on the
+command under test belongs only in a test of what the caller sees when it asked for silence.
+
+An orchestrator that collects its steps' errors and passes them on at the end writes its
+`-PassThru` result first. `New-EntraEnvironment` wrote the errors first, so under `Stop` the first
+one ended the command and the caller got nothing for a tenant that was seeded. A pipeline receives
+the result before the command ends; a variable assigned from the call is still empty then, and the
+help says so.
+
+### A lookup that failed is not a lookup that found nothing
+
+Where the answer to a lookup decides what is removed, kept, reused or reported, the lookup is
+called with `-ErrorAction Stop` in a `try`, and the `catch` tells "not there" from everything
+else: `Test-ADTestNotFoundError` for the directory, the status code for a REST provider. Not there
+is a clean answer. Anything else is a warning and an entry in `Errors`, because the step does not
+know what it left behind, and where the answer was a proof of ownership the object stays.
+`-ErrorAction SilentlyContinue` followed by a test for `$null` gives both cases the same answer.
+In the AD teardown that once read an organisational unit whose contents could not be listed as one
+holding nothing foreign, which is the check that decides a recursive delete; a DNS partition that did not answer as no seeded zone;
+and a SecretStore vault that could not be looked up as no vault, which left the stored passwords
+behind under a result with no errors. `SilentlyContinue` is still right for a probe whose only
+question is whether a command or module exists.
+
 ### Reports share one shape and one file writer; the console format is each provider's own
 
 Every `Get-<Provider>EnvironmentReport` builds its object with `New-TestEnvironmentReport` and
@@ -666,3 +704,15 @@ The suite reaches no tenant, no domain, no org, no instance, no realm and no env
 `New-EntraEnvironment.Tests.ps1` carries a backstop that fails loudly if any step escapes the
 mocks, because the Okta module's suite once made real network calls for a while after a step was
 added without one.
+
+A new test that guards a rule - a contract test, or a test that a fix holds - is run once against
+the fault before it is trusted: take the guarded line out, or put the old one back, and watch the
+test fail. Reviews in December 2026 kept finding tests that passed with the code they were written
+for removed, most often because a mock, a preference or an argument on the call kept the path
+from running. `Invoke-UnitTest.ps1` throws on a failed run, so the restore goes in a
+`finally`, never in a command chained after it.
+
+A change made to meet a length limit keeps what the text said. A synopsis cut to 80 characters
+that has lost its noun, or a suppression's justification shortened until it no longer says why
+the rule does not apply, meets the limit and breaks DOC-05 or the reason the attribute is there.
+Reword the whole sentence, and for a justification wrap the line instead of shortening it.
