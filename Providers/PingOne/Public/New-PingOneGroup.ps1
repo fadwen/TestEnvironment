@@ -60,6 +60,7 @@ function New-PingOneGroup {
                     Key = $row.Key
                     Name = $name
                     Id = $groupByName[$name].id
+                    Filter = $groupByName[$name].userFilter
                 })
             continue
         }

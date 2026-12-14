@@ -51,16 +51,6 @@ Describe 'Invoke-AnalyzerWithRetry' -Tag 'Unit', 'Gate' {
 
             $run.Findings | Should-BeCollection -Count 1
         }
-
-        It 'runs three times at most by default' {
-            $run = Invoke-AnalyzerWithRetry -Analyze {
-                $script:calls++
-                throw 'always'
-            }
-
-            $script:calls | Should-Be 3
-            $run.Completed | Should-BeFalse
-        }
     }
 
     Context 'Error Handling' {
@@ -115,6 +105,16 @@ Describe 'Invoke-AnalyzerWithRetry' -Tag 'Unit', 'Gate' {
             @($run.Findings).Count | Should-Be 0
             $run.AnalyzerErrors | Should-BeCollection -Count $Maximum
             $run.AnalyzerErrors[-1] | Should-Be "attempt $Maximum"
+        }
+
+        It 'runs three times at most by default' {
+            $run = Invoke-AnalyzerWithRetry -Analyze {
+                $script:calls++
+                throw 'always'
+            }
+
+            $script:calls | Should-Be 3
+            $run.Completed | Should-BeFalse
         }
     }
 }

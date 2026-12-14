@@ -239,13 +239,6 @@ Describe 'Get-UnitTestCoverageReport' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
 
-        It 'fails when coverage analysed no commands' {
-            $coverage = Get-FakeCoverage -Analyzed 0 -Percent 100 -Executed @() -Missed @()
-
-            { Get-UnitTestCoverageReport -CodeCoverage $coverage -RepositoryRoot $script:Root -MinimumCoverage 72 } |
-                Should-Throw -FullyQualifiedErrorId 'CoverageAnalysedNothing,*'
-        }
-
         It 'counts each area and sorts the areas by name' {
             $coverage = Get-FakeCoverage -Analyzed 5 -Percent 60 -Executed @(
                 'C:\repo\Providers\Okta\Private\A.ps1', 'C:\repo\Core\B.ps1', 'C:\repo\Core\B.ps1'
@@ -272,6 +265,16 @@ Describe 'Get-UnitTestCoverageReport' -Tag 'Unit', 'Gate' {
                 Should-Be 'Code coverage is 71.99 percent. The minimum is 72.'
             (Get-UnitTestCoverageReport -CodeCoverage $atFloor -RepositoryRoot $script:Root -MinimumCoverage 72).Failure |
                 Should-BeNull
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'fails when coverage analysed no commands' {
+            $coverage = Get-FakeCoverage -Analyzed 0 -Percent 100 -Executed @() -Missed @()
+
+            { Get-UnitTestCoverageReport -CodeCoverage $coverage -RepositoryRoot $script:Root -MinimumCoverage 72 } |
+                Should-Throw -FullyQualifiedErrorId 'CoverageAnalysedNothing,*'
         }
     }
 }

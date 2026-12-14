@@ -186,7 +186,7 @@ This command does not accept pipeline input.
 
 ### PingOneResourceResult
 
-Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Each entry in Resources is a PingOneResource. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalResources, CreatedResources, ReusedResources, ScopesCreated, Resources and Errors. Each entry in Resources is a PingOneResource with Key, Name and Id, whether this run created the resource or found it already present. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 
