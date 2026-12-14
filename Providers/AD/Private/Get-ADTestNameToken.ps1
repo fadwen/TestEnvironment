@@ -39,8 +39,8 @@ function Get-ADTestNameToken {
         None.
 
     .OUTPUTS
-        System.String[], the tokens a password for this account must not contain. Empty when
-        the name yields nothing long enough to matter.
+        System.String, one for each token a password for this account must not contain.
+        Nothing when the name yields nothing long enough to matter.
 
     .EXAMPLE
         Get-ADTestNameToken -DisplayName 'ZZ-TEST-Web Application Service' -SamAccountName 'svc-webapp'
@@ -56,7 +56,7 @@ function Get-ADTestNameToken {
     #>
 
     [CmdletBinding()]
-    [OutputType([string[]])]
+    [OutputType([string])]
     param(
         [Parameter()]
         [AllowNull()]
@@ -84,8 +84,9 @@ function Get-ADTestNameToken {
         $null = $tokens.Add($SamAccountName)
     }
 
-    # A typed empty array rather than a one-element array wrapping an empty one, which is what
-    # the comma operator produces and what a caller counting the result would then see as one
-    # forbidden token that is not there.
-    return [string[]]@($tokens)
+    # Each token is written by itself, so a name with no token of three characters gives the
+    # caller nothing rather than one forbidden token that is not there.
+    foreach ($token in $tokens) {
+        $token
+    }
 }

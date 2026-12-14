@@ -69,6 +69,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
                 # The regression: the entry builder's output used to land here too.
                 @($result).Count | Should-Be 1
+                $result | Should-HaveType 'ADTestServiceAccountResult'
                 $result.CreatedAccounts | Should-Be 25
                 @($result.PasswordData).Count | Should-Be 25
                 @($result.PasswordData | Where-Object { $null -eq $_ }) | Should-BeCollection -Count 0

@@ -100,6 +100,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $r = New-ADEnvironment -PassThru -Confirm:$false
 
+                $r | Should-HaveType 'ADEnvironmentResult'
                 $r.Operations.OUStructure.Results.Skipped.Count | Should-Be 33
                 $r.Operations.Users.Results.CreatedUsers | Should-Be 311
                 $r.Operations.Users.Results.ManagersSet | Should-Be 310

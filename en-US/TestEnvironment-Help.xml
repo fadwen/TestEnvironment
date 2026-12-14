@@ -3185,7 +3185,7 @@ specified, triggers SecretStore orchestration after account creation.</maml:para
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>ADTestServiceAccountResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took.</maml:para>

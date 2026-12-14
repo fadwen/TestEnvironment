@@ -8,7 +8,7 @@
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([System.Collections.Hashtable])]
+    [OutputType('ADTestServiceAccountResult')]
     param(
         [Parameter()]
         [switch]$PassThru,
@@ -343,6 +343,7 @@
 
             # Create summary
             $results = @{
+                PSTypeName = 'ADTestServiceAccountResult'
                 CorrelationId = $correlationId
                 TotalAccounts = $totalAccounts
                 CreatedAccounts = $script:ServiceAccountsCreated
