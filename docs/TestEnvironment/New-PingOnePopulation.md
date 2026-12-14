@@ -184,7 +184,7 @@ This command does not accept pipeline input.
 
 ### PingOnePopulationResult
 
-Only when -PassThru is supplied: a summary with TotalPopulations, CreatedPopulations, ReusedPopulations, Populations and Errors. Each entry in Populations is a PingOnePopulation. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalPopulations, CreatedPopulations, ReusedPopulations, Populations and Errors. Each entry in Populations is a PingOnePopulation with Key, Name and Id, whether this run created the population or found it already present. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

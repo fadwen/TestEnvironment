@@ -883,72 +883,136 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         (@($found) -join '; ') | Should-Be ''
     }
 
-    It 'puts back every provider connection a test file sets in module scope' {
+    It 'puts back every provider connection a test file changes in module scope' {
         # The run shares one import and is shuffled, so a connection a suite leaves in the
         # module is met by a random suite after it: a test of what a command does with nobody
         # connected would pass or fail by the seed. Tests/Helpers/ModuleConnection.ps1 saves
-        # and restores them all, and a file that assigns one has to call both halves.
-        $connectionNames = [System.Collections.Generic.HashSet[string]]::new(
-            [System.StringComparer]::OrdinalIgnoreCase)
-        foreach ($folder in 'Core', 'Providers', 'Public') {
-            $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
-            foreach ($file in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -Recurse -File) {
-                $text = [System.IO.File]::ReadAllText($file.FullName)
-                foreach ($match in [regex]::Matches($text, '\$script:(\w+Connection)\b')) {
-                    $null = $connectionNames.Add($match.Groups[1].Value)
-                }
-            }
+        # and restores them all, and a file that changes one has to call both halves. A file
+        # changes one by writing the variable, or by calling a module command that does and
+        # that the file does not mock: Set-ADTestServerPin.Tests.ps1 once called the real
+        # Disconnect-ADEnvironment and left ADConnection empty for the suite after it.
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+        $graph = Get-TestModuleConnectionGraph -ModuleRoot $script:ModuleRoot -SourceAst $script:ModuleSource.Ast
+        $graph.ConnectionName.Count | Should-BeGreaterThan 6
+
+        # The commands are read from the source, and these say the reading still finds each
+        # kind: one that assigns, one that removes the variable, one that calls a function that
+        # writes, and a dispatcher that builds the name of the command it calls.
+        $writers = @(Get-TestModuleConnectionWriter -Graph $graph)
+        foreach ($expected in 'Connect-EntraEnvironment', 'Clear-OneLoginConnection',
+            'Disconnect-ADEnvironment', 'Disconnect-TestEnvironment', 'Connect-TestEnvironment') {
+            $writers | Should-ContainCollection $expected
         }
-        $connectionNames.Count | Should-BeGreaterThan 6
+        $providerRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers'
+        foreach ($provider in Get-ChildItem -LiteralPath $providerRoot -Directory) {
+            $writers | Should-ContainCollection ('Connect-{0}Environment' -f $provider.Name)
+            $writers | Should-ContainCollection ('Disconnect-{0}Environment' -f $provider.Name)
+        }
 
-        $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
-        $assigning = 0
+        # What the reading finds in a test file, and what a mock takes away: a mocked command
+        # changes nothing, and neither does a command that reaches the connection only through it.
+        $readChange = {
+            param([string]$Text)
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$null)
+            @(Get-TestConnectionChange -Ast $ast -Graph $graph) -join '; '
+        }
+        & $readChange 'InModuleScope TestEnvironment { $script:OktaConnection = @{} }' |
+            Should-Be 'sets OktaConnection'
+        & $readChange 'InModuleScope TestEnvironment { [hashtable]$script:OktaConnection = @{} }' |
+            Should-Be 'sets OktaConnection'
+        & $readChange 'Set-Variable -Name ADConnection -Scope Script -Value $null' | Should-Be 'sets ADConnection'
+        & $readChange 'Remove-Variable -Name PingOneConnection -Scope Script' | Should-Be 'sets PingOneConnection'
+        & $readChange 'Remove-Variable -Name PingOneConnection' | Should-Be ''
+        & $readChange '$script:TestConnection = @{}; $connection = $script:OktaConnection' | Should-Be ''
+        & $readChange 'InModuleScope TestEnvironment { Disconnect-ADEnvironment }' |
+            Should-Be 'calls Disconnect-ADEnvironment'
+        & $readChange 'Mock Clear-ADTestConnection { }; Disconnect-ADEnvironment' | Should-Be ''
+        & $readChange 'Mock -CommandName Disconnect-ADEnvironment -MockWith { }; Disconnect-ADEnvironment' |
+            Should-Be ''
+        & $readChange 'Mock Clear-FreeIPAConnection { }; Disconnect-ADEnvironment; Disconnect-TestEnvironment' |
+            Should-Be 'calls Disconnect-ADEnvironment; calls Disconnect-TestEnvironment'
+        & $readChange 'Mock Connect-OktaEnvironment { }; Connect-TestEnvironment -Provider Okta' |
+            Should-Be 'calls Connect-TestEnvironment'
+        & $readChange 'Should-Invoke Disconnect-ADEnvironment -Times 0; "Run Disconnect-TestEnvironment"' |
+            Should-Be ''
+
+        $changing = 0
+        $calling = 0
         $offending = @(
-            foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                    $file.FullName, [ref]$null, [ref]$null)
-                $assigned = @($ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                            $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                            $node.Left.VariablePath.IsScript -and
-                            $connectionNames.Contains(($node.Left.VariablePath.UserPath -replace '^script:', ''))
-                        }, $true))
-                if ($assigned.Count -eq 0) { continue }
-                $assigning++
+            foreach ($source in $script:TestSource) {
+                if ($source.File -notlike '*.Tests.ps1') { continue }
+                $changes = @(Get-TestConnectionChange -Ast $source.Ast -Graph $graph)
+                if ($changes.Count -eq 0) { continue }
+                $changing++
+                if (@($changes -like 'calls *').Count -gt 0) { $calling++ }
 
-                $called = @($ast.FindAll({
+                $called = @($source.Ast.FindAll({
                             param($node)
                             $node -is [System.Management.Automation.Language.CommandAst] -and
                             $node.GetCommandName() -in 'Save-TestModuleConnection', 'Restore-TestModuleConnection'
                         }, $true) | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
                 if ($called.Count -lt 2) {
-                    $file.FullName.Substring($script:ModuleRoot.Length + 1)
+                    '{0} ({1})' -f $source.Path, ($changes -join ', ')
                 }
             }
         )
 
-        $assigning | Should-BeGreaterThan 20
-        $offending | Should-BeCollection @()
+        $changing | Should-BeGreaterThan 20
+        $calling | Should-BeGreaterThan 5
+        ($offending -join '; ') | Should-Be ''
     }
 
-    It 'restores a changed connection and removes one a test created' {
+    It 'restores the connections the module declares and leaves every other variable alone' {
+        # The helper manages the names the module's source declares and no others: a variable a
+        # suite left in module scope whose name ends in Connection is not a provider connection,
+        # and saving and restoring it would make the helper the keeper of another suite's litter.
         . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
-        $saved = Save-TestModuleConnection
-        try {
-            InModuleScope TestEnvironment {
-                $script:OktaConnection = @{ OrgUrl = 'https://changed.example.test' }
-                $script:ContractProbeConnection = 'created by the test'
-            }
-        } finally {
-            Restore-TestModuleConnection -Saved $saved
+        $names = @(Get-TestModuleConnectionName)
+        (@(Get-TestModuleConnectionName -ModuleRoot $script:ModuleRoot) -join ',') | Should-Be ($names -join ',')
+        $names | Should-ContainCollection 'OktaConnection'
+        $names | Should-ContainCollection 'OneLoginConnection'
+        $providerRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers'
+        foreach ($provider in Get-ChildItem -LiteralPath $providerRoot -Directory) {
+            $names | Should-ContainCollection ('{0}Connection' -f $provider.Name)
         }
 
-        $after = Save-TestModuleConnection
-        $after.ContainsKey('ContractProbeConnection') | Should-BeFalse
-        $after.ContainsKey('OktaConnection') | Should-Be $saved.ContainsKey('OktaConnection')
-        if ($saved.ContainsKey('OktaConnection')) {
-            [object]::ReferenceEquals($after['OktaConnection'], $saved['OktaConnection']) | Should-BeTrue
+        $outer = Save-TestModuleConnection
+        try {
+            $before = @{ OrgUrl = 'https://before.example.test' }
+            InModuleScope TestEnvironment -Parameters @{ Before = $before } {
+                $script:OktaConnection = $Before
+                Remove-Variable -Name OneLoginConnection -Scope Script -ErrorAction Ignore
+                $script:ContractProbeConnection = 'left by another suite'
+            }
+
+            $saved = Save-TestModuleConnection
+            $saved.ContainsKey('ContractProbeConnection') | Should-BeFalse
+            $saved.ContainsKey('OneLoginConnection') | Should-BeFalse
+            [object]::ReferenceEquals($saved['OktaConnection'], $before) | Should-BeTrue
+            foreach ($key in $saved.Keys) { $names | Should-ContainCollection $key }
+
+            InModuleScope TestEnvironment {
+                $script:OktaConnection = @{ OrgUrl = 'https://changed.example.test' }
+                $script:OneLoginConnection = @{ Subdomain = 'created-by-the-test' }
+                $script:ContractProbeConnection = 'changed by the test'
+            }
+            Restore-TestModuleConnection -Saved $saved
+
+            $after = InModuleScope TestEnvironment {
+                @{
+                    Okta = $script:OktaConnection
+                    OneLoginExists = [bool](Get-Variable -Name OneLoginConnection -Scope Script -ErrorAction Ignore)
+                    Probe = $script:ContractProbeConnection
+                }
+            }
+            [object]::ReferenceEquals($after.Okta, $before) | Should-BeTrue
+            $after.OneLoginExists | Should-BeFalse
+            $after.Probe | Should-Be 'changed by the test'
+        } finally {
+            InModuleScope TestEnvironment {
+                Remove-Variable -Name ContractProbeConnection -Scope Script -ErrorAction Ignore
+            }
+            Restore-TestModuleConnection -Saved $outer
         }
     }
 
