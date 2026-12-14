@@ -46,7 +46,11 @@
         object Graph refused, and the closing warning names it. A step that threw keeps the
         objects and the errors it wrote before it did. Every error, the one a step threw
         included, is passed on once every step has run, so -ErrorAction Stop ends the command
-        then rather than partway through the tenant. A warning, such as a tenant without a free
+        then rather than partway through the tenant. With -PassThru the result is written before
+        those errors, so a command further down the pipeline receives it even when
+        -ErrorAction Stop then ends this one. A variable assigned from the call stays empty in
+        that case, because the statement that assigns it is the one the error ends; use
+        -ErrorAction Continue to get the result and the errors both. A warning, such as a tenant without a free
         licence or a directory that has not settled yet, does not fail a step.
 
         Re-running over an existing environment is safe but not a no-op. Administrative units,
@@ -323,9 +327,12 @@
             "$(@($outcomes | Where-Object Status -eq 'Completed').Count) step(s)")
     }
 
+    # The result goes out before the errors. Under -ErrorAction Stop the first error ends the
+    # command, and a result written after it would never leave: the caller who asked to stop
+    # would be the one told least about which step failed and what was created.
+    if ($PassThru) { $result }
+
     foreach ($record in $passOn) {
         $PSCmdlet.WriteError($record)
     }
-
-    if ($PassThru) { return $result }
 }

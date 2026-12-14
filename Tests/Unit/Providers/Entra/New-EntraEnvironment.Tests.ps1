@@ -401,6 +401,36 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 }
             }
 
+            It 'writes the result before the errors, so a pipeline has it when -ErrorAction Stop ends the command' {
+                InModuleScope TestEnvironment {
+                    $received = [System.Collections.Generic.List[object]]::new()
+
+                    {
+                        New-EntraEnvironment -PassThru -ErrorAction Stop -WarningAction SilentlyContinue |
+                            ForEach-Object { $received.Add($_) }
+                    } | Should-Throw -ExceptionMessage "*'d1'*"
+
+                    $received | Should-BeCollection -Count 1
+                    $received[0] | Should-HaveType 'EntraEnvironmentResult'
+                    $devices = @($received[0].Steps | Where-Object { $_.Step -eq 'Devices' })
+                    $devices | Should-BeCollection -Count 1
+                    $devices[0].Status | Should-Be 'Failed'
+                    @($devices[0].Errors) | Should-BeCollection -Count 2
+                }
+            }
+
+            It 'writes the result first and then each error under -ErrorAction Continue' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-EntraEnvironment -PassThru -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+
+                    $output | Should-BeCollection -Count 3
+                    $output[0] | Should-HaveType 'EntraEnvironmentResult'
+                    $output[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+                    $output[2] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+                    @($output[0].Steps | Where-Object { $_.Status -eq 'Failed' }) | Should-BeCollection -Count 1
+                }
+            }
+
             It 'ends the command under -ErrorAction Stop, and only after the last step has run' {
                 InModuleScope TestEnvironment {
                     { New-EntraEnvironment -ErrorAction Stop -WarningAction SilentlyContinue } |
