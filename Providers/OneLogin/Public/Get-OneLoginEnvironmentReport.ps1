@@ -65,7 +65,7 @@ function Get-OneLoginEnvironmentReport {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
         Justification = 'The summary is written for a person reading it; -PassThru returns the object for scripts.')]
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginEnvironmentReport')]
     param(
         [Parameter()]
         [ValidateSet('Console', 'JSON', 'HTML', 'CSV')]

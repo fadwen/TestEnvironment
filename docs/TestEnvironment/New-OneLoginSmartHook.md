@@ -191,7 +191,7 @@ This command does not accept pipeline input.
 
 ## OUTPUTS
 
-### System.Management.Automation.PSObject
+### OneLoginSmartHookResult
 
 Only when -PassThru is supplied: a summary with TotalHooks, CreatedHooks, ReusedHooks, SkippedHooks, DisabledAgain, Hooks and Errors. Nothing is written to the pipeline otherwise.
 

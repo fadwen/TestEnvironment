@@ -16,12 +16,12 @@ function Get-OneLoginIdentitySnapshot {
         None.
 
     .OUTPUTS
-        PSCustomObject with Provider, Target and Identities
+        OneLoginIdentitySnapshot with Provider, Target and Identities
     .EXAMPLE
         (Get-OneLoginIdentitySnapshot).Identities.Count
     #>
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginIdentitySnapshot')]
     param()
 
     $connection = Get-OneLoginConnection
@@ -34,5 +34,10 @@ function Get-OneLoginIdentitySnapshot {
         $enabled = ([int]$user.state -eq $script:OneLoginUserState['Approved']) -and ($unusable -notcontains [int]$user.status)
         New-TestIdentity -Provider 'OneLogin' -Login $login -Key $key -GivenName ([string]$user.firstname) -Surname ([string]$user.lastname) -Enabled $enabled
     }
-    [PSCustomObject]@{ Provider = 'OneLogin'; Target = $connection.Subdomain; Identities = @($identities) }
+    [PSCustomObject]@{
+        PSTypeName = 'OneLoginIdentitySnapshot'
+        Provider = 'OneLogin'
+        Target = $connection.Subdomain
+        Identities = @($identities)
+    }
 }

@@ -6,7 +6,7 @@ function Get-OneLoginAppCredential {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginAppCredential')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -42,6 +42,7 @@ function Get-OneLoginAppCredential {
         $stored = $null
 
         [PSCustomObject]@{
+            PSTypeName = 'OneLoginAppCredential'
             Key = $record.AppKey
             Name = $record.AppName
             AppId = $record.AppId

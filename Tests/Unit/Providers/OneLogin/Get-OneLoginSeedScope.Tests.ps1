@@ -29,6 +29,7 @@ Describe 'Get-OneLoginSeedScope' -Tag 'Unit', 'Private' {
                 $groups = @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath 'OneLoginGroups.csv') -Encoding UTF8).Key
 
                 $all = Get-OneLoginSeedScope
+                $all | Should-HaveType 'OneLoginSeedScope'
                 @($roles | Where-Object { -not $all.Roles.Contains($_) }) | Should-BeCollection -Count 0
                 @($groups | Where-Object { -not $all.Groups.Contains($_) }) | Should-BeCollection -Count 0
 

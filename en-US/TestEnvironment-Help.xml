@@ -916,7 +916,7 @@ Remove-TestEnvironment deletes each record with its app, and any record whose ap
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginAppCredential</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>One object per saved app with Key, Name, AppId, Subdomain, Protection and Credential, a PSCredential whose user name is the client id and whose password is the client secret. The secret is never on the pipeline as text.</maml:para>
@@ -15551,7 +15551,7 @@ Only a seeded app is ever made a client of a seeded server, and only a seeded se
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginApiAuthorizationResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalApiAuthorizations, CreatedApiAuthorizations, ReusedApiAuthorizations, ScopesAdded, ClaimsAdded, ClientsLinked, ApiAuthorizations and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -15810,10 +15810,10 @@ With -Tier Bulk alone no role is created, so the apps are created and granted to
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginAppResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ReusedApps, GrantsApplied, Apps and Errors. Apps carries each app's key, name, id and connector, and never a client secret. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ReusedApps, GrantsApplied, SecretsSaved, SecretsUnavailable, Apps and Errors. SecretsSaved is the number of client secrets this run saved, which is 0 without -SaveAppSecret. SecretsUnavailable holds the key of each confidential app whose secret -SaveAppSecret could not save because the app already existed; a secret that OneLogin did not return for a new app, or that could not be written, is reported in Errors. Apps carries each app's key, name, id and connector. No property holds a client secret. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -16006,7 +16006,7 @@ A rule whose app or role the tiers being seeded do not create is skipped rather 
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginAppRuleResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalAppRules, CreatedAppRules, ReusedAppRules, SkippedAppRules, AppRules and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -16187,7 +16187,7 @@ Re-running is safe: a field that already exists is reused and never replaced, be
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginCustomAttributeResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalAttributes, CreatedAttributes, ReusedAttributes, Attributes and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -16383,7 +16383,7 @@ People are placed in their groups by New-OneLoginUser, as each is created.</maml
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginGroupResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, ReusedGroups, SkippedGroups, Groups and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -16581,7 +16581,7 @@ Teardown proves a mapping by its prefix, the gate, match all, and actions that a
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginMappingResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalMappings, CreatedMappings, ReusedMappings, SkippedMappings, Mappings and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -16776,7 +16776,7 @@ Teardown removes factors with the people who hold them.</maml:para>
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginMfaFactorResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalFactors, EnrolledFactors, ExistingFactors, Skipped, Factors and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -16978,7 +16978,7 @@ A policy has no description, so teardown proves one by the seeded groups using i
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginPolicyResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ReusedPolicies, SkippedPolicies, SettingsUpdated, GroupsAttached, Policies and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -17177,7 +17177,7 @@ People are not added here. A role has to exist before anybody can be put in it, 
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginRoleResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalRoles, CreatedRoles, ReusedRoles, SkippedRoles, Roles and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -17361,7 +17361,7 @@ A re-run puts that shape back if anybody loosened it. The help text carries the 
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginSelfRegistrationResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalSelfRegistrations, CreatedSelfRegistrations, ReusedSelfRegistrations, Restored, SelfRegistrations and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -17558,7 +17558,7 @@ OneLogin allows one hook of each type in an account. An account that already has
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginSmartHookResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalHooks, CreatedHooks, ReusedHooks, SkippedHooks, DisabledAgain, Hooks and Errors. Nothing is written to the pipeline otherwise.</maml:para>
@@ -17779,7 +17779,7 @@ OneLogin settles role membership after it is written. A role can read as empty f
     <command:returnValues>
       <command:returnValue>
         <dev:type>
-          <maml:name>System.Management.Automation.PSObject</maml:name>
+          <maml:name>OneLoginUserResult</maml:name>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. Nothing is written to the pipeline otherwise.</maml:para>

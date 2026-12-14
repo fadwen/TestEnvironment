@@ -25,7 +25,7 @@ function Get-OneLoginSeedScope {
         None.
 
     .OUTPUTS
-        PSCustomObject with Roles and Groups, each a set of row keys.
+        OneLoginSeedScope with Roles and Groups, each a set of row keys.
 
     .EXAMPLE
         (Get-OneLoginSeedScope -Tier Bulk).Roles.Contains('finance')
@@ -41,7 +41,7 @@ function Get-OneLoginSeedScope {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginSeedScope')]
     param(
         [Parameter()]
         [ValidateSet('Core', 'Bulk')]
@@ -59,6 +59,7 @@ function Get-OneLoginSeedScope {
     }
 
     return [PSCustomObject]@{
+        PSTypeName = 'OneLoginSeedScope'
         Roles = $roles
         Groups = $groups
     }

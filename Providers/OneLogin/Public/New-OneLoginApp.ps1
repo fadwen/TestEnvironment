@@ -6,7 +6,7 @@ function New-OneLoginApp {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginAppResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -198,6 +198,7 @@ function New-OneLoginApp {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginAppResult'
             TotalApps = @($rows).Count
             CreatedApps = $created.Count
             ReusedApps = $reused.Count

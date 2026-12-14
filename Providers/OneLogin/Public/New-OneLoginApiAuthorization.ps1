@@ -6,7 +6,7 @@ function New-OneLoginApiAuthorization {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginApiAuthorizationResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -138,6 +138,7 @@ function New-OneLoginApiAuthorization {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginApiAuthorizationResult'
             TotalApiAuthorizations = @($rows).Count
             CreatedApiAuthorizations = $created.Count
             ReusedApiAuthorizations = $reused.Count

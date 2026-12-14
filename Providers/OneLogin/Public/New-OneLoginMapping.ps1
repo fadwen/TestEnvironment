@@ -6,7 +6,7 @@ function New-OneLoginMapping {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginMappingResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -119,6 +119,7 @@ function New-OneLoginMapping {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginMappingResult'
             TotalMappings = @($rows).Count
             CreatedMappings = $created.Count
             ReusedMappings = $reused.Count

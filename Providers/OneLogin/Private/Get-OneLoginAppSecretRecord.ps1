@@ -20,7 +20,7 @@ function Get-OneLoginAppSecretRecord {
         None.
 
     .OUTPUTS
-        PSCustomObject per record with Path, Subdomain, AppId, AppKey, AppName, ClientId,
+        OneLoginAppSecretRecord per record with Path, Subdomain, AppId, AppKey, AppName, ClientId,
         Protection, VaultName and SecretName.
 
     .EXAMPLE
@@ -37,7 +37,7 @@ function Get-OneLoginAppSecretRecord {
     #>
 
     [CmdletBinding()]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginAppSecretRecord')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Subdomain
@@ -66,6 +66,7 @@ function Get-OneLoginAppSecretRecord {
         }
 
         [PSCustomObject]@{
+            PSTypeName = 'OneLoginAppSecretRecord'
             Path = $file.FullName
             Subdomain = $account
             AppId = [string]$record.appId

@@ -71,11 +71,13 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
 
                     $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
                     $records.Count | Should-Be 1
+                    $records[0] | Should-HaveType 'OneLoginAppSecretRecord'
                     $records[0].AppKey | Should-Be 'expenses'
                     ($records[0].PSObject.Properties.Value -contains $secret) | Should-BeFalse
 
                     $app = @(Get-OneLoginAppCredential -WarningAction SilentlyContinue)
                     $app.Count | Should-Be 1
+                    $app[0] | Should-HaveType 'OneLoginAppCredential'
                     $app[0].Credential.UserName | Should-Be 'client-4001'
                     [string]::Equals($app[0].Credential.GetNetworkCredential().Password, $secret, [StringComparison]::Ordinal) | Should-BeTrue
                     ($app[0] | Select-Object Key, Name, AppId, Subdomain, Protection | ConvertTo-Json) | Should-NotMatchString ([regex]::Escape($secret))

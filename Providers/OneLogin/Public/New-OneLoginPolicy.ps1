@@ -6,7 +6,7 @@ function New-OneLoginPolicy {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginPolicyResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -131,6 +131,7 @@ function New-OneLoginPolicy {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginPolicyResult'
             TotalPolicies = @($rows).Count
             CreatedPolicies = $created.Count
             ReusedPolicies = $reused.Count

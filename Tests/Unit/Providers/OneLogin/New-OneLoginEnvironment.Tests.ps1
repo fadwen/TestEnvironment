@@ -59,6 +59,11 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $r = New-OneLoginEnvironment -Skip Apps, Mappings, Hooks -PassThru -Confirm:$false
                 $script:StepOrder | Should-BeCollection @('Attributes', 'Roles', 'Groups', 'Policies', 'AppRules', 'ApiAuthorizations', 'SelfRegistration', 'Users', 'Mfa')
+                $r | Should-HaveType 'OneLoginEnvironmentResult'
+                @($r.Steps) | Should-BeCollection -Count 12
+                # Attributes ran and Apps was skipped; each kind of step record carries the name.
+                $r.Steps[0] | Should-HaveType 'OneLoginEnvironmentStep'
+                $r.Steps[4] | Should-HaveType 'OneLoginEnvironmentStep'
                 $r.Summary.TotalSteps | Should-Be 12
                 $r.Summary.AttemptedSteps | Should-Be 9
                 @($r.Skipped) | Should-BeCollection @('Apps', 'Mappings', 'Hooks')
@@ -116,6 +121,7 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
                 $r = New-OneLoginEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
 
                 @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
+                @($r.Steps | Where-Object Name -eq 'Groups')[0] | Should-HaveType 'OneLoginEnvironmentStep'
                 @($r.Steps | Where-Object Name -eq 'Groups')[0].Errors[0] | Should-MatchString 'plan limit'
                 $script:StepOrder | Should-ContainCollection @('Apps', 'Mappings', 'Users')
                 $r.Summary.FailedSteps | Should-Be 2

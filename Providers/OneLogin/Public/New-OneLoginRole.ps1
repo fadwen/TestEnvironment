@@ -6,7 +6,7 @@ function New-OneLoginRole {
     #>
 
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
-    [OutputType([PSCustomObject])]
+    [OutputType('OneLoginRoleResult')]
     param(
         [Parameter()]
         [string[]]$Key,
@@ -82,6 +82,7 @@ function New-OneLoginRole {
 
     if ($PassThru) {
         return [PSCustomObject]@{
+            PSTypeName = 'OneLoginRoleResult'
             TotalRoles = @($rows).Count
             CreatedRoles = $created.Count
             ReusedRoles = $reused.Count

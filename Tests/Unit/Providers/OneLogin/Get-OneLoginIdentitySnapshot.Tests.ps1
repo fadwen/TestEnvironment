@@ -39,6 +39,7 @@ Describe 'Get-OneLoginIdentitySnapshot' -Tag 'Unit', 'Private' {
         It 'keys each person by the username without the prefix, keeps the name as parts, and calls suspended and rejected disabled' {
             InModuleScope TestEnvironment {
                 $snapshot = Get-OneLoginIdentitySnapshot
+                $snapshot | Should-HaveType 'OneLoginIdentitySnapshot'
                 $snapshot.Provider | Should-Be 'OneLogin'
                 $snapshot.Target | Should-Be 'contoso'
                 @($snapshot.Identities | ForEach-Object Key) | Should-BeCollection @('jnino', 'mbell', 'pmorel')
