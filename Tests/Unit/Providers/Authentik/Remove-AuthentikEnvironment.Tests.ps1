@@ -239,9 +239,13 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                         }
                         $record
                     }
-                    Mock Remove-TestVaultSecret { }
+                    Mock Remove-TestVaultSecret { $true }
 
-                    $null = Remove-AuthentikEnvironment -Force -RemoveServiceAccount -RemoveCredentialFile
+                    $switches = @{ Force = $true; RemoveServiceAccount = $true; RemoveCredentialFile = $true }
+                    $result = Remove-AuthentikEnvironment @switches -PassThru
+
+                    $secretLabel = 'AuthentikEnvironment\AuthentikEnvironment-auth.example.com-zz-test-automation'
+                    @($result.ServiceAccount.Removed) | Should-ContainCollection @($secretLabel, $record)
 
                     Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $SecretName -like 'AuthentikEnvironment-*' }
                     Test-Path -LiteralPath $record | Should-BeFalse
@@ -287,7 +291,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                 }
             }
 
-            It 'ends with that error, and not with one about the service account, under Stop' {
+            It 'returns its result, and then ends with that error and no other, under Stop' {
                 InModuleScope TestEnvironment {
                     $record = Join-Path -Path $TestDrive -ChildPath 'kept-stop.serviceaccount.json'
                     $pointer = '{"baseUrl":"https://auth.example.com","username":"zz-test-automation",' +
@@ -302,16 +306,18 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                     }
                     Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
 
+                    $received = [System.Collections.Generic.List[object]]::new()
                     $caught = $null
                     try {
                         $teardownArgs = @{
                             Force = $true
                             RemoveServiceAccount = $true
                             RemoveCredentialFile = $true
+                            PassThru = $true
                             ErrorAction = 'Stop'
                             WarningAction = 'SilentlyContinue'
                         }
-                        $null = Remove-AuthentikEnvironment @teardownArgs
+                        Remove-AuthentikEnvironment @teardownArgs | ForEach-Object { $received.Add($_) }
                     } catch {
                         $caught = $_
                     }
@@ -319,6 +325,9 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                     $caught | Should-NotBeNull
                     $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialSecretNotRemoved*'
                     $caught.Exception.Message | Should-NotBeLikeString 'Could not remove the service account*'
+                    $received | Should-BeCollection -Count 1
+                    @($received[0].ServiceAccount.Errors) | Should-BeCollection -Count 1
+                    $received[0].ServiceAccount.Errors[0] | Should-BeLikeString '*was kept*could not be read*'
                     Test-Path -LiteralPath $record | Should-BeTrue
                 }
             }

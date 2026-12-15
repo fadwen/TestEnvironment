@@ -517,11 +517,14 @@ up as no vault, which left the stored passwords behind under a result with no er
 `SilentlyContinue` is still right for a probe whose only question is whether a command or module
 exists.
 
-A vault is looked up by name only through `Get-TestSecretVault`. A contract test in
-`Module.Contract.Tests.ps1` refuses any other `Get-SecretVault` call that names a vault, is
-splatted, or passes `SilentlyContinue` or `Ignore`, because the five that did read a failed lookup
-as no vault and then registered a second one, made another vault the default, or told a person
-with a vault to seed again.
+A vault is looked up by name only through `Get-TestSecretVault`. Five lookups that silenced the
+error themselves read a failed one as no vault, and then registered a second vault or told a
+person with a vault to seed again. A listing of every vault is written `Get-SecretVault
+-ErrorAction Stop`: one that had no `-ErrorAction` read a failure as no default vault, and took the
+default from another module. A contract test in `Module.Contract.Tests.ps1` refuses every other form
+of the call. And only the store's own configuration, read by `Get-TestSecretStoreState`, decides
+whether it is configured: the AD vault step once took a listing that failed for a store nobody
+had configured, and set up a shared store again that another module was using.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 
@@ -592,7 +595,11 @@ about its protection refused - and each provider's `Export-<Provider>Credential`
 `Import-<Provider>Credential` name only the fields its record carries. The Okta version 1 record
 predates the shared shape and is read by the Okta wrapper alone. `Remove-TestCredentialRecord` is the
 one place a record and its vault secret are deleted, the secret first: the record is the only pointer
-to the secret, so one whose secret could not be removed is kept for the next teardown.
+to the secret, so one whose secret could not be removed is kept, and so is one that cannot be
+interpreted. It takes the path alone and reads the pointer from the record's text, never through a
+provider's import: that one fetches the secret, so a locked store once read as a record with no
+pointer, and the Okta teardown deleted the file. `Unlock-TestSecretStore` holds the one list of
+default passwords that reading, removing and `Initialize-TestSecretVault` try.
 
 ### Help is compiled, and stale help beats correct help
 

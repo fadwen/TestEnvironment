@@ -15,7 +15,7 @@ function Remove-OneLoginAppSecret {
     .PARAMETER Record
         One or more records as Get-OneLoginAppSecretRecord returns them, piped or passed as an
         array. Each is handled on its own: a record that cannot be removed is reported as a
-        non-terminating error and the next one is still tried.
+        non-terminating error once every other one has been tried.
 
     .INPUTS
         System.Management.Automation.PSCustomObject. A record as Get-OneLoginAppSecretRecord returns it.
@@ -45,6 +45,10 @@ function Remove-OneLoginAppSecret {
         [PSCustomObject[]]$Record
     )
 
+    begin {
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+    }
+
     process {
         foreach ($item in $Record) {
             $label = if ($item.AppName) { "$($item.AppName) ($($item.AppId))" } else { "app $($item.AppId)" }
@@ -53,20 +57,20 @@ function Remove-OneLoginAppSecret {
                 continue
             }
 
-            $pointer = @{ Path = $item.Path; Confirm = $false; ErrorAction = 'Stop' }
-            if ($item.Protection -eq 'SecretStore' -and $item.VaultName -and $item.SecretName) {
-                $pointer.VaultName = $item.VaultName
-                $pointer.SecretName = $item.SecretName
-            }
             try {
                 # The secret first: one that could not be removed keeps its record.
-                $null = Remove-TestCredentialRecord @pointer
+                $null = Remove-TestCredentialRecord -Path $item.Path -Confirm:$false -ErrorAction Stop
             } catch {
-                # One record that cannot be removed does not stop the others.
-                $PSCmdlet.WriteError($_)
+                # One record that cannot be removed does not stop the others. Under Stop an error
+                # written here would, so it is written after the last one.
+                $passOn.Add($_)
                 continue
             }
             $true
         }
+    }
+
+    end {
+        foreach ($failure in $passOn) { $PSCmdlet.WriteError($failure) }
     }
 }

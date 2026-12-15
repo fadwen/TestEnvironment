@@ -32,6 +32,7 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
             Mock Get-TestSecretVault { [PSCustomObject]@{ Name = $VaultName } }
             Mock Get-SecretInfo { [PSCustomObject]@{ Name = $Name } }
             Mock Remove-Secret { }
+            Mock Unlock-TestSecretStore { }
         }
     }
 
@@ -43,6 +44,17 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
 
                 $removed | Should-BeTrue
                 Should-Invoke Remove-Secret -Times 1 -Exactly -ParameterFilter { $Name -eq 'key' -and $Vault -eq 'Lab' }
+            }
+        }
+
+        It 'removes the secret from a store that declines every password, as one without a password does' {
+            InModuleScope TestEnvironment {
+                Mock Unlock-TestSecretStore { throw 'A valid password is required.' }
+
+                Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false | Should-BeTrue
+
+                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly
+                Should-Invoke Remove-Secret -Times 1 -Exactly
             }
         }
 
@@ -79,6 +91,17 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
     }
 
     Context 'Error Handling' {
+
+        It 'ends with an error, and not with nothing to remove, where SecretManagement is not installed' {
+            InModuleScope TestEnvironment {
+                Mock Get-Module { } -ParameterFilter { $ListAvailable }
+
+                { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretManagementNotInstalled,*' -ExceptionMessage (
+                        "*'key'*'Lab'*SecretManagement is not installed*")
+                Should-NotInvoke Remove-Secret
+            }
+        }
 
         It 'passes on a vault lookup that failed, and removes nothing' {
             InModuleScope TestEnvironment {

@@ -48,8 +48,8 @@ Creating the service principal is retried, because it fails on first attempt mor
 Verified against a live tenant: POST /servicePrincipals for an application created moments earlier
 returns "The appId does not reference a valid application object" with HTTP 400, which reads like a
 wrong id, or a message saying the "backing application of the service principal being created must
-in the local tenant" with HTTP 403, which reads like a refusal. Both are replication lag, and both are retried on their
-message.
+in the local tenant" with HTTP 403, which reads like a refusal. Both are replication lag, and both
+are retried on their message.
 
 App role assignments use the default access role, an all-zero GUID. That is how Entra represents
 "assigned to the application without a specific role" and it is what the portal creates when an app

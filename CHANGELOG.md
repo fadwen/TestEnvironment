@@ -246,10 +246,16 @@ All notable changes to this module are recorded here. Format follows
   not be removed.** With `-RemoveCredentialFile`, each deleted the record after a failed secret
   removal, which Authentik and FreeIPA reported only as a warning with a clean result. The record
   is the only pointer to the secret, so the secret stayed in the shared SecretStore with nothing
-  left that named it. The record is now kept, the failure is in the result's `Errors` and is
-  written once, and the next teardown tries both again. Okta also asks its one confirmation for
-  the file before it removes the secret, where it removed the secret first. The order lives in one
-  place, `Remove-TestCredentialRecord` in `Core`, which OneLogin's saved app secrets use too. (#313)
+  left that named it. The record is now kept, and so is one that cannot be read or that names a
+  vault secret only in part. The failure is in the result's `Errors` and is written once, after the
+  `-PassThru` result, with what to do: put the cause right and run the teardown again with the same
+  switches, or, for a record kept outside the default folder, remove the secret by hand. A version
+  of PowerShell without SecretManagement is such a failure and no longer counts as nothing to
+  remove. The store is unlocked with the default passwords before the removal. `Removed` names the
+  vault secret as well as the record, and `-WhatIf` says that the secret goes too. Okta asks its one
+  confirmation for the file before it removes the secret, where it removed the secret first. The
+  order lives in one place, `Remove-TestCredentialRecord` in `Core`, which OneLogin's saved app
+  secrets use too. (#313)
 
 - **A SecretStore vault that could not be looked up is no longer read as a vault that is not there
   when a vault is created, or a password is stored or read.** `Initialize-TestSecretVault`, the AD
@@ -261,8 +267,10 @@ All notable changes to this module are recorded here. Format follows
   no secret: storing fails that one account rather than writing over a secret that may be there, and
   `Get-ADTestPasswordFromVault` no longer says "No secrets found". When the vaults could not be
   listed, the vault step leaves the default vault where it is rather than taking it from another
-  module. A contract test refuses a name lookup of a vault anywhere but in `Get-TestSecretVault`.
-  (#304)
+  module, and no longer sets up the shared SecretStore again with no password when that store is
+  already configured. A SecretManagement module that is installed and does not load is reported as
+  that by `Get-ADTestPasswordFromVault`. A contract test refuses a `Get-SecretVault` call outside
+  `Get-TestSecretVault` that is anything but a listing under `-ErrorAction Stop`. (#304)
 
 - **`Get-Help New-EntraApplication` names both answers Graph gives a service principal that is asked
   for too early.** It named only the 400 that says the appId "does not reference a valid application

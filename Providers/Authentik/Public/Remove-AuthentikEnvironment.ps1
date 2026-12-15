@@ -36,8 +36,12 @@ function Remove-AuthentikEnvironment {
 
     .PARAMETER RemoveCredentialFile
         With -RemoveServiceAccount, also delete the credential record and the vault secret it
-        names. The secret goes first: one that cannot be removed keeps its record, which is the
-        only pointer to it, and is reported in Errors, so the next teardown can try again.
+        names. The secret goes first. A secret that cannot be removed keeps its record, which is
+        the only pointer to it, and so does a record that cannot be read; both are reported in
+        Errors. Put the cause right, for a locked store with Unlock-SecretStore, and run the
+        teardown again with the same switches. Only the default credential folder is looked in
+        once the account is gone: for a record kept elsewhere, remove the secret with
+        Remove-Secret and then delete the file.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once whether to go
@@ -475,8 +479,8 @@ function Remove-AuthentikEnvironment {
     }
 
     # --- 9. The service account, last --------------------------------------------------------
+    $recordFailure = $null
     if ($RemoveServiceAccount) {
-        $recordFailure = $null
         try {
             $accountName = Get-AuthentikServiceAccountName -Marker $marker
             $account = @(Get-AuthentikSeededObject -Type Users -IncludeServiceAccount -Connection $connection |
@@ -496,38 +500,24 @@ function Remove-AuthentikEnvironment {
                 $storedPath = $connection.CredentialPath
                 $recordPath = Get-AuthentikCredentialPath -BaseUrl $connection.BaseUrl -Path $storedPath
                 if (Test-Path -LiteralPath $recordPath) {
-                    if ($PSCmdlet.ShouldProcess($recordPath, 'Delete the service account credential record')) {
-                        # The vault pointer is read before the file goes, or the secret is orphaned.
-                        $record = $null
+                    $deleteAction = 'Delete the service account credential record and the vault secret it points to'
+                    if ($PSCmdlet.ShouldProcess($recordPath, $deleteAction)) {
+                        # What could not be removed keeps its record, and the error is written after
+                        # the result, so that under Stop the result is not lost with it.
                         try {
-                            $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json
-                        } catch {
-                            $record = $null
-                        }
-                        $pointer = @{ Path = $recordPath; Confirm = $false }
-                        if ($record -and $record.PSObject.Properties['secretName'] -and $record.secretName) {
-                            $pointer.VaultName = $record.vaultName
-                            $pointer.SecretName = $record.secretName
-                        }
-                        # A secret that could not be removed keeps its record, the only pointer to
-                        # it, so the next teardown can try again. The error is written after this
-                        # step, where the catch below does not count it a second time.
-                        try {
-                            $null = Remove-TestCredentialRecord @pointer
-                            $results.ServiceAccount.Removed.Add($recordPath)
+                            $removal = Remove-TestCredentialRecord -Path $recordPath -Confirm:$false
                         } catch {
                             $recordFailure = $_
+                            $removal = $_.TargetObject
                             $results.ServiceAccount.Errors.Add($_.Exception.Message)
                         }
+                        foreach ($name in @($removal.Removed)) { $results.ServiceAccount.Removed.Add($name) }
                     }
                 }
             }
         } catch {
             $results.ServiceAccount.Errors.Add($_.Exception.Message)
             Write-Error "Could not remove the service account: $($_.Exception.Message)"
-        }
-        if ($null -ne $recordFailure) {
-            $PSCmdlet.WriteError($recordFailure)
         }
     }
 
@@ -545,5 +535,9 @@ function Remove-AuthentikEnvironment {
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }
 
-    if ($PassThru) { return Complete-TestResult -Result $results }
+    if ($PassThru) { Complete-TestResult -Result $results }
+
+    if ($null -ne $recordFailure) {
+        $PSCmdlet.WriteError($recordFailure)
+    }
 }

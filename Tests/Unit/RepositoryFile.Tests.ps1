@@ -145,6 +145,31 @@ Describe 'Get-TestRepositoryFile' -Tag 'Unit', 'Gate' {
             $caught.Exception | Should-HaveType ([System.Management.Automation.ItemNotFoundException])
         }
 
+        It 'throws for a root that is a file, and does not walk it for ever' {
+            & $script:newFile $script:root 'Core/Get-Thing.ps1'
+            $file = Join-Path -Path $script:root -ChildPath 'Core/Get-Thing.ps1'
+            # Without the check the walk never ends. This ends it on the second listing instead,
+            # so the test fails rather than hangs.
+            $script:listings = 0
+            Mock Get-ChildItem {
+                $script:listings++
+                if ($script:listings -gt 2) { throw 'The walk went on.' }
+                [System.IO.FileInfo]::new($LiteralPath)
+            }
+
+            # Called outside Should-Throw for the reason given in the test above.
+            $ErrorActionPreference = 'Continue'
+            $caught = $null
+            try {
+                $null = @(Get-TestRepositoryFile -RepositoryRoot $file 2>$null)
+            } catch {
+                $caught = $_
+            }
+
+            $caught | Should-NotBeNull
+            $caught.FullyQualifiedErrorId | Should-BeLikeString 'RepositoryRootNotFolder*'
+        }
+
         It 'throws for a folder it cannot list, and does not return a shorter list' {
             Mock Get-ChildItem { Write-Error 'Access to the path is denied.' }
 

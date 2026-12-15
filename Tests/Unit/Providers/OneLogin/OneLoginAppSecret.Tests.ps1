@@ -124,6 +124,9 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                     Test-Path -LiteralPath $record.Path | Should-BeTrue
 
                     Mock Remove-TestVaultSecret { $true }
+                    $pointer = '{"protection":"SecretStore","vaultName":"OneLoginEnvironment",' +
+                        '"secretName":"OneLoginEnvironment-contoso-app-9"}'
+                    [System.IO.File]::WriteAllText($record.Path, $pointer)
                     $vaulted = [PSCustomObject]@{ Path = $record.Path; AppId = '9'; AppName = 'x'; Protection = 'SecretStore'; VaultName = 'OneLoginEnvironment'; SecretName = 'OneLoginEnvironment-contoso-app-9' }
                     Remove-OneLoginAppSecret -Record $vaulted -Confirm:$false | Should-BeTrue
                     Test-Path -LiteralPath $record.Path | Should-BeFalse
@@ -253,7 +256,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                     $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
 
                     $errorRecords | Should-BeCollection -Count 1
-                    $errorRecords[0].Exception.Message | Should-Be 'The file is in use.'
+                    $errorRecords[0].Exception.Message | Should-BeLikeString '*The file is in use.*'
                     $results | Should-BeCollection -Count 1
                     $results[0] | Should-BeTrue
                     Test-Path -LiteralPath $records[0].Path | Should-BeTrue
@@ -261,33 +264,45 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
 
-            It 'keeps a record whose vault secret could not be removed, and reports the error' {
-                InModuleScope TestEnvironment {
+            It 'keeps a record whose vault secret could not be removed, and goes on, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
                     # The record is the only pointer to the secret: deleted, it would leave the
                     # secret in the shared store with nothing to find it by.
-                    $path = Join-Path -Path $TestDrive -ChildPath 'onelogin-vault-record.json'
-                    [System.IO.File]::WriteAllText($path, '{}')
-                    $record = [PSCustomObject]@{
-                        Path = $path
-                        AppId = 33
-                        AppName = 'ZZ-TEST-Expenses Web'
-                        Protection = 'SecretStore'
-                        VaultName = 'OneLoginEnvironment'
-                        SecretName = 'OneLoginEnvironment-contoso-33'
-                    }
+                    $kept = Join-Path -Path $TestDrive -ChildPath "onelogin-kept-$Preference.json"
+                    $next = Join-Path -Path $TestDrive -ChildPath "onelogin-next-$Preference.json"
+                    $pointer = '{"protection":"SecretStore","vaultName":"OneLoginEnvironment",' +
+                        '"secretName":"OneLoginEnvironment-contoso-33"}'
+                    [System.IO.File]::WriteAllText($kept, $pointer)
+                    [System.IO.File]::WriteAllText($next, '{"protection":"DPAPI"}')
+                    $records = @(
+                        [PSCustomObject]@{ Path = $kept; AppId = 33; AppName = 'ZZ-TEST-Expenses Web' }
+                        [PSCustomObject]@{ Path = $next; AppId = 34; AppName = 'ZZ-TEST-Payroll Web' }
+                    )
                     Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
 
-                    $output = @(Remove-OneLoginAppSecret -Record $record -Confirm:$false -ErrorAction Continue 2>&1)
-                    $errorRecords = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-
-                    $errorRecords | Should-BeCollection -Count 1
-                    $errorRecords[0].FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialSecretNotRemoved*'
-                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
-                        Should-BeCollection -Count 0
-                    Test-Path -LiteralPath $path | Should-BeTrue
-                    Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
-                        $SecretName -eq 'OneLoginEnvironment-contoso-33'
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $reported = $null
+                    try {
+                        $removeArgs = @{ Confirm = $false; ErrorAction = $Preference; ErrorVariable = 'written' }
+                        $records | Remove-OneLoginAppSecret @removeArgs 2>$null |
+                            ForEach-Object { $received.Add($_) }
+                        $reported = @($written | Where-Object {
+                                $_.FullyQualifiedErrorId -eq 'TestCredentialSecretNotRemoved,Remove-OneLoginAppSecret'
+                            })
+                    } catch {
+                        $reported = @($_)
                     }
+
+                    $reported | Should-BeCollection -Count 1
+                    $reported[0].FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialSecretNotRemoved*'
+                    $received | Should-BeCollection -Count 1
+                    $received[0] | Should-BeTrue
+                    Test-Path -LiteralPath $kept | Should-BeTrue
+                    Test-Path -LiteralPath $next | Should-BeFalse
                 }
             }
         }

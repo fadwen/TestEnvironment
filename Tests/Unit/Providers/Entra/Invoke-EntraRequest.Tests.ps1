@@ -8,10 +8,11 @@
     at the page just fetched, and following it without comparison spins forever while looking
     exactly like a slow tenant.
 
-    The retry cases matter because two different replication failures are reported with two
-    different status codes - 404 for an object not yet addressable, and 400 for a service
-    principal whose application "does not reference a valid application object". Only the
-    first is inferable from the status, which is why the second exists as a separate switch.
+    The retry cases matter because replication lag is reported with three different status codes:
+    404 for an object not yet addressable, 400 for a service principal whose application "does not
+    reference a valid application object", and 403 for one whose "backing application" is not in
+    the tenant yet, which reads as a refusal. Only the 404 is inferable from the status, which is
+    why the other two are matched on their message by a separate parameter.
 #>
 
 BeforeAll {
