@@ -253,6 +253,9 @@ BeforeDiscovery {
 
 BeforeAll {
     $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
+    # The tables name a SecretStore command, and the mocks take their names from the tables. Where
+    # SecretStore is not installed, a stub has to exist before such a name can be mocked.
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Stubs/Add-ADTestStubPath.ps1')
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
