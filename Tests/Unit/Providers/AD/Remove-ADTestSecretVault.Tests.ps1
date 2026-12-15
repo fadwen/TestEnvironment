@@ -518,6 +518,9 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                     $result.VaultRemoved | Should-BeFalse
                     @($result.Errors) | Should-BeCollection -Count 2
                     $result.Errors[0] | Should-BeLikeString '*svc-a-*Access denied.'
+                    # The ways out, for a cause that can be put right and for one that cannot.
+                    $result.Errors[1] | Should-BeLikeString '*run the teardown again*-VaultPassword*'
+                    $result.Errors[1] | Should-BeLikeString "*Unregister-SecretVault -Name 'V'*-ResetSecretStore*"
                     Should-NotInvoke Unregister-SecretVault
                 }
             }
