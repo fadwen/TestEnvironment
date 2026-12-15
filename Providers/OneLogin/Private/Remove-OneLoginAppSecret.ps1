@@ -53,17 +53,14 @@ function Remove-OneLoginAppSecret {
                 continue
             }
 
+            $pointer = @{ Path = $item.Path; Confirm = $false; ErrorAction = 'Stop' }
+            if ($item.Protection -eq 'SecretStore' -and $item.VaultName -and $item.SecretName) {
+                $pointer.VaultName = $item.VaultName
+                $pointer.SecretName = $item.SecretName
+            }
             try {
-                if ($item.Protection -eq 'SecretStore' -and $item.VaultName -and $item.SecretName) {
-                    $vaultSecret = @{
-                        VaultName = $item.VaultName
-                        SecretName = $item.SecretName
-                        Confirm = $false
-                        ErrorAction = 'Stop'
-                    }
-                    $null = Remove-TestVaultSecret @vaultSecret
-                }
-                Remove-Item -LiteralPath $item.Path -Force -Confirm:$false -ErrorAction Stop
+                # The secret first: one that could not be removed keeps its record.
+                $null = Remove-TestCredentialRecord @pointer
             } catch {
                 # One record that cannot be removed does not stop the others.
                 $PSCmdlet.WriteError($_)

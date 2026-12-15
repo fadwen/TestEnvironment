@@ -51,7 +51,9 @@
     .PARAMETER RemoveCredentialFile
         Also delete the local private key file. Off by default: the file is worthless once the
         app is gone, but deleting a key the user may have copied a path to is not something to
-        do without being asked.
+        do without being asked. A key kept in a SecretStore vault is removed with it, the secret
+        first: one that cannot be removed keeps its file, which is the only pointer to it, and is
+        reported in Errors, so the next teardown can try again.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once whether to go
@@ -354,6 +356,7 @@
 
     # --- 4b. Service app ----------------------------------------------------------------
     if ('ServiceApp' -notin $Keep) {
+        $recordFailure = $null
         Write-TestMessage -Message 'Step 5: Removing the service app' -Type Info
         try {
             $appArgs = @{
@@ -405,27 +408,35 @@
                             $_.Exception.Message)
                     }
 
-                    if ($vaultName -and $secretName) {
+                    $deleteAction = 'Delete the service app credential file and the vault secret it points to'
+                    if ($PSCmdlet.ShouldProcess($credentialPath, $deleteAction)) {
+                        $pointer = @{ Path = $credentialPath; Confirm = $false }
+                        if ($vaultName -and $secretName) {
+                            $pointer.VaultName = $vaultName
+                            $pointer.SecretName = $secretName
+                        }
+                        # A secret that could not be removed keeps its file, the only pointer to
+                        # it, so the next teardown can try again. The error is written after this
+                        # step, where the catch below does not count it a second time.
                         try {
-                            if (Remove-TestVaultSecret -VaultName $vaultName -SecretName $secretName) {
+                            $removal = Remove-TestCredentialRecord @pointer
+                            if ($removal.SecretRemoved) {
                                 $results.ServiceApp.Removed.Add("$vaultName\$secretName")
                             }
+                            $results.ServiceApp.Removed.Add($credentialPath)
                         } catch {
+                            $recordFailure = $_
                             $results.ServiceApp.Errors.Add("vault secret: $($_.Exception.Message)")
-                            Write-Error "Failed to remove the vault secret: $($_.Exception.Message)"
                         }
-                    }
-
-                    $deleteAction = 'Delete the service app credential file'
-                    if ($PSCmdlet.ShouldProcess($credentialPath, $deleteAction)) {
-                        Remove-Item -LiteralPath $credentialPath -Force
-                        $results.ServiceApp.Removed.Add($credentialPath)
                     }
                 }
             }
         } catch {
             $results.ServiceApp.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate apps: $($_.Exception.Message)"
+        }
+        if ($null -ne $recordFailure) {
+            $PSCmdlet.WriteError($recordFailure)
         }
     }
 

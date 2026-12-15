@@ -260,6 +260,36 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                     Test-Path -LiteralPath $records[1].Path | Should-BeFalse
                 }
             }
+
+            It 'keeps a record whose vault secret could not be removed, and reports the error' {
+                InModuleScope TestEnvironment {
+                    # The record is the only pointer to the secret: deleted, it would leave the
+                    # secret in the shared store with nothing to find it by.
+                    $path = Join-Path -Path $TestDrive -ChildPath 'onelogin-vault-record.json'
+                    [System.IO.File]::WriteAllText($path, '{}')
+                    $record = [PSCustomObject]@{
+                        Path = $path
+                        AppId = 33
+                        AppName = 'ZZ-TEST-Expenses Web'
+                        Protection = 'SecretStore'
+                        VaultName = 'OneLoginEnvironment'
+                        SecretName = 'OneLoginEnvironment-contoso-33'
+                    }
+                    Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+
+                    $output = @(Remove-OneLoginAppSecret -Record $record -Confirm:$false -ErrorAction Continue 2>&1)
+                    $errorRecords = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+
+                    $errorRecords | Should-BeCollection -Count 1
+                    $errorRecords[0].FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialSecretNotRemoved*'
+                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
+                        Should-BeCollection -Count 0
+                    Test-Path -LiteralPath $path | Should-BeTrue
+                    Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
+                        $SecretName -eq 'OneLoginEnvironment-contoso-33'
+                    }
+                }
+            }
         }
     }
 

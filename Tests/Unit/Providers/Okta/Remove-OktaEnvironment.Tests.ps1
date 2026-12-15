@@ -366,6 +366,44 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     @($result.ServiceApp.Removed) | Should-ContainCollection $script:CredentialFile
                 }
             }
+
+            It 'keeps the credential file, and reports the error once, when its vault secret could not be removed' {
+                InModuleScope TestEnvironment {
+                    # The file is the only pointer to the secret: deleted, it would leave the
+                    # secret in the shared store with nothing to find it by.
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'kept.okta.json'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
+                    Mock Get-OktaCredentialPath {
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                        }
+                        $script:CredentialFile
+                    }
+                    Mock Import-OktaAppCredential {
+                        [PSCustomObject]@{ vaultName = 'OktaTestEnvironment'; secretName = 'OktaTestEnvironment-key' }
+                    }
+                    Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                        ErrorAction = 'Continue'
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $output = @(Remove-OktaEnvironment @teardownArgs 2>&1)
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeTrue
+                    $result | Should-BeCollection -Count 1
+                    @($result[0].ServiceApp.Errors) | Should-BeCollection -Count 1
+                    $result[0].ServiceApp.Errors[0] | Should-BeLikeString '*was kept*could not be read*'
+                    @($result[0].ServiceApp.Removed) | Should-NotContainCollection @($script:CredentialFile)
+                    @($errors | Where-Object { $_.FullyQualifiedErrorId -like 'TestCredentialSecretNotRemoved*' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
         }
 
         Context 'The sweeps added for policies, zones, hooks, origins, types and links' {

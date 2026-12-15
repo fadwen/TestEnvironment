@@ -233,6 +233,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Authentik, FreeIPA and Okta teardowns keep a credential record whose vault secret could
+  not be removed.** With `-RemoveCredentialFile`, each deleted the record after a failed secret
+  removal, which Authentik and FreeIPA reported only as a warning with a clean result. The record
+  is the only pointer to the secret, so the secret stayed in the shared SecretStore with nothing
+  left that named it. The record is now kept, the failure is in the result's `Errors` and is
+  written once, and the next teardown tries both again. Okta also asks its one confirmation for
+  the file before it removes the secret, where it removed the secret first. The order lives in one
+  place, `Remove-TestCredentialRecord` in `Core`, which OneLogin's saved app secrets use too. (#313)
+
 - **A SecretStore vault that could not be looked up is no longer read as a vault that is not there
   when a vault is created, or a password is stored or read.** `Initialize-TestSecretVault`, the AD
   step that creates the vault, the AD step that stores the service account passwords and
