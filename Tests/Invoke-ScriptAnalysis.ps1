@@ -5,7 +5,7 @@
 Runs PSScriptAnalyzer over the repository as the quality gate does.
 
 .DESCRIPTION
-Analyzes every script under -Path for findings of severity Error, Warning and ParseError, prints
+Analyzes every script and help topic under -Path for findings of severity Error, Warning and ParseError, prints
 them, and fails when there is one. A git worktree or clone checked out below -Path is left out,
 and so are the .git and out folders directly under it, as the contract tests leave them out:
 Get-AnalyzerTarget lists the files. ParseError is named because PSScriptAnalyzer reports a file
@@ -25,7 +25,7 @@ summary and not only in the log of a step that passed. The decisions are in
 Tests/Helpers/AnalyzerGate.ps1, and Tests/Unit/AnalyzerGate.Tests.ps1 proves each of them.
 
 .PARAMETER Path
-The folder to analyze. The default is the repository root, the parent of this script's folder.
+The folder to analyze, not a single file. The default is the repository root, the parent of this script's folder.
 
 .PARAMETER MaximumAttempts
 How many times to run the analyzer when it fails with an error of its own. The default is 3.
@@ -83,21 +83,7 @@ $analysisPath = Convert-Path -LiteralPath $Path
 # and running it three times would report it as one.
 Import-Module -Name PSScriptAnalyzer -RequiredVersion $AnalyzerVersion -ErrorAction Stop
 
-# The list is taken once. A folder that cannot be read ends the run here, before the analyzer,
-# rather than leaving its scripts out of a run that then passes.
-$targets = @(Get-AnalyzerTarget -Path $analysisPath)
-if ($targets.Count -eq 0) {
-    # A run that analyzed nothing would pass, as a test run that ran no test would.
-    throw "No script was found to analyze under '$analysisPath'."
-}
-
-$analyze = {
-    # -ErrorAction Stop makes an error inside the analyzer throw, which is what tells the gate to
-    # run it again rather than to take an incomplete list of findings as the answer.
-    $severity = 'Error', 'Warning', 'ParseError'
-    $targets | Invoke-ScriptAnalyzer -Severity $severity -ErrorAction Stop
-}
-$run = Invoke-AnalyzerWithRetry -Analyze $analyze -MaximumAttempts $MaximumAttempts
+$run = Invoke-RepositoryAnalysis -Path $analysisPath -MaximumAttempts $MaximumAttempts
 $verdict = Get-AnalyzerRunVerdict -Run $run
 
 if ($run.Findings) {

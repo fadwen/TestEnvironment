@@ -180,7 +180,7 @@ function ConvertTo-WorkflowWarning {
 function Get-AnalyzerTarget {
     <#
     .SYNOPSIS
-    Gets the scripts to analyze, leaving out copies of the repository nested in it.
+    Gets the files to analyze, leaving out copies of the repository nested in it.
 
     .DESCRIPTION
     Invoke-ScriptAnalyzer -Recurse reads every script below the folder it is given, and a git
@@ -190,22 +190,25 @@ function Get-AnalyzerTarget {
 
     This takes the list from Get-TestRepositoryFile, the walk the contract tests use, so the
     analyzer and the contract tests leave out the same folders: .git and out directly under the
-    root, and any folder with a .git entry of its own. It looks for the three kinds of file the
-    analyzer reads when it recurses. Tests/Helpers/RepositoryFile.ps1 must be loaded first.
+    root, and any folder with a .git entry of its own. It looks for the four kinds of file the
+    analyzer reads when it recurses: scripts, modules, data files, and the help topics that the
+    rule PSUseUTF8EncodingForHelpFile is about. A folder that holds none of them is an error,
+    because a run that analyzed nothing would pass. Tests/Helpers/RepositoryFile.ps1 must be
+    loaded first.
 
     .PARAMETER Path
     The folder to analyze.
 
     .EXAMPLE
-    Get-AnalyzerTarget -Path $repositoryRoot | Invoke-ScriptAnalyzer -Severity Error, Warning
+    Get-AnalyzerTarget -Path $repositoryRoot
 
-    Analyzes every script of the repository and none of a copy nested in it.
+    Emits the path of every file of the repository to analyze and none of a copy nested in it.
 
     .INPUTS
     None.
 
     .OUTPUTS
-    System.String. The full path of each script, module and data file to analyze.
+    System.String. The full path of each script, module, data file and help topic to analyze.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -214,9 +217,77 @@ function Get-AnalyzerTarget {
         [string]$Path
     )
 
-    foreach ($filter in '*.ps1', '*.psm1', '*.psd1') {
+    $found = $false
+    foreach ($filter in '*.ps1', '*.psm1', '*.psd1', '*.help.txt') {
         foreach ($file in Get-TestRepositoryFile -RepositoryRoot $Path -Filter $filter) {
+            $found = $true
             $file.FullName
         }
     }
+
+    if (-not $found) {
+        $exception = [System.InvalidOperationException]::new("No script was found to analyze under '$Path'.")
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                $exception, 'AnalyzerTargetNotFound',
+                [System.Management.Automation.ErrorCategory]::ObjectNotFound, $Path))
+    }
+}
+
+
+function Invoke-RepositoryAnalysis {
+    <#
+    .SYNOPSIS
+    Runs PSScriptAnalyzer over the files of a folder, again if the analyzer fails.
+
+    .DESCRIPTION
+    Takes the files from Get-AnalyzerTarget once, outside the retry: a folder that cannot be read
+    or that holds no script ends the run before the analyzer, and is not an analyzer failure to
+    try again. Then hands each file to Invoke-ScriptAnalyzer through Invoke-AnalyzerWithRetry.
+
+    The analyzer's -Path takes wildcard characters, and a path with [ or ] in it matches nothing
+    there, with no error even under -ErrorAction Stop. Each path is therefore escaped, or a file
+    in such a folder would be left out of a run that then says clean.
+
+    .PARAMETER Path
+    The folder to analyze.
+
+    .PARAMETER MaximumAttempts
+    How many times to run the analyzer when it fails with an error of its own.
+
+    .EXAMPLE
+    Invoke-RepositoryAnalysis -Path $repositoryRoot -MaximumAttempts 3
+
+    Analyzes the repository's files, up to three times if the analyzer itself fails.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.AnalyzerRun. The run, as Invoke-AnalyzerWithRetry returns it.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.AnalyzerRun')]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter()]
+        [ValidateRange(1, 10)]
+        [int]$MaximumAttempts = 3
+    )
+
+    try {
+        $targets = @(Get-AnalyzerTarget -Path $Path -ErrorAction Stop |
+                ForEach-Object { [System.Management.Automation.WildcardPattern]::Escape($_) })
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+
+    $analyze = {
+        # -ErrorAction Stop makes an error inside the analyzer throw, which is what tells the
+        # gate to run it again rather than to take an incomplete list of findings as the answer.
+        $severity = 'Error', 'Warning', 'ParseError'
+        $targets | Invoke-ScriptAnalyzer -Severity $severity -ErrorAction Stop
+    }
+    Invoke-AnalyzerWithRetry -Analyze $analyze -MaximumAttempts $MaximumAttempts
 }
