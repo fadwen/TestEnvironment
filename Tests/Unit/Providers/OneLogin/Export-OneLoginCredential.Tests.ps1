@@ -3,8 +3,8 @@
 <#
     Writing the account's API credential record. It goes through the shared record writer, so what
     this suite pins is what the wrapper names: the public fields, the field the client secret goes
-    into, and its name in a vault. Import-OneLoginCredential reads each record back, so the two
-    cannot drift apart. The records are written for real, into TestDrive; the vault is mocked.
+    into, its name in a vault, and the vault and password of the caller. Import-OneLoginCredential
+    reads each record back, so the two cannot drift apart. The records are written for real, into TestDrive; the vault is mocked.
 #>
 
 BeforeAll {
@@ -90,6 +90,29 @@ Describe 'Export-OneLoginCredential' -Tag 'Unit', 'Private', 'Safety' {
 
                 $back = Import-OneLoginCredential -Path $script:RecordPath
                 ConvertFrom-TestSecureString -SecureString $back.ClientSecret | Should-Be 'example-api-value'
+            }
+        }
+
+        It 'hands the vault and the password the caller names to the writer and to the reader' {
+            # Dropped, the password leaves only the defaults to try, and a store with a password of
+            # its own cannot be opened.
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $vaultArgs = @{ UseSecretStore = $true; VaultName = 'LabVault'; VaultPassword = $script:OwnPassword }
+
+                $written = Export-OneLoginCredential @script:ExportArgs @vaultArgs -Confirm:$false
+
+                $written.VaultName | Should-Be 'LabVault'
+                Should-Invoke Initialize-TestSecretVault -Times 1 -Exactly -ParameterFilter {
+                    $VaultName -eq 'LabVault' -and [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+
+                $back = Import-OneLoginCredential -Path $script:RecordPath -VaultPassword $script:OwnPassword
+
+                ConvertFrom-TestSecureString -SecureString $back.ClientSecret | Should-Be 'example-api-value'
+                Should-Invoke Get-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
+                    $VaultName -eq 'LabVault' -and [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
             }
         }
 
