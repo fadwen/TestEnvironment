@@ -31,8 +31,9 @@ saves every provider connection the module holds and puts it back: a suite that 
 `$script:EntraConnection` or any other inside `InModuleScope`, or calls a command that does without
 mocking it, such as `Disconnect-ADEnvironment`, calls `Save-TestModuleConnection` in its top-level
 `BeforeAll` and `Restore-TestModuleConnection` in its `AfterAll`, because the shuffled run otherwise
-hands what it left to a random suite after it, and the contract suite fails a file that changes one without both. What a provider connection is,
-and which commands change one, is read from the module's source and not listed:
+hands what it left to a random suite after it, and the contract suite fails a file that changes one
+without both. What a provider connection is, and which commands change one, is read from the
+module's source and not listed:
 `Get-TestModuleConnectionName` gives the `$script:` variables ending in `Connection` that the source
 names, and the pair saves and restores those and no other variable, so a `TestConnection` a suite
 left in module scope is not touched; `Get-TestModuleConnectionGraph` and
