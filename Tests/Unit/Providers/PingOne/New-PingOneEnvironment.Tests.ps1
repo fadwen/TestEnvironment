@@ -184,3 +184,72 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 }
+
+
+# The real steps. The preview makes nothing, so each step finds none of what the one before it would
+# have made, and only the steps themselves can tell that from a failure. The suite above mocks them.
+Describe 'New-PingOneEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-PingOneConnection {
+                @{
+                    EnvironmentId = '11111111-1111-1111-1111-111111111111'
+                    EnvironmentName = 'Sandbox'
+                    Prefix = 'ZZ-TEST-'
+                    EmailDomain = 'pingonelab.example.com'
+                }
+            }
+            Mock Write-TestMessage { }
+            Mock Write-Host { }
+            Mock Start-Sleep { }
+            $script:Held = @{}
+            $script:Changed = [System.Collections.Generic.List[string]]::new()
+            Mock Invoke-PingOneRequest {
+                if ($Method -ne 'GET') { $script:Changed.Add("$Method $Path") }
+                $script:Held[$Path]
+            }
+        }
+    }
+
+    It 'fails no step and changes nothing when the environment holds <Holds>' -ForEach @(
+        @{ Holds = 'nothing'; Seeded = $false }
+        @{ Holds = 'the users and applications alone'; Seeded = $true }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Seeded = $Seeded } {
+            param($Seeded)
+            if ($Seeded) {
+                $script:Held['users'] = [PSCustomObject]@{ id = 'user-1'; username = 'example' }
+                $applicationFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneApplications.csv'
+                $script:Held['applications'] = @(Import-Csv -LiteralPath $applicationFile -Encoding UTF8 |
+                        ForEach-Object {
+                            $name = Resolve-PingOneSeedName -Key $_.Name -Kind DisplayName -Connection (
+                                Get-PingOneConnection)
+                            [PSCustomObject]@{ id = $_.Key; name = $name; protocol = $_.Protocol }
+                        })
+            }
+            $previewArgs = @{ WhatIf = $true; PassThru = $true; ErrorAction = 'Continue' }
+
+            $written = @(New-PingOneEnvironment @previewArgs 2>&1)
+
+            # The result and nothing else: an error record would be a second object.
+            $written | Should-BeCollection -Count 1
+            $written[0] | Should-HaveType 'PingOneEnvironmentResult'
+            $written[0].Summary.FailedSteps | Should-Be 0
+            @($script:Changed) | Should-BeCollection -Count 0
+            # A user row that ended at its missing population would never be looked up.
+            $userCount = @($written[0].Steps | Where-Object Name -EQ 'Users')[0].Result.TotalUsers
+            Should-Invoke Invoke-PingOneRequest -Times $userCount -Exactly -ParameterFilter { $Path -eq 'users' }
+        }
+    }
+
+    It 'still reports a population that is missing in a run' {
+        InModuleScope TestEnvironment {
+            $result = New-PingOneUser -Tier Core -PassThru -Confirm:$false
+
+            @($result.Errors).Count | Should-Be $result.TotalUsers
+            $result.Errors[0] | Should-BeLikeString '*does not exist; run New-PingOnePopulation first'
+            @($script:Changed) | Should-BeCollection -Count 0
+        }
+    }
+}

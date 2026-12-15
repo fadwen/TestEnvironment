@@ -81,7 +81,8 @@ function New-OneLoginMapping {
         }
 
         $role = $roleByName[$roleNameByKey[$row.Role]]
-        if (-not $role) {
+        # A preview made no role, so there a missing one is no error.
+        if (-not $role -and -not $WhatIfPreference) {
             $errors.Add("Role '$($row.Role)' for mapping $name does not exist, or is not one the seed may use; run New-OneLoginRole first")
             continue
         }

@@ -259,6 +259,11 @@ All notable changes to this module are recorded here. Format follows
   or console text, so a script with `-ErrorAction Stop` went on as if the seed had worked. Every step is
   still run and the `-PassThru` result still returned; the errors follow it. (#330)
 
+- **`New-TestEnvironment -WhatIf` on a PingOne environment or OneLogin account that is not seeded reports no
+  failure.** The preview makes nothing, so the later steps counted every population, group and role as
+  missing: more than 300 entries, and steps shown as failed. They are no longer errors in a preview, and
+  the PingOne users and the OneLogin mappings, app rules and hook are now among the lines it prints. (#330)
+
 - **`Repair-TestEnvironment` puts an Active Directory account back into its groups.** A user or service
   account that had been deleted came back in no group, and the repair ended with "Not repaired: 1
   check(s) still fail (Group memberships)" until it was run a second time. The same happened when a

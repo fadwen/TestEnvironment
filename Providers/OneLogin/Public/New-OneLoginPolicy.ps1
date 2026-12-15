@@ -115,13 +115,17 @@ function New-OneLoginPolicy {
         }
 
         foreach ($groupKey in $groupKeys) {
-            $group = $groupByName[$groupNameByKey[$groupKey]]
-            if (-not $group) {
+            $groupName = $groupNameByKey[$groupKey]
+            $group = $groupByName[$groupName]
+            # A preview made no group, so there a missing one is no error.
+            if (-not $group -and -not $WhatIfPreference) {
                 $errors.Add("Group '$groupKey' for policy $name does not exist, or is not one the seed may use; run New-OneLoginGroup first")
                 continue
             }
-            if ([string]$group.policy_id -eq [string]$policy.id) { continue }
-            if (-not $PSCmdlet.ShouldProcess("$($group.name) <- $name", 'Attach OneLogin policy to group')) { continue }
+            if ($group -and [string]$group.policy_id -eq [string]$policy.id) { continue }
+            if (-not $PSCmdlet.ShouldProcess("$groupName <- $name", 'Attach OneLogin policy to group')) {
+                continue
+            }
             try {
                 $null = Invoke-OneLoginRequest -Method PUT -Path "groups/$($group.id)" -Body @{ policy_id = [long]$policy.id } -Connection $connection
                 $attached++

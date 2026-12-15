@@ -80,7 +80,10 @@ function New-PingOneUser {
         Write-TestProgress @progressArgs
 
         $populationName = $populationNameByKey[$row.Population]
-        if (-not $populationName -or -not $populationId.ContainsKey($populationName)) {
+        # A preview made none of what the steps before this one create, so there a missing population,
+        # or a missing group below, is no error.
+        $populationReady = $populationName -and ($populationId.ContainsKey($populationName) -or $WhatIfPreference)
+        if (-not $populationReady) {
             $errors.Add("Population '$populationName' for $login does not exist; run New-PingOnePopulation first")
             continue
         }
@@ -169,7 +172,7 @@ function New-PingOneUser {
 
             $groupName = Resolve-PingOneSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
             $group = $groupByName[$groupName]
-            if (-not $group) {
+            if (-not $group -and -not $WhatIfPreference) {
                 $errors.Add("Group '$groupName' for $login does not exist; run New-PingOneGroup first")
                 continue
             }

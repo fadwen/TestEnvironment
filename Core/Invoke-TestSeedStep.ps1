@@ -18,7 +18,9 @@ function Invoke-TestSeedStep {
     The name of the step, as it is in the seed's -Skip.
 
     .PARAMETER Run
-    The call that performs the step. It can read the variables of the function that passes it.
+    The call that performs the step. It reads the variables of the function that passes it, except one
+    that has a name this function uses (Name, Run, StepType, records, messages or fail) or that
+    Invoke-TestResultCall uses (Call, written, failure or result).
 
     .PARAMETER StepType
     The type name of the returned entry. The ID of an error record is this name followed by Failed.

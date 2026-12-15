@@ -185,3 +185,80 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
         }
     }
 }
+
+
+# The real steps. The preview makes nothing, so each step finds none of what the one before it would
+# have made, and only the steps themselves can tell that from a failure. The suite above mocks them.
+Describe 'New-OneLoginEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-OneLoginConnection {
+                @{ Subdomain = 'contoso'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' }
+            }
+            Mock Write-TestMessage { }
+            Mock Write-Host { }
+            Mock Start-Sleep { }
+            $script:Held = @{}
+            $script:Changed = [System.Collections.Generic.List[string]]::new()
+            Mock Invoke-OneLoginRequest {
+                if ($Method -ne 'GET') { $script:Changed.Add("$Method $Path") }
+                $script:Held[$Path]
+            }
+            # What the account holds is the seed's own in every case here.
+            $script:ListingPath = @{ Apps = 'apps'; Policies = 'policies' }
+            Mock Get-OneLoginSeededObject {
+                if ($script:ListingPath.ContainsKey($Type)) { $script:Held[$script:ListingPath[$Type]] }
+            }
+            # The objects of one data file, as a listing returns them.
+            $script:GetHeld = {
+                param([string]$File)
+                $marker = Get-OneLoginSeedMarker -Prefix 'ZZ-TEST-'
+                $dataFile = Join-Path -Path (Get-OneLoginDataPath) -ChildPath $File
+                foreach ($row in Import-Csv -LiteralPath $dataFile -Encoding UTF8) {
+                    $nameArgs = @{ Key = $row.Name; Kind = 'DisplayName'; Connection = (Get-OneLoginConnection) }
+                    [PSCustomObject]@{
+                        id = $row.Key
+                        name = Resolve-OneLoginSeedName @nameArgs
+                        description = $marker.Description
+                    }
+                }
+            }
+        }
+    }
+
+    It 'fails no step and changes nothing when the account holds <Holds>' -ForEach @(
+        @{ Holds = 'nothing'; Seeded = @{} }
+        @{ Holds = 'the apps alone'; Seeded = @{ apps = 'OneLoginApps.csv' } }
+        @{
+            Holds = 'the policies and API servers alone'
+            Seeded = @{ policies = 'OneLoginPolicies.csv'; api_authorizations = 'OneLoginApiAuthorizations.csv' }
+        }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Seeded = $Seeded } {
+            param($Seeded)
+            foreach ($path in $Seeded.Keys) {
+                $script:Held[$path] = @(& $script:GetHeld $Seeded[$path])
+            }
+            $previewArgs = @{ WhatIf = $true; PassThru = $true; ErrorAction = 'Continue' }
+
+            $written = @(New-OneLoginEnvironment @previewArgs 2>&1)
+
+            # The result and nothing else: an error record would be a second object.
+            $written | Should-BeCollection -Count 1
+            $written[0] | Should-HaveType 'OneLoginEnvironmentResult'
+            $written[0].Summary.FailedSteps | Should-Be 0
+            @($script:Changed) | Should-BeCollection -Count 0
+        }
+    }
+
+    It 'still reports a role that is missing in a run' {
+        InModuleScope TestEnvironment {
+            $result = New-OneLoginMapping -PassThru -Confirm:$false
+
+            @($result.Errors).Count | Should-BeGreaterThan 0
+            $result.Errors[0] | Should-BeLikeString '*run New-OneLoginRole first'
+            @($script:Changed) | Should-BeCollection -Count 0
+        }
+    }
+}
