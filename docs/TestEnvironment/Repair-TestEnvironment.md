@@ -40,7 +40,14 @@ which step puts it back.
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
 
-The provider's own switches are not mirrored here: repair runs the steps with their defaults.
+The provider's own switches are not mirrored here: repair runs the steps with their defaults. On Active
+Directory that means no vault and no file: the passwords of service accounts that a repair created are
+only in SeedResult.
+
+A step that fails does not cost the repair its result. The second verification runs, the result is
+written, and the error of the seed follows it. Under -ErrorAction Stop that error ends the command,
+so a command further down the pipeline has received the result by then, while a variable assigned from
+the call is not assigned. To stop and still have the result, name a variable with -OutVariable.
 
 ## EXAMPLES
 
@@ -161,8 +168,8 @@ This command does not accept pipeline input.
 ### TestEnvironmentRepair
 
 Provider, Before (the first verification), StepsRun, SeedResult (the orchestrator's result), After
-(the second verification, or $null under -WhatIf) and Repaired, which is $true when the second
-verification passed.
+(the second verification, or $null under -WhatIf and when it failed to run) and Repaired, which is
+$true when the second verification passed.
 
 ## NOTES
 

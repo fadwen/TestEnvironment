@@ -272,6 +272,76 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'keeps the seed''s result and verifies again when <Case>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{ Case = 'a step failed'; HasResult = $true; Preference = $preference }
+                @{ Case = 'the seed ended without a result'; HasResult = $false; Preference = $preference }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ HasResult = $HasResult; Preference = $Preference } {
+                param($HasResult, $Preference)
+                $script:HasResult = $HasResult
+                # The order of every orchestrator that has a result: the result, then the errors.
+                Mock New-PingOneEnvironment {
+                    if ($script:HasResult) { [PSCustomObject]@{ Password = 'only here' } }
+                    Write-Error -Message 'The users step failed.' -ErrorId 'StepFailed'
+                }
+                $script:Verdicts.Add($script:Failing)
+                $script:Verdicts.Add($script:Passing)
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    Repair-TestEnvironment -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $results = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $results | Should-BeCollection -Count 1
+                $results[0] | Should-HaveType 'TestEnvironmentRepair'
+                $results[0].Repaired | Should-BeTrue
+                $results[0].After.Passed | Should-BeTrue
+                $results[0].SeedResult.Password | Should-Be $(if ($HasResult) { 'only here' })
+                Should-Invoke Test-PingOneEnvironment -Times 2 -Exactly
+                $errors = @($received | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                if ($Preference -eq 'Stop') {
+                    $errors | Should-BeCollection -Count 0
+                    $errors = @($caught)
+                }
+                $errors | Should-BeCollection -Count 1
+                $errors[0].Exception.Message | Should-Be 'The users step failed.'
+            }
+        }
+
+        It 'keeps the seed''s result when the second verification fails to run, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                $script:Verifications = 0
+                Mock Test-PingOneEnvironment {
+                    $script:Verifications++
+                    if ($script:Verifications -eq 1) { return $script:Failing }
+                    throw 'The service did not answer.'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    Repair-TestEnvironment -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                if ($Preference -eq 'Stop') { $received.Add($caught) }
+                $received | Should-BeCollection -Count 2
+                $received[0].SeedResult | Should-NotBeNull
+                $received[0].After | Should-BeNull
+                $received[0].Repaired | Should-BeFalse
+                $received[1].Exception.Message | Should-Be 'The service did not answer.'
+            }
+        }
+
         It 'refuses to run before anything is connected' {
             InModuleScope TestEnvironment {
                 $script:ActiveProvider = $null

@@ -103,17 +103,43 @@ function Repair-TestEnvironment {
 
         $seedArguments = @{ PassThru = $true }
         if ($skip.Count -gt 0) { $seedArguments['Skip'] = $skip }
-        $result.SeedResult = & $seed @seedArguments
-        $after = & $verify -Quiet -SkipMembership:$SkipMembership
-        $result.After = $after
-        $result.Repaired = [bool]$after.Passed
 
-        $stillFailed = @($after.Checks | Where-Object { $_.Passed -eq $false })
-        if ($after.Passed) { Write-TestMessage -Message 'Repaired: every check passes.' -Type Success } else {
+        # A seed writes its result and then the errors of its steps, so under an error preference of
+        # Stop it ends on the first of them. Its result is taken from the pipeline, because the
+        # passwords of the accounts an AD repair created are nowhere else, and what failed is kept
+        # until the second verification has run and this command's own result is written.
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        $written = [System.Collections.Generic.List[object]]::new()
+        try {
+            & $seed @seedArguments | ForEach-Object { $written.Add($_) }
+        } catch {
+            $passOn.Add($_)
+        }
+        if ($written.Count -gt 0) { $result.SeedResult = $written[$written.Count - 1] }
+
+        $after = $null
+        try {
+            $after = & $verify -Quiet -SkipMembership:$SkipMembership
+        } catch {
+            $passOn.Add($_)
+        }
+        $result.After = $after
+        $result.Repaired = $null -ne $after -and [bool]$after.Passed
+
+        if ($null -eq $after) {
+            Write-TestMessage -Message 'Not known to be repaired: the verification failed.' -Type Warning
+        } elseif ($after.Passed) {
+            Write-TestMessage -Message 'Repaired: every check passes.' -Type Success
+        } else {
+            $stillFailed = @($after.Checks | Where-Object { $_.Passed -eq $false })
             $stillFailedNames = @($stillFailed | ForEach-Object { $_.Name }) -join ', '
             $line = 'Not repaired: {0} check(s) still fail ({1}).' -f $stillFailed.Count, $stillFailedNames
             Write-TestMessage -Message $line -Type Warning
         }
-        return [PSCustomObject]$result
+        [PSCustomObject]$result
+
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
+        }
     }
 }

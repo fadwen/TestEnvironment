@@ -233,6 +233,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Repair-TestEnvironment` keeps the seed's result when a step fails under `-ErrorAction Stop`.** The
+  first error of the seed ended the command: the passwords of the service accounts an AD repair had
+  just created were lost, the second verification did not run, and no result was written. The
+  verification now runs, the result is written with the seed's result in it, and the error follows.
+  A second verification that fails no longer costs the result either. (#321)
+
 - **`Get-ADTestPasswordFromVault -ServiceAccountName` returns the password that was stored last.** It
   chose by the secret's name, and the names got a prefix, so a password from before that was chosen
   over every newer one. Where the store had been set up again since, the old one could not be
