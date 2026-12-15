@@ -158,9 +158,13 @@ The Okta seed result, when -PassThru is mirrored through and supplied: Correlati
 
 The OneLogin seed result, when -PassThru is mirrored through and supplied: CorrelationId, Subdomain, Prefix, StartTime, EndTime, Duration, Skipped, Summary with the step counts, and Steps, where each step has Name, Attempted, Success, Result and Errors. Nothing is written to the pipeline without -PassThru.
 
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.
+
 ### PingOneEnvironmentResult
 
 The PingOne seed result, when -PassThru is mirrored through and supplied: CorrelationId, EnvironmentId, EnvironmentName, Prefix, StartTime, EndTime, Duration, Summary with the step counts, and Steps, where each step has Name, Attempted, Success, Result and Errors. Nothing is written to the pipeline without -PassThru.
+
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.
 
 ## NOTES
 

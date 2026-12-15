@@ -249,6 +249,10 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A PingOne or OneLogin seed writes an error for a step that failed.** The failure was only a warning
+  or console text, so a script with `-ErrorAction Stop` went on as if the seed had worked. Every step is
+  still run and the `-PassThru` result still returned; the errors follow it. (#330)
+
 - **`Repair-TestEnvironment` puts an Active Directory account back into its groups.** A user, service
   account or computer that had been deleted came back in no group, and the repair ended with "Not
   repaired: 1 check(s) still fail (Group memberships)" until it was run a second time. The groups step

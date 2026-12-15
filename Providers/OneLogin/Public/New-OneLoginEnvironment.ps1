@@ -52,6 +52,9 @@ function New-OneLoginEnvironment {
         The whole run is idempotent: every step reuses what already exists and puts a reused
         person back as the data describes, so a run that stopped halfway can simply be run again.
 
+        A failed step is written as an error once every step has run and the result has been
+        written, so -ErrorAction Stop ends the command then.
+
     .PARAMETER Skip
         Steps to leave out.
 
@@ -177,6 +180,7 @@ function New-OneLoginEnvironment {
     )
 
     $steps = [System.Collections.Generic.List[object]]::new()
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $number = 0
 
     foreach ($step in $plan) {
@@ -196,31 +200,11 @@ function New-OneLoginEnvironment {
 
         Write-Host ('Step {0}: {1}' -f $number, $step.Label)
 
-        try {
-            $result = & $step.Run
-            $stepErrors = @()
-            if ($result -and $result.Errors) { $stepErrors = @($result.Errors) }
-            $steps.Add([PSCustomObject]@{
-                    PSTypeName = 'OneLoginEnvironmentStep'
-                    Name = $step.Name
-                    Attempted = $true
-                    Success = ($stepErrors.Count -eq 0)
-                    Result = $result
-                    Errors = $stepErrors
-                })
-        } catch {
-            # A step that throws is recorded rather than allowed to end the run, so the steps after
-            # it that do not depend on it still happen and the summary says what stopped.
-            Write-Warning "Step $($step.Name) failed: $($_.Exception.Message)"
-            $steps.Add([PSCustomObject]@{
-                    PSTypeName = 'OneLoginEnvironmentStep'
-                    Name = $step.Name
-                    Attempted = $true
-                    Success = $false
-                    Result = $null
-                    Errors = @("Step $($step.Name) failed: $($_.Exception.Message)")
-                })
-        }
+        # A step that fails is recorded rather than allowed to end the run, so the steps after it
+        # that do not depend on it still happen and the summary says what stopped.
+        $stepCall = Invoke-TestSeedStep -Name $step.Name -Run $step.Run -StepType 'OneLoginEnvironmentStep'
+        $steps.Add($stepCall.Step)
+        $passOn.AddRange([System.Management.Automation.ErrorRecord[]]$stepCall.ErrorRecord)
     }
 
     $endTime = Get-Date
@@ -234,8 +218,10 @@ function New-OneLoginEnvironment {
         foreach ($message in $step.Errors) { Write-Host ('  ! {0}' -f $message) }
     }
 
+    # The result goes out before the errors. Under -ErrorAction Stop the first error ends the command,
+    # and a result written after it would never leave.
     if ($PassThru) {
-        return [PSCustomObject]@{
+        [PSCustomObject]@{
             PSTypeName = 'OneLoginEnvironmentResult'
             CorrelationId = $correlationId
             Subdomain = $connection.Subdomain
@@ -252,5 +238,9 @@ function New-OneLoginEnvironment {
                 FailedSteps = $failed.Count
             }
         }
+    }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
     }
 }
