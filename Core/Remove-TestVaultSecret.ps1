@@ -16,9 +16,9 @@
         version of PowerShell that has no SecretManagement: the store is the user's and not the
         version's, and the secret can be in it.
 
-        The store is unlocked first, with the published default passwords
+        A store that is locked is unlocked first, with the published default passwords
         Unlock-TestSecretStore tries. A store with a password of its own has to be unlocked by the
-        caller before the teardown.
+        caller before the teardown, and is then left open.
 
     .PARAMETER VaultName
         The vault to remove the secret from
@@ -71,7 +71,7 @@
     try {
         Unlock-TestSecretStore
     } catch {
-        # A store that needs no password declines every one, and the lookup below says which it is.
+        # None of the defaults opens it. The lookup below fails then, and its error is the report.
         Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
     }
 

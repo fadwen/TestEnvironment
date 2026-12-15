@@ -11,11 +11,15 @@ function Unlock-TestSecretStore {
     trying them weakens nothing, and the alternative is a credential that works and cannot be
     reached. A caller who names a password gets that password alone.
 
+    The defaults are tried only on a store that is locked. Offering a password is not harmless:
+    SecretStore keeps a wrong one after declining it, so a store its user had opened with a
+    password of their own would be locked by the attempt, and opening it again by hand would not
+    help, because the next attempt would lock it again. A store that is open, or needs no
+    password, is left as it is.
+
     Reading, writing and removing a secret all need the store open, and a locked store answers
     each with a prompt or an error about the secret. So every path that touches one calls this
-    first. When no password opens the store, the function ends with SecretStore's own error. A
-    store that needs no password declines every one of them the same way, so a caller that does
-    not know which it has goes on, and takes the answer of the operation that follows.
+    first. When no password opens the store, the function ends with SecretStore's own error.
 
     Where SecretStore is not installed there is nothing to unlock, and the function returns.
 
@@ -61,6 +65,11 @@ function Unlock-TestSecretStore {
         return
     }
     Import-Module Microsoft.PowerShell.SecretStore -ErrorAction SilentlyContinue -Verbose:$false
+
+    if (-not $VaultPassword -and -not (Get-TestSecretStoreState).Locked) {
+        Write-Verbose 'The store is not locked, so no default password is offered to it.'
+        return
+    }
 
     $attempts = if ($VaultPassword) {
         @($VaultPassword)

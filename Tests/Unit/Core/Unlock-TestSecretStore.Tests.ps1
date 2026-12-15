@@ -30,6 +30,7 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
         InModuleScope TestEnvironment {
             Mock Get-Module -ParameterFilter { $ListAvailable } -MockWith { [PSCustomObject]@{ Name = 'stub' } }
             Mock Import-Module { }
+            Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Locked = $true } }
             $script:Attempts = [System.Collections.Generic.List[string]]::new()
             $script:Opens = 'none-of-them'
             Mock Unlock-SecretStore {
@@ -79,6 +80,28 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
         InModuleScope TestEnvironment {
             { Unlock-TestSecretStore } | Should-Throw -ExceptionMessage '*valid password is required*'
             $script:Attempts | Should-BeCollection -Count 4
+        }
+    }
+
+    It 'offers no default to a store that is not locked, because a declined one would lock it' {
+        InModuleScope TestEnvironment {
+            Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Locked = $false } }
+
+            Unlock-TestSecretStore
+            Unlock-TestSecretStore -VaultPassword $null
+
+            Should-NotInvoke Unlock-SecretStore
+        }
+    }
+
+    It 'offers the password the caller named to a store that is not locked' {
+        InModuleScope TestEnvironment {
+            Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Locked = $false } }
+            $script:Opens = 'mine'
+
+            Unlock-TestSecretStore -VaultPassword (ConvertTo-TestSecureString -PlainText 'mine')
+
+            $script:Attempts | Should-BeCollection -Count 1
         }
     }
 

@@ -141,10 +141,10 @@
     }
 
     if ($state.Authentication -eq 'Password') {
-        # Unlocking an already-unlocked store is harmless; skipping it when the store happens
-        # to be locked is not, so this runs either way. A failure is fatal rather than a
-        # warning, because every read and write below would otherwise fail one at a time with
-        # a less useful message.
+        # Called for an open store as well: without -VaultPassword the helper offers a password
+        # to a locked store only, because one that is declined locks a store that was open. A
+        # failure is fatal rather than a warning, because every read and write below would
+        # otherwise fail one at a time with a less useful message.
         try {
             Unlock-TestSecretStore -VaultPassword $VaultPassword
         } catch {

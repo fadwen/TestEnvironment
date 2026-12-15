@@ -172,25 +172,22 @@
         # warning: every Set-Secret afterwards would otherwise fail one at a time with a message
         # about the secret rather than about the locked store.
         if ($storeAuthentication -eq 'Password') {
-            $unlockPassword = $VaultPassword
-            if (-not $unlockPassword -and -not $NoDefaultPassword) {
-                $unlockPassword = Get-ADTestDefaultVaultPassword
-            }
-
-            if (-not $unlockPassword) {
+            if (-not $VaultPassword -and $NoDefaultPassword -and $storeState.Locked) {
                 throw ("SecretStore on this machine requires a password and none was supplied. The store is " +
                     "shared per user with OktaTestEnvironment and EntraTestEnvironment; if one of those " +
                     "configured it, pass -VaultPassword with that password.")
             }
 
             try {
-                Unlock-SecretStore -Password $unlockPassword -ErrorAction Stop
-                Write-Verbose "Unlocked the shared SecretStore."
+                # Tries the defaults of this module and the ones before it, on a locked store
+                # only: offered to a store that is open, a wrong password locks it.
+                Unlock-TestSecretStore -VaultPassword $VaultPassword
+                Write-Verbose 'The shared SecretStore is open.'
             } catch {
                 throw ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $_). " +
-                    "The store is configured with a password that is not this module's default - most likely " +
-                    "because OktaTestEnvironment or EntraTestEnvironment configured it first, since all three " +
-                    "share one per-user store. Pass -VaultPassword with the existing password.")
+                    "The store is per user and shared, and its password is not the one given or, when none " +
+                    "was given, not a default of this module or of ADTestEnvironment, OktaTestEnvironment " +
+                    "and EntraTestEnvironment before it. Pass -VaultPassword with the existing password.")
             }
         }
     }
