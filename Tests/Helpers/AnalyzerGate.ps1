@@ -180,7 +180,7 @@ function ConvertTo-WorkflowWarning {
 function Get-AnalyzerTarget {
     <#
     .SYNOPSIS
-    Gets the scripts the analyzer step judges, leaving out copies of the repository nested in it.
+    Gets the scripts to analyze, leaving out copies of the repository nested in it.
 
     .DESCRIPTION
     Invoke-ScriptAnalyzer -Recurse reads every script below the folder it is given, and a git
