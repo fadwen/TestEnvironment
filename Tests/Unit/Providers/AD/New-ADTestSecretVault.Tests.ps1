@@ -134,14 +134,16 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
                         & (Get-Module -Name TestEnvironment) {
                             param($Unreadable)
                             $script:StateFails = $Unreadable
-                            function Import-Module { }
-                            function Test-TestSecretStoreFile { $true }
-                            function Get-TestSecretStoreState {
+                            Set-Item -Path 'function:Import-Module' -Value { }
+                            Set-Item -Path 'function:Test-TestSecretStoreFile' -Value { $true }
+                            Set-Item -Path 'function:Get-TestSecretStoreState' -Value {
                                 if ($script:StateFails) { throw 'The configuration is damaged.' }
                                 [PSCustomObject]@{ Configured = $false; Authentication = $null; Locked = $false }
                             }
-                            function Reset-SecretStore { $script:StoreCalls.Add('Reset-SecretStore') }
-                            function Register-SecretVault { $script:StoreCalls.Add('Register-SecretVault') }
+                            foreach ($name in 'Reset-SecretStore', 'Register-SecretVault') {
+                                $record = { $script:StoreCalls.Add($MyInvocation.MyCommand.Name) }
+                                Set-Item -Path "function:$name" -Value $record
+                            }
                             $script:StoreCalls = [System.Collections.Generic.List[string]]::new()
                             $null = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction SilentlyContinue
                             "calls: $($script:StoreCalls -join ', ')"
