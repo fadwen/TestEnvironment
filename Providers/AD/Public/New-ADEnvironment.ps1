@@ -501,6 +501,7 @@
                 $returned = $false
                 $called = $false
                 $stepResult = $null
+                $stepOutput = [System.Collections.Generic.List[object]]::new()
                 $stepFailure = $null
                 $stepErrors = @()
                 try {
@@ -512,11 +513,13 @@
                         # assignment would then never happen, and the result, with the passwords
                         # the service account step generated, would be lost. Through the pipeline
                         # it has arrived before the error.
-                        & $step.Run | ForEach-Object { $stepResult = $_ }
+                        & $step.Run | ForEach-Object { $stepOutput.Add($_) }
                     }
                 } catch {
                     $stepFailure = $_
                 }
+                # A step writes one result object; the last one written is it.
+                if ($stepOutput.Count -gt 0) { $stepResult = $stepOutput[$stepOutput.Count - 1] }
 
                 if ($called -and $null -ne $stepResult) {
                     $operation.Results = $stepResult
