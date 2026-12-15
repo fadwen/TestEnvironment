@@ -188,11 +188,19 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                         @{ Protection = 'SecretStore'; VaultName = 'MyVault'; FileProtected = $true }
                     }
 
-                    $r = New-OktaServiceApp -UseSecretStore -VaultName MyVault -PassThru -Confirm:$false
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                    $vaultArgs = @{
+                        UseSecretStore = $true
+                        VaultName = 'MyVault'
+                        VaultPassword = $script:OwnPassword
+                    }
+
+                    $r = New-OktaServiceApp @vaultArgs -PassThru -Confirm:$false
 
                     $r.Protection | Should-Be 'SecretStore'
                     Should-Invoke Export-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
-                        $UseSecretStore -and $VaultName -eq 'MyVault'
+                        $UseSecretStore -and $VaultName -eq 'MyVault' -and
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                     }
                 }
             }

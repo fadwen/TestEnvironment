@@ -88,6 +88,24 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'hands the vault and its password to the record writer' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $vaultArgs = @{
+                    UseSecretStore = $true
+                    VaultName = 'LabVault'
+                    VaultPassword = $script:OwnPassword
+                }
+
+                $null = New-FreeIPAServiceApp @vaultArgs -Confirm:$false
+
+                Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter {
+                    $UseSecretStore -and $VaultName -eq 'LabVault' -and
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'replaces an existing account with -Force' {
             InModuleScope TestEnvironment {
                 $script:ExistingAccount = [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @('zz-test-automation') } }

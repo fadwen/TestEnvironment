@@ -252,6 +252,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
                     $vaultPassword.AppendChar($character)
                 }
                 $vaultPassword.MakeReadOnly()
+                $script:OwnPassword = $vaultPassword
 
                 $environmentArgs = @{
                     UseSecretStore = $true
@@ -262,7 +263,8 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
                 $null = New-OktaEnvironment @environmentArgs
 
                 Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
-                    $UseSecretStore -and $VaultName -eq 'MyVault' -and $null -ne $VaultPassword
+                    $UseSecretStore -and $VaultName -eq 'MyVault' -and
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                 }
             }
         }

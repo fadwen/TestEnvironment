@@ -344,10 +344,15 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
 
-            It 'passes -UseSecretStore through' {
+            It 'passes -UseSecretStore and the vault password through' {
                 InModuleScope TestEnvironment {
-                    $null = New-OneLoginApp -Key expenses -SaveAppSecret -UseSecretStore -Confirm:$false
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                    $vaultArgs = @{ UseSecretStore = $true; VaultPassword = $script:OwnPassword }
+                    $null = New-OneLoginApp -Key expenses -SaveAppSecret @vaultArgs -Confirm:$false
                     $script:Sent[0].UseSecretStore | Should-BeTrue
+                    Should-Invoke Export-OneLoginAppSecret -Times 1 -Exactly -ParameterFilter {
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                    }
                 }
             }
 
@@ -392,8 +397,13 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                     Mock New-OneLoginApp { [PSCustomObject]@{ Errors = @() } }
                     $null = New-OneLoginEnvironment -Confirm:$false
                     Should-Invoke New-OneLoginApp -Times 1 -Exactly -ParameterFilter { -not $SaveAppSecret }
-                    $null = New-OneLoginEnvironment -SaveAppSecret -UseSecretStore -Confirm:$false
-                    Should-Invoke New-OneLoginApp -Times 1 -Exactly -ParameterFilter { $SaveAppSecret -and $UseSecretStore }
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                    $vaultArgs = @{ UseSecretStore = $true; VaultPassword = $script:OwnPassword }
+                    $null = New-OneLoginEnvironment -SaveAppSecret @vaultArgs -Confirm:$false
+                    Should-Invoke New-OneLoginApp -Times 1 -Exactly -ParameterFilter {
+                        $SaveAppSecret -and $UseSecretStore -and
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                    }
                 }
             }
         }

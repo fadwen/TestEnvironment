@@ -71,6 +71,26 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'passes -UseSecretStore and the vault password on to the record writer' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $connectArgs = @{
+                    Subdomain = 'contoso'
+                    ClientId = 'abc123'
+                    ClientSecret = $script:TestSecret
+                    SaveSecret = $true
+                    UseSecretStore = $true
+                    VaultPassword = $script:OwnPassword
+                }
+
+                Connect-OneLoginEnvironment @connectArgs
+
+                Should-Invoke Export-OneLoginCredential -Times 1 -Exactly -ParameterFilter {
+                    $UseSecretStore -and [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'connects from the stored record with nothing but the account name' {
             InModuleScope TestEnvironment {
                 Mock Import-OneLoginCredential { [PSCustomObject]@{ Subdomain = 'contoso'; ClientId = 'stored-id'; ClientSecret = $script:TestSecret } }
