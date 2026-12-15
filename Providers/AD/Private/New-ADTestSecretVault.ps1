@@ -232,8 +232,9 @@
 
     process {
         try {
-            # Check if vault already exists
-            $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+            # A lookup that failed ends the step through the catch below, rather than going on to
+            # create a vault that may well exist.
+            $existingVault = Get-TestSecretVault -VaultName $VaultName
 
             if ($existingVault) {
                 $result.VaultExists = $true
@@ -330,14 +331,27 @@
                 throw $errorMsg
             }
 
-            # Verify vault creation
-            $newVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+            # Verify vault creation. A lookup that failed is reported as itself through the catch
+            # below, not as a vault that was not created.
+            $newVault = Get-TestSecretVault -VaultName $VaultName
             if ($newVault) {
                 Write-Verbose "Vault creation verified successfully"
 
-                # Check if this is the default vault
-                $defaultVault = Get-SecretVault | Where-Object { $_.IsDefault -eq $true }
-                if (-not $defaultVault -or $defaultVault.Name -eq $VaultName) {
+                # The default vault is shared with every other module of this user. A listing that
+                # failed is no reason to take the default from whichever vault holds it, so the
+                # default is then left as it is.
+                $defaultKnown = $true
+                $defaultVault = $null
+                try {
+                    $defaultVault = Get-SecretVault -ErrorAction Stop | Where-Object { $_.IsDefault -eq $true }
+                } catch {
+                    $defaultKnown = $false
+                    $listingMessage = ('Could not list the registered vaults, so the default vault was left ' +
+                        "as it is: $($_.Exception.Message)")
+                    $result.Warnings.Add($listingMessage)
+                    Write-Warning $listingMessage
+                }
+                if ($defaultKnown -and (-not $defaultVault -or $defaultVault.Name -eq $VaultName)) {
                     try {
                         Set-SecretVaultDefault -Name $VaultName -ErrorAction Stop
                         $result.IsDefault = $true

@@ -223,6 +223,37 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'reports a vault lookup that failed, and does not register the vault over it' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretStoreState {
+                    [PSCustomObject]@{ Configured = $true; Authentication = 'None'; Locked = $false }
+                }
+                # Not the error a vault that is not registered gives: the store could not be read.
+                Mock Get-SecretVault {
+                    Write-Error -Message 'The vault registry could not be read.' -ErrorId 'RegistryUnreadable'
+                }
+
+                $caught = $null
+                try {
+                    $initializeArgs = @{
+                        VaultName = 'Test'
+                        Install = $true
+                        Confirm = $false
+                        ErrorAction = 'Continue'
+                    }
+                    $null = Initialize-TestSecretVault @initializeArgs
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestSecretVaultLookupFailed*'
+                $caught.Exception.Message |
+                    Should-BeLikeString "Could not look up SecretStore vault 'Test'*could not be read*"
+                Should-NotInvoke Register-SecretVault
+            }
+        }
+
         It 'fails loudly when the store cannot be unlocked' {
             InModuleScope TestEnvironment {
                 # Swallowing this defers the error to every read and write that follows, each of

@@ -50,6 +50,61 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'says a vault lookup that failed failed, and not that the vault is missing' {
+            InModuleScope TestEnvironment {
+                # Not the error a vault that is not registered gives: the store could not be read.
+                Mock Get-SecretVault {
+                    Write-Error -Message 'The vault registry could not be read.' -ErrorId 'RegistryUnreadable'
+                }
+
+                $caught = $null
+                try {
+                    $readArgs = @{ ServiceAccountName = 'svc-app1'; VaultName = 'Lab'; ErrorAction = 'Continue' }
+                    $null = Get-ADTestPasswordFromVault @readArgs
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.Exception.Message |
+                    Should-BeLikeString "*Could not look up SecretStore vault 'Lab'*could not be read*"
+                $caught.Exception.Message | Should-NotBeLikeString '*not found*'
+                Should-Invoke Get-SecretInfo -Times 0 -Exactly
+            }
+        }
+
+        It 'says a secret lookup that failed failed, and not that there is no secret, for <Case>' -ForEach @(
+            @{ Case = 'a service account'; Arguments = @{ ServiceAccountName = 'svc-app1' } }
+            @{ Case = 'a secret name'; Arguments = @{ SecretName = 'svc-app1-20261210' } }
+            @{ Case = 'the list'; Arguments = @{ ListSecrets = $true } }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Arguments = $Arguments } {
+                param($Arguments)
+
+                Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
+                # A non-terminating error, as the store gives one: only -ErrorAction Stop on the
+                # call makes it end the lookup, and without it the command read no secret.
+                Mock Get-SecretInfo {
+                    Write-Error -Message 'Store file integrity check failed.' -ErrorId 'StoreUnreadable'
+                }
+
+                $caught = $null
+                $output = $null
+                try {
+                    $output = @(Get-ADTestPasswordFromVault @Arguments -VaultName 'Lab' -ErrorAction Continue)
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.Exception.Message | Should-BeLikeString '*integrity check failed*'
+                $caught.Exception.Message | Should-NotBeLikeString '*No secrets found*'
+                $caught.Exception.Message | Should-NotBeLikeString '*not found in vault*'
+                $output | Should-BeNull
+                Should-Invoke Get-Secret -Times 0 -Exactly
+            }
+        }
+
         It 'names only commands the module exports, with parameters they have' {
             # Read here and not in the module, where Get-Module is mocked.
             $exported = @((Get-Module TestEnvironment).ExportedFunctions.Keys)

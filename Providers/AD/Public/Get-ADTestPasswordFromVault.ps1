@@ -47,8 +47,16 @@
 
             Import-Module Microsoft.PowerShell.SecretManagement -Force
 
-            # Check if vault exists
-            $vault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+            # A lookup that failed is said as such, and not as a vault that is missing: the person
+            # asking has usually seeded with the switch and has a vault, and "not found" would
+            # send them to seed again.
+            try {
+                $vault = Get-TestSecretVault -VaultName $VaultName
+            } catch {
+                throw ([System.InvalidOperationException]::new(
+                        ("Could not look up SecretStore vault '$VaultName': " + $_.Exception.Message),
+                        $_.Exception))
+            }
             if (-not $vault) {
                 # The vault is filled by the run that creates the service accounts, and by
                 # nothing else: a later run skips the accounts that exist and stores nothing. Most
@@ -64,7 +72,7 @@
             if ($ListSecrets) {
                 # List all secrets in the vault
                 Write-Verbose "Listing all secrets in vault: $VaultName"
-                $secrets = Get-SecretInfo -Vault $VaultName
+                $secrets = Get-SecretInfo -Vault $VaultName -ErrorAction Stop
                 $secretList = [System.Collections.Generic.List[object]]::new()
 
                 foreach ($secret in $secrets) {
@@ -106,7 +114,8 @@
             } elseif ($PSCmdlet.ParameterSetName -eq 'ByServiceAccount') {
                 # Find secrets for the specified service account
                 Write-Verbose "Searching for secrets for service account: $ServiceAccountName"
-                $secrets = Get-SecretInfo -Vault $VaultName | Where-Object {
+                # A listing that failed stops here rather than reading as an account with no secret.
+                $secrets = Get-SecretInfo -Vault $VaultName -ErrorAction Stop | Where-Object {
                     $_.Metadata.ServiceAccount -eq $ServiceAccountName
                 }
 
@@ -140,7 +149,7 @@
                 $latestSecret = $secrets | Sort-Object Name -Descending | Select-Object -First 1
                 Write-Verbose "Retrieved latest secret: $($latestSecret.Name)"
 
-                $password = Get-Secret -Name $latestSecret.Name -Vault $VaultName
+                $password = Get-Secret -Name $latestSecret.Name -Vault $VaultName -ErrorAction Stop
 
                 if ($AsPlainText) {
                     Write-Warning "Returning password as plain text - ensure secure handling"
@@ -153,7 +162,9 @@
                 Write-Verbose "Retrieving secret by name: $SecretName"
 
                 # Check if secret exists and is not expired
-                $secretInfo = Get-SecretInfo -Name $SecretName -Vault $VaultName -ErrorAction SilentlyContinue
+                # -Name is a filter: no match is answered with nothing and no error, so an error is
+                # a store that could not be read, and is not reported as a secret that is missing.
+                $secretInfo = Get-SecretInfo -Name $SecretName -Vault $VaultName -ErrorAction Stop
                 if (-not $secretInfo) {
                     throw "Secret '$SecretName' not found in vault '$VaultName'"
                 }

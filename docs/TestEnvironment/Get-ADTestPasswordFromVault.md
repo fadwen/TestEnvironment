@@ -48,6 +48,10 @@ exist and stores nothing, so when the vault is missing and the accounts are ther
 with Remove-TestEnvironment and seed again with -UseSecretStore, or reset the passwords of the
 accounts.
 
+A vault or secret that could not be looked up is reported as that, with the store's own error, and
+not as a vault or secret that is missing: seeding again does not help when the store itself could
+not be read.
+
 ## EXAMPLES
 
 ### Example 1: Retrieves the most recent password for svc-app1 as a SecureString

@@ -107,8 +107,15 @@
                 "the command again. Error: $($_.Exception.Message)")
         }
 
-        # Verify vault exists
-        $vault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+        # A lookup that failed is said as such: "not found" would send the reader to look for a
+        # vault that may well be there, rather than at the store that could not be read.
+        try {
+            $vault = Get-TestSecretVault -VaultName $VaultName
+        } catch {
+            throw ([System.InvalidOperationException]::new(
+                    ("Could not look up SecretStore vault '$VaultName', so no password was stored: " +
+                        $_.Exception.Message), $_.Exception))
+        }
         if (-not $vault) {
             # The orchestration runs the step that creates the vault before it calls this
             # function. All that is known here is that the vault is not registered now and that
@@ -183,8 +190,10 @@
                     }
                     $secretResult.SecretName = $secretName
 
-                    # Check if secret already exists
-                    $secretInfoArgs = @{ Name = $secretName; Vault = $VaultName; ErrorAction = 'SilentlyContinue' }
+                    # -Name is a filter: a name with no match is answered with nothing and no
+                    # error, so an error is a store that could not be read. It fails this entry
+                    # rather than letting the write replace a secret that may exist.
+                    $secretInfoArgs = @{ Name = $secretName; Vault = $VaultName; ErrorAction = 'Stop' }
                     $existingSecret = Get-SecretInfo @secretInfoArgs
                     if ($existingSecret -and -not $OverwriteExisting) {
                         $secretResult.SkipReason = "Secret already exists (use -OverwriteExisting to replace)"

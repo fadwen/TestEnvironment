@@ -3494,6 +3494,41 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
+    It 'looks a vault up by name only through Get-TestSecretVault' {
+        # Get-SecretVault -Name answers a vault that is not registered with an error, so a lookup
+        # that silenced it read every failure - a store that could not be read included - as no
+        # vault, and went on to register one over it or told the reader to seed again.
+        # Get-TestSecretVault is the one place that tells the two apart. A call whose parameters
+        # cannot be read, a splat, is refused as well, since nothing shows that it names no vault.
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                if ($source.Path -eq (Join-Path -Path 'Core' -ChildPath 'Get-TestSecretVault.ps1')) { continue }
+                $calls = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -eq 'Get-SecretVault'
+                    }, $true)
+                foreach ($call in $calls) {
+                    $splatted = @($call.CommandElements | Where-Object {
+                            $_ -is [System.Management.Automation.Language.VariableExpressionAst] -and $_.Splatted
+                        })
+                    $binder = [System.Management.Automation.Language.StaticParameterBinder]
+                    $bound = $binder::BindCommand($call, $true)
+                    $silenced = $false
+                    if ($bound.BoundParameters.ContainsKey('ErrorAction')) {
+                        $value = $bound.BoundParameters['ErrorAction'].ConstantValue
+                        $silenced = [string]$value -in 'SilentlyContinue', 'Ignore'
+                    }
+                    if ($splatted.Count -gt 0 -or $bound.BoundParameters.ContainsKey('Name') -or $silenced) {
+                        '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'names no command in a message that the module does not export' {
         # A message that tells its reader to run a command names one they can run. The provider
         # commands behind the dispatchers are not exported, so "Run Connect-OktaEnvironment" or
