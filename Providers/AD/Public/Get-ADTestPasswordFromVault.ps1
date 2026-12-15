@@ -29,7 +29,10 @@
         [switch]$ListSecrets,
 
         [Parameter()]
-        [switch]$IncludeExpired
+        [switch]$IncludeExpired,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword
     )
 
     begin {
@@ -69,6 +72,15 @@
                     'A run against accounts that already exist stores nothing: remove the seed with ' +
                     'Remove-TestEnvironment and seed again with the switch, or reset the passwords ' +
                     'of the accounts.')
+            }
+
+            # A store with a password is locked in a new session, and answers even a listing with an
+            # error. It is opened as every other reader of a stored secret opens it.
+            try {
+                Unlock-TestSecretStore -VaultPassword $VaultPassword
+            } catch {
+                # The lookup below fails then, and its error is the report.
+                Write-Verbose "Could not open the store: $(Get-TestErrorMessage -ErrorRecord $_)"
             }
 
             if ($ListSecrets) {
@@ -147,18 +159,14 @@
                         "'$VaultName'. Use -IncludeExpired to include expired secrets.")
                 }
 
-                # Get the most recent secret (by name which includes timestamp)
-                $latestSecret = $secrets | Sort-Object Name -Descending | Select-Object -First 1
-                Write-Verbose "Retrieved latest secret: $($latestSecret.Name)"
-
-                $password = Get-Secret -Name $latestSecret.Name -Vault $VaultName -ErrorAction Stop
-
-                if ($AsPlainText) {
-                    Write-Warning "Returning password as plain text - ensure secure handling"
-                    return ConvertFrom-TestSecureString -SecureString $password
-                } else {
-                    return $password
-                }
+                # The most recent one, by the date it was stored. The date in the name cannot decide:
+                # it follows a prefix that has changed, and svc-app1-20250805 sorts above
+                # ADTestEnvironment-svc-app1-20261214. StoredDate is written as yyyy-MM-dd HH:mm:ss,
+                # so its text sorts as the date does, and a secret without one sorts last.
+                $latestSecret = $secrets |
+                    Sort-Object -Property { [string]$_.Metadata.StoredDate }, Name -Descending |
+                    Select-Object -First 1
+                $nameToRead = $latestSecret.Name
             } else {
                 # Get secret by exact name
                 Write-Verbose "Retrieving secret by name: $SecretName"
@@ -185,15 +193,25 @@
                     }
                 }
 
-                $password = Get-Secret -Name $SecretName -Vault $VaultName -ErrorAction Stop
-
-                if ($AsPlainText) {
-                    Write-Warning "Returning password as plain text - ensure secure handling"
-                    return ConvertFrom-TestSecureString -SecureString $password
-                } else {
-                    return $password
-                }
+                $nameToRead = $SecretName
             }
+
+            Write-Verbose "Reading secret: $nameToRead"
+            try {
+                $password = Get-Secret -Name $nameToRead -Vault $VaultName -ErrorAction Stop
+            } catch {
+                # SecretStore asks for a password for a secret it cannot decrypt as well, such as one
+                # kept from before the store was set up again, so the message names the secret.
+                throw ([System.InvalidOperationException]::new(
+                        ("Could not read secret '$nameToRead' from vault '$VaultName': " +
+                            $_.Exception.Message), $_.Exception))
+            }
+
+            if ($AsPlainText) {
+                Write-Warning "Returning password as plain text - ensure secure handling"
+                return ConvertFrom-TestSecureString -SecureString $password
+            }
+            return $password
         } catch {
             Write-Error "Failed to retrieve password from vault: $($_.Exception.Message)" -ErrorAction Stop
         }

@@ -24,6 +24,7 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             Mock Import-Module { }
             Mock Get-SecretInfo { }
             Mock Get-Secret { }
+            Mock Unlock-TestSecretStore { }
         }
     }
 
@@ -129,6 +130,36 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'names the secret that could not be read, for <Case>' -ForEach @(
+            @{ Case = 'a service account'; Arguments = @{ ServiceAccountName = 'svc-app1' } }
+            @{ Case = 'a secret name'; Arguments = @{ SecretName = 'svc-app1-20261210' } }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Arguments = $Arguments } {
+                param($Arguments)
+                Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
+                Mock Get-SecretInfo {
+                    [PSCustomObject]@{ Name = 'svc-app1-20261210'; Metadata = @{ ServiceAccount = 'svc-app1' } }
+                }
+                Mock Get-Secret { throw 'A valid password is required to access the vault.' }
+
+                $readArgs = $Arguments + @{ VaultName = 'Lab'; ErrorAction = 'Continue' }
+                { Get-ADTestPasswordFromVault @readArgs } |
+                    Should-Throw -ExceptionMessage (
+                        "*Could not read secret 'svc-app1-20261210' from vault 'Lab': A valid password*")
+            }
+        }
+
+        It 'reports the lookup that failed when the store could not be opened' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
+                Mock Unlock-TestSecretStore { throw 'None of the passwords opened it.' }
+                Mock Get-SecretInfo { throw 'A valid password is required to access the vault.' }
+
+                { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage '*A valid password is required*'
+            }
+        }
+
         It 'names only commands the module exports, with parameters they have' {
             # Read here and not in the module, where Get-Module is mocked.
             $exported = @((Get-Module TestEnvironment).ExportedFunctions.Keys)
@@ -202,6 +233,56 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
 
                 $result | Should-Be 'converted'
                 Should-Invoke ConvertFrom-TestSecureString -Times 1 -Exactly
+            }
+        }
+
+        It 'reads the secret that was stored last, whatever its name sorts as' {
+            InModuleScope TestEnvironment {
+                # A lab store holds the names of two versions. The old one has no prefix, sorts above
+                # the new one, and cannot be decrypted since the store was set up again.
+                Mock Get-SecretInfo {
+                    foreach ($secret in @(
+                            @{ Name = 'svc-app1-20250805-224318'; StoredDate = '2025-08-05 22:43:18' }
+                            @{ Name = 'ADTestEnvironment-svc-app1-20261214'; StoredDate = '2026-12-14 12:00:00' }
+                            @{ Name = 'ADTestEnvironment-svc-app1-20261101'; StoredDate = '2026-11-01 12:00:00' }
+                            @{ Name = 'zz-no-date'; StoredDate = $null }
+                        )) {
+                        [PSCustomObject]@{
+                            Name = $secret.Name
+                            Metadata = @{ ServiceAccount = 'svc-app1'; StoredDate = $secret.StoredDate }
+                        }
+                    }
+                }
+
+                $null = Get-ADTestPasswordFromVault -ServiceAccountName 'svc-app1' -VaultName 'Lab'
+
+                Should-Invoke Get-Secret -Times 1 -Exactly
+                Should-Invoke Get-Secret -Times 1 -Exactly -ParameterFilter {
+                    $Name -eq 'ADTestEnvironment-svc-app1-20261214'
+                }
+            }
+        }
+
+        It 'opens the store with the password it was given before it looks for a secret, for <Case>' -ForEach @(
+            @{ Case = 'a service account'; Arguments = @{ ServiceAccountName = 'svc-app1' } }
+            @{ Case = 'a secret name'; Arguments = @{ SecretName = 'svc-app1-20261210' } }
+            @{ Case = 'the list'; Arguments = @{ ListSecrets = $true } }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Arguments = $Arguments } {
+                param($Arguments)
+                $script:Opened = $false
+                Mock Unlock-TestSecretStore -ParameterFilter { $VaultPassword.Length -eq 4 } -MockWith {
+                    $script:Opened = $true
+                }
+                Mock Get-SecretInfo {
+                    if (-not $script:Opened) { throw 'A valid password is required.' }
+                    [PSCustomObject]@{ Name = 'svc-app1-20261210'; Metadata = @{ ServiceAccount = 'svc-app1' } }
+                }
+                $vaultPassword = ConvertTo-TestSecureString -PlainText 'mine'
+
+                $result = @(Get-ADTestPasswordFromVault @Arguments -VaultName 'Lab' -VaultPassword $vaultPassword)
+
+                $result | Should-BeCollection -Count 1
             }
         }
 
