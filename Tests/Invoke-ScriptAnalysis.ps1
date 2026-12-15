@@ -5,8 +5,8 @@
 Runs PSScriptAnalyzer over the repository as the quality gate does.
 
 .DESCRIPTION
-Analyzes every script and help topic under -Path for findings of severity Error, Warning and ParseError, prints
-them, and fails when there is one. A git worktree or clone checked out below -Path is left out,
+Analyzes every script and help topic under -Path for findings of severity Error, Warning and
+ParseError, prints them, and fails when there is one. A git worktree or clone checked out below -Path is left out,
 and so are the .git and out folders directly under it, as the contract tests leave them out:
 Get-AnalyzerTarget lists the files. ParseError is named because PSScriptAnalyzer reports a file
 that does not parse under that severity alone, and a script that no suite loads would otherwise
@@ -25,7 +25,8 @@ summary and not only in the log of a step that passed. The decisions are in
 Tests/Helpers/AnalyzerGate.ps1, and Tests/Unit/AnalyzerGate.Tests.ps1 proves each of them.
 
 .PARAMETER Path
-The folder to analyze, not a single file. The default is the repository root, the parent of this script's folder.
+The folder to analyze, not a single file. The default is the repository root, the parent of this
+script's folder.
 
 .PARAMETER MaximumAttempts
 How many times to run the analyzer when it fails with an error of its own. The default is 3.
