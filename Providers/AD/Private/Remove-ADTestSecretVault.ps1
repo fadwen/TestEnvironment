@@ -238,10 +238,11 @@
                     try {
                         Write-Verbose "Resetting SecretStore configuration..."
 
-                        # Check if SecretStore is configured
-                        $storeConfig = Get-SecretStoreConfiguration -ErrorAction SilentlyContinue
+                        # A locked store is configured, and one that could not be read arrives in
+                        # the catch below: neither is a store with nothing to reset.
+                        $storeState = Get-TestSecretStoreState
 
-                        if ($storeConfig) {
+                        if ($storeState.Configured) {
                             $resetTarget = 'SecretStore shared by every vault of this user'
                             $resetAction = 'Delete every secret in the store and reset it to no authentication'
                             if ($PSCmdlet.ShouldProcess($resetTarget, $resetAction)) {

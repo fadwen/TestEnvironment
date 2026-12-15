@@ -233,6 +233,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A SecretStore that could not be read is no longer taken for one nobody has set up.** Every failure
+  to read the store's configuration, apart from that of a locked store, was read as a new store, and
+  setting up a vault then went on to configure the store that every module of the user shares. The
+  command now ends with the store's own error and changes nothing. `Remove-TestEnvironment
+  -RemoveSecretVault -ResetSecretStore` did nothing for a store that was locked or could not be read,
+  and reported no error: it resets a locked store, and a failed read is in `Errors`. A locked store
+  that is set to prompt is recognised where nobody can be prompted, and no default password is
+  offered to a store that was never set up, which created it. (#322)
+
 - **One failed object no longer ends the AD seed under `-ErrorAction Stop`.** With Stop, a
   service account that could not be created ended `New-ADEnvironment` before it had the step's
   result: the passwords of the accounts that were created were in no vault, file or result, the

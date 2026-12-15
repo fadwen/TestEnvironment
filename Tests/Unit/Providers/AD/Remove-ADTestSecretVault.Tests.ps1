@@ -56,7 +56,7 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
             Mock Get-SecretInfo { $script:MockSecrets }
             Mock Remove-Secret { }
             Mock Unregister-SecretVault { }
-            Mock Get-SecretStoreConfiguration { $null }
+            Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false } }
         }
     }
 
@@ -155,10 +155,10 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
 
             BeforeEach {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration {
+                    Mock Get-TestSecretStoreState {
                         # As Get-SecretVault above: nothing to reset until the question is silenced.
-                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return $null }
-                        [PSCustomObject]@{ Authentication = 'Password' }
+                        $silenced = $ConfirmPreference -eq 'None' -or $WhatIfPreference
+                        [PSCustomObject]@{ Configured = $silenced; Authentication = 'Password' }
                     }
                     Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
                     Mock Reset-SecretStore { }
@@ -280,13 +280,52 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                     Mock Get-SecretVault {
                         throw [System.IO.IOException]::new('The vault registry file is in use.')
                     }
-                    Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+                    Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true } }
                     Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
                     Mock Reset-SecretStore { }
 
                     $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
 
                     @($result.Errors) | Should-BeCollection -Count 1
+                    Should-NotInvoke Reset-SecretStore
+                }
+            }
+        }
+
+        Context 'A store whose state decides the reset' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock Reset-SecretStore { }
+                }
+            }
+
+            It 'resets a store that is locked' {
+                InModuleScope TestEnvironment {
+                    Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Locked = $true } }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
+
+                    $result.SecretStoreReset | Should-BeTrue
+                    Should-Invoke Reset-SecretStore -Times 1 -Exactly
+                }
+            }
+
+            It 'records a store that could not be read as an error, and does not reset it' {
+                InModuleScope TestEnvironment {
+                    Mock Get-TestSecretStoreState { throw [System.IO.IOException]::new('The file is in use.') }
+
+                    $removeArgs = @{
+                        VaultName = 'V'
+                        ResetSecretStore = $true
+                        Force = $true
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $result = Remove-ADTestSecretVault @removeArgs
+
+                    $result.SecretStoreReset | Should-BeFalse
+                    @($result.Errors) | Should-BeCollection -Count 1
+                    $result.Errors[0] | Should-BeLikeString 'Failed to reset SecretStore*The file is in use*'
                     Should-NotInvoke Reset-SecretStore
                 }
             }

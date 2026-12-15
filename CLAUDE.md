@@ -525,7 +525,10 @@ person with a vault to seed again. A listing of every vault is written `Get-Secr
 default from another module. A contract test in `Module.Contract.Tests.ps1` refuses every other form
 of the call. And only the store's own configuration, read by `Get-TestSecretStoreState`, decides
 whether it is configured: the AD vault step once took a listing that failed for a store nobody
-had configured, and set up a shared store again that another module was using.
+had configured, and set up a shared store again that another module was using. Where nobody can be
+prompted, SecretStore 1.0.6 gives the same error for a store that was never set up as for a locked
+one that is set to prompt, so `Test-TestSecretStoreFile` looks for the store's file. Any other
+failure of that read ends the function; it once read as a store nobody had configured.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 
@@ -601,9 +604,8 @@ interpreted. It takes the path alone and reads the pointer from the record's tex
 provider's import: that one fetches the secret, so a locked store once read as a record with no
 pointer, and the Okta teardown deleted the file. `Unlock-TestSecretStore` holds the one list of
 default passwords that reading, removing and the two functions that set a vault up try, and it tries
-them unless the store is known to be open: SecretStore keeps a password it has declined, so offering
-one to a store its user had already opened locks it. A configuration that could not be read is not an
-open store, because a locked store set to prompt fails that way in a session that cannot answer.
+them on a locked store only: SecretStore keeps a password it has declined, so offering one to a store
+its user had already opened locks it, and one offered to a store that was never set up creates it.
 
 ### Help is compiled, and stale help beats correct help
 

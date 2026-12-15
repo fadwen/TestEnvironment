@@ -20,6 +20,12 @@
         being able to add a new password, which describes a different problem entirely and
         sends you looking in the wrong place.
 
+        A store that was never set up has no error of its own. It asks for a new password, and
+        where nobody can be asked, the error is that of the prompt. A locked store that is set to
+        prompt gives the same one, so Test-TestSecretStoreFile tells the two apart. Every other
+        failure says nothing about whether the store was set up: it ends the function with
+        SecretStore's own error, so that no caller configures a store it could not read.
+
     .INPUTS
         None.
 
@@ -55,14 +61,23 @@
         $state.Configured = $true
         $state.Authentication = [string]$configuration.Authentication
     } catch {
-        if ($_.Exception.Message -match 'valid password is required') {
+        # The two errors of a prompt that could not be shown: from a session started with
+        # -NonInteractive, and from a host that has no prompt, such as a runspace pool.
+        $couldNotPrompt = ($_.Exception -is [System.Management.Automation.PSInvalidOperationException] -or
+            $_.Exception -is [System.Management.Automation.Host.HostException])
+        $locked = $_.Exception.Message -match 'valid password is required'
+        if (-not $locked -and -not $couldNotPrompt) {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+
+        if ($locked -or (Test-TestSecretStoreFile)) {
             # Locked, which can only be true of a store that has a password.
             $state.Configured = $true
             $state.Authentication = 'Password'
             $state.Locked = $true
             Write-Verbose 'SecretStore is configured with a password and is currently locked'
         } else {
-            Write-Verbose "SecretStore has no configuration yet: $($_.Exception.Message)"
+            Write-Verbose "SecretStore was never set up: $($_.Exception.Message)"
         }
     }
 

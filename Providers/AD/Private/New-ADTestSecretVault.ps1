@@ -140,7 +140,12 @@
         #
         # The store's own configuration is what decides that, and not whether the vaults can be
         # listed: a registry that could not be read says nothing about the store.
-        $storeState = Get-TestSecretStoreState
+        try {
+            $storeState = Get-TestSecretStoreState
+        } catch {
+            throw ('Could not read the SecretStore configuration, so nothing was configured or ' +
+                "registered: $(Get-TestErrorMessage -ErrorRecord $_)")
+        }
         $storeAuthentication = $storeState.Authentication
 
         if ($storeState.Configured) {
