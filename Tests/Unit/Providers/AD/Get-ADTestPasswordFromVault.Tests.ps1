@@ -149,14 +149,56 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'reports the lookup that failed when the store could not be opened' {
-            InModuleScope TestEnvironment {
+        It 'says the store could not be opened when the lookup fails, for <Case> <With> -VaultPassword' -ForEach @(
+            foreach ($lookup in @(
+                    @{ Case = 'a service account'; Arguments = @{ ServiceAccountName = 'svc-app1' } }
+                    @{ Case = 'a secret name'; Arguments = @{ SecretName = 'svc-app1-20261210' } }
+                    @{ Case = 'the list'; Arguments = @{ ListSecrets = $true } }
+                )) {
+                $lookup + @{
+                    With = 'without'
+                    Opened = 'any of the default passwords*integrity check failed*pass it with -VaultPassword.'
+                }
+                $lookup + @{
+                    With = 'with'
+                    Opened = 'the password given as -VaultPassword*integrity check failed.'
+                }
+            }
+        ) {
+            $caseArgs = @{ Arguments = $Arguments; With = $With; Opened = $Opened }
+            InModuleScope TestEnvironment -Parameters $caseArgs {
+                param($Arguments, $With, $Opened)
                 Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
-                Mock Unlock-TestSecretStore { throw 'None of the passwords opened it.' }
+                Mock Unlock-TestSecretStore { throw 'Store file integrity check failed.' }
                 Mock Get-SecretInfo { throw 'A valid password is required to access the vault.' }
+                $readArgs = $Arguments + @{ VaultName = 'Lab'; ErrorAction = 'Continue' }
+                if ($With -eq 'with') {
+                    $readArgs['VaultPassword'] = ConvertTo-TestSecureString -PlainText 'mine'
+                }
 
-                { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' -ErrorAction Continue } |
-                    Should-Throw -ExceptionMessage '*A valid password is required*'
+                { Get-ADTestPasswordFromVault @readArgs } | Should-Throw -ExceptionMessage (
+                    "*could not be opened with $Opened*A valid password is required*")
+            }
+        }
+
+        It 'reads the secret when the store opens without the password it was given' {
+            InModuleScope TestEnvironment {
+                # A store without a password declines one, and answers the lookup all the same.
+                Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
+                Mock Unlock-TestSecretStore { throw 'The store takes no password.' }
+                Mock Get-SecretInfo {
+                    [PSCustomObject]@{ Name = 'svc-app1-20261210'; Metadata = @{ ServiceAccount = 'svc-app1' } }
+                }
+                $readArgs = @{
+                    ServiceAccountName = 'svc-app1'
+                    VaultName = 'Lab'
+                    VaultPassword = ConvertTo-TestSecureString -PlainText 'mine'
+                    ErrorAction = 'Stop'
+                }
+
+                $null = Get-ADTestPasswordFromVault @readArgs
+
+                Should-Invoke Get-Secret -Times 1 -Exactly
             }
         }
 
@@ -260,6 +302,32 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 Should-Invoke Get-Secret -Times 1 -Exactly -ParameterFilter {
                     $Name -eq 'ADTestEnvironment-svc-app1-20261214'
                 }
+            }
+        }
+
+        It 'reads the expiry date as it was written under the culture th-TH' {
+            InModuleScope TestEnvironment {
+                # Parsed in that culture, the year 2099 of the text is the year 1556.
+                Mock Get-SecretInfo {
+                    [PSCustomObject]@{
+                        Name = 'svc-app1-20261210'
+                        Metadata = @{ ServiceAccount = 'svc-app1'; ExpirationDate = '2099-01-02 03:04:05' }
+                    }
+                }
+                $thread = [System.Threading.Thread]::CurrentThread
+                $sessionCulture = $thread.CurrentCulture
+                try {
+                    $thread.CurrentCulture = [System.Globalization.CultureInfo]::new('th-TH')
+                    $null = Get-ADTestPasswordFromVault -ServiceAccountName 'svc-app1' -VaultName 'Lab'
+                    $null = Get-ADTestPasswordFromVault -SecretName 'svc-app1-20261210' -VaultName 'Lab'
+                    $listed = @(Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab')
+                } finally {
+                    $thread.CurrentCulture = $sessionCulture
+                }
+
+                Should-Invoke Get-Secret -Times 2 -Exactly
+                $listed | Should-BeCollection -Count 1
+                $listed[0].IsExpired | Should-BeFalse
             }
         }
 

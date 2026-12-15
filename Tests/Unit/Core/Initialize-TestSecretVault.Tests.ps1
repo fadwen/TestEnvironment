@@ -81,6 +81,20 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
             }
         }
 
+        It 'ends with the error of SecretStore itself, when that has the type of a prompt' {
+            InModuleScope TestEnvironment {
+                # What SecretStore 1.0.6 raises for a store without a password whose file is in use.
+                $script:StoreError = [System.Management.Automation.PSInvalidOperationException]::new(
+                    'Unable to read from local store file.')
+                $script:StoreError.Source = 'Microsoft.PowerShell.SecretStore'
+                Mock Get-SecretStoreConfiguration { throw $script:StoreError }
+                Mock Test-TestSecretStoreFile { $true }
+
+                { Get-TestSecretStoreState } |
+                    Should-Throw -ExceptionMessage 'Unable to read from local store file.'
+            }
+        }
+
         It 'reports a configured store and the authentication it uses' {
             InModuleScope TestEnvironment {
                 Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None'; Interaction = 'None' } }

@@ -287,27 +287,6 @@
             $userArguments = @{ PassThru = $true }
             if ($Tier) { $userArguments['Tier'] = $Tier }
 
-            # Runs a call and gives back its result and the error it ended on, either of which can
-            # be $null. The result is taken from the pipeline, not assigned from the call. A step
-            # writes its result and then one error for each object it could not make, and under an
-            # error preference of Stop the first of those errors ends the call: an assignment would
-            # then never happen, and the result, with the passwords the service account step
-            # generated, would be lost. Through the pipeline it has arrived before the error.
-            $callForResult = {
-                param([scriptblock]$Call)
-                $written = [System.Collections.Generic.List[object]]::new()
-                $failure = $null
-                try {
-                    & $Call | ForEach-Object { $written.Add($_) }
-                } catch {
-                    $failure = $_
-                }
-                # A step writes one result object; the last one written is it.
-                $lastWritten = $null
-                if ($written.Count -gt 0) { $lastWritten = $written[$written.Count - 1] }
-                @{ Result = $lastWritten; Failure = $failure }
-            }
-
             # The companion policy carries the deny-logon rights the service accounts are
             # documented to have and that New-ADUser cannot express. It only makes sense once
             # the accounts it names exist, so it runs right after them rather than as a step of
@@ -318,7 +297,7 @@
             # not fail over a policy. The call is made with Stop whatever the caller's preference,
             # so that its error arrives here, after its result, and is reported the same way each time.
             $denyLogonPolicy = {
-                $policyCall = & $callForResult { New-ADTestGroupPolicy -PassThru -ErrorAction Stop }
+                $policyCall = Invoke-TestResultCall -Call { New-ADTestGroupPolicy -PassThru -ErrorAction Stop }
                 $policyResult = $policyCall.Result
                 if ($null -ne $policyResult) {
                     $results.Operations.ServiceAccounts.Policy = $policyResult
@@ -542,7 +521,9 @@
                 $stepErrors = @()
                 if ($PSCmdlet.ShouldProcess($step.Target, $step.Action)) {
                     $called = $true
-                    $stepCall = & $callForResult $step.Run
+                    # The result and the error of a step that ends on one: under Stop the service
+                    # account step does, after it wrote the passwords it generated.
+                    $stepCall = Invoke-TestResultCall -Call $step.Run
                     $stepResult = $stepCall.Result
                     $stepFailure = $stepCall.Failure
                 }

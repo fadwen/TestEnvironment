@@ -44,10 +44,17 @@ The provider's own switches are not mirrored here: repair runs the steps with th
 Directory that means no vault and no file: the passwords of service accounts that a repair created are
 only in SeedResult.
 
-A step that fails does not cost the repair its result. The second verification runs, the result is
-written, and the error of the seed follows it. Under -ErrorAction Stop that error ends the command,
-so a command further down the pipeline has received the result by then, while a variable assigned from
-the call is not assigned. To stop and still have the result, name a variable with -OutVariable.
+A seed that fails does not cost the repair its result. The second verification runs and the result is
+written. An error that ended the seed or the verification follows the result, as a non-terminating
+error, so without -ErrorAction Stop a script goes on after it. The errors a seed writes without ending
+arrive as they are written, before the result.
+
+Under -ErrorAction Stop the first error of a step ends the seed. Active Directory and Entra write
+their result first, so SeedResult has it. On Authentik, FreeIPA and Okta the steps after the failed one
+do not run and SeedResult is $null. The error then follows the repair's result and ends the command: a
+command further down the pipeline has received the result by then, while a variable assigned from the
+call is not assigned. To stop and still have the result, name a variable with -OutVariable. When the
+verification failed as well, only the first error is written and the warning names the second.
 
 ## EXAMPLES
 
@@ -167,9 +174,10 @@ This command does not accept pipeline input.
 
 ### TestEnvironmentRepair
 
-Provider, Before (the first verification), StepsRun, SeedResult (the orchestrator's result), After
-(the second verification, or $null under -WhatIf and when it failed to run) and Repaired, which is
-$true when the second verification passed.
+Provider, Before (the first verification), StepsRun, SeedResult (the orchestrator's result, or $null
+when no step ran, when the seed ended before it had one, and on Authentik, FreeIPA and Okta when a
+step failed under -ErrorAction Stop), After (the second verification, or $null when no step ran and
+when it failed to run) and Repaired, which is $true when every check passed at the end.
 
 ## NOTES
 

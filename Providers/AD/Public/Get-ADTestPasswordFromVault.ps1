@@ -36,6 +36,8 @@
     )
 
     begin {
+        # Set-ADTestPasswordSecret writes the dates of the metadata in this culture.
+        $culture = [System.Globalization.CultureInfo]::InvariantCulture
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting Get-ADTestPasswordFromVault - CorrelationId: $correlationId"
     }
@@ -76,17 +78,40 @@
 
             # A store with a password is locked in a new session, and answers even a listing with an
             # error. It is opened as every other reader of a stored secret opens it.
+            $notOpened = $null
             try {
                 Unlock-TestSecretStore -VaultPassword $VaultPassword
             } catch {
-                # The lookup below fails then, and its error is the report.
-                Write-Verbose "Could not open the store: $(Get-TestErrorMessage -ErrorRecord $_)"
+                # Not a failure by itself: a store without a password declines one that is given and
+                # answers every lookup. A lookup that fails below says this as well.
+                $reason = Get-TestErrorMessage -ErrorRecord $_
+                $notOpened = if ($VaultPassword) {
+                    "The SecretStore could not be opened with the password given as -VaultPassword: $reason."
+                } else {
+                    'The SecretStore could not be opened with any of the default passwords of this module: ' +
+                    "$reason. If it has a password of its own, pass it with -VaultPassword."
+                }
+                Write-Verbose $notOpened
+            }
+
+            # The one lookup of all three parameter sets. A failed one ends the command, so that it is
+            # not read as an account or a name with no secret.
+            $findSecret = {
+                param([hashtable]$Filter)
+                try {
+                    Get-SecretInfo @Filter -Vault $VaultName -ErrorAction Stop
+                } catch {
+                    if (-not $notOpened) { throw }
+                    throw ([System.InvalidOperationException]::new(
+                            "$notOpened The lookup in vault '$VaultName' failed: $($_.Exception.Message)",
+                            $_.Exception))
+                }
             }
 
             if ($ListSecrets) {
                 # List all secrets in the vault
                 Write-Verbose "Listing all secrets in vault: $VaultName"
-                $secrets = Get-SecretInfo -Vault $VaultName -ErrorAction Stop
+                $secrets = & $findSecret @{}
                 $secretList = [System.Collections.Generic.List[object]]::new()
 
                 foreach ($secret in $secrets) {
@@ -107,7 +132,7 @@
                     # Check if secret is expired
                     if ($secret.Metadata.ExpirationDate) {
                         try {
-                            $expirationDate = [DateTime]::Parse($secret.Metadata.ExpirationDate)
+                            $expirationDate = [DateTime]::Parse($secret.Metadata.ExpirationDate, $culture)
                             $secretInfo.IsExpired = $expirationDate -lt (Get-Date)
                         } catch {
                             Write-Verbose "Could not parse expiration date for secret: $($secret.Name)"
@@ -128,8 +153,7 @@
             } elseif ($PSCmdlet.ParameterSetName -eq 'ByServiceAccount') {
                 # Find secrets for the specified service account
                 Write-Verbose "Searching for secrets for service account: $ServiceAccountName"
-                # A listing that failed stops here rather than reading as an account with no secret.
-                $secrets = Get-SecretInfo -Vault $VaultName -ErrorAction Stop | Where-Object {
+                $secrets = & $findSecret @{} | Where-Object {
                     $_.Metadata.ServiceAccount -eq $ServiceAccountName
                 }
 
@@ -142,7 +166,7 @@
                     $secrets = $secrets | Where-Object {
                         if ($_.Metadata.ExpirationDate) {
                             try {
-                                $expirationDate = [DateTime]::Parse($_.Metadata.ExpirationDate)
+                                $expirationDate = [DateTime]::Parse($_.Metadata.ExpirationDate, $culture)
                                 return $expirationDate -ge (Get-Date)
                             } catch {
                                 # If we can't parse the date, include it
@@ -161,8 +185,8 @@
 
                 # The most recent one, by the date it was stored. The date in the name cannot decide:
                 # it follows a prefix that has changed, and svc-app1-20250805 sorts above
-                # ADTestEnvironment-svc-app1-20261214. StoredDate is written as yyyy-MM-dd HH:mm:ss,
-                # so its text sorts as the date does, and a secret without one sorts last.
+                # ADTestEnvironment-svc-app1-20261214. Set-ADTestPasswordSecret writes StoredDate as
+                # yyyy-MM-dd HH:mm:ss in the invariant culture, so its text sorts as the date does, and a secret without one sorts last.
                 $latestSecret = $secrets |
                     Sort-Object -Property { [string]$_.Metadata.StoredDate }, Name -Descending |
                     Select-Object -First 1
@@ -174,7 +198,7 @@
                 # Check if secret exists and is not expired
                 # -Name is a filter: no match is answered with nothing and no error, so an error is
                 # a store that could not be read, and is not reported as a secret that is missing.
-                $secretInfo = Get-SecretInfo -Name $SecretName -Vault $VaultName -ErrorAction Stop
+                $secretInfo = & $findSecret @{ Name = $SecretName }
                 if (-not $secretInfo) {
                     throw "Secret '$SecretName' not found in vault '$VaultName'"
                 }
@@ -182,10 +206,10 @@
                 # Check expiration if not including expired
                 if (-not $IncludeExpired -and $secretInfo.Metadata.ExpirationDate) {
                     try {
-                        $expirationDate = [DateTime]::Parse($secretInfo.Metadata.ExpirationDate)
+                        $expirationDate = [DateTime]::Parse($secretInfo.Metadata.ExpirationDate, $culture)
                         if ($expirationDate -lt (Get-Date)) {
                             throw ("Secret '$SecretName' has expired on " +
-                                "$($expirationDate.ToString('yyyy-MM-dd HH:mm:ss')). Use -IncludeExpired to " +
+                                "$($expirationDate.ToString('yyyy-MM-dd HH:mm:ss', $culture)). Use -IncludeExpired to " +
                                 'retrieve expired secrets.')
                         }
                     } catch [System.FormatException] {
