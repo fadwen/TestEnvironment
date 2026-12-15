@@ -20,7 +20,8 @@
         Name of the secret vault to create/use. Defaults to "ADTestEnvironment"
 
     .PARAMETER VaultPassword
-        Password for the secret vault. If not provided, uses default password.
+        The password of the SecretStore: it opens a locked store, and a store that was never set up
+        gets it. Without it the module's defaults are tried, and a new store has no password.
 
     .PARAMETER GlobalVault
         Create vault at AllUsers scope instead of CurrentUser scope.

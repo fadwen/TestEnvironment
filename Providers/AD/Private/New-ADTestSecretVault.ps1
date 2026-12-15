@@ -4,32 +4,30 @@
         Creates or configures a SecretStore vault for AD test environment passwords
 
     .DESCRIPTION
-        Creates a computer-level SecretStore vault for storing AD test environment passwords.
-        Configures the vault with appropriate security settings and access controls.
+        Registers a SecretStore vault for the AD test environment passwords. A vault is a name for the
+        one SecretStore of the user: it has no password of its own, and every vault of the user reads
+        the same secrets.
 
-        The SecretStore itself is configured with no authentication for ease of automation,
-        but individual vaults are password-protected for security. Only a store that was never set up
-        is configured. When that fails the command ends with the error and registers no vault, because
-        no secret could be written to it.
+        Only a store that was never set up is configured: with -VaultPassword when one is given, and
+        with no authentication otherwise, so that an unattended run can read it. A store that exists
+        keeps its configuration, because other modules share it. When the store cannot be set up the
+        command ends with the error and registers no vault, because no secret could be written to it.
 
     .PARAMETER VaultName
         Name of the secret vault to create. Defaults to "ADTestEnvironment"
 
     .PARAMETER VaultPassword
-        Password for the secret vault. If not provided, defaults to "ADTestEnvironmentPassword"
+        The password of the SecretStore. It opens a store that is locked, and a store that was never
+        set up gets it as its password. Without it the defaults of this module and the ones before it
+        are tried on a locked store, and a new store has no password. A store that exists without a
+        password does not get one.
 
     .PARAMETER NoDefaultPassword
-        Does not put the module's default password in place of a missing -VaultPassword in two
-        places: a store that requires a password is not unlocked with it, so the call fails, and
-        with -AllowPlaintextVault the vault is created without a password. A vault created with
-        neither -VaultPassword nor -AllowPlaintextVault still gets the default password. Without
-        this switch, a missing -VaultPassword means the default password everywhere.
+        Does not try the default passwords on a locked store. Without -VaultPassword the call then
+        fails on one.
 
     .PARAMETER Force
         Force recreation of the vault if it already exists
-
-    .PARAMETER AllowPlaintextVault
-        Allow creation of a vault without password protection (less secure, for testing only)
 
     .PARAMETER GlobalVault
         Create vault at AllUsers scope instead of CurrentUser scope.
@@ -38,17 +36,12 @@
     .EXAMPLE
         New-ADTestSecretVault
 
-        Creates the default ADTestEnvironment vault with default password "ADTestEnvironmentPassword"
-
-    .EXAMPLE
-        New-ADTestSecretVault -NoDefaultPassword -AllowPlaintextVault
-
-        Creates the vault without password protection rather than with the default password
+        Registers the ADTestEnvironment vault. A new store is set up without a password.
 
     .EXAMPLE
         New-ADTestSecretVault -VaultName "ProdVault" -VaultPassword $securePass
 
-        Creates a custom named vault with specified password
+        Registers a vault with a name of its own, in a store that has, or is given, that password
 
     .EXAMPLE
         New-ADTestSecretVault -Force
@@ -70,8 +63,8 @@
         Author: Jeffrey Stuhr
 
         Security Notes:
-        - SecretStore is configured with no authentication for automation ease
-        - Individual vaults are password-protected using Windows Data Protection API
+        - A new store has no password unless -VaultPassword is given. SecretStore encrypts its file
+          in both cases.
         - Vault is created at computer level for shared access when running as admin
         - Requires administrative privileges for optimal security
     #>
@@ -98,9 +91,6 @@
         [switch]$Force,
 
         [Parameter()]
-        [switch]$AllowPlaintextVault,
-
-        [Parameter()]
         [switch]$GlobalVault
     )
 
@@ -120,15 +110,32 @@
             Warnings = [System.Collections.Generic.List[string]]::new()
         }
 
+        # The error this command ends with. ThrowTerminatingError and not throw, which a caller's
+        # -ErrorAction SilentlyContinue switches off outside a try: the next statement would then run,
+        # and one of them resets the store.
+        $newFailure = {
+            param(
+                [string]$Message,
+                [string]$Id,
+                [System.Management.Automation.ErrorCategory]$Category,
+                [System.Management.Automation.ErrorRecord]$Cause
+            )
+            $inner = if ($null -ne $Cause) { $Cause.Exception } else { $null }
+            [System.Management.Automation.ErrorRecord]::new(
+                [System.InvalidOperationException]::new($Message, $inner), $Id, $Category, $VaultName)
+        }
+
         # Ensure SecretStore modules are available
         try {
             Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
             Import-Module Microsoft.PowerShell.SecretStore -Force -ErrorAction Stop
             Write-Verbose "SecretStore modules imported successfully"
         } catch {
-            throw ('The Microsoft.PowerShell.SecretManagement and Microsoft.PowerShell.SecretStore modules ' +
-                'could not be imported. Install both with Install-Module <name> -Scope CurrentUser and ' +
-                "run the command again. Error: $($_.Exception.Message)")
+            $message = ('The Microsoft.PowerShell.SecretManagement and Microsoft.PowerShell.SecretStore ' +
+                'modules could not be imported. Install both with Install-Module <name> -Scope CurrentUser ' +
+                "and run the command again. Error: $($_.Exception.Message)")
+            $PSCmdlet.ThrowTerminatingError(
+                (& $newFailure $message 'ADTestSecretStoreModuleMissing' 'NotInstalled' $_))
         }
 
         # SecretStore configuration is per USER, not per vault, and it is shared with every
@@ -145,27 +152,31 @@
         try {
             $storeState = Get-TestSecretStoreState
         } catch {
-            throw ('Could not read the SecretStore configuration, so nothing was configured or ' +
+            $message = ('Could not read the SecretStore configuration, so nothing was configured or ' +
                 "registered: $(Get-TestErrorMessage -ErrorRecord $_)")
+            $PSCmdlet.ThrowTerminatingError((& $newFailure $message 'ADTestSecretStoreUnreadable' 'ReadError' $_))
         }
         $storeAuthentication = $storeState.Authentication
 
         if ($storeState.Configured) {
             Write-Verbose ("SecretStore is already configured (Authentication: $storeAuthentication); " +
                 'leaving it as it is, because the store is shared per user.')
+        } elseif (Test-TestSecretStoreFile) {
+            # A reset deletes every secret of a store that exists, so the file decides as well as the
+            # state, and the reset is in the other branch.
+            $message = ('SecretStore reports that it was never set up, and its file exists. Nothing was ' +
+                'configured or registered, because setting it up would delete the secrets in it.')
+            $PSCmdlet.ThrowTerminatingError(
+                (& $newFailure $message 'ADTestSecretStoreFileExists' 'ResourceExists'))
         } else {
             # Reset-SecretStore and not Set-SecretStoreConfiguration, which first creates a new store
             # with a password and asks for it, and so fails where nobody can be asked. A reset sets a
-            # new store up without a question. It also deletes every secret of a store that exists,
-            # so the file is looked for once more, right before it.
-            if (Test-TestSecretStoreFile) {
-                throw ('SecretStore reports that it was never set up, and its file exists. Nothing was ' +
-                    'configured or registered, because setting it up would delete the secrets in it.')
-            }
+            # new store up without a question.
             try {
-                Write-Verbose 'Setting up SecretStore with no authentication (passwordless)...'
+                $storeAuthentication = if ($VaultPassword) { 'Password' } else { 'None' }
+                Write-Verbose "Setting up SecretStore (Authentication: $storeAuthentication)..."
                 $newStoreArgs = @{
-                    Authentication = 'None'
+                    Authentication = $storeAuthentication
                     Interaction = 'None'
                     Scope = 'CurrentUser'
                     Force = $true
@@ -173,13 +184,18 @@
                     WarningAction = 'SilentlyContinue'
                     ErrorAction = 'Stop'
                 }
+                if ($VaultPassword) {
+                    $newStoreArgs['Password'] = $VaultPassword
+                }
                 Reset-SecretStore @newStoreArgs
-                Write-Verbose 'Set up SecretStore with no authentication.'
+                Write-Verbose 'Set up SecretStore.'
             } catch {
                 # Ends the step, like a store that could not be unlocked below: a vault registered over
                 # a store that was not set up takes no secret, and would be reported as ready.
-                throw ('Could not set up SecretStore, so no vault was registered: ' +
+                $message = ('Could not set up SecretStore, so no vault was registered: ' +
                     "$(Get-TestErrorMessage -ErrorRecord $_)")
+                $PSCmdlet.ThrowTerminatingError(
+                    (& $newFailure $message 'ADTestSecretStoreNotSetUp' 'InvalidOperation' $_))
             }
         }
 
@@ -189,9 +205,11 @@
         # about the secret rather than about the locked store.
         if ($storeAuthentication -eq 'Password') {
             if (-not $VaultPassword -and $NoDefaultPassword -and $storeState.Locked) {
-                throw ("SecretStore on this machine requires a password and none was supplied. The store is " +
-                    "shared per user with OktaTestEnvironment and EntraTestEnvironment; if one of those " +
-                    "configured it, pass -VaultPassword with that password.")
+                $message = ('SecretStore on this machine requires a password and none was supplied. The store ' +
+                    'is shared per user with OktaTestEnvironment and EntraTestEnvironment; if one of those ' +
+                    'configured it, pass -VaultPassword with that password.')
+                $PSCmdlet.ThrowTerminatingError(
+                    (& $newFailure $message 'ADTestSecretStoreLocked' 'AuthenticationError'))
             }
 
             try {
@@ -200,10 +218,12 @@
                 Unlock-TestSecretStore -VaultPassword $VaultPassword
                 Write-Verbose 'The shared SecretStore is open.'
             } catch {
-                throw ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $_). " +
-                    "The store is per user and shared, and its password is not the one given or, when none " +
-                    "was given, not a default of this module or of ADTestEnvironment, OktaTestEnvironment " +
-                    "and EntraTestEnvironment before it. Pass -VaultPassword with the existing password.")
+                $message = ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                    'The store is per user and shared, and its password is not the one given or, when none ' +
+                    'was given, not a default of this module or of ADTestEnvironment, OktaTestEnvironment ' +
+                    'and EntraTestEnvironment before it. Pass -VaultPassword with the existing password.')
+                $PSCmdlet.ThrowTerminatingError(
+                    (& $newFailure $message 'ADTestSecretStoreNotUnlocked' 'AuthenticationError' $_))
             }
         }
     }
@@ -214,10 +234,8 @@
         $lookupFailure = $null
         $newLookupFailure = {
             param([string]$Message, [System.Management.Automation.ErrorRecord]$Cause)
-            $exception = [System.InvalidOperationException]::new(
-                "${Message}: $($Cause.Exception.Message)", $Cause.Exception)
-            [System.Management.Automation.ErrorRecord]::new(
-                $exception, 'ADTestSecretVaultLookupFailed', 'ReadError', $VaultName)
+            $fullMessage = "${Message}: $($Cause.Exception.Message)"
+            & $newFailure $fullMessage 'ADTestSecretVaultLookupFailed' 'ReadError' $Cause
         }
 
         try {
@@ -253,29 +271,9 @@
                 }
             }
 
-            # Prepare vault parameters - always use password for vault even though store has none
+            # No password here: SecretStore reads none from the parameters of a vault, and a password is
+            # the store's, set or used above.
             $vaultParams = @{}
-
-            if ($VaultPassword) {
-                # Use provided password
-                $vaultParams.Password = $VaultPassword
-                Write-Verbose "Using provided vault password"
-            } elseif (-not $NoDefaultPassword) {
-                # Use default password for the vault. Held in one place rather than as a
-                # literal here - see Get-ADTestDefaultVaultPassword for what it is and why
-                # publishing it is acceptable for a test module.
-                $vaultParams.Password = Get-ADTestDefaultVaultPassword
-                Write-Verbose "Using the module's documented default vault password"
-            } elseif ($AllowPlaintextVault) {
-                # Create vault without password (less secure)
-                $vaultParams.Authentication = 'None'
-                $result.Warnings.Add("Vault created without password protection (less secure)")
-                Write-Warning "Creating vault without password protection - this is less secure"
-            } else {
-                # Default to using our standard password if nothing specified
-                $vaultParams.Password = Get-ADTestDefaultVaultPassword
-                Write-Verbose "No password specified - using the documented default vault password"
-            }
 
             # Configure vault scope based on GlobalVault parameter
             if ($GlobalVault) {
@@ -300,22 +298,13 @@
             # Create the vault
             Write-Verbose "Creating SecretStore vault: $VaultName"
             try {
-                if ($vaultParams.Count -gt 0) {
-                    $registerSecretVaultArgs2 = @{
-                        Name = $VaultName
-                        ModuleName = 'Microsoft.PowerShell.SecretStore'
-                        VaultParameters = $vaultParams
-                        ErrorAction = 'Stop'
-                    }
-                    Register-SecretVault @registerSecretVaultArgs2
-                } else {
-                    $registerSecretVaultArgs3 = @{
-                        Name = $VaultName
-                        ModuleName = 'Microsoft.PowerShell.SecretStore'
-                        ErrorAction = 'Stop'
-                    }
-                    Register-SecretVault @registerSecretVaultArgs3
+                $registerSecretVaultArgs = @{
+                    Name = $VaultName
+                    ModuleName = 'Microsoft.PowerShell.SecretStore'
+                    VaultParameters = $vaultParams
+                    ErrorAction = 'Stop'
                 }
+                Register-SecretVault @registerSecretVaultArgs
 
                 $result.VaultCreated = $true
                 $result.VaultConfigured = $true

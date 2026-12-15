@@ -95,6 +95,67 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'gives a store that was never set up the password of the caller, and opens it with that' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false; Authentication = $null } }
+                Mock Test-TestSecretStoreFile { $false }
+                Mock Unlock-TestSecretStore { }
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+
+                $null = New-ADTestSecretVault -VaultName 'Lab' -VaultPassword $script:OwnPassword -ErrorAction Stop
+
+                Should-Invoke Reset-SecretStore -Times 1 -Exactly -ParameterFilter {
+                    $Authentication -eq 'Password' -and $Interaction -eq 'None' -and
+                    [object]::ReferenceEquals($Password, $script:OwnPassword)
+                }
+                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+                # SecretStore reads no password from the parameters of a vault.
+                Should-Invoke Register-SecretVault -Times 1 -Exactly -ParameterFilter {
+                    -not $VaultParameters.ContainsKey('Password')
+                }
+            }
+        }
+
+        It 'makes no reset outside a try under SilentlyContinue when <State>' -ForEach @(
+            @{ State = 'the file exists'; Unreadable = $false }
+            @{ State = 'the state cannot be read'; Unreadable = $true }
+        ) {
+            # Pester runs a test inside a try, where every throw ends the command. A throw outside one
+            # is switched off by SilentlyContinue, so this runs in a runspace of its own, with the
+            # commands that touch the store replaced by ones that only write their name.
+            $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
+            $shell = [powershell]::Create()
+            try {
+                $null = $shell.AddScript({
+                        param($Manifest, $Unreadable)
+                        Import-Module -Name $Manifest
+                        & (Get-Module -Name TestEnvironment) {
+                            param($Unreadable)
+                            $script:StateFails = $Unreadable
+                            function Import-Module { }
+                            function Test-TestSecretStoreFile { $true }
+                            function Get-TestSecretStoreState {
+                                if ($script:StateFails) { throw 'The configuration is damaged.' }
+                                [PSCustomObject]@{ Configured = $false; Authentication = $null; Locked = $false }
+                            }
+                            function Reset-SecretStore { $script:StoreCalls.Add('Reset-SecretStore') }
+                            function Register-SecretVault { $script:StoreCalls.Add('Register-SecretVault') }
+                            $script:StoreCalls = [System.Collections.Generic.List[string]]::new()
+                            $null = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction SilentlyContinue
+                            "calls: $($script:StoreCalls -join ', ')"
+                        } $Unreadable
+                    }).AddArgument($manifest).AddArgument($Unreadable)
+                $written = @($shell.Invoke())
+            } finally {
+                $shell.Dispose()
+            }
+
+            $written | Should-BeCollection -Count 1
+            $written[0] | Should-Be 'calls: '
+        }
+
         It 'resets no store whose file exists, whatever its state says' {
             InModuleScope TestEnvironment {
                 # A reset deletes every secret in the store, so the state alone does not decide.
