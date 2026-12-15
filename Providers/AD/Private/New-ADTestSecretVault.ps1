@@ -179,8 +179,8 @@
             }
 
             try {
-                # Tries the defaults of this module and the ones before it, on a locked store
-                # only: offered to a store that is open, a wrong password locks it.
+                # Tries the defaults of this module and the ones before it, and none of them on a
+                # store that is open: a wrong password locks it.
                 Unlock-TestSecretStore -VaultPassword $VaultPassword
                 Write-Verbose 'The shared SecretStore is open.'
             } catch {
