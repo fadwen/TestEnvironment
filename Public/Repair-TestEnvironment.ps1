@@ -103,17 +103,43 @@ function Repair-TestEnvironment {
 
         $seedArguments = @{ PassThru = $true }
         if ($skip.Count -gt 0) { $seedArguments['Skip'] = $skip }
-        $result.SeedResult = & $seed @seedArguments
-        $after = & $verify -Quiet -SkipMembership:$SkipMembership
-        $result.After = $after
-        $result.Repaired = [bool]$after.Passed
 
-        $stillFailed = @($after.Checks | Where-Object { $_.Passed -eq $false })
-        if ($after.Passed) { Write-TestMessage -Message 'Repaired: every check passes.' -Type Success } else {
+        # What ends either call is kept until this command's own result is written. The AD and Entra
+        # seeds write their result before the errors of their steps, so it is here also when they end
+        # on one, and the passwords of the accounts an AD repair created are nowhere else. Authentik,
+        # FreeIPA and Okta write the error of a step as it fails, and under Stop end without a result.
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        $seedCall = Invoke-TestResultCall -Call { & $seed @seedArguments }
+        $result.SeedResult = $seedCall.Result
+        if ($null -ne $seedCall.Failure) { $passOn.Add($seedCall.Failure) }
+
+        $verifyCall = Invoke-TestResultCall -Call { & $verify -Quiet -SkipMembership:$SkipMembership }
+        $after = $verifyCall.Result
+        if ($null -ne $verifyCall.Failure) { $passOn.Add($verifyCall.Failure) }
+        $result.After = $after
+        $result.Repaired = $null -ne $after -and [bool]$after.Passed
+
+        if ($null -eq $after) {
+            # With the reason: under Stop the first kept error ends the command, and when the seed
+            # failed as well, the verification's is the second.
+            $reason = 'it gave no result'
+            if ($null -ne $verifyCall.Failure) {
+                $reason = Get-TestErrorMessage -ErrorRecord $verifyCall.Failure
+            }
+            $line = "Not known to be repaired: the verification failed: $reason."
+            Write-TestMessage -Message $line -Type Warning
+        } elseif ($after.Passed) {
+            Write-TestMessage -Message 'Repaired: every check passes.' -Type Success
+        } else {
+            $stillFailed = @($after.Checks | Where-Object { $_.Passed -eq $false })
             $stillFailedNames = @($stillFailed | ForEach-Object { $_.Name }) -join ', '
             $line = 'Not repaired: {0} check(s) still fail ({1}).' -f $stillFailed.Count, $stillFailedNames
             Write-TestMessage -Message $line -Type Warning
         }
-        return [PSCustomObject]$result
+        [PSCustomObject]$result
+
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
+        }
     }
 }
