@@ -79,7 +79,11 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'configures a store that nothing has configured' {
             InModuleScope TestEnvironment {
-                Mock Get-SecretStoreConfiguration { throw 'The store has no configuration.' }
+                Mock Get-SecretStoreConfiguration {
+                    $message = 'Read and Prompt functionality is not available.'
+                    throw [System.Management.Automation.PSInvalidOperationException]::new($message)
+                }
+                Mock Test-TestSecretStoreFile { $false }
 
                 $result = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Stop
 
@@ -101,6 +105,18 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
                 $result.VaultCreated | Should-BeTrue
                 Should-Invoke Unlock-SecretStore -Times 1 -Exactly
                 Should-Invoke Set-SecretStoreConfiguration -Times 0 -Exactly
+            }
+        }
+
+        It 'configures and registers nothing when the store could not be read' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration { throw [System.IO.IOException]::new('The file is in use.') }
+
+                { New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage '*Could not read the SecretStore configuration*in use*'
+
+                Should-NotInvoke Set-SecretStoreConfiguration
+                Should-NotInvoke Register-SecretVault
             }
         }
 

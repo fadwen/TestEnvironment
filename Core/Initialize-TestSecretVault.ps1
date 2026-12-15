@@ -112,7 +112,17 @@
     # been set, Set-SecretStoreConfiguration refuses to set another: "already configured to
     # require a password, and a new password cannot be added". So the store is configured only
     # when it has never been configured, and otherwise left exactly as the caller has it.
-    $state = Get-TestSecretStoreState
+    # A store that could not be read is neither, and ends the function before anything changes.
+    try {
+        $state = Get-TestSecretStoreState
+    } catch {
+        $message = ('Could not read the SecretStore configuration, so nothing was configured or ' +
+            "registered: $(Get-TestErrorMessage -ErrorRecord $_)")
+        $exception = [System.InvalidOperationException]::new($message, $_.Exception)
+        $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+            $exception, 'TestSecretStoreUnreadable', 'ReadError', $VaultName)
+        $PSCmdlet.ThrowTerminatingError($errorRecord)
+    }
 
     if (-not $state.Configured) {
         $action = 'Configure for password authentication without prompting'

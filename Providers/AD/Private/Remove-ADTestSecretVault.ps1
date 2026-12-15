@@ -18,7 +18,8 @@
 
     .PARAMETER ResetSecretStore
         Also deletes every secret in the user's SecretStore and leaves the store with no
-        authentication, so it opens without a password.
+        authentication, so it opens without a password. A locked store is reset as well, also when
+        its password is not one that this module knows.
         WARNING: every SecretStore vault of the user shares that store, so this also deletes the
         secrets of other modules and tools.
 
@@ -238,10 +239,11 @@
                     try {
                         Write-Verbose "Resetting SecretStore configuration..."
 
-                        # Check if SecretStore is configured
-                        $storeConfig = Get-SecretStoreConfiguration -ErrorAction SilentlyContinue
+                        # A locked store is configured, and one that could not be read arrives in
+                        # the catch below: neither is a store with nothing to reset.
+                        $storeState = Get-TestSecretStoreState
 
-                        if ($storeConfig) {
+                        if ($storeState.Configured) {
                             $resetTarget = 'SecretStore shared by every vault of this user'
                             $resetAction = 'Delete every secret in the store and reset it to no authentication'
                             if ($PSCmdlet.ShouldProcess($resetTarget, $resetAction)) {

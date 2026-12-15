@@ -43,12 +43,55 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'reports an unconfigured store as unconfigured' {
-            InModuleScope TestEnvironment {
-                Mock Get-SecretStoreConfiguration { throw 'The SecretStore has not been configured.' }
+        # What SecretStore 1.0.6 answers where nobody can be prompted, on both editions: the error
+        # of the prompt, for a store that was never set up and for a locked one set to prompt. The
+        # first exception comes from -NonInteractive, the second from a host without a prompt.
+        It 'reads <Type> as a store that is <State>' -ForEach @(
+            foreach ($type in 'System.Management.Automation.PSInvalidOperationException',
+                'System.Management.Automation.Host.HostException') {
+                @{ Type = $type; State = 'locked, when its file exists'; FileExists = $true }
+                @{ Type = $type; State = 'not set up, when it has no file'; FileExists = $false }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type; FileExists = $FileExists } {
+                param($Type, $FileExists)
+                $script:PromptError = ($Type -as [type])::new('Nobody can be prompted here.')
+                $script:FileExists = $FileExists
+                Mock Get-SecretStoreConfiguration { throw $script:PromptError }
+                Mock Test-TestSecretStoreFile { $script:FileExists }
 
                 $state = Get-TestSecretStoreState
-                $state.Configured | Should-BeFalse
+
+                $state.Configured | Should-Be $FileExists
+                $state.Locked | Should-Be $FileExists
+                $state.Authentication | Should-Be $(if ($FileExists) { 'Password' })
+            }
+        }
+
+        It 'ends with the store''s own error when the configuration could not be read' {
+            InModuleScope TestEnvironment {
+                # What a damaged configuration file gives.
+                Mock Get-SecretStoreConfiguration {
+                    throw [System.Security.Cryptography.CryptographicException]::new('Not a complete block.')
+                }
+                Mock Test-TestSecretStoreFile { $false }
+
+                { Get-TestSecretStoreState } |
+                    Should-Throw -ExceptionType ([System.Security.Cryptography.CryptographicException])
+            }
+        }
+
+        It 'ends with the error of SecretStore itself, when that has the type of a prompt' {
+            InModuleScope TestEnvironment {
+                # What SecretStore 1.0.6 raises for a store without a password whose file is in use.
+                $script:StoreError = [System.Management.Automation.PSInvalidOperationException]::new(
+                    'Unable to read from local store file.')
+                $script:StoreError.Source = 'Microsoft.PowerShell.SecretStore'
+                Mock Get-SecretStoreConfiguration { throw $script:StoreError }
+                Mock Test-TestSecretStoreFile { $true }
+
+                { Get-TestSecretStoreState } |
+                    Should-Throw -ExceptionMessage 'Unable to read from local store file.'
             }
         }
 
@@ -166,7 +209,11 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
             It 'configures a store that has never been configured' {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration { throw 'The SecretStore has not been configured.' }
+                    Mock Get-SecretStoreConfiguration {
+                        $message = 'Read and Prompt functionality is not available.'
+                        throw [System.Management.Automation.PSInvalidOperationException]::new($message)
+                    }
+                    Mock Test-TestSecretStoreFile { $false }
 
                     Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false | Out-Null
 
@@ -261,6 +308,26 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
                 $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestSecretVaultLookupFailed*'
                 $caught.Exception.Message |
                     Should-BeLikeString "Could not look up SecretStore vault 'Test'*could not be read*"
+                Should-NotInvoke Register-SecretVault
+            }
+        }
+
+        It 'configures and registers nothing when the store could not be read, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-SecretStoreConfiguration {
+                    throw [System.Security.Cryptography.CryptographicException]::new('Not a complete block.')
+                }
+
+                $vaultArgs = @{ VaultName = 'Test'; Confirm = $false; ErrorAction = $Preference }
+                { Initialize-TestSecretVault @vaultArgs } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretStoreUnreadable,*'
+
+                Should-NotInvoke Set-SecretStoreConfiguration
+                Should-NotInvoke Unlock-SecretStore
                 Should-NotInvoke Register-SecretVault
             }
         }

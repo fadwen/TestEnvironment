@@ -94,16 +94,23 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
         }
     }
 
-    It 'offers the defaults to a store whose configuration could not be read' {
-        # A locked store that is set to prompt answers so in a session that cannot be asked.
+    It 'offers no default to a store that was never set up, because that would create it' {
         InModuleScope TestEnvironment {
             Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false; Locked = $false } }
-            $script:Opens = 'OktaTestEnvironmentPassword'
 
             Unlock-TestSecretStore
 
-            $script:Attempts | Should-BeCollection -Count 2
-            $script:Attempts[1] | Should-Be 'OktaTestEnvironmentPassword'
+            Should-NotInvoke Unlock-SecretStore
+        }
+    }
+
+    It 'ends with the store''s error, and offers nothing, when its state could not be read' {
+        InModuleScope TestEnvironment {
+            Mock Get-TestSecretStoreState { throw 'The configuration file is damaged.' }
+
+            { Unlock-TestSecretStore -ErrorAction Continue } | Should-Throw -ExceptionMessage '*is damaged*'
+
+            Should-NotInvoke Unlock-SecretStore
         }
     }
 
