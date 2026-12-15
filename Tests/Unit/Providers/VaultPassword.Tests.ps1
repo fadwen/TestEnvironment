@@ -7,9 +7,12 @@
     that the password they gave is needed. Every link is therefore judged on its own, by the same
     SecureString arriving at the next command.
 
-    The links that a command reaches only after it has created something are in that command's own
-    suite, next to the mocks they need; the last test here names them. The Active Directory commands
-    keep their passwords through functions of their own and are covered in their own suites.
+    The links that a command reaches only after other work are in that command's own suite, next to the
+    mocks they need. $elsewhere lists them, and the last tests here compare every link with the places
+    in the source where a command hands the password on.
+
+    The Active Directory commands are left out. They keep their passwords through functions of their
+    own, and some of those links have no test: issue #341 tracks them.
 #>
 
 BeforeDiscovery {
@@ -176,9 +179,76 @@ BeforeDiscovery {
         @{ Command = 'New-OktaServiceApp' }
     )
 
-    $script:Completeness = @(
-        @{ Covered = @(@($writers) + @($readers) + @($bootstraps) | ForEach-Object { $_.Command }) }
+    # Parameter names what the next command calls the password.
+    $script:Elsewhere = @(
+        @{ Command = 'Get-TestVaultSecret'; Next = 'Unlock-TestSecretStore'; Suite = 'Core/Get-TestVaultSecret' }
+        @{
+            Command = 'Initialize-TestSecretVault'
+            Next = 'Unlock-TestSecretStore'
+            Suite = 'Core/Initialize-TestSecretVault'
+        }
+        @{
+            Command = 'Initialize-TestSecretVault'
+            Next = 'Set-SecretStoreConfiguration'
+            Parameter = 'Password'
+            Suite = 'Core/Initialize-TestSecretVault'
+        }
+        @{
+            Command = 'New-AuthentikServiceApp'
+            Next = 'Export-AuthentikCredential'
+            Suite = 'Providers/Authentik/New-AuthentikServiceApp'
+        }
+        @{
+            Command = 'New-FreeIPAServiceApp'
+            Next = 'Export-FreeIPACredential'
+            Suite = 'Providers/FreeIPA/New-FreeIPAServiceApp'
+        }
+        @{
+            Command = 'Connect-FreeIPAEnvironment'
+            Next = 'Export-FreeIPACredential'
+            Suite = 'Providers/FreeIPA/Connect-FreeIPAEnvironment'
+        }
+        @{
+            Command = 'New-OktaServiceApp'
+            Next = 'Export-OktaAppCredential'
+            Suite = 'Providers/Okta/New-OktaServiceApp'
+        }
+        @{
+            Command = 'New-OktaEnvironment'
+            Next = 'New-OktaServiceApp'
+            Suite = 'Providers/Okta/New-OktaEnvironment'
+        }
+        @{
+            Command = 'Connect-OneLoginEnvironment'
+            Next = 'Export-OneLoginCredential'
+            Suite = 'Providers/OneLogin/Connect-OneLoginEnvironment'
+        }
+        @{
+            Command = 'New-OneLoginApp'
+            Next = 'Export-OneLoginAppSecret'
+            Suite = 'Providers/OneLogin/OneLoginAppSecret'
+        }
+        @{
+            Command = 'New-OneLoginEnvironment'
+            Next = 'New-OneLoginApp'
+            Suite = 'Providers/OneLogin/OneLoginAppSecret'
+        }
+        @{
+            Command = 'Connect-PingOneEnvironment'
+            Next = 'Export-PingOneCredential'
+            Suite = 'Providers/PingOne/Connect-PingOneEnvironment'
+        }
     )
+    foreach ($link in $script:Elsewhere) {
+        if (-not $link.ContainsKey('Parameter')) { $link['Parameter'] = 'VaultPassword' }
+    }
+
+    $testedPlaces = @{}
+    foreach ($link in @($writers) + @($readers) + @($bootstraps) + @($script:Elsewhere)) {
+        $places = if ($link.ContainsKey('Calls')) { $link['Calls'] } else { 1 }
+        $testedPlaces[$link['Command']] = [int]$testedPlaces[$link['Command']] + $places
+    }
+    $script:Completeness = @(@{ TestedPlaces = $testedPlaces })
 }
 
 BeforeAll {
@@ -186,6 +256,7 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    $script:UnitRoot = Join-Path -Path $moduleRoot -ChildPath 'Tests/Unit'
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     $script:SavedModuleConnection = Save-TestModuleConnection
 }
@@ -325,25 +396,62 @@ Describe 'The vault password' -Tag 'Unit', 'Private', 'Security' {
             }
         }
 
-        It 'has a test for every command that takes it' -ForEach $script:Completeness {
-            # A command added with the parameter is named here until its links are tested.
-            $elsewhere = @(
-                # Where the password arrives. Each has a suite of its own.
-                'Get-TestVaultSecret', 'Initialize-TestSecretVault', 'Unlock-TestSecretStore'
-                # Seeds, whose suites check what they hand to the step that stores a secret.
-                'New-OktaEnvironment', 'New-OneLoginApp', 'New-OneLoginEnvironment'
-            )
-            $takers = InModuleScope TestEnvironment {
-                Get-ChildItem -Path 'function:' | Where-Object {
-                    $_.Module.Name -eq 'TestEnvironment' -and $_.Parameters -and
-                    $_.Parameters.ContainsKey('VaultPassword')
-                } | ForEach-Object { $_.Name }
+        It 'has a test for each place where a command hands it on' -ForEach $script:Completeness {
+            $handedOn = InModuleScope TestEnvironment {
+                $isUse = {
+                    param($Node)
+                    # A test of whether there is a password hands it to nobody.
+                    $Node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $Node.VariablePath.UserPath -eq 'VaultPassword' -and
+                    $Node.Parent -isnot [System.Management.Automation.Language.ParameterAst] -and
+                    $Node.Parent -isnot [System.Management.Automation.Language.UnaryExpressionAst] -and
+                    $Node.Parent.Parent.Parent -isnot [System.Management.Automation.Language.IfStatementAst]
+                }
+                foreach ($function in Get-ChildItem -Path 'function:') {
+                    if ($function.Module.Name -ne 'TestEnvironment' -or -not $function.Parameters) { continue }
+                    if (-not $function.Parameters.ContainsKey('VaultPassword')) { continue }
+                    [PSCustomObject]@{
+                        Name = $function.Name
+                        Places = @($function.ScriptBlock.Ast.FindAll($isUse, $true)).Count
+                    }
+                }
             }
-            $takers = @($takers | Where-Object { $_ -notlike '*-AD*' })
+            # The Active Directory commands are left out, see the top of this file. The last command
+            # offers the password to the store itself, which its own suite checks.
+            $handedOn = @($handedOn | Where-Object {
+                    $_.Name -notlike '*-AD*' -and $_.Name -ne 'Unlock-TestSecretStore'
+                })
 
-            $takers.Count | Should-BeGreaterThan 20
-            @($takers | Where-Object { $Covered -notcontains $_ -and $elsewhere -notcontains $_ }) -join ', ' |
-                Should-Be ''
+            $handedOn.Count | Should-BeGreaterThan 20
+            # A command, or a place in one, that was added is named here until it has a test, and so is
+            # a row whose place is gone.
+            $different = foreach ($command in $handedOn) {
+                $count = if ($TestedPlaces.ContainsKey($command.Name)) { $TestedPlaces[$command.Name] } else { 0 }
+                if ($count -ne $command.Places) { "$($command.Name): $($command.Places) places, $count tested" }
+            }
+            @($different) -join '; ' | Should-Be ''
+            @($TestedPlaces.Keys | Where-Object { $handedOn.Name -notcontains $_ }) -join ', ' | Should-Be ''
+        }
+
+        It 'goes from <Command> to <Next> in a test of <Suite>' -ForEach $script:Elsewhere {
+            # The link is tested there because the command reaches it only after other work. This
+            # fails when that test is removed or no longer asks for the same password.
+            $suitePath = Join-Path -Path $script:UnitRoot -ChildPath "$Suite.Tests.ps1"
+            $tokens = $null
+            $parseErrors = $null
+            $tree = [System.Management.Automation.Language.Parser]::ParseFile(
+                $suitePath, [ref]$tokens, [ref]$parseErrors)
+            $script:Asserted = "Should-Invoke (-CommandName )?$Next "
+            $script:SamePassword = [regex]::Escape("ReferenceEquals(`$$Parameter, `$script:")
+
+            $checks = @($tree.FindAll({
+                        param($Node)
+                        $Node -is [System.Management.Automation.Language.CommandAst] -and
+                        $Node.Extent.Text -match $script:Asserted -and
+                        $Node.Extent.Text -match $script:SamePassword
+                    }, $true))
+
+            $checks.Count | Should-BeGreaterThan 0
         }
     }
 }

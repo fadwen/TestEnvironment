@@ -154,6 +154,44 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
             }
         }
 
+        It 'sets up a new store with the password it was given, and opens it with the same one' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                Mock Get-TestSecretStoreState {
+                    [PSCustomObject]@{ Configured = $false; Authentication = $null; Locked = $false }
+                }
+                Mock Unlock-TestSecretStore { }
+
+                $vaultArgs = @{ VaultName = 'Test'; VaultPassword = $script:OwnPassword; Confirm = $false }
+                $null = Initialize-TestSecretVault @vaultArgs
+
+                Should-Invoke Set-SecretStoreConfiguration -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($Password, $script:OwnPassword)
+                }
+                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
+        It 'opens a locked store with the password it was given' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                Mock Get-TestSecretStoreState {
+                    [PSCustomObject]@{ Configured = $true; Authentication = 'Password'; Locked = $true }
+                }
+                Mock Unlock-TestSecretStore { }
+
+                $vaultArgs = @{ VaultName = 'Test'; VaultPassword = $script:OwnPassword; Confirm = $false }
+                $null = Initialize-TestSecretVault @vaultArgs
+
+                Should-NotInvoke Set-SecretStoreConfiguration
+                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'NEVER reconfigures a store another module already configured' {
             InModuleScope TestEnvironment {
                 # The property that keeps three modules from fighting. Reconfiguring re-encrypts a
