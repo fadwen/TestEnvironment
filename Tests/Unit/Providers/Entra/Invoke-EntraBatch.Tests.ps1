@@ -340,6 +340,68 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 }
             }
 
+            It 'retries a 403 whose message is the text the caller named' {
+                InModuleScope TestEnvironment {
+                    # A sub-request is judged as a single request is, so a 403 that the caller's
+                    # text describes is retried in a later batch as a 400 is.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) {
+                            $graphError = [PSCustomObject]@{
+                                code = 'Forbidden'
+                                message = ('backing application of the service principal being created ' +
+                                    'must in the local tenant')
+                            }
+                            $errorBody = [PSCustomObject]@{ error = $graphError }
+                            $failed = [PSCustomObject]@{ id = '0'; status = 403; body = $errorBody }
+                            return [PSCustomObject]@{ responses = @($failed) }
+                        }
+                        $done = [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'sp1' } }
+                        return [PSCustomObject]@{ responses = @($done) }
+                    }
+
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/servicePrincipals' })
+                    }
+                    $result = @(Invoke-EntraBatch @batchArgs)
+
+                    $script:Pass | Should-Be 2
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeTrue
+                }
+            }
+
+            It 'does not retry a 403 whose message is not the text the caller named' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $graphError = [PSCustomObject]@{
+                            code = 'Authorization_RequestDenied'
+                            message = 'Insufficient privileges to complete the operation.'
+                        }
+                        $errorBody = [PSCustomObject]@{ error = $graphError }
+                        $failed = [PSCustomObject]@{ id = '0'; status = 403; body = $errorBody }
+                        [PSCustomObject]@{ responses = @($failed) }
+                    }
+
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/servicePrincipals' })
+                    }
+                    $result = @(Invoke-EntraBatch @batchArgs)
+
+                    $script:Pass | Should-Be 1
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeFalse
+                    $result[0].Status | Should-Be 403
+                }
+            }
+
             It 'does not retry a success whose body happens to carry the named text' {
                 InModuleScope TestEnvironment {
                     # The text is looked for in an error only: a 2xx has no error text to match.

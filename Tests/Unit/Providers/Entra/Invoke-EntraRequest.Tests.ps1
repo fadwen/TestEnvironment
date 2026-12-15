@@ -8,10 +8,11 @@
     at the page just fetched, and following it without comparison spins forever while looking
     exactly like a slow tenant.
 
-    The retry cases matter because two different replication failures are reported with two
-    different status codes - 404 for an object not yet addressable, and 400 for a service
-    principal whose application "does not reference a valid application object". Only the
-    first is inferable from the status, which is why the second exists as a separate switch.
+    The retry cases matter because replication lag is reported with three different status codes:
+    404 for an object not yet addressable, 400 for a service principal whose application "does not
+    reference a valid application object", and 403 for one whose "backing application" is not in
+    the tenant yet, which reads as a refusal. Only the 404 is inferable from the status, which is
+    why the other two are matched on their message by a separate parameter.
 #>
 
 BeforeAll {
@@ -441,6 +442,71 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     }
                     { Invoke-EntraRequest @requestArgs } |
                         Should-Throw -ExceptionMessage '*failed with HTTP 400*Something else entirely*'
+
+                    $script:CallCount | Should-Be 1
+                }
+            }
+
+            It 'retries a 403 whose message matches, the other way a lagging service principal fails' {
+                InModuleScope TestEnvironment {
+                    # Graph also answers the replication race with a 403 that reads as a refusal.
+                    # The pattern is the one the three service principal callers pass. Only the
+                    # message is Graph's wording, as far as it is on record; the code is a
+                    # placeholder, since the match is made on the message.
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        if ($script:CallCount -lt 2) {
+                            $response = [PSCustomObject]@{ StatusCode = 403 }
+                            $exception = [System.Exception]::new('Forbidden')
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                            $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                            $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
+                                ('{"error":{"code":"Forbidden","message":"backing application of the service ' +
+                                    'principal being created must in the local tenant"}}'))
+                            throw $record
+                        }
+                        [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"sp1"}'; Headers = @{} }
+                    }
+
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/servicePrincipals'
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
+                        Body = @{ appId = 'x' }
+                    }
+                    $result = Invoke-EntraRequest @requestArgs
+
+                    $script:CallCount | Should-Be 2
+                    $result.id | Should-Be 'sp1'
+                }
+            }
+
+            It 'does not retry a 403 whose message does not match, although a pattern was passed' {
+                InModuleScope TestEnvironment {
+                    $script:CallCount = 0
+                    Mock Invoke-WebRequest {
+                        $script:CallCount++
+                        $response = [PSCustomObject]@{ StatusCode = 403 }
+                        $exception = [System.Exception]::new('Forbidden')
+                        $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                        $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                        $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
+                            ('{"error":{"code":"Authorization_RequestDenied","message":"Insufficient privileges ' +
+                                'to complete the operation."}}'))
+                        throw $record
+                    }
+
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/servicePrincipals'
+                        Connection = $script:TestConnection
+                        RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
+                        Body = @{ appId = 'x' }
+                    }
+                    { Invoke-EntraRequest @requestArgs } |
+                        Should-Throw -ExceptionMessage '*failed with HTTP 403*Insufficient privileges*'
 
                     $script:CallCount | Should-Be 1
                 }
