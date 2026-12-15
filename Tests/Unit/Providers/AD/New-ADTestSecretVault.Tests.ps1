@@ -104,6 +104,30 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'offers no password to a store that is already open, with or without -NoDefaultPassword' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+
+                $null = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Stop
+                $null = New-ADTestSecretVault -VaultName 'Lab' -NoDefaultPassword -ErrorAction Stop
+
+                Should-NotInvoke Unlock-SecretStore
+            }
+        }
+
+        It 'refuses a locked store under -NoDefaultPassword when no password was given' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration {
+                    throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
+                }
+
+                { New-ADTestSecretVault -VaultName 'Lab' -NoDefaultPassword -ErrorAction Stop } |
+                    Should-Throw -ExceptionMessage '*requires a password and none was supplied*'
+
+                Should-NotInvoke Unlock-SecretStore
+            }
+        }
+
         It 'does not reconfigure a configured store when no vault can be read' {
             InModuleScope TestEnvironment {
                 # Every call fails, the listing too. Nobody is asked to change a store that has

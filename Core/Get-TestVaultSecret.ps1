@@ -79,8 +79,8 @@
     try {
         Unlock-TestSecretStore -VaultPassword $VaultPassword
     } catch {
-        # Wrong password, or a store that needs no unlocking at all. Either way the read below is
-        # the authority on whether the store is open, and its error names the fix.
+        # A wrong password, or none of the defaults opens the store. The read below is the
+        # authority on whether the store is open, and its error names the fix.
         Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
     }
 

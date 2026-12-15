@@ -242,11 +242,19 @@ All notable changes to this module are recorded here. Format follows
   `-PassThru` result, with what to do: put the cause right and run the teardown again with the same
   switches, or, for a record kept outside the default folder, remove the secret by hand. A version
   of PowerShell without SecretManagement is such a failure and no longer counts as nothing to
-  remove. The store is unlocked with the default passwords before the removal. `Removed` names the
-  vault secret as well as the record, and `-WhatIf` says that the secret goes too. Okta asks its one
-  confirmation for the file before it removes the secret, where it removed the secret first. The
+  remove. A store that is locked is unlocked with the default passwords before the removal.
+  `Removed` names the vault secret as well as the record, and `-WhatIf` says that the secret goes
+  too. Okta asks its one confirmation for the file before it removes the secret, where it removed
+  the secret first. The
   order lives in one place, `Remove-TestCredentialRecord` in `Core`, which OneLogin's saved app
   secrets use too. (#313)
+
+- **Reading a stored credential, or setting up a vault, no longer locks a SecretStore that its user
+  had opened.** The default passwords were offered to the store whether it was locked or not, and
+  SecretStore keeps a password it has declined. A store with a password of its own was therefore
+  locked by the attempt, and unlocking it and running the command again failed the same way. The
+  defaults are now tried on a locked store only, and the AD seed's vault step tries the same list
+  as the other providers instead of its own default alone. (#313)
 
 - **A SecretStore vault that could not be looked up is no longer read as a vault that is not there
   when a vault is created, or a password is stored or read.** `Initialize-TestSecretVault`, the AD

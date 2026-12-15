@@ -195,6 +195,17 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
                 }
             }
 
+            It 'offers no password to a store that is already open' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+
+                    $result = Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false
+
+                    Should-NotInvoke Unlock-SecretStore
+                    $result.Available | Should-BeTrue
+                }
+            }
+
             It 'adapts to a passwordless store rather than imposing a password on it' {
                 InModuleScope TestEnvironment {
                     Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None'; Interaction = 'None' } }
@@ -285,7 +296,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
             BeforeEach {
                 InModuleScope TestEnvironment {
                     Mock Get-SecretStoreConfiguration {
-                        [PSCustomObject]@{ Authentication = 'Password'; Interaction = 'None' }
+                        throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
                     }
                 }
             }
