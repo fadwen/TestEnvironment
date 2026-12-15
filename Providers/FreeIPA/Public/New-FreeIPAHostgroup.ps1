@@ -175,11 +175,25 @@ function New-FreeIPAHostgroup {
         if (($managers.user.Count + $managers.group.Count) -eq 0) { continue }
         $name = $created[$row.Name]
         if (-not $PSCmdlet.ShouldProcess($name, "Add $($managers.user.Count + $managers.group.Count) member manager(s)")) { continue }
-        $added = Add-FreeIPAMember -Method 'hostgroup_add_member_manager' -Name $name -Members $managers -Connection $connection
+        try {
+            $managerArgs = @{
+                Method = 'hostgroup_add_member_manager'
+                Name = $name
+                Members = $managers
+                Connection = $connection
+            }
+            $added = Add-FreeIPAMember @managerArgs
+        } catch {
+            $message = "Failed to add member managers to host group '$name': $($_.Exception.Message)"
+            $result.Errors.Add($message)
+            Write-Error $message
+            continue
+        }
         $result.ManagersApplied += $added.Completed
         foreach ($problem in $added.Errors) {
-            $result.Errors.Add("Host group '$name': $problem")
-            Write-Error "Host group '$name': $problem"
+            $message = "Could not add a member manager to host group '$name': $problem"
+            $result.Errors.Add($message)
+            Write-Error $message
         }
     }
 

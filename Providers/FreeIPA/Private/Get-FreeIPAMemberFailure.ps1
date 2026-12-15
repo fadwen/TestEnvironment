@@ -8,8 +8,12 @@ function Get-FreeIPAMemberFailure {
         a count of completed changes and a 'failed' tree - member, then the kind (user, group,
         host), then a list of [name, reason] pairs - and a caller that reads only the count
         misses a member that was silently not added. This flattens that tree into
-        'kind name: reason' lines, so each step can decide which reasons matter: 'already a
-        member' is the normal answer on a re-run, and anything else is an error.
+        'kind name: reason' lines.
+
+        A step that adds members calls Add-FreeIPAMember, which reads the failures through this
+        function and decides which of them are a repeat on a re-run. Only a call of another kind
+        that answers with the same tree reads them here itself, such as automember_add_condition,
+        whose repeat answer is its own.
 
     .PARAMETER Outcome
         The envelope an add-member or remove-member call returned.
@@ -25,7 +29,7 @@ function Get-FreeIPAMemberFailure {
 
         DESCRIPTION: Lists what a group_add_member call could not do
         OUTPUT: 'user jnino: This entry is already a member'
-        USE CASE: Every step that assigns membership
+        USE CASE: Add-FreeIPAMember, for every step that assigns membership
 
     .NOTES
         Author: Jeffrey Stuhr

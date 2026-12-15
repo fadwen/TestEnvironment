@@ -19,7 +19,8 @@ All notable changes to this module are recorded here. Format follows
 - **The FreeIPA seed names the method in the error of a member it could not add.** The errors of the
   group, host group, host and user steps read as those of every other step: "Could not add to group
   'zz-test-all-staff': group_add_member on zz-test-all-staff: user ghost: no such entry". The five
-  loops behind them now use the one helper that knows which answers are a repeat. (#295)
+  loops behind them now use the one helper that knows which answers are a repeat. A refused member
+  manager reads the same way: "Could not add a member manager to group 'zz-test-contractors'". (#295)
 
 - **`-ResetSecretStore` now resets a store that is locked.** `Remove-TestEnvironment -RemoveSecretVault
   -ResetSecretStore` refused a locked SecretStore with an error in `Errors`. It now empties and resets
@@ -242,6 +243,11 @@ All notable changes to this module are recorded here. Format follows
   loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
+
+- **A failed call for the member managers no longer ends the FreeIPA seed step.** When the realm did not
+  answer one, the group, host group or user step ended without its result and its recorded errors, and
+  the user step left a user who is meant to be preserved active. The failure is now in `Errors`, and
+  the step goes on. (#295)
 
 - **`Repair-TestEnvironment` keeps the seed's result when a step fails under `-ErrorAction Stop`.** The
   first error of the seed ended the command: the passwords of the service accounts an AD repair had
