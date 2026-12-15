@@ -517,9 +517,11 @@ up as no vault, which left the stored passwords behind under a result with no er
 `SilentlyContinue` is still right for a probe whose only question is whether a command or module
 exists.
 
-Five vault lookups outside the teardowns still use `SilentlyContinue` and a test for nothing, two
-of them to decide whether to create or register a vault. They are #304, which also plans the
-contract test that will refuse the pattern; until then nothing enforces this rule.
+A vault is looked up by name only through `Get-TestSecretVault`. A contract test in
+`Module.Contract.Tests.ps1` refuses any other `Get-SecretVault` call that names a vault, is
+splatted, or passes `SilentlyContinue` or `Ignore`, because the five that did read a failed lookup
+as no vault and then registered a second one, made another vault the default, or told a person
+with a vault to seed again.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 
