@@ -181,7 +181,7 @@ This command does not accept pipeline input.
 
 ### ADTestPasswordPolicyResult
 
-Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, SubjectsApplied, one entry per policy under Policies with its CSV key, name, precedence and the group it applies to, and Errors. Nothing is written to the pipeline otherwise. Each failure is also written as an error, once every policy has been tried and after the result, so under -ErrorAction Stop the step still does all of its work and a pipeline still receives the result before the first error ends the command.
+Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, SubjectsApplied, one entry per policy under Policies with its CSV key, name, precedence and the group it applies to, and Errors. Nothing is written to the pipeline otherwise. Each failure is also written as an error, ADTestPasswordPolicyNotCreated for a policy that was not created or updated and ADTestPasswordPolicyNotApplied for one that exists and could not be applied to its group, once every policy has been tried and after the result, so under -ErrorAction Stop the step still does all of its work and a pipeline still receives the result before the first error ends the command.
 
 ## NOTES
 

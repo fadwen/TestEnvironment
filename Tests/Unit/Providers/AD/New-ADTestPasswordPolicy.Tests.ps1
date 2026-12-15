@@ -159,6 +159,40 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'says a policy exists and was not applied when <Case>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{ Case = 'the group refused it'; Command = 'Add-ADFineGrainedPasswordPolicySubject'; Preference = $preference }
+                @{ Case = 'the group lookup failed'; Command = 'Get-ADGroup'; Preference = $preference }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Preference = $Preference } {
+                param($Command, $Preference)
+                Mock $Command { throw 'access denied' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    $policyArgs = @{ PolicyName = 'contractors'; PassThru = $true; Confirm = $false }
+                    New-ADTestPasswordPolicy @policyArgs -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $received.Add($caught)
+                }
+                $received | Should-BeCollection -Count 2
+                $received[0].CreatedPolicies | Should-Be 1
+                $received[0].SubjectsApplied | Should-Be 0
+                @($received[0].Policies) | Should-BeCollection -Count 1
+                $received[0].Policies[0].Name | Should-Be 'ZZ-TEST-contractors'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestPasswordPolicyNotApplied*'
+                "$($received[1])" |
+                    Should-BeLikeString "*'ZZ-TEST-contractors' exists*'ZZ-TEST-All Contractors': access denied"
+            }
+        }
+
         It 'creates the other policies and writes its result before the error, under <Preference>' -ForEach @(
             @{ Preference = 'Stop' }
             @{ Preference = 'Continue' }

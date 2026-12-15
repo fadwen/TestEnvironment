@@ -218,6 +218,20 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 Should-NotInvoke Add-DnsServerPrimaryZone -ParameterFilter { $Name -eq 'zz-test-lab.contoso.com' }
                 # Nothing is written into a zone that is not ours.
                 @($script:Calls | Where-Object { $_.Zone -eq 'zz-test-lab.contoso.com' }) | Should-BeCollection -Count 0
+                # Nor a reverse record: each one names a host in the zone that was refused.
+                @($script:Calls | Where-Object { $_.Method -eq 'PTR' }) | Should-BeCollection -Count 0
+                $r.ExtraRecords | Should-Be 0
+            }
+        }
+
+        It 'points each reverse record at a host in the forward zone' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestDnsZone -SkipDeviceRecords -Confirm:$false
+
+                $targets = @($script:Calls | Where-Object { $_.Method -eq 'PTR' } | ForEach-Object { $_.Target })
+                $targets | Should-BeCollection -Count 2
+                $targets[0] | Should-Be 'zz-test-retired-01.zz-test-lab.contoso.com.'
+                $targets[1] | Should-Be 'ghost-01.zz-test-lab.contoso.com.'
             }
         }
 

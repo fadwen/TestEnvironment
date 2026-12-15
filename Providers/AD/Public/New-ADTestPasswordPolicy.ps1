@@ -93,27 +93,38 @@ function New-ADTestPasswordPolicy {
             # so a group that is missing is an error on the row rather than a silent pass.
             # Scoped to the seed OU: a policy is applied only to a group in the seed's own tree,
             # never to one elsewhere that happens to carry the name.
-            $adGroupArgs = @{
-                Filter = "Name -eq '$($groupName.Replace("'", "''"))'"
-                SearchBase = $seedRoot
-                ErrorAction = 'SilentlyContinue'
-            }
-            $group = Get-ADGroup @adGroupArgs
-            if ($group) {
-                $adFineGrainedPasswordPolicySubjectArgs = @{
-                    Identity = $name
-                    Subjects = $group.DistinguishedName
+            # In a try of its own, because the policy exists by now: a failure here is a policy
+            # that governs nobody, not one that was not created.
+            try {
+                $adGroupArgs = @{
+                    Filter = "Name -eq '$($groupName.Replace("'", "''"))'"
+                    SearchBase = $seedRoot
                     ErrorAction = 'Stop'
                 }
-                Add-ADFineGrainedPasswordPolicySubject @adFineGrainedPasswordPolicySubjectArgs
-                $result.SubjectsApplied++
-            } else {
-                $message = ("Password policy '$name' names the group '$groupName', which does not exist. " +
-                    'Applied to nobody.')
+                $group = Get-ADGroup @adGroupArgs
+                if ($group) {
+                    $adFineGrainedPasswordPolicySubjectArgs = @{
+                        Identity = $name
+                        Subjects = $group.DistinguishedName
+                        ErrorAction = 'Stop'
+                    }
+                    Add-ADFineGrainedPasswordPolicySubject @adFineGrainedPasswordPolicySubjectArgs
+                    $result.SubjectsApplied++
+                } else {
+                    $message = ("Password policy '$name' names the group '$groupName', which does not exist. " +
+                        'Applied to nobody.')
+                    $result.Errors.Add($message)
+                    $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                            [System.InvalidOperationException]::new($message), 'ADTestPasswordPolicyNotApplied',
+                            [System.Management.Automation.ErrorCategory]::ObjectNotFound, $name))
+                }
+            } catch {
+                $message = ("Password policy '$name' exists, but it could not be applied to the group " +
+                    "'$groupName': $($_.Exception.Message)")
                 $result.Errors.Add($message)
                 $passOn.Add([System.Management.Automation.ErrorRecord]::new(
-                        [System.InvalidOperationException]::new($message), 'ADTestPasswordPolicyNotApplied',
-                        [System.Management.Automation.ErrorCategory]::ObjectNotFound, $name))
+                        [System.InvalidOperationException]::new($message, $_.Exception),
+                        'ADTestPasswordPolicyNotApplied', $_.CategoryInfo.Category, $name))
             }
 
             $result.Policies.Add([PSCustomObject]@{

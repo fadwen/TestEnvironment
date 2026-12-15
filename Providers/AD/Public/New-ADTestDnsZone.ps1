@@ -184,11 +184,14 @@ function New-ADTestDnsZone {
     $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
     foreach ($row in @(Import-Csv -LiteralPath $recordPath -Encoding UTF8)) {
         if (-not $ready.ContainsKey($row.Zone)) { continue }
+        # A reverse record names a host in the forward zone. When that zone is not the seed's, the
+        # host is not either, so the record is left out; the zone's own error is the report.
+        if ($row.Data.Contains('{zone}') -and -not $ready.ContainsKey('Forward')) { continue }
         $zoneName = $ready[$row.Zone]
         # {prefix} and {zone} become the session's prefix and the forward zone, so an alias
         # target is a seeded computer's real name.
         $values = @(($row.Data -split ';') | Where-Object { $_ } | ForEach-Object {
-                $_.Replace('{prefix}', $seed.Prefix.ToLowerInvariant()).Replace('{zone}', $ready.Forward)
+                $_.Replace('{prefix}', $seed.Prefix.ToLowerInvariant()).Replace('{zone}', $zone.Forward)
             })
         if (-not $PSCmdlet.ShouldProcess("$($row.Name) $($row.Type) in $zoneName", 'Create DNS record')) {
             continue

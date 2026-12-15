@@ -410,6 +410,114 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'keeps the deny-logon policy result and warns that it is not complete, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-ADTestGroupPolicy {
+                    [PSCustomObject]@{ Created = $true; Linked = $true; Warnings = @(); Errors = @('rights refused') }
+                    Write-Error 'rights refused'
+                }
+
+                $seedArgs = @{
+                    PassThru = $true
+                    Confirm = $false
+                    ErrorAction = $Preference
+                    WarningVariable = 'warnings'
+                    WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-ADEnvironment @seedArgs 2>&1)
+
+                # One object: the result, and no error, because the accounts are valid without it.
+                $output | Should-BeCollection -Count 1
+                $output[0].Operations.ServiceAccounts.Policy.Linked | Should-BeTrue
+                $output[0].Summary.SuccessfulOperations | Should-Be 7
+                $reported = @($warnings | Where-Object { "$_" -like 'Deny-logon policy*' })
+                $reported | Should-BeCollection -Count 1
+                "$($reported[0])" | Should-Be 'Deny-logon policy linked, but not complete: rights refused'
+            }
+        }
+
+        It 'passes on an error from further down the pipeline as that error, not as a failed seed' {
+            InModuleScope TestEnvironment {
+                $caught = $null
+                try {
+                    New-ADEnvironment -PassThru -Confirm:$false | ForEach-Object { throw 'consumer failed' }
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.Exception.Message | Should-Be 'consumer failed'
+            }
+        }
+
+        It 'counts a step that returns nothing as failed, and says so' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestUser { }
+
+                $seedArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = 'Continue' }
+                $output = @(New-ADEnvironment @seedArgs -WarningAction SilentlyContinue 2>&1)
+                $failures = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $r = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })[0]
+
+                $failures | Should-BeCollection -Count 1
+                "$($failures[0])" | Should-Be 'User creation failed: The step returned no result.'
+                $r.Operations.Users.Success | Should-BeFalse
+                $r.Summary.FailedOperations | Should-Be 1
+                ($r.Summary.SuccessfulOperations + $r.Summary.FailedOperations) |
+                    Should-Be $r.Summary.TotalOperations
+                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*creation complete!*' }
+            }
+        }
+
+        It 'writes its result and then one error for a step that threw: <Case>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{ Case = 'later steps run'; Reachable = $true; Preference = $preference }
+                @{ Case = 'the directory is lost'; Reachable = $false; Preference = $preference }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Reachable = $Reachable; Preference = $Preference } {
+                param($Reachable, $Preference)
+                $script:Reachable = $Reachable
+                Mock Test-ADTestDirectoryReachable { $script:Reachable }
+                Mock New-ADTestDevice { $script:StepOrder.Add('Devices'); throw 'device batch exploded' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    $seedArgs = @{
+                        PassThru = $true
+                        Confirm = $false
+                        ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    New-ADEnvironment @seedArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                # The result is first and the error after it. Under Stop the error ends the call.
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $received.Add($caught)
+                } else {
+                    $caught | Should-BeNull
+                }
+                $received | Should-BeCollection -Count 2
+                $received[0] | Should-HaveType 'ADEnvironmentResult'
+                $received[0].Operations.Devices.Results | Should-Be 'device batch exploded'
+                $received[0].Summary.FailedOperations | Should-Be 1
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADEnvironmentStepFailed*'
+                $received[1].Exception.InnerException.Message | Should-Be 'device batch exploded'
+
+                $ran = 'OUStructure,Users,Devices'
+                if ($Reachable) { $ran += ',ServiceAccounts,Groups,PasswordPolicies,Dns' }
+                $script:StepOrder -join ',' | Should-Be $ran
+            }
+        }
+
         It 'names the first five errors of a step and counts the rest' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestUser { [PSCustomObject]@{ Errors = @(1..8 | ForEach-Object { "row $_" }) } }

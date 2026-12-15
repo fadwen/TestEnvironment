@@ -21,9 +21,14 @@
         answering during it, in which case the run stops and says so once. This is the main entry
         point for setting up the entire test environment.
 
-        Each failed step's error is written once every step has run and after the result, so
-        -ErrorAction Stop changes nothing about which steps run. A step that wrote its result and
-        then failed keeps that result, with the passwords the service account step generated.
+        This command's own error for each failed step is written once every step has run and after
+        the result, so -ErrorAction Stop changes nothing about which steps run. A step that wrote
+        its result and then failed keeps that result, with the passwords the service account step
+        generated. The organisational unit step is the exception: under Stop it ends at the first
+        unit it cannot create and returns no result, and the later steps run against the units
+        that exist. Under Continue a step also writes its own error for each object as it runs, so
+        a failed object is named there and again in this command's error.
+
         Under Stop the first error ends the command once the result has gone: a pipeline or a
         variable named with -OutVariable has it, and a variable assigned from the call does not.
 
@@ -214,9 +219,11 @@
     }
 
     process {
-        # Assigned before the try and written after it: written inside, the first record under an
-        # error preference of Stop would land in the catch and be reported a second time as a
-        # failure of the whole command.
+        # Assigned before the try and written after it, the result first. Written inside, the first
+        # record under an error preference of Stop would land in the catch and be reported a second
+        # time as a failure of the whole command, and so would an error from a command further
+        # down the caller's pipeline when the result reaches it.
+        $results = $null
         $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         try {
             Write-TestMessage -Message "Active Directory Test Environment Creation" -Type Header
@@ -280,6 +287,27 @@
             $userArguments = @{ PassThru = $true }
             if ($Tier) { $userArguments['Tier'] = $Tier }
 
+            # Runs a call and gives back its result and the error it ended on, either of which can
+            # be $null. The result is taken from the pipeline, not assigned from the call. A step
+            # writes its result and then one error for each object it could not make, and under an
+            # error preference of Stop the first of those errors ends the call: an assignment would
+            # then never happen, and the result, with the passwords the service account step
+            # generated, would be lost. Through the pipeline it has arrived before the error.
+            $callForResult = {
+                param([scriptblock]$Call)
+                $written = [System.Collections.Generic.List[object]]::new()
+                $failure = $null
+                try {
+                    & $Call | ForEach-Object { $written.Add($_) }
+                } catch {
+                    $failure = $_
+                }
+                # A step writes one result object; the last one written is it.
+                $lastWritten = $null
+                if ($written.Count -gt 0) { $lastWritten = $written[$written.Count - 1] }
+                @{ Result = $lastWritten; Failure = $failure }
+            }
+
             # The companion policy carries the deny-logon rights the service accounts are
             # documented to have and that New-ADUser cannot express. It only makes sense once
             # the accounts it names exist, so it runs right after them rather than as a step of
@@ -287,16 +315,25 @@
             # under -WhatIf, where nothing it could name exists. One account that failed does
             # not cost the others their policy, which names whoever is there. A failure is a warning:
             # the accounts are still valid test data without it, and the environment should
-            # not fail over a policy.
+            # not fail over a policy. The call is made with Stop whatever the caller's preference,
+            # so that its error arrives here, after its result, and is reported the same way each time.
             $denyLogonPolicy = {
-                try {
-                    $policyResult = New-ADTestGroupPolicy -PassThru
+                $policyCall = & $callForResult { New-ADTestGroupPolicy -PassThru -ErrorAction Stop }
+                $policyResult = $policyCall.Result
+                if ($null -ne $policyResult) {
                     $results.Operations.ServiceAccounts.Policy = $policyResult
                     foreach ($policyWarning in @($policyResult.Warnings)) {
                         Write-Warning $policyWarning
                     }
-                } catch {
-                    Write-Warning "Deny-logon policy not created: $($_.Exception.Message)"
+                }
+                if ($null -ne $policyCall.Failure) {
+                    $policyState = 'not created'
+                    if ($null -ne $policyResult -and $policyResult.Linked) {
+                        $policyState = 'linked, but not complete'
+                    } elseif ($null -ne $policyResult -and $policyResult.Created) {
+                        $policyState = 'created, but not linked'
+                    }
+                    Write-Warning "Deny-logon policy ${policyState}: $($policyCall.Failure.Exception.Message)"
                 }
             }
 
@@ -501,25 +538,14 @@
                 $returned = $false
                 $called = $false
                 $stepResult = $null
-                $stepOutput = [System.Collections.Generic.List[object]]::new()
                 $stepFailure = $null
                 $stepErrors = @()
-                try {
-                    if ($PSCmdlet.ShouldProcess($step.Target, $step.Action)) {
-                        $called = $true
-                        # Taken from the pipeline, not assigned from the call. A step writes its
-                        # result and then one error for each object it could not make, and under
-                        # an error preference of Stop the first of those errors ends the call: an
-                        # assignment would then never happen, and the result, with the passwords
-                        # the service account step generated, would be lost. Through the pipeline
-                        # it has arrived before the error.
-                        & $step.Run | ForEach-Object { $stepOutput.Add($_) }
-                    }
-                } catch {
-                    $stepFailure = $_
+                if ($PSCmdlet.ShouldProcess($step.Target, $step.Action)) {
+                    $called = $true
+                    $stepCall = & $callForResult $step.Run
+                    $stepResult = $stepCall.Result
+                    $stepFailure = $stepCall.Failure
                 }
-                # A step writes one result object; the last one written is it.
-                if ($stepOutput.Count -gt 0) { $stepResult = $stepOutput[$stepOutput.Count - 1] }
 
                 if ($called -and $null -ne $stepResult) {
                     $operation.Results = $stepResult
@@ -545,10 +571,15 @@
                     if ($ShowProgress) {
                         foreach ($line in @(& $step.Report $stepResult)) { Write-Verbose $line }
                     }
-                } elseif ($null -ne $stepFailure) {
-                    $operation.Results = $stepFailure.Exception.Message
+                } elseif ($called) {
+                    # Every step is asked for its result, so one that writes none and ends on no
+                    # error has not said what it did. That is a failure too, or the two counts
+                    # would not add up and the summary would call the run complete.
+                    $reason = 'The step returned no result.'
+                    if ($null -ne $stepFailure) { $reason = $stepFailure.Exception.Message }
+                    $operation.Results = $reason
                     $results.Summary.FailedOperations++
-                    $stepMessage = "$($step.Failed) failed: $($stepFailure.Exception.Message)"
+                    $stepMessage = "$($step.Failed) failed: $reason"
                     $passOn.Add((& $newStepError $stepMessage $stepFailure))
                     if ($step.Lost) { $null = & $abortIfDirectoryLost $step.Lost }
                 }
@@ -591,12 +622,12 @@
                 Write-TestMessage -Message "Test environment creation complete!" -Type Success
             }
 
-            if ($PassThru) {
-                [PSCustomObject]$results
-            }
-
         } catch {
             Write-Error "Failed to create test environment: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        if ($PassThru) {
+            [PSCustomObject]$results
         }
 
         foreach ($record in $passOn) {
