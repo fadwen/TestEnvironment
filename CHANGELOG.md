@@ -275,8 +275,8 @@ All notable changes to this module are recorded here. Format follows
   had opened.** The default passwords were offered to the store whether it was locked or not, and
   SecretStore keeps a password it has declined. A store with a password of its own was therefore
   locked by the attempt, and unlocking it and running the command again failed the same way. The
-  defaults are now tried on a locked store only, and the AD seed's vault step tries the same list
-  as the other providers instead of its own default alone. (#313)
+  defaults are no longer tried on a store that is open, and the AD seed's vault step tries the same
+  list as the other providers instead of its own default alone. (#313)
 
 - **A SecretStore vault that could not be looked up is no longer read as a vault that is not there
   when a vault is created, or a password is stored or read.** `Initialize-TestSecretVault`, the AD

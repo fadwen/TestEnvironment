@@ -94,6 +94,19 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
         }
     }
 
+    It 'offers the defaults to a store whose configuration could not be read' {
+        # A locked store that is set to prompt answers so in a session that cannot be asked.
+        InModuleScope TestEnvironment {
+            Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false; Locked = $false } }
+            $script:Opens = 'OktaTestEnvironmentPassword'
+
+            Unlock-TestSecretStore
+
+            $script:Attempts | Should-BeCollection -Count 2
+            $script:Attempts[1] | Should-Be 'OktaTestEnvironmentPassword'
+        }
+    }
+
     It 'offers the password the caller named to a store that is not locked' {
         InModuleScope TestEnvironment {
             Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Locked = $false } }

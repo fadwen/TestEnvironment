@@ -601,8 +601,9 @@ interpreted. It takes the path alone and reads the pointer from the record's tex
 provider's import: that one fetches the secret, so a locked store once read as a record with no
 pointer, and the Okta teardown deleted the file. `Unlock-TestSecretStore` holds the one list of
 default passwords that reading, removing and the two functions that set a vault up try, and it tries
-them on a locked store only: SecretStore keeps a password it has declined, so offering one to a store
-its user had already opened locks it.
+them unless the store is known to be open: SecretStore keeps a password it has declined, so offering
+one to a store its user had already opened locks it. A configuration that could not be read is not an
+open store, because a locked store set to prompt fails that way in a session that cannot answer.
 
 ### Help is compiled, and stale help beats correct help
 
