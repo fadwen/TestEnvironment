@@ -16,6 +16,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`-ResetSecretStore` now resets a store that is locked.** `Remove-TestEnvironment -RemoveSecretVault
+  -ResetSecretStore` refused a locked SecretStore with an error in `Errors`. It now empties and resets
+  it, as it does an open one: every secret in the store is deleted, whoever stored it, also when this
+  module does not know the password. A store that cannot be read is still refused with its error. (#322)
+
 - **The shared commands declare and document the types they return.** `New-TestEnvironment`,
   `Remove-TestEnvironment`, `Get-TestEnvironmentReport`, `Get-TestAccessToken`, `Get-TestServiceApp`,
   `New-TestServiceApp`, `Disconnect-TestEnvironment` and `Update-TestContainment` had no `OutputType`,
@@ -236,11 +241,9 @@ All notable changes to this module are recorded here. Format follows
 - **A SecretStore that could not be read is no longer taken for one nobody has set up.** Every failure
   to read the store's configuration, apart from that of a locked store, was read as a new store, and
   setting up a vault then went on to configure the store that every module of the user shares. The
-  command now ends with the store's own error and changes nothing. `Remove-TestEnvironment
-  -RemoveSecretVault -ResetSecretStore` did nothing for a store that was locked or could not be read,
-  and reported no error: it resets a locked store, and a failed read is in `Errors`. A locked store
-  that is set to prompt is recognised where nobody can be prompted, and no default password is
-  offered to a store that was never set up, which created it. (#322)
+  command now ends with the store's own error and changes nothing. A locked store that is set to
+  prompt is recognised where nobody can be prompted, and no default password is offered to a store
+  that was never set up, which created it. (#322)
 
 - **One failed object no longer ends the AD seed under `-ErrorAction Stop`.** With Stop, a
   service account that could not be created ended `New-ADEnvironment` before it had the step's
