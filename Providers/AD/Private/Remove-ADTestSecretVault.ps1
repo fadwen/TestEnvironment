@@ -18,7 +18,8 @@
 
     .PARAMETER ResetSecretStore
         Also deletes every secret in the user's SecretStore and leaves the store with no
-        authentication, so it opens without a password.
+        authentication, so it opens without a password. A locked store is reset as well, also when
+        its password is not one that this module knows.
         WARNING: every SecretStore vault of the user shares that store, so this also deletes the
         secrets of other modules and tools.
 

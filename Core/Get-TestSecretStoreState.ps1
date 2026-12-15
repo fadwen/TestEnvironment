@@ -24,7 +24,7 @@
         where nobody can be asked, the error is that of the prompt. A locked store that is set to
         prompt gives the same one, so Test-TestSecretStoreFile tells the two apart. Every other
         failure says nothing about whether the store was set up: it ends the function with
-        SecretStore's own error, so that no caller configures a store it could not read.
+        SecretStore's own error, so that no caller configures or resets a store it could not read.
 
     .INPUTS
         None.
@@ -62,9 +62,12 @@
         $state.Authentication = [string]$configuration.Authentication
     } catch {
         # The two errors of a prompt that could not be shown: from a session started with
-        # -NonInteractive, and from a host that has no prompt, such as a runspace pool.
-        $couldNotPrompt = ($_.Exception -is [System.Management.Automation.PSInvalidOperationException] -or
-            $_.Exception -is [System.Management.Automation.Host.HostException])
+        # -NonInteractive, and from a host that has no prompt, such as a runspace pool. SecretStore
+        # raises the first type itself when it cannot read the file of a store without a password.
+        # The assembly that raised it tells them apart: read as locked, that store would be reset.
+        $couldNotPrompt = ($_.Exception -is [System.Management.Automation.Host.HostException] -or
+            ($_.Exception -is [System.Management.Automation.PSInvalidOperationException] -and
+                $_.Exception.Source -ne 'Microsoft.PowerShell.SecretStore'))
         $locked = $_.Exception.Message -match 'valid password is required'
         if (-not $locked -and -not $couldNotPrompt) {
             $PSCmdlet.ThrowTerminatingError($_)
