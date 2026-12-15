@@ -357,12 +357,12 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment -Parameters @{ Case = $stepCase } {
             param($Case)
             $script:MemberMethod = $Case.Method
-            $script:Extra = $Case.Extra
-            if ($script:Extra) {
+            $script:AddedManager = $Case.Extra
+            if ($script:AddedManager) {
                 $script:RealImport = Get-Command -Name Import-Csv -CommandType Cmdlet
                 Mock Import-Csv {
                     foreach ($row in @(& $script:RealImport -LiteralPath $LiteralPath -Encoding UTF8)) {
-                        if ($row.Name -eq $script:Extra.Name) { $row.($script:Extra.Column) = $script:Extra.Value }
+                        if ($row.Name -eq $script:AddedManager.Name) { $row.($script:AddedManager.Column) = $script:AddedManager.Value }
                         $row
                     }
                 }
