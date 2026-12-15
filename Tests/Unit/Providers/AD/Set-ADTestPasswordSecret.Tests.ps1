@@ -73,6 +73,39 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'writes the dates of the metadata the same way under the culture <Culture>' -ForEach @(
+            @{ Culture = 'en-US' }
+            @{ Culture = 'th-TH' }
+            @{ Culture = 'ar-SA' }
+        ) {
+            # Get-ADTestPasswordFromVault picks the newest secret by the text of StoredDate and parses
+            # ExpirationDate. The year of this date is 2569 under th-TH and 1448 under ar-SA.
+            InModuleScope TestEnvironment -Parameters @{ Culture = $Culture } {
+                param($Culture)
+                Mock Get-Date { [datetime]'2026-12-05T13:04:05' }
+                $entry = @{
+                    ServiceAccountName = 'svc-example'
+                    Password = ConvertTo-TestSecureString -PlainText 'example-value'
+                    CreatedDate = [datetime]'2026-12-04T01:02:03'
+                    ExpirationDate = [datetime]'2027-01-02T03:04:05'
+                }
+                $thread = [System.Threading.Thread]::CurrentThread
+                $sessionCulture = $thread.CurrentCulture
+                try {
+                    $thread.CurrentCulture = [System.Globalization.CultureInfo]::new($Culture)
+                    $null = Set-ADTestPasswordSecret -PasswordData @($entry) -Confirm:$false
+                } finally {
+                    $thread.CurrentCulture = $sessionCulture
+                }
+
+                $script:Stored | Should-BeCollection -Count 1
+                $script:Stored[0].Name | Should-Be 'ADTestEnvironment-svc-example-20261205-130405'
+                $script:Stored[0].Metadata.StoredDate | Should-Be '2026-12-05 13:04:05'
+                $script:Stored[0].Metadata.CreatedDate | Should-Be '2026-12-04 01:02:03'
+                $script:Stored[0].Metadata.ExpirationDate | Should-Be '2027-01-02 03:04:05'
+            }
+        }
+
         It 'stores nothing under -WhatIf and does not report the secret as stored' {
             # The suppression on the function says Set-TestVaultSecret asks once for each secret.
             # This pins that it is the call that stops the write, and that a write that did not

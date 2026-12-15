@@ -243,7 +243,9 @@ All notable changes to this module are recorded here. Format follows
   over every newer one. Where the store had been set up again since, the old one could not be
   decrypted and the command failed with "A valid password is required". It now goes by the date each
   was stored, names the secret it could not read, and opens a locked store with the default passwords
-  or the new `-VaultPassword`. (#315)
+  or the new `-VaultPassword`. A store that no password opened is reported as that, with the parameter
+  to pass. The dates stored with a password no longer follow the culture of the session, which wrote
+  another year under th-TH or ar-SA. (#315)
 
 - **A SecretStore that could not be read is no longer taken for one nobody has set up.** Every failure
   to read the store's configuration, apart from that of a locked store, was read as a new store, and

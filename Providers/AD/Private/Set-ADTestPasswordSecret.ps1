@@ -82,6 +82,12 @@
     begin {
         Write-Verbose "Starting Set-ADTestPasswordSecret - CorrelationId: $CorrelationId"
 
+        # The dates are text in the metadata, and Get-ADTestPasswordFromVault picks the newest secret
+        # by the text of StoredDate. The culture of the session would write other years under th-TH
+        # and ar-SA, so the format and the culture are fixed.
+        $culture = [System.Globalization.CultureInfo]::InvariantCulture
+        $dateFormat = 'yyyy-MM-dd HH:mm:ss'
+
         $result = @{
             PSTypeName = 'ADTestPasswordSecretResult'
             CorrelationId = $CorrelationId
@@ -92,7 +98,7 @@
             StoredSecrets = [System.Collections.Generic.List[object]]::new()
             SkippedSecrets = [System.Collections.Generic.List[object]]::new()
             FailedSecrets = [System.Collections.Generic.List[object]]::new()
-            Timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+            Timestamp = (Get-Date).ToString('yyyyMMdd-HHmmss', $culture)
             Errors = [System.Collections.Generic.List[string]]::new()
             Warnings = [System.Collections.Generic.List[string]]::new()
         }
@@ -209,11 +215,11 @@
                     $metadata = @{
                         ServiceAccount = $entry.ServiceAccountName
                         CreatedDate = if ($entry.CreatedDate) {
-                            $entry.CreatedDate.ToString('yyyy-MM-dd HH:mm:ss')
+                            $entry.CreatedDate.ToString($dateFormat, $culture)
                         } else {
-                            (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+                            (Get-Date).ToString($dateFormat, $culture)
                         }
-                        StoredDate = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+                        StoredDate = (Get-Date).ToString($dateFormat, $culture)
                         CorrelationId = $CorrelationId.ToString()
                         Source = "ADTestEnvironment"
                     }
@@ -222,7 +228,7 @@
                     if ($entry.Description) { $metadata.Description = $entry.Description }
                     if ($entry.Department) { $metadata.Department = $entry.Department }
                     if ($entry.ExpirationDate) {
-                        $metadata.ExpirationDate = $entry.ExpirationDate.ToString('yyyy-MM-dd HH:mm:ss')
+                        $metadata.ExpirationDate = $entry.ExpirationDate.ToString($dateFormat, $culture)
                     }
 
                     # Store the secret
