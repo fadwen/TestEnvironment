@@ -58,8 +58,8 @@
     .PARAMETER RetryOnErrorMatch
         Treat an individual 4xx response whose error text matches this regular expression as
         retryable, as Invoke-EntraRequest does for a single request: Graph reports some
-        replication failures as 400, which the status code alone cannot tell from a malformed
-        request.
+        replication failures as 400 or 403, which the status code alone cannot tell from a
+        malformed request or a real refusal.
 
     .INPUTS
         None.

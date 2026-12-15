@@ -60,11 +60,12 @@
 
     .PARAMETER RetryOnErrorMatch
         Treat any 4xx whose error text matches this regular expression as retryable. Graph
-        reports some replication failures as 400 rather than 404 - creating a service
-        principal for an application that exists returns "does not reference a valid
-        application object" with HTTP 400 - and those are indistinguishable from a genuinely
-        malformed request by status code alone. Matching on the message is narrow enough to
-        be safe and is the only signal available.
+        reports some replication failures as 400 or 403 rather than 404 - creating a service
+        principal for an application created moments earlier returns "does not reference a
+        valid application object" with HTTP 400, or "backing application of the service
+        principal being created must in the local tenant" with HTTP 403 - and those cannot be
+        told from a malformed request or a real refusal by status code alone. Matching on the
+        message is narrow enough to be safe and is the only signal available.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one

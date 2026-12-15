@@ -233,6 +233,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Get-Help New-EntraApplication` names both answers Graph gives a service principal that is asked
+  for too early.** It named only the 400 that says the appId "does not reference a valid application
+  object"; Graph also answers with a 403 saying the "backing application of the service principal
+  being created must in the local tenant", and the command retries both. (#312)
+
 - **One service account or group the domain refused no longer ends the AD step when errors stop the
   session.** Under an error preference of `Stop`, which is what a GitHub Actions step and a script
   that sets `$ErrorActionPreference = 'Stop'` run with, `New-ADTestServiceAccount` ended at the first
