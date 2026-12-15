@@ -76,44 +76,14 @@
                     'of the accounts.')
             }
 
-            # A store with a password is locked in a new session, and answers even a listing with an
-            # error. It is opened as every other reader of a stored secret opens it.
-            $notOpened = $null
-            try {
-                Unlock-TestSecretStore -VaultPassword $VaultPassword
-            } catch {
-                # Not a failure by itself: a store without a password declines one that is given and
-                # answers every lookup. A lookup that fails below says this as well.
-                $reason = Get-TestErrorMessage -ErrorRecord $_
-                $notOpened = if ($VaultPassword) {
-                    "The SecretStore could not be opened with the password given as -VaultPassword: $reason."
-                } else {
-                    # Said of both failures: the default passwords were declined, or none was offered
-                    # because the state of the store could not be read.
-                    "The SecretStore could not be opened: $reason. If it is locked with a password of its " +
-                    'own, pass it with -VaultPassword.'
-                }
-                Write-Verbose $notOpened
-            }
-
             # The one lookup of all three parameter sets. A failed one ends the command, so that it is
             # not read as an account or a name with no secret.
-            $findSecret = {
-                param([hashtable]$Filter)
-                try {
-                    Get-SecretInfo @Filter -Vault $VaultName -ErrorAction Stop
-                } catch {
-                    if (-not $notOpened) { throw }
-                    throw ([System.InvalidOperationException]::new(
-                            "$notOpened The lookup in vault '$VaultName' failed: $($_.Exception.Message)",
-                            $_.Exception))
-                }
-            }
+            $lookup = @{ VaultName = $VaultName; VaultPassword = $VaultPassword }
 
             if ($ListSecrets) {
                 # List all secrets in the vault
                 Write-Verbose "Listing all secrets in vault: $VaultName"
-                $secrets = & $findSecret @{}
+                $secrets = Get-ADTestVaultSecretInfo @lookup
                 $secretList = [System.Collections.Generic.List[object]]::new()
 
                 foreach ($secret in $secrets) {
@@ -155,7 +125,7 @@
             } elseif ($PSCmdlet.ParameterSetName -eq 'ByServiceAccount') {
                 # Find secrets for the specified service account
                 Write-Verbose "Searching for secrets for service account: $ServiceAccountName"
-                $secrets = & $findSecret @{} | Where-Object {
+                $secrets = Get-ADTestVaultSecretInfo @lookup | Where-Object {
                     $_.Metadata.ServiceAccount -eq $ServiceAccountName
                 }
 
@@ -201,7 +171,7 @@
                 # Check if secret exists and is not expired
                 # -Name is a filter: no match is answered with nothing and no error, so an error is
                 # a store that could not be read, and is not reported as a secret that is missing.
-                $secretInfo = & $findSecret @{ Name = $SecretName }
+                $secretInfo = Get-ADTestVaultSecretInfo @lookup -Name $SecretName
                 if (-not $secretInfo) {
                     throw "Secret '$SecretName' not found in vault '$VaultName'"
                 }

@@ -27,7 +27,14 @@
         above it. An OU is not removed on a search of its contents that failed; that is an error.
 
     .PARAMETER VaultName
-        Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment"
+        Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment". The vault stays
+        registered, with an error, when a secret this module stored in it could not be removed, so
+        that another run can finish.
+
+    .PARAMETER VaultPassword
+        Opens a SecretStore that is locked with a password of its own, so that the stored service
+        account passwords can be removed. Without it this module's default password is tried, and
+        those of the modules before it.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once whether to go
@@ -74,6 +81,11 @@
         Removes test data and a custom named vault
 
     .EXAMPLE
+        Remove-ADEnvironment -VaultPassword $vaultPassword
+
+        Removes test data and the vault, opening a SecretStore that has a password of its own
+
+    .EXAMPLE
         Remove-ADEnvironment -ResetSecretStore -Force
 
         Removes test data and the vault, then deletes every secret in the SecretStore and leaves
@@ -101,7 +113,7 @@
         - Automatically removes SecretStore vaults created during environment setup
         - The secrets this module stored are permanently deleted; those of other tools are kept
         - -ResetSecretStore permanently deletes every secret in the store, whoever stored it
-        - Vault removal is a management operation that doesn't require the vault password
+        - A locked store has to be opened first; one with a password of its own needs -VaultPassword
     #>
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
@@ -119,6 +131,9 @@
         [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$VaultName = "ADTestEnvironment",
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword,
 
         [switch]$Force,
         [switch]$PassThru,
@@ -993,15 +1008,17 @@
                 if ($hasVaultWork -and $PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", $vaultAction)) {
                     $removeADTestSecretVaultArgs2 = @{
                         VaultName = $VaultName
+                        VaultPassword = $VaultPassword
                         Force = $Force
                         ResetSecretStore = $ResetSecretStore
                         GlobalVault = $GlobalVault
                     }
                     $vaultResult = Remove-ADTestSecretVault @removeADTestSecretVaultArgs2
 
+                    # Counted on its own: a vault stays registered when some of its secrets are left.
+                    $script:SecretsRemoved += $vaultResult.SecretsRemoved
                     if ($vaultResult.VaultRemoved) {
                         $script:VaultsRemoved++
-                        $script:SecretsRemoved += $vaultResult.SecretsRemoved
                         Write-Host "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
                         Write-Host "  Removed $($vaultResult.SecretsRemoved) stored secrets" -ForegroundColor Green
                     }

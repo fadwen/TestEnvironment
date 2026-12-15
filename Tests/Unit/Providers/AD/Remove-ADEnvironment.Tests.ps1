@@ -1253,6 +1253,36 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
+            It 'hands on -VaultPassword, and counts the secrets of a vault that stays registered' {
+                InModuleScope TestEnvironment {
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                    Mock Get-TestSecretVault { [PSCustomObject]@{ Name = 'ADTestEnvironment' } }
+                    Mock Remove-ADTestSecretVault {
+                        [PSCustomObject]@{
+                            VaultRemoved = $false
+                            SecretsRemoved = 1
+                            SecretStoreReset = $false
+                            Errors = @('one secret was left')
+                        }
+                    }
+
+                    $removeArgs = @{
+                        VaultPassword = $script:OwnPassword
+                        Force = $true
+                        PassThru = $true
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $result = Remove-ADEnvironment @removeArgs 6>$null
+
+                    Should-Invoke Remove-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                    }
+                    $result.VaultsRemoved | Should-Be 0
+                    $result.SecretsRemoved | Should-Be 1
+                    $result.Errors -join ' ' | Should-BeLikeString '*one secret was left*'
+                }
+            }
+
             It 'removes a registered vault once, under the same answer' {
                 InModuleScope TestEnvironment {
                     # Registered only once the preference has been reset, as the user is found: the

@@ -16,13 +16,18 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The AD teardown keeps the vault registered when it could not remove every password from it.** It
+  unregistered the vault all the same, so the next run found no vault and reported nothing, with the
+  passwords still in the store. `VaultsRemoved` is then 0, the error says that the vault stays, and
+  another run finishes the work. (#332)
+
 - **The FreeIPA seed names the method in the error of a member it could not add.** The errors of the
   group, host group, host and user steps read as those of every other step: "Could not add to group
   'zz-test-all-staff': group_add_member on zz-test-all-staff: user ghost: no such entry". The five
   loops behind them now use the one helper that knows which answers are a repeat. A refused member
   manager reads the same way: "Could not add a member manager to group 'zz-test-contractors'". (#295)
 
-- **`-ResetSecretStore` now resets a store that is locked.** `Remove-TestEnvironment -RemoveSecretVault
+- **`-ResetSecretStore` now resets a store that is locked.** `Remove-TestEnvironment
   -ResetSecretStore` refused a locked SecretStore with an error in `Errors`. It now empties and resets
   it, as it does an open one: every secret in the store is deleted, whoever stored it, also when this
   module does not know the password. A store that cannot be read is still refused with its error. (#322)
@@ -243,6 +248,11 @@ All notable changes to this module are recorded here. Format follows
   loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
+
+- **The AD teardown opens a locked SecretStore before it removes the stored passwords.** A store with a
+  password is locked in every new session, so a teardown in one removed none of them, also when the
+  store has one of this module's default passwords. `Remove-TestEnvironment` takes `-VaultPassword` on
+  Active Directory for a store with a password of its own. (#332)
 
 - **A failed call for the member managers no longer ends the FreeIPA seed step.** When the realm did not
   answer one, the group, host group or user step ended without its result and its recorded errors, and
