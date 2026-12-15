@@ -592,7 +592,11 @@ SecretStore configuration is per user. One machine has one store shared by every
 has ever configured it, and each of the three earlier modules had its own default password.
 `Core/Initialize-TestSecretVault.ps1` tries this module's default and then each legacy one,
 so a store configured by any of them still opens. Removing a vault must unregister it without
-resetting the store other modules share; `Remove-ADTestSecretVault.Tests.ps1` pins that.
+resetting the store other modules share, and unregister it last, only when every secret this module
+stored is gone: the registration is what the next teardown finds them by. The order looks like one
+to simplify, and a vault unregistered first left the passwords behind under a result with no errors.
+`Remove-ADTestSecretVault.Tests.ps1` pins both. `-Keep ServiceAccounts` leaves the vault alone, because
+a password whose account exists is never generated again, and refuses `-ResetSecretStore`.
 
 Credential records live under `~/.testenvironment`, with read-only fallbacks to the folders
 the earlier modules wrote. `Core/Get-TestCredentialRoot.ps1` is the one place that folder is
