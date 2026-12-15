@@ -3497,6 +3497,8 @@ Contoso.Files\Get-Content -Path $eleven
     It 'writes the result of every AD seed command outside the try that holds its work' {
         # Written inside, the result reaches the caller's next command while the catch is still in
         # force, so an error from that command arrives there and is reported as the step's own.
+        # A command whose result block is not recognised is reported too, so that a condition
+        # written another way fails here rather than passing unread.
         $steps = @($script:ModuleSource | Where-Object {
                 $_.Path -like (Join-Path -Path 'Providers' -ChildPath 'AD\Public\New-AD*.ps1').Replace('\', '?') })
         $steps.Count | Should-BeGreaterThan 9
@@ -3504,10 +3506,12 @@ Contoso.Files\Get-Content -Path $eleven
 
         $offending = @(
             foreach ($source in $steps) {
-                $results = $source.Ast.FindAll({
-                        param($node)
-                        $node -is "$language.IfStatementAst" -and $node.Clauses[0].Item1.Extent.Text -eq '$PassThru'
-                    }, $true)
+                $results = @($source.Ast.FindAll({
+                            param($node)
+                            $node -is "$language.IfStatementAst" -and
+                            $node.Clauses[0].Item1.Extent.Text -match '^\$PassThru(\s+-and\s|$)'
+                        }, $true))
+                if ($results.Count -eq 0) { '{0}: no result block found' -f $source.Path }
                 foreach ($result in $results) {
                     $child = $result
                     while ($null -ne $child.Parent) {
