@@ -45,7 +45,9 @@ each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that e
 it should fail. `AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
 of the quality gate: it runs PSScriptAnalyzer again when the analyzer itself ends with an error,
 never for a finding, says which of the two failed the step, and writes the warning of a run that
-recovered as an annotation GitHub Actions shows. `Unit\AnalyzerGate.Tests.ps1` proves each.
+recovered as an annotation GitHub Actions shows. It also lists the files the step analyzes, through
+the walk in `RepositoryFile.ps1` that the contract tests use, so a worktree or clone checked out
+below the repository folder is not analyzed as if it were this repository's code. `Unit\AnalyzerGate.Tests.ps1` proves each.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that

@@ -8,7 +8,9 @@
 #>
 
 BeforeAll {
-    . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/AnalyzerGate.ps1')
+    $helpers = Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers'
+    . (Join-Path -Path $helpers -ChildPath 'RepositoryFile.ps1')
+    . (Join-Path -Path $helpers -ChildPath 'AnalyzerGate.ps1')
 
     $script:dynamicModuleError = 'You cannot have more than one dynamic module in each dynamic assembly ' +
         'in this version of the runtime.'
@@ -226,6 +228,61 @@ Describe 'ConvertTo-WorkflowWarning' -Tag 'Unit', 'Gate' {
         It 'escapes the colon and the comma that would end the title' {
             ConvertTo-WorkflowWarning -Title 'a: b, c' -Message 'x: y, z' |
                 Should-Be '::warning title=a%3A b%2C c::x: y, z'
+        }
+    }
+}
+
+
+Describe 'Get-AnalyzerTarget' -Tag 'Unit', 'Gate' {
+
+    BeforeEach {
+        $script:root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+        foreach ($relative in @(
+                'Root.psm1', 'Root.psd1', 'Public/Get-Thing.ps1', 'Tests/Data/Seed.psd1', 'README.md',
+                'out/Staged/Root.psm1', '.git/hooks/pre-commit.ps1',
+                '.claude/worktrees/other/Public/Get-Thing.ps1', 'Nested/Clone/Public/Get-Thing.ps1'
+            )) {
+            $path = Join-Path -Path $script:root -ChildPath $relative
+            $null = New-Item -Path (Split-Path -Path $path -Parent) -ItemType Directory -Force
+            Set-Content -LiteralPath $path -Value '# placeholder' -Encoding ascii
+        }
+        # A worktree marks itself with a .git file, and a clone with a .git folder.
+        $worktreeMarker = Join-Path -Path $script:root -ChildPath '.claude/worktrees/other/.git'
+        Set-Content -LiteralPath $worktreeMarker -Value 'gitdir: x' -Encoding ascii
+        $null = New-Item -Path (Join-Path -Path $script:root -ChildPath 'Nested/Clone/.git') -ItemType Directory
+    }
+
+    Context 'Core Functionality' {
+
+        It 'lists the scripts, modules and data files of the repository and nothing else' {
+            $full = (Convert-Path -LiteralPath $script:root).TrimEnd('\', '/')
+            $relative = @(Get-AnalyzerTarget -Path $script:root |
+                    ForEach-Object { $_.Substring($full.Length + 1).Replace('\', '/') } |
+                    Sort-Object)
+
+            $relative | Should-BeCollection -Count 4
+            $relative[0] | Should-Be 'Public/Get-Thing.ps1'
+            $relative[1] | Should-Be 'Root.psd1'
+            $relative[2] | Should-Be 'Root.psm1'
+            $relative[3] | Should-Be 'Tests/Data/Seed.psd1'
+        }
+
+        It 'emits full paths the analyzer can take from the pipeline' {
+            $targets = @(Get-AnalyzerTarget -Path $script:root)
+
+            $targets | Should-BeCollection -Count 4
+            $targets | Should-All {
+                [System.IO.Path]::IsPathRooted($_) -and (Test-Path -LiteralPath $_ -PathType Leaf)
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'ends with an error for a folder that does not exist' {
+            $missing = Join-Path -Path $TestDrive -ChildPath 'absent'
+
+            { Get-AnalyzerTarget -Path $missing -ErrorAction Stop } | Should-Throw
         }
     }
 }

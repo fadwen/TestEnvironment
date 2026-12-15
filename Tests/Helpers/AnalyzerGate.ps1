@@ -175,3 +175,48 @@ function ConvertTo-WorkflowWarning {
         Replace(':', '%3A').Replace(',', '%2C')
     '::warning title={0}::{1}' -f $property, $data
 }
+
+
+function Get-AnalyzerTarget {
+    <#
+    .SYNOPSIS
+    Gets the scripts the analyzer step judges, leaving out copies of the repository nested in it.
+
+    .DESCRIPTION
+    Invoke-ScriptAnalyzer -Recurse reads every script below the folder it is given, and a git
+    worktree or clone checked out there is a whole second copy of the module, usually on another
+    branch. A finding in that copy failed the local gate for a commit that had none, and each copy
+    added a full analysis to the run. CI checks out no nested copy, so only a workstation saw it.
+
+    This takes the list from Get-TestRepositoryFile, the walk the contract tests use, so the
+    analyzer and the contract tests leave out the same folders: .git and out directly under the
+    root, and any folder with a .git entry of its own. It looks for the three kinds of file the
+    analyzer reads when it recurses. Tests/Helpers/RepositoryFile.ps1 must be loaded first.
+
+    .PARAMETER Path
+    The folder to analyze.
+
+    .EXAMPLE
+    Get-AnalyzerTarget -Path $repositoryRoot | Invoke-ScriptAnalyzer -Severity Error, Warning
+
+    Analyzes every script of the repository and none of a copy nested in it.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The full path of each script, module and data file to analyze.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    foreach ($filter in '*.ps1', '*.psm1', '*.psd1') {
+        foreach ($file in Get-TestRepositoryFile -RepositoryRoot $Path -Filter $filter) {
+            $file.FullName
+        }
+    }
+}

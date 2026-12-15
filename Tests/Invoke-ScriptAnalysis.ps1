@@ -6,7 +6,9 @@ Runs PSScriptAnalyzer over the repository as the quality gate does.
 
 .DESCRIPTION
 Analyzes every script under -Path for findings of severity Error, Warning and ParseError, prints
-them, and fails when there is one. ParseError is named because PSScriptAnalyzer reports a file
+them, and fails when there is one. A git worktree or clone checked out below -Path is left out,
+and so are the .git and out folders directly under it, as the contract tests leave them out:
+Get-AnalyzerTarget lists the files. ParseError is named because PSScriptAnalyzer reports a file
 that does not parse under that severity alone, and a script that no suite loads would otherwise
 pass as clean.
 
@@ -74,17 +76,26 @@ if (-not $PSBoundParameters.ContainsKey('Path')) {
 }
 $analysisPath = Convert-Path -LiteralPath $Path
 
+. (Join-Path -Path $PSScriptRoot -ChildPath 'Helpers/RepositoryFile.ps1')
 . (Join-Path -Path $PSScriptRoot -ChildPath 'Helpers/AnalyzerGate.ps1')
 
 # Outside the retry: a module that is not installed is a setup problem, not the analyzer failing,
 # and running it three times would report it as one.
 Import-Module -Name PSScriptAnalyzer -RequiredVersion $AnalyzerVersion -ErrorAction Stop
 
+# The list is taken once. A folder that cannot be read ends the run here, before the analyzer,
+# rather than leaving its scripts out of a run that then passes.
+$targets = @(Get-AnalyzerTarget -Path $analysisPath)
+if ($targets.Count -eq 0) {
+    # A run that analyzed nothing would pass, as a test run that ran no test would.
+    throw "No script was found to analyze under '$analysisPath'."
+}
+
 $analyze = {
     # -ErrorAction Stop makes an error inside the analyzer throw, which is what tells the gate to
     # run it again rather than to take an incomplete list of findings as the answer.
     $severity = 'Error', 'Warning', 'ParseError'
-    Invoke-ScriptAnalyzer -Path $analysisPath -Recurse -Severity $severity -ErrorAction Stop
+    $targets | Invoke-ScriptAnalyzer -Severity $severity -ErrorAction Stop
 }
 $run = Invoke-AnalyzerWithRetry -Analyze $analyze -MaximumAttempts $MaximumAttempts
 $verdict = Get-AnalyzerRunVerdict -Run $run
