@@ -21,7 +21,7 @@ function Invoke-TestResultCall {
     The call to run. It is expected to write one result object; the last one written is returned.
 
     .EXAMPLE
-    $seedCall = Invoke-TestResultCall -Call { New-TestThing -PassThru }
+    $seedCall = Invoke-TestResultCall -Call { New-TestEnvironment -PassThru }
     if ($null -ne $seedCall.Failure) { $passOn.Add($seedCall.Failure) }
 
     DESCRIPTION: Runs a step, and keeps its error until the caller has written its own result
