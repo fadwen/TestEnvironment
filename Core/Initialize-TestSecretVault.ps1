@@ -141,43 +141,14 @@
     }
 
     if ($state.Authentication -eq 'Password') {
-        # Unlocking an already-unlocked store is harmless; skipping it when the store happens
-        # to be locked is not, so this runs either way. A failure is fatal rather than a
-        # warning, because every read and write below would otherwise fail one at a time with
-        # a less useful message.
-        $unlocked = $false
-        # Only when the caller named no password of their own. The store is per USER and was
-        # very likely configured by one of the three modules that preceded this one, each with
-        # its own default - so a machine that has used ADTestEnvironment or OktaTestEnvironment
-        # has a store this module's default cannot open. Consolidating without this would tell
-        # people to reset a store holding credentials that still work.
-        #
-        # Tried in order, and only after the current default has failed, so nothing here
-        # weakens the store: these are this project's own published defaults, on the caller's
-        # own machine, and the alternative is a working credential made unreachable by a rename.
-        $attempts = @(
-            $storePassword
-            if (-not $PSBoundParameters.ContainsKey('VaultPassword')) {
-                $legacyDefaults = 'OktaTestEnvironmentPassword', 'ADTestEnvironmentPassword',
-                    'EntraTestEnvironmentPassword'
-                foreach ($legacy in $legacyDefaults) {
-                    ConvertTo-SecureString -String $legacy -AsPlainText -Force
-                }
-            }
-        )
-
-        foreach ($attempt in $attempts) {
-            try {
-                Unlock-SecretStore -Password $attempt -ErrorAction Stop
-                $unlocked = $true
-                break
-            } catch {
-                $unlockError = $_
-            }
-        }
-
-        if (-not $unlocked) {
-            Write-Error ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $unlockError). " +
+        # Called for an open store as well: without -VaultPassword the helper offers such a store
+        # no password, because one that is declined locks a store that was open. A
+        # failure is fatal rather than a warning, because every read and write below would
+        # otherwise fail one at a time with a less useful message.
+        try {
+            Unlock-TestSecretStore -VaultPassword $VaultPassword
+        } catch {
+            Write-Error ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $_). " +
                 "SecretStore configuration is per-user, so this one per-user store is shared with everything " +
                 "else that has ever used it - ADTestEnvironment, OktaTestEnvironment and " +
                 "EntraTestEnvironment all did, and their default passwords were tried here along with " +

@@ -358,12 +358,103 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         }
                         $script:CredentialFile
                     }
-                    Mock Import-OktaAppCredential { [PSCustomObject]@{ vaultName = $null; secretName = $null } }
 
                     $result = Remove-OktaEnvironment -Force -RemoveCredentialFile -PassThru
 
                     [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
                     @($result.ServiceApp.Removed) | Should-ContainCollection $script:CredentialFile
+                }
+            }
+
+            It 'keeps the credential file, and reports the error once, when its vault secret could not be removed' {
+                InModuleScope TestEnvironment {
+                    # The file is the only pointer to the secret: deleted, it would leave the
+                    # secret in the shared store with nothing to find it by.
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'kept.okta.json'
+                    # A real record, read by the real code: a store that cannot be read refuses the
+                    # secret too, so a pointer taken from an import of the whole credential is lost.
+                    $pointer = '{"orgUrl":"https://example.okta.com","clientId":"c","appId":"a",' +
+                        '"protection":"SecretStore","vaultName":"OktaTestEnvironment",' +
+                        '"secretName":"OktaTestEnvironment-key"}'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)
+                    Mock Get-OktaCredentialPath {
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                        }
+                        $script:CredentialFile
+                    }
+                    Mock Get-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+                    Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                        ErrorAction = 'Continue'
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $output = @(Remove-OktaEnvironment @teardownArgs 2>&1)
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeTrue
+                    $result | Should-BeCollection -Count 1
+                    @($result[0].ServiceApp.Errors) | Should-BeCollection -Count 1
+                    $result[0].ServiceApp.Errors[0] | Should-BeLikeString '*was kept*could not be read*'
+                    @($result[0].ServiceApp.Removed) | Should-NotContainCollection @($script:CredentialFile)
+                    @($errors | Where-Object { $_.FullyQualifiedErrorId -like 'TestCredentialSecretNotRemoved*' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'finishes and returns its result before the error about the vault secret, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    # The file is the only pointer to the secret: deleted, it would leave the
+                    # secret in the shared store with nothing to find it by.
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'kept-after.okta.json'
+                    # A real record, read by the real code: a store that cannot be read refuses the
+                    # secret too, so a pointer taken from an import of the whole credential is lost.
+                    $pointer = '{"orgUrl":"https://example.okta.com","clientId":"c","appId":"a",' +
+                        '"protection":"SecretStore","vaultName":"OktaTestEnvironment",' +
+                        '"secretName":"OktaTestEnvironment-key"}'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)
+                    Mock Get-OktaCredentialPath {
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                        }
+                        $script:CredentialFile
+                    }
+                    Mock Get-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+                    Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $caught = $null
+                    try {
+                        $teardownArgs = @{
+                            Force = $true
+                            RemoveCredentialFile = $true
+                            PassThru = $true
+                            ErrorAction = $Preference
+                            WarningAction = 'SilentlyContinue'
+                        }
+                        Remove-OktaEnvironment @teardownArgs 2>$null | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    ($null -ne $caught) | Should-Be ($Preference -eq 'Stop')
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeTrue
+                    $received | Should-BeCollection -Count 1
+                    @($received[0].ServiceApp.Errors) | Should-BeCollection -Count 1
+                    $received[0].ServiceApp.Errors[0] | Should-BeLikeString '*was kept*could not be read*'
+                    # The three steps that come after the service app.
+                    @($received[0].LinkedObjects.Removed).Count | Should-BeGreaterThan 0
+                    @($received[0].UserTypes.Removed).Count | Should-BeGreaterThan 0
+                    Should-Invoke New-OktaProfileAttribute -Times 1 -Exactly -ParameterFilter { $Remove }
                 }
             }
         }

@@ -12,7 +12,13 @@
         the common reason for the secret being absent is that a previous teardown already
         removed it, which is the desired end state either way. A vault that is not registered is
         the same. A lookup that failed, of the vault for any other reason or of the secret, as
-        with a store that is locked, is an error, because the secret may still be there.
+        with a store that is locked, is an error, because the secret may still be there. So is a
+        version of PowerShell that has no SecretManagement: the store is the user's and not the
+        version's, and the secret can be in it.
+
+        A store that is locked is unlocked first, with the published default passwords
+        Unlock-TestSecretStore tries. A store with a password of its own has to be unlocked by the
+        caller before the teardown, and is then left open.
 
     .PARAMETER VaultName
         The vault to remove the secret from
@@ -40,9 +46,17 @@
         [Parameter(Mandatory = $true)][string]$SecretName
     )
 
+    # Not a secret that is gone. The caller holds a pointer that was written where the module was
+    # installed, and Windows PowerShell and PowerShell 7 have separate module folders over the one
+    # store the user has, so the secret can be there and out of this session's reach.
     if (-not (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretManagement)) {
-        Write-Verbose 'SecretManagement is not installed; nothing to remove.'
-        return $false
+        $message = ("The secret '$SecretName' is in the SecretStore vault '$VaultName', but " +
+            'Microsoft.PowerShell.SecretManagement is not installed for this version of PowerShell, so it ' +
+            'could not be removed. Install it and Microsoft.PowerShell.SecretStore, or run this from the ' +
+            'version of PowerShell that has them.')
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                [System.InvalidOperationException]::new($message), 'TestSecretManagementNotInstalled',
+                [System.Management.Automation.ErrorCategory]::NotInstalled, $VaultName))
     }
 
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false
@@ -52,6 +66,13 @@
     if (-not (Get-TestSecretVault -VaultName $VaultName)) {
         Write-Verbose "Vault '$VaultName' is not registered; nothing to remove."
         return $false
+    }
+
+    try {
+        Unlock-TestSecretStore
+    } catch {
+        # None of the defaults opens it. The lookup below fails then, and its error is the report.
+        Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
     }
 
     # -Name is a filter here: a name with no match is answered with nothing and no error, so an

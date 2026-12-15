@@ -48,6 +48,9 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
             Mock Get-Module { [PSCustomObject]@{ Name = 'stub' } }
             Mock Import-Module { }
             Mock Get-Secret { 'c2VjcmV0' }
+            Mock Get-SecretStoreConfiguration {
+                throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
+            }
 
             # Records every password offered, in order, and opens only for the one named by
             # $script:Opens. Marshalled back to plain text the same way the module does it.
@@ -84,6 +87,20 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
                 Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' | Out-Null
 
                 $script:Attempts | Should-BeCollection @('TestEnvironmentPassword')
+            }
+        }
+    }
+
+    Context 'A store that is already open' {
+
+        It 'reads the secret and offers the store no password' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+
+                $result = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
+
+                $result | Should-Be 'c2VjcmV0'
+                $script:Attempts | Should-BeCollection -Count 0
             }
         }
     }

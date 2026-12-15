@@ -231,6 +231,87 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
             }
         }
 
+        It 'keeps the credential record, and reports the error once, when its vault secret could not be removed' {
+            InModuleScope TestEnvironment {
+                # The record is the only pointer to the secret: deleted, it would leave the secret
+                # in the shared store with nothing to find it by.
+                $record = Join-Path -Path $TestDrive -ChildPath 'kept.freeipa.json'
+                $pointer = '{"baseUrl":"https://ipa.example.com","username":"zz-test-automation",' +
+                    '"protection":"SecretStore","vaultName":"FreeIPAEnvironment",' +
+                    '"secretName":"FreeIPAEnvironment-ipa.example.com-zz-test-automation"}'
+                [System.IO.File]::WriteAllText($record, $pointer)
+                Mock Get-FreeIPACredentialPath {
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                    }
+                    $record
+                }
+                Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+
+                $teardownArgs = @{
+                    Force = $true
+                    RemoveServiceAccount = $true
+                    RemoveCredentialFile = $true
+                    PassThru = $true
+                    ErrorAction = 'Continue'
+                    WarningAction = 'SilentlyContinue'
+                }
+                $output = @(Remove-FreeIPAEnvironment @teardownArgs 2>&1)
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                Test-Path -LiteralPath $record | Should-BeTrue
+                $result | Should-BeCollection -Count 1
+                @($result[0].ServiceAccount.Errors) | Should-BeCollection -Count 1
+                $result[0].ServiceAccount.Errors[0] | Should-BeLikeString '*was kept*could not be read*'
+                @($result[0].ServiceAccount.Removed) | Should-NotContainCollection @($record)
+                @($errors | Where-Object { $_.FullyQualifiedErrorId -like 'TestCredentialSecretNotRemoved*' }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
+        It 'returns its result before the error when the vault secret could not be removed, under Stop' {
+            InModuleScope TestEnvironment {
+                # The record is the only pointer to the secret: deleted, it would leave the secret
+                # in the shared store with nothing to find it by.
+                $record = Join-Path -Path $TestDrive -ChildPath 'kept-stop.freeipa.json'
+                $pointer = '{"baseUrl":"https://ipa.example.com","username":"zz-test-automation",' +
+                    '"protection":"SecretStore","vaultName":"FreeIPAEnvironment",' +
+                    '"secretName":"FreeIPAEnvironment-ipa.example.com-zz-test-automation"}'
+                [System.IO.File]::WriteAllText($record, $pointer)
+                Mock Get-FreeIPACredentialPath {
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                    }
+                    $record
+                }
+                Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveServiceAccount = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                        ErrorAction = 'Stop'
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    Remove-FreeIPAEnvironment @teardownArgs | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialSecretNotRemoved*'
+                Test-Path -LiteralPath $record | Should-BeTrue
+                $received | Should-BeCollection -Count 1
+                @($received[0].ServiceAccount.Errors) | Should-BeCollection -Count 1
+                $received[0].ServiceAccount.Errors[0] | Should-BeLikeString '*was kept*could not be read*'
+            }
+        }
+
         Context 'One question' {
 
             BeforeEach {

@@ -233,6 +233,29 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Authentik, FreeIPA and Okta teardowns keep a credential record whose vault secret could
+  not be removed.** With `-RemoveCredentialFile`, each deleted the record after a failed secret
+  removal, which Authentik and FreeIPA reported only as a warning with a clean result. The record
+  is the only pointer to the secret, so the secret stayed in the shared SecretStore with nothing
+  left that named it. The record is now kept, and so is one that cannot be read or that names a
+  vault secret only in part. The failure is in the result's `Errors` and is written once, after the
+  `-PassThru` result, with what to do: put the cause right and run the teardown again with the same
+  switches, or, for a record kept outside the default folder, remove the secret by hand. A version
+  of PowerShell without SecretManagement is such a failure and no longer counts as nothing to
+  remove. A store that is locked is unlocked with the default passwords before the removal.
+  `Removed` names the vault secret as well as the record, and `-WhatIf` says that the secret goes
+  too. Okta asks its one confirmation for the file before it removes the secret, where it removed
+  the secret first. The
+  order lives in one place, `Remove-TestCredentialRecord` in `Core`, which OneLogin's saved app
+  secrets use too. (#313)
+
+- **Reading a stored credential, or setting up a vault, no longer locks a SecretStore that its user
+  had opened.** The default passwords were offered to the store whether it was locked or not, and
+  SecretStore keeps a password it has declined. A store with a password of its own was therefore
+  locked by the attempt, and unlocking it and running the command again failed the same way. The
+  defaults are no longer tried on a store that is open, and the AD seed's vault step tries the same
+  list as the other providers instead of its own default alone. (#313)
+
 - **A SecretStore vault that could not be looked up is no longer read as a vault that is not there
   when a vault is created, or a password is stored or read.** `Initialize-TestSecretVault`, the AD
   step that creates the vault, the AD step that stores the service account passwords and

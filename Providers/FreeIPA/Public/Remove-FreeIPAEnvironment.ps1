@@ -51,7 +51,12 @@ function Remove-FreeIPAEnvironment {
 
     .PARAMETER RemoveCredentialFile
         With -RemoveServiceAccount, also delete the credential record and the vault secret it
-        names.
+        names. The secret goes first. A secret that cannot be removed keeps its record, which is
+        the only pointer to it, and so does a record that cannot be read; both are reported in
+        Errors. Put the cause right, for a locked store with Unlock-SecretStore, and run the
+        teardown again with the same switches. Only the default credential folder is looked in
+        once the account is gone: for a record kept elsewhere, remove the secret with
+        Remove-Secret and then delete the file.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once whether to go
@@ -428,6 +433,7 @@ function Remove-FreeIPAEnvironment {
     }
 
     # --- 6. The service account, last ---------------------------------------------------------
+    $recordFailure = $null
     if ($RemoveServiceAccount) {
         try {
             $accountName = Get-FreeIPAServiceAccountName -Marker $marker
@@ -443,19 +449,18 @@ function Remove-FreeIPAEnvironment {
             if ($RemoveCredentialFile) {
                 $recordPath = Get-FreeIPACredentialPath -BaseUrl $connection.BaseUrl -Path $connection.CredentialPath
                 if (Test-Path -LiteralPath $recordPath) {
-                    if ($PSCmdlet.ShouldProcess($recordPath, 'Delete the service account credential record')) {
-                        # The vault pointer is read before the file goes, or the secret is orphaned.
-                        $record = $null
-                        try { $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json } catch { $record = $null }
-                        if ($record -and $record.PSObject.Properties['secretName'] -and $record.secretName) {
-                            try {
-                                Remove-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -Confirm:$false
-                            } catch {
-                                Write-Warning "Could not remove the vault secret '$($record.secretName)': $($_.Exception.Message)"
-                            }
+                    $deleteAction = 'Delete the service account credential record and the vault secret it points to'
+                    if ($PSCmdlet.ShouldProcess($recordPath, $deleteAction)) {
+                        # What could not be removed keeps its record, and the error is written after
+                        # the result, so that under Stop the result is not lost with it.
+                        try {
+                            $removal = Remove-TestCredentialRecord -Path $recordPath -Confirm:$false
+                        } catch {
+                            $recordFailure = $_
+                            $removal = $_.TargetObject
+                            $results.ServiceAccount.Errors.Add($_.Exception.Message)
                         }
-                        Remove-Item -LiteralPath $recordPath -Force
-                        $results.ServiceAccount.Removed.Add($recordPath)
+                        foreach ($name in @($removal.Removed)) { $results.ServiceAccount.Removed.Add($name) }
                     }
                 }
             }
@@ -478,5 +483,9 @@ function Remove-FreeIPAEnvironment {
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }
 
-    if ($PassThru) { return Complete-TestResult -Result $results }
+    if ($PassThru) { Complete-TestResult -Result $results }
+
+    if ($null -ne $recordFailure) {
+        $PSCmdlet.WriteError($recordFailure)
+    }
 }
