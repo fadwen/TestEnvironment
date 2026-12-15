@@ -1,8 +1,8 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    Where the SecretStore file is looked for. The folder is the real one of the user who runs the
-    tests, so only the path is asserted, from the verbose line, and never whether it exists.
+    Whether the SecretStore file of a user exists. The path is replaced with one in $TestDrive, so
+    both answers are tested and neither depends on the store of the user who runs the tests.
 #>
 
 BeforeAll {
@@ -15,22 +15,30 @@ BeforeAll {
 
 Describe 'Test-TestSecretStoreFile' -Tag 'Unit', 'Private', 'Safety' {
 
-    It 'looks in the folder SecretStore uses on <Platform>' -ForEach @(
-        @{ Platform = 'Windows'; Folder = 'Microsoft/PowerShell/secretmanagement/localstore' }
-        @{ Platform = 'Unix'; Folder = '.secretmanagement/localstore' }
+    BeforeEach {
+        InModuleScope TestEnvironment -Parameters @{ Folder = $TestDrive } {
+            param($Folder)
+            $script:StoreFile = Join-Path -Path $Folder -ChildPath 'storefile'
+            Mock Get-TestSecretStoreFilePath { $script:StoreFile }
+        }
+    }
+
+    It 'answers <Expected> when the file <State>' -ForEach @(
+        @{ State = 'exists'; Expected = $true }
+        @{ State = 'does not exist'; Expected = $false }
     ) {
-        InModuleScope TestEnvironment -Parameters @{ Platform = $Platform; Folder = $Folder } {
-            param($Platform, $Folder)
-            $script:RuntimePlatform = $Platform
-            Mock Get-TestRuntime { [PSCustomObject]@{ Platform = $script:RuntimePlatform } }
+        InModuleScope TestEnvironment -Parameters @{ Expected = $Expected } {
+            param($Expected)
+            if ($Expected) {
+                Set-Content -LiteralPath $script:StoreFile -Value 'x' -Encoding ascii
+            } elseif (Test-Path -LiteralPath $script:StoreFile) {
+                Remove-Item -LiteralPath $script:StoreFile
+            }
 
-            $output = @(Test-TestSecretStoreFile -Verbose 4>&1)
+            $answer = @(Test-TestSecretStoreFile)
 
-            $answer = @($output | Where-Object { $_ -is [bool] })
             $answer | Should-BeCollection -Count 1
-            $lines = @($output | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] })
-            $lines | Should-BeCollection -Count 1
-            $lines[0].Message.Replace('\', '/') | Should-BeLikeString "*/$Folder/storefile'"
+            $answer[0] | Should-Be $Expected
         }
     }
 }

@@ -34,14 +34,7 @@ function Test-TestSecretStoreFile {
     [OutputType([bool])]
     param()
 
-    $folders = if ((Get-TestRuntime).Platform -eq 'Windows') {
-        [System.Environment]::GetFolderPath('LocalApplicationData')
-        'Microsoft', 'PowerShell', 'secretmanagement', 'localstore'
-    } else {
-        $HOME
-        '.secretmanagement', 'localstore'
-    }
-    $path = [System.IO.Path]::Combine([string[]](@($folders) + 'storefile'))
+    $path = Get-TestSecretStoreFilePath
     Write-Verbose "Looking for the SecretStore file at '$path'"
     [System.IO.File]::Exists($path)
 }

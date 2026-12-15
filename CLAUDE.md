@@ -528,7 +528,10 @@ whether it is configured: the AD vault step once took a listing that failed for 
 had configured, and set up a shared store again that another module was using. Where nobody can be
 prompted, SecretStore 1.0.6 gives the same error for a store that was never set up as for a locked
 one that is set to prompt, so `Test-TestSecretStoreFile` looks for the store's file. Any other
-failure of that read ends the function; it once read as a store nobody had configured.
+failure of that read ends the function; it once read as a store nobody had configured. One of them
+has the type of the prompt's error, `PSInvalidOperationException`: the one SecretStore raises for a
+store without a password whose file it cannot read. Its `Source` names SecretStore, and it is not a
+locked store: `-ResetSecretStore` would empty it.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 

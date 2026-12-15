@@ -331,6 +331,37 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
             }
         }
 
+        # The context above replaces Get-TestSecretStoreState. This one runs it, so that an error it
+        # reads as a locked store is seen to reach the reset.
+        Context 'A store whose file is in use' {
+
+            It 'is not reset, and its error is recorded' {
+                InModuleScope TestEnvironment {
+                    $script:RealState = ${function:Get-TestSecretStoreState}
+                    Mock Get-TestSecretStoreState { & $script:RealState }
+                    $script:StoreError = [System.Management.Automation.PSInvalidOperationException]::new(
+                        'Unable to read from local store file.')
+                    $script:StoreError.Source = 'Microsoft.PowerShell.SecretStore'
+                    Mock Get-SecretStoreConfiguration { throw $script:StoreError }
+                    Mock Test-TestSecretStoreFile { $true }
+                    Mock Reset-SecretStore { }
+
+                    $removeArgs = @{
+                        VaultName = 'V'
+                        ResetSecretStore = $true
+                        Force = $true
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $result = Remove-ADTestSecretVault @removeArgs
+
+                    $result.SecretStoreReset | Should-BeFalse
+                    @($result.Errors) | Should-BeCollection -Count 1
+                    $result.Errors[0] | Should-BeLikeString 'Failed to reset SecretStore*Unable to read*'
+                    Should-NotInvoke Reset-SecretStore
+                }
+            }
+        }
+
         # -GlobalVault was declared, documented with its own example, and threaded down from
         # Remove-ADEnvironment, but never read. These pin it to actually being consulted:
         # the switch is meaningless again the moment nothing asserts on it.
