@@ -21,6 +21,12 @@
         answering during it, in which case the run stops and says so once. This is the main entry
         point for setting up the entire test environment.
 
+        Each failed step's error is written once every step has run and after the result, so
+        -ErrorAction Stop changes nothing about which steps run. A step that wrote its result and
+        then failed keeps that result, with the passwords the service account step generated.
+        Under Stop the first error ends the command once the result has gone: a pipeline or a
+        variable named with -OutVariable has it, and a variable assigned from the call does not.
+
     .PARAMETER Skip
         Specify which components to skip during creation. Valid values:
         - OUStructure: Skip creating the OU structure (useful if it already exists)
@@ -208,6 +214,10 @@
     }
 
     process {
+        # Assigned before the try and written after it: written inside, the first record under an
+        # error preference of Stop would land in the catch and be reported a second time as a
+        # failure of the whole command.
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         try {
             Write-TestMessage -Message "Active Directory Test Environment Creation" -Type Header
 
@@ -304,7 +314,9 @@
             #   Lost       what the abort message names when the domain controller stopped
             #              answering during the step; absent for the first, which is the first
             #              thing that touches the directory, and the last, which nothing follows
-            #   Then       runs after the call returned, inside the step's own try
+            #   Then       runs with the step's result, once it has one, before its errors are
+            #              judged: also when the step wrote its result and then ended on an
+            #              error of its own, as it does under an error preference of Stop
             #   After      runs after the step is recorded, when the call returned, whether or not
             #              it reported errors
             #   Wanted     an opt-in step runs only when this says so, and says why otherwise
@@ -346,8 +358,9 @@
                     Key = 'ServiceAccounts'; Title = 'Step 4: Creating Service Accounts'
                     Skipped = 'Service Accounts'
                     Target = 'Service Accounts'; Action = 'Create AD Test Service Accounts'
-                    Run = {
-                        $serviceAccountResults = New-ADTestServiceAccount @serviceAccountArguments
+                    Run = { New-ADTestServiceAccount @serviceAccountArguments }
+                    Then = {
+                        param($serviceAccountResults)
                         # The step is always asked for its result, so its own warning says the
                         # passwords are in that result. Without -PassThru here the result goes
                         # no further than this function, and the passwords with it.
@@ -375,7 +388,6 @@
                                     "recovered. $where")
                             }
                         }
-                        $serviceAccountResults
                     }
                     Failed = 'Service account creation'; Lost = 'the service accounts'
                     After = { & $denyLogonPolicy }
@@ -448,6 +460,17 @@
                 }
             )
 
+            # The orchestrator's own error for each step that failed, written once the result has
+            # gone. The step's own error, when it ended on one, is kept as the inner exception.
+            $newStepError = {
+                param([string]$Message, $Cause)
+                $inner = $null
+                if ($null -ne $Cause) { $inner = $Cause.Exception }
+                $exception = [System.InvalidOperationException]::new($Message, $inner)
+                [System.Management.Automation.ErrorRecord]::new(
+                    $exception, 'ADEnvironmentStepFailed', 'NotSpecified', $null)
+            }
+
             $stepNumber = 0
             foreach ($step in $steps) {
                 $stepNumber++
@@ -476,44 +499,66 @@
                 $results.Summary.TotalOperations++
 
                 $returned = $false
+                $called = $false
+                $stepResult = $null
+                $stepFailure = $null
                 $stepErrors = @()
                 try {
                     if ($PSCmdlet.ShouldProcess($step.Target, $step.Action)) {
-                        $stepResult = & $step.Run
-                        $operation.Results = $stepResult
-                        $returned = $true
-
-                        # A step that did not throw has not necessarily worked. Each one collects
-                        # what it could not do in Errors and returns, so that one bad row does not
-                        # cost the others.
-                        $stepErrors = @($stepResult.Errors | Where-Object { $_ })
-                        $operation.Success = $stepErrors.Count -eq 0
-                        if ($operation.Success) {
-                            $results.Summary.SuccessfulOperations++
-                        } else {
-                            $results.Summary.FailedOperations++
-                        }
-
-                        if ($step.Then) { & $step.Then $stepResult }
-
-                        if ($ShowProgress) {
-                            foreach ($line in @(& $step.Report $stepResult)) { Write-Verbose $line }
-                        }
+                        $called = $true
+                        # Taken from the pipeline, not assigned from the call. A step writes its
+                        # result and then one error for each object it could not make, and under
+                        # an error preference of Stop the first of those errors ends the call: an
+                        # assignment would then never happen, and the result, with the passwords
+                        # the service account step generated, would be lost. Through the pipeline
+                        # it has arrived before the error.
+                        & $step.Run | ForEach-Object { $stepResult = $_ }
                     }
                 } catch {
-                    $operation.Results = $_.Exception.Message
+                    $stepFailure = $_
+                }
+
+                if ($called -and $null -ne $stepResult) {
+                    $operation.Results = $stepResult
+                    $returned = $true
+
+                    # A step that did not throw has not necessarily worked. Each one collects what
+                    # it could not do in Errors and returns, so that one bad row does not cost the
+                    # others. A step that wrote its result and then ended on its own error has
+                    # that error in Errors too.
+                    $stepErrors = @($stepResult.Errors | Where-Object { $_ })
+                    if ($null -ne $stepFailure -and $stepErrors.Count -eq 0) {
+                        $stepErrors = @($stepFailure.Exception.Message)
+                    }
+                    $operation.Success = $stepErrors.Count -eq 0
+                    if ($operation.Success) {
+                        $results.Summary.SuccessfulOperations++
+                    } else {
+                        $results.Summary.FailedOperations++
+                    }
+
+                    if ($step.Then) { & $step.Then $stepResult }
+
+                    if ($ShowProgress) {
+                        foreach ($line in @(& $step.Report $stepResult)) { Write-Verbose $line }
+                    }
+                } elseif ($null -ne $stepFailure) {
+                    $operation.Results = $stepFailure.Exception.Message
                     $results.Summary.FailedOperations++
-                    Write-Error "$($step.Failed) failed: $($_.Exception.Message)"
+                    $stepMessage = "$($step.Failed) failed: $($stepFailure.Exception.Message)"
+                    $passOn.Add((& $newStepError $stepMessage $stepFailure))
                     if ($step.Lost) { $null = & $abortIfDirectoryLost $step.Lost }
                 }
 
-                # Outside the try, so that a caller whose preference is Stop gets this error and
-                # not a second one from the catch.
+                # Collected and written after the result, as New-EntraEnvironment does: under an
+                # error preference of Stop the first error ends the command, and written here it
+                # would end the seed before the later steps and before the result leaves.
                 if ($stepErrors.Count -gt 0) {
                     if ($step.Lost) { $null = & $abortIfDirectoryLost $step.Lost }
                     $shown = @($stepErrors | Select-Object -First 5) -join '; '
                     if ($stepErrors.Count -gt 5) { $shown += "; and $($stepErrors.Count - 5) more" }
-                    Write-Error "$($step.Failed) reported $($stepErrors.Count) error(s): $shown"
+                    $stepMessage = "$($step.Failed) reported $($stepErrors.Count) error(s): $shown"
+                    $passOn.Add((& $newStepError $stepMessage $stepFailure))
                 }
 
                 if ($step.After -and $returned -and -not $seedState.DirectoryLost) { & $step.After }
@@ -544,11 +589,15 @@
             }
 
             if ($PassThru) {
-                return [PSCustomObject]$results
+                [PSCustomObject]$results
             }
 
         } catch {
             Write-Error "Failed to create test environment: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
         }
     }
 

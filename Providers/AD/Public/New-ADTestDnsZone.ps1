@@ -53,6 +53,11 @@ function New-ADTestDnsZone {
         $dnsTarget['ComputerName'] = $script:ADConnection.Server
     }
 
+    # Each zone's and record's error is recorded in Errors as it happens and written once every
+    # one has been tried and the result has gone: under an error preference of Stop the first
+    # one written ends the step, and written in the loop it would cost the rest and the result.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     # --- the zones ---------------------------------------------------------------------
     $ready = @{}
     foreach ($entry in @(
@@ -120,7 +125,9 @@ function New-ADTestDnsZone {
         } catch {
             $message = "DNS zone '$($entry.Name)': $($_.Exception.Message)"
             $result.Errors.Add($message)
-            Write-Error $message
+            $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message, $_.Exception),
+                    'ADTestDnsZoneNotCreated', $_.CategoryInfo.Category, $entry.Name))
         }
     }
 
@@ -165,7 +172,9 @@ function New-ADTestDnsZone {
             } catch {
                 $message = "DNS record '$recordName': $($_.Exception.Message)"
                 $result.Errors.Add($message)
-                Write-Error $message
+                $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                        [System.InvalidOperationException]::new($message, $_.Exception),
+                        'ADTestDnsRecordNotCreated', $_.CategoryInfo.Category, $recordName))
             }
         }
         Write-TestProgress -Activity 'Writing device DNS records' -Completed -ShowProgress:$ShowProgress
@@ -207,11 +216,17 @@ function New-ADTestDnsZone {
         } catch {
             $message = "DNS record '$($row.Name)' ($($row.Type)) in ${zoneName}: $($_.Exception.Message)"
             $result.Errors.Add($message)
-            Write-Error $message
+            $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message, $_.Exception),
+                    'ADTestDnsRecordNotCreated', $_.CategoryInfo.Category, $row.Name))
         }
     }
 
     Write-Verbose ("DNS: $($result.ZonesCreated) zones created, $($result.DeviceRecords) device records, " +
         "$($result.ExtraRecords) other records, $($result.Errors.Count) problems")
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
+    }
 }

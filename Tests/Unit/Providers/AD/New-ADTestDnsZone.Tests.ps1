@@ -220,5 +220,54 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 @($script:Calls | Where-Object { $_.Zone -eq 'zz-test-lab.contoso.com' }) | Should-BeCollection -Count 0
             }
         }
+
+        It 'writes the other records and its result before the errors, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Under Stop an error written in the loop ended the step at the first refused record:
+            # the records after it were not written and the orchestrator got no result (#311).
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Add-DnsServerResourceRecordCName { throw 'record already exists with another type' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                $errorsSeen = $null
+                try {
+                    $dnsArgs = @{
+                        PassThru = $true
+                        Confirm = $false
+                        ErrorAction = $Preference
+                        ErrorVariable = 'errorsSeen'
+                    }
+                    New-ADTestDnsZone @dnsArgs | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
+                $cnameRows = @(Import-Csv -LiteralPath $recordPath -Encoding UTF8 |
+                        Where-Object Type -EQ 'CNAME')
+                $received | Should-BeCollection -Count 1
+                @($received[0].Errors) | Should-BeCollection -Count $cnameRows.Count
+                @($script:Calls | Where-Object { $_.Method -eq 'TXT' }) | Should-BeCollection -Count 1
+                $ghost = $script:Calls | Where-Object { $_.Method -eq 'PTR' -and $_.Name -eq '251.0' }
+                $ghost.Zone | Should-Be '214.10.in-addr.arpa'
+                # The variable also holds the exceptions the step caught. Under Stop the step's
+                # first own error ends the call and reaches the catch, and the rest are not written.
+                $seen = @($errorsSeen)
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $seen = @($seen) + @($caught)
+                    $expected = 1
+                } else {
+                    $caught | Should-BeNull
+                    $expected = $cnameRows.Count
+                }
+                $seen = @($seen | Where-Object { $_.FullyQualifiedErrorId -like 'ADTestDnsRecordNotCreated*' })
+                $seen | Should-BeCollection -Count $expected
+                "$($seen[0])" | Should-BeLikeString '*record already exists with another type'
+            }
+        }
     }
 }

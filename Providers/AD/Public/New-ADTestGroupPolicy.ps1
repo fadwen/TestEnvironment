@@ -32,6 +32,10 @@
             Errors = [System.Collections.Generic.List[string]]::new()
             Warnings = [System.Collections.Generic.List[string]]::new()
         }
+
+        # Written in end, after the result: under an error preference of Stop an error written
+        # here would end the command before end runs, and the caller would get no result.
+        $failure = $null
     }
 
     process {
@@ -111,13 +115,19 @@
         } catch {
             $errorMsg = "Failed to create test Group Policy: $($_.Exception.Message)"
             $result.Errors.Add($errorMsg)
-            Write-Error $errorMsg
+            $failure = [System.Management.Automation.ErrorRecord]::new(
+                [System.InvalidOperationException]::new($errorMsg, $_.Exception),
+                'ADTestGroupPolicyNotCreated', $_.CategoryInfo.Category, $policy.Name)
         }
     }
 
     end {
         if ($PassThru) {
-            return Complete-TestResult -Result $result
+            Complete-TestResult -Result $result
+        }
+
+        if ($null -ne $failure) {
+            $PSCmdlet.WriteError($failure)
         }
     }
 }

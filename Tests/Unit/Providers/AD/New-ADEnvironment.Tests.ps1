@@ -341,6 +341,75 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        Context 'A step that writes its result and then ends on its own error' {
+            # New-ADTestServiceAccount writes its result, with the passwords it generated, and then
+            # its errors. Under an error preference of Stop the first of those ends the call, and
+            # an orchestrator that assigned the call's result lost the passwords, the deny-logon
+            # policy and every later step (#311).
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock New-ADTestServiceAccount {
+                        $script:StepOrder.Add('ServiceAccounts')
+                        [PSCustomObject]@{
+                            CreatedAccounts = 24
+                            PasswordData = @([PSCustomObject]@{ Name = 'svc-web' })
+                            PasswordsKept = $true
+                            Errors = @('svc-sql refused')
+                        }
+                        Write-Error 'svc-sql refused'
+                    }
+                }
+            }
+
+            It 'keeps the result and runs the policy and later steps, erring once, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $caught = $null
+                    $errorsSeen = $null
+                    try {
+                        $seedArgs = @{
+                            PassThru = $true
+                            Confirm = $false
+                            ErrorAction = $Preference
+                            ErrorVariable = 'errorsSeen'
+                            WarningAction = 'SilentlyContinue'
+                        }
+                        New-ADEnvironment @seedArgs | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    $received | Should-BeCollection -Count 1
+                    $r = $received[0]
+                    @($r.Operations.ServiceAccounts.Results.PasswordData) | Should-BeCollection -Count 1
+                    $r.Operations.ServiceAccounts.Success | Should-BeFalse
+                    Should-Invoke New-ADTestGroupPolicy -Times 1 -Exactly
+                    $script:StepOrder | Should-ContainCollection @('Groups', 'PasswordPolicies', 'Dns')
+                    $r.Summary.FailedOperations | Should-Be 1
+                    $r.Summary.SuccessfulOperations | Should-Be 6
+                    # The variable also holds the error the step wrote itself. Under Stop the
+                    # orchestrator's own error ends the call and reaches the catch instead.
+                    $seen = @($errorsSeen)
+                    if ($Preference -eq 'Stop') {
+                        $caught | Should-NotBeNull
+                        $seen = @($seen) + @($caught)
+                    } else {
+                        $caught | Should-BeNull
+                    }
+                    $passedOn = @($seen | Where-Object { "$_" -like 'Service account creation*' })
+                    $passedOn | Should-BeCollection -Count 1
+                    "$($passedOn[0])" | Should-Be 'Service account creation reported 1 error(s): svc-sql refused'
+                    @($seen | Where-Object { "$_" -like 'Failed to create test environment*' }) |
+                        Should-BeCollection -Count 0
+                }
+            }
+        }
+
         It 'names the first five errors of a step and counts the rest' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestUser { [PSCustomObject]@{ Errors = @(1..8 | ForEach-Object { "row $_" }) } }

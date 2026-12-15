@@ -488,16 +488,16 @@ seeded. A pipeline and a variable named with `-OutVariable` receive the result b
 ends; a variable assigned from the call is not assigned then and keeps its earlier value, and the
 help says so.
 
-Not all of the module is under this rule yet, and no contract test enforces it.
-`New-ADTestServiceAccount`, `New-ADTestSecurityGroups` and `New-EntraEnvironment` follow it.
-`New-ADTestDnsZone`, `New-ADTestGroupPolicy` and `New-ADTestPasswordPolicy` still call
-`Write-Error` in the per-item `catch`: they record first and lose no data, but under `Stop` they
-lose the rest of the step. `New-ADTestOU` makes one unit and writes the error before it returns its
-failure record, so under `Stop` its caller gets the error and not the record, and
-`New-ADTestOUStructure` ends at the first unit that fails. `New-ADEnvironment` reports after each
-step and does not collect, so under `Stop` it ends at the first failed step and writes no result,
-and the Authentik, FreeIPA and Okta orchestrators report per step in the same way. That work is #80
-and #311; this paragraph goes when it lands.
+`New-ADEnvironment` takes each step's result from the pipeline rather than assigning the call,
+because a step that writes its result and then ends on its own error under `Stop` would otherwise
+never assign it, and the service account passwords went with it.
+
+Not all of the module is under this rule yet, and no contract test enforces it. The AD steps that
+`New-ADEnvironment` runs and the Entra orchestrator follow it, apart from `New-ADTestOU`, which makes
+one unit and writes the error before it returns its failure record, so under `Stop` its caller gets
+the error and not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
+The Authentik, FreeIPA and Okta orchestrators report per step, so under `Stop` they end at the first
+failed step and write no result. That work is #80; this paragraph goes when it lands.
 
 ### A lookup that failed is not a lookup that found nothing
 

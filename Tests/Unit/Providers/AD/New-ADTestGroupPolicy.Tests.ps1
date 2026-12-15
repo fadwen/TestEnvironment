@@ -187,5 +187,49 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                 }
             }
         }
+
+        Context 'A policy that could not be written' {
+
+            It 'writes its result and then one error, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                # The error was written in process and the result in end, so under Stop the
+                # caller got the error and no result (#311).
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Set-ADTestPolicyUserRight { throw 'access denied to SYSVOL' }
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $caught = $null
+                    $errorsSeen = $null
+                    try {
+                        $policyArgs = @{
+                            PassThru = $true
+                            ErrorAction = $Preference
+                            ErrorVariable = 'errorsSeen'
+                        }
+                        New-ADTestGroupPolicy @policyArgs | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    $received | Should-BeCollection -Count 1
+                    $received[0].Linked | Should-BeTrue
+                    @($received[0].Errors) | Should-BeCollection -Count 1
+                    # The variable also holds the exception the step caught. Under Stop the
+                    # step's own error ends the call and reaches the catch instead.
+                    $seen = @($errorsSeen)
+                    if ($Preference -eq 'Stop') {
+                        $caught | Should-NotBeNull
+                        $seen = @($seen) + @($caught)
+                    } else {
+                        $caught | Should-BeNull
+                    }
+                    $seen = @($seen | Where-Object FullyQualifiedErrorId -Like 'ADTestGroupPolicyNotCreated*')
+                    $seen | Should-BeCollection -Count 1
+                    "$($seen[0])" | Should-BeLikeString '*access denied to SYSVOL'
+                }
+            }
+        }
     }
 }

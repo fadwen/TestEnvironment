@@ -40,6 +40,10 @@ function New-ADTestPasswordPolicy {
     # A day count of zero means "never" for both an age and a lockout, and that is the value
     # the directory stores, so it is passed through rather than treated as absent.
     $days = { param($value) [TimeSpan]::FromDays([int]$value) }
+    # Each row's error is recorded in Errors as it happens and written once every row has been
+    # tried and the result has gone: under an error preference of Stop the first one written
+    # ends the step, and written in the loop it would cost the remaining rows and the result.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $minutes = { param($value) [TimeSpan]::FromMinutes([int]$value) }
 
     foreach ($row in $rows) {
@@ -107,7 +111,9 @@ function New-ADTestPasswordPolicy {
                 $message = ("Password policy '$name' names the group '$groupName', which does not exist. " +
                     'Applied to nobody.')
                 $result.Errors.Add($message)
-                Write-Error $message
+                $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                        [System.InvalidOperationException]::new($message), 'ADTestPasswordPolicyNotApplied',
+                        [System.Management.Automation.ErrorCategory]::ObjectNotFound, $name))
             }
 
             $result.Policies.Add([PSCustomObject]@{
@@ -119,11 +125,17 @@ function New-ADTestPasswordPolicy {
         } catch {
             $message = "Failed to create password policy '$name': $($_.Exception.Message)"
             $result.Errors.Add($message)
-            Write-Error $message
+            $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message, $_.Exception),
+                    'ADTestPasswordPolicyNotCreated', $_.CategoryInfo.Category, $name))
         }
     }
 
     Write-Verbose ("Password policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, " +
         "$($result.SubjectsApplied) applied, $($result.Errors.Count) problems")
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
+    }
 }

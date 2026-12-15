@@ -233,6 +233,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The AD seed does the same work under `-ErrorAction Stop` as under Continue.** With Stop, a
+  service account that could not be created ended `New-ADEnvironment` before it had the step's
+  result: the passwords of the accounts that were created were in no vault, file or result, the
+  deny-logon policy was not created, and no later step ran. A failed password policy, DNS zone
+  or record ended its step before the rest of its rows and its result, and a deny-logon policy
+  that could not be written lost its result as well. Each now finishes, writes its result, and
+  then writes its errors, and `New-ADEnvironment` runs every step and writes each failed step's
+  error once, after its result. (#311)
+
 - **The Authentik, FreeIPA and Okta teardowns keep a credential record whose vault secret could
   not be removed.** With `-RemoveCredentialFile`, each deleted the record after a failed secret
   removal, which Authentik and FreeIPA reported only as a warning with a clean result. The record
