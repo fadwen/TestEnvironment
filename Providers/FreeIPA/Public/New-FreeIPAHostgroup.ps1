@@ -142,22 +142,22 @@ function New-FreeIPAHostgroup {
     foreach ($parentName in ($childrenOf.Keys | Sort-Object)) {
         if (-not $PSCmdlet.ShouldProcess($parentName, "Nest $($childrenOf[$parentName].Count) member host group(s)")) { continue }
         try {
-            $requestArgs = @{
+            $memberArgs = @{
                 Method = 'hostgroup_add_member'
-                Arguments = $parentName
+                Name = $parentName
+                Members = @{ hostgroup = $childrenOf[$parentName] }
                 Connection = $connection
-                Options = @{ hostgroup = [object[]]@($childrenOf[$parentName]) }
             }
-            $outcome = Invoke-FreeIPARequest @requestArgs
-            $result.NestingsApplied += [int]$outcome.completed
-            foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
-                if ($failure -like '*already a member*') { continue }
-                $message = "Could not nest under '$parentName': $failure"
-                $result.Errors.Add($message)
-                Write-Error $message
-            }
+            $added = Add-FreeIPAMember @memberArgs
         } catch {
             $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
+            $result.Errors.Add($message)
+            Write-Error $message
+            continue
+        }
+        $result.NestingsApplied += $added.Completed
+        foreach ($problem in $added.Errors) {
+            $message = "Could not nest under '$parentName': $problem"
             $result.Errors.Add($message)
             Write-Error $message
         }
@@ -175,11 +175,25 @@ function New-FreeIPAHostgroup {
         if (($managers.user.Count + $managers.group.Count) -eq 0) { continue }
         $name = $created[$row.Name]
         if (-not $PSCmdlet.ShouldProcess($name, "Add $($managers.user.Count + $managers.group.Count) member manager(s)")) { continue }
-        $added = Add-FreeIPAMember -Method 'hostgroup_add_member_manager' -Name $name -Members $managers -Connection $connection
+        try {
+            $managerArgs = @{
+                Method = 'hostgroup_add_member_manager'
+                Name = $name
+                Members = $managers
+                Connection = $connection
+            }
+            $added = Add-FreeIPAMember @managerArgs
+        } catch {
+            $message = "Failed to add member managers to host group '$name': $($_.Exception.Message)"
+            $result.Errors.Add($message)
+            Write-Error $message
+            continue
+        }
         $result.ManagersApplied += $added.Completed
         foreach ($problem in $added.Errors) {
-            $result.Errors.Add("Host group '$name': $problem")
-            Write-Error "Host group '$name': $problem"
+            $message = "Could not add a member manager to host group '$name': $problem"
+            $result.Errors.Add($message)
+            Write-Error $message
         }
     }
 
