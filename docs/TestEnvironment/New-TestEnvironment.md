@@ -132,6 +132,8 @@ This command does not accept pipeline input.
 
 The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
+Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the service account passwords it generated are there, and the deny-logon policy still follows it. The organisational unit step is the exception: under Stop it ends at the first unit it cannot create and returns no result, and the later steps run against the units that exist. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.
+
 ### AuthentikEnvironmentResult
 
 The Authentik seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.

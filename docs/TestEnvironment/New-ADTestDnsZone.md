@@ -207,7 +207,7 @@ This command does not accept pipeline input.
 
 ### ADTestDnsZoneResult
 
-Only when -PassThru is supplied: DnsAvailable, ZonesCreated, ZonesExisting, DeviceRecords, ExtraRecords, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: DnsAvailable, ZonesCreated, ZonesExisting, DeviceRecords, ExtraRecords, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise. When the forward zone could not be created or is not the seed's, no reverse record is written either, because each names a host in it. Each failure is also written as an error, ADTestDnsZoneNotCreated for a zone that was not created or is not the seed's, ADTestDnsZoneNotTagged for one that was created and could not be tagged and has to be removed by hand, and ADTestDnsRecordNotCreated for a record, once every zone and record has been tried and after the result, so under -ErrorAction Stop the step still does all of its work and a pipeline still receives the result before the first error ends the command.
 
 ## NOTES
 

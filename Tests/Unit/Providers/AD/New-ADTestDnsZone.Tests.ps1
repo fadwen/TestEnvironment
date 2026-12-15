@@ -218,6 +218,107 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 Should-NotInvoke Add-DnsServerPrimaryZone -ParameterFilter { $Name -eq 'zz-test-lab.contoso.com' }
                 # Nothing is written into a zone that is not ours.
                 @($script:Calls | Where-Object { $_.Zone -eq 'zz-test-lab.contoso.com' }) | Should-BeCollection -Count 0
+                # Nor a reverse record: each one names a host in the zone that was refused.
+                @($script:Calls | Where-Object { $_.Method -eq 'PTR' }) | Should-BeCollection -Count 0
+                $r.ExtraRecords | Should-Be 0
+            }
+        }
+
+        It 'says a zone was created and has to be removed by hand when it <Case>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{ Case = 'could not be tagged'; Found = $true; Reason = 'access denied'; Preference = $preference }
+                @{ Case = 'was not found to tag'; Found = $false; Reason = '*not found'; Preference = $preference }
+            }
+        ) {
+            $parameters = @{ Found = $Found; Reason = $Reason; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Found, $Reason, $Preference)
+                Mock Set-ADObject { throw 'access denied' }
+                if (-not $Found) { Mock Get-ADTestDnsZoneObject { } }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    New-ADTestDnsZone -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $received | Should-BeCollection -Count 1
+                    $received.Add($caught)
+                } else {
+                    $received | Should-BeCollection -Count 3
+                }
+                $received[0].ZonesCreated | Should-Be 2
+                @($received[0].Zones) | Should-BeCollection -Count 0
+                @($received[0].Errors) | Should-BeCollection -Count 2
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestDnsZoneNotTagged*'
+                "$($received[1])" |
+                    Should-BeLikeString "*'zz-test-lab.contoso.com': it was created*Remove it by hand: $Reason"
+                # Nothing is written into a zone that the next seed will refuse.
+                @($script:Calls | Where-Object { $_.Zone }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'points each reverse record at a host in the forward zone' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestDnsZone -SkipDeviceRecords -Confirm:$false
+
+                $targets = @($script:Calls | Where-Object { $_.Method -eq 'PTR' } | ForEach-Object { $_.Target })
+                $targets | Should-BeCollection -Count 2
+                $targets[0] | Should-Be 'zz-test-retired-01.zz-test-lab.contoso.com.'
+                $targets[1] | Should-Be 'ghost-01.zz-test-lab.contoso.com.'
+            }
+        }
+
+        It 'writes the other records and its result before the errors, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Under Stop an error written in the loop ended the step at the first refused record:
+            # the records after it were not written and the orchestrator got no result (#311).
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Add-DnsServerResourceRecordCName { throw 'record already exists with another type' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                $errorsSeen = $null
+                try {
+                    $dnsArgs = @{
+                        PassThru = $true
+                        Confirm = $false
+                        ErrorAction = $Preference
+                        ErrorVariable = 'errorsSeen'
+                    }
+                    New-ADTestDnsZone @dnsArgs | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
+                $cnameRows = @(Import-Csv -LiteralPath $recordPath -Encoding UTF8 |
+                        Where-Object Type -EQ 'CNAME')
+                $received | Should-BeCollection -Count 1
+                @($received[0].Errors) | Should-BeCollection -Count $cnameRows.Count
+                @($script:Calls | Where-Object { $_.Method -eq 'TXT' }) | Should-BeCollection -Count 1
+                $ghost = $script:Calls | Where-Object { $_.Method -eq 'PTR' -and $_.Name -eq '251.0' }
+                $ghost.Zone | Should-Be '214.10.in-addr.arpa'
+                # The variable also holds the exceptions the step caught. Under Stop the step's
+                # first own error ends the call and reaches the catch, and the rest are not written.
+                $seen = @($errorsSeen)
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $seen = @($seen) + @($caught)
+                    $expected = 1
+                } else {
+                    $caught | Should-BeNull
+                    $expected = $cnameRows.Count
+                }
+                $seen = @($seen | Where-Object { $_.FullyQualifiedErrorId -like 'ADTestDnsRecordNotCreated*' })
+                $seen | Should-BeCollection -Count $expected
+                "$($seen[0])" | Should-BeLikeString '*record already exists with another type'
             }
         }
     }

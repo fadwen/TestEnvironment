@@ -158,5 +158,86 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 $r.Errors[0] | Should-MatchString 'ZZ-TEST-All Contractors'
             }
         }
+
+        It 'says a policy exists and was not applied when <Case>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{ Case = 'the group refused it'; Command = 'Add-ADFineGrainedPasswordPolicySubject'; Preference = $preference }
+                @{ Case = 'the group lookup failed'; Command = 'Get-ADGroup'; Preference = $preference }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Preference = $Preference } {
+                param($Command, $Preference)
+                Mock $Command { throw 'access denied' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    $policyArgs = @{ PolicyName = 'contractors'; PassThru = $true; Confirm = $false }
+                    New-ADTestPasswordPolicy @policyArgs -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $received.Add($caught)
+                }
+                $received | Should-BeCollection -Count 2
+                $received[0].CreatedPolicies | Should-Be 1
+                $received[0].SubjectsApplied | Should-Be 0
+                @($received[0].Policies) | Should-BeCollection -Count 1
+                $received[0].Policies[0].Name | Should-Be 'ZZ-TEST-contractors'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestPasswordPolicyNotApplied*'
+                "$($received[1])" |
+                    Should-BeLikeString "*'ZZ-TEST-contractors' exists*'ZZ-TEST-All Contractors': access denied"
+            }
+        }
+
+        It 'creates the other policies and writes its result before the error, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            # Under Stop an error written in the loop ended the step at the first refused row: the
+            # policies after it were not created and the orchestrator got no result (#311).
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-ADFineGrainedPasswordPolicy {
+                    if ($Name -like '*executives') { throw 'precedence already in use' }
+                    $script:Created.Add(@{ Name = $Name })
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                $errorsSeen = $null
+                try {
+                    $policyArgs = @{
+                        PassThru = $true
+                        Confirm = $false
+                        ErrorAction = $Preference
+                        ErrorVariable = 'errorsSeen'
+                    }
+                    New-ADTestPasswordPolicy @policyArgs | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $script:Created | Should-BeCollection -Count 2
+                $received | Should-BeCollection -Count 1
+                $received[0].CreatedPolicies | Should-Be 2
+                @($received[0].Errors) | Should-BeCollection -Count 1
+                # The variable also holds the exception the step caught from the cmdlet. Under
+                # Stop the step's own error ends the call and reaches the catch instead.
+                $seen = @($errorsSeen)
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $seen = @($seen) + @($caught)
+                } else {
+                    $caught | Should-BeNull
+                }
+                $seen = @($seen | Where-Object { $_.FullyQualifiedErrorId -like 'ADTestPasswordPolicy*' })
+                $seen | Should-BeCollection -Count 1
+                $seen[0].FullyQualifiedErrorId | Should-BeLikeString 'ADTestPasswordPolicyNotCreated*'
+                "$($seen[0])" | Should-BeLikeString "*'ZZ-TEST-executives'*precedence already in use"
+            }
+        }
     }
 }

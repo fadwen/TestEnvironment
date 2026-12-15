@@ -39,6 +39,20 @@ Describe 'New-ADTestOUStructure' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'passes on an error from further down the pipeline as that error, not as its own' {
+            InModuleScope TestEnvironment {
+                $caught = $null
+                try {
+                    New-ADTestOUStructure -PassThru -Confirm:$false | ForEach-Object { throw 'consumer failed' }
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.Exception.Message | Should-Be 'consumer failed'
+            }
+        }
+
         It 'returns an OU that failed in Errors as well as in Failed' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestOU -ParameterFilter { $Name -eq 'Printers' } { [PSCustomObject]@{ Action = 'Failed'; Message = 'access denied' } }

@@ -85,6 +85,21 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'passes on an error from further down the pipeline as that error, not as its own' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                $caught = $null
+                try {
+                    New-ADTestUser -PassThru -Confirm:$false | ForEach-Object { throw 'consumer failed' }
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.Exception.Message | Should-Be 'consumer failed'
+            }
+        }
+
         It 'creates a user and sets a manager again when the first attempt lost its connection' {
             InModuleScope TestEnvironment {
                 Set-TestUserSeed

@@ -36,6 +36,9 @@
     }
 
     process {
+        # Written after the try, so that an error from a command further down the caller's pipeline
+        # is not caught there and reported as this step's.
+        $results = $null
         try {
             Write-TestMessage -Message "Creating Active Directory Test Edge Cases" -Type Header
 
@@ -835,12 +838,12 @@
             $edgeNote = '  Remove-TestEnvironment removes OU=EdgeCases and everything in it,'
             Write-Host $edgeNote -ForegroundColor Yellow
             Write-Host '  including the access control entries written above.' -ForegroundColor Yellow
-
-            if ($PassThru) {
-                return $results
-            }
         } catch {
             Write-Error "Failed to create edge cases: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        if ($PassThru) {
+            $results
         }
     }
 

@@ -53,6 +53,11 @@ function New-ADTestDnsZone {
         $dnsTarget['ComputerName'] = $script:ADConnection.Server
     }
 
+    # Each zone's and record's error is recorded in Errors as it happens and written once every
+    # one has been tried and the result has gone: under an error preference of Stop the first
+    # one written ends the step, and written in the loop it would cost the rest and the result.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     # --- the zones ---------------------------------------------------------------------
     $ready = @{}
     foreach ($entry in @(
@@ -91,28 +96,32 @@ function New-ADTestDnsZone {
                 Write-Verbose "Created DNS zone $($entry.Name)"
 
                 # Stamped so teardown can prove it. Without the tag the zone would be
-                # removable only by its name, which is the rule this provider does not use.
-                $adTestDnsZoneObjectArgs = @{
-                    ZoneName = $entry.Name
-                    DomainDN = $domain.DomainDN
-                    ForestDN = $domain.ForestDN
-                }
+                # removable only by its name, which is the rule this provider does not use. In a
+                # try of its own, because the zone exists by now: whatever goes wrong here leaves
+                # one that teardown will not remove and the next seed will refuse.
                 try {
+                    $adTestDnsZoneObjectArgs = @{
+                        ZoneName = $entry.Name
+                        DomainDN = $domain.DomainDN
+                        ForestDN = $domain.ForestDN
+                    }
                     $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
-                } catch {
-                    throw ('it was created, but its directory object could not be looked up to tag it, so ' +
-                        "teardown will not remove it. Remove it by hand: $($_.Exception.Message)")
-                }
-                if ($zoneObject) {
+                    if (-not $zoneObject) { throw 'its directory object was not found' }
                     $adObjectArgs = @{
                         Identity = $zoneObject.DistinguishedName
                         Replace = @{ adminDescription = $seed.Tag }
                         ErrorAction = 'Stop'
                     }
                     Set-ADObject @adObjectArgs
-                } else {
-                    Write-Warning ("Created $($entry.Name) but could not find its directory object to tag it. " +
-                        'Teardown will not remove it; remove it by hand.')
+                } catch {
+                    $message = ("DNS zone '$($entry.Name)': it was created, but it could not be tagged, so " +
+                        'teardown will not remove it and another seed will refuse it. Remove it by hand: ' +
+                        $_.Exception.Message)
+                    $result.Errors.Add($message)
+                    $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                            [System.InvalidOperationException]::new($message, $_.Exception),
+                            'ADTestDnsZoneNotTagged', $_.CategoryInfo.Category, $entry.Name))
+                    continue
                 }
             }
             $ready[$entry.Kind] = $entry.Name
@@ -120,7 +129,9 @@ function New-ADTestDnsZone {
         } catch {
             $message = "DNS zone '$($entry.Name)': $($_.Exception.Message)"
             $result.Errors.Add($message)
-            Write-Error $message
+            $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message, $_.Exception),
+                    'ADTestDnsZoneNotCreated', $_.CategoryInfo.Category, $entry.Name))
         }
     }
 
@@ -165,7 +176,9 @@ function New-ADTestDnsZone {
             } catch {
                 $message = "DNS record '$recordName': $($_.Exception.Message)"
                 $result.Errors.Add($message)
-                Write-Error $message
+                $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                        [System.InvalidOperationException]::new($message, $_.Exception),
+                        'ADTestDnsRecordNotCreated', $_.CategoryInfo.Category, $recordName))
             }
         }
         Write-TestProgress -Activity 'Writing device DNS records' -Completed -ShowProgress:$ShowProgress
@@ -175,11 +188,14 @@ function New-ADTestDnsZone {
     $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
     foreach ($row in @(Import-Csv -LiteralPath $recordPath -Encoding UTF8)) {
         if (-not $ready.ContainsKey($row.Zone)) { continue }
+        # A reverse record names a host in the forward zone. When that zone is not the seed's, the
+        # host is not either, so the record is left out; the zone's own error is the report.
+        if ($row.Data.Contains('{zone}') -and -not $ready.ContainsKey('Forward')) { continue }
         $zoneName = $ready[$row.Zone]
         # {prefix} and {zone} become the session's prefix and the forward zone, so an alias
         # target is a seeded computer's real name.
         $values = @(($row.Data -split ';') | Where-Object { $_ } | ForEach-Object {
-                $_.Replace('{prefix}', $seed.Prefix.ToLowerInvariant()).Replace('{zone}', $ready.Forward)
+                $_.Replace('{prefix}', $seed.Prefix.ToLowerInvariant()).Replace('{zone}', $zone.Forward)
             })
         if (-not $PSCmdlet.ShouldProcess("$($row.Name) $($row.Type) in $zoneName", 'Create DNS record')) {
             continue
@@ -207,11 +223,17 @@ function New-ADTestDnsZone {
         } catch {
             $message = "DNS record '$($row.Name)' ($($row.Type)) in ${zoneName}: $($_.Exception.Message)"
             $result.Errors.Add($message)
-            Write-Error $message
+            $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message, $_.Exception),
+                    'ADTestDnsRecordNotCreated', $_.CategoryInfo.Category, $row.Name))
         }
     }
 
     Write-Verbose ("DNS: $($result.ZonesCreated) zones created, $($result.DeviceRecords) device records, " +
         "$($result.ExtraRecords) other records, $($result.Errors.Count) problems")
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
+    }
 }

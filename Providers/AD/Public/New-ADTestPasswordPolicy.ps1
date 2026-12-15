@@ -42,6 +42,11 @@ function New-ADTestPasswordPolicy {
     $days = { param($value) [TimeSpan]::FromDays([int]$value) }
     $minutes = { param($value) [TimeSpan]::FromMinutes([int]$value) }
 
+    # Each row's error is recorded in Errors as it happens and written once every row has been
+    # tried and the result has gone: under an error preference of Stop the first one written
+    # ends the step, and written in the loop it would cost the remaining rows and the result.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     foreach ($row in $rows) {
         $name = '{0}{1}' -f $seed.Prefix, $row.Name
         $groupName = '{0}{1}' -f $seed.Prefix, $row.AppliesToGroup
@@ -89,25 +94,38 @@ function New-ADTestPasswordPolicy {
             # so a group that is missing is an error on the row rather than a silent pass.
             # Scoped to the seed OU: a policy is applied only to a group in the seed's own tree,
             # never to one elsewhere that happens to carry the name.
-            $adGroupArgs = @{
-                Filter = "Name -eq '$($groupName.Replace("'", "''"))'"
-                SearchBase = $seedRoot
-                ErrorAction = 'SilentlyContinue'
-            }
-            $group = Get-ADGroup @adGroupArgs
-            if ($group) {
-                $adFineGrainedPasswordPolicySubjectArgs = @{
-                    Identity = $name
-                    Subjects = $group.DistinguishedName
+            # In a try of its own, because the policy exists by now: a failure here is a policy
+            # that governs nobody, not one that was not created.
+            try {
+                $adGroupArgs = @{
+                    Filter = "Name -eq '$($groupName.Replace("'", "''"))'"
+                    SearchBase = $seedRoot
                     ErrorAction = 'Stop'
                 }
-                Add-ADFineGrainedPasswordPolicySubject @adFineGrainedPasswordPolicySubjectArgs
-                $result.SubjectsApplied++
-            } else {
-                $message = ("Password policy '$name' names the group '$groupName', which does not exist. " +
-                    'Applied to nobody.')
+                $group = Get-ADGroup @adGroupArgs
+                if ($group) {
+                    $adFineGrainedPasswordPolicySubjectArgs = @{
+                        Identity = $name
+                        Subjects = $group.DistinguishedName
+                        ErrorAction = 'Stop'
+                    }
+                    Add-ADFineGrainedPasswordPolicySubject @adFineGrainedPasswordPolicySubjectArgs
+                    $result.SubjectsApplied++
+                } else {
+                    $message = ("Password policy '$name' names the group '$groupName', which does not exist. " +
+                        'Applied to nobody.')
+                    $result.Errors.Add($message)
+                    $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                            [System.InvalidOperationException]::new($message), 'ADTestPasswordPolicyNotApplied',
+                            [System.Management.Automation.ErrorCategory]::ObjectNotFound, $name))
+                }
+            } catch {
+                $message = ("Password policy '$name' exists, but it could not be applied to the group " +
+                    "'$groupName': $($_.Exception.Message)")
                 $result.Errors.Add($message)
-                Write-Error $message
+                $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                        [System.InvalidOperationException]::new($message, $_.Exception),
+                        'ADTestPasswordPolicyNotApplied', $_.CategoryInfo.Category, $name))
             }
 
             $result.Policies.Add([PSCustomObject]@{
@@ -119,11 +137,17 @@ function New-ADTestPasswordPolicy {
         } catch {
             $message = "Failed to create password policy '$name': $($_.Exception.Message)"
             $result.Errors.Add($message)
-            Write-Error $message
+            $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message, $_.Exception),
+                    'ADTestPasswordPolicyNotCreated', $_.CategoryInfo.Category, $name))
         }
     }
 
     Write-Verbose ("Password policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, " +
         "$($result.SubjectsApplied) applied, $($result.Errors.Count) problems")
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
+    }
 }

@@ -233,6 +233,28 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **One failed object no longer ends the AD seed under `-ErrorAction Stop`.** With Stop, a
+  service account that could not be created ended `New-ADEnvironment` before it had the step's
+  result: the passwords of the accounts that were created were in no vault, file or result, the
+  deny-logon policy was not created, and no later step ran. A failed password policy, DNS zone
+  or record ended its step before the rest of its rows and its result, and a deny-logon policy
+  that could not be written lost its result as well. Each now finishes, writes its result, and
+  then writes its errors, and `New-ADEnvironment` runs every step and writes its own error for each
+  failed step after its result. Two limits remain. The organisational unit step still ends at the
+  first unit it cannot create under Stop, and the later steps run against the units that exist.
+  Under Continue a step's own errors are written as it runs, so a failed object is named there and
+  again in the seed's error. (#311)
+
+- **The AD seed steps no longer report something other than what happened.** A password policy
+  that was created and could not be applied to its group was reported as not created; it is now
+  `ADTestPasswordPolicyNotApplied`, and is listed under `Policies`. When the forward DNS zone was
+  refused, the step wrote reverse records that pointed at names with no zone, such as `ghost-01..`;
+  it now writes none. A step that returned no result was counted as neither succeeded nor failed,
+  and the run ended with "creation complete"; it is now a failed step. An error from a command after
+  `New-ADEnvironment -PassThru`, or after any one of its steps, in a pipeline is no longer reported as
+  a failed seed. A DNS zone that was created and could not be tagged is `ADTestDnsZoneNotTagged`, and
+  the error says to remove it by hand, because teardown will not. (#311)
+
 - **The Authentik, FreeIPA and Okta teardowns keep a credential record whose vault secret could
   not be removed.** With `-RemoveCredentialFile`, each deleted the record after a failed secret
   removal, which Authentik and FreeIPA reported only as a warning with a clean result. The record

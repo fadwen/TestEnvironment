@@ -2077,7 +2077,7 @@ a warning and the step succeeds having created nothing.</maml:para>
           <maml:name>ADTestDnsZoneResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: DnsAvailable, ZonesCreated, ZonesExisting, DeviceRecords, ExtraRecords, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: DnsAvailable, ZonesCreated, ZonesExisting, DeviceRecords, ExtraRecords, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise. When the forward zone could not be created or is not the seed's, no reverse record is written either, because each names a host in it. Each failure is also written as an error, ADTestDnsZoneNotCreated for a zone that was not created or is not the seed's, ADTestDnsZoneNotTagged for one that was created and could not be tagged and has to be removed by hand, and ADTestDnsRecordNotCreated for a record, once every zone and record has been tried and after the result, so under -ErrorAction Stop the step still does all of its work and a pipeline still receives the result before the first error ends the command.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2525,7 +2525,7 @@ account hardening finds a realistic object to read.</maml:para>
           <maml:name>ADTestGroupPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: one object. CorrelationId identifies the run and Name is the name of the GPO. Created is true when this run created the GPO and false when it reused one, Linked is true when the GPO is linked, LinkTarget is the distinguished name of the OU it is linked to, and AccountCount is the number of accounts it denies logon. Errors holds a message for each failure, and Warnings the reason when the run stopped before writing the policy; the step succeeded when Errors is empty.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object. CorrelationId identifies the run and Name is the name of the GPO. Created is true when this run created the GPO and false when it reused one, Linked is true when the GPO is linked, LinkTarget is the distinguished name of the OU it is linked to, and AccountCount is the number of accounts it denies logon. Errors holds a message for each failure, and Warnings the reason when the run stopped before writing the policy; the step succeeded when Errors is empty. A failure is also written as an error after the result, so under -ErrorAction Stop a pipeline still receives the result before the error ends the command.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2870,7 +2870,7 @@ which exists to give one account an imminent expiry.</maml:para>
           <maml:name>ADTestPasswordPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, SubjectsApplied, one entry per policy under Policies with its CSV key, name, precedence and the group it applies to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, SubjectsApplied, one entry per policy under Policies with its CSV key, name, precedence and the group it applies to, and Errors. Nothing is written to the pipeline otherwise. Each failure is also written as an error, ADTestPasswordPolicyNotCreated for a policy that was not created or updated and ADTestPasswordPolicyNotApplied for one that exists and could not be applied to its group, once every policy has been tried and after the result, so under -ErrorAction Stop the step still does all of its work and a pipeline still receives the result before the first error ends the command.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19338,7 +19338,9 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>ADEnvironmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.</maml:para>
+          <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
+
+Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the service account passwords it generated are there, and the deny-logon policy still follows it. The organisational unit step is the exception: under Stop it ends at the first unit it cannot create and returns no result, and the later steps run against the units that exist. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
