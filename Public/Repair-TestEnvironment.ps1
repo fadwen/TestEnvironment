@@ -104,30 +104,30 @@ function Repair-TestEnvironment {
         $seedArguments = @{ PassThru = $true }
         if ($skip.Count -gt 0) { $seedArguments['Skip'] = $skip }
 
-        # A seed writes its result and then the errors of its steps, so under an error preference of
-        # Stop it ends on the first of them. Its result is taken from the pipeline, because the
-        # passwords of the accounts an AD repair created are nowhere else, and what failed is kept
-        # until the second verification has run and this command's own result is written.
+        # What ends either call is kept until this command's own result is written. The AD and Entra
+        # seeds write their result before the errors of their steps, so it is here also when they end
+        # on one, and the passwords of the accounts an AD repair created are nowhere else. Authentik,
+        # FreeIPA and Okta write the error of a step as it fails, and under Stop end without a result.
         $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
-        $written = [System.Collections.Generic.List[object]]::new()
-        try {
-            & $seed @seedArguments | ForEach-Object { $written.Add($_) }
-        } catch {
-            $passOn.Add($_)
-        }
-        if ($written.Count -gt 0) { $result.SeedResult = $written[$written.Count - 1] }
+        $seedCall = Invoke-TestResultCall -Call { & $seed @seedArguments }
+        $result.SeedResult = $seedCall.Result
+        if ($null -ne $seedCall.Failure) { $passOn.Add($seedCall.Failure) }
 
-        $after = $null
-        try {
-            $after = & $verify -Quiet -SkipMembership:$SkipMembership
-        } catch {
-            $passOn.Add($_)
-        }
+        $verifyCall = Invoke-TestResultCall -Call { & $verify -Quiet -SkipMembership:$SkipMembership }
+        $after = $verifyCall.Result
+        if ($null -ne $verifyCall.Failure) { $passOn.Add($verifyCall.Failure) }
         $result.After = $after
         $result.Repaired = $null -ne $after -and [bool]$after.Passed
 
         if ($null -eq $after) {
-            Write-TestMessage -Message 'Not known to be repaired: the verification failed.' -Type Warning
+            # With the reason: under Stop the first kept error ends the command, and when the seed
+            # failed as well, the verification's is the second.
+            $reason = 'it gave no result'
+            if ($null -ne $verifyCall.Failure) {
+                $reason = Get-TestErrorMessage -ErrorRecord $verifyCall.Failure
+            }
+            $line = "Not known to be repaired: the verification failed: $reason."
+            Write-TestMessage -Message $line -Type Warning
         } elseif ($after.Passed) {
             Write-TestMessage -Message 'Repaired: every check passes.' -Type Success
         } else {

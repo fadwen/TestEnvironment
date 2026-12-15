@@ -16,6 +16,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`-ResetSecretStore` now resets a store that is locked.** `Remove-TestEnvironment -RemoveSecretVault
+  -ResetSecretStore` refused a locked SecretStore with an error in `Errors`. It now empties and resets
+  it, as it does an open one: every secret in the store is deleted, whoever stored it, also when this
+  module does not know the password. A store that cannot be read is still refused with its error. (#322)
+
 - **The shared commands declare and document the types they return.** `New-TestEnvironment`,
   `Remove-TestEnvironment`, `Get-TestEnvironmentReport`, `Get-TestAccessToken`, `Get-TestServiceApp`,
   `New-TestServiceApp`, `Disconnect-TestEnvironment` and `Update-TestContainment` had no `OutputType`,
@@ -236,24 +241,27 @@ All notable changes to this module are recorded here. Format follows
 - **`Repair-TestEnvironment` keeps the seed's result when a step fails under `-ErrorAction Stop`.** The
   first error of the seed ended the command: the passwords of the service accounts an AD repair had
   just created were lost, the second verification did not run, and no result was written. The
-  verification now runs, the result is written with the seed's result in it, and the error follows.
-  A second verification that fails no longer costs the result either. (#321)
+  verification now runs, the result is written, and the error follows. `SeedResult` holds the seed's
+  result on Active Directory and Entra; on Authentik, FreeIPA and Okta a step that fails under Stop
+  still ends the seed before it has one. A seed or a second verification that ends on an error no
+  longer ends the repair unless the caller asks for Stop: the error is non-terminating and comes
+  after the result, so a script without a `try` goes on. (#321)
 
 - **`Get-ADTestPasswordFromVault -ServiceAccountName` returns the password that was stored last.** It
   chose by the secret's name, and the names got a prefix, so a password from before that was chosen
   over every newer one. Where the store had been set up again since, the old one could not be
   decrypted and the command failed with "A valid password is required". It now goes by the date each
   was stored, names the secret it could not read, and opens a locked store with the default passwords
-  or the new `-VaultPassword`. (#315)
+  or the new `-VaultPassword`. A store that no password opened is reported as that, with the parameter
+  to pass. The dates stored with a password no longer follow the culture of the session, which wrote
+  another year under th-TH or ar-SA. (#315)
 
 - **A SecretStore that could not be read is no longer taken for one nobody has set up.** Every failure
   to read the store's configuration, apart from that of a locked store, was read as a new store, and
   setting up a vault then went on to configure the store that every module of the user shares. The
-  command now ends with the store's own error and changes nothing. `Remove-TestEnvironment
-  -RemoveSecretVault -ResetSecretStore` did nothing for a store that was locked or could not be read,
-  and reported no error: it resets a locked store, and a failed read is in `Errors`. A locked store
-  that is set to prompt is recognised where nobody can be prompted, and no default password is
-  offered to a store that was never set up, which created it. (#322)
+  command now ends with the store's own error and changes nothing. A locked store that is set to
+  prompt is recognised where nobody can be prompted, and no default password is offered to a store
+  that was never set up, which created it. (#322)
 
 - **One failed object no longer ends the AD seed under `-ErrorAction Stop`.** With Stop, a
   service account that could not be created ended `New-ADEnvironment` before it had the step's
