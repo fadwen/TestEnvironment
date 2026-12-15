@@ -26,13 +26,14 @@ the one line a test asserts is empty. Every provider's seed data suite and
 without the copies of it that can sit in its folder: `Get-TestRepositoryFile` does not enter `.git`,
 the staged `out`, or a worktree or clone checked out below the root, which a plain recursive listing
 reads as this repository's own files. A test that walks the whole repository takes its list from it;
-the contract suite and `Get-DocumentedExample.ps1` do. `ModuleConnection.ps1` saves every provider connection
-the module holds and puts it back: a suite that sets `$script:EntraConnection` or any other inside
-`InModuleScope`, or calls a command that does without mocking it, such as `Disconnect-ADEnvironment`,
-calls `Save-TestModuleConnection` in its top-level `BeforeAll` and `Restore-TestModuleConnection` in
-its `AfterAll`, because the shuffled run otherwise hands what it left to a random suite after it,
-and the contract suite fails a file that changes one without both. What a provider connection is,
-and which commands change one, is read from the module's source and not listed:
+the contract suite, `Get-DocumentedExample.ps1` and `AnalyzerGate.ps1` do. `ModuleConnection.ps1`
+saves every provider connection the module holds and puts it back: a suite that sets
+`$script:EntraConnection` or any other inside `InModuleScope`, or calls a command that does without
+mocking it, such as `Disconnect-ADEnvironment`, calls `Save-TestModuleConnection` in its top-level
+`BeforeAll` and `Restore-TestModuleConnection` in its `AfterAll`, because the shuffled run otherwise
+hands what it left to a random suite after it, and the contract suite fails a file that changes one
+without both. What a provider connection is, and which commands change one, is read from the
+module's source and not listed:
 `Get-TestModuleConnectionName` gives the `$script:` variables ending in `Connection` that the source
 names, and the pair saves and restores those and no other variable, so a `TestConnection` a suite
 left in module scope is not touched; `Get-TestModuleConnectionGraph` and
@@ -45,7 +46,10 @@ each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that e
 it should fail. `AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
 of the quality gate: it runs PSScriptAnalyzer again when the analyzer itself ends with an error,
 never for a finding, says which of the two failed the step, and writes the warning of a run that
-recovered as an annotation GitHub Actions shows. `Unit\AnalyzerGate.Tests.ps1` proves each.
+recovered as an annotation GitHub Actions shows. It also lists the files the step analyzes, through
+the walk in `RepositoryFile.ps1` that the contract tests use, so a worktree or clone checked out
+below the repository folder is not analyzed as if it were this repository's code.
+`Unit\AnalyzerGate.Tests.ps1` proves each.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that
