@@ -249,6 +249,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **An unattended AD seed with `-UseSecretStore` stores the passwords for a user who never had a
+  SecretStore.** Setting up a new store asked for a password, so where nobody could be asked the store
+  was not set up, the vault was reported as ready, and every password was refused by it. The store is
+  now set up without a question. When it cannot be, the warning says so and no vault is registered. (#323)
+
 - **The AD teardown opens a locked SecretStore before it removes the stored passwords.** A store with a
   password is locked in every new session, so a teardown in one removed none of them, also when the
   store has one of this module's default passwords. `Remove-TestEnvironment` takes `-VaultPassword` on

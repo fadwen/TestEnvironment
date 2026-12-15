@@ -34,6 +34,7 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
             # A store that is configured with no password, so nothing is configured or unlocked.
             Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None' } }
             Mock Set-SecretStoreConfiguration { }
+            Mock Reset-SecretStore { }
             Mock Unlock-SecretStore { }
             Mock Register-SecretVault { $script:Registered = $true }
             Mock Unregister-SecretVault { }
@@ -77,20 +78,68 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'The shared store' {
 
-        It 'configures a store that nothing has configured' {
+        It 'sets up a store that was never set up, without a question' {
             InModuleScope TestEnvironment {
-                Mock Get-SecretStoreConfiguration {
-                    $message = 'Read and Prompt functionality is not available.'
-                    throw [System.Management.Automation.PSInvalidOperationException]::new($message)
-                }
+                Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false; Authentication = $null } }
                 Mock Test-TestSecretStoreFile { $false }
 
                 $result = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Stop
 
                 $result.VaultCreated | Should-BeTrue
-                Should-Invoke Set-SecretStoreConfiguration -Times 1 -Exactly -ParameterFilter {
-                    $Authentication -eq 'None'
+                $result.VaultConfigured | Should-BeTrue
+                Should-Invoke Reset-SecretStore -Times 1 -Exactly -ParameterFilter {
+                    $Authentication -eq 'None' -and $Interaction -eq 'None' -and $Force
                 }
+                # It asks for a password before it sets up a new store.
+                Should-NotInvoke Set-SecretStoreConfiguration
+            }
+        }
+
+        It 'resets no store whose file exists, whatever its state says' {
+            InModuleScope TestEnvironment {
+                # A reset deletes every secret in the store, so the state alone does not decide.
+                Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false; Authentication = $null } }
+                Mock Test-TestSecretStoreFile { $true }
+
+                { New-ADTestSecretVault -VaultName 'Lab' } | Should-Throw -ExceptionMessage '*its file exists*'
+
+                Should-NotInvoke Reset-SecretStore
+                Should-NotInvoke Register-SecretVault
+            }
+        }
+
+        It 'ends with the error, and registers no vault, when the store could not be set up' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false; Authentication = $null } }
+                Mock Test-TestSecretStoreFile { $false }
+                Mock Reset-SecretStore { Write-Error -Message 'The folder is read-only.' }
+
+                { New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage 'Could not set up SecretStore*The folder is read-only*'
+
+                Should-NotInvoke Register-SecretVault
+            }
+        }
+
+        It 'resets no store that is <State>' -ForEach @(
+            @{ State = 'open'; Locked = $false }
+            @{ State = 'locked'; Locked = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Locked = $Locked } {
+                param($Locked)
+                $script:StoreLocked = $Locked
+                Mock Get-TestSecretStoreState {
+                    [PSCustomObject]@{
+                        Configured = $true
+                        Authentication = 'Password'
+                        Locked = $script:StoreLocked
+                    }
+                }
+                Mock Test-TestSecretStoreFile { $true }
+
+                $null = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Stop
+
+                Should-NotInvoke Reset-SecretStore
             }
         }
 
@@ -115,6 +164,7 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
                 { New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Continue } |
                     Should-Throw -ExceptionMessage '*Could not read the SecretStore configuration*in use*'
 
+                Should-NotInvoke Reset-SecretStore
                 Should-NotInvoke Set-SecretStoreConfiguration
                 Should-NotInvoke Register-SecretVault
             }

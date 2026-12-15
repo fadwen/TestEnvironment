@@ -8,7 +8,9 @@
         Configures the vault with appropriate security settings and access controls.
 
         The SecretStore itself is configured with no authentication for ease of automation,
-        but individual vaults are password-protected for security.
+        but individual vaults are password-protected for security. Only a store that was never set up
+        is configured. When that fails the command ends with the error and registers no vault, because
+        no secret could be written to it.
 
     .PARAMETER VaultName
         Name of the secret vault to create. Defaults to "ADTestEnvironment"
@@ -152,23 +154,32 @@
             Write-Verbose ("SecretStore is already configured (Authentication: $storeAuthentication); " +
                 'leaving it as it is, because the store is shared per user.')
         } else {
+            # Reset-SecretStore and not Set-SecretStoreConfiguration, which first creates a new store
+            # with a password and asks for it, and so fails where nobody can be asked. A reset sets a
+            # new store up without a question. It also deletes every secret of a store that exists,
+            # so the file is looked for once more, right before it.
+            if (Test-TestSecretStoreFile) {
+                throw ('SecretStore reports that it was never set up, and its file exists. Nothing was ' +
+                    'configured or registered, because setting it up would delete the secrets in it.')
+            }
             try {
-                Write-Verbose "Configuring SecretStore with no authentication (passwordless)..."
-                $setSecretStoreConfigurationArgs1 = @{
+                Write-Verbose 'Setting up SecretStore with no authentication (passwordless)...'
+                $newStoreArgs = @{
                     Authentication = 'None'
                     Interaction = 'None'
                     Scope = 'CurrentUser'
+                    Force = $true
                     Confirm = $false
+                    WarningAction = 'SilentlyContinue'
                     ErrorAction = 'Stop'
                 }
-                Set-SecretStoreConfiguration @setSecretStoreConfigurationArgs1
-                Write-Verbose ("Configured SecretStore with no authentication - individual vaults can still be " +
-                    "password protected")
+                Reset-SecretStore @newStoreArgs
+                Write-Verbose 'Set up SecretStore with no authentication.'
             } catch {
-                $configureWarning = ("Could not configure SecretStore automatically: " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). May prompt for password during vault creation.")
-                $result.Warnings.Add($configureWarning)
-                Write-Warning $configureWarning
+                # Ends the step, like a store that could not be unlocked below: a vault registered over
+                # a store that was not set up takes no secret, and would be reported as ready.
+                throw ('Could not set up SecretStore, so no vault was registered: ' +
+                    "$(Get-TestErrorMessage -ErrorRecord $_)")
             }
         }
 
