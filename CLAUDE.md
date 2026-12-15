@@ -488,9 +488,10 @@ seeded. A pipeline and a variable named with `-OutVariable` receive the result b
 ends; a variable assigned from the call is not assigned then and keeps its earlier value, and the
 help says so.
 
-`New-ADEnvironment` takes each step's result from the pipeline rather than assigning the call,
-because a step that writes its result and then ends on its own error under `Stop` would otherwise
-never assign it, and the service account passwords went with it.
+A command that runs steps takes each one's result through `Invoke-TestResultCall` in `Core/`, which
+reads it from the pipeline rather than assigning the call and gives back the error beside it. A step
+that writes its result and then ends on its own error under `Stop` would otherwise never assign it,
+and the service account passwords went with it. `New-ADEnvironment` and `Repair-TestEnvironment` use it.
 
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
 its result outside the `try`, and nothing enforces the rest. The AD steps that `New-ADEnvironment`

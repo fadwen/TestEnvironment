@@ -241,8 +241,11 @@ All notable changes to this module are recorded here. Format follows
 - **`Repair-TestEnvironment` keeps the seed's result when a step fails under `-ErrorAction Stop`.** The
   first error of the seed ended the command: the passwords of the service accounts an AD repair had
   just created were lost, the second verification did not run, and no result was written. The
-  verification now runs, the result is written with the seed's result in it, and the error follows.
-  A second verification that fails no longer costs the result either. (#321)
+  verification now runs, the result is written, and the error follows. `SeedResult` holds the seed's
+  result on Active Directory and Entra; on Authentik, FreeIPA and Okta a step that fails under Stop
+  still ends the seed before it has one. A seed or a second verification that ends on an error no
+  longer ends the repair unless the caller asks for Stop: the error is non-terminating and comes
+  after the result, so a script without a `try` goes on. (#321)
 
 - **`Get-ADTestPasswordFromVault -ServiceAccountName` returns the password that was stored last.** It
   chose by the secret's name, and the names got a prefix, so a password from before that was chosen
