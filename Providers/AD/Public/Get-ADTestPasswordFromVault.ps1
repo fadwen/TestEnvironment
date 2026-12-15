@@ -45,7 +45,9 @@
                     'Install-Module Microsoft.PowerShell.SecretManagement')
             }
 
-            Import-Module Microsoft.PowerShell.SecretManagement -Force
+            # Stop, because a module that is installed and does not load leaves no Get-SecretVault, and
+            # the lookup below would then answer that no vault is registered.
+            Import-Module Microsoft.PowerShell.SecretManagement -Force -ErrorAction Stop
 
             # A lookup that failed is said as such, and not as a vault that is missing: the person
             # asking has usually seeded with the switch and has a vault, and "not found" would

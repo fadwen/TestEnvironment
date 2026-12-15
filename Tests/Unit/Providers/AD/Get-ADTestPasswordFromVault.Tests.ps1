@@ -50,6 +50,30 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'says SecretManagement did not load, and not that the vault is missing' {
+            InModuleScope TestEnvironment {
+                # A module that is installed and does not load reports it as a non-terminating
+                # error, and leaves no Get-SecretVault for the lookup to find.
+                Mock Import-Module {
+                    Write-Error -Message 'The module could not be loaded.' -ErrorId 'ModuleBroken'
+                }
+                Mock Get-TestSecretVault { }
+
+                $caught = $null
+                try {
+                    $readArgs = @{ ServiceAccountName = 'svc-app1'; VaultName = 'Lab'; ErrorAction = 'Continue' }
+                    $null = Get-ADTestPasswordFromVault @readArgs
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.Exception.Message | Should-BeLikeString '*could not be loaded*'
+                $caught.Exception.Message | Should-NotBeLikeString '*not found*'
+                Should-Invoke Get-TestSecretVault -Times 0 -Exactly
+            }
+        }
+
         It 'says a vault lookup that failed failed, and not that the vault is missing' {
             InModuleScope TestEnvironment {
                 # Not the error a vault that is not registered gives: the store could not be read.

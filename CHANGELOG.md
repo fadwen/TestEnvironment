@@ -243,8 +243,10 @@ All notable changes to this module are recorded here. Format follows
   no secret: storing fails that one account rather than writing over a secret that may be there, and
   `Get-ADTestPasswordFromVault` no longer says "No secrets found". When the vaults could not be
   listed, the vault step leaves the default vault where it is rather than taking it from another
-  module. A contract test refuses a name lookup of a vault anywhere but in `Get-TestSecretVault`.
-  (#304)
+  module, and no longer sets up the shared SecretStore again with no password when that store is
+  already configured. A SecretManagement module that is installed and does not load is reported as
+  that by `Get-ADTestPasswordFromVault`. A contract test refuses a `Get-SecretVault` call outside
+  `Get-TestSecretVault` that is anything but a listing under `-ErrorAction Stop`. (#304)
 
 - **`Get-Help New-EntraApplication` names both answers Graph gives a service principal that is asked
   for too early.** It named only the 400 that says the appId "does not reference a valid application

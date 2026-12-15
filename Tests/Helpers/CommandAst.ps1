@@ -1573,3 +1573,65 @@ function Get-TestCutShortFormat {
         }
     }
 }
+
+
+function Get-TestUnsafeVaultLookup {
+    <#
+    .SYNOPSIS
+    Gets the Get-SecretVault calls that could read a failure as no vault.
+
+    .DESCRIPTION
+    One form of the call is accepted: Get-SecretVault -ErrorAction Stop, which lists every vault
+    and throws when it cannot. Every other form is reported, whether it names a vault by a
+    parameter, by position or from the pipeline, is splatted, shortens or omits -ErrorAction, or
+    gives it another value. A call is judged on how it is written and not on how it binds, so the
+    answer is the same where SecretManagement is not installed. A name with a module in front of
+    it is the same command.
+
+    .PARAMETER Ast
+    The parsed source to read.
+
+    .EXAMPLE
+    Get-TestUnsafeVaultLookup -Ast $source.Ast
+
+    Emits the line of each call that is not a listing under -ErrorAction Stop.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Int32. The line of each call reported.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $language = 'System.Management.Automation.Language'
+    $calls = $Ast.FindAll({
+            param($node)
+            $node -is "$language.CommandAst" -and $null -ne $node.GetCommandName() -and
+            $node.GetCommandName().Split([char]'\')[-1] -eq 'Get-SecretVault'
+        }, $true)
+
+    foreach ($call in $calls) {
+        $value = $null
+        $elements = @($call.CommandElements | Select-Object -Skip 1)
+        $isPreference = ($elements.Count -gt 0 -and $elements[0] -is "$language.CommandParameterAst" -and
+            $elements[0].ParameterName -eq 'ErrorAction')
+        if ($isPreference -and $elements.Count -eq 1) {
+            $value = $elements[0].Argument
+        } elseif ($isPreference -and $elements.Count -eq 2 -and $null -eq $elements[0].Argument) {
+            $value = $elements[1]
+        }
+
+        $isStop = $value -is "$language.StringConstantExpressionAst" -and $value.Value -eq 'Stop'
+        $isFirst = ($call.Parent -isnot "$language.PipelineAst" -or
+            [object]::ReferenceEquals($call.Parent.PipelineElements[0], $call))
+        if (-not ($isStop -and $isFirst)) {
+            $call.Extent.StartLineNumber
+        }
+    }
+}
