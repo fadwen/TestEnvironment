@@ -4,7 +4,8 @@
     Writing the account's API credential record. It goes through the shared record writer, so what
     this suite pins is what the wrapper names: the public fields, the field the client secret goes
     into, its name in a vault, and the vault and password of the caller. Import-OneLoginCredential
-    reads each record back, so the two cannot drift apart. The records are written for real, into TestDrive; the vault is mocked.
+    reads each record back, so the two cannot drift apart. The records are written for real, into
+    TestDrive; the vault is mocked.
 #>
 
 BeforeAll {
@@ -98,7 +99,11 @@ Describe 'Export-OneLoginCredential' -Tag 'Unit', 'Private', 'Safety' {
             # its own cannot be opened.
             InModuleScope TestEnvironment {
                 $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
-                $vaultArgs = @{ UseSecretStore = $true; VaultName = 'LabVault'; VaultPassword = $script:OwnPassword }
+                $vaultArgs = @{
+                    UseSecretStore = $true
+                    VaultName = 'LabVault'
+                    VaultPassword = $script:OwnPassword
+                }
 
                 $written = Export-OneLoginCredential @script:ExportArgs @vaultArgs -Confirm:$false
 
