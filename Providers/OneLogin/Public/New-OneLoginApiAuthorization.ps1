@@ -111,20 +111,25 @@ function New-OneLoginApiAuthorization {
         foreach ($client in (& $list "api_authorizations/$($server.id)/clients")) { $linked[[string]$client.app_id] = @($client.scopes | ForEach-Object { [string]$_.value }) }
         foreach ($entry in (& $split $row.Clients)) {
             $appKey, $scopeList = $entry -split '=', 2
-            $app = $appByName[$appNameByKey[$appKey]]
-            if (-not $app) {
+            $appName = $appNameByKey[$appKey]
+            $app = $appByName[$appName]
+            # A preview made no app and no scope, so there a missing one is no error.
+            if (-not $app -and -not $WhatIfPreference) {
                 $errors.Add("App '$appKey' for API authorization $name does not exist, or is not seeded; run New-OneLoginApp first")
                 continue
             }
             $wanted = @(([string]$scopeList -split ' ') | Where-Object { $_ })
             $scopeIds = @($wanted | ForEach-Object { if ($scopeByValue.ContainsKey($_)) { [long]$scopeByValue[$_].id } })
-            if ($scopeIds.Count -ne $wanted.Count) {
+            if ($scopeIds.Count -ne $wanted.Count -and -not $WhatIfPreference) {
                 $errors.Add("App '$appKey' is granted a scope that API authorization $name does not have")
                 continue
             }
-            $have = if ($linked.ContainsKey([string]$app.id)) { @($linked[[string]$app.id]) } else { $null }
+            $have = $null
+            if ($app -and $linked.ContainsKey([string]$app.id)) { $have = @($linked[[string]$app.id]) }
             if ($null -ne $have -and @($wanted | Where-Object { $have -notcontains $_ }).Count -eq 0) { continue }
-            if (-not $PSCmdlet.ShouldProcess("$name <- $($app.name)", 'Let a OneLogin app ask for an API')) { continue }
+            if (-not $PSCmdlet.ShouldProcess("$name <- $appName", 'Let a OneLogin app ask for an API')) {
+                continue
+            }
             try {
                 if ($null -eq $have) {
                     $null = Invoke-OneLoginRequest -Method POST -Path "api_authorizations/$($server.id)/clients" -Body @{ app_id = [long]$app.id; scopes = $scopeIds } -Connection $connection

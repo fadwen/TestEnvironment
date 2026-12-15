@@ -578,10 +578,12 @@ add members the data never lists. The result shape is built only by `New-TestEnv
 own the failed checks, by the `$script:<Provider>RepairStep` map each provider declares in its
 `Initialize.ps1` (`Step`, check name to step, and `Always`, the steps every repair needs around it),
 and never removes anything - an object the module owns that the data does not describe is reported
-and left for teardown. A verifier that works out its expected memberships from the accounts that exist,
-as AD's does with its group rules, passes them while an account is missing, so such a map also has
-`Membership`: the step that writes memberships and the steps it has to follow. `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a
-map that does not cover every judged check, so a new check has to say which step puts it back.
+and left for teardown. A verifier that works out its expected memberships from what exists, as AD's
+does with its group rules, passes the ones that hang on a missing object, so such a map also has
+`Membership`: the step that writes memberships and the steps it has to follow. `Devices` is one of
+them although no computer is in a group: `Mobile Device Users` takes its members from the owners of
+the mobile devices. `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map
+that does not cover every judged check, so a new check has to say which step puts it back.
 
 `Compare-TestEnvironment` is the cross-provider half: each provider's `Get-<Provider>IdentitySnapshot`
 reduces the users teardown would find to a `TestIdentity` whose `Key` is the login with that
@@ -596,7 +598,11 @@ SecretStore configuration is per user. One machine has one store shared by every
 has ever configured it, and each of the three earlier modules had its own default password.
 `Core/Initialize-TestSecretVault.ps1` tries this module's default and then each legacy one,
 so a store configured by any of them still opens. Removing a vault must unregister it without
-resetting the store other modules share; `Remove-ADTestSecretVault.Tests.ps1` pins that.
+resetting the store other modules share, and unregister it last, only when every secret this module
+stored is gone: the registration is what the next teardown finds them by. The order looks like one
+to simplify, and a vault unregistered first left the passwords behind under a result with no errors.
+`Remove-ADTestSecretVault.Tests.ps1` pins both. `-Keep ServiceAccounts` leaves the vault alone, because
+a password whose account exists is never generated again, and refuses `-ResetSecretStore`.
 
 Credential records live under `~/.testenvironment`, with read-only fallbacks to the folders
 the earlier modules wrote. `Core/Get-TestCredentialRoot.ps1` is the one place that folder is

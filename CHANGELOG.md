@@ -18,8 +18,14 @@ All notable changes to this module are recorded here. Format follows
 
 - **The AD teardown keeps the vault registered when it could not remove every password from it.** It
   unregistered the vault all the same, so the next run found no vault and reported nothing, with the
-  passwords still in the store. `VaultsRemoved` is then 0, the error says that the vault stays, and
-  another run finishes the work. (#332)
+  passwords still in the store. `VaultsRemoved` is then 0, and the error says that the vault stays and
+  what to do: run again once the cause is put right, or, for a password that can no longer be
+  decrypted, drop the registration with `Unregister-SecretVault` or empty the store with
+  `-ResetSecretStore`. (#332)
+
+- **`Remove-TestEnvironment -Keep ServiceAccounts` refuses `-ResetSecretStore` on Active Directory.** The
+  reset deletes the passwords of the accounts that are kept. The command ends with an error before it
+  removes anything. (#332)
 
 - **The FreeIPA seed names the method in the error of a member it could not add.** The errors of the
   group, host group, host and user steps read as those of every other step: "Could not add to group
@@ -253,20 +259,32 @@ All notable changes to this module are recorded here. Format follows
   or console text, so a script with `-ErrorAction Stop` went on as if the seed had worked. Every step is
   still run and the `-PassThru` result still returned; the errors follow it. (#330)
 
-- **`Repair-TestEnvironment` puts an Active Directory account back into its groups.** A user, service
-  account or computer that had been deleted came back in no group, and the repair ended with "Not
-  repaired: 1 check(s) still fail (Group memberships)" until it was run a second time. The groups step
-  now runs after the step that re-creates the account, unless `-SkipMembership` is passed. (#324)
+- **`New-TestEnvironment -WhatIf` on a PingOne environment or OneLogin account that is not seeded reports no
+  failure.** The preview makes nothing, so the later steps counted every population, group and role as
+  missing: more than 300 entries, and steps shown as failed. They are no longer errors in a preview, and
+  the PingOne users and the OneLogin mappings, app rules and hook are now among the lines it prints. (#330)
+
+- **`Repair-TestEnvironment` puts an Active Directory account back into its groups.** A user or service
+  account that had been deleted came back in no group, and the repair ended with "Not repaired: 1
+  check(s) still fail (Group memberships)" until it was run a second time. The same happened when a
+  repair created the mobile devices that a seed had missed: `Mobile Device Users` takes its members from
+  the people who own those devices, and it was left without them. The groups step now runs after each
+  of those steps, unless `-SkipMembership` is passed. (#324)
 
 - **An unattended AD seed with `-UseSecretStore` stores the passwords for a user who never had a
   SecretStore.** Setting up a new store asked for a password, so where nobody could be asked the store
   was not set up, the vault was reported as ready, and every password was refused by it. The store is
-  now set up without a question. When it cannot be, the warning says so and no vault is registered. (#323)
+  now set up without a question, with the password in `-VaultPassword` when one is given and with no
+  password otherwise. When it cannot be, the warning says so and no vault is registered. (#323)
 
 - **The AD teardown opens a locked SecretStore before it removes the stored passwords.** A store with a
   password is locked in every new session, so a teardown in one removed none of them, also when the
   store has one of this module's default passwords. `Remove-TestEnvironment` takes `-VaultPassword` on
   Active Directory for a store with a password of its own. (#332)
+
+- **`Remove-TestEnvironment -Keep ServiceAccounts` keeps the passwords of the accounts it keeps.** On Active
+  Directory it deleted them from the SecretStore and unregistered the vault, and no later run can
+  generate them again. The vault is now left alone. (#332)
 
 - **A failed call for the member managers no longer ends the FreeIPA seed step.** When the realm did not
   answer one, the group, host group or user step ended without its result and its recorded errors, and

@@ -151,25 +151,30 @@ function New-PingOneApplication {
             $resourceName = $resourceNameByKey[$resourceKey]
             $resource = $null
             if ($resourceName) { $resource = $resourceByName[$resourceName] }
-            if (-not $resource) {
+            # A preview made no resource and no scope, so there a missing one is no error.
+            if (-not $resource -and -not $WhatIfPreference) {
                 $message = ("Resource '$resourceKey' for application $name does not exist; " +
                     'run New-PingOneResource first')
                 $errors.Add($message)
                 continue
             }
 
-            if (@($existingGrants | Where-Object { $_.resource.id -eq $resource.id })) { continue }
+            $granted = @($existingGrants | Where-Object { $resource -and $_.resource.id -eq $resource.id })
+            if ($granted.Count -gt 0) { continue }
 
-            $scopeObjects = @(Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")
+            $scopeObjects = @()
+            if ($resource) {
+                $scopeObjects = @(Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")
+            }
             $wanted = foreach ($scopeName in $scopesByResource[$resourceKey]) {
                 $match = @($scopeObjects | Where-Object { $_.name -eq $scopeName })
                 if ($match) {
                     @{ id = $match[0].id }
-                } else {
+                } elseif (-not $WhatIfPreference) {
                     $errors.Add("Scope '$scopeName' on $resourceName does not exist for application $name")
                 }
             }
-            if (@($wanted).Count -eq 0) { continue }
+            if (@($wanted).Count -eq 0 -and -not $WhatIfPreference) { continue }
 
             if (-not $PSCmdlet.ShouldProcess("$name -> $resourceName", 'Grant PingOne resource scopes')) {
                 continue

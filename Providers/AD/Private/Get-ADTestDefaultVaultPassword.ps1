@@ -18,11 +18,10 @@
         module can read the password. That is an acceptable trade for a lab, and it is the
         reason PSAvoidUsingConvertToSecureStringWithPlainText firing here was noise rather
         than a finding. It would NOT be acceptable anywhere real - which is why callers can
-        pass -VaultPassword and skip this entirely, and why -AllowPlaintextVault exists for
-        anyone who would rather have no password than a known one.
+        pass -VaultPassword and skip this entirely.
 
     .EXAMPLE
-        $vaultParams.Password = Get-ADTestDefaultVaultPassword
+        $resetArgs.Password = Get-ADTestDefaultVaultPassword
 
         DESCRIPTION: Uses the documented default when no password was supplied
         OUTPUT: A read-only SecureString

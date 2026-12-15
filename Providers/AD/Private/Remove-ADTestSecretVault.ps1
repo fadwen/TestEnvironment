@@ -305,8 +305,12 @@
                 if ($notCleared.Count -gt 0 -and -not $result.SecretStoreReset) {
                     $result.Errors.AddRange($notCleared)
                     if ($vaultApproved) {
-                        $result.Errors.Add("Vault '$VaultName' stays registered, so that another teardown can " +
-                            'remove the secrets that are left in it.')
+                        $result.Errors.Add("Vault '$VaultName' stays registered, because secrets of this module " +
+                            'are left in it. Put the cause right and run the teardown again, with ' +
+                            '-VaultPassword when the store is locked. A secret that can no longer be decrypted ' +
+                            "cannot be removed that way: Unregister-SecretVault -Name '$VaultName' drops the " +
+                            'registration alone, and -ResetSecretStore deletes every secret in the store, ' +
+                            'those of other tools too.')
                     }
                 } elseif ($vaultApproved) {
                     try {

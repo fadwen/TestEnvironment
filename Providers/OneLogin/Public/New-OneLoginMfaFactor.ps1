@@ -38,6 +38,12 @@ function New-OneLoginMfaFactor {
     foreach ($row in $rows) {
         $login = Resolve-OneLoginSeedName -Key $row.Key -Kind Username -Connection $connection
         $user = $seededByLogin[$login.ToLowerInvariant()]
+        if (-not $user -and $WhatIfPreference) {
+            # A preview made no person, and OneLogin says which factors it offers for a person who
+            # exists only, so nothing can be said about this row.
+            $skipped.Add("${login}: not created yet, so the factors the account offers are not known")
+            continue
+        }
         if (-not $user) { $errors.Add("$login is not seeded; run New-OneLoginUser first"); continue }
 
         # Which factors the account offers this person. The seed does not turn a factor on: that is an

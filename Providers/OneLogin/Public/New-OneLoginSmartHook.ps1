@@ -56,8 +56,14 @@ function New-OneLoginSmartHook {
             $skipped.Add($row.Key)
             continue
         }
-        $role = $roleByName[$roleNameByKey[$row.Role]]
-        if (-not $role) { $errors.Add("Role '$($row.Role)' for hook $($row.Key) does not exist, or is not one the seed may use; run New-OneLoginRole first"); continue }
+        $roleName = $roleNameByKey[$row.Role]
+        $role = $roleByName[$roleName]
+        # A preview made no role, so there a missing one is no error.
+        if (-not $role -and -not $WhatIfPreference) {
+            $errors.Add(("Role '$($row.Role)' for hook $($row.Key) does not exist, or is not one the seed " +
+                    'may use; run New-OneLoginRole first'))
+            continue
+        }
 
         # Always disabled, and always gated on a seeded role, so that even if somebody enabled it, it
         # would run for seeded people and nobody else. Neither has a parameter.
@@ -88,7 +94,8 @@ function New-OneLoginSmartHook {
             continue
         }
 
-        if (-not $PSCmdlet.ShouldProcess("$($row.Type) hook gated on $($role.name)", 'Create OneLogin Smart Hook')) { continue }
+        $hookTarget = "$($row.Type) hook gated on $roleName"
+        if (-not $PSCmdlet.ShouldProcess($hookTarget, 'Create OneLogin Smart Hook')) { continue }
         try {
             $result = Invoke-OneLoginRequest -Method POST -Path 'hooks' -Body $body -Connection $connection
             $created.Add([PSCustomObject]@{ Key = $row.Key; Id = $result.id; Type = $row.Type })

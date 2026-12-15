@@ -248,18 +248,19 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'runs the groups step after the AD <Step> step puts an account back' -ForEach @(
-            @{ Step = 'Users'; Check = 'Users' }
-            @{ Step = 'ServiceAccounts'; Check = 'Service accounts' }
-            @{ Step = 'Devices'; Check = 'Computers' }
+        It 'runs the groups step after the AD <Step> step, because <Reason>' -ForEach @(
+            @{ Step = 'Users'; Check = 'Users'; Reason = 'the user belongs in groups' }
+            @{ Step = 'ServiceAccounts'; Check = 'Service accounts'; Reason = 'the account belongs in groups' }
+            @{ Step = 'Devices'; Check = 'Computers'; Reason = 'the owner of a device belongs in a group' }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Step = $Step; Check = $Check } {
                 param($Step, $Check)
                 $script:ActiveProvider = 'AD'
                 $script:MissingCheck = $Check
                 $script:Ran = [System.Collections.Generic.List[string]]::new()
-                # As the verifier behaves: the account is expected in its group only once it exists,
-                # and is in it only once the groups step has run after that.
+                # As the verifier behaves: the account, or the owner of the device, is expected in the
+                # group only once the missing object exists, and is in it only once the groups step
+                # has run after that.
                 Mock Test-ADEnvironment {
                     $exists = $script:Ran.Count -gt 0
                     $expected = @(if ($exists) { 'group <- account' })

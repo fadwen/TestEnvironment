@@ -83,8 +83,8 @@ function Repair-TestEnvironment {
             $result.Repaired = $false
             return [PSCustomObject]$result
         }
-        # A provider that works out the expected memberships from the accounts that exist cannot fail
-        # them for one that is missing, so its map names the steps that can put such an account back.
+        # A provider that works out the expected memberships from what exists cannot fail the ones that
+        # hang on a missing object, so its map names the steps whose objects decide who is in a group.
         if (-not $SkipMembership -and $map.ContainsKey('Membership')) {
             $restoresMember = @($map.Membership.After | Where-Object { $steps.Contains($_) }).Count -gt 0
             if ($restoresMember -and -not $steps.Contains($map.Membership.Step)) {
@@ -115,8 +115,8 @@ function Repair-TestEnvironment {
         # What ends either call is kept until this command's own result is written. The AD, Entra,
         # PingOne and OneLogin seeds write their result before the errors of their steps, so it is here
         # also when they end on one, and the passwords of the accounts an AD repair created are nowhere
-        # else. Authentik,
-        # FreeIPA and Okta write the error of a step as it fails, and under Stop end without a result.
+        # else. Authentik, FreeIPA and Okta write the error of a step as it fails, and under Stop end
+        # without a result.
         $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         $seedCall = Invoke-TestResultCall -Call { & $seed @seedArguments }
         $result.SeedResult = $seedCall.Result

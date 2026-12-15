@@ -23,9 +23,10 @@ $script:ADTestEdgeCaseOUName = 'EdgeCases'
 # Which seed step owns each check Test-ADEnvironment judges, for Repair-TestEnvironment, and the
 # step that runs alongside any repair: the OU structure, so a re-created object has a container.
 # Memberships live on the groups step, which evaluates every rule. The verifier evaluates the same
-# rules against the accounts that exist, so nothing expects a missing account in a group and its
-# memberships pass. Membership names the steps after which the groups step has to run as well, or the
-# account comes back in no group.
+# rules against what exists, so the memberships that hang on a missing object pass. Membership names
+# the steps after which the groups step has to run as well. Users and ServiceAccounts: the account
+# would come back in no group. Devices: no computer is in a group, but a DeviceOwner rule takes the
+# members of its group from the owners of the computers, so a computer that is created adds one.
 $script:ADRepairStep = @{
     Step = @{
         'Users' = 'Users'
