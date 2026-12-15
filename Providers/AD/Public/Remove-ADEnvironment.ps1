@@ -19,6 +19,9 @@
         directory entries for people that are not accounts. Every other provider in this
         module has this parameter and Active Directory did not, so
         `Remove-TestEnvironment -Keep Users` worked against four directories and not the fifth.
+        ServiceAccounts also leaves the vault and the passwords stored in it alone, because nothing
+        can generate the password of an account that exists again. It is refused together with
+        -ResetSecretStore, which would delete those passwords.
 
     .PARAMETER RemoveOUs
         Also removes the test OU structure (WARNING: This is destructive). An OU that this
@@ -28,8 +31,10 @@
 
     .PARAMETER VaultName
         Name of the SecretStore vault to remove. Defaults to "ADTestEnvironment". The vault stays
-        registered, with an error, when a secret this module stored in it could not be removed, so
-        that another run can finish.
+        registered, with an error, when a secret this module stored in it could not be removed.
+        Another run finishes once the cause is put right. A secret that can no longer be decrypted
+        is never removed that way: Unregister-SecretVault drops the registration alone, and
+        -ResetSecretStore empties the store.
 
     .PARAMETER VaultPassword
         Opens a SecretStore that is locked with a password of its own, so that the stored service
@@ -47,7 +52,7 @@
         authentication, so it opens without a password. A locked store is reset as well, also when
         its password is not one that this module knows.
         WARNING: every SecretStore vault of the user shares that store, so this also deletes the
-        secrets of other modules and tools.
+        secrets of other modules and tools. Refused together with -Keep ServiceAccounts.
 
     .PARAMETER GlobalVault
         Create/remove vault at AllUsers scope instead of CurrentUser scope.
@@ -152,6 +157,18 @@
         # Module scope outlives the call, so a run that was cancelled would otherwise leave
         # this set and silently cancel the next one.
         $script:RemoveCancelled = $false
+
+        # Refused before anything is read or deleted. One asks to keep the accounts and the other
+        # to delete their passwords, and no later run could undo a wrong guess.
+        if ($ResetSecretStore -and 'ServiceAccounts' -in $Keep) {
+            $exception = [System.ArgumentException]::new(
+                '-ResetSecretStore deletes every secret in the SecretStore, the passwords of the service ' +
+                'accounts that -Keep ServiceAccounts keeps among them. Nothing was removed. Leave one of ' +
+                'the two out.')
+            $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                    $exception, 'ADTestKeepAndResetSecretStore', $category, $Keep))
+        }
 
         # Get domain information
         $domain = Get-ADTestDomain
@@ -967,79 +984,87 @@
                 }
             }
 
-            # Remove SecretStore vault if it exists
-            try {
-                Write-TestMessage -Message "Checking for SecretStore vault removal..." -Type Info
-
-                # Asked about only when there is something to do: a vault to remove, or the store
-                # to reset under -ResetSecretStore, which Remove-ADTestSecretVault does whether or
-                # not the vault is still there. The question is not gated by anything discovery
-                # found, so on a machine with no vault it was the one ShouldProcess a run reached
-                # whatever the domain held. The lookup is the one Remove-ADTestSecretVault makes.
-                #
-                # A lookup that failed is not a vault that is absent. Like the directory searches
-                # above, it means this step does not know what it left behind, so it is reported
-                # and the step does nothing more: neither the removal nor the reset is attempted
-                # on a store that could not be read.
-                $existingVault = $null
-                $vaultLookupFailed = $false
+            # Remove SecretStore vault if it exists. A kept service account keeps its password, and
+            # with it the vault: a later seed skips an account that exists and stores nothing for it.
+            if ('ServiceAccounts' -in $Keep) {
+                Write-Host ("  SecretStore vault '$VaultName' is left alone with the passwords of the kept " +
+                    'service accounts') -ForegroundColor Yellow
+            } else {
                 try {
-                    $existingVault = Get-TestSecretVault -VaultName $VaultName
-                } catch {
-                    $vaultLookupFailed = $true
-                    Write-Warning "Error looking for SecretStore vault '$VaultName': $($_.Exception.Message)"
-                    $script:Errors.Add("SecretStore vault search error: $($_.Exception.Message)")
-                }
+                    Write-TestMessage -Message "Checking for SecretStore vault removal..." -Type Info
 
-                # Same fix as the AD guards above. This one mattered doubly: with -Force the
-                # short-circuit meant Remove-ADTestSecretVault was invoked for real under
-                # -WhatIf, destroying stored secrets during what was meant to be a preview.
-                $vaultAction = @(
-                    if ($null -ne $existingVault) {
-                        'Remove the vault and the secrets this module stored in it'
-                    } elseif (-not $vaultLookupFailed) {
-                        Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
-                    }
-                    if ($ResetSecretStore) {
-                        'Delete every secret in the SecretStore and reset it to no authentication'
-                    }
-                ) -join '; '
-                $hasVaultWork = -not $vaultLookupFailed -and ($null -ne $existingVault -or $ResetSecretStore)
-                if ($hasVaultWork -and $PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", $vaultAction)) {
-                    $removeADTestSecretVaultArgs2 = @{
-                        VaultName = $VaultName
-                        VaultPassword = $VaultPassword
-                        Force = $Force
-                        ResetSecretStore = $ResetSecretStore
-                        GlobalVault = $GlobalVault
-                    }
-                    $vaultResult = Remove-ADTestSecretVault @removeADTestSecretVaultArgs2
-
-                    # Counted on its own: a vault stays registered when some of its secrets are left.
-                    $script:SecretsRemoved += $vaultResult.SecretsRemoved
-                    if ($vaultResult.VaultRemoved) {
-                        $script:VaultsRemoved++
-                        Write-Host "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
-                        Write-Host "  Removed $($vaultResult.SecretsRemoved) stored secrets" -ForegroundColor Green
-                    }
-                    # Reported on its own: under -ResetSecretStore the store is reset whether or
-                    # not there was a vault to remove. A vault that was not found has been
-                    # reported above, before the question.
-                    if ($vaultResult.SecretStoreReset) {
-                        $resetDone = '  Deleted every secret in the SecretStore and reset it to no authentication'
-                        Write-Host $resetDone -ForegroundColor Green
+                    # Asked about only when there is something to do: a vault to remove, or the store
+                    # to reset under -ResetSecretStore, which Remove-ADTestSecretVault does whether or
+                    # not the vault is still there. The question is not gated by anything discovery
+                    # found, so on a machine with no vault it was the one ShouldProcess a run reached
+                    # whatever the domain held. The lookup is the one Remove-ADTestSecretVault makes.
+                    #
+                    # A lookup that failed is not a vault that is absent. Like the directory searches
+                    # above, it means this step does not know what it left behind, so it is reported
+                    # and the step does nothing more: neither the removal nor the reset is attempted
+                    # on a store that could not be read.
+                    $existingVault = $null
+                    $vaultLookupFailed = $false
+                    try {
+                        $existingVault = Get-TestSecretVault -VaultName $VaultName
+                    } catch {
+                        $vaultLookupFailed = $true
+                        Write-Warning "Error looking for SecretStore vault '$VaultName': $($_.Exception.Message)"
+                        $script:Errors.Add("SecretStore vault search error: $($_.Exception.Message)")
                     }
 
-                    if ($vaultResult.Errors.Count -gt 0) {
-                        $vaultResult.Errors | ForEach-Object {
-                            Write-Warning "Vault removal error: $_"
-                            $script:Errors.Add("Vault removal: $_")
+                    # Same fix as the AD guards above. This one mattered doubly: with -Force the
+                    # short-circuit meant Remove-ADTestSecretVault was invoked for real under
+                    # -WhatIf, destroying stored secrets during what was meant to be a preview.
+                    $vaultAction = @(
+                        if ($null -ne $existingVault) {
+                            'Remove the vault and the secrets this module stored in it'
+                        } elseif (-not $vaultLookupFailed) {
+                            Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
+                        }
+                        if ($ResetSecretStore) {
+                            'Delete every secret in the SecretStore and reset it to no authentication'
+                        }
+                    ) -join '; '
+                    $hasVaultWork = -not $vaultLookupFailed -and ($null -ne $existingVault -or $ResetSecretStore)
+                    $vaultTarget = "SecretStore Vault: $VaultName"
+                    if ($hasVaultWork -and $PSCmdlet.ShouldProcess($vaultTarget, $vaultAction)) {
+                        $removeADTestSecretVaultArgs2 = @{
+                            VaultName = $VaultName
+                            VaultPassword = $VaultPassword
+                            Force = $Force
+                            ResetSecretStore = $ResetSecretStore
+                            GlobalVault = $GlobalVault
+                        }
+                        $vaultResult = Remove-ADTestSecretVault @removeADTestSecretVaultArgs2
+
+                        # Counted on its own: a vault stays registered when some of its secrets are left.
+                        $script:SecretsRemoved += $vaultResult.SecretsRemoved
+                        if ($vaultResult.VaultRemoved) {
+                            $script:VaultsRemoved++
+                            Write-Host "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
+                            Write-Host ("  Removed $($vaultResult.SecretsRemoved) stored " +
+                                'secrets') -ForegroundColor Green
+                        }
+                        # Reported on its own: under -ResetSecretStore the store is reset whether or
+                        # not there was a vault to remove. A vault that was not found has been
+                        # reported above, before the question.
+                        if ($vaultResult.SecretStoreReset) {
+                            Write-Host ('  Deleted every secret in the SecretStore and reset it to no ' +
+                                'authentication') -ForegroundColor Green
+                        }
+
+                        if ($vaultResult.Errors.Count -gt 0) {
+                            $vaultResult.Errors | ForEach-Object {
+                                Write-Warning "Vault removal error: $_"
+                                $script:Errors.Add("Vault removal: $_")
+                            }
                         }
                     }
+                } catch {
+                    Write-Warning "Error during vault removal: $($_.Exception.Message)"
+                    $script:Errors.Add("Vault removal process error: $($_.Exception.Message)")
                 }
-            } catch {
-                Write-Warning "Error during vault removal: $($_.Exception.Message)"
-                $script:Errors.Add("Vault removal process error: $($_.Exception.Message)")
             }
 
             # Create summary
