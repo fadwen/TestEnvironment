@@ -83,6 +83,14 @@ function Repair-TestEnvironment {
             $result.Repaired = $false
             return [PSCustomObject]$result
         }
+        # A provider that works out the expected memberships from the accounts that exist cannot fail
+        # them for one that is missing, so its map names the steps that can put such an account back.
+        if (-not $SkipMembership -and $map.ContainsKey('Membership')) {
+            $restoresMember = @($map.Membership.After | Where-Object { $steps.Contains($_) }).Count -gt 0
+            if ($restoresMember -and -not $steps.Contains($map.Membership.Step)) {
+                $steps.Add($map.Membership.Step)
+            }
+        }
         foreach ($always in @($map.Always)) { if (-not $steps.Contains($always)) { $steps.Add($always) } }
 
         # The orchestrator takes what to leave out; the rest of its steps are the ones to run.

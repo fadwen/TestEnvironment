@@ -37,6 +37,10 @@ Directory, because a repaired object has to have a container and land in it. A t
 provider's map to covering every check its verifier judges, so a check cannot be added without saying
 which step puts it back.
 
+On Active Directory a repair that runs the user, service account or device step also runs the groups
+step, which puts a re-created account back into its groups. The group rules are evaluated against the
+accounts that exist, so the first verification cannot report the memberships of one that is missing.
+
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
 
@@ -94,7 +98,8 @@ on both sides and lists what a second look should be about.
 
 ### -SkipMembership
 
-Verify without reading memberships, before and after, which is the expensive part.
+Verify without reading memberships, before and after, which is the expensive part. On Active Directory
+an account that is put back then stays without its group memberships, unless a group is missing as well.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

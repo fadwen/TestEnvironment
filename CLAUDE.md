@@ -576,7 +576,9 @@ add members the data never lists. The result shape is built only by `New-TestEnv
 own the failed checks, by the `$script:<Provider>RepairStep` map each provider declares in its
 `Initialize.ps1` (`Step`, check name to step, and `Always`, the steps every repair needs around it),
 and never removes anything - an object the module owns that the data does not describe is reported
-and left for teardown. `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a
+and left for teardown. A verifier that works out its expected memberships from the accounts that exist,
+as AD's does with its group rules, passes them while an account is missing, so such a map also has
+`Membership`: the step that writes memberships and the steps it has to follow. `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a
 map that does not cover every judged check, so a new check has to say which step puts it back.
 
 `Compare-TestEnvironment` is the cross-provider half: each provider's `Get-<Provider>IdentitySnapshot`

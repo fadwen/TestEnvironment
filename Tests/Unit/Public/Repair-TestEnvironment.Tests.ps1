@@ -248,6 +248,66 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'runs the groups step after the AD <Step> step puts an account back' -ForEach @(
+            @{ Step = 'Users'; Check = 'Users' }
+            @{ Step = 'ServiceAccounts'; Check = 'Service accounts' }
+            @{ Step = 'Devices'; Check = 'Computers' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Step = $Step; Check = $Check } {
+                param($Step, $Check)
+                $script:ActiveProvider = 'AD'
+                $script:MissingCheck = $Check
+                $script:Ran = [System.Collections.Generic.List[string]]::new()
+                # As the verifier behaves: the account is expected in its group only once it exists,
+                # and is in it only once the groups step has run after that.
+                Mock Test-ADEnvironment {
+                    $exists = $script:Ran.Count -gt 0
+                    $expected = @(if ($exists) { 'group <- account' })
+                    $found = @(if ($script:Ran -contains 'Groups') { 'group <- account' })
+                    $account = @(if ($exists) { 'account' })
+                    $checks = @(
+                        New-TestEnvironmentCheck -Name $script:MissingCheck -Expected 'account' -Found $account
+                        New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expected -Found $found
+                    )
+                    [PSCustomObject]@{
+                        Passed = @($checks | Where-Object { -not $_.Passed }).Count -eq 0
+                        Checks = $checks
+                    }
+                }
+                Mock New-ADEnvironment {
+                    $known = (Get-Command -Name New-ADEnvironment).Parameters['Skip'].Attributes |
+                        Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
+                    foreach ($name in $known.ValidValues) {
+                        if ($Skip -notcontains $name) { $script:Ran.Add($name) }
+                    }
+                    [PSCustomObject]@{ PSTypeName = 'ADEnvironmentResult' }
+                }
+
+                $result = Repair-TestEnvironment
+
+                @($result.Before.Checks | Where-Object { -not $_.Passed }).Name | Should-Be $Check
+                @($result.StepsRun) -join ',' | Should-Be "OUStructure,$Step,Groups"
+                $result.Repaired | Should-BeTrue
+            }
+        }
+
+        It 'leaves the AD groups step out under -SkipMembership' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = 'AD'
+                Mock Test-ADEnvironment {
+                    [PSCustomObject]@{
+                        Passed = $false
+                        Checks = @(New-TestEnvironmentCheck -Name 'Users' -Expected 'a' -Found @())
+                    }
+                }
+                Mock New-ADEnvironment { }
+
+                $result = Repair-TestEnvironment -SkipMembership -WhatIf
+
+                @($result.StepsRun) -join ',' | Should-Be 'OUStructure,Users'
+            }
+        }
+
         It 'names the steps and runs none of them under -WhatIf' {
             InModuleScope TestEnvironment {
                 $script:Verdicts.Add($script:Failing)
@@ -535,7 +595,9 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
             ($uncovered -join ', ') | Should-Be ''
 
             $steps = @(@((Get-Command -Name ('New-{0}Environment' -f $Provider)).Parameters['Skip'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] })[0].ValidValues)
-            $unknown = @(@($map.Step.Values) + @($map.Always) | Sort-Object -Unique | Where-Object { $steps -notcontains $_ })
+            $membership = @(if ($map.ContainsKey('Membership')) { $map.Membership.Step; $map.Membership.After })
+            $named = @($map.Step.Values) + @($map.Always) + $membership
+            $unknown = @($named | Sort-Object -Unique | Where-Object { $steps -notcontains $_ })
             ($unknown -join ', ') | Should-Be ''
         }
     }
