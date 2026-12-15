@@ -239,7 +239,7 @@ Describe 'Get-AnalyzerTarget' -Tag 'Unit', 'Gate' {
         $script:root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
         foreach ($relative in @(
                 'Root.psm1', 'Root.psd1', 'Public/Get-Thing.ps1', 'Tests/Data/Seed.psd1', 'README.md',
-                'out/Staged/Root.psm1', '.git/hooks/pre-commit.ps1',
+                'en-US/about_Root.help.txt', 'out/Staged/Root.psm1', '.git/hooks/pre-commit.ps1',
                 '.claude/worktrees/other/Public/Get-Thing.ps1', 'Nested/Clone/Public/Get-Thing.ps1'
             )) {
             $path = Join-Path -Path $script:root -ChildPath $relative
@@ -254,23 +254,24 @@ Describe 'Get-AnalyzerTarget' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
 
-        It 'lists the scripts, modules and data files of the repository and nothing else' {
+        It 'lists the scripts, modules, data files and help topics of the repository and nothing else' {
             $full = (Convert-Path -LiteralPath $script:root).TrimEnd('\', '/')
             $relative = @(Get-AnalyzerTarget -Path $script:root |
                     ForEach-Object { $_.Substring($full.Length + 1).Replace('\', '/') } |
                     Sort-Object)
 
-            $relative | Should-BeCollection -Count 4
-            $relative[0] | Should-Be 'Public/Get-Thing.ps1'
-            $relative[1] | Should-Be 'Root.psd1'
-            $relative[2] | Should-Be 'Root.psm1'
-            $relative[3] | Should-Be 'Tests/Data/Seed.psd1'
+            $relative | Should-BeCollection -Count 5
+            $relative[0] | Should-Be 'en-US/about_Root.help.txt'
+            $relative[1] | Should-Be 'Public/Get-Thing.ps1'
+            $relative[2] | Should-Be 'Root.psd1'
+            $relative[3] | Should-Be 'Root.psm1'
+            $relative[4] | Should-Be 'Tests/Data/Seed.psd1'
         }
 
         It 'emits full paths the analyzer can take from the pipeline' {
             $targets = @(Get-AnalyzerTarget -Path $script:root)
 
-            $targets | Should-BeCollection -Count 4
+            $targets | Should-BeCollection -Count 5
             $targets | Should-All {
                 [System.IO.Path]::IsPathRooted($_) -and (Test-Path -LiteralPath $_ -PathType Leaf)
             }
@@ -282,7 +283,111 @@ Describe 'Get-AnalyzerTarget' -Tag 'Unit', 'Gate' {
         It 'ends with an error for a folder that does not exist' {
             $missing = Join-Path -Path $TestDrive -ChildPath 'absent'
 
-            { Get-AnalyzerTarget -Path $missing -ErrorAction Stop } | Should-Throw
+            { Get-AnalyzerTarget -Path $missing -ErrorAction Stop } |
+                Should-Throw -ExceptionType ([System.Management.Automation.ItemNotFoundException])
         }
+
+        It 'ends with an error for a folder with nothing to analyze' {
+            $empty = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+            $null = New-Item -Path $empty -ItemType Directory
+
+            { Get-AnalyzerTarget -Path $empty -ErrorAction Stop } |
+                Should-Throw -FullyQualifiedErrorId 'AnalyzerTargetNotFound,*'
+        }
+    }
+}
+
+
+Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
+
+    BeforeAll {
+        # Stands in for the analyzer, which the Windows PowerShell job does not install. It has
+        # the two behaviours the hand-over depends on: -Path takes wildcard characters and is
+        # silent when they match nothing, and -Recurse reads every copy below a folder.
+        function Invoke-ScriptAnalyzer {
+            [CmdletBinding()]
+            param(
+                [Parameter(Mandatory, ValueFromPipeline)]
+                [string]$Path,
+
+                [string[]]$Severity,
+
+                [switch]$Recurse
+            )
+            process {
+                $script:analyzerCalls++
+                # Resolve-Path and not Get-ChildItem -Path, which finds nothing for an escaped
+                # bracket on Windows PowerShell 5.1, where the analyzer itself does.
+                $items = @(Resolve-Path -Path $Path -ErrorAction SilentlyContinue |
+                        ForEach-Object { Get-ChildItem -LiteralPath $_.ProviderPath -File -Recurse:$Recurse })
+                foreach ($item in $items) {
+                    if ((Get-Content -LiteralPath $item.FullName -Raw) -like '*planted finding*') {
+                        [PSCustomObject]@{
+                            RuleName = 'Planted'
+                            ScriptPath = $item.FullName
+                            Severity = $Severity
+                        }
+                    }
+                }
+            }
+        }
+
+        $script:plant = {
+            param([string]$Relative, [string]$Text = '# planted finding')
+            $path = Join-Path -Path $script:root -ChildPath $Relative
+            $null = New-Item -Path (Split-Path -Path $path -Parent) -ItemType Directory -Force
+            Set-Content -LiteralPath $path -Value $Text -Encoding ascii
+        }
+    }
+
+    BeforeEach {
+        $script:analyzerCalls = 0
+        $script:root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+        & $script:plant 'Public/Get-Thing.ps1' '# clean'
+    }
+
+    It 'stays clean when only a checkout nested in the folder has a finding' {
+        & $script:plant '.claude/worktrees/other/Public/Get-Thing.ps1'
+        & $script:plant '.claude/worktrees/other/.git' 'gitdir: elsewhere'
+
+        $run = Invoke-RepositoryAnalysis -Path $script:root
+
+        $run.Completed | Should-BeTrue
+        @($run.Findings) | Should-BeCollection -Count 0
+        $script:analyzerCalls | Should-Be 1
+    }
+
+    It 'reports a finding in <Relative>' -ForEach @(
+        @{ Relative = 'Public/Get-Other.ps1' }
+        @{ Relative = 'sub/a[1]/Get-Other.ps1' }
+        @{ Relative = 'en-US/about_Root.help.txt' }
+    ) {
+        & $script:plant $Relative
+
+        $run = Invoke-RepositoryAnalysis -Path $script:root
+
+        @($run.Findings) | Should-BeCollection -Count 1
+        $reported = @($run.Findings)[0].ScriptPath.Replace('\', '/')
+        $reported.EndsWith("/$Relative") | Should-BeTrue
+        @($run.Findings)[0].Severity | Should-ContainCollection 'ParseError'
+    }
+
+    It 'does not run the analyzer, or try again, when there is nothing to analyze' {
+        $empty = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path $empty -ItemType Directory
+
+        { Invoke-RepositoryAnalysis -Path $empty } | Should-Throw -FullyQualifiedErrorId 'AnalyzerTargetNotFound,*'
+        $script:analyzerCalls | Should-Be 0
+    }
+
+    It 'is the only way Invoke-ScriptAnalysis.ps1 reaches the analyzer' {
+        $testsRoot = Split-Path -Path $PSScriptRoot -Parent
+        $scriptPath = Join-Path -Path $testsRoot -ChildPath 'Invoke-ScriptAnalysis.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$null)
+        $names = @($ast.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true) |
+                ForEach-Object { $_.GetCommandName() })
+
+        $names | Should-ContainCollection 'Invoke-RepositoryAnalysis'
+        $names | Should-NotContainCollection 'Invoke-ScriptAnalyzer'
     }
 }

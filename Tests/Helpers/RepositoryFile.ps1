@@ -17,7 +17,7 @@ function Get-TestRepositoryFile {
     still found.
 
     .PARAMETER RepositoryRoot
-    The repository folder to walk.
+    The repository folder to walk. A path that names a file is refused.
 
     .PARAMETER Filter
     The file name pattern to look for. Defaults to every PowerShell script.
@@ -54,6 +54,14 @@ function Get-TestRepositoryFile {
         $root = (Convert-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).TrimEnd('\', '/')
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
+    }
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+        # Get-ChildItem -Directory on a file answers with the file itself, so the walk below
+        # would push the same path again for ever.
+        $exception = [System.ArgumentException]::new("'$root' is not a folder, so it cannot be walked.")
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                $exception, 'RepositoryRootNotFolder',
+                [System.Management.Automation.ErrorCategory]::InvalidArgument, $root))
     }
 
     $pending = [System.Collections.Generic.Stack[string]]::new()

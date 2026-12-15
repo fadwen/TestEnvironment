@@ -71,7 +71,8 @@
         Connection to use instead of the module's active one
 
     .PARAMETER MaxRetry
-        Attempts made against a throttle, a server error, or a retryable 404
+        Attempts made against a throttle, a server error, a 404 under -RetryOnNotFound, or a 4xx
+        whose text matches -RetryOnErrorMatch
 
     .INPUTS
         None.

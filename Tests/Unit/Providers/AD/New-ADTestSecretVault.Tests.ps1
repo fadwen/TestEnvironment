@@ -30,10 +30,11 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             $script:Registered = $false
-            $script:Listings = 0
             Mock Import-Module { }
             # A store that is configured with no password, so nothing is configured or unlocked.
             Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None' } }
+            Mock Set-SecretStoreConfiguration { }
+            Mock Unlock-SecretStore { }
             Mock Register-SecretVault { $script:Registered = $true }
             Mock Unregister-SecretVault { }
             Mock Set-SecretVaultDefault { }
@@ -41,8 +42,8 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
             Mock Get-SecretVault -ParameterFilter { $Name } -MockWith {
                 if ($script:Registered) { [PSCustomObject]@{ Name = $Name; IsDefault = $false } }
             }
-            # A listing: once to see that the store answers, once to find the default vault.
-            Mock Get-SecretVault -ParameterFilter { -not $Name } -MockWith { $script:Listings++ }
+            # A listing, to find the default vault.
+            Mock Get-SecretVault -ParameterFilter { -not $Name } -MockWith { }
         }
     }
 
@@ -74,6 +75,52 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
+    Context 'The shared store' {
+
+        It 'configures a store that nothing has configured' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration { throw 'The store has no configuration.' }
+
+                $result = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Stop
+
+                $result.VaultCreated | Should-BeTrue
+                Should-Invoke Set-SecretStoreConfiguration -Times 1 -Exactly -ParameterFilter {
+                    $Authentication -eq 'None'
+                }
+            }
+        }
+
+        It 'unlocks a locked store and does not reconfigure it' {
+            InModuleScope TestEnvironment {
+                Mock Get-SecretStoreConfiguration {
+                    throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
+                }
+
+                $result = New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Stop
+
+                $result.VaultCreated | Should-BeTrue
+                Should-Invoke Unlock-SecretStore -Times 1 -Exactly
+                Should-Invoke Set-SecretStoreConfiguration -Times 0 -Exactly
+            }
+        }
+
+        It 'does not reconfigure a configured store when no vault can be read' {
+            InModuleScope TestEnvironment {
+                # Every call fails, the listing too. Nobody is asked to change a store that has
+                # just answered that it is configured.
+                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+                Mock Get-SecretVault -ParameterFilter { $Name } -MockWith { throw 'registry unreadable' }
+                Mock Get-SecretVault -ParameterFilter { -not $Name } -MockWith { throw 'registry unreadable' }
+
+                { New-ADTestSecretVault -VaultName 'Lab' -ErrorAction Stop } |
+                    Should-Throw -FullyQualifiedErrorId 'ADTestSecretVaultLookupFailed,*'
+
+                Should-Invoke Set-SecretStoreConfiguration -Times 0 -Exactly
+                Should-Invoke Register-SecretVault -Times 0 -Exactly
+            }
+        }
+    }
+
     Context 'Error Handling' {
 
         It 'ends with the lookup error, and creates nothing, when the vault could not be looked up' {
@@ -91,7 +138,8 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
                 }
 
                 $caught | Should-NotBeNull
-                $caught.Exception.Message | Should-BeLikeString '*Failed to create AD test secret vault*could not be read*'
+                $caught.Exception.Message | Should-BeLikeString (
+                    "Could not look up SecretStore vault 'Lab', so nothing was created: *could not be read*")
                 Should-Invoke Register-SecretVault -Times 0 -Exactly
                 Should-Invoke Set-SecretVaultDefault -Times 0 -Exactly
             }
@@ -113,21 +161,20 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
                 }
 
                 $caught | Should-NotBeNull
-                $caught.Exception.Message | Should-BeLikeString '*could not be read*'
-                $caught.Exception.Message | Should-NotBeLikeString '*verification failed*'
+                $caught.Exception.Message | Should-BeLikeString (
+                    "SecretStore vault 'Lab' was registered, but could not be looked up afterwards: " +
+                    '*could not be read*')
+                $caught.Exception.Message | Should-NotBeLikeString '*Failed to create*'
+                Should-Invoke Register-SecretVault -Times 1 -Exactly
                 Should-Invoke Set-SecretVaultDefault -Times 0 -Exactly
             }
         }
 
         It 'leaves the default vault as it is when the vaults could not be listed' {
             InModuleScope TestEnvironment {
-                # The first listing, that the store answers, succeeds; the one that looks for the
-                # default fails. Read as no default, it would take the default from another module.
+                # Read as no default, this would take the default from another module.
                 Mock Get-SecretVault -ParameterFilter { -not $Name } -MockWith {
-                    $script:Listings++
-                    if ($script:Listings -gt 1) {
-                        Write-Error -Message 'The vault registry could not be read.' -ErrorId 'RegistryUnreadable'
-                    }
+                    Write-Error -Message 'The vault registry could not be read.' -ErrorId 'RegistryUnreadable'
                 }
 
                 $vaultArgs = @{

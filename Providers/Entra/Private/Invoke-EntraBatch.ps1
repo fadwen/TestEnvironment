@@ -50,7 +50,8 @@
         a fraction of them and reports the rest as failures.
 
     .PARAMETER MaxRetry
-        Attempts made against a throttled or transiently failing individual request
+        Attempts made against an individual request that is throttled, fails with a server
+        error, or fails in a way -RetryOnNotFound or -RetryOnErrorMatch names as retryable
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -210,9 +211,10 @@
                 # means the replica has not caught up, and without the retry a first pass
                 # places roughly a quarter of them and reports the rest as failures.
                 #
-                # Some replication failures arrive as a 400 whose only signal is the message,
-                # such as a just-created directory extension reporting itself "not available",
-                # so the caller can name that text as retryable too.
+                # Some replication failures arrive as a 400 or a 403 whose only signal is the
+                # message: a just-created directory extension reports itself "not available" with
+                # a 400, and a service principal whose backing application has not replicated is
+                # refused with a 403. The caller can name that text as retryable too.
                 $isClientError = $status -ge 400 -and $status -lt 500
                 $matchesRetryText = ($RetryOnErrorMatch -and $errorText -and $isClientError -and
                     $errorText -match $RetryOnErrorMatch)
