@@ -175,6 +175,36 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'fails an entry whose secret lookup failed, writes nothing over it, and stores the rest' {
+            InModuleScope TestEnvironment {
+                # A non-terminating error, as the store gives one. Read as no secret, the write
+                # that follows would replace a secret that may be there.
+                Mock Get-SecretInfo -ParameterFilter { $Name -like '*svc-unreadable-*' } -MockWith {
+                    Write-Error -Message 'Store file integrity check failed.' -ErrorId 'StoreUnreadable'
+                }
+                $first = ConvertTo-TestSecureString -PlainText 'value-one'
+                $second = ConvertTo-TestSecureString -PlainText 'value-two'
+                $storeArgs = @{
+                    PasswordData = @(
+                        @{ ServiceAccountName = 'svc-unreadable'; Password = $first }
+                        @{ ServiceAccountName = 'svc-fine'; Password = $second }
+                    )
+                    Confirm = $false
+                    ErrorAction = 'Continue'
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                $result = Set-ADTestPasswordSecret @storeArgs
+
+                $script:Stored | Should-BeCollection -Count 1
+                $script:Stored[0].Name | Should-BeLikeString '*svc-fine-*'
+                @($result.FailedSecrets) | Should-BeCollection -Count 1
+                $result.FailedSecrets[0].ServiceAccount | Should-Be 'svc-unreadable'
+                $result.FailedSecrets[0].Error | Should-BeLikeString '*integrity check failed*'
+                $result.TotalStored | Should-Be 1
+            }
+        }
+
         Context 'A failure before anything is stored' {
 
             # Both messages reach the person who ran New-ADTestServiceAccount -UseSecretStore, through
@@ -204,6 +234,36 @@ Describe 'Set-ADTestPasswordSecret' -Tag 'Unit', 'Private', 'Safety' {
                     $failure.Exception.Message | Should-NotBeLikeString '*nowhere else*'
                     $failure.Exception.Message | Should-NotBeLikeString '*warnings above*'
                     @($named | Where-Object { $Exported -notcontains $_ }) | Should-BeCollection -Count 0
+                    Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
+                }
+            }
+
+            It 'says a vault lookup that failed failed, and not that the vault is missing' {
+                InModuleScope TestEnvironment {
+                    Mock Get-SecretVault {
+                        Write-Error -Message 'The vault registry could not be read.' -ErrorId 'RegistryUnreadable'
+                    }
+                    $password = ConvertTo-TestSecureString -PlainText 'example-value'
+                    $entry = @{ ServiceAccountName = 'svc-example'; Password = $password }
+
+                    $caught = $null
+                    try {
+                        $storeArgs = @{
+                            PasswordData = @($entry)
+                            VaultName = 'Lab'
+                            Confirm = $false
+                            ErrorAction = 'Continue'
+                        }
+                        $null = Set-ADTestPasswordSecret @storeArgs
+                    } catch {
+                        $caught = $_
+                    }
+
+                    $caught | Should-NotBeNull
+                    $expected = ("Could not look up SecretStore vault 'Lab', so no password was stored:" +
+                        '*could not be read*')
+                    $caught.Exception.Message | Should-BeLikeString $expected
+                    $caught.Exception.Message | Should-NotBeLikeString '*was not found*'
                     Should-Invoke -CommandName Set-Secret -Times 0 -Exactly
                 }
             }

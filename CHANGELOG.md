@@ -233,6 +233,21 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A SecretStore vault that could not be looked up is no longer read as a vault that is not there
+  when a vault is created, or a password is stored or read.** `Initialize-TestSecretVault`, the AD
+  step that creates the vault, the AD step that stores the service account passwords and
+  `Get-ADTestPasswordFromVault` silenced the lookup's error, so a store that could not be read sent
+  the first two on to register a vault that may well exist, and the other two to report "vault not
+  found" to a person who then seeded again. Each now looks the vault up through `Get-TestSecretVault`
+  and reports a failed lookup as one. The password steps also stop reading a failed secret lookup as
+  no secret: storing fails that one account rather than writing over a secret that may be there, and
+  `Get-ADTestPasswordFromVault` no longer says "No secrets found". When the vaults could not be
+  listed, the vault step leaves the default vault where it is rather than taking it from another
+  module, and no longer sets up the shared SecretStore again with no password when that store is
+  already configured. A SecretManagement module that is installed and does not load is reported as
+  that by `Get-ADTestPasswordFromVault`. A contract test refuses a `Get-SecretVault` call outside
+  `Get-TestSecretVault` that is anything but a listing under `-ErrorAction Stop`. (#304)
+
 - **`Get-Help New-EntraApplication` names both answers Graph gives a service principal that is asked
   for too early.** It named only the 400 that says the appId "does not reference a valid application
   object"; Graph also answers with a 403 saying the "backing application of the service principal

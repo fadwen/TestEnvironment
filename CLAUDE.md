@@ -517,9 +517,14 @@ up as no vault, which left the stored passwords behind under a result with no er
 `SilentlyContinue` is still right for a probe whose only question is whether a command or module
 exists.
 
-Five vault lookups outside the teardowns still use `SilentlyContinue` and a test for nothing, two
-of them to decide whether to create or register a vault. They are #304, which also plans the
-contract test that will refuse the pattern; until then nothing enforces this rule.
+A vault is looked up by name only through `Get-TestSecretVault`. Five lookups that silenced the
+error themselves read a failed one as no vault, and then registered a second vault or told a
+person with a vault to seed again. A listing of every vault is written `Get-SecretVault
+-ErrorAction Stop`: one that had no `-ErrorAction` read a failure as no default vault, and took the
+default from another module. A contract test in `Module.Contract.Tests.ps1` refuses every other form
+of the call. And only the store's own configuration, read by `Get-TestSecretStoreState`, decides
+whether it is configured: the AD vault step once took a listing that failed for a store nobody
+had configured, and set up a shared store again that another module was using.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 

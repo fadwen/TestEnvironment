@@ -188,7 +188,18 @@
         Write-Verbose 'Store uses no authentication; no unlock needed'
     }
 
-    $existing = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+    # A lookup that failed is not a vault that is missing: registering again over a store that
+    # could not be read would hide the real failure behind a second one.
+    try {
+        $existing = Get-TestSecretVault -VaultName $VaultName
+    } catch {
+        $message = ("Could not look up SecretStore vault '$VaultName', so it was neither found nor " +
+            "registered: $(Get-TestErrorMessage -ErrorRecord $_)")
+        $exception = [System.InvalidOperationException]::new($message, $_.Exception)
+        $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+            $exception, 'TestSecretVaultLookupFailed', 'ReadError', $VaultName)
+        $PSCmdlet.ThrowTerminatingError($errorRecord)
+    }
     if (-not $existing) {
         if (-not $PSCmdlet.ShouldProcess($VaultName, 'Register a SecretStore vault')) { return $result }
 

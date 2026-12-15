@@ -3494,6 +3494,50 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
+    It 'looks a vault up only through Get-TestSecretVault, or lists them all under Stop' {
+        # Get-SecretVault -Name answers a vault that is not registered with an error, so a lookup
+        # that silenced it read every failure - a store that could not be read included - as no
+        # vault, and went on to register one over it or told the reader to seed again. A listing
+        # that failed read as no default vault, and took the default from another module.
+        # Get-TestSecretVault is the one place that tells a missing vault from a failure, so
+        # anywhere else a call is accepted only as Get-SecretVault -ErrorAction Stop.
+        $offending = @(
+            foreach ($source in $script:ModuleSource) {
+                if ($source.Path -eq (Join-Path -Path 'Core' -ChildPath 'Get-TestSecretVault.ps1')) { continue }
+                foreach ($line in Get-TestUnsafeVaultLookup -Ast $source.Ast) {
+                    '{0}:{1}' -f $source.Path, $line
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'accepts a vault listing under Stop and refuses every other Get-SecretVault call: <Source>' -ForEach @(
+        @{ Source = 'Get-SecretVault -ErrorAction Stop'; Refused = $false }
+        @{ Source = 'Get-SecretVault -ErrorAction:Stop | Where-Object { $_.IsDefault }'; Refused = $false }
+        @{ Source = 'SecretManagement\Get-SecretVault -ErrorAction "Stop"'; Refused = $false }
+        @{ Source = 'Get-Command -Name Get-SecretVault'; Refused = $false }
+        @{ Source = 'Get-SecretVault'; Refused = $true }
+        @{ Source = 'Get-SecretVault | Where-Object { $_.IsDefault }'; Refused = $true }
+        @{ Source = 'Get-SecretVault $v'; Refused = $true }
+        @{ Source = 'Get-SecretVault $v -EA Ignore'; Refused = $true }
+        @{ Source = 'Get-SecretVault -EA 0'; Refused = $true }
+        @{ Source = 'Get-SecretVault -ErrorAction $preference'; Refused = $true }
+        @{ Source = 'Get-SecretVault -ErrorAction SilentlyContinue'; Refused = $true }
+        @{ Source = 'Get-SecretVault -Name $v -ErrorAction Stop'; Refused = $true }
+        @{ Source = 'Get-SecretVault $v -ErrorAction Stop'; Refused = $true }
+        @{ Source = '$v | Get-SecretVault -ErrorAction Stop'; Refused = $true }
+        @{ Source = 'Get-SecretVault @lookup'; Refused = $true }
+        @{ Source = 'SecretManagement\Get-SecretVault -Name $v -ErrorAction SilentlyContinue'; Refused = $true }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestUnsafeVaultLookup -Ast $ast)
+
+        $found | Should-BeCollection -Count ([int]$Refused)
+    }
+
     It 'names no command in a message that the module does not export' {
         # A message that tells its reader to run a command names one they can run. The provider
         # commands behind the dispatchers are not exported, so "Run Connect-OktaEnvironment" or

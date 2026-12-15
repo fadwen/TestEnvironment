@@ -137,50 +137,16 @@
         # did not configure: doing so re-encrypts the shared store and breaks the credentials
         # those modules keep in it. So the preference applies only when nothing has configured
         # the store yet, and otherwise whatever is found is adapted to.
-        $storeConfigured = $false
-        $needsConfiguration = $false
-        $storeAuthentication = $null
+        #
+        # The store's own configuration is what decides that, and not whether the vaults can be
+        # listed: a registry that could not be read says nothing about the store.
+        $storeState = Get-TestSecretStoreState
+        $storeAuthentication = $storeState.Authentication
 
-        try {
-            # Try to get configuration to see if SecretStore is set up
-            $storeConfig = Get-SecretStoreConfiguration -ErrorAction Stop
-            $storeAuthentication = [string]$storeConfig.Authentication
-
-            # Check if store is accessible
-            try {
-                Get-SecretVault -ErrorAction Stop | Out-Null
-                Write-Verbose "SecretStore is configured and accessible"
-                $storeConfigured = $true
-
-                if ($storeAuthentication -ne 'None') {
-                    Write-Verbose ("SecretStore is configured with Authentication '$storeAuthentication' by " +
-                        "this user or another module. Adapting to it rather than reconfiguring, because the " +
-                        "store is shared.")
-                }
-            } catch {
-                Write-Verbose "SecretStore configured but not accessible: $($_.Exception.Message)"
-                $needsConfiguration = $true
-            }
-        } catch {
-            # Get-SecretStoreConfiguration THROWS when the store is LOCKED, with "A valid
-            # password is required to access the Microsoft.PowerShell.SecretStore vault". That
-            # error is proof a password IS configured, not evidence that nothing is. Treating
-            # it as "not configured" is what previously led straight into reconfiguring a store
-            # another module owns.
-            if ($_.Exception.Message -match 'valid password is required') {
-                Write-Verbose ("SecretStore is configured with a password and is currently locked. Adapting " +
-                    "to it rather than reconfiguring, because the store is shared per user.")
-                $storeConfigured = $true
-                $storeAuthentication = 'Password'
-            } else {
-                Write-Verbose "SecretStore not configured: $($_.Exception.Message)"
-                $needsConfiguration = $true
-            }
-        }
-
-        # Configured only when nothing has configured it yet. See the note above: this store is
-        # shared, so a preference is not a licence to overwrite somebody else's setting.
-        if ($needsConfiguration -and -not $storeConfigured) {
+        if ($storeState.Configured) {
+            Write-Verbose ("SecretStore is already configured (Authentication: $storeAuthentication); " +
+                'leaving it as it is, because the store is shared per user.')
+        } else {
             try {
                 Write-Verbose "Configuring SecretStore with no authentication (passwordless)..."
                 $setSecretStoreConfigurationArgs1 = @{
@@ -193,7 +159,6 @@
                 Set-SecretStoreConfiguration @setSecretStoreConfigurationArgs1
                 Write-Verbose ("Configured SecretStore with no authentication - individual vaults can still be " +
                     "password protected")
-                $storeConfigured = $true
             } catch {
                 $configureWarning = ("Could not configure SecretStore automatically: " +
                     "$(Get-TestErrorMessage -ErrorRecord $_). May prompt for password during vault creation.")
@@ -231,9 +196,27 @@
     }
 
     process {
+        # Set when a lookup failed, so that the catch below passes it on as that and not as a vault
+        # that could not be created.
+        $lookupFailure = $null
+        $newLookupFailure = {
+            param([string]$Message, [System.Management.Automation.ErrorRecord]$Cause)
+            $exception = [System.InvalidOperationException]::new(
+                "${Message}: $($Cause.Exception.Message)", $Cause.Exception)
+            [System.Management.Automation.ErrorRecord]::new(
+                $exception, 'ADTestSecretVaultLookupFailed', 'ReadError', $VaultName)
+        }
+
         try {
-            # Check if vault already exists
-            $existingVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+            # A lookup that failed ends the step, rather than going on to create a vault that may
+            # well exist.
+            try {
+                $existingVault = Get-TestSecretVault -VaultName $VaultName
+            } catch {
+                $lookupFailure = & $newLookupFailure (
+                    "Could not look up SecretStore vault '$VaultName', so nothing was created") $_
+                throw $lookupFailure
+            }
 
             if ($existingVault) {
                 $result.VaultExists = $true
@@ -330,14 +313,33 @@
                 throw $errorMsg
             }
 
-            # Verify vault creation
-            $newVault = Get-SecretVault -Name $VaultName -ErrorAction SilentlyContinue
+            # Verify vault creation. The vault is registered by now, so a lookup that failed says
+            # that, and not that the vault was not created.
+            try {
+                $newVault = Get-TestSecretVault -VaultName $VaultName
+            } catch {
+                $lookupFailure = & $newLookupFailure (
+                    "SecretStore vault '$VaultName' was registered, but could not be looked up afterwards") $_
+                throw $lookupFailure
+            }
             if ($newVault) {
                 Write-Verbose "Vault creation verified successfully"
 
-                # Check if this is the default vault
-                $defaultVault = Get-SecretVault | Where-Object { $_.IsDefault -eq $true }
-                if (-not $defaultVault -or $defaultVault.Name -eq $VaultName) {
+                # The default vault is shared with every other module of this user. A listing that
+                # failed is no reason to take the default from whichever vault holds it, so the
+                # default is then left as it is.
+                $defaultKnown = $true
+                $defaultVault = $null
+                try {
+                    $defaultVault = Get-SecretVault -ErrorAction Stop | Where-Object { $_.IsDefault -eq $true }
+                } catch {
+                    $defaultKnown = $false
+                    $listingMessage = ('Could not list the registered vaults, so the default vault was left ' +
+                        "as it is: $($_.Exception.Message)")
+                    $result.Warnings.Add($listingMessage)
+                    Write-Warning $listingMessage
+                }
+                if ($defaultKnown -and (-not $defaultVault -or $defaultVault.Name -eq $VaultName)) {
                     try {
                         Set-SecretVaultDefault -Name $VaultName -ErrorAction Stop
                         $result.IsDefault = $true
@@ -354,6 +356,9 @@
             }
 
         } catch {
+            if ($null -ne $lookupFailure) {
+                $PSCmdlet.ThrowTerminatingError($lookupFailure)
+            }
             $errorMsg = "Failed to create AD test secret vault: $($_.Exception.Message)"
             $result.Errors.Add($errorMsg)
             Write-Error $errorMsg -ErrorAction Stop
