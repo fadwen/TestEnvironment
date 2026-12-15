@@ -21,20 +21,21 @@ Retrieves a stored password from the ADTestEnvironment SecretStore vault
 
 ```
 Get-ADTestPasswordFromVault -ServiceAccountName <string> [-VaultName <string>] [-AsPlainText]
- [-IncludeExpired]
+ [-IncludeExpired] [-VaultPassword <securestring>]
 ```
 
 ### BySecretName
 
 ```
 Get-ADTestPasswordFromVault -SecretName <string> [-VaultName <string>] [-AsPlainText]
- [-IncludeExpired]
+ [-IncludeExpired] [-VaultPassword <securestring>]
 ```
 
 ### ListSecrets
 
 ```
 Get-ADTestPasswordFromVault [-VaultName <string>] [-AsPlainText] [-ListSecrets] [-IncludeExpired]
+ [-VaultPassword <securestring>]
 ```
 
 ## DESCRIPTION
@@ -42,6 +43,10 @@ Get-ADTestPasswordFromVault [-VaultName <string>] [-AsPlainText] [-ListSecrets] 
 Retrieves the service account passwords that New-ADTestServiceAccount -UseSecretStore, or
 New-TestEnvironment -UseSecretStore after Connect-TestEnvironment -Provider AD, stored in a
 SecretStore vault when it created the accounts. Can retrieve by service account name or secret name.
+By account name, the password that was stored last is returned, by the StoredDate of its metadata.
+
+A store that is locked is opened with -VaultPassword, or without it with the default passwords of
+this module and the ones before it.
 
 The vault is created only by the run that creates the accounts. A later run skips the accounts that
 exist and stores nothing, so when the vault is missing and the accounts are there, remove the seed
@@ -50,7 +55,10 @@ accounts.
 
 A vault or secret that could not be looked up is reported as that, with the store's own error, and
 not as a vault or secret that is missing: seeding again does not help when the store itself could
-not be read.
+not be read. When the store could not be opened, the error says why and names -VaultPassword, for a store
+that is locked with a password of its own. SecretStore asks for a valid password also for a single
+secret it cannot decrypt, such as one kept from before the store was set up again, so the
+error names the secret.
 
 ## EXAMPLES
 
@@ -76,6 +84,13 @@ Get-ADTestPasswordFromVault -ListSecrets
 
 ```powershell
 Get-ADTestPasswordFromVault -ListSecrets -IncludeExpired
+```
+
+### Example 5: Opens a store that has a password of its own
+
+```powershell
+$vaultPassword = Read-Host -Prompt 'SecretStore password' -AsSecureString
+Get-ADTestPasswordFromVault -ServiceAccountName "svc-app1" -VaultPassword $vaultPassword
 ```
 
 ## PARAMETERS
@@ -192,6 +207,28 @@ Name of the secret vault to search. Defaults to "ADTestEnvironment"
 ```yaml
 Type: System.String
 DefaultValue: ADTestEnvironment
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -VaultPassword
+
+Password of the SecretStore, when it is not one of the default passwords. Without it, the defaults
+are tried on a store that is locked.
+
+```yaml
+Type: System.Security.SecureString
+DefaultValue: ''
 SupportsWildcards: false
 Aliases: []
 ParameterSets:
