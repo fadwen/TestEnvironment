@@ -50,8 +50,6 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-        Justification = 'Default lab vault password, matching the one Initialize-TestSecretVault registers with.')]
     [CmdletBinding()]
     [OutputType([string])]
     param(
@@ -78,39 +76,12 @@
 
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false
 
-    if (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretStore) {
-        Import-Module Microsoft.PowerShell.SecretStore -ErrorAction SilentlyContinue -Verbose:$false
-
-        # The same ladder Initialize-TestSecretVault climbs, for the same reason. The store is
-        # per USER and shared with everything that has ever configured it, and each of the
-        # three earlier modules had its own default - so a store that OktaTestEnvironment set
-        # up is one this module's default cannot open. Trying only the current default here
-        # meant Connect-TestEnvironment -UseSecretStore failed on exactly the machines that
-        # had used those modules, with a message telling the caller to unlock a store they
-        # had never been asked for a password to.
-        #
-        # A caller who names a password gets that password alone: the legacy defaults are a
-        # fallback for the unattended case, not an override of an explicit choice.
-        $attempts = if ($VaultPassword) {
-            @($VaultPassword)
-        } else {
-            foreach ($default in 'TestEnvironmentPassword', 'OktaTestEnvironmentPassword',
-                'ADTestEnvironmentPassword', 'EntraTestEnvironmentPassword') {
-                ConvertTo-SecureString -String $default -AsPlainText -Force
-            }
-        }
-
-        foreach ($attempt in $attempts) {
-            try {
-                Unlock-SecretStore -Password $attempt -ErrorAction Stop
-                break
-            } catch {
-                # Wrong password, or a store that needs no unlocking at all. Either way the
-                # read below is the authority on whether the store is open, and its error
-                # names the fix.
-                Write-Verbose "Unlock-SecretStore declined this password: $($_.Exception.Message)"
-            }
-        }
+    try {
+        Unlock-TestSecretStore -VaultPassword $VaultPassword
+    } catch {
+        # Wrong password, or a store that needs no unlocking at all. Either way the read below is
+        # the authority on whether the store is open, and its error names the fix.
+        Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
     }
 
     $secret = $null

@@ -4,8 +4,8 @@
     Remove-TestCredentialRecord is what the Okta, Authentik, FreeIPA and OneLogin teardowns call
     to delete a credential record and the vault secret it points to. The record is the only
     pointer to the secret, so the order is the point: the secret goes first, and a secret that
-    could not be removed keeps its record for the next teardown. The records are written to
-    TestDrive and deleted for real; the vault is mocked.
+    could not be removed, or a record that does not say whether there is one, keeps the record.
+    The records are written to TestDrive and deleted for real; the vault is mocked.
 #>
 
 BeforeAll {
@@ -21,65 +21,87 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
 
     BeforeEach {
         $script:recordPath = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid().ToString('N'))
-        [System.IO.File]::WriteAllText($script:recordPath, '{"vaultName":"Lab","secretName":"key"}')
-        InModuleScope TestEnvironment {
+        [System.IO.File]::WriteAllText(
+            $script:recordPath, '{"protection":"SecretStore","vaultName":"Lab","secretName":"key"}')
+        InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:recordPath } {
+            param($RecordPath)
+            $script:RecordPath = $RecordPath
             Mock Remove-TestVaultSecret { $true }
+            # Reading the secret is not needed to remove it, and a locked store refuses it.
+            Mock Get-TestVaultSecret { throw 'The store is locked.' }
         }
     }
 
     Context 'Core Functionality' {
 
-        It 'removes the secret and then the record, and says what it removed' {
-            InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:recordPath } {
-                param($RecordPath)
-
-                $pointer = @{ Path = $RecordPath; VaultName = 'Lab'; SecretName = 'key'; Confirm = $false }
-                $removal = Remove-TestCredentialRecord @pointer
+        It 'removes the secret the record names and then the record, and says what it removed' {
+            InModuleScope TestEnvironment {
+                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -Confirm:$false
 
                 $removal | Should-HaveType 'TestEnvironment.CredentialRecordRemoval'
-                $removal.Path | Should-Be $RecordPath
+                $removal.Path | Should-Be $script:RecordPath
+                $removal.RecordRemoved | Should-BeTrue
                 $removal.SecretRemoved | Should-BeTrue
-                [System.IO.File]::Exists($RecordPath) | Should-BeFalse
+                @($removal.Removed) | Should-BeCollection -Count 2
+                $removal.Removed[0] | Should-Be 'Lab\key'
+                $removal.Removed[1] | Should-Be $script:RecordPath
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeFalse
                 Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter {
                     $VaultName -eq 'Lab' -and $SecretName -eq 'key'
                 }
+                Should-NotInvoke Get-TestVaultSecret
+            }
+        }
+
+        It 'reads a record that starts with a byte order mark' {
+            InModuleScope TestEnvironment {
+                $text = '{"protection":"SecretStore","vaultName":"Lab","secretName":"key"}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $text, [System.Text.UTF8Encoding]::new($true))
+
+                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -Confirm:$false
+
+                $removal.SecretRemoved | Should-BeTrue
             }
         }
 
         It 'removes the record when the secret is already gone' {
-            InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:recordPath } {
-                param($RecordPath)
+            InModuleScope TestEnvironment {
                 # Remove-TestVaultSecret answers a secret or a vault that is not there with $false.
                 Mock Remove-TestVaultSecret { $false }
 
-                $pointer = @{ Path = $RecordPath; VaultName = 'Lab'; SecretName = 'key'; Confirm = $false }
-                $removal = Remove-TestCredentialRecord @pointer
+                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -Confirm:$false
 
                 $removal.SecretRemoved | Should-BeFalse
-                [System.IO.File]::Exists($RecordPath) | Should-BeFalse
+                @($removal.Removed) | Should-BeCollection -Count 1
+                $removal.Removed[0] | Should-Be $script:RecordPath
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeFalse
             }
         }
 
-        It 'removes only the record when it points to no vault secret' {
-            InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:recordPath } {
-                param($RecordPath)
+        It 'removes only the record when it keeps its own secret: <Case>' -ForEach @(
+            @{ Case = 'DPAPI'; Text = '{"protection":"DPAPI","tokenProtected":"x"}' }
+            @{ Case = 'unprotected'; Text = '{"protection":"None","tokenProtected":"x"}' }
+            @{ Case = 'Okta version 1'; Text = '{"orgUrl":"https://x","privateJwk":{"kty":"RSA"}}' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Text = $Text } {
+                param($Text)
+                [System.IO.File]::WriteAllText($script:RecordPath, $Text)
 
-                $removal = Remove-TestCredentialRecord -Path $RecordPath -Confirm:$false
+                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -Confirm:$false
 
+                $removal.RecordRemoved | Should-BeTrue
                 $removal.SecretRemoved | Should-BeFalse
-                [System.IO.File]::Exists($RecordPath) | Should-BeFalse
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeFalse
                 Should-NotInvoke Remove-TestVaultSecret
             }
         }
 
         It 'removes nothing under -WhatIf' {
-            InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:recordPath } {
-                param($RecordPath)
-
-                $removal = Remove-TestCredentialRecord -Path $RecordPath -VaultName 'Lab' -SecretName 'key' -WhatIf
+            InModuleScope TestEnvironment {
+                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -WhatIf
 
                 $removal | Should-BeNull
-                [System.IO.File]::Exists($RecordPath) | Should-BeTrue
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
                 Should-NotInvoke Remove-TestVaultSecret
             }
         }
@@ -87,20 +109,13 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
 
     Context 'Error Handling' {
 
-        It 'keeps the record, and ends with an error naming it, when the secret could not be removed' {
-            InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:recordPath } {
-                param($RecordPath)
+        It 'keeps the record, names it and says what to do when the secret could not be removed' {
+            InModuleScope TestEnvironment {
                 Mock Remove-TestVaultSecret { throw 'The SecretStore vault could not be read.' }
 
                 $caught = $null
                 try {
-                    $removeArgs = @{
-                        Path = $RecordPath
-                        VaultName = 'Lab'
-                        SecretName = 'key'
-                        Confirm = $false
-                        ErrorAction = 'Continue'
-                    }
+                    $removeArgs = @{ Path = $script:RecordPath; Confirm = $false; ErrorAction = 'Continue' }
                     $null = Remove-TestCredentialRecord @removeArgs
                 } catch {
                     $caught = $_
@@ -108,14 +123,70 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
 
                 $caught | Should-NotBeNull
                 $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialSecretNotRemoved*'
-                $caught.Exception.Message | Should-BeLikeString "*'key'*'Lab'*was kept*could not be read*"
-                $caught.Exception.Message | Should-BeLikeString "*$RecordPath*"
+                $message = $caught.Exception.Message
+                $message | Should-BeLikeString "*'key' in 'Lab'*was kept*could not be read*"
+                $message.Contains($script:RecordPath) | Should-BeTrue
+                $message | Should-BeLikeString '*Unlock-SecretStore*same switches*Remove-Secret*'
                 $caught.Exception.InnerException.Message | Should-Be 'The SecretStore vault could not be read.'
-                [System.IO.File]::Exists($RecordPath) | Should-BeTrue
+                $caught.TargetObject | Should-HaveType 'TestEnvironment.CredentialRecordRemoval'
+                @($caught.TargetObject.Removed) | Should-BeCollection -Count 0
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
             }
         }
 
-        It 'ends with the error of a record that could not be deleted' {
+        It 'keeps a record that does not say where its secret is: <Case>' -ForEach @(
+            @{ Case = 'cut short'; Text = '{"protection":"SecretStore","vaultName":"Lab","secretName":"key"' }
+            @{ Case = 'empty'; Text = '' }
+            @{ Case = 'not an object'; Text = '[1]' }
+            @{ Case = 'no vault'; Text = '{"protection":"SecretStore","secretName":"key"}' }
+            @{ Case = 'no secret'; Text = '{"protection":"SecretStore","vaultName":"Lab"}' }
+            @{ Case = 'neither'; Text = '{"protection":"SecretStore"}' }
+            @{ Case = 'half a pointer and no protection'; Text = '{"secretName":"key"}' }
+            @{ Case = 'unknown protection'; Text = '{"protection":"KeyVault"}' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Text = $Text } {
+                param($Text)
+                [System.IO.File]::WriteAllText($script:RecordPath, $Text)
+
+                $caught = $null
+                try {
+                    $removeArgs = @{ Path = $script:RecordPath; Confirm = $false; ErrorAction = 'Continue' }
+                    $null = Remove-TestCredentialRecord @removeArgs
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialRecordUnreadable*'
+                $caught.Exception.Message.Contains($script:RecordPath) | Should-BeTrue
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
+                Should-NotInvoke Remove-TestVaultSecret
+            }
+        }
+
+        It 'says the secret is gone when the file then could not be deleted' {
+            InModuleScope TestEnvironment {
+                Mock Remove-Item { throw [System.IO.IOException]::new('The file is in use.') }
+
+                $caught = $null
+                try {
+                    $removeArgs = @{ Path = $script:RecordPath; Confirm = $false; ErrorAction = 'Continue' }
+                    $null = Remove-TestCredentialRecord @removeArgs
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialRecordNotDeleted*'
+                $caught.Exception.Message | Should-BeLikeString "*The file is in use.*'key' in 'Lab'*was removed*"
+                $caught.TargetObject.SecretRemoved | Should-BeTrue
+                $caught.TargetObject.RecordRemoved | Should-BeFalse
+                @($caught.TargetObject.Removed) | Should-BeCollection -Count 1
+                $caught.TargetObject.Removed[0] | Should-Be 'Lab\key'
+            }
+        }
+
+        It 'ends with an error for a record that is not there' {
             InModuleScope TestEnvironment {
                 $missing = Join-Path -Path $TestDrive -ChildPath 'absent.json'
 
@@ -127,7 +198,7 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
                 }
 
                 $caught | Should-NotBeNull
-                $caught.Exception | Should-HaveType ([System.Management.Automation.ItemNotFoundException])
+                $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialRecordNotFound*'
             }
         }
     }

@@ -52,8 +52,9 @@
         Also delete the local private key file. Off by default: the file is worthless once the
         app is gone, but deleting a key the user may have copied a path to is not something to
         do without being asked. A key kept in a SecretStore vault is removed with it, the secret
-        first: one that cannot be removed keeps its file, which is the only pointer to it, and is
-        reported in Errors, so the next teardown can try again.
+        first. A secret that cannot be removed keeps its file, which is the only pointer to it,
+        and so does a file that cannot be read; both are reported in Errors. Put the cause right,
+        for a locked store with Unlock-SecretStore, and run the teardown again with this switch.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once whether to go
@@ -355,8 +356,8 @@
     }
 
     # --- 4b. Service app ----------------------------------------------------------------
+    $recordFailure = $null
     if ('ServiceApp' -notin $Keep) {
-        $recordFailure = $null
         Write-TestMessage -Message 'Step 5: Removing the service app' -Type Info
         try {
             $appArgs = @{
@@ -394,49 +395,25 @@
                 $credentialPath = Get-OktaCredentialPath -OrgUrl $connection.OrgUrl
 
                 if (Test-Path -LiteralPath $credentialPath) {
-                    # Read the pointer before deleting it. If the key lives in a vault, the file
-                    # is the only record of which vault and which secret, so deleting the file
-                    # first would orphan the secret with no way left to find it.
-                    $vaultName = $null
-                    $secretName = $null
-                    try {
-                        $stored = Import-OktaAppCredential -Path $credentialPath
-                        $vaultName = $stored.vaultName
-                        $secretName = $stored.secretName
-                    } catch {
-                        Write-Verbose ("Could not read '$credentialPath' before deleting it: " +
-                            $_.Exception.Message)
-                    }
-
                     $deleteAction = 'Delete the service app credential file and the vault secret it points to'
                     if ($PSCmdlet.ShouldProcess($credentialPath, $deleteAction)) {
-                        $pointer = @{ Path = $credentialPath; Confirm = $false }
-                        if ($vaultName -and $secretName) {
-                            $pointer.VaultName = $vaultName
-                            $pointer.SecretName = $secretName
-                        }
-                        # A secret that could not be removed keeps its file, the only pointer to
-                        # it, so the next teardown can try again. The error is written after this
-                        # step, where the catch below does not count it a second time.
+                        # What could not be removed keeps its file, and the error is written after
+                        # the result, so that under Stop neither the result nor the steps below
+                        # are lost with it.
                         try {
-                            $removal = Remove-TestCredentialRecord @pointer
-                            if ($removal.SecretRemoved) {
-                                $results.ServiceApp.Removed.Add("$vaultName\$secretName")
-                            }
-                            $results.ServiceApp.Removed.Add($credentialPath)
+                            $removal = Remove-TestCredentialRecord -Path $credentialPath -Confirm:$false
                         } catch {
                             $recordFailure = $_
-                            $results.ServiceApp.Errors.Add("vault secret: $($_.Exception.Message)")
+                            $removal = $_.TargetObject
+                            $results.ServiceApp.Errors.Add($_.Exception.Message)
                         }
+                        foreach ($name in @($removal.Removed)) { $results.ServiceApp.Removed.Add($name) }
                     }
                 }
             }
         } catch {
             $results.ServiceApp.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate apps: $($_.Exception.Message)"
-        }
-        if ($null -ne $recordFailure) {
-            $PSCmdlet.WriteError($recordFailure)
         }
     }
 
@@ -555,5 +532,9 @@
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }
 
-    if ($PassThru) { return Complete-TestResult -Result $results }
+    if ($PassThru) { Complete-TestResult -Result $results }
+
+    if ($null -ne $recordFailure) {
+        $PSCmdlet.WriteError($recordFailure)
+    }
 }

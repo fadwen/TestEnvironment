@@ -1,0 +1,94 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    Unlock-TestSecretStore holds the one list of passwords this module opens the shared SecretStore
+    with. Reading a secret, removing one and setting a vault up all go through it, so a store one
+    of them can open the others can too. The order of the list is pinned here, and that a caller's
+    own password is never followed by a default.
+#>
+
+BeforeAll {
+    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+    # Pester can only mock a command it can resolve, and the CI runner has no SecretStore. The
+    # stubs supply it there. See Tests/Stubs/README.md.
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+
+    if (-not (Get-Module TestEnvironment)) {
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
+    }
+
+    # Loaded here, real or stub, so that its command resolves for Mock.
+    foreach ($name in 'Microsoft.PowerShell.SecretManagement', 'Microsoft.PowerShell.SecretStore') {
+        if (-not (Get-Module -Name $name)) { Import-Module -Name $name -ErrorAction Stop }
+    }
+}
+
+
+Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-Module -ParameterFilter { $ListAvailable } -MockWith { [PSCustomObject]@{ Name = 'stub' } }
+            Mock Import-Module { }
+            $script:Attempts = [System.Collections.Generic.List[string]]::new()
+            $script:Opens = 'none-of-them'
+            Mock Unlock-SecretStore {
+                $plain = ConvertFrom-TestSecureString -SecureString $Password
+                $script:Attempts.Add($plain)
+                if ($plain -ne $script:Opens) { throw 'A valid password is required.' }
+            }
+        }
+    }
+
+    It 'stops at the default that opens the store' {
+        InModuleScope TestEnvironment {
+            $script:Opens = 'ADTestEnvironmentPassword'
+
+            Unlock-TestSecretStore
+
+            $script:Attempts | Should-BeCollection -Count 3
+            $script:Attempts[0] | Should-Be 'TestEnvironmentPassword'
+            $script:Attempts[1] | Should-Be 'OktaTestEnvironmentPassword'
+            $script:Attempts[2] | Should-Be 'ADTestEnvironmentPassword'
+        }
+    }
+
+    It 'tries a password the caller named, and no default after it' {
+        InModuleScope TestEnvironment {
+            $password = ConvertTo-TestSecureString -PlainText 'mine'
+
+            { Unlock-TestSecretStore -VaultPassword $password } |
+                Should-Throw -ExceptionMessage '*valid password is required*'
+
+            $script:Attempts | Should-BeCollection -Count 1
+            $script:Attempts[0] | Should-Be 'mine'
+        }
+    }
+
+    It 'tries the defaults when the password it is passed is null, as a splat passes it' {
+        InModuleScope TestEnvironment {
+            $script:Opens = 'EntraTestEnvironmentPassword'
+
+            Unlock-TestSecretStore -VaultPassword $null
+
+            $script:Attempts | Should-BeCollection -Count 4
+        }
+    }
+
+    It 'ends with the error of the store when nothing opens it' {
+        InModuleScope TestEnvironment {
+            { Unlock-TestSecretStore } | Should-Throw -ExceptionMessage '*valid password is required*'
+            $script:Attempts | Should-BeCollection -Count 4
+        }
+    }
+
+    It 'does nothing where SecretStore is not installed' {
+        InModuleScope TestEnvironment {
+            Mock Get-Module -ParameterFilter { $ListAvailable } -MockWith { }
+
+            Unlock-TestSecretStore
+
+            Should-NotInvoke Unlock-SecretStore
+        }
+    }
+}
