@@ -88,8 +88,10 @@
                 $notOpened = if ($VaultPassword) {
                     "The SecretStore could not be opened with the password given as -VaultPassword: $reason."
                 } else {
-                    'The SecretStore could not be opened with any of the default passwords of this module: ' +
-                    "$reason. If it has a password of its own, pass it with -VaultPassword."
+                    # Said of both failures: the default passwords were declined, or none was offered
+                    # because the state of the store could not be read.
+                    "The SecretStore could not be opened: $reason. If it is locked with a password of its " +
+                    'own, pass it with -VaultPassword.'
                 }
                 Write-Verbose $notOpened
             }
@@ -186,7 +188,8 @@
                 # The most recent one, by the date it was stored. The date in the name cannot decide:
                 # it follows a prefix that has changed, and svc-app1-20250805 sorts above
                 # ADTestEnvironment-svc-app1-20261214. Set-ADTestPasswordSecret writes StoredDate as
-                # yyyy-MM-dd HH:mm:ss in the invariant culture, so its text sorts as the date does, and a secret without one sorts last.
+                # yyyy-MM-dd HH:mm:ss in the invariant culture, so its text sorts as the date does, and a
+                # secret without one sorts last.
                 $latestSecret = $secrets |
                     Sort-Object -Property { [string]$_.Metadata.StoredDate }, Name -Descending |
                     Select-Object -First 1
@@ -209,8 +212,8 @@
                         $expirationDate = [DateTime]::Parse($secretInfo.Metadata.ExpirationDate, $culture)
                         if ($expirationDate -lt (Get-Date)) {
                             throw ("Secret '$SecretName' has expired on " +
-                                "$($expirationDate.ToString('yyyy-MM-dd HH:mm:ss', $culture)). Use -IncludeExpired to " +
-                                'retrieve expired secrets.')
+                                "$($expirationDate.ToString('yyyy-MM-dd HH:mm:ss', $culture)). " +
+                                'Use -IncludeExpired to retrieve expired secrets.')
                         }
                     } catch [System.FormatException] {
                         Write-Verbose "Could not parse expiration date for secret: $SecretName"

@@ -157,11 +157,11 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 )) {
                 $lookup + @{
                     With = 'without'
-                    Opened = 'any of the default passwords*integrity check failed*pass it with -VaultPassword.'
+                    Opened = ': *integrity check failed*pass it with -VaultPassword.'
                 }
                 $lookup + @{
                     With = 'with'
-                    Opened = 'the password given as -VaultPassword*integrity check failed.'
+                    Opened = ' with the password given as -VaultPassword*integrity check failed.'
                 }
             }
         ) {
@@ -177,7 +177,35 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 }
 
                 { Get-ADTestPasswordFromVault @readArgs } | Should-Throw -ExceptionMessage (
-                    "*could not be opened with $Opened*A valid password is required*")
+                    "*could not be opened$Opened*A valid password is required*")
+            }
+        }
+
+        It 'says only what is true of the store when <Case>' -ForEach @(
+            @{ Case = 'it declined every default password'; StateError = $null; Offered = 4 }
+            @{ Case = 'its state could not be read'; StateError = 'The file is in use.'; Offered = 0 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ StateError = $StateError; Offered = $Offered } {
+                param($StateError, $Offered)
+                # The real function, because it decides whether a password is offered at all.
+                $script:RealUnlock = Get-Command -Name Unlock-TestSecretStore -CommandType Function
+                $script:StoreFailure = $StateError
+                Mock Unlock-TestSecretStore { & $script:RealUnlock -VaultPassword $VaultPassword }
+                Mock Get-TestSecretStoreState {
+                    if ($script:StoreFailure) { throw $script:StoreFailure }
+                    [PSCustomObject]@{ Configured = $true; Locked = $true }
+                }
+                Mock Unlock-SecretStore { throw 'The password is declined.' }
+                Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
+                Mock Get-SecretInfo { throw 'A valid password is required to access the vault.' }
+
+                $failure = { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' } | Should-Throw
+
+                Should-Invoke Unlock-SecretStore -Times $Offered -Exactly
+                $reason = if ($StateError) { 'The file is in use' } else { 'The password is declined' }
+                $failure.Exception.Message | Should-BeLikeString (
+                    "*could not be opened: $reason. If it is locked with a password of its own, pass it with*")
+                $failure.Exception.Message | Should-NotBeLikeString '*default password*'
             }
         }
 

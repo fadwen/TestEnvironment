@@ -55,9 +55,10 @@ accounts.
 
 A vault or secret that could not be looked up is reported as that, with the store's own error, and
 not as a vault or secret that is missing: seeding again does not help when the store itself could
-not be read. When no password opened the store, the error says so and names -VaultPassword. SecretStore
-asks for a valid password also for a single secret it cannot decrypt, such as
-one kept from before the store was set up again, so the error names the secret.
+not be read. When the store could not be opened, the error says why and names -VaultPassword, for a store
+that is locked with a password of its own. SecretStore asks for a valid password also for a single
+secret it cannot decrypt, such as one kept from before the store was set up again, so the
+error names the secret.
 
 ## EXAMPLES
 
