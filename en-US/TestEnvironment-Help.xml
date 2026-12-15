@@ -3368,8 +3368,10 @@ specified, triggers SecretStore orchestration after account creation.</maml:para
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="1" aliases="none">
         <maml:name>VaultPassword</maml:name>
         <maml:description>
-          <maml:para>Password for the secret vault when UseSecretStore is specified. If not provided, will use
-"ADTestEnvironmentPassword" as the default to avoid prompting.</maml:para>
+          <maml:para>The password of the SecretStore, with -UseSecretStore. It opens a store that is locked, and a store
+that was never set up gets it as its password. Without it the default passwords of this module and
+the ones before it are tried on a locked store, and a new store has no password. Nothing prompts. A
+store that exists without a password does not get one.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.Security.SecureString</command:parameterValue>
         <dev:type>
@@ -19966,8 +19968,9 @@ provider's map to covering every check its verifier judges, so a check cannot be
 which step puts it back.
 
 On Active Directory a repair that runs the user, service account or device step also runs the groups
-step, which puts a re-created account back into its groups. The group rules are evaluated against the
-accounts that exist, so the first verification cannot report the memberships of one that is missing.
+step. It puts a re-created account back into its groups, and it adds the owners of re-created devices
+to the group that takes its members from them. The group rules are evaluated against what exists, so
+the first verification cannot report the memberships that depend on a missing object.
 
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.

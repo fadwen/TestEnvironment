@@ -29,8 +29,9 @@ function Save-ADTestServiceAccountPassword {
         The vault the passwords go to under -UseSecretStore.
 
     .PARAMETER VaultPassword
-        The password of the SecretStore, as a SecureString. Without it the module's defaults are
-        tried.
+        The password of the SecretStore, as a SecureString: it opens a locked store, and a store that
+        was never set up gets it. Without it the module's defaults are tried, and a new store has no
+        password.
 
     .PARAMETER GlobalVault
         Register the vault for the computer and not the current user. Needs administrative

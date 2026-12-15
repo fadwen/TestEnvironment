@@ -682,6 +682,37 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
+            It 'leaves the vault alone under -Keep ServiceAccounts, <Mode>' -ForEach @(
+                @{ Mode = 'in a run'; Preview = $false }
+                @{ Mode = 'and does not name it in a preview'; Preview = $true }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
+                    param($Preview)
+                    Mock Get-TestSecretVault { [PSCustomObject]@{ Name = 'ADTestEnvironment' } }
+                    $keepArgs = @{ Keep = 'ServiceAccounts'; Force = $true; WhatIf = $Preview; PassThru = $true }
+
+                    $result = Remove-ADEnvironment @keepArgs -WarningAction SilentlyContinue
+
+                    Should-NotInvoke Remove-ADTestSecretVault
+                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
+                        "$Object" -like "*vault 'ADTestEnvironment' is left alone*"
+                    }
+                    @($result.Errors) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'refuses -ResetSecretStore with -Keep ServiceAccounts before it removes anything' {
+                InModuleScope TestEnvironment {
+                    $keepArgs = @{ Keep = 'Users', 'ServiceAccounts'; ResetSecretStore = $true; Force = $true }
+
+                    { Remove-ADEnvironment @keepArgs } |
+                        Should-Throw -FullyQualifiedErrorId 'ADTestKeepAndResetSecretStore,*'
+
+                    Should-NotInvoke Remove-ADUser
+                    Should-NotInvoke Remove-ADTestSecretVault
+                }
+            }
+
             It 'removes each service account once, and counts it once' {
                 InModuleScope TestEnvironment {
                     $result = Remove-ADEnvironment -Force -PassThru -WarningAction SilentlyContinue
