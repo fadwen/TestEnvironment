@@ -40,11 +40,12 @@ function New-ADTestPasswordPolicy {
     # A day count of zero means "never" for both an age and a lockout, and that is the value
     # the directory stores, so it is passed through rather than treated as absent.
     $days = { param($value) [TimeSpan]::FromDays([int]$value) }
+    $minutes = { param($value) [TimeSpan]::FromMinutes([int]$value) }
+
     # Each row's error is recorded in Errors as it happens and written once every row has been
     # tried and the result has gone: under an error preference of Stop the first one written
     # ends the step, and written in the loop it would cost the remaining rows and the result.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
-    $minutes = { param($value) [TimeSpan]::FromMinutes([int]$value) }
 
     foreach ($row in $rows) {
         $name = '{0}{1}' -f $seed.Prefix, $row.Name

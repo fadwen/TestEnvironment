@@ -72,6 +72,20 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
 
     Context 'Core Functionality' {
 
+        It 'passes on an error from further down the pipeline as that error, not as its own' {
+            InModuleScope TestEnvironment {
+                $caught = $null
+                try {
+                    New-ADTestDevice -PassThru -Confirm:$false | ForEach-Object { throw 'consumer failed' }
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.Exception.Message | Should-Be 'consumer failed'
+            }
+        }
+
         It 'creates every device with its owner' {
             InModuleScope TestEnvironment {
                 $r = New-ADTestDevice -PassThru -Confirm:$false

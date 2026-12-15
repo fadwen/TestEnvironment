@@ -96,28 +96,32 @@ function New-ADTestDnsZone {
                 Write-Verbose "Created DNS zone $($entry.Name)"
 
                 # Stamped so teardown can prove it. Without the tag the zone would be
-                # removable only by its name, which is the rule this provider does not use.
-                $adTestDnsZoneObjectArgs = @{
-                    ZoneName = $entry.Name
-                    DomainDN = $domain.DomainDN
-                    ForestDN = $domain.ForestDN
-                }
+                # removable only by its name, which is the rule this provider does not use. In a
+                # try of its own, because the zone exists by now: whatever goes wrong here leaves
+                # one that teardown will not remove and the next seed will refuse.
                 try {
+                    $adTestDnsZoneObjectArgs = @{
+                        ZoneName = $entry.Name
+                        DomainDN = $domain.DomainDN
+                        ForestDN = $domain.ForestDN
+                    }
                     $zoneObject = Get-ADTestDnsZoneObject @adTestDnsZoneObjectArgs
-                } catch {
-                    throw ('it was created, but its directory object could not be looked up to tag it, so ' +
-                        "teardown will not remove it. Remove it by hand: $($_.Exception.Message)")
-                }
-                if ($zoneObject) {
+                    if (-not $zoneObject) { throw 'its directory object was not found' }
                     $adObjectArgs = @{
                         Identity = $zoneObject.DistinguishedName
                         Replace = @{ adminDescription = $seed.Tag }
                         ErrorAction = 'Stop'
                     }
                     Set-ADObject @adObjectArgs
-                } else {
-                    Write-Warning ("Created $($entry.Name) but could not find its directory object to tag it. " +
-                        'Teardown will not remove it; remove it by hand.')
+                } catch {
+                    $message = ("DNS zone '$($entry.Name)': it was created, but it could not be tagged, so " +
+                        'teardown will not remove it and another seed will refuse it. Remove it by hand: ' +
+                        $_.Exception.Message)
+                    $result.Errors.Add($message)
+                    $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                            [System.InvalidOperationException]::new($message, $_.Exception),
+                            'ADTestDnsZoneNotTagged', $_.CategoryInfo.Category, $entry.Name))
+                    continue
                 }
             }
             $ready[$entry.Kind] = $entry.Name

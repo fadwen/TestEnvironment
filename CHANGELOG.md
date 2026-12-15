@@ -245,13 +245,15 @@ All notable changes to this module are recorded here. Format follows
   Under Continue a step's own errors are written as it runs, so a failed object is named there and
   again in the seed's error. (#311)
 
-- **Three AD seed steps no longer report something other than what happened.** A password policy
+- **The AD seed steps no longer report something other than what happened.** A password policy
   that was created and could not be applied to its group was reported as not created; it is now
   `ADTestPasswordPolicyNotApplied`, and is listed under `Policies`. When the forward DNS zone was
   refused, the step wrote reverse records that pointed at names with no zone, such as `ghost-01..`;
   it now writes none. A step that returned no result was counted as neither succeeded nor failed,
   and the run ended with "creation complete"; it is now a failed step. An error from a command after
-  `New-ADEnvironment -PassThru` in a pipeline is no longer reported as a failed seed. (#311)
+  `New-ADEnvironment -PassThru`, or after any one of its steps, in a pipeline is no longer reported as
+  a failed seed. A DNS zone that was created and could not be tagged is `ADTestDnsZoneNotTagged`, and
+  the error says to remove it by hand, because teardown will not. (#311)
 
 - **The Authentik, FreeIPA and Okta teardowns keep a credential record whose vault secret could
   not be removed.** With `-RemoveCredentialFile`, each deleted the record after a failed secret

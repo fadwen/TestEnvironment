@@ -27,6 +27,9 @@
     }
 
     process {
+        # Written after the try, so that an error from a command further down the caller's pipeline
+        # is not caught there and reported as this step's.
+        $results = $null
         try {
             Write-Host ""
             Write-Host "=========================================" -ForegroundColor Cyan
@@ -204,12 +207,12 @@
                 Write-TestMessage -Message "Organizational structure creation complete!" -Type Success
             }
 
-            if ($PassThru) {
-                return [PSCustomObject](Complete-TestResult -Result $results)
-            }
-
         } catch {
             Write-Error "Failed to create organizational structure: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        if ($PassThru) {
+            [PSCustomObject](Complete-TestResult -Result $results)
         }
     }
 

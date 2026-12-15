@@ -224,6 +224,44 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'says a zone was created and has to be removed by hand when it <Case>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{ Case = 'could not be tagged'; Found = $true; Reason = 'access denied'; Preference = $preference }
+                @{ Case = 'was not found to tag'; Found = $false; Reason = '*not found'; Preference = $preference }
+            }
+        ) {
+            $parameters = @{ Found = $Found; Reason = $Reason; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Found, $Reason, $Preference)
+                Mock Set-ADObject { throw 'access denied' }
+                if (-not $Found) { Mock Get-ADTestDnsZoneObject { } }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    New-ADTestDnsZone -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                    $received | Should-BeCollection -Count 1
+                    $received.Add($caught)
+                } else {
+                    $received | Should-BeCollection -Count 3
+                }
+                $received[0].ZonesCreated | Should-Be 2
+                @($received[0].Zones) | Should-BeCollection -Count 0
+                @($received[0].Errors) | Should-BeCollection -Count 2
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestDnsZoneNotTagged*'
+                "$($received[1])" |
+                    Should-BeLikeString "*'zz-test-lab.contoso.com': it was created*Remove it by hand: $Reason"
+                # Nothing is written into a zone that the next seed will refuse.
+                @($script:Calls | Where-Object { $_.Zone }) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'points each reverse record at a host in the forward zone' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestDnsZone -SkipDeviceRecords -Confirm:$false

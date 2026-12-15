@@ -63,6 +63,9 @@
     }
 
     process {
+        # Written after the try, so that an error from a command further down the caller's pipeline
+        # is not caught there and reported as this step's.
+        $results = $null
         try {
             Write-TestMessage -Message "Creating Active Directory Test Devices" -Type Header
             Write-TestMessage -Message "Loading device data from CSV..." -Type Info
@@ -431,10 +434,6 @@
                 $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
             }
 
-            if ($PassThru) {
-                return [PSCustomObject](Complete-TestResult -Result $results)
-            }
-
         } catch {
             # Cleanup any remaining jobs on error
             if ($script:ProcessingJobs.Count -gt 0) {
@@ -446,6 +445,10 @@
                 $script:ProcessingJobs.Clear()
             }
             Write-Error "Failed to create devices: $($_.Exception.Message)" -ErrorAction Stop
+        }
+
+        if ($PassThru) {
+            [PSCustomObject](Complete-TestResult -Result $results)
         }
     }
 

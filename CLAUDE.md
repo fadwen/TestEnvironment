@@ -492,10 +492,11 @@ help says so.
 because a step that writes its result and then ends on its own error under `Stop` would otherwise
 never assign it, and the service account passwords went with it.
 
-Not all of the module is under this rule yet, and no contract test enforces it. The AD steps that
-`New-ADEnvironment` runs and the Entra orchestrator follow it, apart from `New-ADTestOU`, which makes
-one unit and writes the error before it returns its failure record, so under `Stop` its caller gets
-the error and not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
+Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
+its result outside the `try`, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
+runs and the Entra orchestrator follow the rule, apart from `New-ADTestOU`, which makes one unit and
+writes the error before it returns its failure record, so under `Stop` its caller gets the error and
+not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
 The Authentik, FreeIPA and Okta orchestrators report per step, so under `Stop` they end at the first
 failed step and write no result. That work is #80; this paragraph goes when it lands.
 
