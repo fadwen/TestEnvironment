@@ -142,22 +142,22 @@ function New-FreeIPAHostgroup {
     foreach ($parentName in ($childrenOf.Keys | Sort-Object)) {
         if (-not $PSCmdlet.ShouldProcess($parentName, "Nest $($childrenOf[$parentName].Count) member host group(s)")) { continue }
         try {
-            $requestArgs = @{
+            $memberArgs = @{
                 Method = 'hostgroup_add_member'
-                Arguments = $parentName
+                Name = $parentName
+                Members = @{ hostgroup = $childrenOf[$parentName] }
                 Connection = $connection
-                Options = @{ hostgroup = [object[]]@($childrenOf[$parentName]) }
             }
-            $outcome = Invoke-FreeIPARequest @requestArgs
-            $result.NestingsApplied += [int]$outcome.completed
-            foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
-                if ($failure -like '*already a member*') { continue }
-                $message = "Could not nest under '$parentName': $failure"
-                $result.Errors.Add($message)
-                Write-Error $message
-            }
+            $added = Add-FreeIPAMember @memberArgs
         } catch {
             $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
+            $result.Errors.Add($message)
+            Write-Error $message
+            continue
+        }
+        $result.NestingsApplied += $added.Completed
+        foreach ($problem in $added.Errors) {
+            $message = "Could not nest under '$parentName': $problem"
             $result.Errors.Add($message)
             Write-Error $message
         }

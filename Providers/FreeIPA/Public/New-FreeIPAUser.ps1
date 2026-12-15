@@ -290,22 +290,22 @@ function New-FreeIPAUser {
         for ($start = 0; $start -lt $members.Count; $start += 100) {
             $chunk = @($members[$start..([Math]::Min($start + 99, $members.Count - 1))])
             try {
-                $requestArgs = @{
+                $memberArgs = @{
                     Method = 'group_add_member'
-                    Arguments = $groupName
+                    Name = $groupName
+                    Members = @{ user = $chunk }
                     Connection = $connection
-                    Options = @{ user = [object[]]$chunk }
                 }
-                $outcome = Invoke-FreeIPARequest @requestArgs
-                $result.MembershipsApplied += [int]$outcome.completed
-                foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
-                    if ($failure -like '*already a member*') { continue }
-                    $message = "Could not add to group '$groupName': $failure"
-                    $result.Errors.Add($message)
-                    Write-Error $message
-                }
+                $added = Add-FreeIPAMember @memberArgs
             } catch {
                 $message = "Failed to add members to group '$groupName': $($_.Exception.Message)"
+                $result.Errors.Add($message)
+                Write-Error $message
+                continue
+            }
+            $result.MembershipsApplied += $added.Completed
+            foreach ($problem in $added.Errors) {
+                $message = "Could not add to group '$groupName': $problem"
                 $result.Errors.Add($message)
                 Write-Error $message
             }

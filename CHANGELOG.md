@@ -16,6 +16,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The FreeIPA seed names the method in the error of a member it could not add.** The errors of the
+  group, host group, host and user steps read as those of every other step: "Could not add to group
+  'zz-test-all-staff': group_add_member on zz-test-all-staff: user ghost: no such entry". The five
+  loops behind them now use the one helper that knows which answers are a repeat. (#295)
+
 - **The shared commands declare and document the types they return.** `New-TestEnvironment`,
   `Remove-TestEnvironment`, `Get-TestEnvironmentReport`, `Get-TestAccessToken`, `Get-TestServiceApp`,
   `New-TestServiceApp`, `Disconnect-TestEnvironment` and `Update-TestContainment` had no `OutputType`,

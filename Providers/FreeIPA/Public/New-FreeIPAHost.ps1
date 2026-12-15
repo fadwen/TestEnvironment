@@ -167,22 +167,22 @@ function New-FreeIPAHost {
         for ($start = 0; $start -lt $members.Count; $start += 100) {
             $chunk = @($members[$start..([Math]::Min($start + 99, $members.Count - 1))])
             try {
-                $requestArgs = @{
+                $memberArgs = @{
                     Method = 'hostgroup_add_member'
-                    Arguments = $groupName
+                    Name = $groupName
+                    Members = @{ host = $chunk }
                     Connection = $connection
-                    Options = @{ host = [object[]]$chunk }
                 }
-                $outcome = Invoke-FreeIPARequest @requestArgs
-                $result.MembershipsApplied += [int]$outcome.completed
-                foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
-                    if ($failure -like '*already a member*') { continue }
-                    $message = "Could not add to host group '$groupName': $failure"
-                    $result.Errors.Add($message)
-                    Write-Error $message
-                }
+                $added = Add-FreeIPAMember @memberArgs
             } catch {
                 $message = "Failed to add members to host group '$groupName': $($_.Exception.Message)"
+                $result.Errors.Add($message)
+                Write-Error $message
+                continue
+            }
+            $result.MembershipsApplied += $added.Completed
+            foreach ($problem in $added.Errors) {
+                $message = "Could not add to host group '$groupName': $problem"
                 $result.Errors.Add($message)
                 Write-Error $message
             }
@@ -198,21 +198,21 @@ function New-FreeIPAHost {
         }
         if (-not $PSCmdlet.ShouldProcess($fqdn, "Managed by $managerFqdn")) { continue }
         try {
-            $requestArgs = @{
+            $memberArgs = @{
                 Method = 'host_add_managedby'
-                Arguments = $fqdn
+                Name = $fqdn
+                Members = @{ host = $managerFqdn }
                 Connection = $connection
-                Options = @{ host = [object[]]@($managerFqdn) }
             }
-            $outcome = Invoke-FreeIPARequest @requestArgs
-            foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
-                if ($failure -like '*already a member*') { continue }
-                $message = "Could not set the manager of '$fqdn': $failure"
-                $result.Errors.Add($message)
-                Write-Error $message
-            }
+            $added = Add-FreeIPAMember @memberArgs
         } catch {
             $message = "Failed to set the manager of '$fqdn': $($_.Exception.Message)"
+            $result.Errors.Add($message)
+            Write-Error $message
+            continue
+        }
+        foreach ($problem in $added.Errors) {
+            $message = "Could not set the manager of '$fqdn': $problem"
             $result.Errors.Add($message)
             Write-Error $message
         }

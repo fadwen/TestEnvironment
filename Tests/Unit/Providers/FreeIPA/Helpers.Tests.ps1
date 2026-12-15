@@ -173,6 +173,170 @@ Describe 'Test-FreeIPAPrerequisite' -Tag 'Unit', 'Private' {
     }
 }
 
+Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
+
+    BeforeDiscovery {
+        # Each loop that adds members through Add-FreeIPAMember and puts its own words before what
+        # the helper reports.
+        $script:MemberStep = @(
+            @{
+                Step = 'New-FreeIPAGroup'
+                Arguments = @{ GroupName = 'all-staff', 'dept-engineering' }
+                Method = 'group_add_member'
+                Refused = 'Could not nest under ''zz-test-all-staff'': '
+                Failed = 'Failed to nest under ''zz-test-all-staff'': '
+            }
+            @{
+                Step = 'New-FreeIPAHostgroup'
+                Arguments = @{ HostgroupName = 'all-servers', 'web-servers' }
+                Method = 'hostgroup_add_member'
+                Refused = 'Could not nest under ''zz-test-all-servers'': '
+                Failed = 'Failed to nest under ''zz-test-all-servers'': '
+            }
+            @{
+                Step = 'New-FreeIPAHost'
+                Arguments = @{ HostName = 'web01' }
+                Method = 'hostgroup_add_member'
+                Refused = 'Could not add to host group ''zz-test-*'': '
+                Failed = 'Failed to add members to host group ''zz-test-*'': '
+            }
+            @{
+                Step = 'New-FreeIPAHost'
+                Arguments = @{ HostName = 'db01', 'web01' }
+                Method = 'host_add_managedby'
+                Refused = 'Could not set the manager of ''zz-test-*'': '
+                Failed = 'Failed to set the manager of ''zz-test-*'': '
+            }
+            @{
+                Step = 'New-FreeIPAUser'
+                Arguments = @{ UserName = 'awhitfield' }
+                Method = 'group_add_member'
+                Refused = 'Could not add to group ''zz-test-*'': '
+                Failed = 'Failed to add members to group ''zz-test-*'': '
+            }
+        )
+    }
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-FreeIPAConnection {
+                @{
+                    BaseUrl = 'https://ipa.example.com'
+                    Prefix = 'ZZ-TEST-'
+                    SeedTag = 'ZZ-TEST-seed'
+                    SeedMarker = '[ZZ-TEST-seed]'
+                    Domain = 'ipa.example.com'
+                }
+            }
+            Mock Get-FreeIPASeededObject { @() }
+            Mock Set-FreeIPAPassword { }
+            Mock Invoke-FreeIPABatch {
+                foreach ($sent in @($Command)) {
+                    [PSCustomObject]@{
+                        Command = $sent
+                        Success = $true
+                        Ignored = $false
+                        Result = [PSCustomObject]@{ result = [PSCustomObject]@{ } }
+                        ErrorName = $null
+                        ErrorMessage = $null
+                    }
+                }
+            }
+            $script:Sent = 0
+            $script:Answer = $null
+            Mock Invoke-FreeIPARequest {
+                if ($Method -eq $script:MemberMethod) {
+                    $script:Sent++
+                    if ($script:Answer -eq 'throw') { throw 'The realm did not answer.' }
+                    $failed = '{"member": {"any": [["someone", "' + $script:Answer + '"]]}}'
+                    return ('{"completed": 2, "failed": ' + $failed + '}') | ConvertFrom-Json
+                }
+                if ($Method -like '*_add_member*' -or $Method -eq 'host_add_managedby') {
+                    return [PSCustomObject]@{ completed = 1; failed = $null }
+                }
+                [PSCustomObject]@{ result = [PSCustomObject]@{ gidnumber = @('737200042') } }
+            }
+        }
+    }
+
+    It 'records <Method> in <Step> once for each call when the realm answers <Answer>' -ForEach @(
+        foreach ($memberStep in $script:MemberStep) {
+            $memberStep + @{ Answer = 'This entry is already a member'; Expected = $null }
+            $memberStep + @{
+                Answer = 'no such entry'
+                Expected = $memberStep.Refused + $memberStep.Method + ' on zz-test-*: *someone: no such entry'
+            }
+            $memberStep + @{ Answer = 'throw'; Expected = $memberStep.Failed + 'The realm did not answer.' }
+        }
+    ) {
+        $stepCase = @{
+            Step = $Step
+            Arguments = $Arguments
+            Method = $Method
+            Answer = $Answer
+            Expected = $Expected
+        }
+        InModuleScope TestEnvironment -Parameters @{ Case = $stepCase } {
+            param($Case)
+            $script:MemberMethod = $Case.Method
+            $script:Answer = $Case.Answer
+            $stepArgs = $Case.Arguments
+
+            $output = @(& $Case.Step @stepArgs -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+            $script:Sent | Should-BeGreaterThan 0
+            $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+            $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+            $result | Should-BeCollection -Count 1
+            if ($null -eq $Case.Expected) {
+                $errors | Should-BeCollection -Count 0
+                @($result[0].Errors) | Should-BeCollection -Count 0
+            } else {
+                $errors | Should-BeCollection -Count $script:Sent
+                $result[0].Errors | Should-BeCollection -Count $script:Sent
+                $result[0].Errors | Should-All { $_ -like $Case.Expected }
+            }
+        }
+    }
+
+    It 'does not count an earlier answer again when a later <Method> in <Step> fails' -ForEach @(
+        @{ Step = 'New-FreeIPAGroup'; Method = 'group_add_member'; Count = 'NestingsApplied' }
+        @{ Step = 'New-FreeIPAHostgroup'; Method = 'hostgroup_add_member'; Count = 'NestingsApplied' }
+        @{ Step = 'New-FreeIPAHost'; Method = 'hostgroup_add_member'; Count = 'MembershipsApplied' }
+        @{ Step = 'New-FreeIPAUser'; Method = 'group_add_member'; Count = 'MembershipsApplied' }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Step = $Step; Method = $Method; Count = $Count } {
+            param($Step, $Method, $Count)
+            $script:Sent = 0
+            Mock Invoke-FreeIPARequest -ParameterFilter { $Method -eq $script:MemberMethod } -MockWith {
+                $script:Sent++
+                if ($script:Sent -gt 1) { throw 'The realm did not answer.' }
+                [PSCustomObject]@{ completed = 2; failed = $null }
+            }
+            $script:MemberMethod = $Method
+
+            $result = & $Step -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+            $script:Sent | Should-BeGreaterThan 1
+            $result.$Count | Should-Be 2
+        }
+    }
+
+    It 'leaves the answers that are a repeat to Add-FreeIPAMember' {
+        InModuleScope TestEnvironment {
+            # A copy of the test in a step would not learn the next repeat answer the helper does.
+            $root = $script:TestEnvironmentProvider['FreeIPA'].Root
+            $files = @(Get-ChildItem -LiteralPath $root -Recurse -Filter '*.ps1' -File)
+            $holders = @($files | Where-Object {
+                    [System.IO.File]::ReadAllText($_.FullName) -match '-like ''\*already a member'
+                } | ForEach-Object { $_.Name })
+
+            $holders -join ',' | Should-Be 'Add-FreeIPAMember.ps1'
+        }
+    }
+}
+
+
 Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
 
     Context 'Core Functionality' {
