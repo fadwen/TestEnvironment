@@ -120,12 +120,12 @@ there on Windows and goes to the vault with the same switch elsewhere.
 
 SecretStore is shared in two ways that are not obvious. Its configuration is **per user, not per
 vault**, so a store that anything else has already configured keeps that password, and this
-module's default will not open it: pass `-VaultPassword` with the existing one, to the Active
-Directory teardown as well, and the module says so when that is the problem rather than repeating
-SecretStore's own message. And two vault names registered against the store are two *names* for one
-store, not two containers, so every secret this module writes is namespaced. `SecretManagement` and
-`SecretStore` are never required; they are installed on demand, to `CurrentUser` scope, only under
-the explicit `-UseSecretStore`.
+module's default will not open it: pass `-VaultPassword` with the existing one, to a teardown that
+removes stored secrets as well, and the module says so when that is the problem rather than only
+repeating SecretStore's own message. And two vault names registered against the store are two
+*names* for one store, not two containers, so every secret this module writes is namespaced.
+`SecretManagement` and `SecretStore` are never required; they are installed on demand, to
+`CurrentUser` scope, only under the explicit `-UseSecretStore`.
 
 ## 💡 Core functions
 

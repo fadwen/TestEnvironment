@@ -221,8 +221,8 @@ CREDENTIALS AND THE SECRETSTORE
     store, shared by everything that has ever configured it. This module opens
     the store with its own default password and then with the defaults of the
     three earlier modules it replaced, so a store any of them configured still
-    works. A store with a password of its own needs -VaultPassword, on the
-    Active Directory teardown as well.
+    works. A store with a password of its own needs -VaultPassword, also on a
+    teardown that removes secrets from it.
 
     The Active Directory teardown removes the passwords this module stored and
     then unregisters the vault, without resetting the store other modules

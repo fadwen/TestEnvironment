@@ -38,10 +38,15 @@ function Remove-AuthentikEnvironment {
         With -RemoveServiceAccount, also delete the credential record and the vault secret it
         names. The secret goes first. A secret that cannot be removed keeps its record, which is
         the only pointer to it, and so does a record that cannot be read; both are reported in
-        Errors. Put the cause right, for a locked store with Unlock-SecretStore, and run the
-        teardown again with the same switches. Only the default credential folder is looked in
-        once the account is gone: for a record kept elsewhere, remove the secret with
-        Remove-Secret and then delete the file.
+        Errors. Put the cause right, for a store with a password of its own by passing it with
+        -VaultPassword, and run the teardown again with the same switches. Only the default
+        credential folder is looked in once the account is gone: for a record kept elsewhere,
+        remove the secret with Remove-Secret and then delete the file.
+
+    .PARAMETER VaultPassword
+        The password of the SecretStore, with -RemoveCredentialFile and a secret that was stored in
+        a store with a password of its own. Without it the default passwords of this module and the
+        ones before it are tried.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once whether to go
@@ -96,6 +101,9 @@ function Remove-AuthentikEnvironment {
 
         [Parameter()]
         [switch]$RemoveCredentialFile,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
         [switch]$Force,
@@ -505,7 +513,8 @@ function Remove-AuthentikEnvironment {
                         # What could not be removed keeps its record, and the error is written after
                         # the result, so that under Stop the result is not lost with it.
                         try {
-                            $removal = Remove-TestCredentialRecord -Path $recordPath -Confirm:$false
+                            $recordArgs = @{ Path = $recordPath; VaultPassword = $VaultPassword; Confirm = $false }
+                            $removal = Remove-TestCredentialRecord @recordArgs
                         } catch {
                             $recordFailure = $_
                             $removal = $_.TargetObject

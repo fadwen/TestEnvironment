@@ -17,6 +17,9 @@ function Remove-OneLoginAppSecret {
         array. Each is handled on its own: a record that cannot be removed is reported as a
         non-terminating error once every other one has been tried.
 
+    .PARAMETER VaultPassword
+        The password of the SecretStore, for a secret kept in one that has a password of its own.
+
     .INPUTS
         System.Management.Automation.PSCustomObject. A record as Get-OneLoginAppSecretRecord returns it.
 
@@ -42,7 +45,10 @@ function Remove-OneLoginAppSecret {
     param(
         [Parameter(Mandatory = $true, ValueFromPipeline = $true)]
         [ValidateNotNull()]
-        [PSCustomObject[]]$Record
+        [PSCustomObject[]]$Record,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword
     )
 
     begin {
@@ -59,7 +65,13 @@ function Remove-OneLoginAppSecret {
 
             try {
                 # The secret first: one that could not be removed keeps its record.
-                $null = Remove-TestCredentialRecord -Path $item.Path -Confirm:$false -ErrorAction Stop
+                $recordArgs = @{
+                    Path = $item.Path
+                    VaultPassword = $VaultPassword
+                    Confirm = $false
+                    ErrorAction = 'Stop'
+                }
+                $null = Remove-TestCredentialRecord @recordArgs
             } catch {
                 # One record that cannot be removed does not stop the others. Under Stop an error
                 # written here would, so it is written after the last one.

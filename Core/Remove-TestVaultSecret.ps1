@@ -16,15 +16,17 @@
         version of PowerShell that has no SecretManagement: the store is the user's and not the
         version's, and the secret can be in it.
 
-        A store that is locked is unlocked first, with the published default passwords
-        Unlock-TestSecretStore tries. A store with a password of its own has to be unlocked by the
-        caller before the teardown, and is then left open.
+        A store that is locked is unlocked first, with -VaultPassword or, without it, with the
+        published default passwords Unlock-TestSecretStore tries. It is then left open.
 
     .PARAMETER VaultName
         The vault to remove the secret from
 
     .PARAMETER SecretName
         The secret's name within the vault
+
+    .PARAMETER VaultPassword
+        The password of a SecretStore that has one of its own, in place of the defaults
 
     .INPUTS
         None.
@@ -43,7 +45,10 @@
     [OutputType([bool])]
     param(
         [Parameter(Mandatory = $true)][string]$VaultName,
-        [Parameter(Mandatory = $true)][string]$SecretName
+        [Parameter(Mandatory = $true)][string]$SecretName,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword
     )
 
     # Not a secret that is gone. The caller holds a pointer that was written where the module was
@@ -69,15 +74,10 @@
     }
 
     try {
-        Unlock-TestSecretStore
+        Unlock-TestSecretStore -VaultPassword $VaultPassword
     } catch {
-        # None of the defaults opens it, and the lookup below would ask for the password at a
-        # console. The store's own error, because the helper's names -VaultPassword, which a
-        # teardown of a stored credential does not have.
-        $cause = if ($_.Exception.InnerException) { $_.Exception.InnerException } else { $_.Exception }
-        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-                $cause, 'TestSecretStoreNotOpened',
-                [System.Management.Automation.ErrorCategory]::OpenError, $VaultName))
+        # No password opened it, and the lookup below would ask for the password at a console.
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     # -Name is a filter here: a name with no match is answered with nothing and no error, so an

@@ -28,6 +28,10 @@ function Remove-TestCredentialRecord {
     .PARAMETER Path
     The full path of the credential record file.
 
+    .PARAMETER VaultPassword
+    The password of the SecretStore, when the secret is in one that has a password of its own.
+    Without it the default passwords are tried. A record that names no vault needs none.
+
     .EXAMPLE
     Remove-TestCredentialRecord -Path $recordPath
 
@@ -58,7 +62,10 @@ function Remove-TestCredentialRecord {
     [OutputType('TestEnvironment.CredentialRecordRemoval')]
     param(
         [Parameter(Mandatory)]
-        [string]$Path
+        [string]$Path,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword
     )
 
     if (-not $PSCmdlet.ShouldProcess($Path, 'Delete the credential record and the vault secret it points to')) {
@@ -131,14 +138,19 @@ function Remove-TestCredentialRecord {
     $secretLabel = "'$($removal.SecretName)' in '$($removal.VaultName)'"
     if ($removal.SecretName) {
         try {
-            $secret = @{ VaultName = $removal.VaultName; SecretName = $removal.SecretName; Confirm = $false }
+            $secret = @{
+                VaultName = $removal.VaultName
+                SecretName = $removal.SecretName
+                VaultPassword = $VaultPassword
+                Confirm = $false
+            }
             $removal.SecretRemoved = [bool](Remove-TestVaultSecret @secret)
         } catch {
             $message = ("Could not remove the vault secret $secretLabel, so the credential record '$Path' was " +
                 "kept: $($_.Exception.Message) The record is the only one of where the secret is. Put that " +
-                'right, for a locked store with Unlock-SecretStore, and run the teardown again with the same ' +
-                'switches. A teardown looks only in the default credential folder: for a record kept anywhere ' +
-                'else, remove the secret with Remove-Secret and then delete the file.')
+                'right and run the teardown again with the same switches. A teardown looks only in the default ' +
+                'credential folder: for a record kept anywhere else, remove the secret with Remove-Secret and ' +
+                'then delete the file.')
             $PSCmdlet.ThrowTerminatingError(
                 (& $newFailure $message 'TestCredentialSecretNotRemoved' 'WriteError' $_.Exception))
         }

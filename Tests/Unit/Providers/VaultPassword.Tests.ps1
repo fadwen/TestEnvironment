@@ -170,6 +170,19 @@ BeforeDiscovery {
             Calls = 2
             Arguments = @{ TenantId = $tenant }
         }
+        # These two delete what a record points to.
+        @{
+            Command = 'Remove-TestCredentialRecord'
+            Next = 'Remove-TestVaultSecret'
+            Calls = 1
+            Arguments = @{ Confirm = $false }
+        }
+        @{
+            Command = 'Remove-OneLoginAppSecret'
+            Next = 'Remove-TestCredentialRecord'
+            Calls = 1
+            Arguments = @{ Record = [PSCustomObject]@{ Path = 'x'; AppId = '1'; AppName = 'n' }; Confirm = $false }
+        }
     )
 
     $bootstraps = @(
@@ -237,6 +250,31 @@ BeforeDiscovery {
             Command = 'Connect-PingOneEnvironment'
             Next = 'Export-PingOneCredential'
             Suite = 'Providers/PingOne/Connect-PingOneEnvironment'
+        }
+        @{
+            Command = 'Remove-TestVaultSecret'
+            Next = 'Unlock-TestSecretStore'
+            Suite = 'Core/Remove-TestVaultSecret'
+        }
+        @{
+            Command = 'Remove-AuthentikEnvironment'
+            Next = 'Remove-TestCredentialRecord'
+            Suite = 'Providers/Authentik/Remove-AuthentikEnvironment'
+        }
+        @{
+            Command = 'Remove-FreeIPAEnvironment'
+            Next = 'Remove-TestCredentialRecord'
+            Suite = 'Providers/FreeIPA/Remove-FreeIPAEnvironment'
+        }
+        @{
+            Command = 'Remove-OktaEnvironment'
+            Next = 'Remove-TestCredentialRecord'
+            Suite = 'Providers/Okta/Remove-OktaEnvironment'
+        }
+        @{
+            Command = 'Remove-OneLoginEnvironment'
+            Next = 'Remove-OneLoginAppSecret'
+            Suite = 'Providers/OneLogin/OneLoginAppSecret'
         }
     )
     foreach ($link in $script:Elsewhere) {

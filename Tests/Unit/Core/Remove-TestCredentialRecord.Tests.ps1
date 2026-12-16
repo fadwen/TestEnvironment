@@ -126,7 +126,7 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
                 $message = $caught.Exception.Message
                 $message | Should-BeLikeString "*'key' in 'Lab'*was kept*could not be read*"
                 $message.Contains($script:RecordPath) | Should-BeTrue
-                $message | Should-BeLikeString '*Unlock-SecretStore*same switches*Remove-Secret*'
+                $message | Should-BeLikeString '*Put that right*same switches*Remove-Secret*'
                 $caught.Exception.InnerException.Message | Should-Be 'The SecretStore vault could not be read.'
                 $caught.TargetObject | Should-HaveType 'TestEnvironment.CredentialRecordRemoval'
                 @($caught.TargetObject.Removed) | Should-BeCollection -Count 0

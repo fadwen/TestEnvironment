@@ -54,7 +54,13 @@
         do without being asked. A key kept in a SecretStore vault is removed with it, the secret
         first. A secret that cannot be removed keeps its file, which is the only pointer to it,
         and so does a file that cannot be read; both are reported in Errors. Put the cause right,
-        for a locked store with Unlock-SecretStore, and run the teardown again with this switch.
+        for a store with a password of its own by passing it with -VaultPassword, and run the
+        teardown again with this switch.
+
+    .PARAMETER VaultPassword
+        The password of the SecretStore, with -RemoveCredentialFile and a secret that was stored in
+        a store with a password of its own. Without it the default passwords of this module and the
+        ones before it are tried.
 
     .PARAMETER Force
         Skips the one confirmation question. Without it the command asks once whether to go
@@ -115,6 +121,9 @@
 
         [Parameter()]
         [switch]$RemoveCredentialFile,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
         [switch]$Force,
@@ -401,7 +410,12 @@
                         # the result, so that under Stop neither the result nor the steps below
                         # are lost with it.
                         try {
-                            $removal = Remove-TestCredentialRecord -Path $credentialPath -Confirm:$false
+                            $recordArgs = @{
+                                Path = $credentialPath
+                                VaultPassword = $VaultPassword
+                                Confirm = $false
+                            }
+                            $removal = Remove-TestCredentialRecord @recordArgs
                         } catch {
                             $recordFailure = $_
                             $removal = $_.TargetObject

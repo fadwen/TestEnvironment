@@ -56,6 +56,11 @@ function Remove-OneLoginEnvironment {
     .PARAMETER Keep
         Object types to leave in place, together with what their proof needs.
 
+    .PARAMETER VaultPassword
+        The password of the SecretStore, when app secrets were saved to one with a password of its
+        own. Without it the default passwords of this module and the ones before it are tried. A
+        saved secret that could not be removed keeps its record and is reported in Errors.
+
     .PARAMETER Force
         Remove without asking for confirmation. Required for any unattended teardown.
 
@@ -102,6 +107,9 @@ function Remove-OneLoginEnvironment {
         [Parameter()]
         [ValidateSet('SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles', 'Groups', 'Policies', 'Apps', 'Users', 'Attributes')]
         [string[]]$Keep = @(),
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
         [switch]$Force,
@@ -233,11 +241,12 @@ function Remove-OneLoginEnvironment {
     if (-not $kept.Contains('Apps')) {
         foreach ($record in @(Get-OneLoginAppSecretRecord -Subdomain $connection.Subdomain)) { $secretByAppId[$record.AppId] = $record }
     }
+    # Stop, so a record that cannot be removed lands in the catch and the teardown's errors.
+    $secretArgs = @{ VaultPassword = $VaultPassword; ErrorAction = 'Stop' }
     $removeSecret = {
         param($Record)
         try {
-            # Stop, so a record that cannot be removed lands in the catch and the teardown's errors.
-            if (Remove-OneLoginAppSecret -Record $Record -ErrorAction Stop) { $secretsDeleted.Add($Record.Path) }
+            if (Remove-OneLoginAppSecret -Record $Record @secretArgs) { $secretsDeleted.Add($Record.Path) }
         } catch {
             $errors.Add("Could not delete the saved client secret at $($Record.Path): $($_.Exception.Message)")
         }

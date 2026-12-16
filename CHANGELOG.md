@@ -8,6 +8,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Added
 
+- **`Remove-TestEnvironment` takes `-VaultPassword` on Authentik, FreeIPA, Okta and OneLogin.** It opens a
+  SecretStore with a password of its own, so that `-RemoveCredentialFile`, or on OneLogin the
+  removal of saved app secrets, can delete the secret as well as the record. Until now such a store
+  had to be opened by hand with `Unlock-SecretStore` first. (#340)
+
 - **`Test-TestEnvironment -Provider Okta` checks six more types.** User types, group rules, network
   zones, policies, trusted origins and event hooks are judged against the seed data, where only
   users, groups, memberships and applications were. `Repair-TestEnvironment` re-runs the step that
@@ -264,9 +269,8 @@ All notable changes to this module are recorded here. Format follows
   hand is set to prompt, and a command stopped at "Enter password:" in every new session, also with
   the right password in `-VaultPassword`. The password given, or a default one, now opens the store
   and nobody is asked. A store that none of them opens ends the command with an error that names
-  `-VaultPassword`; until now its password could be typed at that prompt. The removal of a stored
-  credential does not take that parameter: its error says to open the store with `Unlock-SecretStore`.
-  SecretStore still asks about a single secret that it can no longer decrypt, in an open store. (#343)
+  `-VaultPassword`; until now its password could be typed at that prompt. SecretStore still asks
+  about a single secret that it can no longer decrypt, in an open store. (#343)
 
 - **A PingOne or OneLogin seed writes an error for a step that failed.** The failure was only a warning
   or console text, so a script with `-ErrorAction Stop` went on as if the seed had worked. Every step is
