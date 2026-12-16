@@ -10,9 +10,6 @@
     The links that a command reaches only after other work are in that command's own suite, next to the
     mocks they need. $elsewhere lists them, and the last tests here compare every link with the places
     in the source where a command hands the password on.
-
-    The Active Directory commands are left out. They keep their passwords through functions of their
-    own, and some of those links have no test: issue #341 tracks them.
 #>
 
 BeforeDiscovery {
@@ -276,6 +273,58 @@ BeforeDiscovery {
             Next = 'Remove-OneLoginAppSecret'
             Suite = 'Providers/OneLogin/OneLoginAppSecret'
         }
+        @{
+            Command = 'New-ADEnvironment'
+            Next = 'New-ADTestServiceAccount'
+            Suite = 'Providers/AD/New-ADEnvironment'
+        }
+        @{
+            Command = 'New-ADTestServiceAccount'
+            Next = 'Save-ADTestServiceAccountPassword'
+            Suite = 'Providers/AD/New-ADTestServiceAccount'
+        }
+        @{
+            Command = 'Save-ADTestServiceAccountPassword'
+            Next = 'Invoke-ADTestSecretStoreOrchestration'
+            Suite = 'Providers/AD/Save-ADTestServiceAccountPassword'
+        }
+        @{
+            Command = 'Invoke-ADTestSecretStoreOrchestration'
+            Next = 'New-ADTestSecretVault'
+            Suite = 'Providers/AD/Invoke-ADTestSecretStoreOrchestration'
+        }
+        @{
+            Command = 'New-ADTestSecretVault'
+            Next = 'Reset-SecretStore'
+            Parameter = 'Password'
+            Suite = 'Providers/AD/New-ADTestSecretVault'
+        }
+        @{
+            Command = 'New-ADTestSecretVault'
+            Next = 'Unlock-TestSecretStore'
+            Suite = 'Providers/AD/New-ADTestSecretVault'
+        }
+        @{
+            Command = 'Get-ADTestVaultSecretInfo'
+            Next = 'Unlock-TestSecretStore'
+            Suite = 'Providers/AD/Get-ADTestVaultSecretInfo'
+        }
+        @{
+            Command = 'Remove-ADEnvironment'
+            Next = 'Remove-ADTestSecretVault'
+            Suite = 'Providers/AD/Remove-ADEnvironment'
+        }
+        # These two reach the store through Get-ADTestVaultSecretInfo, which runs for real in their suites.
+        @{
+            Command = 'Get-ADTestPasswordFromVault'
+            Next = 'Unlock-TestSecretStore'
+            Suite = 'Providers/AD/Get-ADTestPasswordFromVault'
+        }
+        @{
+            Command = 'Remove-ADTestSecretVault'
+            Next = 'Unlock-TestSecretStore'
+            Suite = 'Providers/AD/Remove-ADTestSecretVault'
+        }
     )
     foreach ($link in $script:Elsewhere) {
         if (-not $link.ContainsKey('Parameter')) { $link['Parameter'] = 'VaultPassword' }
@@ -457,13 +506,10 @@ Describe 'The vault password' -Tag 'Unit', 'Private', 'Security' {
                     }
                 }
             }
-            # The Active Directory commands are left out, see the top of this file. The last command
-            # offers the password to the store itself, which its own suite checks.
-            $handedOn = @($handedOn | Where-Object {
-                    $_.Name -notlike '*-AD*' -and $_.Name -ne 'Unlock-TestSecretStore'
-                })
+            # The last command offers the password to the store itself, which its own suite checks.
+            $handedOn = @($handedOn | Where-Object { $_.Name -ne 'Unlock-TestSecretStore' })
 
-            $handedOn.Count | Should-BeGreaterThan 20
+            $handedOn.Count | Should-BeGreaterThan 40
             # A command, or a place in one, that was added is named here until it has a test, and so is
             # a row whose place is gone. A command that takes the password and has no place drops it.
             $different = foreach ($command in $handedOn) {

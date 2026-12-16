@@ -192,10 +192,12 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                 Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $ExportPasswordFile -and -not $UseSecretStore }
                 $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.txt'
 
-                $password = ConvertTo-TestSecureString -PlainText 'VaultPass123!'
-                $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -VaultPassword $password -PassThru -Confirm:$false
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $vaultArgs = @{ UseSecretStore = $true; VaultName = 'Lab'; VaultPassword = $script:OwnPassword }
+                $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns @vaultArgs -PassThru -Confirm:$false
                 Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
-                    $UseSecretStore -and $VaultName -eq 'Lab' -and $null -ne $VaultPassword -and -not $ExportPasswordFile
+                    $UseSecretStore -and $VaultName -eq 'Lab' -and -not $ExportPasswordFile -and
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                 }
                 $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
                 $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'

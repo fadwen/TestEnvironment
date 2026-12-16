@@ -157,6 +157,27 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'hands the password of the vault to the function that keeps the passwords' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                Mock Save-ADTestServiceAccountPassword {
+                    [PSCustomObject]@{
+                        PasswordFile = $null
+                        SecretStoreResult = $null
+                        Stored = $true
+                        StoredCount = 25
+                        Kept = $true
+                    }
+                }
+
+                $null = New-ADTestServiceAccount -UseSecretStore -VaultPassword $script:OwnPassword -Confirm:$false
+
+                Should-Invoke Save-ADTestServiceAccountPassword -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'says in the summary that the passwords are in the vault when the vault took them' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }

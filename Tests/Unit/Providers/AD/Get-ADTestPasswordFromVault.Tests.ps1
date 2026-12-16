@@ -379,18 +379,20 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ Arguments = $Arguments } {
                 param($Arguments)
                 $script:Opened = $false
-                Mock Unlock-TestSecretStore -ParameterFilter { $VaultPassword.Length -eq 4 } -MockWith {
-                    $script:Opened = $true
-                }
+                Mock Unlock-TestSecretStore { $script:Opened = $true }
                 Mock Get-SecretInfo {
                     if (-not $script:Opened) { throw 'A valid password is required.' }
                     [PSCustomObject]@{ Name = 'svc-app1-20261210'; Metadata = @{ ServiceAccount = 'svc-app1' } }
                 }
-                $vaultPassword = ConvertTo-TestSecureString -PlainText 'mine'
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'mine'
+                $readArgs = $Arguments + @{ VaultName = 'Lab'; VaultPassword = $script:OwnPassword }
 
-                $result = @(Get-ADTestPasswordFromVault @Arguments -VaultName 'Lab' -VaultPassword $vaultPassword)
+                $result = @(Get-ADTestPasswordFromVault @readArgs)
 
                 $result | Should-BeCollection -Count 1
+                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
             }
         }
 

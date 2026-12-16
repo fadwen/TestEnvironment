@@ -93,19 +93,20 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'stores in the vault under -UseSecretStore and writes no file' {
             InModuleScope TestEnvironment {
-                $vaultPassword = ConvertTo-TestSecureString -PlainText 'example-vault'
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault'
                 $keepArgs = @{
                     PasswordData = $script:Entries
                     UseSecretStore = $true
                     VaultName = 'Lab'
-                    VaultPassword = $vaultPassword
+                    VaultPassword = $script:OwnPassword
                     WarningVariable = 'warnings'
                     WarningAction = 'SilentlyContinue'
                 }
                 $result = Save-ADTestServiceAccountPassword @keepArgs
 
                 Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly -ParameterFilter {
-                    $VaultName -eq 'Lab' -and $null -ne $VaultPassword -and @($PasswordData).Count -eq 2
+                    $VaultName -eq 'Lab' -and @($PasswordData).Count -eq 2 -and
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                 }
                 Should-NotInvoke Export-ADTestPasswordDocumentation
                 $result.SecretStoreResult.PasswordsStored | Should-Be 2

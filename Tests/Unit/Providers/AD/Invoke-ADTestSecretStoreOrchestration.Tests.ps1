@@ -90,14 +90,14 @@ Describe 'Invoke-ADTestSecretStoreOrchestration' -Tag 'Unit', 'Private', 'Safety
 
         It 'hands the vault the password it was given, and leaves the default in place otherwise' {
             InModuleScope TestEnvironment {
-                $password = ConvertTo-TestSecureString -PlainText 'example-vault'
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault'
 
-                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab' -VaultPassword $password
+                $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab' -VaultPassword $script:OwnPassword
                 $null = Invoke-ADTestSecretStoreOrchestration -PasswordData $script:Entries -VaultName 'Lab'
 
                 Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
                     $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
-                    $PesterBoundParameters.ContainsKey('VaultPassword')
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                 }
                 Should-Invoke New-ADTestSecretVault -Times 1 -Exactly -ParameterFilter {
                     $VaultName -eq 'Lab' -and -not $NoDefaultPassword -and
