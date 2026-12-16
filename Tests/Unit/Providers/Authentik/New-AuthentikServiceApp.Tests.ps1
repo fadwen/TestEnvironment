@@ -166,8 +166,9 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment -Parameters $case {
                     param($Answer, $RoleDeletes, $Preference)
                     $script:DeleteAnswer = $Answer
+                    $appArgs = @{ Force = $true; Confirm = $false; ErrorAction = $Preference }
 
-                    { New-AuthentikServiceApp -Force -Confirm:$false -ErrorAction $Preference } |
+                    { New-AuthentikServiceApp @appArgs } |
                         Should-Throw -ExceptionMessage "*$Answer*"
 
                     $deletes = @($script:Calls | Where-Object { $_ -like 'DELETE /rbac/*' })
@@ -200,8 +201,9 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
                     param($Preference)
                     $script:SignedInAs = 7
+                    $appArgs = @{ Force = $true; Confirm = $false; ErrorAction = $Preference }
 
-                    { New-AuthentikServiceApp -Force -Confirm:$false -ErrorAction $Preference } |
+                    { New-AuthentikServiceApp @appArgs } |
                         Should-Throw -FullyQualifiedErrorId 'AuthentikServiceAccountInUse,*'
 
                     @($script:Calls | Where-Object { $_ -notlike 'GET *' }) | Should-BeCollection -Count 0
