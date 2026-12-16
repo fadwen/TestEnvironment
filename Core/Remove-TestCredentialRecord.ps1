@@ -148,9 +148,9 @@ function Remove-TestCredentialRecord {
         } catch {
             $message = ("Could not remove the vault secret $secretLabel, so the credential record '$Path' was " +
                 "kept: $($_.Exception.Message) The record is the only one of where the secret is. Put that " +
-                'right, for a store with a password of its own by passing it with -VaultPassword, and run the ' +
-                'teardown again with the same switches. A teardown looks only in the default credential folder: ' +
-                'for a record kept anywhere else, remove the secret with Remove-Secret and then delete the file.')
+                'right and run the teardown again with the same switches. A teardown looks only in the default ' +
+                'credential folder: for a record kept anywhere else, remove the secret with Remove-Secret and ' +
+                'then delete the file.')
             $PSCmdlet.ThrowTerminatingError(
                 (& $newFailure $message 'TestCredentialSecretNotRemoved' 'WriteError' $_.Exception))
         }

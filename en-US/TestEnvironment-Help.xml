@@ -2834,7 +2834,9 @@ encryption on, the two settings a review should never find enabled anywhere.
 A policy object lives in the Password Settings Container, not under the seeded organisational units,
 so a recursive delete of those cannot reach it. It is named with the seed prefix and stamped with
 the seed tag in `adminDescription`, the same as everything else this provider creates, and teardown
-removes it only on the tag.
+removes it only on the tag. A policy that already exists with the tag is set back to the data. One of
+the same name without the tag is somebody else's: it is reported as an error, and neither changed nor
+applied to a group.
 
 This is separate from the single policy `New-ADTestEdgeCase -EdgeCase FineGrainedPolicy` creates,
 which exists to give one account an imminent expiry.</maml:para>
@@ -20392,7 +20394,9 @@ is about the directory. The console shows one line per check and a verdict.
 
 On Active Directory that includes the password policies, the group each one applies to, and the DNS
 zones with the records in them. Where the DnsServer module is not available, DNS is not judged and a
-warning says so.
+warning says so. Reading password policies takes an account with the right to: for one without it, all
+of them and the groups they apply to are reported missing. A domain that was seeded with
+`-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -

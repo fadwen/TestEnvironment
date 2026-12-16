@@ -15,7 +15,7 @@ function Unlock-TestSecretStore {
     SecretStore keeps a wrong one after declining it, so a store its user had opened with a
     password of their own would be locked by the attempt, and opening it again by hand would not
     help, because the next attempt would lock it again. When the state of the store cannot be
-    read, the function ends with that error.
+    read, the function ends and offers none.
 
     A store that has no password, or was never set up, is offered none, the caller's included: the
     first declines every one, and SecretStore would create the second with it. Neither is locked,
@@ -23,8 +23,9 @@ function Unlock-TestSecretStore {
 
     Reading, writing and removing a secret all need the store open, and a locked store answers
     each with a prompt at a console, or an error about the secret. So every path that touches one
-    calls this first. When no password opens the store, the function ends with SecretStore's own
-    error, and the caller ends there too and does not go on to the call that would prompt.
+    calls this first. When the store is not opened, the function ends with an error that says why
+    and names -VaultPassword, which SecretStore's own words do not. The caller ends there too, adds
+    only its own context, and does not go on to the call that would prompt.
 
     Where SecretStore is not installed there is nothing to unlock, and the function returns.
 
@@ -71,10 +72,26 @@ function Unlock-TestSecretStore {
     }
     Import-Module Microsoft.PowerShell.SecretStore -ErrorAction SilentlyContinue -Verbose:$false
 
+    $newFailure = {
+        param([System.Management.Automation.ErrorRecord]$Cause)
+        $reason = Get-TestErrorMessage -ErrorRecord $Cause
+        $message = if ($VaultPassword) {
+            "The SecretStore could not be opened with the password given as -VaultPassword: $reason."
+        } else {
+            # Said of both failures: the default passwords were declined, or none was offered
+            # because the state of the store could not be read.
+            "The SecretStore could not be opened: $reason. If it is locked with a password of its " +
+            'own, pass it with -VaultPassword.'
+        }
+        [System.Management.Automation.ErrorRecord]::new(
+            [System.InvalidOperationException]::new($message, $Cause.Exception), 'TestSecretStoreNotOpened',
+            [System.Management.Automation.ErrorCategory]::OpenError, $null)
+    }
+
     try {
         $storeState = Get-TestSecretStoreState
     } catch {
-        $PSCmdlet.ThrowTerminatingError($_)
+        $PSCmdlet.ThrowTerminatingError((& $newFailure $_))
     }
     if ($storeState.Authentication -ne 'Password') {
         Write-Verbose 'The store has no password, so none is offered to it.'
@@ -105,5 +122,5 @@ function Unlock-TestSecretStore {
         }
     }
 
-    $PSCmdlet.ThrowTerminatingError($declined)
+    $PSCmdlet.ThrowTerminatingError((& $newFailure $declined))
 }

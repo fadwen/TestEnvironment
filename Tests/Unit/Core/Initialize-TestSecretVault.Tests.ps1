@@ -399,7 +399,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
                 Mock Unlock-SecretStore { throw 'Store file integrity check failed.' }
 
                 { Initialize-TestSecretVault -VaultName 'Test' -Install -Confirm:$false -ErrorAction Stop } |
-                    Should-Throw -ExceptionMessage '*per-user store*'
+                    Should-Throw -ExceptionMessage '*per user and shared*OktaTestEnvironment*'
             }
         }
 
@@ -431,7 +431,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
                     Mock Unlock-SecretStore { throw 'Store file integrity check failed.' }
 
                     { Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false -ErrorAction Stop } |
-                        Should-Throw -ExceptionMessage '*per-user store*'
+                        Should-Throw -ExceptionMessage '*per user and shared*OktaTestEnvironment*'
                 }
             }
         }

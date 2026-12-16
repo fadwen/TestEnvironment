@@ -275,7 +275,13 @@ All notable changes to this module are recorded here. Format follows
   Directory.** A password policy or a DNS record that was gone was never reported. A group that was
   deleted and repaired came back without the password policy that applied to it, and the repair
   said that it had succeeded. Verification now judges the password policies, the group each one
-  applies to, and the DNS zones and records. (#339)
+  applies to, and the DNS zones and records. A domain that passed before fails now when it was seeded
+  with `-Skip PasswordPolicies` or `-Skip Dns`, or when the account that verifies it has no right to
+  read password policies. (#339)
+
+- **An AD seed no longer changes a password policy that it did not create.** A policy with the name of a
+  seeded one was overwritten and applied to the seeded group without a look at its tag. It is now
+  reported as an error and left alone, and a lookup that failed is no longer read as no policy. (#339)
 
 - **An AD seed puts back a DNS record whose name is still in use.** A run over existing zones looked at
   names only, so a lost second address, or the reverse record of a computer that still resolved,
@@ -286,7 +292,8 @@ All notable changes to this module are recorded here. Format follows
   hand is set to prompt, and a command stopped at "Enter password:" in every new session, also with
   the right password in `-VaultPassword`. The password given, or a default one, now opens the store
   and nobody is asked. A store that none of them opens ends the command with an error that names
-  `-VaultPassword`; until now its password could be typed at that prompt. (#343)
+  `-VaultPassword`; until now its password could be typed at that prompt. SecretStore still asks
+  about a single secret that it can no longer decrypt, in an open store. (#343)
 
 - **A PingOne or OneLogin seed writes an error for a step that failed.** The failure was only a warning
   or console text, so a script with `-ErrorAction Stop` went on as if the seed had worked. Every step is
