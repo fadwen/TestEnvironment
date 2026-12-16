@@ -56,6 +56,7 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
             Mock Get-SecretInfo { $script:MockSecrets }
             Mock Remove-Secret { }
             Mock Unregister-SecretVault { }
+            Mock Unlock-TestSecretStore { }
             Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $false } }
         }
     }
@@ -409,17 +410,118 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
 
         Context 'A locked store' {
 
-            It 'records an error and still unregisters rather than throwing' {
+            BeforeEach {
                 InModuleScope TestEnvironment {
+                    # As the store behaves: every listing fails until a password has opened it.
+                    $script:StoreOpen = $false
                     Mock Get-SecretInfo {
-                        throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
+                        if (-not $script:StoreOpen) { throw 'A valid password is required to access the vault.' }
+                        $script:MockSecrets
                     }
+                }
+            }
+
+            It 'is opened with the password of the caller, and its secrets are removed' {
+                InModuleScope TestEnvironment {
+                    Mock Unlock-TestSecretStore { $script:StoreOpen = $true }
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -VaultPassword $script:OwnPassword -Force
+
+                    Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                    }
+                    $result.SecretsRemoved | Should-Be 2
+                    $result.VaultRemoved | Should-BeTrue
+                    @($result.Errors) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'leaves the vault registered, with the reason, when nothing opens the store' {
+                InModuleScope TestEnvironment {
+                    Mock Unlock-TestSecretStore { throw 'The password is declined.' }
 
                     $result = Remove-ADTestSecretVault -VaultName 'V' -Force
 
                     $result.SecretsRemoved | Should-Be 0
-                    @($result.Errors).Count | Should-BeGreaterThan 0
-                    Should-Invoke Unregister-SecretVault -Times 1 -Exactly
+                    $result.VaultRemoved | Should-BeFalse
+                    @($result.Errors) | Should-BeCollection -Count 2
+                    $result.Errors[0] | Should-BeLikeString '*is declined*pass it with -VaultPassword*'
+                    $result.Errors[1] | Should-BeLikeString "Vault 'V' stays registered*"
+                    Should-NotInvoke Unregister-SecretVault
+                }
+            }
+
+            It 'finishes on the next run, once the store opens' {
+                InModuleScope TestEnvironment {
+                    $script:Registered = $true
+                    Mock Get-TestSecretVault { if ($script:Registered) { [PSCustomObject]@{ Name = 'V' } } }
+                    Mock Unregister-SecretVault { $script:Registered = $false }
+                    Mock Unlock-TestSecretStore {
+                        if ($null -eq $VaultPassword) { throw 'The password is declined.' }
+                        $script:StoreOpen = $true
+                    }
+                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                    $ownPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                    $second = Remove-ADTestSecretVault -VaultName 'V' -VaultPassword $ownPassword -Force
+
+                    $second.SecretsRemoved | Should-Be 2
+                    $script:Registered | Should-BeFalse
+                }
+            }
+
+            It 'is no error, and the vault goes, when -ResetSecretStore empties the store' {
+                InModuleScope TestEnvironment {
+                    Mock Unlock-TestSecretStore { throw 'The password is declined.' }
+                    Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Locked = $true } }
+                    Mock Reset-SecretStore { }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force
+
+                    $result.SecretStoreReset | Should-BeTrue
+                    $result.VaultRemoved | Should-BeTrue
+                    @($result.Errors) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'leaves the vault registered when the reset fails as well' {
+                InModuleScope TestEnvironment {
+                    Mock Unlock-TestSecretStore { throw 'The password is declined.' }
+                    Mock Get-TestSecretStoreState { throw 'The file is in use.' }
+                    Mock Reset-SecretStore { }
+
+                    $removeArgs = @{
+                        VaultName = 'V'
+                        ResetSecretStore = $true
+                        Force = $true
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $result = Remove-ADTestSecretVault @removeArgs
+
+                    $result.VaultRemoved | Should-BeFalse
+                    @($result.Errors) | Should-BeCollection -Count 3
+                    Should-NotInvoke Unregister-SecretVault
+                }
+            }
+        }
+
+        Context 'A secret that could not be removed' {
+
+            It 'leaves the vault registered and removes the others' {
+                InModuleScope TestEnvironment {
+                    Mock Remove-Secret { throw 'Access denied.' } -ParameterFilter { $Name -like 'svc-a-*' }
+
+                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force
+
+                    $result.SecretsRemoved | Should-Be 1
+                    $result.VaultRemoved | Should-BeFalse
+                    @($result.Errors) | Should-BeCollection -Count 2
+                    $result.Errors[0] | Should-BeLikeString '*svc-a-*Access denied.'
+                    # The ways out, for a cause that can be put right and for one that cannot.
+                    $result.Errors[1] | Should-BeLikeString '*run the teardown again*-VaultPassword*'
+                    $result.Errors[1] | Should-BeLikeString "*Unregister-SecretVault -Name 'V'*-ResetSecretStore*"
+                    Should-NotInvoke Unregister-SecretVault
                 }
             }
         }

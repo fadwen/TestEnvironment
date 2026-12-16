@@ -6,11 +6,19 @@
     .DESCRIPTION
         Deletes the secrets this module stored in a SecretStore vault, then unregisters the vault.
         Every vault of the user reads the same store, so a secret without this module's Source tag
-        is left alone. Without -Force the command asks before each step. With -ResetSecretStore it
-        also deletes every secret in the store, whoever stored it.
+        is left alone. A store that is locked is opened first. When a secret could not be removed, or
+        the secrets could not be listed, the vault stays registered, because without it the next
+        teardown would find nothing to remove and say nothing of what is left. Without -Force the
+        command asks before each step. With -ResetSecretStore it also deletes every secret in the
+        store, whoever stored it.
 
     .PARAMETER VaultName
         Name of the secret vault to remove. Defaults to "ADTestEnvironment"
+
+    .PARAMETER VaultPassword
+        Opens a SecretStore that is locked with a password of its own, so that the secrets can be
+        removed. Without it this module's default password is tried, and those of the modules before
+        it.
 
     .PARAMETER Force
         Removes the vault and resets the store without asking. -WhatIf still wins: under
@@ -70,6 +78,9 @@
         [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$VaultName = "ADTestEnvironment",
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
         [switch]$Force,
@@ -144,6 +155,10 @@
                 # read as a vault that was already removed.
                 $existingVault = $null
                 $lookupFailed = $false
+                $vaultApproved = $false
+                # What this module stored and could not remove. An error unless the reset below
+                # empties the store.
+                $notCleared = [System.Collections.Generic.List[string]]::new()
                 try {
                     $existingVault = Get-TestSecretVault -VaultName $VaultName
                 } catch {
@@ -174,19 +189,19 @@
                         # Enumeration is attempted whether or not -Force was passed. It was
                         # previously skipped under -Force to avoid a password prompt, which
                         # meant the common unattended path never cleaned anything at all. A
-                        # locked store simply throws here, and that is handled below.
+                        # store with a password is locked in every new session, so the helper
+                        # opens it first.
                         $ownedSecrets = @()
 
                         try {
-                            $ownedSecrets = @(Get-SecretInfo -Vault $VaultName -ErrorAction Stop |
+                            $lookup = @{ VaultName = $VaultName; VaultPassword = $VaultPassword }
+                            $ownedSecrets = @(Get-ADTestVaultSecretInfo @lookup |
                                     Where-Object {
                                         $_.Metadata -and $_.Metadata['Source'] -eq 'ADTestEnvironment'
                                     })
                             Write-Verbose "Vault reports $($ownedSecrets.Count) secret(s) created by this module"
                         } catch {
-                            Write-Verbose ("Cannot enumerate vault contents (the store may be locked): " +
-                                "$($_.Exception.Message)")
-                            $result.Errors.Add("Could not enumerate secrets in '$VaultName': " +
+                            $notCleared.Add("Could not enumerate secrets in '$VaultName': " +
                                 "$($_.Exception.Message)")
                         }
 
@@ -198,6 +213,7 @@
 
                         $vaultAction = "Remove vault and $secretCountMsg"
                         if ($PSCmdlet.ShouldProcess("SecretStore Vault: $VaultName", $vaultAction)) {
+                            $vaultApproved = $true
                             # SecretsRemoved counts what was actually deleted, not what was
                             # found. The two differing is the whole reason this was wrong.
                             foreach ($secret in $ownedSecrets) {
@@ -205,17 +221,11 @@
                                     Remove-Secret -Name $secret.Name -Vault $VaultName -ErrorAction Stop
                                     $result.SecretsRemoved++
                                 } catch {
-                                    Write-Verbose ("Failed to remove secret '$($secret.Name)': " +
-                                        "$($_.Exception.Message)")
-                                    $result.Errors.Add("Could not remove secret '$($secret.Name)': " +
+                                    $notCleared.Add("Could not remove secret '$($secret.Name)': " +
                                         "$($_.Exception.Message)")
                                 }
                             }
 
-                            Unregister-SecretVault -Name $VaultName -ErrorAction Stop
-                            $result.VaultRemoved = $true
-
-                            Write-Verbose "Successfully removed vault: $VaultName"
                             Write-Verbose "Removed $($result.SecretsRemoved) secret(s) created by this module"
                         } else {
                             Write-Verbose "Vault removal cancelled by ShouldProcess"
@@ -287,6 +297,30 @@
                         $errorMsg = "Failed to reset SecretStore configuration: $($_.Exception.Message)"
                         $result.Errors.Add($errorMsg)
                         Write-Warning $errorMsg
+                    }
+                }
+
+                # Last, because the registration is what the next teardown finds the secrets by. It
+                # goes when every secret is gone: removed above, or with the whole store.
+                if ($notCleared.Count -gt 0 -and -not $result.SecretStoreReset) {
+                    $result.Errors.AddRange($notCleared)
+                    if ($vaultApproved) {
+                        $result.Errors.Add("Vault '$VaultName' stays registered, because secrets of this module " +
+                            'are left in it. Put the cause right and run the teardown again, with ' +
+                            '-VaultPassword when the store is locked. A secret that can no longer be decrypted ' +
+                            "cannot be removed that way: Unregister-SecretVault -Name '$VaultName' drops the " +
+                            'registration alone, and -ResetSecretStore deletes every secret in the store, ' +
+                            'those of other tools too.')
+                    }
+                } elseif ($vaultApproved) {
+                    try {
+                        Unregister-SecretVault -Name $VaultName -ErrorAction Stop
+                        $result.VaultRemoved = $true
+                        Write-Verbose "Successfully removed vault: $VaultName"
+                    } catch {
+                        $errorMsg = "Failed to remove vault '$VaultName': $($_.Exception.Message)"
+                        $result.Errors.Add($errorMsg)
+                        Write-Error $errorMsg
                     }
                 }
             }
