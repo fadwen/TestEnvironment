@@ -58,14 +58,6 @@ Describe 'Get-ADTestVaultSecretInfo' -Tag 'Unit', 'Private', 'Safety' {
                 Should-Invoke Get-SecretInfo -Times 1 -Exactly -ParameterFilter { $Name -eq 'one' }
             }
         }
-
-        It 'lists the secrets of a store that declined a password it does not need' {
-            InModuleScope TestEnvironment {
-                Mock Unlock-TestSecretStore { throw 'The store takes no password.' }
-
-                @(Get-ADTestVaultSecretInfo -VaultName 'Lab' -ErrorAction Stop) | Should-BeCollection -Count 2
-            }
-        }
     }
 
     Context 'Error Handling' {
@@ -79,17 +71,13 @@ Describe 'Get-ADTestVaultSecretInfo' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'says as well why the store was not opened when it was not' {
+        It 'passes on why the store was not opened, and ends before the lookup that would prompt' {
             InModuleScope TestEnvironment {
                 Mock Unlock-TestSecretStore { throw 'The password is declined.' }
-                Mock Get-SecretInfo { throw 'A valid password is required.' }
 
-                $expected = @{
-                    ExceptionMessage = ('*could not be opened: The password is declined*-VaultPassword*' +
-                        'A valid password is required.')
-                    FullyQualifiedErrorId = 'ADTestSecretStoreNotOpened*'
-                }
-                { Get-ADTestVaultSecretInfo -VaultName 'Lab' } | Should-Throw @expected
+                { Get-ADTestVaultSecretInfo -VaultName 'Lab' -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage 'The password is declined.'
+                Should-NotInvoke Get-SecretInfo
             }
         }
     }

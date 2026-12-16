@@ -52,14 +52,14 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
         It 'does not ask a store that has no file, because the question prompts for a new password' {
             InModuleScope TestEnvironment {
                 Mock Test-TestSecretStoreFile { $false }
-                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+                Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
 
                 $state = Get-TestSecretStoreState
 
                 $state.Configured | Should-BeFalse
                 $state.Locked | Should-BeFalse
                 $state.Authentication | Should-BeNull
-                Should-NotInvoke Get-SecretStoreConfiguration
+                Should-NotInvoke Get-TestSecretStoreConfiguration
             }
         }
 
@@ -73,7 +73,7 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ Type = $Type } {
                 param($Type)
                 $script:PromptError = ($Type -as [type])::new('Nobody can be prompted here.')
-                Mock Get-SecretStoreConfiguration { throw $script:PromptError }
+                Mock Get-TestSecretStoreConfiguration { throw $script:PromptError }
 
                 $state = Get-TestSecretStoreState
 
@@ -86,7 +86,7 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
         It 'ends with the store''s own error when the configuration could not be read' {
             InModuleScope TestEnvironment {
                 # What a damaged configuration file gives.
-                Mock Get-SecretStoreConfiguration {
+                Mock Get-TestSecretStoreConfiguration {
                     throw [System.Security.Cryptography.CryptographicException]::new('Not a complete block.')
                 }
 
@@ -101,7 +101,7 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
                 $script:StoreError = [System.Management.Automation.PSInvalidOperationException]::new(
                     'Unable to read from local store file.')
                 $script:StoreError.Source = 'Microsoft.PowerShell.SecretStore'
-                Mock Get-SecretStoreConfiguration { throw $script:StoreError }
+                Mock Get-TestSecretStoreConfiguration { throw $script:StoreError }
 
                 { Get-TestSecretStoreState } |
                     Should-Throw -ExceptionMessage 'Unable to read from local store file.'
@@ -110,7 +110,7 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
 
         It 'reports a configured store and the authentication it uses' {
             InModuleScope TestEnvironment {
-                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None'; Interaction = 'None' } }
+                Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None'; Interaction = 'None' } }
 
                 $state = Get-TestSecretStoreState
                 $state.Configured | Should-BeTrue
@@ -123,7 +123,7 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
                 # The regression. This error is what a password-protected store returns when
                 # locked, and reading it as "not configured" is what sends the caller into
                 # reconfiguring a store another module owns.
-                Mock Get-SecretStoreConfiguration {
+                Mock Get-TestSecretStoreConfiguration {
                     throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
                 }
 
@@ -253,7 +253,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
             # store.
             BeforeEach {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration {
+                    Mock Get-TestSecretStoreConfiguration {
                         [PSCustomObject]@{ Authentication = 'Password'; Interaction = 'None' }
                     }
                 }
@@ -265,7 +265,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
                     Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false | Out-Null
 
-                    Should-NotInvoke Get-SecretStoreConfiguration
+                    Should-NotInvoke Get-TestSecretStoreConfiguration
                     Should-Invoke Set-SecretStoreConfiguration -Times 1 -Exactly
                 }
             }
@@ -280,7 +280,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
             It 'treats a LOCKED store as configured and unlocks it' {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration {
+                    Mock Get-TestSecretStoreConfiguration {
                         throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
                     }
 
@@ -293,7 +293,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
             It 'offers no password to a store that is already open' {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+                    Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
 
                     $result = Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false
 
@@ -304,7 +304,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
             It 'adapts to a passwordless store rather than imposing a password on it' {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None'; Interaction = 'None' } }
+                    Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None'; Interaction = 'None' } }
 
                     $result = Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false
 
@@ -367,7 +367,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
                 param($Preference)
-                Mock Get-SecretStoreConfiguration {
+                Mock Get-TestSecretStoreConfiguration {
                     throw [System.Security.Cryptography.CryptographicException]::new('Not a complete block.')
                 }
 
@@ -399,7 +399,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
                 Mock Unlock-SecretStore { throw 'Store file integrity check failed.' }
 
                 { Initialize-TestSecretVault -VaultName 'Test' -Install -Confirm:$false -ErrorAction Stop } |
-                    Should-Throw -ExceptionMessage '*per-user store*'
+                    Should-Throw -ExceptionMessage '*per user and shared*OktaTestEnvironment*'
             }
         }
 
@@ -411,7 +411,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
             # store.
             BeforeEach {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration {
+                    Mock Get-TestSecretStoreConfiguration {
                         throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
                     }
                 }
@@ -431,7 +431,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
                     Mock Unlock-SecretStore { throw 'Store file integrity check failed.' }
 
                     { Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false -ErrorAction Stop } |
-                        Should-Throw -ExceptionMessage '*per-user store*'
+                        Should-Throw -ExceptionMessage '*per user and shared*OktaTestEnvironment*'
                 }
             }
         }

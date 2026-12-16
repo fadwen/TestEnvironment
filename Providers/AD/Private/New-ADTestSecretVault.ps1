@@ -218,10 +218,9 @@
                 Unlock-TestSecretStore -VaultPassword $VaultPassword
                 Write-Verbose 'The shared SecretStore is open.'
             } catch {
-                $message = ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $_). " +
-                    'The store is per user and shared, and its password is not the one given or, when none ' +
-                    'was given, not a default of this module or of ADTestEnvironment, OktaTestEnvironment ' +
-                    'and EntraTestEnvironment before it. Pass -VaultPassword with the existing password.')
+                $message = ("$(Get-TestErrorMessage -ErrorRecord $_). The store is per user and shared with " +
+                    'everything else that has ever used it, ADTestEnvironment, OktaTestEnvironment and ' +
+                    'EntraTestEnvironment among them, so any of them can have set its password.')
                 $PSCmdlet.ThrowTerminatingError(
                     (& $newFailure $message 'ADTestSecretStoreNotUnlocked' 'AuthenticationError' $_))
             }

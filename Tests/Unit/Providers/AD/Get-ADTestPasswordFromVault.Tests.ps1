@@ -149,7 +149,7 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'says the store could not be opened when the lookup fails, for <Case> <With> -VaultPassword' -ForEach @(
+        It 'says the store could not be opened before it reads it, for <Case> <With> -VaultPassword' -ForEach @(
             foreach ($lookup in @(
                     @{ Case = 'a service account'; Arguments = @{ ServiceAccountName = 'svc-app1' } }
                     @{ Case = 'a secret name'; Arguments = @{ SecretName = 'svc-app1-20261210' } }
@@ -169,15 +169,20 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment -Parameters $caseArgs {
                 param($Arguments, $With, $Opened)
                 Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
-                Mock Unlock-TestSecretStore { throw 'Store file integrity check failed.' }
-                Mock Get-SecretInfo { throw 'A valid password is required to access the vault.' }
+                # The real function, because its message is the one a caller reads.
+                $script:RealUnlock = Get-Command -Name Unlock-TestSecretStore -CommandType Function
+                Mock Unlock-TestSecretStore { & $script:RealUnlock -VaultPassword $VaultPassword }
+                Mock Get-TestSecretStoreState { throw 'Store file integrity check failed.' }
+                Mock Get-SecretInfo { }
                 $readArgs = $Arguments + @{ VaultName = 'Lab'; ErrorAction = 'Continue' }
                 if ($With -eq 'with') {
                     $readArgs['VaultPassword'] = ConvertTo-TestSecureString -PlainText 'mine'
                 }
 
                 { Get-ADTestPasswordFromVault @readArgs } | Should-Throw -ExceptionMessage (
-                    "*could not be opened$Opened*A valid password is required*")
+                    "*could not be opened$Opened")
+                # SecretStore would ask for the password of a store that is still locked.
+                Should-NotInvoke Get-SecretInfo
             }
         }
 
@@ -193,7 +198,7 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 Mock Unlock-TestSecretStore { & $script:RealUnlock -VaultPassword $VaultPassword }
                 Mock Get-TestSecretStoreState {
                     if ($script:StoreFailure) { throw $script:StoreFailure }
-                    [PSCustomObject]@{ Configured = $true; Locked = $true }
+                    [PSCustomObject]@{ Configured = $true; Authentication = 'Password'; Locked = $true }
                 }
                 Mock Unlock-SecretStore { throw 'The password is declined.' }
                 Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
@@ -211,9 +216,15 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'reads the secret when the store opens without the password it was given' {
             InModuleScope TestEnvironment {
-                # A store without a password declines one, and answers the lookup all the same.
+                # A store without a password declines one, so it is not offered any.
                 Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
-                Mock Unlock-TestSecretStore { throw 'The store takes no password.' }
+                # The real function, because it decides whether a password is offered at all.
+                $script:RealUnlock = Get-Command -Name Unlock-TestSecretStore -CommandType Function
+                Mock Unlock-TestSecretStore { & $script:RealUnlock -VaultPassword $VaultPassword }
+                Mock Get-TestSecretStoreState {
+                    [PSCustomObject]@{ Configured = $true; Authentication = 'None'; Locked = $false }
+                }
+                Mock Unlock-SecretStore { throw 'The store takes no password.' }
                 Mock Get-SecretInfo {
                     [PSCustomObject]@{ Name = 'svc-app1-20261210'; Metadata = @{ ServiceAccount = 'svc-app1' } }
                 }
@@ -227,6 +238,7 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 $null = Get-ADTestPasswordFromVault @readArgs
 
                 Should-Invoke Get-Secret -Times 1 -Exactly
+                Should-NotInvoke Unlock-SecretStore
             }
         }
 

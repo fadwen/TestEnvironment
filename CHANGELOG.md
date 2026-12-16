@@ -255,6 +255,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A locked SecretStore no longer asks for its password at a console.** A store that its user set up by
+  hand is set to prompt, and a command stopped at "Enter password:" in every new session, also with
+  the right password in `-VaultPassword`. The password given, or a default one, now opens the store
+  and nobody is asked. A store that none of them opens ends the command with an error that names
+  `-VaultPassword`; until now its password could be typed at that prompt. The removal of a stored
+  credential does not take that parameter: its error says to open the store with `Unlock-SecretStore`.
+  SecretStore still asks about a single secret that it can no longer decrypt, in an open store. (#343)
+
 - **A PingOne or OneLogin seed writes an error for a step that failed.** The failure was only a warning
   or console text, so a script with `-ErrorAction Stop` went on as if the seed had worked. Every step is
   still run and the `-PassThru` result still returned; the errors follow it. (#330)

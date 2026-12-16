@@ -71,8 +71,13 @@
     try {
         Unlock-TestSecretStore
     } catch {
-        # None of the defaults opens it. The lookup below fails then, and its error is the report.
-        Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
+        # None of the defaults opens it, and the lookup below would ask for the password at a
+        # console. The store's own error, because the helper's names -VaultPassword, which a
+        # teardown of a stored credential does not have.
+        $cause = if ($_.Exception.InnerException) { $_.Exception.InnerException } else { $_.Exception }
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                $cause, 'TestSecretStoreNotOpened',
+                [System.Management.Automation.ErrorCategory]::OpenError, $VaultName))
     }
 
     # -Name is a filter here: a name with no match is answered with nothing and no error, so an

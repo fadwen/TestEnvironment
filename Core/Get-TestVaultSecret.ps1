@@ -12,6 +12,9 @@
         error is a prompt on an interactive host and a hang on any other, so waiting to discover
         it is the one ordering that has no good outcome.
 
+        One question is left. SecretStore also asks for a password for a secret it cannot decrypt, in
+        a store that is open and set to prompt. No password answers it, and the read then fails.
+
         If SecretManagement is absent the error names the fix rather than the symptom: the
         secret is in a vault this machine cannot open, and either the module is installed or
         the record is written again.
@@ -76,22 +79,15 @@
 
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false
 
-    try {
-        Unlock-TestSecretStore -VaultPassword $VaultPassword
-    } catch {
-        # A wrong password, or none of the defaults opens the store. The read below is the
-        # authority on whether the store is open, and its error names the fix.
-        Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
-    }
-
+    # A store that stays locked ends the read here, with an error that names -VaultPassword.
     $secret = $null
     try {
+        Unlock-TestSecretStore -VaultPassword $VaultPassword
         $secret = Get-Secret -Name $SecretName -Vault $VaultName -ErrorAction Stop
     } catch {
         throw ([System.Exception]::new(
                 "Could not read secret '$SecretName' from vault '$VaultName': " +
-                "$(Get-TestErrorMessage -ErrorRecord $_). " +
-                'If the vault is locked, unlock it with Unlock-SecretStore.', $_.Exception))
+                "$(Get-TestErrorMessage -ErrorRecord $_).", $_.Exception))
     }
 
     if (-not $secret) {

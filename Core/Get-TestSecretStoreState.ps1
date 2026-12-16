@@ -24,8 +24,10 @@
         asks for a new password, and gives the store the one that is typed. Test-TestSecretStoreFile
         says whether there is a store, so reading the state never prompts for a new one.
 
-        A locked store that is set to prompt asks for its password, and where nobody can be asked,
-        the error is that of the prompt. It means locked. Every other failure says nothing about
+        A locked store that is set to prompt would ask for its password, also at a console.
+        Get-TestSecretStoreConfiguration asks where no prompt can be shown, so the answer is the
+        error of the prompt. It means locked, and the caller then opens the store with the password
+        it was given or with a default one. Every other failure says nothing about
         whether the store was set up: it ends the function with SecretStore's own error, so that no
         caller configures or resets a store it could not read.
 
@@ -65,12 +67,12 @@
     }
 
     try {
-        $configuration = Get-SecretStoreConfiguration -ErrorAction Stop
+        $configuration = Get-TestSecretStoreConfiguration -ErrorAction Stop
         $state.Configured = $true
         $state.Authentication = [string]$configuration.Authentication
     } catch {
-        # The two errors of a prompt that could not be shown: from a session started with
-        # -NonInteractive, and from a host that has no prompt, such as a runspace pool. SecretStore
+        # The two errors of a prompt that could not be shown: from a host that has no prompt, such as
+        # the one of a runspace, and from a session started with -NonInteractive. SecretStore
         # raises the first type itself when it cannot read the file of a store without a password.
         # The assembly that raised it tells them apart: read as locked, that store would be reset.
         $couldNotPrompt = ($_.Exception -is [System.Management.Automation.Host.HostException] -or

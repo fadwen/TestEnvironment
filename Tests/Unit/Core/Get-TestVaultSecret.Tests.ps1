@@ -49,7 +49,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
             Mock Import-Module { }
             Mock Test-TestSecretStoreFile { $true }
             Mock Get-Secret { 'c2VjcmV0' }
-            Mock Get-SecretStoreConfiguration {
+            Mock Get-TestSecretStoreConfiguration {
                 throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
             }
 
@@ -96,7 +96,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
 
         It 'reads the secret and offers the store no password' {
             InModuleScope TestEnvironment {
-                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+                Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
 
                 $result = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
 
@@ -127,8 +127,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
                 $thrown | Should-NotBeNull
                 $thrown.Exception.InnerException | Should-HaveType ([System.InvalidOperationException])
                 $thrown.Exception.InnerException.Message | Should-Be $Inner
-                $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked. " +
-                    'If the vault is locked, unlock it with Unlock-SecretStore.'
+                $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked."
                 $thrown.Exception.Message | Should-Be $expected
             }
         }
@@ -136,10 +135,11 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
         It 'tries every published default before giving up' {
             InModuleScope TestEnvironment {
                 $script:Opens = 'none-of-them'
-                Mock Get-Secret { throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.' }
 
                 { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' } |
-                    Should-Throw -ExceptionMessage '*Unlock-SecretStore*'
+                    Should-Throw -ExceptionMessage '*valid password is required*pass it with -VaultPassword.'
+                # SecretStore would ask for the password of a store that is still locked.
+                Should-NotInvoke Get-Secret
 
                 $script:Attempts | Should-BeCollection @(
                     'TestEnvironmentPassword', 'OktaTestEnvironmentPassword',
@@ -167,13 +167,15 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
             # hear that, not have the store quietly opened with something else.
             InModuleScope TestEnvironment {
                 $script:Opens = 'none-of-them'
-                Mock Get-Secret { throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.' }
                 $own = ConvertTo-SecureString -String 'MyOwnPassword' -AsPlainText -Force
 
                 { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' -VaultPassword $own } |
-                    Should-Throw -ExceptionMessage "*Could not read secret 'key' from vault 'EntraEnvironment'*"
+                    Should-Throw -ExceptionMessage (
+                        "Could not read secret 'key' from vault 'EntraEnvironment': " +
+                        '*with the password given as -VaultPassword*valid password is required*')
 
                 $script:Attempts | Should-BeCollection @('MyOwnPassword')
+                Should-NotInvoke Get-Secret
             }
         }
     }
