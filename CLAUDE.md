@@ -623,10 +623,11 @@ one place a record and its vault secret are deleted, the secret first: the recor
 to the secret, so one whose secret could not be removed is kept, and so is one that cannot be
 interpreted. The caller gives it the path, and `-VaultPassword` for a store with a password of its own,
 never the pointer. It reads that from the record's text and not through a provider's import, which
-fetches the secret, so a locked store once read as a record with no pointer, and the Okta teardown deleted the file. `Unlock-TestSecretStore` holds the one list of
-default passwords that reading, removing and the two functions that set a vault up try, and it tries
-them on a locked store only: SecretStore keeps a password it has declined, so offering one to a store
-its user had already opened locks it, and one offered to a store that was never set up creates it.
+fetches the secret, so a locked store once read as a record with no pointer, and the Okta teardown
+deleted the file. `Unlock-TestSecretStore` holds the one list of default passwords that reading,
+removing and the two functions that set a vault up try, and it tries them on a locked store only:
+SecretStore keeps a password it has declined, so offering one to a store its user had already opened
+locks it, and one offered to a store that was never set up creates it.
 
 ### Help is compiled, and stale help beats correct help
 

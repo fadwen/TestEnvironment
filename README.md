@@ -123,9 +123,9 @@ vault**, so a store that anything else has already configured keeps that passwor
 module's default will not open it: pass `-VaultPassword` with the existing one, to a teardown that
 removes stored secrets as well, and the module says so when that is the problem rather than only
 repeating SecretStore's own message. And two vault names registered against the store are two
-*names* for one store, not two containers, so every secret this module writes is namespaced. `SecretManagement` and
-`SecretStore` are never required; they are installed on demand, to `CurrentUser` scope, only under
-the explicit `-UseSecretStore`.
+*names* for one store, not two containers, so every secret this module writes is namespaced.
+`SecretManagement` and `SecretStore` are never required; they are installed on demand, to
+`CurrentUser` scope, only under the explicit `-UseSecretStore`.
 
 ## 💡 Core functions
 
