@@ -112,10 +112,15 @@ function New-OneLoginUser {
         if ($row.CostCenter) { $fields['zztest_cost_center'] = $row.CostCenter }
 
         $groupId = $null
+        $groupToCome = $false
         if ($row.Group) {
             $group = $groupByName[$groupNameByKey[$row.Group]]
             if ($group) {
                 $groupId = [string]$group.id
+            } elseif ($WhatIfPreference) {
+                # A preview made no group, so a missing one is no error, and a run would put the person
+                # in it.
+                $groupToCome = $true
             } else {
                 $errors.Add("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; run New-OneLoginGroup first")
             }
@@ -146,6 +151,8 @@ function New-OneLoginUser {
             }
             if ([int]$existing.state -ne $desired.state) { $change['state'] = $desired.state }
             if ([string]$existing.group_id -ne [string]$groupId -and $groupId) { $change['group_id'] = [long]$groupId }
+            # Set in a preview only, so the change is named in its line and never sent.
+            if ($groupToCome) { $change['group_id'] = $null }
             if ($managerId -and [string]$existing.manager_user_id -ne $managerId) { $change['manager_user_id'] = [long]$managerId }
             $fieldChange = [ordered]@{}
             foreach ($name in $fields.Keys) {
@@ -246,8 +253,10 @@ function New-OneLoginUser {
     $membershipsApplied = 0
     $grantedTo = @{}
     foreach ($roleKey in ($roleMembers.Keys | Sort-Object)) {
-        $role = $roleByName[$roleNameByKey[$roleKey]]
-        if (-not $role) {
+        $roleName = $roleNameByKey[$roleKey]
+        $role = $roleByName[$roleName]
+        # A preview made no role, so there a missing one is no error.
+        if (-not $role -and -not $WhatIfPreference) {
             $errors.Add("Role '$roleKey' does not exist, or is not one the seed may use; run New-OneLoginRole first")
             continue
         }
@@ -255,7 +264,8 @@ function New-OneLoginUser {
         $missing = @($roleMembers[$roleKey] | Where-Object { $_ -and $current -notcontains $_ } | Sort-Object -Unique)
         if ($missing.Count -eq 0) { continue }
 
-        if (-not $PSCmdlet.ShouldProcess("$($role.name) <- $($missing.Count) user(s)", 'Add OneLogin role members')) { continue }
+        $roleTarget = "$roleName <- $($missing.Count) user(s)"
+        if (-not $PSCmdlet.ShouldProcess($roleTarget, 'Add OneLogin role members')) { continue }
 
         for ($offset = 0; $offset -lt $missing.Count; $offset += 100) {
             $batch = @($missing[$offset..([Math]::Min($offset + 99, $missing.Count - 1))])

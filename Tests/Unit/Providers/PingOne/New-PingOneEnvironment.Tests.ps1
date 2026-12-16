@@ -102,11 +102,64 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'writes its result, and then one error for each failure, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-PingOneGroup { throw 'plan limit' }
+                Mock New-PingOneUser { [PSCustomObject]@{ Errors = @('one was refused', 'two was refused') } }
+                $seedArgs = @{
+                    PassThru = $true
+                    Confirm = $false
+                    ErrorAction = $Preference
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $null
+                try {
+                    New-PingOneEnvironment @seedArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $_
+                }
+
+                # The result is the first thing out, and the same under both.
+                $received[0] | Should-HaveType 'PingOneEnvironmentResult'
+                $received[0].Summary.AttemptedSteps | Should-Be 6
+                $received[0].Summary.FailedSteps | Should-Be 2
+                $errors = @($received | Select-Object -Skip 1)
+                if ($Preference -eq 'Stop') {
+                    $errors = @($ended)
+                } else {
+                    $ended | Should-BeNull
+                    $errors | Should-BeCollection -Count 3
+                    $errors[1].Exception.Message | Should-Be 'Step Users: one was refused'
+                    $errors[2].Exception.Message | Should-Be 'Step Users: two was refused'
+                }
+                $errors[0].Exception.Message | Should-Be 'Step Groups failed: plan limit'
+                $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'PingOneEnvironmentStepFailed*'
+            }
+        }
+
+        It 'writes the errors without -PassThru too, and none when every step worked' {
+            InModuleScope TestEnvironment {
+                @(New-PingOneEnvironment -Confirm:$false -ErrorAction Continue 2>&1) | Should-BeCollection -Count 0
+
+                Mock New-PingOneGroup { [PSCustomObject]@{ Errors = @('one was refused') } }
+                $written = @(New-PingOneEnvironment -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $written | Should-BeCollection -Count 1
+                $written[0] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+            }
+        }
+
         It 'counts a step that returned errors as failed, even though it did not throw' {
             InModuleScope TestEnvironment {
                 Mock New-PingOneUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ Created = @(1..17); Errors = @('two users failed') } }
 
-                $r = New-PingOneEnvironment -PassThru -Confirm:$false
+                $r = New-PingOneEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
                 @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
                 $r.Summary.FailedSteps | Should-Be 1
@@ -118,7 +171,8 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock New-PingOneGroup { $script:StepOrder.Add('Groups'); throw 'population missing' }
 
-                $r = New-PingOneEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $quiet = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
+                $r = New-PingOneEnvironment -PassThru -Confirm:$false @quiet
 
                 $groups = @($r.Steps | Where-Object Name -eq 'Groups')[0]
                 $groups.Attempted | Should-BeTrue
@@ -127,6 +181,75 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 $script:StepOrder | Should-ContainCollection @('Users', 'Resources', 'Applications')
                 $r.Summary.FailedSteps | Should-Be 1
             }
+        }
+    }
+}
+
+
+# The real steps. The preview makes nothing, so each step finds none of what the one before it would
+# have made, and only the steps themselves can tell that from a failure. The suite above mocks them.
+Describe 'New-PingOneEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-PingOneConnection {
+                @{
+                    EnvironmentId = '11111111-1111-1111-1111-111111111111'
+                    EnvironmentName = 'Sandbox'
+                    Prefix = 'ZZ-TEST-'
+                    EmailDomain = 'pingonelab.example.com'
+                }
+            }
+            Mock Write-TestMessage { }
+            Mock Write-Host { }
+            Mock Start-Sleep { }
+            $script:Held = @{}
+            $script:Changed = [System.Collections.Generic.List[string]]::new()
+            Mock Invoke-PingOneRequest {
+                if ($Method -ne 'GET') { $script:Changed.Add("$Method $Path") }
+                $script:Held[$Path]
+            }
+        }
+    }
+
+    It 'fails no step and changes nothing when the environment holds <Holds>' -ForEach @(
+        @{ Holds = 'nothing'; Seeded = $false }
+        @{ Holds = 'the users and applications alone'; Seeded = $true }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Seeded = $Seeded } {
+            param($Seeded)
+            if ($Seeded) {
+                $script:Held['users'] = [PSCustomObject]@{ id = 'user-1'; username = 'example' }
+                $applicationFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneApplications.csv'
+                $script:Held['applications'] = @(Import-Csv -LiteralPath $applicationFile -Encoding UTF8 |
+                        ForEach-Object {
+                            $name = Resolve-PingOneSeedName -Key $_.Name -Kind DisplayName -Connection (
+                                Get-PingOneConnection)
+                            [PSCustomObject]@{ id = $_.Key; name = $name; protocol = $_.Protocol }
+                        })
+            }
+            $previewArgs = @{ WhatIf = $true; PassThru = $true; ErrorAction = 'Continue' }
+
+            $written = @(New-PingOneEnvironment @previewArgs 2>&1)
+
+            # The result and nothing else: an error record would be a second object.
+            $written | Should-BeCollection -Count 1
+            $written[0] | Should-HaveType 'PingOneEnvironmentResult'
+            $written[0].Summary.FailedSteps | Should-Be 0
+            @($script:Changed) | Should-BeCollection -Count 0
+            # A user row that ended at its missing population would never be looked up.
+            $userCount = @($written[0].Steps | Where-Object Name -EQ 'Users')[0].Result.TotalUsers
+            Should-Invoke Invoke-PingOneRequest -Times $userCount -Exactly -ParameterFilter { $Path -eq 'users' }
+        }
+    }
+
+    It 'still reports a population that is missing in a run' {
+        InModuleScope TestEnvironment {
+            $result = New-PingOneUser -Tier Core -PassThru -Confirm:$false
+
+            @($result.Errors).Count | Should-Be $result.TotalUsers
+            $result.Errors[0] | Should-BeLikeString '*does not exist; run New-PingOnePopulation first'
+            @($script:Changed) | Should-BeCollection -Count 0
         }
     }
 }

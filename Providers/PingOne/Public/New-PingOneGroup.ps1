@@ -137,7 +137,8 @@ function New-PingOneGroup {
             }
         }
 
-        if (-not $childId -or -not $parentId) {
+        # A preview made neither group, so there a missing one is no error.
+        if ((-not $childId -or -not $parentId) -and -not $WhatIfPreference) {
             $errors.Add("Could not nest '$($row.Key)' in '$($row.Parent)': one of them does not exist")
             continue
         }

@@ -498,6 +498,8 @@ its result outside the `try`, and nothing enforces the rest. The AD steps that `
 runs and the Entra orchestrator follow the rule, apart from `New-ADTestOU`, which makes one unit and
 writes the error before it returns its failure record, so under `Stop` its caller gets the error and
 not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
+The PingOne and OneLogin orchestrators run each step through `Invoke-TestSeedStep` in `Core/`, which
+keeps a step's failures as error records for the orchestrator to write after its result.
 The Authentik, FreeIPA and Okta orchestrators report per step, so under `Stop` they end at the first
 failed step and write no result. That work is #80; this paragraph goes when it lands.
 

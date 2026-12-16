@@ -54,12 +54,13 @@ written. An error that ended the seed or the verification follows the result, as
 error, so without -ErrorAction Stop a script goes on after it. The errors a seed writes without ending
 arrive as they are written, before the result.
 
-Under -ErrorAction Stop the first error of a step ends the seed. Active Directory and Entra write
-their result first, so SeedResult has it. On Authentik, FreeIPA and Okta the steps after the failed one
-do not run and SeedResult is $null. The error then follows the repair's result and ends the command: a
-command further down the pipeline has received the result by then, while a variable assigned from the
-call is not assigned. To stop and still have the result, name a variable with -OutVariable. When the
-verification failed as well, only the first error is written and the warning names the second.
+Under -ErrorAction Stop the first error of a step ends the seed. Active Directory, Entra, PingOne and
+OneLogin write their result first, so SeedResult has it. On Authentik, FreeIPA and Okta the steps
+after the failed one do not run and SeedResult is $null. The error then follows the repair's result
+and ends the command: a command further down the pipeline has received the result by then, while a
+variable assigned from the call is not assigned. To stop and still have the result, name a variable
+with -OutVariable. When the verification failed as well, only the first error is written and the
+warning names the second.
 
 ## EXAMPLES
 

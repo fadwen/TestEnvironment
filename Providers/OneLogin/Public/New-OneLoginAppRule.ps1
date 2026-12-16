@@ -57,12 +57,22 @@ function New-OneLoginAppRule {
         }
 
         $name = Resolve-OneLoginSeedName -Key $row.Name -Kind DisplayName -Connection $connection
-        $app = $appByName[$appNameByKey[$row.App]]
+        $appName = $appNameByKey[$row.App]
+        $app = $appByName[$appName]
         $role = $roleByName[$roleNameByKey[$row.Role]]
-        if (-not $app) { $errors.Add("App '$($row.App)' for app rule $name does not exist, or is not seeded; run New-OneLoginApp first"); continue }
-        if (-not $role) { $errors.Add("Role '$($row.Role)' for app rule $name does not exist, or is not one the seed may use; run New-OneLoginRole first"); continue }
+        # A preview made neither the app nor the role, so there a missing one is no error.
+        if (-not $app -and -not $WhatIfPreference) {
+            $errors.Add(("App '$($row.App)' for app rule $name does not exist, or is not seeded; " +
+                    'run New-OneLoginApp first'))
+            continue
+        }
+        if (-not $role -and -not $WhatIfPreference) {
+            $errors.Add(("Role '$($row.Role)' for app rule $name does not exist, or is not one the seed " +
+                    'may use; run New-OneLoginRole first'))
+            continue
+        }
 
-        if (-not $rulesByApp.ContainsKey([string]$app.id)) {
+        if ($app -and -not $rulesByApp.ContainsKey([string]$app.id)) {
             $rules = @{}
             foreach ($query in @($null, @{ enabled = 'false' })) {
                 $arguments = @{ Method = 'GET'; Path = "apps/$($app.id)/rules"; Connection = $connection }
@@ -72,13 +82,13 @@ function New-OneLoginAppRule {
             $rulesByApp[[string]$app.id] = $rules
         }
 
-        if ($rulesByApp[[string]$app.id].ContainsKey($name)) {
+        if ($app -and $rulesByApp[[string]$app.id].ContainsKey($name)) {
             Write-Verbose "App rule $name already exists on $($app.name); reusing it"
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $rulesByApp[[string]$app.id][$name].id; AppId = $app.id })
             continue
         }
 
-        if (-not $PSCmdlet.ShouldProcess("$($app.name) : $name", 'Create OneLogin app rule')) { continue }
+        if (-not $PSCmdlet.ShouldProcess("$appName : $name", 'Create OneLogin app rule')) { continue }
 
         # The action is the provider's, not the data's: set the OIDC groups claim from member_of,
         # which on a seeded person names only seeded groups in the lab domain.

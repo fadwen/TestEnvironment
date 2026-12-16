@@ -55,7 +55,7 @@ function New-OneLoginApp {
     $created = [System.Collections.Generic.List[object]]::new()
     $reused = [System.Collections.Generic.List[object]]::new()
     $errors = [System.Collections.Generic.List[string]]::new()
-    $grantsByRoleId = @{}
+    $grantsByRole = @{}
     $secretsSaved = 0
     $secretsUnavailable = [System.Collections.Generic.List[string]]::new()
     # Only a confidential client has a secret worth keeping. A public or native client
@@ -161,28 +161,40 @@ function New-OneLoginApp {
 
         foreach ($roleKey in (& $split $row.Roles)) {
             if (-not $scope.Roles.Contains($roleKey)) { continue }
-            $role = $roleByName[$roleNameByKey[$roleKey]]
-            if (-not $role) {
+            $roleName = $roleNameByKey[$roleKey]
+            $role = $roleByName[$roleName]
+            # A preview made no role, so there a missing one is no error.
+            if (-not $role -and -not $WhatIfPreference) {
                 $errors.Add("Role '$roleKey' for app $name does not exist, or is not one the seed may use; run New-OneLoginRole first")
                 continue
             }
-            if (-not $grantsByRoleId.ContainsKey([string]$role.id)) {
-                $grantsByRoleId[[string]$role.id] = [PSCustomObject]@{ Role = $role; AppIds = [System.Collections.Generic.List[string]]::new() }
+            # By name, because a role that a preview did not make has no id.
+            if (-not $grantsByRole.ContainsKey($roleName)) {
+                $grantsByRole[$roleName] = [PSCustomObject]@{
+                    Role = $role
+                    Name = $roleName
+                    AppIds = [System.Collections.Generic.List[string]]::new()
+                }
             }
-            $grantsByRoleId[[string]$role.id].AppIds.Add([string]$appId)
+            $grantsByRole[$roleName].AppIds.Add([string]$appId)
         }
     }
 
     # One request per role. The endpoint sets a role's apps, so what the role already holds is
     # read and kept rather than trusted to survive.
     $grantsApplied = 0
-    foreach ($grant in $grantsByRoleId.Values) {
-        $current = @(Invoke-OneLoginRequest -Method GET -Path "roles/$($grant.Role.id)/apps" -Paginate -Connection $connection |
-                Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
+    foreach ($grant in $grantsByRole.Values) {
+        $current = @()
+        if ($grant.Role) {
+            $listing = @{ Method = 'GET'; Path = "roles/$($grant.Role.id)/apps"; Paginate = $true }
+            $current = @(Invoke-OneLoginRequest @listing -Connection $connection |
+                    Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
+        }
         $missing = @($grant.AppIds | Where-Object { $current -notcontains $_ } | Sort-Object -Unique)
         if ($missing.Count -eq 0) { continue }
 
-        if (-not $PSCmdlet.ShouldProcess("$($grant.Role.name) <- $($missing.Count) app(s)", 'Grant OneLogin apps to role')) { continue }
+        $grantTarget = "$($grant.Name) <- $($missing.Count) app(s)"
+        if (-not $PSCmdlet.ShouldProcess($grantTarget, 'Grant OneLogin apps to role')) { continue }
 
         # Written as JSON here rather than handed over as an array: piped to ConvertTo-Json, a
         # one-element array becomes the bare number, and the endpoint wants a list.

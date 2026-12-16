@@ -113,12 +113,67 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'writes its result, and then one error for each failure, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-OneLoginGroup { throw 'plan limit' }
+                Mock New-OneLoginUser { [PSCustomObject]@{ Errors = @('one was refused', 'two was refused') } }
+                $seedArgs = @{
+                    PassThru = $true
+                    Confirm = $false
+                    ErrorAction = $Preference
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $null
+                try {
+                    New-OneLoginEnvironment @seedArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $_
+                }
+
+                # The result is the first thing out, and the same under both.
+                $received[0] | Should-HaveType 'OneLoginEnvironmentResult'
+                $received[0].Summary.AttemptedSteps | Should-Be 12
+                $received[0].Summary.FailedSteps | Should-Be 2
+                $errors = @($received | Select-Object -Skip 1)
+                if ($Preference -eq 'Stop') {
+                    $errors = @($ended)
+                } else {
+                    $ended | Should-BeNull
+                    $errors | Should-BeCollection -Count 3
+                    $errors[1].Exception.Message | Should-Be 'Step Users: one was refused'
+                    $errors[2].Exception.Message | Should-Be 'Step Users: two was refused'
+                }
+                $errors[0].Exception.Message | Should-Be 'Step Groups failed: plan limit'
+                $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'OneLoginEnvironmentStepFailed*'
+            }
+        }
+
+        It 'writes the errors without -PassThru too, and none when every step worked' {
+            InModuleScope TestEnvironment {
+                $written = @(New-OneLoginEnvironment -Confirm:$false -ErrorAction Continue 2>&1)
+                $written | Should-BeCollection -Count 0
+
+                Mock New-OneLoginGroup { [PSCustomObject]@{ Errors = @('one was refused') } }
+                $written = @(New-OneLoginEnvironment -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $written | Should-BeCollection -Count 1
+                $written[0] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+            }
+        }
+
         It 'counts a step that returned errors as failed, and keeps going past one that throws' {
             InModuleScope TestEnvironment {
                 Mock New-OneLoginUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ Errors = @('7 people were made Unlicensed') } }
                 Mock New-OneLoginGroup { $script:StepOrder.Add('Groups'); throw 'plan limit' }
 
-                $r = New-OneLoginEnvironment -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $quiet = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
+                $r = New-OneLoginEnvironment -PassThru -Confirm:$false @quiet
 
                 @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
                 @($r.Steps | Where-Object Name -eq 'Groups')[0] | Should-HaveType 'OneLoginEnvironmentStep'
@@ -127,6 +182,127 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
                 $r.Summary.FailedSteps | Should-Be 2
                 $r.Summary.SuccessfulSteps | Should-Be 10
             }
+        }
+    }
+}
+
+
+# The real steps. The preview makes nothing, so each step finds none of what the one before it would
+# have made, and only the steps themselves can tell that from a failure. The suite above mocks them.
+Describe 'New-OneLoginEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-OneLoginConnection {
+                @{ Subdomain = 'contoso'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' }
+            }
+            Mock Write-TestMessage { }
+            Mock Write-Host { }
+            Mock Start-Sleep { }
+            $script:Held = @{}
+            $script:Changed = [System.Collections.Generic.List[string]]::new()
+            Mock Invoke-OneLoginRequest {
+                if ($Method -ne 'GET') { $script:Changed.Add("$Method $Path") }
+                $script:Held[$Path]
+            }
+            # What the account holds is the seed's own in every case here.
+            $script:ListingPath = @{ Apps = 'apps'; Policies = 'policies' }
+            Mock Get-OneLoginSeededObject {
+                if ($script:ListingPath.ContainsKey($Type)) { $script:Held[$script:ListingPath[$Type]] }
+            }
+            # The objects of one data file, as a listing returns them.
+            $script:GetHeld = {
+                param([string]$File)
+                $marker = Get-OneLoginSeedMarker -Prefix 'ZZ-TEST-'
+                $dataFile = Join-Path -Path (Get-OneLoginDataPath) -ChildPath $File
+                foreach ($row in Import-Csv -LiteralPath $dataFile -Encoding UTF8) {
+                    $nameArgs = @{ Key = $row.Name; Kind = 'DisplayName'; Connection = (Get-OneLoginConnection) }
+                    [PSCustomObject]@{
+                        id = $row.Key
+                        name = Resolve-OneLoginSeedName @nameArgs
+                        description = $marker.Description
+                    }
+                }
+            }
+        }
+    }
+
+    It 'fails no step and changes nothing when the account holds <Holds>' -ForEach @(
+        @{ Holds = 'nothing'; Seeded = @{} }
+        @{ Holds = 'the apps alone'; Seeded = @{ apps = 'OneLoginApps.csv' } }
+        @{
+            Holds = 'the policies and API servers alone'
+            Seeded = @{ policies = 'OneLoginPolicies.csv'; api_authorizations = 'OneLoginApiAuthorizations.csv' }
+        }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Seeded = $Seeded } {
+            param($Seeded)
+            foreach ($path in $Seeded.Keys) {
+                $script:Held[$path] = @(& $script:GetHeld $Seeded[$path])
+            }
+            $previewArgs = @{ WhatIf = $true; PassThru = $true; ErrorAction = 'Continue' }
+
+            $written = @(New-OneLoginEnvironment @previewArgs 2>&1)
+
+            # The result and nothing else: an error record would be a second object.
+            $written | Should-BeCollection -Count 1
+            $written[0] | Should-HaveType 'OneLoginEnvironmentResult'
+            $written[0].Summary.FailedSteps | Should-Be 0
+            @($script:Changed) | Should-BeCollection -Count 0
+        }
+    }
+
+    It 'fails no step, and names the group each person would be put in, when the account holds the people alone' {
+        InModuleScope TestEnvironment -Parameters @{ TranscriptFolder = $TestDrive } {
+            param($TranscriptFolder)
+            $userFile = Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginUsers.csv'
+            $rows = @(Import-Csv -LiteralPath $userFile -Encoding UTF8)
+            $connection = Get-OneLoginConnection
+            $id = 1000
+            $script:People = @(
+                foreach ($row in $rows) {
+                    $id++
+                    [PSCustomObject]@{
+                        id = $id
+                        username = Resolve-OneLoginSeedName -Key $row.Key -Kind Username -Connection $connection
+                        status = 1
+                        state = 1
+                        group_id = $null
+                        custom_attributes = $null
+                        locked_until = $null
+                        manager_user_id = $null
+                    }
+                }
+            )
+            Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } -MockWith { $script:People }
+
+            # The host writes the "What if:" lines itself, so no stream or mock holds them. A
+            # transcript does, and it can wrap a line.
+            $transcriptPath = Join-Path -Path $TranscriptFolder -ChildPath 'preview.txt'
+            $null = Start-Transcript -LiteralPath $transcriptPath -Force
+            try {
+                $written = @(New-OneLoginEnvironment -WhatIf -PassThru -ErrorAction Continue 2>&1)
+            } finally {
+                $null = Stop-Transcript
+            }
+
+            $written | Should-BeCollection -Count 1
+            $written[0].Summary.FailedSteps | Should-Be 0
+            @($script:Changed) | Should-BeCollection -Count 0
+            $text = [System.IO.File]::ReadAllText($transcriptPath)
+            $expected = @($rows | Where-Object { $_.Group }).Count
+            $expected | Should-BeGreaterThan 0
+            [regex]::Matches($text, 'Update\s+OneLogin\s+user\s+\([^)]*group_id').Count | Should-Be $expected
+        }
+    }
+
+    It 'still reports a role that is missing in a run' {
+        InModuleScope TestEnvironment {
+            $result = New-OneLoginMapping -PassThru -Confirm:$false
+
+            @($result.Errors).Count | Should-BeGreaterThan 0
+            $result.Errors[0] | Should-BeLikeString '*run New-OneLoginRole first'
+            @($script:Changed) | Should-BeCollection -Count 0
         }
     }
 }
