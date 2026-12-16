@@ -52,7 +52,7 @@ function Remove-TestCredentialRecord {
     USE CASE: A saved client secret, whose app the caller has already proved to be gone
 
     .EXAMPLE
-    Remove-TestCredentialRecord -Path $recordPath -FindAccount { param($record) Find-Account $record.username }
+    Remove-TestCredentialRecord -Path $recordPath -FindAccount $findAccount
 
     DESCRIPTION: Removes the same only when the account in the record no longer exists
     OUTPUT: The same object, or an error that says why the record was kept
