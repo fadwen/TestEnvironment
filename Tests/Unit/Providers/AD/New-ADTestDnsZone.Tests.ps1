@@ -75,6 +75,34 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'asks and writes to <Case>' -ForEach @(
+            @{ Case = 'the connected server'; Server = 'dc01.contoso.com' }
+            @{ Case = 'the local computer when no server is connected'; Server = $null }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Server = $Server } {
+                param($Server)
+                # The DnsServer cmdlets ask the local computer unless they are told otherwise, which is
+                # the right answer on a domain controller and hides a missing name there.
+                $script:Asked = [System.Collections.Generic.List[object]]::new()
+                foreach ($command in 'Get-DnsServerZone', 'Add-DnsServerPrimaryZone', 'Get-DnsServerResourceRecord',
+                    'Add-DnsServerResourceRecordA', 'Add-DnsServerResourceRecordCName',
+                    'Add-DnsServerResourceRecordPtr', 'Add-DnsServerResourceRecord') {
+                    $body = "`$script:Asked.Add([PSCustomObject]@{ Command = '$command'; Server = `$ComputerName })"
+                    Mock $command ([scriptblock]::Create($body))
+                }
+                $savedConnection = $script:ADConnection
+                $script:ADConnection = if ($Server) { [PSCustomObject]@{ Server = $Server } } else { $null }
+                try {
+                    $null = New-ADTestDnsZone -SkipDeviceRecords -Confirm:$false
+                } finally {
+                    $script:ADConnection = $savedConnection
+                }
+
+                @($script:Asked.Command | Sort-Object -Unique) | Should-BeCollection -Count 7
+                @($script:Asked | Where-Object { [string]$_.Server -ne [string]$Server }) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'never names the domain zone, and writes only into the two it derives' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestDnsZone -PassThru -Confirm:$false

@@ -269,7 +269,13 @@ All notable changes to this module are recorded here. Format follows
   Directory.** A password policy or a DNS record that was gone was never reported. A group that was
   deleted and repaired came back without the password policy that applied to it, and the repair
   said that it had succeeded. Verification now judges the password policies, the group each one
-  applies to, and the DNS zones and records. (#339)
+  applies to, and the DNS zones and records. A domain that passed before fails now when it was seeded
+  with `-Skip PasswordPolicies` or `-Skip Dns`, or when the account that verifies it has no right to
+  read password policies. (#339)
+
+- **An AD seed no longer changes a password policy that it did not create.** A policy with the name of a
+  seeded one was overwritten and applied to the seeded group without a look at its tag. It is now
+  reported as an error and left alone, and a lookup that failed is no longer read as no policy. (#339)
 
 - **An AD seed puts back a DNS record whose name is still in use.** A run over existing zones looked at
   names only, so a lost second address, or the reverse record of a computer that still resolved,

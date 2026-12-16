@@ -325,6 +325,30 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'reads the DNS records from <Case>' -ForEach @(
+            @{ Case = 'the connected server'; Server = 'dc01.contoso.com' }
+            @{ Case = 'the local computer when no server is connected'; Server = $null }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Server = $Server } {
+                param($Server)
+                $script:Asked = [System.Collections.Generic.List[string]]::new()
+                Mock Get-DnsServerResourceRecord {
+                    $script:Asked.Add([string]$ComputerName)
+                    $script:ServerRecords[$ZoneName].ToArray()
+                }
+                $savedConnection = $script:ADConnection
+                $script:ADConnection = if ($Server) { [PSCustomObject]@{ Server = $Server } } else { $null }
+                try {
+                    $null = Test-ADEnvironment -SkipMembership -Quiet
+                } finally {
+                    $script:ADConnection = $savedConnection
+                }
+
+                $script:Asked | Should-BeCollection -Count 2
+                @($script:Asked | Where-Object { $_ -ne [string]$Server }) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'fails the records, with a warning, when the DNS server does not answer' {
             InModuleScope TestEnvironment {
                 Mock Get-DnsServerResourceRecord { throw 'The RPC server is unavailable.' }
