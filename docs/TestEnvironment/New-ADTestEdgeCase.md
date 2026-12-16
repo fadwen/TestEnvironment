@@ -225,6 +225,10 @@ Remove-TestEnvironment removes OU=EdgeCases and everything beneath it, and the
 password settings object created by FineGrainedPolicy, which lives outside that OU
 in the domain's Password Settings Container.
 
+A password policy named EdgeCase Short Expiry that does not carry the seed tag is
+somebody else's. It is neither applied nor tagged, so Remove-TestEnvironment does not
+delete it. FineGrainedPolicy then makes nothing and reports an error.
+
 GOVERNANCE ATTRIBUTES AND extensionAttribute1-15
 
 A governance export keyed on extensionAttribute1-15 cannot be exercised in a forest

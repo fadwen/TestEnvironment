@@ -18,13 +18,12 @@ function Set-ADTestSeedTag {
         Objects already carrying the tag are left alone rather than rewritten, so this is cheap
         to call twice.
 
+        It stamps a subtree and nothing else. The tag is what teardown takes as proof that the
+        module made an object, so an object outside the seed's own tree gets it as it is created,
+        where nobody else's can be mistaken for it.
+
     .PARAMETER SearchBase
         Distinguished name of a subtree to stamp, base included.
-
-    .PARAMETER Identity
-        Distinguished names to stamp individually, for objects that do not live in the subtree -
-        a fine-grained password policy sits in the Password Settings Container, not with the
-        objects it applies to.
 
     .INPUTS
         None.
@@ -48,36 +47,20 @@ function Set-ADTestSeedTag {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([int])]
     param(
-        [Parameter()]
-        [string]$SearchBase,
-
-        [Parameter()]
-        [string[]]$Identity
+        [Parameter(Mandatory)]
+        [string]$SearchBase
     )
 
     $tag = (Get-ADTestSeedMarker).Tag
     $stamped = 0
 
-    $targets = [System.Collections.Generic.List[object]]::new()
-
-    if ($SearchBase) {
-        $objectArgs = @{
-            Filter = '*'
-            SearchBase = $SearchBase
-            Properties = 'adminDescription'
-            ErrorAction = 'SilentlyContinue'
-        }
-        foreach ($object in @(Get-ADObject @objectArgs)) {
-            $targets.Add($object)
-        }
+    $objectArgs = @{
+        Filter = '*'
+        SearchBase = $SearchBase
+        Properties = 'adminDescription'
+        ErrorAction = 'SilentlyContinue'
     }
-
-    foreach ($dn in @($Identity | Where-Object { $_ })) {
-        $object = Get-ADObject -Identity $dn -Properties adminDescription -ErrorAction SilentlyContinue
-        if ($object) { $targets.Add($object) }
-    }
-
-    foreach ($object in $targets) {
+    foreach ($object in @(Get-ADObject @objectArgs)) {
         if ($object.adminDescription -eq $tag) { continue }
 
         if ($PSCmdlet.ShouldProcess($object.DistinguishedName, "Stamp the seed tag $tag")) {

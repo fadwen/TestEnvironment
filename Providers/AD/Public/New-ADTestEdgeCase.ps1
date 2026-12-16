@@ -39,6 +39,7 @@
         # Written after the try, so that an error from a command further down the caller's pipeline
         # is not caught there and reported as this step's.
         $results = $null
+        $notOwned = $null
         try {
             Write-TestMessage -Message "Creating Active Directory Test Edge Cases" -Type Header
 
@@ -643,6 +644,27 @@
                 Write-TestMessage -Message "Creating a fine-grained password policy..." -Type Info
 
                 try {
+                    # The policy is asked for first. One of this name without the tag is somebody
+                    # else's: it governs people's passwords, so it is not applied to anybody, and
+                    # it is never tagged, because teardown deletes what carries the tag.
+                    $policyName = 'EdgeCase Short Expiry'
+                    $seedTag = (Get-ADTestSeedMarker).Tag
+                    $lookupArgs = @{
+                        Filter = "Name -eq '$policyName'"
+                        Properties = 'adminDescription'
+                        ErrorAction = 'Stop'
+                    }
+                    $policy = Get-ADFineGrainedPasswordPolicy @lookupArgs
+                    if ($policy -and $policy.adminDescription -ne $seedTag) {
+                        $message = ("A password policy named '$policyName' already exists and does not carry " +
+                            "$seedTag in adminDescription, so this module cannot prove it created it. Leaving " +
+                            'it alone.')
+                        $notOwned = [System.Management.Automation.ErrorRecord]::new(
+                            [System.InvalidOperationException]::new($message), 'ADTestPasswordPolicyNotOwned',
+                            [System.Management.Automation.ErrorCategory]::ResourceExists, $policyName)
+                        throw $notOwned
+                    }
+
                     $fgppSubjectSam = 'EdgeCaseFgppSubjects'
                     if (-not (Get-ADGroup -Filter ("SamAccountName -eq " +
                                 "'$fgppSubjectSam'") -ErrorAction SilentlyContinue)) {
@@ -682,9 +704,7 @@
                     # a "expiring within the next N days" query returns something. A genuinely
                     # past-due expiry cannot be manufactured: pwdLastSet is set by the
                     # directory and cannot be backdated.
-                    $policyName = 'EdgeCase Short Expiry'
-                    if (-not (Get-ADFineGrainedPasswordPolicy -Filter ("Name -eq " +
-                                "'$policyName'") -ErrorAction SilentlyContinue)) {
+                    if (-not $policy) {
                         $policyArgs = @{
                             Name = $policyName
                             Precedence = 500
@@ -694,6 +714,8 @@
                             PasswordHistoryCount = 1
                             ComplexityEnabled = $true
                             Description = 'Short maximum password age for edge case testing'
+                            OtherAttributes = @{ adminDescription = $seedTag }
+                            ErrorAction = 'Stop'
                         }
                         New-ADFineGrainedPasswordPolicy @policyArgs
                     }
@@ -701,7 +723,7 @@
                     $subjectArgs = @{
                         Identity = $policyName
                         Subjects = $fgppSubjectSam
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                     }
                     Add-ADFineGrainedPasswordPolicySubject @subjectArgs
 
@@ -813,20 +835,10 @@
             # later would be the one that got forgotten, and an untagged object is one teardown
             # leaves behind for somebody to find by hand.
             #
-            # The password settings object is named separately because it lives in the Password
-            # Settings Container, not with the objects it applies to.
+            # The password settings object lives in a container of the domain's own and is tagged
+            # as it is created. Only what is under the edge case OU is the seed's by its place.
             if (-not $WhatIfPreference) {
-                $adFineGrainedPasswordPolicyArgs = @{
-                    Filter = "Name -eq 'EdgeCase Short Expiry'"
-                    ErrorAction = 'SilentlyContinue'
-                }
-                $pso = Get-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
-                $adTestSeedTagArgs = @{
-                    SearchBase = $edgeOU
-                    Identity = @($pso.DistinguishedName)
-                    Confirm = $false
-                }
-                $stamped = Set-ADTestSeedTag @adTestSeedTagArgs
+                $stamped = Set-ADTestSeedTag -SearchBase $edgeOU -Confirm:$false
                 Write-Verbose "Stamped the seed tag on $stamped edge case object(s)"
             }
             if ($script:EdgeErrors.Count -gt 0) {
@@ -844,6 +856,10 @@
 
         if ($PassThru) {
             $results
+        }
+
+        if ($null -ne $notOwned) {
+            $PSCmdlet.WriteError($notOwned)
         }
     }
 

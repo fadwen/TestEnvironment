@@ -265,6 +265,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The AD edge cases no longer take over a password policy that somebody else made.** Every run of
+  `New-ADTestEdgeCase`, whatever `-EdgeCase` named, put the seed tag on a policy called `EdgeCase Short
+  Expiry`, and the next teardown deleted it. The policy is now tagged as it is created, and one
+  that exists without the tag is left alone and reported as an error. (#353)
+
 - **A teardown keeps the credential record of an account it could not delete.** With
   `-RemoveCredentialFile`, the Authentik, FreeIPA and Okta teardowns deleted the record and its vault
   secret also when the service refused to delete the automation account or app, which left a working
