@@ -21,6 +21,13 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 
@@ -28,6 +35,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
+            $script:ADConnection = $null
             Mock Write-TestMessage { }
             Mock Write-TestProgress { }
             Mock Import-Module { }
@@ -36,7 +44,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             $script:Zones = @{}
             $script:Calls = [System.Collections.Generic.List[object]]::new()
 
-            Mock Get-DnsServerZone { if ($script:Zones.ContainsKey($Name)) { [PSCustomObject]@{ ZoneName = $Name } } else { $null } }
+            Mock Get-DnsServerZone { if ($script:Zones.ContainsKey([string]$Name)) { [PSCustomObject]@{ ZoneName = $Name } } else { $null } }
             Mock Add-DnsServerPrimaryZone {
                 $script:Calls.Add(@{ Method = 'Add-Zone'; Name = $Name; NetworkId = $NetworkId })
                 $key = if ($Name) { $Name } else { '214.10.in-addr.arpa' }
@@ -45,7 +53,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             Mock Get-ADObject { [PSCustomObject]@{ DistinguishedName = 'DC=zone,CN=MicrosoftDNS'; adminDescription = $null } }
             Mock Set-ADObject { $script:Calls.Add(@{ Method = 'Tag'; Tag = $Replace['adminDescription'] }) }
             Mock Get-DnsServerResourceRecord { $null }
-            Mock Add-DnsServerResourceRecordA { $script:Calls.Add(@{ Method = 'A'; Zone = $ZoneName; Name = $Name; Address = $IPv4Address; Ptr = [bool]$CreatePtr }) }
+            Mock Add-DnsServerResourceRecordA { $script:Calls.Add(@{ Method = 'A'; Zone = $ZoneName; Name = $Name; Address = $IPv4Address; CreatePtr = [bool]$CreatePtr }) }
             Mock Add-DnsServerResourceRecordCName { $script:Calls.Add(@{ Method = 'CNAME'; Zone = $ZoneName; Name = $Name; Alias = $HostNameAlias }) }
             Mock Add-DnsServerResourceRecordPtr { $script:Calls.Add(@{ Method = 'PTR'; Zone = $ZoneName; Name = $Name; Target = $PtrDomainName }) }
             Mock Add-DnsServerResourceRecord { $script:Calls.Add(@{ Method = 'TXT'; Zone = $ZoneName; Name = $Name }) }
@@ -75,6 +83,29 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'asks and writes to <Case>' -ForEach @(
+            @{ Case = 'the connected server'; Server = 'dc01.contoso.com' }
+            @{ Case = 'the local computer when no server is connected'; Server = $null }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Server = $Server } {
+                param($Server)
+                # The DnsServer cmdlets ask the local computer unless they are told otherwise, which is
+                # the right answer on a domain controller and hides a missing name there.
+                $script:Asked = [System.Collections.Generic.List[object]]::new()
+                foreach ($command in 'Get-DnsServerZone', 'Add-DnsServerPrimaryZone', 'Get-DnsServerResourceRecord',
+                    'Add-DnsServerResourceRecordA', 'Add-DnsServerResourceRecordCName',
+                    'Add-DnsServerResourceRecordPtr', 'Add-DnsServerResourceRecord') {
+                    $body = "`$script:Asked.Add([PSCustomObject]@{ Command = '$command'; Server = `$ComputerName })"
+                    Mock $command ([scriptblock]::Create($body))
+                }
+                $script:ADConnection = if ($Server) { [PSCustomObject]@{ Server = $Server } } else { $null }
+                $null = New-ADTestDnsZone -SkipDeviceRecords -Confirm:$false
+
+                @($script:Asked.Command | Sort-Object -Unique) | Should-BeCollection -Count 7
+                @($script:Asked | Where-Object { [string]$_.Server -ne [string]$Server }) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'never names the domain zone, and writes only into the two it derives' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestDnsZone -PassThru -Confirm:$false
@@ -92,8 +123,15 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 # Every device in the seed carries an address, so every one gets a record.
                 $devices = @(Import-Csv (Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDevices.csv') -Encoding UTF8 | Where-Object IPAddress)
                 $r.DeviceRecords | Should-Be $devices.Count
-                $a = @($script:Calls | Where-Object { $_.Method -eq 'A' -and $_.Ptr })
+                $a = @($script:Calls | Where-Object { $_.Method -eq 'A' -and $_.Name -like 'zz-test-*' })
                 $a.Count | Should-Be $devices.Count
+                # The reverse record is written by itself, so it only goes into a zone of the seed's.
+                @($a | Where-Object { $_.CreatePtr }) | Should-BeCollection -Count 0
+                $host10 = $a | Where-Object { $_.Address -eq '10.214.10.11' }
+                $pointer = @($script:Calls | Where-Object { $_.Method -eq 'PTR' -and $_.Name -eq '11.10' })
+                $pointer | Should-BeCollection -Count 1
+                $pointer[0].Target | Should-Be "$($host10.Name).zz-test-lab.contoso.com."
+                @($script:Calls | Where-Object { $_.Method -eq 'PTR' }) | Should-BeCollection -Count ($devices.Count + 2)
                 $a[0].Name | Should-MatchString '^zz-test-'
                 $a[0].Address | Should-MatchString '^10\.214\.'
 
@@ -104,6 +142,35 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 $ghost.Zone | Should-Be '214.10.in-addr.arpa'
                 @($script:Calls | Where-Object { $_.Method -eq 'TXT' }).Count | Should-Be 1
                 @($script:Calls | Where-Object { ($_.Alias -like '*{*') -or ($_.Target -like '*{*') }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'writes only what is missing on a run over zones it owns' {
+            InModuleScope TestEnvironment {
+                $script:Zones['zz-test-lab.contoso.com'] = $true
+                $script:Zones['214.10.in-addr.arpa'] = $true
+                Mock Get-ADObject { [PSCustomObject]@{ DistinguishedName = 'DC=zone,CN=MicrosoftDNS'; adminDescription = 'ZZ-TEST-seed' } }
+                # Everything is there but: the reverse record of one device, the second address of one
+                # name, and the target of one alias, which somebody changed.
+                $zone = Get-ADTestSeedZone
+                $script:Held = @(Get-ADTestSeedDnsRecord -Zone $zone | ForEach-Object {
+                        if ($_.Name -eq '11.10' -or $_.Value -eq '10.214.0.31') { return }
+                        $value = if ($_.Name -eq 'files') { 'elsewhere.contoso.com.' } else { $_.Value }
+                        [PSCustomObject]@{ Zone = $zone[$_.Kind]; Name = $_.Name; Type = $_.Type; Value = $value }
+                    })
+                Mock Get-ADTestDnsRecord { $script:Held | Where-Object { $_.Zone -eq $ZoneName } }
+
+                $r = New-ADTestDnsZone -PassThru -Confirm:$false
+
+                $r.ZonesExisting | Should-Be 2
+                @($r.Errors) | Should-BeCollection -Count 0
+                $written = @($script:Calls | Where-Object { $_.Method -ne 'Tag' })
+                $written | Should-BeCollection -Count 2
+                $written[0].Method | Should-Be 'PTR'
+                $written[0].Name | Should-Be '11.10'
+                $written[1].Method | Should-Be 'A'
+                $written[1].Address | Should-Be '10.214.0.31'
+                Should-Invoke Get-ADTestDnsRecord -Times 2 -Exactly
             }
         }
 
@@ -202,6 +269,32 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 @($r.Errors -like $Message) | Should-BeCollection -Count 2
                 @($r.Errors -like '*cannot prove*') | Should-BeCollection -Count 0
                 Should-NotInvoke Set-ADObject
+            }
+        }
+
+        It 'writes nothing into a zone whose records could not be read, and says so' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADTestDnsRecord -ParameterFilter { $ZoneName -eq '214.10.in-addr.arpa' } { throw 'the server is busy' }
+                Mock Get-ADTestDnsRecord -ParameterFilter { $ZoneName -ne '214.10.in-addr.arpa' } { }
+
+                $r = New-ADTestDnsZone -SkipDeviceRecords -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "*'214.10.in-addr.arpa'*could not be read*the server is busy"
+                @($script:Calls | Where-Object { $_.Method -eq 'PTR' }) | Should-BeCollection -Count 0
+                @($script:Calls | Where-Object { $_.Method -eq 'CNAME' }) | Should-BeCollection -Count 3
+            }
+        }
+
+        It 'writes no reverse record when the reverse zone is somebody else''s' {
+            InModuleScope TestEnvironment {
+                $script:Zones['214.10.in-addr.arpa'] = $true
+
+                $r = New-ADTestDnsZone -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.DeviceRecords | Should-BeGreaterThan 0
+                @($script:Calls | Where-Object { $_.Method -eq 'PTR' -or $_.CreatePtr }) | Should-BeCollection -Count 0
             }
         }
 

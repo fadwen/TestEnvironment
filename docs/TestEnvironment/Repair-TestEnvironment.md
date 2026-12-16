@@ -42,6 +42,9 @@ step. It puts a re-created account back into its groups, and it adds the owners 
 to the group that takes its members from them. The group rules are evaluated against what exists, so
 the first verification cannot report the memberships that depend on a missing object.
 
+A deleted group also takes the link of the password policy that applied to it, so a repair that puts the
+group back applies the policy to it again.
+
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
 

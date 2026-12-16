@@ -9,6 +9,16 @@ function Test-ADEnvironment {
         the data does not describe, every user's display name should match the data by codepoint,
         and every membership the group rules define should hold.
 
+        The password policies that carry the tag are compared with the data, and so is the group each
+        one applies to: the directory drops that link when the group is deleted, so a policy can be
+        there and govern nobody. Reading password policies takes an account with the right to, and
+        for one without it they are all missing.
+
+        The DNS zones are the seed's when their directory object carries the tag. Every record the
+        data describes should be in them, judged on what is missing only. A zone whose records cannot
+        be read is reported in a warning and its records count as missing. Where the DnsServer module
+        is not available the seed writes no DNS either, so a warning says that and DNS is not judged.
+
         It also counts the tagged contacts under the seed OU without judging them, because the seed
         makes one only with -IncludeEdgeCase. The count is what shows a contact that a teardown
         left behind.
@@ -18,8 +28,9 @@ function Test-ADEnvironment {
         then compared with what the group holds. Nesting from the MemberOfGroup column is checked
         the same way. Memberships are judged on what is missing only.
 
-        Every lookup is scoped to the seed OU. When the seed OU is not there, nothing is seeded,
-        and every check reports the whole of the data as missing.
+        The accounts, computers, groups and contacts are searched for under the seed OU only. When
+        the seed OU is not there, none of them is seeded, and each of those checks reports the whole
+        of the data as missing.
     .PARAMETER SkipMembership
         Do not compare group memberships, which costs one Get-ADGroupMember per group with a rule
     .PARAMETER Quiet
@@ -136,6 +147,93 @@ function Test-ADEnvironment {
         $contactCount = @(Get-ADObject @contactQuery | Select-ADTestOwnedObject -Kind contact).Count
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'Contacts' -FoundCount $contactCount))
+
+    # --- Password policies -----------------------------------------------------------------
+    # They live in a container of the domain's own, so the tag is the whole proof, as at teardown.
+    # A tagged policy without the prefix is the one -IncludeEdgeCase makes, which is not judged.
+    $policyRows = & $read 'ADPasswordPolicies.csv'
+    $expected = @($policyRows | ForEach-Object { & $prefixed $_.Name })
+    $allPolicies = @(Get-ADFineGrainedPasswordPolicy -Filter '*' -Properties 'adminDescription' -ErrorAction Stop)
+    $policies = @($allPolicies | Where-Object {
+            $_.adminDescription -eq $marker.Tag -and
+            ([string]$_.Name).StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)
+        })
+    foreach ($stray in @($allPolicies | Where-Object {
+                $_.Name -in $expected -and $_.adminDescription -ne $marker.Tag
+            })) {
+        Write-Warning ("The password policy '$($stray.Name)' does not carry $($marker.Tag) in " +
+            'adminDescription, so this module cannot prove it created it. It is counted as missing.')
+    }
+    $found = @($policies | ForEach-Object { [string]$_.Name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Password policies' -Expected $expected -Found $found -IgnoreCase))
+
+    # The group is read from the data, not from what exists, so a group that was deleted fails here
+    # at the first verification, and a repair runs the policies step in the same pass as the groups.
+    # A subject is named only when it is a seeded group: one elsewhere can have the same name.
+    $groupNameByDn = @{}
+    foreach ($group in $groups) {
+        $groupNameByDn[([string]$group.DistinguishedName).ToLowerInvariant()] = [string]$group.Name
+    }
+    $expectedSubjects = @(foreach ($row in $policyRows) {
+            '{0} <- {1}' -f (& $prefixed $row.Name), (& $prefixed $row.AppliesToGroup)
+        })
+    $foundSubjects = @(foreach ($policy in $policies) {
+            foreach ($subject in @($policy.AppliesTo | Where-Object { $_ })) {
+                $subjectName = $groupNameByDn[([string]$subject).ToLowerInvariant()]
+                if ($subjectName) { '{0} <- {1}' -f $policy.Name, $subjectName }
+            }
+        })
+    $pairs = @{ Expected = $expectedSubjects; Found = $foundSubjects; IgnoreCase = $true; MissingOnly = $true }
+    $checks.Add((New-TestEnvironmentCheck -Name 'Password policy subjects' @pairs))
+
+    # --- DNS -------------------------------------------------------------------------------
+    $dnsAvailable = $true
+    try {
+        Import-Module DnsServer -ErrorAction Stop -Verbose:$false
+    } catch {
+        $dnsAvailable = $false
+        Write-Warning ('The DnsServer module is not available, so the DNS zones and records are not ' +
+            "checked: $($_.Exception.Message)")
+    }
+    if ($dnsAvailable) {
+        $zone = Get-ADTestSeedZone -Marker $marker -Domain $domain
+        $dnsTarget = @{}
+        if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server'] -and
+            $script:ADConnection.Server) {
+            $dnsTarget['ComputerName'] = $script:ADConnection.Server
+        }
+
+        $recordText = { param($zoneName, $record)
+            '{0}: {1} {2} {3}' -f $zoneName, $record.Name, $record.Type, $record.Value
+        }
+        $foundZones = [System.Collections.Generic.List[string]]::new()
+        $foundRecords = [System.Collections.Generic.List[string]]::new()
+        foreach ($zoneName in $zone.Forward, $zone.Reverse) {
+            $zoneLookup = @{ ZoneName = $zoneName; DomainDN = $domain.DomainDN; ForestDN = $domain.ForestDN }
+            $zoneObject = Get-ADTestDnsZoneObject @zoneLookup
+            if (-not $zoneObject) { continue }
+            if ($zoneObject.adminDescription -ne $marker.Tag) {
+                Write-Warning ("The DNS zone '$zoneName' does not carry $($marker.Tag) in adminDescription, so " +
+                    'this module cannot prove it created it. It is counted as missing.')
+                continue
+            }
+            $foundZones.Add($zoneName)
+            try {
+                foreach ($record in @(Get-ADTestDnsRecord -ZoneName $zoneName @dnsTarget)) {
+                    $foundRecords.Add((& $recordText $zoneName $record))
+                }
+            } catch {
+                Write-Warning ("Could not read the records of the DNS zone '$zoneName': " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
+            }
+        }
+        $zoneSet = @{ Expected = @($zone.Forward, $zone.Reverse); Found = $foundZones; IgnoreCase = $true }
+        $checks.Add((New-TestEnvironmentCheck -Name 'DNS zones' @zoneSet))
+
+        $expected = @(Get-ADTestSeedDnsRecord -Zone $zone | ForEach-Object { & $recordText $zone[$_.Kind] $_ })
+        $pairs = @{ Expected = $expected; Found = $foundRecords; IgnoreCase = $true; MissingOnly = $true }
+        $checks.Add((New-TestEnvironmentCheck -Name 'DNS records' @pairs))
+    }
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership -and $rootExists) {

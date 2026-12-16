@@ -135,7 +135,12 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
         It 'modifies a policy that already exists rather than creating a second' {
             InModuleScope TestEnvironment {
                 Mock Get-ADFineGrainedPasswordPolicy {
-                    [PSCustomObject]@{ Name = 'ZZ-TEST-contractors'; DistinguishedName = 'CN=ZZ-TEST-contractors,CN=Password Settings Container,DC=contoso,DC=com' }
+                    [PSCustomObject]@{
+                        Name = 'ZZ-TEST-contractors'
+                        DistinguishedName = 'CN=ZZ-TEST-contractors,CN=Password Settings Container,DC=contoso,DC=com'
+                        # Not in the default set, so the directory leaves it out unless asked.
+                        adminDescription = if ($Properties -contains 'adminDescription') { 'ZZ-TEST-seed' } else { $null }
+                    }
                 }
                 $r = New-ADTestPasswordPolicy -PolicyName contractors -PassThru -Confirm:$false
                 $r.UpdatedPolicies | Should-Be 1
@@ -147,6 +152,59 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
     }
 
     Context 'Error Handling' {
+
+        It 'neither changes nor applies a policy of that name that <Case>, and goes on, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{ Case = 'has no tag'; Tag = $null; Preference = $preference }
+                @{ Case = 'has another tag'; Tag = 'somebody else'; Preference = $preference }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Tag = $Tag; Preference = $Preference } {
+                param($Tag, $Preference)
+                $script:ForeignTag = $Tag
+                Mock Get-ADFineGrainedPasswordPolicy {
+                    # adminDescription is not in the default set, so it is there only when asked for.
+                    $policy = [PSCustomObject]@{ Name = 'ZZ-TEST-executives'; DistinguishedName = 'CN=foreign' }
+                    if ($Properties -contains 'adminDescription') {
+                        $policy | Add-Member -NotePropertyName adminDescription -NotePropertyValue $script:ForeignTag
+                    }
+                    $policy
+                } -ParameterFilter { $Filter -like '*executives*' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-ADTestPasswordPolicy -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                Should-NotInvoke Set-ADFineGrainedPasswordPolicy
+                $script:Created | Should-BeCollection -Count 2
+                $script:Applied | Should-BeCollection -Count 2
+                @($script:Applied | Where-Object { $_.Identity -like '*executives' }) | Should-BeCollection -Count 0
+                $received | Should-BeCollection -Count 2
+                @($received[0].Errors) | Should-BeCollection -Count 1
+                @($received[0].Policies) | Should-BeCollection -Count 2
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestPasswordPolicyNotOwned*'
+                "$($received[1])" | Should-BeLikeString "*'ZZ-TEST-executives' already exists*Leaving it alone."
+            }
+        }
+
+        It 'does not read a lookup that failed as a policy that is not there' {
+            InModuleScope TestEnvironment {
+                # Written as the cmdlet writes it: non-terminating, which -ErrorAction Stop raises.
+                Mock Get-ADFineGrainedPasswordPolicy { Write-Error 'The server is not operational.' }
+
+                $policyArgs = @{ PolicyName = 'contractors'; PassThru = $true; Confirm = $false }
+                $output = @(New-ADTestPasswordPolicy @policyArgs -ErrorAction Continue 2>&1)
+
+                Should-NotInvoke New-ADFineGrainedPasswordPolicy
+                Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
+                $output | Should-BeCollection -Count 2
+                @($output[0].Errors) | Should-BeCollection -Count 1
+                "$($output[1])" | Should-BeLikeString "*'ZZ-TEST-contractors'*is not operational*"
+            }
+        }
 
         It 'reports a policy whose group is missing rather than leaving it applied to nobody in silence' {
             InModuleScope TestEnvironment {

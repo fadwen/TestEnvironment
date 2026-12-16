@@ -39,7 +39,9 @@ encryption on, the two settings a review should never find enabled anywhere.
 A policy object lives in the Password Settings Container, not under the seeded organisational units,
 so a recursive delete of those cannot reach it. It is named with the seed prefix and stamped with
 the seed tag in `adminDescription`, the same as everything else this provider creates, and teardown
-removes it only on the tag.
+removes it only on the tag. A policy that already exists with the tag is set back to the data. One of
+the same name without the tag is somebody else's: it is reported as an error, and neither changed nor
+applied to a group.
 
 This is separate from the single policy `New-ADTestEdgeCase -EdgeCase FineGrainedPolicy` creates,
 which exists to give one account an imminent expiry.

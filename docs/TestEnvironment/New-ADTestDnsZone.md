@@ -46,6 +46,11 @@ and the shapes a review has to notice: an alias whose target does not exist, an 
 no computer behind it, one name with two addresses, and a reverse record whose forward name is
 missing.
 
+A run over zones that are already there reads what they hold and writes only the records that are
+missing, each address, text and reverse record by itself. An alias that points elsewhere is left as it
+is. A zone whose records cannot be read gets none and is reported, and a reverse record is never written
+into a zone that is not the seed's.
+
 A domain without the DnsServer module available, or without the integrated DNS role, is reported as
 a warning and the step succeeds having created nothing.
 

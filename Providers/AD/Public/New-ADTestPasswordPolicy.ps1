@@ -68,9 +68,21 @@ function New-ADTestPasswordPolicy {
 
             $adFineGrainedPasswordPolicyArgs = @{
                 Filter = "Name -eq '$($name.Replace("'", "''"))'"
-                ErrorAction = 'SilentlyContinue'
+                Properties = 'adminDescription'
+                ErrorAction = 'Stop'
             }
             $existing = Get-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
+            if ($existing -and $existing.adminDescription -ne $seed.Tag) {
+                # Somebody's policy that happens to share the name. It governs people's passwords, so
+                # it is neither changed nor applied to a seeded group.
+                $message = ("A password policy named '$name' already exists and does not carry $($seed.Tag) " +
+                    'in adminDescription, so this module cannot prove it created it. Leaving it alone.')
+                $result.Errors.Add($message)
+                $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                        [System.InvalidOperationException]::new($message), 'ADTestPasswordPolicyNotOwned',
+                        [System.Management.Automation.ErrorCategory]::ResourceExists, $name))
+                continue
+            }
             if ($existing) {
                 Set-ADFineGrainedPasswordPolicy -Identity $existing.DistinguishedName @settings -ErrorAction Stop
                 $result.UpdatedPolicies++

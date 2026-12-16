@@ -265,6 +265,23 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment` and `Repair-TestEnvironment` cover the password policies and DNS of Active
+  Directory.** A password policy or a DNS record that was gone was never reported. A group that was
+  deleted and repaired came back without the password policy that applied to it, and the repair
+  said that it had succeeded. Verification now judges the password policies, the group each one
+  applies to, and the DNS zones and records. A domain that passed before fails now when it was seeded
+  with `-Skip PasswordPolicies` or `-Skip Dns`, or when the account that verifies it has no right to
+  read password policies. (#339)
+
+- **An AD seed no longer changes a password policy that it did not create.** A policy with the name of a
+  seeded one was overwritten and applied to the seeded group without a look at its tag. It is now
+  reported as an error and left alone, and a lookup that failed is no longer read as no policy. (#339)
+
+- **An AD seed puts back a DNS record whose name is still in use.** A run over existing zones looked at
+  names only, so a lost second address, or the reverse record of a computer that still resolved,
+  stayed lost. It also no longer writes the reverse record of a computer into a reverse zone that
+  it has just refused as not its own. (#339)
+
 - **A locked SecretStore no longer asks for its password at a console.** A store that its user set up by
   hand is set to prompt, and a command stopped at "Enter password:" in every new session, also with
   the right password in `-VaultPassword`. The password given, or a default one, now opens the store

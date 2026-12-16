@@ -418,6 +418,11 @@ carries the tag; one that shares the seed's name without it is reported and left
 adopted. The FreeIPA provider owns 10.213.0.0/16 for the same purpose and the two ranges are kept
 apart so a hybrid estate can seed both.
 
+`Get-ADTestSeedDnsRecord` is the one list of the records the data describes. The seed writes what is
+missing from it by name, type and value, and the verifier compares with it. Each reverse record is
+written by itself, never with `-CreatePtr`, which writes into whatever reverse zone covers the address,
+also one the step has just refused as somebody else's.
+
 Unconstrained delegation is never seeded on an AD service account and no parameter asks for it.
 Constrained delegation is, because a review has to tell the two apart, but unconstrained is a
 live weakness rather than inert test data. `SeedData.Tests.ps1` pins that the data has no column
