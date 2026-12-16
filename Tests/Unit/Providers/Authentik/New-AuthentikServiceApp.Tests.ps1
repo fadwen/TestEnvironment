@@ -71,6 +71,152 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        Context 'Replacing an account with -Force' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # The account 7 with its hidden role, and the hidden role of somebody else. The
+                    # account goes when its deletion works, also when the answer says otherwise.
+                    $script:OldAccountExists = $true
+                    $script:DeleteAnswer = $null
+                    $script:RoleListFails = $false
+                    $script:SignedInAs = 1
+                    Mock Invoke-TestParallel {
+                        foreach ($item in @($InputObject)) {
+                            $failure = $null
+                            try { $null = & $ScriptBlock $item $Parameter } catch { $failure = $_.Exception.Message }
+                            [PSCustomObject]@{ Input = $item; Error = $failure; Success = ($null -eq $failure) }
+                        }
+                    }
+                    Mock Invoke-AuthentikRequest {
+                        $script:Calls.Add("$Method $Path")
+                        switch ("$Method $Path") {
+                            'GET /core/users/' { return [PSCustomObject]@{ pk = 7; username = 'zz-test-automation' } }
+                            'GET /core/users/me/' {
+                                $name = if ($Connection.AuthorizationHeader -eq 'Bearer new-token') {
+                                    'zz-test-automation'
+                                } else { 'somebody' }
+                                return [PSCustomObject]@{
+                                    user = [PSCustomObject]@{ pk = $script:SignedInAs; username = $name }
+                                }
+                            }
+                            'DELETE /core/users/7/' {
+                                if ($script:DeleteAnswer -ne 'Refused') { $script:OldAccountExists = $false }
+                                if ($script:DeleteAnswer -eq 'ReplyLost' -and $IgnoreStatus -contains 404) { return }
+                                if ($script:DeleteAnswer) { throw "Authentik DELETE failed: $($script:DeleteAnswer)" }
+                                return
+                            }
+                            'GET /core/users/7/' {
+                                if ($script:OldAccountExists) { return [PSCustomObject]@{ pk = 7 } }
+                                return
+                            }
+                            'GET /rbac/roles/' {
+                                if ($script:RoleListFails) { throw 'HTTP 502' }
+                                return @(
+                                    [PSCustomObject]@{ pk = 'mr-7'; name = 'ak-managed-role--user-7' }
+                                    [PSCustomObject]@{ pk = 'mr-2'; name = 'ak-managed-role--user-2' }
+                                )
+                            }
+                            'GET /core/groups/' { return [PSCustomObject]@{ pk = 'admins'; name = 'authentik Admins' } }
+                            'POST /core/users/service_account/' { return [PSCustomObject]@{ user_pk = 42 } }
+                            'GET /core/tokens/' { return [PSCustomObject]@{ identifier = 'left-over' } }
+                            'DELETE /core/tokens/left-over/' {
+                                if ($IgnoreStatus -notcontains 404) { throw 'HTTP 404' }
+                                $script:LeftOverGone = $true
+                                return
+                            }
+                            'GET /core/tokens/zz-test-automation-api/view_key/' {
+                                return [PSCustomObject]@{ key = 'new-token' }
+                            }
+                        }
+                    }
+                }
+            }
+
+            It 'deletes the account, then its hidden role and no other, and then makes the new one: <Answer>' -ForEach @(
+                @{ Answer = 'Answered' }
+                @{ Answer = 'ReplyLost' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Answer = $Answer } {
+                    param($Answer)
+                    if ($Answer -eq 'ReplyLost') { $script:DeleteAnswer = $Answer }
+                    $script:LeftOverGone = $false
+
+                    $result = New-AuthentikServiceApp -Force -PassThru -Confirm:$false -ErrorAction Stop
+
+                    $result.UserPk | Should-Be 42
+                    @($result.Warnings) | Should-BeCollection -Count 0
+                    $account = $script:Calls.IndexOf('DELETE /core/users/7/')
+                    $role = $script:Calls.IndexOf('DELETE /rbac/roles/mr-7/')
+                    $account | Should-BeGreaterThan -1
+                    $role | Should-BeGreaterThan $account
+                    $script:Calls.IndexOf('POST /core/users/service_account/') | Should-BeGreaterThan $role
+                    $script:Calls | Should-NotContainCollection @('DELETE /rbac/roles/mr-2/')
+                    $script:LeftOverGone | Should-BeTrue
+                }
+            }
+
+            It 'removes the role only of an account that is gone when the deletion <Answer>, and ends, under <Preference>' -ForEach @(
+                foreach ($preference in 'Stop', 'Continue', 'SilentlyContinue') {
+                    @{ Answer = 'Refused'; RoleDeletes = 0; Preference = $preference }
+                    @{ Answer = 'WorkedWithError'; RoleDeletes = 1; Preference = $preference }
+                }
+            ) {
+                $case = @{ Answer = $Answer; RoleDeletes = $RoleDeletes; Preference = $Preference }
+                InModuleScope TestEnvironment -Parameters $case {
+                    param($Answer, $RoleDeletes, $Preference)
+                    $script:DeleteAnswer = $Answer
+
+                    { New-AuthentikServiceApp -Force -Confirm:$false -ErrorAction $Preference } |
+                        Should-Throw -ExceptionMessage "*$Answer*"
+
+                    $deletes = @($script:Calls | Where-Object { $_ -like 'DELETE /rbac/*' })
+                    $deletes | Should-BeCollection -Count $RoleDeletes
+                    $script:Calls | Should-NotContainCollection @('POST /core/users/service_account/')
+                }
+            }
+
+            It 'still makes the new account, and names the role in a warning, when the roles cannot be listed' {
+                InModuleScope TestEnvironment {
+                    $script:RoleListFails = $true
+
+                    $appArgs = @{ Force = $true; PassThru = $true; Confirm = $false; ErrorAction = 'Stop' }
+                    $output = @(New-AuthentikServiceApp @appArgs 3>&1)
+                    $warned = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                    $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })
+
+                    $warned | Should-BeCollection -Count 1
+                    "$($warned[0])" | Should-BeLikeString '*ak-managed-role--user-7*by hand*HTTP 502*'
+                    $result[0].UserPk | Should-Be 42
+                    $result[0].Warnings | Should-BeCollection -Count 1
+                }
+            }
+
+            It 'changes nothing in a session signed in as the account it would replace, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+                @{ Preference = 'SilentlyContinue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $script:SignedInAs = 7
+
+                    { New-AuthentikServiceApp -Force -Confirm:$false -ErrorAction $Preference } |
+                        Should-Throw -FullyQualifiedErrorId 'AuthentikServiceAccountInUse,*'
+
+                    @($script:Calls | Where-Object { $_ -notlike 'GET *' }) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'deletes nothing under -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $null = New-AuthentikServiceApp -Force -WhatIf
+
+                    @($script:Calls | Where-Object { $_ -notlike 'GET *' }) | Should-BeCollection -Count 0
+                }
+            }
+        }
+
         It 'asks for no group of its own' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikServiceApp -Confirm:$false

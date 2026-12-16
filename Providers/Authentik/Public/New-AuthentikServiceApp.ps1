@@ -34,7 +34,10 @@ function New-AuthentikServiceApp {
         The vault's password, when it is not the module default.
 
     .PARAMETER Force
-        Replace an existing service account and mint a new token.
+        Replace an existing service account and mint a new token. The hidden role Authentik may have
+        made for the old account goes with it; one that may be left is named in a warning and in
+        Warnings. A session that is signed in as that account is refused, because it could not make
+        the new one: connect with an API token of another account.
 
     .PARAMETER PassThru
         Returns the result object.
@@ -115,6 +118,20 @@ function New-AuthentikServiceApp {
         throw ("'$username' already exists (pk $($existing[0].pk)). Use -Force to replace it and mint a new " +
             'token, or Get-TestServiceApp to see what is stored.')
     }
+    if ($existing.Count -gt 0) {
+        # The account goes before the new one is made, so a session that runs on it would be cut off
+        # in between, with the old account gone and no new one.
+        $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $connection
+        if ($me -and $me.user -and [string]$me.user.pk -eq [string]$existing[0].pk) {
+            $message = ("This session is signed in as '$username', the account that -Force replaces, so it " +
+                'could not create the new one. Nothing was changed. Connect with an API token of another ' +
+                'administrator and run this again.')
+            # Not throw, which a caller's -ErrorAction SilentlyContinue would step over.
+            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message), 'AuthentikServiceAccountInUse',
+                    [System.Management.Automation.ErrorCategory]::InvalidOperation, $username))
+        }
+    }
 
     $action = 'Create a superuser service account with a non-expiring api-intent token'
     if (-not $PSCmdlet.ShouldProcess($username, $action)) {
@@ -131,8 +148,33 @@ function New-AuthentikServiceApp {
 
     if ($existing.Count -gt 0) {
         Write-Verbose "Replacing service account $username (pk $($existing[0].pk))"
-        $requestArgs = @{ Method = 'DELETE'; Path = "/core/users/$($existing[0].pk)/"; Connection = $connection }
-        $null = Invoke-AuthentikRequest @requestArgs
+        $requestArgs = @{
+            Method = 'DELETE'
+            Path = "/core/users/$($existing[0].pk)/"
+            Connection = $connection
+            IgnoreStatus = 404
+        }
+        $deleteFailure = $null
+        try {
+            $null = Invoke-AuthentikRequest @requestArgs
+        } catch {
+            $deleteFailure = $_
+        }
+
+        # Also after a failure: the deletion can have worked and still have answered with an error,
+        # and no later run knows the key that the role is found by.
+        $roleArgs = @{
+            Account = $existing[0]
+            RemovedKey = @(if ($null -eq $deleteFailure) { [string]$existing[0].pk })
+            Connection = $connection
+            Confirm = $false
+        }
+        $roleOutcome = Remove-AuthentikManagedRole @roleArgs
+        if ($roleOutcome.Message) {
+            $warnings += $roleOutcome.Message
+            Write-Warning $roleOutcome.Message
+        }
+        if ($null -ne $deleteFailure) { $PSCmdlet.ThrowTerminatingError($deleteFailure) }
     }
 
     # --- Create ------------------------------------------------------------------------------
@@ -165,6 +207,7 @@ function New-AuthentikServiceApp {
                 Method = 'DELETE'
                 Path = "/core/tokens/$($item.identifier)/"
                 Connection = $connection
+                IgnoreStatus = 404
             }
             $null = Invoke-AuthentikRequest @requestArgs
         }
