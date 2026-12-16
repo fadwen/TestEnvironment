@@ -31,6 +31,13 @@ BeforeAll {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
     $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\AD\Data'
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
@@ -38,6 +45,7 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment -Parameters @{ DataPath = $script:DataPath } {
             param($DataPath)
+            $script:ADConnection = $null
             Mock Write-TestMessage { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com'; ForestDN = 'DC=contoso,DC=com' } }
             Mock Get-ADTestSeedMarker { [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; Description = 'ZZ-TEST-seed' } }
@@ -336,13 +344,8 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                     $script:Asked.Add([string]$ComputerName)
                     $script:ServerRecords[$ZoneName].ToArray()
                 }
-                $savedConnection = $script:ADConnection
                 $script:ADConnection = if ($Server) { [PSCustomObject]@{ Server = $Server } } else { $null }
-                try {
-                    $null = Test-ADEnvironment -SkipMembership -Quiet
-                } finally {
-                    $script:ADConnection = $savedConnection
-                }
+                $null = Test-ADEnvironment -SkipMembership -Quiet
 
                 $script:Asked | Should-BeCollection -Count 2
                 @($script:Asked | Where-Object { $_ -ne [string]$Server }) | Should-BeCollection -Count 0

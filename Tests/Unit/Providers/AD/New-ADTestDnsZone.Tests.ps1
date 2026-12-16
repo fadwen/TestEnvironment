@@ -21,6 +21,13 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
+}
+
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
 
 
@@ -28,6 +35,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
+            $script:ADConnection = $null
             Mock Write-TestMessage { }
             Mock Write-TestProgress { }
             Mock Import-Module { }
@@ -90,13 +98,8 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                     $body = "`$script:Asked.Add([PSCustomObject]@{ Command = '$command'; Server = `$ComputerName })"
                     Mock $command ([scriptblock]::Create($body))
                 }
-                $savedConnection = $script:ADConnection
                 $script:ADConnection = if ($Server) { [PSCustomObject]@{ Server = $Server } } else { $null }
-                try {
-                    $null = New-ADTestDnsZone -SkipDeviceRecords -Confirm:$false
-                } finally {
-                    $script:ADConnection = $savedConnection
-                }
+                $null = New-ADTestDnsZone -SkipDeviceRecords -Confirm:$false
 
                 @($script:Asked.Command | Sort-Object -Unique) | Should-BeCollection -Count 7
                 @($script:Asked | Where-Object { [string]$_.Server -ne [string]$Server }) | Should-BeCollection -Count 0
