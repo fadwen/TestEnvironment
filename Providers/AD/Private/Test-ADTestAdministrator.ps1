@@ -4,20 +4,14 @@
         Reports whether the current session is running elevated.
 
     .DESCRIPTION
-        Wraps the WindowsPrincipal check used by the SecretStore vault functions. An
-        AllUsers scope vault can only be registered, and only unregistered, from an
-        elevated session, so both the create and the remove path need this answer.
-
-        It exists as a function rather than being inlined at each call site because it
-        previously was inlined: New-ADTestSecretVault checked elevation and branched on
-        it, Remove-ADTestSecretVault did not check at all, and the -GlobalVault switch on
-        the remove side was silently inert as a result.
+        Wraps the WindowsPrincipal check. Connect-ADEnvironment asks it before it connects, because
+        some seed steps need an elevated session.
 
         Returns $false rather than throwing when the identity cannot be read, so a caller
         on a non-Windows host degrades to the unelevated path instead of failing.
 
     .EXAMPLE
-        if (Test-ADTestAdministrator) { $vaultParams.Scope = 'AllUsers' }
+        if (-not (Test-ADTestAdministrator)) { Write-Warning 'This session is not elevated.' }
 
     .INPUTS
         None.

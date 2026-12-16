@@ -23,10 +23,6 @@
         The password of the SecretStore: it opens a locked store, and a store that was never set up
         gets it. Without it the module's defaults are tried, and a new store has no password.
 
-    .PARAMETER GlobalVault
-        Create vault at AllUsers scope instead of CurrentUser scope.
-        Requires administrative privileges.
-
     .PARAMETER CorrelationId
         Correlation ID for tracking related operations
 
@@ -34,11 +30,6 @@
         Invoke-ADTestSecretStoreOrchestration -PasswordData $passwords -VaultName "TestVault"
 
         Creates vault and stores passwords
-
-    .EXAMPLE
-        Invoke-ADTestSecretStoreOrchestration -PasswordData $passwords -GlobalVault
-
-        Creates global vault and stores passwords
 
     .INPUTS
         None.
@@ -53,7 +44,7 @@
 
         Security Notes:
         - Validates SecretStore prerequisites before proceeding
-        - Creates vault with appropriate scope and security
+        - Creates vault for the current user, which is the only scope SecretStore has
         - Stores passwords securely using SecretStore APIs
     #>
 
@@ -70,9 +61,6 @@
 
         [Parameter()]
         [System.Security.SecureString]$VaultPassword,
-
-        [Parameter()]
-        [switch]$GlobalVault,
 
         [Parameter()]
         [ValidateNotNull()]
@@ -111,7 +99,6 @@
             Write-Verbose "Creating/configuring SecretStore vault: $VaultName"
             $vaultParams = @{
                 VaultName = $VaultName
-                GlobalVault = $GlobalVault
             }
 
             # Without a password the vault falls back to the module's documented default.

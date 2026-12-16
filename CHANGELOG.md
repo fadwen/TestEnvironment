@@ -16,6 +16,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **`-GlobalVault` writes a warning that it has no effect.** The Active Directory seed and teardown said
+  that the switch registers the vault for all users of the computer. SecretStore has no such vault: the
+  vault was always that of the current user, also in an elevated session. An existing call still
+  works, and the switch will be removed in a later version. (#342)
+
 - **The AD teardown keeps the vault registered when it could not remove every password from it.** It
   unregistered the vault all the same, so the next run found no vault and reported nothing, with the
   passwords still in the store. `VaultsRemoved` is then 0, and the error says that the vault stays and

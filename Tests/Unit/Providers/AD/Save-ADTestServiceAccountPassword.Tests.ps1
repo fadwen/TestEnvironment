@@ -99,14 +99,13 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                     UseSecretStore = $true
                     VaultName = 'Lab'
                     VaultPassword = $vaultPassword
-                    GlobalVault = $true
                     WarningVariable = 'warnings'
                     WarningAction = 'SilentlyContinue'
                 }
                 $result = Save-ADTestServiceAccountPassword @keepArgs
 
                 Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly -ParameterFilter {
-                    $VaultName -eq 'Lab' -and $GlobalVault -and $null -ne $VaultPassword -and @($PasswordData).Count -eq 2
+                    $VaultName -eq 'Lab' -and $null -ne $VaultPassword -and @($PasswordData).Count -eq 2
                 }
                 Should-NotInvoke Export-ADTestPasswordDocumentation
                 $result.SecretStoreResult.PasswordsStored | Should-Be 2

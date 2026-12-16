@@ -66,19 +66,13 @@ New-ADTestServiceAccount
 New-ADTestServiceAccount -UseSecretStore
 ```
 
-### Example 3: Creates service accounts and stores passwords in a global vault (requires admin privileges)
-
-```powershell
-New-ADTestServiceAccount -UseSecretStore -GlobalVault
-```
-
-### Example 4: Creates service accounts and returns results object with password data
+### Example 3: Creates service accounts and returns results object with password data
 
 ```powershell
 $results = New-ADTestServiceAccount -PassThru
 ```
 
-### Example 5: Creates service accounts and writes their passwords to a plain-text file
+### Example 4: Creates service accounts and writes their passwords to a plain-text file
 
 ```powershell
 New-ADTestServiceAccount -ExportPasswordFile
@@ -138,8 +132,8 @@ HelpMessage: ''
 
 ### -GlobalVault
 
-Create SecretStore vault at AllUsers scope instead of CurrentUser scope. Requires administrative
-privileges. Only applies when UseSecretStore is specified.
+Has no effect, and writes a warning. SecretStore has no vault for all users of a computer: the vault
+is always that of the current user. Kept so that an existing call still binds.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

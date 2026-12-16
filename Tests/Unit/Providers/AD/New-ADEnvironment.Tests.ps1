@@ -62,6 +62,19 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
 
     Context 'Core Functionality' {
 
+        It 'warns once that -GlobalVault has no effect, and only when it is given' {
+            InModuleScope TestEnvironment {
+                $null = New-ADEnvironment -UseSecretStore -Confirm:$false -GlobalVault -WarningVariable withSwitch -WarningAction SilentlyContinue
+                $null = New-ADEnvironment -UseSecretStore -Confirm:$false -WarningVariable withoutSwitch -WarningAction SilentlyContinue
+
+                @($withSwitch | Where-Object { "$_" -like '-GlobalVault has no effect*' }) |
+                    Should-BeCollection -Count 1
+                @($withoutSwitch | Where-Object { "$_" -like '*GlobalVault*' }) | Should-BeCollection -Count 0
+                # The step would write the warning a second time.
+                Should-NotInvoke New-ADTestServiceAccount -ParameterFilter { $GlobalVault }
+            }
+        }
+
         It 'runs the seven steps in dependency order, and the edge cases only when asked' {
             InModuleScope TestEnvironment {
                 $null = New-ADEnvironment -Confirm:$false
@@ -180,9 +193,9 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                 $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.txt'
 
                 $password = ConvertTo-TestSecureString -PlainText 'VaultPass123!'
-                $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -VaultPassword $password -GlobalVault -PassThru -Confirm:$false
+                $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -UseSecretStore -VaultName 'Lab' -VaultPassword $password -PassThru -Confirm:$false
                 Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter {
-                    $UseSecretStore -and $VaultName -eq 'Lab' -and $GlobalVault -and $null -ne $VaultPassword -and -not $ExportPasswordFile
+                    $UseSecretStore -and $VaultName -eq 'Lab' -and $null -ne $VaultPassword -and -not $ExportPasswordFile
                 }
                 $r.Operations.ServiceAccounts.Results.UseSecretStore | Should-BeTrue
                 $r.Operations.ServiceAccounts.Results.VaultName | Should-Be 'Lab'

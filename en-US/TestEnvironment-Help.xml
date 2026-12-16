@@ -3329,8 +3329,8 @@ creates the accounts, because an account that already exists is skipped and gets
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>GlobalVault</maml:name>
         <maml:description>
-          <maml:para>Create SecretStore vault at AllUsers scope instead of CurrentUser scope. Requires administrative
-privileges. Only applies when UseSecretStore is specified.</maml:para>
+          <maml:para>Has no effect, and writes a warning. SecretStore has no vault for all users of a computer: the vault
+is always that of the current user. Kept so that an existing call still binds.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -3442,17 +3442,7 @@ New-ADTestServiceAccount -UseSecretStore
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- Example 3: Creates service accounts and stores passwords in a global vault (requires admin privileges) ---------</maml:title>
-        <maml:introduction>
-          <maml:para>```powershell
-New-ADTestServiceAccount -UseSecretStore -GlobalVault
-```</maml:para>
-        </maml:introduction>
-        <dev:code />
-        <dev:remarks />
-      </command:example>
-      <command:example>
-        <maml:title>--------- Example 4: Creates service accounts and returns results object with password data ---------</maml:title>
+        <maml:title>--------- Example 3: Creates service accounts and returns results object with password data ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
 $results = New-ADTestServiceAccount -PassThru
@@ -3462,7 +3452,7 @@ $results = New-ADTestServiceAccount -PassThru
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- Example 5: Creates service accounts and writes their passwords to a plain-text file ---------</maml:title>
+        <maml:title>--------- Example 4: Creates service accounts and writes their passwords to a plain-text file ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
 New-ADTestServiceAccount -ExportPasswordFile

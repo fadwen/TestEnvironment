@@ -31,10 +31,6 @@
         WARNING: every SecretStore vault of the user shares that store, so this also deletes the
         secrets of other modules and tools.
 
-    .PARAMETER GlobalVault
-        The vault was created at AllUsers scope instead of CurrentUser scope.
-        This parameter helps ensure proper vault removal.
-
     .EXAMPLE
         Remove-ADTestSecretVault
 
@@ -50,11 +46,6 @@
         Remove-ADTestSecretVault -VaultName "ProdVault" -ResetSecretStore -Force
 
         Removes a custom vault and empties and resets the SecretStore, without prompts
-
-    .EXAMPLE
-        Remove-ADTestSecretVault -GlobalVault -Force
-
-        Removes a global vault (AllUsers scope) without prompts
 
     .INPUTS
         None.
@@ -86,10 +77,7 @@
         [switch]$Force,
 
         [Parameter()]
-        [switch]$ResetSecretStore,
-
-        [Parameter()]
-        [switch]$GlobalVault
+        [switch]$ResetSecretStore
     )
 
     begin {
@@ -120,24 +108,6 @@
 
     process {
         try {
-            # -GlobalVault has to be read here, not merely declared. New-ADTestSecretVault
-            # creates an AllUsers scope vault only when elevated, and that registration is
-            # machine-wide, so removing it needs the same elevation. The switch was
-            # previously declared, documented with its own example, and threaded all the way
-            # down from Remove-ADEnvironment - and then never read. An unelevated global
-            # teardown therefore failed with whatever error SecretManagement happened to
-            # raise, instead of the clear warning the creation path gives.
-            if ($GlobalVault) {
-                if (Test-ADTestAdministrator) {
-                    Write-Verbose 'Removing global vault (AllUsers scope) as administrator'
-                } else {
-                    $notAdmin = 'GlobalVault requested but not running as administrator - ' +
-                    'an AllUsers scope vault cannot be unregistered'
-                    Write-Warning $notAdmin
-                    $result.Warnings.Add($notAdmin)
-                }
-            }
-
             # Check if SecretStore modules are available
             $modulesAvailable = $true
             try {

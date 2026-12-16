@@ -67,8 +67,8 @@
         without a password does not get one.
 
     .PARAMETER GlobalVault
-        Create SecretStore vault at AllUsers scope instead of CurrentUser scope.
-        Requires administrative privileges. Only applies when UseSecretStore is specified.
+        Has no effect, and writes a warning. SecretStore has no vault for all users of a computer:
+        the vault is always that of the current user. Kept so that an existing call still binds.
 
     .PARAMETER ExportPasswordFile
         Write the generated service account passwords as plain text to a file in the current
@@ -101,11 +101,6 @@
         New-ADEnvironment -UseSecretStore -VaultName "ProdVault" -VaultPassword $vaultPass
 
         Creates the environment with passwords stored in a custom named vault
-
-    .EXAMPLE
-        New-ADEnvironment -UseSecretStore -GlobalVault
-
-        Creates the environment with service account passwords in a global vault (requires admin privileges)
 
     .EXAMPLE
         New-ADEnvironment -ExportPasswordFile
@@ -215,6 +210,10 @@
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting New-ADEnvironment - CorrelationId: $correlationId"
 
+        if ($GlobalVault) {
+            Write-Warning $script:ADTestGlobalVaultWarning
+        }
+
         # Test prerequisites
         if (-not (Test-ADTestPrerequisite -CheckDataFiles)) {
             throw "Prerequisites not met for AD test environment creation"
@@ -282,7 +281,6 @@
                 PassThru = $true
                 UseSecretStore = [bool]$UseSecretStore
                 VaultName = $VaultName
-                GlobalVault = [bool]$GlobalVault
                 ExportPasswordFile = [bool]$ExportPasswordFile
             }
             if ($VaultPassword) { $serviceAccountArguments['VaultPassword'] = $VaultPassword }
