@@ -8,6 +8,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Added
 
+- **`Remove-TestEnvironment` takes `-VaultPassword` on Authentik, FreeIPA, Okta and OneLogin.** It opens a
+  SecretStore with a password of its own, so that `-RemoveCredentialFile`, or on OneLogin the
+  removal of saved app secrets, can delete the secret as well as the record. Until now such a store
+  had to be opened by hand with `Unlock-SecretStore` first. (#340)
+
 - **`Test-TestEnvironment -Provider Okta` checks six more types.** User types, group rules, network
   zones, policies, trusted origins and event hooks are judged against the seed data, where only
   users, groups, memberships and applications were. `Repair-TestEnvironment` re-runs the step that

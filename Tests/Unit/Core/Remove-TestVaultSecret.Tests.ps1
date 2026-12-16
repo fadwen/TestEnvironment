@@ -47,6 +47,24 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
             }
         }
 
+        It 'opens the store with the password it is given' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $removeArgs = @{
+                    VaultName = 'Lab'
+                    SecretName = 'key'
+                    VaultPassword = $script:OwnPassword
+                    Confirm = $false
+                }
+
+                $null = Remove-TestVaultSecret @removeArgs
+
+                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'removes nothing and reports no error when the vault is not registered' {
             InModuleScope TestEnvironment {
                 Mock Get-TestSecretVault { }

@@ -453,6 +453,21 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
 
+            It 'hands -VaultPassword to the removal of each saved secret' {
+                InModuleScope TestEnvironment {
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                    Mock Remove-OneLoginAppSecret { $true }
+
+                    $null = Remove-OneLoginEnvironment -Force -VaultPassword $script:OwnPassword
+
+                    # The secret of the app that is deleted, and that of the one already gone.
+                    Should-Invoke Remove-OneLoginAppSecret -Times 2 -Exactly
+                    Should-Invoke Remove-OneLoginAppSecret -Times 2 -Exactly -ParameterFilter {
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                    }
+                }
+            }
+
             It 'deletes nothing under -Force -WhatIf' {
                 InModuleScope TestEnvironment {
                     $result = Remove-OneLoginEnvironment -Force -WhatIf -PassThru

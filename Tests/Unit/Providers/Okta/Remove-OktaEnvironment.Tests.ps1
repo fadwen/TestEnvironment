@@ -366,6 +366,27 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            It 'hands -VaultPassword to the removal of the record' {
+                InModuleScope TestEnvironment {
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                    $script:RecordFile = Join-Path -Path $TestDrive -ChildPath 'own-password.json'
+                    [System.IO.File]::WriteAllText($script:RecordFile, '{}')
+                    Mock Get-OktaCredentialPath { $script:RecordFile }
+                    Mock Remove-TestCredentialRecord { [PSCustomObject]@{ Removed = @($Path) } }
+
+                    $removeArgs = @{
+                        Force = $true
+                        RemoveCredentialFile = $true
+                        VaultPassword = $script:OwnPassword
+                    }
+                    $null = Remove-OktaEnvironment @removeArgs
+
+                    Should-Invoke Remove-TestCredentialRecord -Times 1 -Exactly -ParameterFilter {
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                    }
+                }
+            }
+
             It 'keeps the credential file, and reports the error once, when its vault secret could not be removed' {
                 InModuleScope TestEnvironment {
                     # The file is the only pointer to the secret: deleted, it would leave the
