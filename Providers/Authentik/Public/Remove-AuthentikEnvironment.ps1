@@ -4,13 +4,18 @@ function Remove-AuthentikEnvironment {
         Removes everything the seed created, proving ownership of each object first
 
     .DESCRIPTION
-        Tears down in the reverse of the order the seed built: policy bindings and policies,
-        then applications and the providers behind them, then users, then groups deepest
-        first, then notification rules and their transports. Nothing is deleted for merely
-        carrying the prefix. Each type has to satisfy the evidence the seed wrote - the tag in
-        a user's or group's attributes, the marker in an application's description, a
-        provider's attachment to a seeded application - and Get-AuthentikSeededObject is the
-        one place that evidence is judged.
+        Tears down in this order: invitations and tokens, policy bindings, policies,
+        application entitlements, outposts, applications and the providers behind them, scope
+        mappings, certificates, flows and their stages, roles, users, groups deepest first, then
+        notification rules and their transports. Nothing is deleted for merely carrying the
+        prefix. Each type has to satisfy the evidence the seed wrote - the tag in a user's or
+        group's attributes, the marker in an application's description, a provider's attachment
+        to a seeded application - and Get-AuthentikSeededObject is the one place that evidence is
+        judged.
+
+        Authentik gives some accounts a hidden role of their own and leaves it behind when the
+        account is deleted. It is removed after the account it belongs to, and a role that may be
+        left is named in an error, because a later teardown cannot find it once the account is gone.
 
         The automation service account is a seeded user and is the one that must not be
         deleted while it is the credential in use, so it is kept unless -RemoveServiceAccount
@@ -27,8 +32,12 @@ function Remove-AuthentikEnvironment {
         defect an earlier module shipped.
 
     .PARAMETER Keep
-        Object types to leave in place: Policies, Applications, Users, Groups,
-        NotificationRules.
+        Object types to leave in place: Invitations, Tokens, Bindings, Policies, Entitlements,
+        Outposts, Applications, ScopeMappings, Certificates, Flows, Roles, Users, Groups,
+        NotificationRules. Applications keeps their providers too, Flows their stages and
+        NotificationRules their transports. Roles keeps the seeded roles. The hidden role of an
+        account follows the account: it goes when the outpost or user is removed, and stays with one
+        that is kept.
 
     .PARAMETER RemoveServiceAccount
         Also delete the automation service account. It is removed last, after everything it
@@ -178,7 +187,8 @@ function Remove-AuthentikEnvironment {
     # answers one request in about a second, and the order within a type does not matter. The
     # order between types does, and every sweep still completes before the next begins. A type
     # whose order does matter - a group before the group it nests under - asks for one worker.
-    $sweep = {
+    # Emits what could not be deleted, for the caller to report.
+    $delete = {
         param($key, $label, $one, $items, $nameOf, $pathOf, $inOrder)
         Write-TestMessage -Message "Removing $label" -Type Info
         $approved = [System.Collections.Generic.List[object]]::new()
@@ -197,39 +207,112 @@ function Remove-AuthentikEnvironment {
         }
         foreach ($answer in @(Invoke-TestParallel @parallel -ScriptBlock {
                     param($Item, $Parameter)
-                    $requestArgs = @{ Method = 'DELETE'; Path = $Item.Path; Connection = $Parameter.Connection }
+                    $requestArgs = @{
+                        Method = 'DELETE'
+                        Path = $Item.Path
+                        Connection = $Parameter.Connection
+                        IgnoreStatus = 404
+                    }
                     $null = Invoke-AuthentikRequest @requestArgs
                 })) {
             $name = $answer.Input.Name
             if ($answer.Success) { $results.$key.Removed.Add($name) } else {
-                $results.$key.Errors.Add("${name}: $($answer.Error)")
-                Write-Error "Failed to delete '$name': $($answer.Error)"
+                [PSCustomObject]@{ Name = $name; Error = $answer.Error }
             }
         }
+    }
+
+    $sweep = {
+        param($key, $label, $one, $items, $nameOf, $pathOf, $inOrder)
+        # Every outcome is recorded before an error is written, because under Stop the first one
+        # ends this block, and what was deleted would not be known.
+        $failures = @(& $delete $key $label $one $items $nameOf $pathOf $inOrder)
+        foreach ($failure in $failures) { $results.$key.Errors.Add("$($failure.Name): $($failure.Error)") }
+        foreach ($failure in $failures) { Write-Error "Failed to delete '$($failure.Name)': $($failure.Error)" }
     }
 
     # Authentik gives some users a hidden role of their own, named ak-managed-role--user-<pk>,
     # to carry object permissions: every outpost's service account has one, for instance.
     # Deleting the user does not delete the role, and nothing else ever names it, so for a
-    # user the seed owns it is ours by construction and is removed before the user is. Before,
-    # because for the service account the user is also the credential this session runs on.
+    # user the seed owns it is ours by construction.
+    #
+    # It is removed after the user, because Authentik makes it again for a user that still exists:
+    # a role deleted before its outpost was back by the time the outpost went. The user's key has
+    # to be read first, since it is the only thing the role can be proved by. The one exception is
+    # the service account that this session runs on: nothing can be removed after it, so its role
+    # goes first.
+    #
+    # What may be left is named in one error, because a later teardown does not find the role of an
+    # account that is gone. $unknown are the accounts that may or may not be gone, with the reason.
     $removeManagedRole = {
-        param($userList)
-        if ($userList.Count -eq 0) { return }
-        $wanted = @{}
-        foreach ($u in $userList) { $wanted['ak-managed-role--user-{0}' -f $u.pk] = $u.username }
-        $requestArgs = @{
-            Method = 'GET'
-            Path = '/rbac/roles/'
-            Query = @{ search = 'ak-managed-role--user-' }
-            Connection = $connection
-            Paginate = $true
+        param($gone, $unknown, $reason, $isBeforeAccount)
+        $ofRole = @{}
+        foreach ($u in $gone) { $ofRole['ak-managed-role--user-{0}' -f $u.pk] = $u.username }
+        $left = [System.Collections.Generic.List[string]]::new()
+        $reasons = [System.Collections.Generic.List[string]]::new()
+        foreach ($u in $unknown) { $left.Add(('ak-managed-role--user-{0}' -f $u.pk)) }
+        if ($left.Count -gt 0) { $reasons.Add("Could not tell whether the account still exists: $reason") }
+
+        if ($ofRole.Count -gt 0) {
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/rbac/roles/'
+                Query = @{ search = 'ak-managed-role--user-' }
+                Connection = $connection
+                Paginate = $true
+            }
+            try {
+                $roles = @(Invoke-AuthentikRequest @requestArgs |
+                        Where-Object { $ofRole.ContainsKey([string]$_.name) })
+            } catch {
+                if ($isBeforeAccount -or $isWhatIf) { throw }
+                $roles = @()
+                $left.AddRange([string[]]@($ofRole.Keys))
+                $reasons.Add("Could not list the hidden roles: $($_.Exception.Message)")
+            }
+            $nameOf = { param($r) '{0} ({1})' -f $r.name, $ofRole[[string]$r.name] }
+            $pathOf = { param($r) "/rbac/roles/$($r.pk)/" }
+            $label = 'the hidden per-user roles Authentik made'
+            foreach ($failure in @(& $delete 'Roles' $label 'managed user role' $roles $nameOf $pathOf)) {
+                $left.Add($failure.Name)
+                $reasons.Add($failure.Error)
+            }
         }
-        $roles = @(Invoke-AuthentikRequest @requestArgs |
-                Where-Object { $wanted.ContainsKey([string]$_.name) })
-        $nameOf = { param($r) '{0} ({1})' -f $r.name, $wanted[[string]$r.name] }
-        $pathOf = { param($r) "/rbac/roles/$($r.pk)/" }
-        & $sweep 'Roles' 'the hidden per-user roles Authentik made' 'managed user role' $roles $nameOf $pathOf
+
+        if ($left.Count -eq 0) { return }
+        $message = "These hidden roles may be left: $(@($left | Sort-Object) -join ', '). A later teardown does " +
+        'not find the role of an account that is gone, so delete any that remains by hand. ' +
+        (@($reasons | Select-Object -Unique) -join ' ')
+        $results.Roles.Errors.Add($message)
+        Write-Error $message
+    }
+
+    # For accounts whose deletion has been tried. One that is not known to be removed is asked for:
+    # a deletion can work and still answer with an error. The first question without an answer is the
+    # last, so that an instance that is down is not asked about every account in turn.
+    $removeRoleOfGone = {
+        param($accounts, $isRemoved)
+        $gone = [System.Collections.Generic.List[object]]::new()
+        $unknown = [System.Collections.Generic.List[object]]::new()
+        $reason = $null
+        foreach ($account in $accounts) {
+            # Under -WhatIf nothing is deleted, and the preview names the roles of all of them.
+            if ($isWhatIf -or (& $isRemoved $account)) { $gone.Add($account); continue }
+            if ($reason) { $unknown.Add($account); continue }
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/core/users/$($account.pk)/"
+                Connection = $connection
+                IgnoreStatus = 404
+            }
+            try {
+                if ($null -eq (Invoke-AuthentikRequest @requestArgs)) { $gone.Add($account) }
+            } catch {
+                $reason = $_.Exception.Message
+                $unknown.Add($account)
+            }
+        }
+        & $removeManagedRole $gone $unknown $reason $false
     }
 
     # --- 1. Invitations and tokens, which depend on nothing ---------------------------------
@@ -329,24 +412,31 @@ function Remove-AuthentikEnvironment {
             # Every outpost has a service account of its own, named ak-outpost-<uuid>, which
             # Authentik deletes with the outpost and whose hidden role it does not. Found by
             # the name the outpost's own uuid dictates, so it is ours by construction.
-            if ('Roles' -notin $Keep) {
-                $outpostUsers = foreach ($outpost in $outposts) {
-                    $username = 'ak-outpost-{0}' -f (([string]$outpost.pk) -replace '-', '')
-                    $requestArgs = @{
-                        Method = 'GET'
-                        Path = '/core/users/'
-                        Query = @{ username = $username }
-                        Connection = $connection
-                        Paginate = $true
-                    }
-                    @(Invoke-AuthentikRequest @requestArgs) | Where-Object { $_.username -eq $username }
+            $outpostOf = @{}
+            $outpostUsers = foreach ($outpost in $outposts) {
+                $username = 'ak-outpost-{0}' -f (([string]$outpost.pk) -replace '-', '')
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/core/users/'
+                    Query = @{ username = $username }
+                    Connection = $connection
+                    Paginate = $true
                 }
-                & $removeManagedRole @($outpostUsers)
+                foreach ($user in @(Invoke-AuthentikRequest @requestArgs)) {
+                    if ($user.username -ne $username) { continue }
+                    $outpostOf[[string]$user.pk] = $outpost.name
+                    $user
+                }
             }
 
             $nameOf = { param($o) $o.name }
             $pathOf = { param($o) "/outposts/instances/$($o.pk)/" }
-            & $sweep 'Outposts' 'outposts' 'outpost' $outposts $nameOf $pathOf
+            try {
+                & $sweep 'Outposts' 'outposts' 'outpost' $outposts $nameOf $pathOf
+            } finally {
+                $isRemoved = { param($u) $results.Outposts.Removed -contains $outpostOf[[string]$u.pk] }
+                & $removeRoleOfGone $outpostUsers $isRemoved
+            }
         } catch {
             $results.Outposts.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate outposts: $($_.Exception.Message)"
@@ -425,8 +515,12 @@ function Remove-AuthentikEnvironment {
     if ('Users' -notin $Keep) {
         try {
             $users = @(Get-AuthentikSeededObject -Type Users -Connection $connection)
-            if ('Roles' -notin $Keep) { & $removeManagedRole $users }
-            & $sweep 'Users' 'users' 'user' $users { param($u) $u.username } { param($u) "/core/users/$($u.pk)/" }
+            try {
+                $pathOf = { param($u) "/core/users/$($u.pk)/" }
+                & $sweep 'Users' 'users' 'user' $users { param($u) $u.username } $pathOf
+            } finally {
+                & $removeRoleOfGone $users { param($u) $results.Users.Removed -contains $u.username }
+            }
         } catch {
             $results.Users.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate users: $($_.Exception.Message)"
@@ -494,34 +588,48 @@ function Remove-AuthentikEnvironment {
             $account = @(Get-AuthentikSeededObject -Type Users -IncludeServiceAccount -Connection $connection |
                     Where-Object { $_.username -eq $accountName })
 
-            if ($connection.AuthType -eq 'ServiceAccount' -and $account.Count -gt 0) {
+            $isOwnCredential = $connection.AuthType -eq 'ServiceAccount'
+            if ($isOwnCredential -and $account.Count -gt 0) {
                 Write-Warning ('Removing the service account this session is connected as. Nothing else will ' +
                     'work afterwards until you reconnect with an API token.')
+                & $removeManagedRole $account @() $null $true
             }
 
-            if ('Roles' -notin $Keep) { & $removeManagedRole $account }
-            $nameOf = { param($u) $u.username }
-            $pathOf = { param($u) "/core/users/$($u.pk)/" }
-            & $sweep 'ServiceAccount' 'the service account' 'service account' $account $nameOf $pathOf
+            try {
+                $nameOf = { param($u) $u.username }
+                $pathOf = { param($u) "/core/users/$($u.pk)/" }
+                & $sweep 'ServiceAccount' 'the service account' 'service account' $account $nameOf $pathOf
 
-            if ($RemoveCredentialFile) {
-                $storedPath = $connection.CredentialPath
-                $recordPath = Get-AuthentikCredentialPath -BaseUrl $connection.BaseUrl -Path $storedPath
-                if (Test-Path -LiteralPath $recordPath) {
-                    $deleteAction = 'Delete the service account credential record and the vault secret it points to'
-                    if ($PSCmdlet.ShouldProcess($recordPath, $deleteAction)) {
-                        # What could not be removed keeps its record, and the error is written after
-                        # the result, so that under Stop the result is not lost with it.
-                        try {
-                            $recordArgs = @{ Path = $recordPath; VaultPassword = $VaultPassword; Confirm = $false }
-                            $removal = Remove-TestCredentialRecord @recordArgs
-                        } catch {
-                            $recordFailure = $_
-                            $removal = $_.TargetObject
-                            $results.ServiceAccount.Errors.Add($_.Exception.Message)
+                if ($RemoveCredentialFile) {
+                    $storedPath = $connection.CredentialPath
+                    $recordPath = Get-AuthentikCredentialPath -BaseUrl $connection.BaseUrl -Path $storedPath
+                    if (Test-Path -LiteralPath $recordPath) {
+                        $deleteAction = 'Delete the service account credential record and the vault secret ' +
+                        'it points to'
+                        if ($PSCmdlet.ShouldProcess($recordPath, $deleteAction)) {
+                            # What could not be removed keeps its record, and the error is written after
+                            # the result, so that under Stop the result is not lost with it.
+                            try {
+                                $recordArgs = @{
+                                    Path = $recordPath
+                                    VaultPassword = $VaultPassword
+                                    Confirm = $false
+                                }
+                                $removal = Remove-TestCredentialRecord @recordArgs
+                            } catch {
+                                $recordFailure = $_
+                                $removal = $_.TargetObject
+                                $results.ServiceAccount.Errors.Add($_.Exception.Message)
+                            }
+                            foreach ($name in @($removal.Removed)) { $results.ServiceAccount.Removed.Add($name) }
                         }
-                        foreach ($name in @($removal.Removed)) { $results.ServiceAccount.Removed.Add($name) }
                     }
+                }
+            } finally {
+                # Last, so that a role that stays does not keep the record of an account that is gone.
+                if (-not $isOwnCredential) {
+                    $isRemoved = { param($u) $results.ServiceAccount.Removed -contains $u.username }
+                    & $removeRoleOfGone $account $isRemoved
                 }
             }
         } catch {

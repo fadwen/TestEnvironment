@@ -229,6 +229,17 @@ Describe 'Invoke-AuthentikRequest' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'returns nothing for a status the caller ignores, and still fails on another' {
+            InModuleScope TestEnvironment {
+                $requestArgs = @{ Method = 'DELETE'; Path = '/core/users/9/'; Connection = $script:TestConnection }
+                Mock Invoke-WebRequest { & $script:Fail 404 '{"detail":"Not found."}' }
+                Invoke-AuthentikRequest @requestArgs -IgnoreStatus 404 | Should-BeNull
+
+                Mock Invoke-WebRequest { & $script:Fail 403 '{"detail":"No."}' }
+                { Invoke-AuthentikRequest @requestArgs -IgnoreStatus 404 } | Should-Throw -ExceptionMessage '*HTTP 403*'
+            }
+        }
+
         It 'retries a transport failure with no status for a GET, and then succeeds' {
             # A dropped connection through a tunnel once aborted a whole teardown sweep. A
             # read is safe to repeat, so it is.
