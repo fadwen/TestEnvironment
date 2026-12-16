@@ -255,6 +255,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Repair-TestEnvironment` puts an Active Directory account back into its groups.** A user or service
+  account that had been deleted came back in no group, and the repair ended with "Not repaired: 1
+  check(s) still fail (Group memberships)" until it was run a second time. The same happened when a
+  repair created the mobile devices that a seed had missed: `Mobile Device Users` takes its members from
+  the people who own those devices, and it was left without them. The groups step now runs after each
+  of those steps, unless `-SkipMembership` is passed. (#324)
+
 - **An unattended AD seed with `-UseSecretStore` stores the passwords for a user who never had a
   SecretStore.** Setting up a new store asked for a password, so where nobody could be asked the store
   was not set up, the vault was reported as ready, and every password was refused by it. The store is
