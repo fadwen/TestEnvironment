@@ -150,6 +150,44 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'writes a rotated password back to the vault it came from, with the password of the caller' {
+            InModuleScope TestEnvironment {
+                Mock Get-FreeIPACredentialPath { 'C:\record.json' }
+                Mock Import-FreeIPACredential {
+                    [PSCustomObject]@{
+                        BaseUrl = 'https://ipa.example.com'
+                        Username = 'zz-test-automation'
+                        Password = 'old-pw'
+                        CaCertificate = '-----BEGIN CERTIFICATE-----x'
+                        Protection = 'SecretStore'
+                        VaultName = 'LabVault'
+                    }
+                }
+                $script:Logins = 0
+                Mock Connect-FreeIPASession {
+                    $script:Logins++
+                    if ($script:Logins -eq 1) {
+                        return [PSCustomObject]@{ Success = $false; Reason = 'password-expired' }
+                    }
+                    [PSCustomObject]@{ Success = $true; Reason = $null }
+                }
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $connectArgs = @{
+                    BaseUrl = 'https://ipa.example.com'
+                    ServiceAccount = $true
+                    VaultPassword = $script:OwnPassword
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                Connect-FreeIPAEnvironment @connectArgs
+
+                Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter {
+                    $UseSecretStore -and $VaultName -eq 'LabVault' -and
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'derives the domain from the server name when the realm does not report one' {
             InModuleScope TestEnvironment {
                 Mock Invoke-FreeIPARequest {

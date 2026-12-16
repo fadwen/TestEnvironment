@@ -148,6 +148,19 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
             }
         }
 
+        It 'hands the password it was given to the unlock' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                Mock Unlock-TestSecretStore { }
+
+                $null = Get-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -VaultPassword $script:OwnPassword
+
+                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'offers only the caller''s password when one is supplied' {
             # The defaults are a fallback for the unattended case, never an override of an
             # explicit choice: a caller who names a password that does not open the store must

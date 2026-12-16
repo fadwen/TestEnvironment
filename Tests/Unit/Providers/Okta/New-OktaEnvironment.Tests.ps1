@@ -247,22 +247,21 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             # The vault arguments are built conditionally, so passing -VaultName without
             # -UseSecretStore must not reach the service app as a half-configured vault request.
             InModuleScope TestEnvironment {
-                $vaultPassword = [System.Security.SecureString]::new()
-                foreach ($character in 'VaultPassw0rd!'.ToCharArray()) {
-                    $vaultPassword.AppendChar($character)
-                }
-                $vaultPassword.MakeReadOnly()
+                # No local variable has the name of the parameter: the filter below would read it
+                # when the call did not pass the password, and find the same object.
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
 
                 $environmentArgs = @{
                     UseSecretStore = $true
                     VaultName = 'MyVault'
-                    VaultPassword = $vaultPassword
+                    VaultPassword = $script:OwnPassword
                     Confirm = $false
                 }
                 $null = New-OktaEnvironment @environmentArgs
 
                 Should-Invoke New-OktaServiceApp -Times 1 -Exactly -ParameterFilter {
-                    $UseSecretStore -and $VaultName -eq 'MyVault' -and $null -ne $VaultPassword
+                    $UseSecretStore -and $VaultName -eq 'MyVault' -and
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                 }
             }
         }

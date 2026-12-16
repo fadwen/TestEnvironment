@@ -123,6 +123,25 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'hands the vault and its password to the record writer' {
+            InModuleScope TestEnvironment {
+                Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                $vaultArgs = @{
+                    UseSecretStore = $true
+                    VaultName = 'LabVault'
+                    VaultPassword = $script:OwnPassword
+                }
+
+                $null = New-AuthentikServiceApp @vaultArgs -Confirm:$false
+
+                Should-Invoke Export-AuthentikCredential -Times 1 -Exactly -ParameterFilter {
+                    $UseSecretStore -and $VaultName -eq 'LabVault' -and
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'proves the vault before creating anything under -UseSecretStore' {
             InModuleScope TestEnvironment {
                 Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
