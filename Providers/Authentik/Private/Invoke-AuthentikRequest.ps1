@@ -41,6 +41,11 @@ function Invoke-AuthentikRequest {
         A connection to use instead of the active one. Tests pass one; the service account
         bootstrap passes the one it is in the middle of proving.
 
+    .PARAMETER IgnoreStatus
+        HTTP statuses to treat as an empty result rather than a failure. A DELETE names 404: an
+        object that is gone is what it asked for, and a DELETE that worked and lost its reply is
+        sent again and answered that way.
+
     .PARAMETER MaxRetry
         Attempts before a 429 or 5xx is reported as a failure.
 
@@ -92,6 +97,9 @@ function Invoke-AuthentikRequest {
 
         [Parameter()]
         [hashtable]$Connection,
+
+        [Parameter()]
+        [int[]]$IgnoreStatus = @(),
 
         [Parameter()]
         [ValidateRange(1, 10)]
@@ -151,6 +159,11 @@ function Invoke-AuthentikRequest {
                 $statusCode = 0
                 if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) {
                     try { $statusCode = [int]$_.Exception.Response.StatusCode } catch { $statusCode = 0 }
+                }
+
+                if ($IgnoreStatus -contains $statusCode) {
+                    Write-Verbose "Authentik $Method $Path answered HTTP $statusCode, which the caller ignores"
+                    return $null
                 }
 
                 # A throttle or a server error is retried for every verb. A transport
