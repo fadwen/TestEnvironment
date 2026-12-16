@@ -1363,6 +1363,17 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
+            It 'warns once that -GlobalVault has no effect, and only when it is given' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-ADEnvironment -Confirm:$false -GlobalVault -WarningVariable withSwitch -WarningAction SilentlyContinue
+                    $null = Remove-ADEnvironment -Confirm:$false -WarningVariable withoutSwitch -WarningAction SilentlyContinue
+
+                    @($withSwitch | Where-Object { "$_" -like '-GlobalVault has no effect*' }) |
+                        Should-BeCollection -Count 1
+                    @($withoutSwitch | Where-Object { "$_" -like '*GlobalVault*' }) | Should-BeCollection -Count 0
+                }
+            }
+
             It 'still resets the store under -ResetSecretStore' {
                 InModuleScope TestEnvironment {
                     $result = Remove-ADEnvironment -ResetSecretStore -Confirm:$false -PassThru -WarningAction SilentlyContinue

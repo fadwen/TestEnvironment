@@ -34,6 +34,10 @@
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting New-ADTestServiceAccount - CorrelationId: $correlationId"
 
+        if ($GlobalVault) {
+            Write-Warning $script:ADTestGlobalVaultWarning
+        }
+
         # Get data paths
         $dataPath = Get-ADTestDataPath
         $serviceAccountsCSV = Join-Path -Path $dataPath -ChildPath "ADServiceAccounts.csv"
@@ -358,7 +362,6 @@
                 PasswordData = $script:PasswordExports.ToArray()
                 UseSecretStore = $UseSecretStore
                 VaultName = $VaultName
-                GlobalVault = $GlobalVault
                 ExportPasswordFile = $ExportPasswordFile
                 ResultReturned = $PassThru
                 CorrelationId = $correlationId

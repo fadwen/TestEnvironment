@@ -63,6 +63,17 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 
+        It 'warns once that -GlobalVault has no effect, and only when it is given' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestServiceAccount -Confirm:$false -GlobalVault -WarningVariable withSwitch -WarningAction SilentlyContinue
+                $null = New-ADTestServiceAccount -Confirm:$false -WarningVariable withoutSwitch -WarningAction SilentlyContinue
+
+                @($withSwitch | Where-Object { "$_" -like '-GlobalVault has no effect*' }) |
+                    Should-BeCollection -Count 1
+                @($withoutSwitch | Where-Object { "$_" -like '*GlobalVault*' }) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'returns one results object, not the results object behind a pile of password entries' {
             InModuleScope TestEnvironment {
                 $result = New-ADTestServiceAccount -PassThru -Confirm:$false

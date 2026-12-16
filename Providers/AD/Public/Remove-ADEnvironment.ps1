@@ -55,8 +55,8 @@
         secrets of other modules and tools. Refused together with -Keep ServiceAccounts.
 
     .PARAMETER GlobalVault
-        Create/remove vault at AllUsers scope instead of CurrentUser scope.
-        Requires administrative privileges.
+        Has no effect, and writes a warning. SecretStore has no vault for all users of a computer:
+        the vault is always that of the current user. Kept so that an existing call still binds.
 
     .PARAMETER PassThru
         Returns detailed results object (default: summary only)
@@ -95,11 +95,6 @@
 
         Removes test data and the vault, then deletes every secret in the SecretStore and leaves
         it with no authentication, without prompts
-
-    .EXAMPLE
-        Remove-ADEnvironment -GlobalVault -Force
-
-        Removes test data and a global vault (requires admin privileges)
 
     .INPUTS
         None.
@@ -153,6 +148,10 @@
     begin {
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting Remove-ADEnvironment - CorrelationId: $correlationId"
+
+        if ($GlobalVault) {
+            Write-Warning $script:ADTestGlobalVaultWarning
+        }
 
         # Module scope outlives the call, so a run that was cancelled would otherwise leave
         # this set and silently cancel the next one.
@@ -1034,7 +1033,6 @@
                             VaultPassword = $VaultPassword
                             Force = $Force
                             ResetSecretStore = $ResetSecretStore
-                            GlobalVault = $GlobalVault
                         }
                         $vaultResult = Remove-ADTestSecretVault @removeADTestSecretVaultArgs2
 

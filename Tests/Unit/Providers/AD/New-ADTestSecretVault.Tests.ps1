@@ -112,10 +112,8 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
                 Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly -ParameterFilter {
                     [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                 }
-                # SecretStore reads no password from the parameters of a vault.
-                Should-Invoke Register-SecretVault -Times 1 -Exactly -ParameterFilter {
-                    -not $VaultParameters.ContainsKey('Password')
-                }
+                # SecretStore reads no password, and no scope, from the parameters of a vault.
+                Should-Invoke Register-SecretVault -Times 1 -Exactly -ParameterFilter { $null -eq $VaultParameters }
             }
         }
 

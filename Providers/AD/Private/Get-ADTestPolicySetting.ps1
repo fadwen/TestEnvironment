@@ -6,8 +6,7 @@
     .DESCRIPTION
         Single source of truth for the GPO that New-ADTestGroupPolicy creates and
         Remove-ADEnvironment deletes. Both read it from here rather than repeating the
-        name, so the two halves cannot drift apart - which is exactly how the -GlobalVault
-        switch on the vault teardown ended up doing nothing.
+        name, so the two halves cannot drift apart.
 
         The deny-logon rights this describes are LSA account rights, not directory
         attributes: New-ADUser cannot express them. They are granted per machine, so the

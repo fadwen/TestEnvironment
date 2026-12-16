@@ -364,48 +364,6 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                 }
             }
         }
-
-        # -GlobalVault was declared, documented with its own example, and threaded down from
-        # Remove-ADEnvironment, but never read. These pin it to actually being consulted:
-        # the switch is meaningless again the moment nothing asserts on it.
-        Context 'GlobalVault is honoured rather than merely declared' {
-
-            It 'warns when a global vault is removed without elevation' {
-                InModuleScope TestEnvironment {
-                    Mock Test-ADTestAdministrator { $false }
-
-                    $removeArgs = @{
-                        VaultName = 'V'
-                        Force = $true
-                        GlobalVault = $true
-                        WarningAction = 'SilentlyContinue'
-                    }
-                    $result = Remove-ADTestSecretVault @removeArgs
-
-                    @($result.Warnings) -join ' ' | Should-MatchString 'not running as administrator'
-                }
-            }
-
-            It 'does not warn when elevated' {
-                InModuleScope TestEnvironment {
-                    Mock Test-ADTestAdministrator { $true }
-
-                    $result = Remove-ADTestSecretVault -VaultName 'V' -Force -GlobalVault
-
-                    @($result.Warnings) -join ' ' | Should-NotMatchString 'not running as administrator'
-                }
-            }
-
-            It 'does not consult elevation at all without the switch' {
-                InModuleScope TestEnvironment {
-                    Mock Test-ADTestAdministrator { $true }
-
-                    $null = Remove-ADTestSecretVault -VaultName 'V' -Force
-
-                    Should-NotInvoke Test-ADTestAdministrator
-                }
-            }
-        }
     }
 
     Context 'Error Handling' {

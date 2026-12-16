@@ -29,10 +29,6 @@
     .PARAMETER Force
         Force recreation of the vault if it already exists
 
-    .PARAMETER GlobalVault
-        Create vault at AllUsers scope instead of CurrentUser scope.
-        Requires administrative privileges for optimal security.
-
     .EXAMPLE
         New-ADTestSecretVault
 
@@ -48,11 +44,6 @@
 
         Recreates the vault even if it already exists
 
-    .EXAMPLE
-        New-ADTestSecretVault -GlobalVault
-
-        Creates a global vault (AllUsers scope) - requires admin privileges
-
     .INPUTS
         None.
 
@@ -64,9 +55,10 @@
 
         Security Notes:
         - A new store has no password unless -VaultPassword is given. SecretStore encrypts its file
-          in both cases.
-        - Vault is created at computer level for shared access when running as admin
-        - Requires administrative privileges for optimal security
+          in both cases, but without a password the permissions of the file are what protects it, and
+          an administrator of the computer can get past those.
+        - The vault is registered for the current user. SecretStore has no store or vault for a
+          computer.
     #>
 
     # Exception to FUN-30: the one caller, Save-ADTestServiceAccountPassword, asks ShouldProcess
@@ -88,10 +80,7 @@
         [switch]$NoDefaultPassword,
 
         [Parameter()]
-        [switch]$Force,
-
-        [Parameter()]
-        [switch]$GlobalVault
+        [switch]$Force
     )
 
     begin {
@@ -270,37 +259,13 @@
                 }
             }
 
-            # No password here: SecretStore reads none from the parameters of a vault, and a password is
-            # the store's, set or used above.
-            $vaultParams = @{}
-
-            # Configure vault scope based on GlobalVault parameter
-            if ($GlobalVault) {
-                # Shared with Remove-ADTestSecretVault. This check used to be inlined here
-                # and absent there, which is how the remove side's -GlobalVault ended up
-                # declared but never read.
-                if (Test-ADTestAdministrator) {
-                    Write-Verbose "Creating global vault (AllUsers scope) - running as administrator"
-                    $vaultParams.Scope = 'AllUsers'
-                } else {
-                    Write-Warning ("GlobalVault requested but not running as administrator - using CurrentUser " +
-                        "scope instead")
-                    $vaultParams.Scope = 'CurrentUser'
-                    $result.Warnings.Add("GlobalVault requested but not running as administrator - vault " +
-                        "created for current user only")
-                }
-            } else {
-                Write-Verbose "Creating user-specific vault (CurrentUser scope)"
-                $vaultParams.Scope = 'CurrentUser'
-            }
-
-            # Create the vault
+            # Without VaultParameters: SecretStore reads none. A password is the store's, set or used
+            # above, and a vault is always the current user's.
             Write-Verbose "Creating SecretStore vault: $VaultName"
             try {
                 $registerSecretVaultArgs = @{
                     Name = $VaultName
                     ModuleName = 'Microsoft.PowerShell.SecretStore'
-                    VaultParameters = $vaultParams
                     ErrorAction = 'Stop'
                 }
                 Register-SecretVault @registerSecretVaultArgs

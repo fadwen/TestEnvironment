@@ -33,10 +33,6 @@ function Save-ADTestServiceAccountPassword {
         was never set up gets it. Without it the module's defaults are tried, and a new store has no
         password.
 
-    .PARAMETER GlobalVault
-        Register the vault for the computer and not the current user. Needs administrative
-        rights.
-
     .PARAMETER ExportPasswordFile
         Write the passwords as plain text to a file in the current location, restricted to the
         current user. The file holds every generated password readable by whoever can open it.
@@ -96,9 +92,6 @@ function Save-ADTestServiceAccountPassword {
         [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
-        [switch]$GlobalVault,
-
-        [Parameter()]
         [switch]$ExportPasswordFile,
 
         [Parameter()]
@@ -119,7 +112,6 @@ function Save-ADTestServiceAccountPassword {
                 $orchestrationParams = @{
                     PasswordData = $PasswordData
                     VaultName = $VaultName
-                    GlobalVault = [bool]$GlobalVault
                     CorrelationId = $CorrelationId
                 }
                 if ($VaultPassword) {

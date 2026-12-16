@@ -20,6 +20,12 @@ $script:ADTestSeedSubnet = '10.214'
 # the seed and the verifier alike, and New-ADTestEdgeCase and Remove-ADEnvironment name the OU by it.
 $script:ADTestEdgeCaseOUName = 'EdgeCases'
 
+# The warning of the commands that still take -GlobalVault, so that an existing call binds. SecretStore
+# keeps one store for each user, and the vault registry is a file in that user's profile, so a vault
+# for every user of a computer does not exist and the switch could never do what it said.
+$script:ADTestGlobalVaultWarning = '-GlobalVault has no effect and will be removed: SecretStore has no ' +
+    'vault for all users of a computer. The vault is always that of the current user.'
+
 # Which seed step owns each check Test-ADEnvironment judges, for Repair-TestEnvironment, and the
 # step that runs alongside any repair: the OU structure, so a re-created object has a container.
 # Memberships live on the groups step, which evaluates every rule. The verifier evaluates the same
