@@ -47,17 +47,6 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
             }
         }
 
-        It 'removes the secret from a store that declines every password, as one without a password does' {
-            InModuleScope TestEnvironment {
-                Mock Unlock-TestSecretStore { throw 'A valid password is required.' }
-
-                Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false | Should-BeTrue
-
-                Should-Invoke Unlock-TestSecretStore -Times 1 -Exactly
-                Should-Invoke Remove-Secret -Times 1 -Exactly
-            }
-        }
-
         It 'removes nothing and reports no error when the vault is not registered' {
             InModuleScope TestEnvironment {
                 Mock Get-TestSecretVault { }
@@ -111,6 +100,18 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
 
                 { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
                     Should-Throw -ExceptionMessage '*registry file is in use*'
+                Should-NotInvoke Remove-Secret
+            }
+        }
+
+        It 'ends before the lookup when the store stays locked, because SecretStore would prompt' {
+            InModuleScope TestEnvironment {
+                Mock Unlock-TestSecretStore { throw 'A valid password is required.' }
+
+                { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
+                    Should-Throw -ExceptionMessage 'A valid password is required.'
+
+                Should-NotInvoke Get-SecretInfo
                 Should-NotInvoke Remove-Secret
             }
         }

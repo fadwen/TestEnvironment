@@ -71,8 +71,8 @@
     try {
         Unlock-TestSecretStore
     } catch {
-        # None of the defaults opens it. The lookup below fails then, and its error is the report.
-        Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
+        # None of the defaults opens it, and the lookup below would ask for the password at a console.
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     # -Name is a filter here: a name with no match is answered with nothing and no error, so an
