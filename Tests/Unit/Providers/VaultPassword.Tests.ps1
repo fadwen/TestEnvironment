@@ -427,10 +427,10 @@ Describe 'The vault password' -Tag 'Unit', 'Private', 'Security' {
 
             $handedOn.Count | Should-BeGreaterThan 20
             # A command, or a place in one, that was added is named here until it has a test, and so is
-            # a row whose place is gone.
+            # a row whose place is gone. A command that takes the password and has no place drops it.
             $different = foreach ($command in $handedOn) {
                 $count = if ($TestedPlaces.ContainsKey($command.Name)) { $TestedPlaces[$command.Name] } else { 0 }
-                if ($count -ne $command.Places) { "$($command.Name): $($command.Places) places, $count tested" }
+                if ($command.Places -eq 0 -or $count -ne $command.Places) { "$($command.Name): $($command.Places) places, $count tested" }
             }
             @($different) -join '; ' | Should-Be ''
             @($TestedPlaces.Keys | Where-Object { $handedOn.Name -notcontains $_ }) -join ', ' | Should-Be ''
