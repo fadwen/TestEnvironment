@@ -195,6 +195,9 @@ function Remove-AuthentikEnvironment {
             ThrottleLimit = $workers
             Parameter = @{ Connection = $connection }
         }
+        # Every outcome is recorded before an error is written, because under Stop the first one
+        # ends this block, and what was deleted would not be known.
+        $failures = [System.Collections.Generic.List[string]]::new()
         foreach ($answer in @(Invoke-TestParallel @parallel -ScriptBlock {
                     param($Item, $Parameter)
                     $requestArgs = @{ Method = 'DELETE'; Path = $Item.Path; Connection = $Parameter.Connection }
@@ -203,18 +206,23 @@ function Remove-AuthentikEnvironment {
             $name = $answer.Input.Name
             if ($answer.Success) { $results.$key.Removed.Add($name) } else {
                 $results.$key.Errors.Add("${name}: $($answer.Error)")
-                Write-Error "Failed to delete '$name': $($answer.Error)"
+                $failures.Add("Failed to delete '$name': $($answer.Error)")
             }
         }
+        foreach ($failure in $failures) { Write-Error $failure }
     }
 
     # Authentik gives some users a hidden role of their own, named ak-managed-role--user-<pk>,
     # to carry object permissions: every outpost's service account has one, for instance.
     # Deleting the user does not delete the role, and nothing else ever names it, so for a
-    # user the seed owns it is ours by construction and is removed before the user is. Before,
-    # because for the service account the user is also the credential this session runs on.
+    # user the seed owns it is ours by construction.
+    #
+    # It is removed after the user, because Authentik makes it again for a user that still exists:
+    # a role deleted before its outpost was back by the time the outpost went. The user's key has
+    # to be read first, since it is the only thing the role can be proved by. The service account
+    # is the exception: it can be the credential this session runs on, so its role goes first.
     $removeManagedRole = {
-        param($userList)
+        param($userList, $userIsGone)
         if ($userList.Count -eq 0) { return }
         $wanted = @{}
         foreach ($u in $userList) { $wanted['ak-managed-role--user-{0}' -f $u.pk] = $u.username }
@@ -225,8 +233,19 @@ function Remove-AuthentikEnvironment {
             Connection = $connection
             Paginate = $true
         }
-        $roles = @(Invoke-AuthentikRequest @requestArgs |
-                Where-Object { $wanted.ContainsKey([string]$_.name) })
+        try {
+            $roles = @(Invoke-AuthentikRequest @requestArgs |
+                    Where-Object { $wanted.ContainsKey([string]$_.name) })
+        } catch {
+            if (-not $userIsGone -or $isWhatIf) { throw }
+            # With the users gone, no later run can tell whose these are, so they are named here.
+            $names = @($wanted.Keys | Sort-Object) -join ', '
+            $message = "Could not list the hidden roles, so any of these may be left: $names. " +
+            "Their users are deleted and a later teardown does not find them. $($_.Exception.Message)"
+            $results.Roles.Errors.Add($message)
+            Write-Error $message
+            return
+        }
         $nameOf = { param($r) '{0} ({1})' -f $r.name, $wanted[[string]$r.name] }
         $pathOf = { param($r) "/rbac/roles/$($r.pk)/" }
         & $sweep 'Roles' 'the hidden per-user roles Authentik made' 'managed user role' $roles $nameOf $pathOf
@@ -329,8 +348,9 @@ function Remove-AuthentikEnvironment {
             # Every outpost has a service account of its own, named ak-outpost-<uuid>, which
             # Authentik deletes with the outpost and whose hidden role it does not. Found by
             # the name the outpost's own uuid dictates, so it is ours by construction.
+            $userOfOutpost = @{}
             if ('Roles' -notin $Keep) {
-                $outpostUsers = foreach ($outpost in $outposts) {
+                foreach ($outpost in $outposts) {
                     $username = 'ak-outpost-{0}' -f (([string]$outpost.pk) -replace '-', '')
                     $requestArgs = @{
                         Method = 'GET'
@@ -339,14 +359,23 @@ function Remove-AuthentikEnvironment {
                         Connection = $connection
                         Paginate = $true
                     }
-                    @(Invoke-AuthentikRequest @requestArgs) | Where-Object { $_.username -eq $username }
+                    $userOfOutpost[[string]$outpost.name] = @(Invoke-AuthentikRequest @requestArgs |
+                            Where-Object { $_.username -eq $username })
                 }
-                & $removeManagedRole @($outpostUsers)
             }
 
             $nameOf = { param($o) $o.name }
             $pathOf = { param($o) "/outposts/instances/$($o.pk)/" }
-            & $sweep 'Outposts' 'outposts' 'outpost' $outposts $nameOf $pathOf
+            try {
+                & $sweep 'Outposts' 'outposts' 'outpost' $outposts $nameOf $pathOf
+            } finally {
+                # An outpost that is still there keeps its role. Under -WhatIf nothing is deleted,
+                # and the preview names the roles of all of them.
+                $goneUsers = @(foreach ($name in $userOfOutpost.Keys) {
+                        if ($isWhatIf -or $results.Outposts.Removed -contains $name) { $userOfOutpost[$name] }
+                    })
+                & $removeManagedRole $goneUsers $true
+            }
         } catch {
             $results.Outposts.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate outposts: $($_.Exception.Message)"
@@ -425,8 +454,17 @@ function Remove-AuthentikEnvironment {
     if ('Users' -notin $Keep) {
         try {
             $users = @(Get-AuthentikSeededObject -Type Users -Connection $connection)
-            if ('Roles' -notin $Keep) { & $removeManagedRole $users }
-            & $sweep 'Users' 'users' 'user' $users { param($u) $u.username } { param($u) "/core/users/$($u.pk)/" }
+            try {
+                $pathOf = { param($u) "/core/users/$($u.pk)/" }
+                & $sweep 'Users' 'users' 'user' $users { param($u) $u.username } $pathOf
+            } finally {
+                if ('Roles' -notin $Keep) {
+                    $goneUsers = @($users | Where-Object {
+                            $isWhatIf -or $results.Users.Removed -contains $_.username
+                        })
+                    & $removeManagedRole $goneUsers $true
+                }
+            }
         } catch {
             $results.Users.Errors.Add($_.Exception.Message)
             Write-Error "Could not enumerate users: $($_.Exception.Message)"
@@ -499,7 +537,7 @@ function Remove-AuthentikEnvironment {
                     'work afterwards until you reconnect with an API token.')
             }
 
-            if ('Roles' -notin $Keep) { & $removeManagedRole $account }
+            if ('Roles' -notin $Keep) { & $removeManagedRole $account $false }
             $nameOf = { param($u) $u.username }
             $pathOf = { param($u) "/core/users/$($u.pk)/" }
             & $sweep 'ServiceAccount' 'the service account' 'service account' $account $nameOf $pathOf

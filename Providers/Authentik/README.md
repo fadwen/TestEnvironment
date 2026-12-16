@@ -202,10 +202,13 @@ Every outpost gets a service account of its own, named `ak-outpost-<uuid>`, and 
 that user a hidden role named `ak-managed-role--user-<pk>` to carry its object permissions.
 Deleting the outpost deletes the user and leaves the role behind, unmanaged and unnamed by anything
 else, and a teardown that only removed what it created by name left three of them on the instance
-for every run. Teardown finds each seeded outpost's service user by the name its uuid dictates and
-removes the hidden role before the outpost, and does the same for every seeded user and for the
-service account, before the account, because by then the account is the credential the session is
-running on.
+for every run. Teardown finds each seeded outpost's service user by the name its uuid dictates,
+deletes the outpost, and then removes the hidden role. The order matters: while the user exists
+Authentik makes the role again, and a role removed before its outpost was back by the time the
+outpost went. The user's key is read first, because afterwards nothing proves whose the role is. An
+outpost that could not be deleted keeps its role. Seeded users are done the same way. The service
+account is the exception, and its role goes before it, because by then the account is the credential
+the session is running on.
 
 ### A token's secret is never read
 

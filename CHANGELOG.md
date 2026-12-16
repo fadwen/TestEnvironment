@@ -265,6 +265,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Authentik teardown no longer leaves the hidden role of a seeded outpost behind.** Authentik
+  could make the role `ak-managed-role--user-<pk>` again between its removal and that of the outpost,
+  and nothing reported it. The teardown now removes the role after the outpost, and after the user
+  for a seeded user. A role that an earlier teardown left has no user any more, so it cannot be
+  proved to be the seed's, and has to be deleted by hand. (#349)
+
 - **`Test-TestEnvironment` and `Repair-TestEnvironment` cover the password policies and DNS of Active
   Directory.** A password policy or a DNS record that was gone was never reported. A group that was
   deleted and repaired came back without the password policy that applied to it, and the repair

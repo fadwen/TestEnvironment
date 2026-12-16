@@ -188,11 +188,14 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                 }
             }
 
-            It 'removes the hidden per-user roles Authentik made for a seeded user and for the outpost''s service user, before them, and nobody else''s' {
+            It 'removes the hidden per-user roles Authentik made for a seeded user and for the outpost''s service user, after them, and nobody else''s' {
                 InModuleScope TestEnvironment {
                     $null = Remove-AuthentikEnvironment -Force
-                    $script:Deleted.IndexOf('/rbac/roles/mr-11/') | Should-BeLessThan $script:Deleted.IndexOf('/core/users/11/')
-                    $script:Deleted.IndexOf('/rbac/roles/mr-55/') | Should-BeLessThan $script:Deleted.IndexOf('/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/')
+                    $script:Deleted.IndexOf('/core/users/11/') | Should-BeGreaterThan -1
+                    $script:Deleted.IndexOf('/rbac/roles/mr-11/') | Should-BeGreaterThan $script:Deleted.IndexOf('/core/users/11/')
+                    $outpost = $script:Deleted.IndexOf('/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/')
+                    $outpost | Should-BeGreaterThan -1
+                    $script:Deleted.IndexOf('/rbac/roles/mr-55/') | Should-BeGreaterThan $outpost
                     $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-2/')
                     $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-99/')
                 }
@@ -205,6 +208,158 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                     $r.Users.Removed | Should-BeCollection @('awhitfield')
                     @($r.Groups.Removed).Count | Should-Be 3
                     $r.Providers.Removed | Should-BeCollection @('ZZ-TEST-Payroll Console Provider')
+                }
+            }
+        }
+
+        Context 'The hidden roles of outposts' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # Two outposts with the accounts 55 and 56. Authentik gives an account its role
+                    # again as long as the account exists, which is what the live instance did.
+                    Mock Get-AuthentikSeededObject {
+                        if ($Type -ne 'Outposts') { return @() }
+                        @(
+                            [PSCustomObject]@{ pk = 'aa-55'; name = 'ZZ-TEST-Edge Proxy' }
+                            [PSCustomObject]@{ pk = 'aa-56'; name = 'ZZ-TEST-Gateway' }
+                        )
+                    }
+                    $script:Accounts = [System.Collections.Generic.List[int]]::new()
+                    $script:HiddenRoles = [System.Collections.Generic.List[int]]::new()
+                    foreach ($key in 55, 56) { $script:Accounts.Add($key); $script:HiddenRoles.Add($key) }
+                    $script:RefusedOutpost = 0
+                    $script:RoleListFails = $false
+                    Mock Invoke-AuthentikRequest {
+                        if ($Method -eq 'GET' -and $Path -eq '/core/users/') {
+                            $key = [int]($Query['username'] -replace '^ak-outpost-aa', '')
+                            return @([PSCustomObject]@{ pk = $key; username = $Query['username'] })
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/rbac/roles/') {
+                            if ($script:RoleListFails) { throw 'HTTP 502' }
+                            return @(foreach ($key in $script:HiddenRoles) {
+                                    [PSCustomObject]@{ pk = "mr-$key"; name = "ak-managed-role--user-$key" }
+                                })
+                        }
+                        if ($Method -ne 'DELETE') { return $null }
+                        $key = [int]($Path -replace '^.*-(\d+)/$', '$1')
+                        if ($Path -like '/outposts/*') {
+                            if ($key -eq $script:RefusedOutpost) { throw 'HTTP 500' }
+                            $null = $script:Accounts.Remove($key)
+                        } elseif (-not $script:Accounts.Contains($key)) {
+                            $null = $script:HiddenRoles.Remove($key)
+                        }
+                        $script:Deleted.Add($Path)
+                    }
+                }
+            }
+
+            It 'leaves none, although Authentik makes one again while its account exists' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-AuthentikEnvironment -Force -PassThru -ErrorAction Stop
+
+                    $script:HiddenRoles | Should-BeCollection -Count 0
+                    $result.Roles.Removed | Should-BeCollection -Count 2
+                }
+            }
+
+            It 'keeps the role of an outpost it could not delete, and removes the other one, under <Preference>' -ForEach @(
+                @{ Preference = 'Continue' }
+                @{ Preference = 'Stop' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    # The first one fails, so that under Stop its error comes before the second.
+                    $script:RefusedOutpost = 55
+                    $teardown = { Remove-AuthentikEnvironment -Force -ErrorAction $Preference 2>&1 }
+
+                    if ($Preference -eq 'Stop') {
+                        $teardown | Should-Throw -ExceptionMessage '*HTTP 500*'
+                    } else {
+                        $null = & $teardown
+                    }
+
+                    @($script:Deleted) | Should-BeCollection -Count 2
+                    $script:Deleted[0] | Should-Be '/outposts/instances/aa-56/'
+                    $script:Deleted[1] | Should-Be '/rbac/roles/mr-56/'
+                }
+            }
+
+            It 'does the same for seeded users, under <Preference>' -ForEach @(
+                @{ Preference = 'Continue' }
+                @{ Preference = 'Stop' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Get-AuthentikSeededObject {
+                        if ($Type -ne 'Users') { return @() }
+                        @(
+                            [PSCustomObject]@{ pk = 55; username = 'first' }
+                            [PSCustomObject]@{ pk = 56; username = 'second' }
+                        )
+                    }
+                    Mock Invoke-AuthentikRequest {
+                        if ($Path -eq '/core/users/55/') { throw 'HTTP 500' }
+                        $script:Deleted.Add($Path)
+                    } -ParameterFilter { $Method -eq 'DELETE' }
+                    $teardown = { Remove-AuthentikEnvironment -Force -ErrorAction $Preference 2>&1 }
+
+                    if ($Preference -eq 'Stop') {
+                        $teardown | Should-Throw -ExceptionMessage '*HTTP 500*'
+                    } else {
+                        $null = & $teardown
+                    }
+
+                    @($script:Deleted) | Should-BeCollection -Count 2
+                    $script:Deleted[0] | Should-Be '/core/users/56/'
+                    $script:Deleted[1] | Should-Be '/rbac/roles/mr-56/'
+                }
+            }
+
+            It 'names the roles that may be left when it cannot list them, under <Preference>' -ForEach @(
+                @{ Preference = 'Continue' }
+                @{ Preference = 'Stop' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $script:RoleListFails = $true
+                    $expected = '*ak-managed-role--user-55, ak-managed-role--user-56*HTTP 502*'
+
+                    if ($Preference -eq 'Stop') {
+                        { Remove-AuthentikEnvironment -Force -ErrorAction Stop } |
+                            Should-Throw -ExceptionMessage $expected
+                    } else {
+                        $output = @(Remove-AuthentikEnvironment -Force -PassThru -ErrorAction Continue 2>&1)
+                        $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                        $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                        $errors | Should-BeCollection -Count 1
+                        $result | Should-BeCollection -Count 1
+                        $result[0].Roles.Errors | Should-BeCollection -Count 1
+                        $result[0].Roles.Errors[0] | Should-BeLikeString $expected
+                        $result[0].Outposts.Errors | Should-BeCollection -Count 0
+                    }
+                    @($script:Deleted) | Should-BeCollection -Count 2
+                }
+            }
+
+            It 'deletes nothing under -Force -WhatIf, and previews the hidden roles as well' {
+                InModuleScope TestEnvironment {
+                    $result = Remove-AuthentikEnvironment -Force -WhatIf -PassThru
+
+                    $script:Deleted | Should-BeCollection -Count 0
+                    $result.Roles.Removed | Should-BeCollection -Count 0
+                    Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/rbac/roles/'
+                    }
+                }
+            }
+
+            It 'leaves the hidden roles alone under -Keep Roles' {
+                InModuleScope TestEnvironment {
+                    $null = Remove-AuthentikEnvironment -Force -Keep Roles
+
+                    $script:HiddenRoles | Should-BeCollection -Count 2
+                    @($script:Deleted) | Should-BeCollection -Count 2
                 }
             }
         }
