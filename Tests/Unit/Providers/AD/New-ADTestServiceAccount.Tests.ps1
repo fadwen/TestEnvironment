@@ -161,7 +161,13 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
                 Mock Save-ADTestServiceAccountPassword {
-                    [PSCustomObject]@{ PasswordFile = $null; SecretStoreResult = $null; Stored = $false; Kept = $true }
+                    [PSCustomObject]@{
+                        PasswordFile = $null
+                        SecretStoreResult = $null
+                        Stored = $true
+                        StoredCount = 25
+                        Kept = $true
+                    }
                 }
 
                 $null = New-ADTestServiceAccount -UseSecretStore -VaultPassword $script:OwnPassword -Confirm:$false
