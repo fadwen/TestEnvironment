@@ -134,6 +134,32 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
             }
         }
 
+        It 'removes neither the secret nor the record of an account that could not be deleted' {
+            InModuleScope TestEnvironment {
+                $caught = $null
+                try {
+                    $removeArgs = @{
+                        Path = $script:RecordPath
+                        AccountNotDeleted = 'first', 'second'
+                        Confirm = $false
+                        ErrorAction = 'Continue'
+                    }
+                    $null = Remove-TestCredentialRecord @removeArgs
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialAccountNotDeleted*'
+                $message = $caught.Exception.Message
+                $message.Contains($script:RecordPath) | Should-BeTrue
+                $message | Should-BeLikeString "*was kept*'first', 'second' could not be deleted*same switches*"
+                @($caught.TargetObject.Removed) | Should-BeCollection -Count 0
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
+                Should-NotInvoke Remove-TestVaultSecret
+            }
+        }
+
         It 'keeps a record that does not say where its secret is: <Case>' -ForEach @(
             @{ Case = 'cut short'; Text = '{"protection":"SecretStore","vaultName":"Lab","secretName":"key"' }
             @{ Case = 'empty'; Text = '' }

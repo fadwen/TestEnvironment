@@ -265,6 +265,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A teardown keeps the credential record of an account it could not delete.** With
+  `-RemoveCredentialFile`, the Authentik, FreeIPA and Okta teardowns deleted the record and its vault
+  secret also when the service refused to delete the automation account or app, which left a working
+  account and no copy of its credential. Both are now kept and the error says so. Run the teardown
+  again with the same switches once the account can be deleted. (#356)
+
 - **The Authentik teardown no longer leaves the hidden role of a seeded outpost behind.** Authentik
   could make the role `ak-managed-role--user-<pk>` again between its removal and that of the outpost,
   and nothing reported it. The teardown now removes the role after the outpost, and after the user

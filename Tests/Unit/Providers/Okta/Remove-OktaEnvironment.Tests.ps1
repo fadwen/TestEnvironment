@@ -366,6 +366,83 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            It 'keeps the record and the secret of an app that could not be deleted, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    # The record is the only copy of a credential that still works.
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath "account-left-$Preference.json"
+                    $pointer = '{"protection":"SecretStore","vaultName":"Lab","secretName":"key"}'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)
+                    Mock Get-OktaCredentialPath {
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                        }
+                        $script:CredentialFile
+                    }
+                    Mock Remove-TestVaultSecret { $true }
+                    Mock Invoke-OktaRequest { throw 'Okta DELETE failed with HTTP 403: no' } -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/a1'
+                    }
+
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $caught = $null
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                        ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    try {
+                        Remove-OktaEnvironment @teardownArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeTrue
+                    Should-NotInvoke Remove-TestVaultSecret
+                    if ($Preference -eq 'Stop') {
+                        $caught | Should-NotBeNull
+                    } else {
+                        $caught | Should-BeNull
+                        $errorType = [System.Management.Automation.ErrorRecord]
+                        $result = @($received | Where-Object { $_ -isnot $errorType })
+                        $result | Should-BeCollection -Count 1
+                        @($result[0].ServiceApp.Removed) | Should-NotContainCollection @($script:CredentialFile)
+                        $result[0].ServiceApp.Errors[-1] | Should-BeLikeString "*was kept*'OKTALAB Test Environment Automation' could not be deleted*"
+                        $accountErrors = @($received | Where-Object {
+                                $_ -is $errorType -and
+                                $_.FullyQualifiedErrorId -like 'TestCredentialAccountNotDeleted*'
+                            })
+                        $accountErrors | Should-BeCollection -Count 1
+                    }
+                }
+            }
+
+            It 'removes the record of an app that is already gone' {
+                InModuleScope TestEnvironment {
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'account-gone.json'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
+                    Mock Get-OktaCredentialPath { $script:CredentialFile }
+                    Mock Get-OktaSeededApp { @() }
+
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                    }
+                    $result = Remove-OktaEnvironment @teardownArgs
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
+                    @($result.ServiceApp.Errors) | Should-BeCollection -Count 0
+                    @($result.ServiceApp.Removed) | Should-BeCollection -Count 1
+                    $result.ServiceApp.Removed[0] | Should-Be $script:CredentialFile
+                }
+            }
+
             It 'hands -VaultPassword to the removal of the record' {
                 InModuleScope TestEnvironment {
                     $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'

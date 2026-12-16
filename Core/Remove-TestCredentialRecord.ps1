@@ -22,6 +22,10 @@ function Remove-TestCredentialRecord {
       and the secret, or protected in a way this module does not know. It is kept, because it may
       be all that is left to find a secret by.
 
+    An account that is still there keeps its record too, whatever the record holds: it is the only
+    copy of a credential that the service does not show again. The caller names such an account with
+    -AccountNotDeleted.
+
     Every failure ends the function with an error. Its TargetObject is the same object a success
     returns, so a caller can record what was removed before the failure.
 
@@ -31,6 +35,10 @@ function Remove-TestCredentialRecord {
     .PARAMETER VaultPassword
     The password of the SecretStore, when the secret is in one that has a password of its own.
     Without it the default passwords are tried. A record that names no vault needs none.
+
+    .PARAMETER AccountNotDeleted
+    The names of the accounts the record belongs to that the teardown could not delete. With any,
+    nothing is removed and the error names them.
 
     .EXAMPLE
     Remove-TestCredentialRecord -Path $recordPath
@@ -65,7 +73,11 @@ function Remove-TestCredentialRecord {
         [string]$Path,
 
         [Parameter()]
-        [System.Security.SecureString]$VaultPassword
+        [System.Security.SecureString]$VaultPassword,
+
+        [Parameter()]
+        [AllowEmptyCollection()]
+        [string[]]$AccountNotDeleted = @()
     )
 
     if (-not $PSCmdlet.ShouldProcess($Path, 'Delete the credential record and the vault secret it points to')) {
@@ -85,6 +97,14 @@ function Remove-TestCredentialRecord {
         param([string]$Message, [string]$ErrorId, [string]$Category, [System.Exception]$Cause)
         $exception = [System.InvalidOperationException]::new($Message, $Cause)
         [System.Management.Automation.ErrorRecord]::new($exception, $ErrorId, $Category, $removal)
+    }
+
+    if ($AccountNotDeleted.Count -gt 0) {
+        $message = ("The credential record '$Path' was kept, because '$($AccountNotDeleted -join "', '")' could " +
+            'not be deleted and this is the only copy of its credential. Run the teardown again with the same ' +
+            'switches once the account can be deleted.')
+        $PSCmdlet.ThrowTerminatingError(
+            (& $newFailure $message 'TestCredentialAccountNotDeleted' 'ResourceExists' $null))
     }
 
     try {

@@ -52,10 +52,10 @@
         Also delete the local private key file. Off by default: the file is worthless once the
         app is gone, but deleting a key the user may have copied a path to is not something to
         do without being asked. A key kept in a SecretStore vault is removed with it, the secret
-        first. A secret that cannot be removed keeps its file, which is the only pointer to it,
-        and so does a file that cannot be read; both are reported in Errors. Put the cause right,
-        for a store with a password of its own by passing it with -VaultPassword, and run the
-        teardown again with this switch.
+        first. The file is kept, and the reason reported in Errors, when the app could not be
+        deleted, when the secret could not be removed, because the file is the only pointer to it,
+        or when the file cannot be read. Put the cause right, for a store with a password of its own
+        by passing it with -VaultPassword, and run the teardown again with this switch.
 
     .PARAMETER VaultPassword
         The password of the SecretStore, with -RemoveCredentialFile and a secret that was stored in
@@ -379,6 +379,8 @@
                         -not $_.label.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
                     })
 
+            # Two apps can have one label, so what stayed is noted rather than worked out from Removed.
+            $appsLeft = [System.Collections.Generic.List[string]]::new()
             foreach ($app in $serviceApps) {
                 if (-not $PSCmdlet.ShouldProcess($app.label, 'Deactivate and delete Okta app')) { continue }
 
@@ -395,6 +397,7 @@
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
                     $results.ServiceApp.Removed.Add($app.label)
                 } catch {
+                    $appsLeft.Add($app.label)
                     $results.ServiceApp.Errors.Add("$($app.label): $($_.Exception.Message)")
                     Write-Error "Failed to delete app '$($app.label)': $($_.Exception.Message)"
                 }
@@ -413,6 +416,7 @@
                             $recordArgs = @{
                                 Path = $credentialPath
                                 VaultPassword = $VaultPassword
+                                AccountNotDeleted = $appsLeft
                                 Confirm = $false
                             }
                             $removal = Remove-TestCredentialRecord @recordArgs

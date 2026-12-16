@@ -231,6 +231,85 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
             }
         }
 
+        It 'keeps the record and the secret of an account that could not be deleted, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                # The record is the only copy of a credential that still works.
+                $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath "account-left-$Preference.json"
+                $pointer = '{"protection":"SecretStore","vaultName":"Lab","secretName":"key"}'
+                [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)
+                Mock Get-FreeIPACredentialPath {
+                    if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                        return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                    }
+                    $script:CredentialFile
+                }
+                Mock Remove-TestVaultSecret { $true }
+                Mock Invoke-FreeIPARequest { throw 'user_del failed: Insufficient access' } -ParameterFilter {
+                    $Method -eq 'user_del' -and $Arguments -contains 'zz-test-automation'
+                }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                $teardownArgs = @{
+                    Force = $true
+                    RemoveServiceAccount = $true
+                    RemoveCredentialFile = $true
+                    PassThru = $true
+                    ErrorAction = $Preference
+                    WarningAction = 'SilentlyContinue'
+                }
+                try {
+                    Remove-FreeIPAEnvironment @teardownArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                [System.IO.File]::Exists($script:CredentialFile) | Should-BeTrue
+                Should-NotInvoke Remove-TestVaultSecret
+                if ($Preference -eq 'Stop') {
+                    $caught | Should-NotBeNull
+                } else {
+                    $caught | Should-BeNull
+                    $errorType = [System.Management.Automation.ErrorRecord]
+                    $result = @($received | Where-Object { $_ -isnot $errorType })
+                    $result | Should-BeCollection -Count 1
+                    @($result[0].ServiceAccount.Removed) | Should-NotContainCollection @($script:CredentialFile)
+                    $result[0].ServiceAccount.Errors[-1] | Should-BeLikeString "*was kept*'zz-test-automation' could not be deleted*"
+                    $accountErrors = @($received | Where-Object {
+                            $_ -is $errorType -and
+                            $_.FullyQualifiedErrorId -like 'TestCredentialAccountNotDeleted*'
+                        })
+                    $accountErrors | Should-BeCollection -Count 1
+                }
+            }
+        }
+
+        It 'removes the record of an account that is already gone' {
+            InModuleScope TestEnvironment {
+                $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'account-gone.json'
+                [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
+                Mock Get-FreeIPACredentialPath { $script:CredentialFile }
+                Mock Get-FreeIPASeededObject { @() }
+
+                $teardownArgs = @{
+                    Force = $true
+                    RemoveServiceAccount = $true
+                    RemoveCredentialFile = $true
+                    PassThru = $true
+                }
+                $result = Remove-FreeIPAEnvironment @teardownArgs
+
+                [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
+                @($result.ServiceAccount.Errors) | Should-BeCollection -Count 0
+                @($result.ServiceAccount.Removed) | Should-BeCollection -Count 1
+                $result.ServiceAccount.Removed[0] | Should-Be $script:CredentialFile
+            }
+        }
+
         It 'hands -VaultPassword to the removal of the record' {
             InModuleScope TestEnvironment {
                 $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
