@@ -9,8 +9,7 @@ function Get-ADTestVaultSecretInfo {
         secret opens it: with -VaultPassword, or without it with this project's default passwords.
 
         A store that could not be opened ends the function, so that it is not read as a vault with no
-        secrets, and before SecretStore asks for the password at a console. The error names the
-        parameter to pass the password with, which SecretStore's own words do not.
+        secrets, and before SecretStore asks for the password at a console.
 
     .PARAMETER VaultName
         The registered vault to list.
@@ -55,19 +54,7 @@ function Get-ADTestVaultSecretInfo {
     try {
         Unlock-TestSecretStore -VaultPassword $VaultPassword
     } catch {
-        $reason = Get-TestErrorMessage -ErrorRecord $_
-        $notOpened = if ($VaultPassword) {
-            "The SecretStore could not be opened with the password given as -VaultPassword: $reason."
-        } else {
-            # Said of both failures: the default passwords were declined, or none was offered
-            # because the state of the store could not be read.
-            "The SecretStore could not be opened: $reason. If it is locked with a password of its " +
-            'own, pass it with -VaultPassword.'
-        }
-        $exception = [System.InvalidOperationException]::new($notOpened, $_.Exception)
-        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-                $exception, 'ADTestSecretStoreNotOpened',
-                [System.Management.Automation.ErrorCategory]::OpenError, $VaultName))
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $lookup = @{ Vault = $VaultName; ErrorAction = 'Stop' }
