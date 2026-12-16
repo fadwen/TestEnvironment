@@ -241,12 +241,12 @@ function Remove-OneLoginEnvironment {
     if (-not $kept.Contains('Apps')) {
         foreach ($record in @(Get-OneLoginAppSecretRecord -Subdomain $connection.Subdomain)) { $secretByAppId[$record.AppId] = $record }
     }
+    # Stop, so a record that cannot be removed lands in the catch and the teardown's errors.
+    $secretArgs = @{ VaultPassword = $VaultPassword; ErrorAction = 'Stop' }
     $removeSecret = {
         param($Record)
         try {
-            # Stop, so a record that cannot be removed lands in the catch and the teardown's errors.
-            $secretArgs = @{ Record = $Record; VaultPassword = $VaultPassword; ErrorAction = 'Stop' }
-            if (Remove-OneLoginAppSecret @secretArgs) { $secretsDeleted.Add($Record.Path) }
+            if (Remove-OneLoginAppSecret -Record $Record @secretArgs) { $secretsDeleted.Add($Record.Path) }
         } catch {
             $errors.Add("Could not delete the saved client secret at $($Record.Path): $($_.Exception.Message)")
         }
