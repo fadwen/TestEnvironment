@@ -161,7 +161,6 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                         $silenced = $ConfirmPreference -eq 'None' -or $WhatIfPreference
                         [PSCustomObject]@{ Configured = $silenced; Authentication = 'Password' }
                     }
-                    Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
                     Mock Reset-SecretStore { }
                 }
             }
@@ -194,6 +193,10 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                     $result.VaultRemoved | Should-BeTrue
                     $result.SecretStoreReset | Should-BeTrue
                     Should-Invoke Reset-SecretStore -Times 1 -Exactly
+                    # SecretStore refuses a password together with no authentication.
+                    Should-Invoke Reset-SecretStore -Times 1 -Exactly -ParameterFilter {
+                        $Authentication -eq 'None' -and $null -eq $Password
+                    }
                 }
             }
 
@@ -282,7 +285,6 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                         throw [System.IO.IOException]::new('The vault registry file is in use.')
                     }
                     Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true } }
-                    Mock Get-ADTestDefaultVaultPassword { [securestring]::new() }
                     Mock Reset-SecretStore { }
 
                     $result = Remove-ADTestSecretVault -VaultName 'V' -ResetSecretStore -Force

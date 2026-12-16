@@ -32,6 +32,7 @@ Describe 'New-ADTestSecretVault' -Tag 'Unit', 'Private', 'Safety' {
             $script:Registered = $false
             Mock Import-Module { }
             # A store that is configured with no password, so nothing is configured or unlocked.
+            Mock Test-TestSecretStoreFile { $true }
             Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'None' } }
             Mock Set-SecretStoreConfiguration { }
             Mock Reset-SecretStore { }

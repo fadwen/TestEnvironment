@@ -41,30 +41,45 @@ BeforeAll {
 
 Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
 
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Test-TestSecretStoreFile { $true }
+        }
+    }
+
     Context 'Core Functionality' {
 
-        # What SecretStore 1.0.6 answers where nobody can be prompted, on both editions: the error
-        # of the prompt, for a store that was never set up and for a locked one set to prompt. The
-        # first exception comes from -NonInteractive, the second from a host without a prompt.
-        It 'reads <Type> as a store that is <State>' -ForEach @(
-            foreach ($type in 'System.Management.Automation.PSInvalidOperationException',
-                'System.Management.Automation.Host.HostException') {
-                @{ Type = $type; State = 'locked, when its file exists'; FileExists = $true }
-                @{ Type = $type; State = 'not set up, when it has no file'; FileExists = $false }
-            }
-        ) {
-            InModuleScope TestEnvironment -Parameters @{ Type = $Type; FileExists = $FileExists } {
-                param($Type, $FileExists)
-                $script:PromptError = ($Type -as [type])::new('Nobody can be prompted here.')
-                $script:FileExists = $FileExists
-                Mock Get-SecretStoreConfiguration { throw $script:PromptError }
-                Mock Test-TestSecretStoreFile { $script:FileExists }
+        It 'does not ask a store that has no file, because the question prompts for a new password' {
+            InModuleScope TestEnvironment {
+                Mock Test-TestSecretStoreFile { $false }
+                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
 
                 $state = Get-TestSecretStoreState
 
-                $state.Configured | Should-Be $FileExists
-                $state.Locked | Should-Be $FileExists
-                $state.Authentication | Should-Be $(if ($FileExists) { 'Password' })
+                $state.Configured | Should-BeFalse
+                $state.Locked | Should-BeFalse
+                $state.Authentication | Should-BeNull
+                Should-NotInvoke Get-SecretStoreConfiguration
+            }
+        }
+
+        # What SecretStore 1.0.6 answers for a locked store set to prompt where nobody can be
+        # prompted, on both editions: the error of the prompt. The first exception comes from
+        # -NonInteractive, the second from a host without a prompt.
+        It 'reads <Type> as a store that is locked' -ForEach @(
+            @{ Type = 'System.Management.Automation.PSInvalidOperationException' }
+            @{ Type = 'System.Management.Automation.Host.HostException' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type } {
+                param($Type)
+                $script:PromptError = ($Type -as [type])::new('Nobody can be prompted here.')
+                Mock Get-SecretStoreConfiguration { throw $script:PromptError }
+
+                $state = Get-TestSecretStoreState
+
+                $state.Configured | Should-BeTrue
+                $state.Locked | Should-BeTrue
+                $state.Authentication | Should-Be 'Password'
             }
         }
 
@@ -74,7 +89,6 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
                 Mock Get-SecretStoreConfiguration {
                     throw [System.Security.Cryptography.CryptographicException]::new('Not a complete block.')
                 }
-                Mock Test-TestSecretStoreFile { $false }
 
                 { Get-TestSecretStoreState } |
                     Should-Throw -ExceptionType ([System.Security.Cryptography.CryptographicException])
@@ -88,7 +102,6 @@ Describe 'Get-TestSecretStoreState' -Tag 'Unit', 'Safety' {
                     'Unable to read from local store file.')
                 $script:StoreError.Source = 'Microsoft.PowerShell.SecretStore'
                 Mock Get-SecretStoreConfiguration { throw $script:StoreError }
-                Mock Test-TestSecretStoreFile { $true }
 
                 { Get-TestSecretStoreState } |
                     Should-Throw -ExceptionMessage 'Unable to read from local store file.'
@@ -139,6 +152,7 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
             Mock Register-SecretVault { }
             Mock Unlock-SecretStore { }
             Mock Get-SecretVault { $null }
+            Mock Test-TestSecretStoreFile { $true }
         }
     }
 
@@ -209,14 +223,11 @@ Describe 'Initialize-TestSecretVault' -Tag 'Unit', 'Safety' {
 
             It 'configures a store that has never been configured' {
                 InModuleScope TestEnvironment {
-                    Mock Get-SecretStoreConfiguration {
-                        $message = 'Read and Prompt functionality is not available.'
-                        throw [System.Management.Automation.PSInvalidOperationException]::new($message)
-                    }
                     Mock Test-TestSecretStoreFile { $false }
 
                     Initialize-TestSecretVault -VaultName 'Test' -Confirm:$false | Out-Null
 
+                    Should-NotInvoke Get-SecretStoreConfiguration
                     Should-Invoke Set-SecretStoreConfiguration -Times 1 -Exactly
                 }
             }
