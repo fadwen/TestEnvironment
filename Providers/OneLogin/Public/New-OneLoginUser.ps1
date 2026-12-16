@@ -112,12 +112,16 @@ function New-OneLoginUser {
         if ($row.CostCenter) { $fields['zztest_cost_center'] = $row.CostCenter }
 
         $groupId = $null
+        $groupToCome = $false
         if ($row.Group) {
             $group = $groupByName[$groupNameByKey[$row.Group]]
             if ($group) {
                 $groupId = [string]$group.id
-            } elseif (-not $WhatIfPreference) {
-                # A preview made no group, so there a missing one is no error.
+            } elseif ($WhatIfPreference) {
+                # A preview made no group, so a missing one is no error, and a run would put the person
+                # in it.
+                $groupToCome = $true
+            } else {
                 $errors.Add("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; run New-OneLoginGroup first")
             }
         }
@@ -147,6 +151,8 @@ function New-OneLoginUser {
             }
             if ([int]$existing.state -ne $desired.state) { $change['state'] = $desired.state }
             if ([string]$existing.group_id -ne [string]$groupId -and $groupId) { $change['group_id'] = [long]$groupId }
+            # Set in a preview only, so the change is named in its line and never sent.
+            if ($groupToCome) { $change['group_id'] = $null }
             if ($managerId -and [string]$existing.manager_user_id -ne $managerId) { $change['manager_user_id'] = [long]$managerId }
             $fieldChange = [ordered]@{}
             foreach ($name in $fields.Keys) {
