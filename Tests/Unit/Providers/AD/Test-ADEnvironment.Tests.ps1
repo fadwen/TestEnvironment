@@ -98,6 +98,34 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             Mock Resolve-ADTestGroupMember { if ($script:RuleMembers.ContainsKey($Rule.GroupName)) { $script:RuleMembers[$Rule.GroupName] } }
             Mock Get-ADGroupMember { if ($script:MembersByDn.ContainsKey($Identity)) { $script:MembersByDn[$Identity].ToArray() } else { @() } }
             Mock Get-ADObject { @() }
+
+            $script:Policies = [System.Collections.Generic.List[object]]@((& $read 'ADPasswordPolicies.csv') | ForEach-Object {
+                    [PSCustomObject]@{
+                        Name = "ZZ-TEST-$($_.Name)"
+                        AppliesTo = @("CN=ZZ-TEST-$($_.AppliesToGroup),OU=Groups,$seedRoot")
+                        adminDescription = 'ZZ-TEST-seed'
+                    }
+                })
+            Mock Get-ADFineGrainedPasswordPolicy { $script:Policies.ToArray() }
+
+            # What the server answers, in its own shape, so the reader runs for real.
+            $script:ZoneTag = @{ 'zz-test-lab.contoso.com' = 'ZZ-TEST-seed'; '214.10.in-addr.arpa' = 'ZZ-TEST-seed' }
+            $script:ServerRecords = @{}
+            foreach ($zoneName in $script:ZoneTag.Keys) { $script:ServerRecords[$zoneName] = [System.Collections.Generic.List[object]]::new() }
+            $zone = Get-ADTestSeedZone
+            $property = @{ A = 'IPv4Address'; CNAME = 'HostNameAlias'; TXT = 'DescriptiveText'; PTR = 'PtrDomainName' }
+            foreach ($record in @(Get-ADTestSeedDnsRecord -Zone $zone)) {
+                $script:ServerRecords[$zone[$record.Kind]].Add([PSCustomObject]@{
+                        HostName = $record.Name
+                        RecordType = $record.Type
+                        RecordData = [PSCustomObject]@{ $property[$record.Type] = $record.Value }
+                    })
+            }
+            Mock Import-Module { }
+            Mock Get-ADTestDnsZoneObject {
+                if ($script:ZoneTag.ContainsKey($ZoneName)) { [PSCustomObject]@{ adminDescription = $script:ZoneTag[$ZoneName] } }
+            }
+            Mock Get-DnsServerResourceRecord { $script:ServerRecords[$ZoneName].ToArray() }
         }
     }
 
@@ -208,6 +236,119 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 @($warnings | Where-Object { $_ -like '*does not exist*' }).Count | Should-Be 1
                 Should-NotInvoke Get-ADUser
                 Should-NotInvoke Get-ADGroupMember
+            }
+        }
+
+        It 'names a password policy that is gone, one it cannot prove, and one whose group was deleted' {
+            InModuleScope TestEnvironment {
+                $group = $script:Groups | Where-Object { $_.Name -eq 'ZZ-TEST-Executives' }
+                $null = $script:Groups.Remove($group)
+                # The directory drops the link with the group.
+                ($script:Policies | Where-Object { $_.Name -eq 'ZZ-TEST-executives' }).AppliesTo = @()
+                $null = $script:Policies.Remove(($script:Policies | Where-Object { $_.Name -eq 'ZZ-TEST-privileged' }))
+                ($script:Policies | Where-Object { $_.Name -eq 'ZZ-TEST-contractors' }).adminDescription = $null
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $policies = $result.Checks | Where-Object { $_.Name -eq 'Password policies' }
+                @($policies.Missing) -join ',' | Should-Be 'ZZ-TEST-contractors,ZZ-TEST-privileged'
+                $subjects = $result.Checks | Where-Object { $_.Name -eq 'Password policy subjects' }
+                @($subjects.Missing) | Should-BeCollection -Count 3
+                $subjects.Missing -join ';' | Should-BeLikeString '*ZZ-TEST-executives <- ZZ-TEST-Executives*'
+                @($warnings | Where-Object { $_ -like "*'ZZ-TEST-contractors' does not carry*" }) | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'does not take a group of the same name outside the seed OU for the one a policy applies to' {
+            InModuleScope TestEnvironment {
+                ($script:Policies | Where-Object { $_.Name -eq 'ZZ-TEST-executives' }).AppliesTo = @('CN=ZZ-TEST-Executives,OU=Finance,DC=contoso,DC=com')
+
+                $check = (Test-ADEnvironment -SkipMembership -Quiet).Checks | Where-Object { $_.Name -eq 'Password policy subjects' }
+
+                @($check.Missing) -join ',' | Should-Be 'ZZ-TEST-executives <- ZZ-TEST-Executives'
+            }
+        }
+
+        It 'leaves the edge case policy and a policy of somebody else out of the verdict' {
+            InModuleScope TestEnvironment {
+                $script:Policies.Add([PSCustomObject]@{ Name = 'EdgeCase Short Expiry'; AppliesTo = @(); adminDescription = 'ZZ-TEST-seed' })
+                $script:Policies.Add([PSCustomObject]@{ Name = 'Finance'; AppliesTo = @(); adminDescription = $null })
+
+                (Test-ADEnvironment -SkipMembership -Quiet).Passed | Should-BeTrue
+            }
+        }
+
+        It 'names a tagged policy under the prefix that the data does not describe' {
+            InModuleScope TestEnvironment {
+                $script:Policies.Add([PSCustomObject]@{ Name = 'ZZ-TEST-stray'; AppliesTo = @(); adminDescription = 'ZZ-TEST-seed' })
+
+                $check = (Test-ADEnvironment -SkipMembership -Quiet).Checks | Where-Object { $_.Name -eq 'Password policies' }
+
+                $check.Passed | Should-BeFalse
+                @($check.Unexpected) -join ',' | Should-Be 'ZZ-TEST-stray'
+            }
+        }
+
+        It 'names the DNS records that are gone, and forgives one the data never named' {
+            InModuleScope TestEnvironment {
+                $forward = $script:ServerRecords['zz-test-lab.contoso.com']
+                $null = $forward.Remove(($forward | Where-Object { $_.RecordData.PSObject.Properties['IPv4Address'] -and $_.RecordData.IPv4Address -eq '10.214.0.31' }))
+                $reverse = $script:ServerRecords['214.10.in-addr.arpa']
+                $null = $reverse.Remove(($reverse | Where-Object { $_.HostName -eq '250.0' }))
+                $forward.Add([PSCustomObject]@{ HostName = 'extra'; RecordType = 'A'; RecordData = [PSCustomObject]@{ IPv4Address = '10.214.9.9' } })
+                $forward.Add([PSCustomObject]@{ HostName = '@'; RecordType = 'SOA'; RecordData = [PSCustomObject]@{ SerialNumber = 4 } })
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet
+
+                ($result.Checks | Where-Object { $_.Name -eq 'DNS zones' }).Passed | Should-BeTrue
+                $records = $result.Checks | Where-Object { $_.Name -eq 'DNS records' }
+                @($records.Missing) | Should-BeCollection -Count 2
+                $records.Missing[0] | Should-Be '214.10.in-addr.arpa: 250.0 PTR zz-test-retired-01.zz-test-lab.contoso.com.'
+                $records.Missing[1] | Should-Be 'zz-test-lab.contoso.com: vip A 10.214.0.31'
+            }
+        }
+
+        It 'counts a DNS zone as missing when it is <Case>, and reads nothing from it' -ForEach @(
+            @{ Case = 'gone'; Tag = ''; Warned = 0 }
+            @{ Case = 'not tagged'; Tag = 'other'; Warned = 1 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Tag = $Tag; Warned = $Warned } {
+                param($Tag, $Warned)
+                if ($Tag) { $script:ZoneTag['214.10.in-addr.arpa'] = $Tag } else { $script:ZoneTag.Remove('214.10.in-addr.arpa') }
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @(($result.Checks | Where-Object { $_.Name -eq 'DNS zones' }).Missing) -join ',' | Should-Be '214.10.in-addr.arpa'
+                ($result.Checks | Where-Object { $_.Name -eq 'DNS records' }).Passed | Should-BeFalse
+                Should-NotInvoke Get-DnsServerResourceRecord -ParameterFilter { $ZoneName -eq '214.10.in-addr.arpa' }
+                @($warnings | Where-Object { $_ -like '*cannot prove*' }) | Should-BeCollection -Count $Warned
+            }
+        }
+
+        It 'fails the records, with a warning, when the DNS server does not answer' {
+            InModuleScope TestEnvironment {
+                Mock Get-DnsServerResourceRecord { throw 'The RPC server is unavailable.' }
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+
+                ($result.Checks | Where-Object { $_.Name -eq 'DNS zones' }).Passed | Should-BeTrue
+                $records = $result.Checks | Where-Object { $_.Name -eq 'DNS records' }
+                $records.Passed | Should-BeFalse
+                $records.Found | Should-Be 0
+                @($warnings | Where-Object { $_ -like '*RPC server is unavailable*counted as missing*' }) | Should-BeCollection -Count 2
+            }
+        }
+
+        It 'does not judge DNS, and says so, where the DnsServer module is not available' {
+            InModuleScope TestEnvironment {
+                Mock Import-Module { throw 'The specified module was not loaded.' }
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $result.Passed | Should-BeTrue
+                @($result.Checks | Where-Object { $_.Name -like 'DNS*' }) | Should-BeCollection -Count 0
+                @($warnings | Where-Object { $_ -like '*DnsServer module is not available*' }) | Should-BeCollection -Count 1
+                Should-NotInvoke Get-ADTestDnsZoneObject
             }
         }
 

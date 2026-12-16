@@ -41,6 +41,10 @@ $script:ADRepairStep = @{
         'Computers' = 'Devices'
         'Groups' = 'Groups'
         'Group memberships' = 'Groups'
+        'Password policies' = 'PasswordPolicies'
+        'Password policy subjects' = 'PasswordPolicies'
+        'DNS zones' = 'Dns'
+        'DNS records' = 'Dns'
     }
     Always = @('OUStructure')
     Membership = @{

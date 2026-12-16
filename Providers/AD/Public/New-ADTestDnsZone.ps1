@@ -135,99 +135,77 @@ function New-ADTestDnsZone {
         }
     }
 
-    # --- a record for every addressed device ---------------------------------------------
-    if (-not $SkipDeviceRecords -and $ready.ContainsKey('Forward')) {
-        $devicePath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDevices.csv'
-        $devices = @(Import-Csv -LiteralPath $devicePath -Encoding UTF8 | Where-Object { $_.IPAddress })
-        $index = 0
-        foreach ($device in $devices) {
-            $index++
-            $recordName = ('{0}{1}' -f $seed.Prefix, $device.DeviceName).ToLowerInvariant()
-            $progressArgs = @{
-                Activity = 'Writing device DNS records'
-                Status = "$index of $($devices.Count): $recordName"
-                PercentComplete = ([int](100 * $index / [Math]::Max(1, $devices.Count)))
-                ShowProgress = $ShowProgress
-            }
-            Write-TestProgress @progressArgs
-            if (-not $PSCmdlet.ShouldProcess("$recordName ($($device.IPAddress))", 'Create DNS A record')) {
-                continue
-            }
-            try {
-                $lookupArgs = @{
-                    ZoneName = $ready.Forward
-                    Name = $recordName
-                    RRType = 'A'
-                    ErrorAction = 'SilentlyContinue'
-                }
-                $already = Get-DnsServerResourceRecord @lookupArgs @dnsTarget
-                if ($already) { continue }
-                # -CreatePtr writes the reverse record too, which is why the reverse zone is
-                # created first; without it the A record is written and the PTR is silently not.
-                $recordArgs = @{
-                    ZoneName = $ready.Forward
-                    Name = $recordName
-                    IPv4Address = $device.IPAddress
-                    CreatePtr = $true
-                    ErrorAction = 'Stop'
-                }
-                $null = Add-DnsServerResourceRecordA @recordArgs @dnsTarget
-                $result.DeviceRecords++
-            } catch {
-                $message = "DNS record '$recordName': $($_.Exception.Message)"
-                $result.Errors.Add($message)
-                $passOn.Add([System.Management.Automation.ErrorRecord]::new(
-                        [System.InvalidOperationException]::new($message, $_.Exception),
-                        'ADTestDnsRecordNotCreated', $_.CategoryInfo.Category, $recordName))
-            }
-        }
-        Write-TestProgress -Activity 'Writing device DNS records' -Completed -ShowProgress:$ShowProgress
-    }
-
-    # --- the records that are not a device ------------------------------------------------
-    $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
-    foreach ($row in @(Import-Csv -LiteralPath $recordPath -Encoding UTF8)) {
-        if (-not $ready.ContainsKey($row.Zone)) { continue }
-        # A reverse record names a host in the forward zone. When that zone is not the seed's, the
-        # host is not either, so the record is left out; the zone's own error is the report.
-        if ($row.Data.Contains('{zone}') -and -not $ready.ContainsKey('Forward')) { continue }
-        $zoneName = $ready[$row.Zone]
-        # {prefix} and {zone} become the session's prefix and the forward zone, so an alias
-        # target is a seeded computer's real name.
-        $values = @(($row.Data -split ';') | Where-Object { $_ } | ForEach-Object {
-                $_.Replace('{prefix}', $seed.Prefix.ToLowerInvariant()).Replace('{zone}', $zone.Forward)
-            })
-        if (-not $PSCmdlet.ShouldProcess("$($row.Name) $($row.Type) in $zoneName", 'Create DNS record')) {
-            continue
-        }
+    # --- what the zones hold -------------------------------------------------------------
+    # Read once for each zone, as "name type value". A zone that could not be read is left out: its
+    # records would all look missing, and each would be written beside the one that is there.
+    $held = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $heldAlias = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $recordKey = { param($kind, $record) '{0} {1} {2} {3}' -f $kind, $record.Name, $record.Type, $record.Value }
+    foreach ($kind in @($ready.Keys)) {
         try {
-            $lookupArgs = @{
-                ZoneName = $zoneName
-                Name = $row.Name
-                RRType = $row.Type
-                ErrorAction = 'SilentlyContinue'
-            }
-            $already = Get-DnsServerResourceRecord @lookupArgs @dnsTarget
-            if ($already) { continue }
-            $addArgs = @{ ZoneName = $zoneName; Name = $row.Name; ErrorAction = 'Stop' }
-            foreach ($value in $values) {
-                switch ($row.Type) {
-                    'A' { $null = Add-DnsServerResourceRecordA @addArgs -IPv4Address $value @dnsTarget }
-                    'CNAME' { $null = Add-DnsServerResourceRecordCName @addArgs -HostNameAlias $value @dnsTarget }
-                    'TXT' { $null = Add-DnsServerResourceRecord @addArgs -Txt -DescriptiveText $value @dnsTarget }
-                    'PTR' { $null = Add-DnsServerResourceRecordPtr @addArgs -PtrDomainName $value @dnsTarget }
-                    default { throw "Unknown record type '$($row.Type)'." }
-                }
-                $result.ExtraRecords++
+            foreach ($existingRecord in @(Get-ADTestDnsRecord -ZoneName $ready[$kind] @dnsTarget)) {
+                $null = $held.Add((& $recordKey $kind $existingRecord))
+                if ($existingRecord.Type -eq 'CNAME') { $null = $heldAlias.Add("$kind $($existingRecord.Name)") }
             }
         } catch {
-            $message = "DNS record '$($row.Name)' ($($row.Type)) in ${zoneName}: $($_.Exception.Message)"
+            $message = ("DNS zone '$($ready[$kind])': its records could not be read, so none was written: " +
+                $_.Exception.Message)
             $result.Errors.Add($message)
             $passOn.Add([System.Management.Automation.ErrorRecord]::new(
                     [System.InvalidOperationException]::new($message, $_.Exception),
-                    'ADTestDnsRecordNotCreated', $_.CategoryInfo.Category, $row.Name))
+                    'ADTestDnsZoneNotRead', $_.CategoryInfo.Category, $ready[$kind]))
+            $ready.Remove($kind)
         }
     }
+
+    # --- the records ---------------------------------------------------------------------
+    # The devices come first, each address record followed by its reverse record.
+    $records = @(Get-ADTestSeedDnsRecord -Zone $zone | Where-Object { -not ($SkipDeviceRecords -and $_.IsDevice) })
+    $index = 0
+    foreach ($record in $records) {
+        $index++
+        $progressArgs = @{
+            Activity = 'Writing DNS records'
+            Status = "$index of $($records.Count): $($record.Name)"
+            PercentComplete = ([int](100 * $index / [Math]::Max(1, $records.Count)))
+            ShowProgress = $ShowProgress
+        }
+        Write-TestProgress @progressArgs
+
+        if (-not $ready.ContainsKey($record.Kind)) { continue }
+        # A reverse record names a host in the forward zone. When that zone is not the seed's, the
+        # host is not either, so the record is left out; the zone's own error is the report.
+        if ($record.Kind -eq 'Reverse' -and -not $ready.ContainsKey('Forward')) { continue }
+        if ($held.Contains((& $recordKey $record.Kind $record))) { continue }
+        # A name has one alias. One that points elsewhere is left as it is, and verification names it.
+        if ($record.Type -eq 'CNAME' -and $heldAlias.Contains("$($record.Kind) $($record.Name)")) { continue }
+
+        $zoneName = $ready[$record.Kind]
+        $target = "$($record.Name) ($($record.Value)) in $zoneName"
+        if (-not $PSCmdlet.ShouldProcess($target, "Create DNS $($record.Type) record")) { continue }
+        try {
+            $addArgs = $dnsTarget + @{ ZoneName = $zoneName; Name = $record.Name; ErrorAction = 'Stop' }
+            switch ($record.Type) {
+                'A' { $null = Add-DnsServerResourceRecordA @addArgs -IPv4Address $record.Value }
+                'CNAME' { $null = Add-DnsServerResourceRecordCName @addArgs -HostNameAlias $record.Value }
+                'TXT' { $null = Add-DnsServerResourceRecord @addArgs -Txt -DescriptiveText $record.Value }
+                'PTR' { $null = Add-DnsServerResourceRecordPtr @addArgs -PtrDomainName $record.Value }
+                default { throw "Unknown record type '$($record.Type)'." }
+            }
+            if (-not $record.IsDevice) {
+                $result.ExtraRecords++
+            } elseif ($record.Type -eq 'A') {
+                $result.DeviceRecords++
+            }
+        } catch {
+            $message = "DNS record '$($record.Name)' ($($record.Type)) in ${zoneName}: $($_.Exception.Message)"
+            $result.Errors.Add($message)
+            $passOn.Add([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message, $_.Exception),
+                    'ADTestDnsRecordNotCreated', $_.CategoryInfo.Category, $record.Name))
+        }
+    }
+    Write-TestProgress -Activity 'Writing DNS records' -Completed -ShowProgress:$ShowProgress
 
     Write-Verbose ("DNS: $($result.ZonesCreated) zones created, $($result.DeviceRecords) device records, " +
         "$($result.ExtraRecords) other records, $($result.Errors.Count) problems")

@@ -292,6 +292,26 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'runs the password policies step in the same repair as the group a policy applies to' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = 'AD'
+                Mock Test-ADEnvironment {
+                    [PSCustomObject]@{
+                        Passed = $false
+                        Checks = @(
+                            New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
+                            New-TestEnvironmentCheck -Name 'Password policy subjects' -Expected 'p <- a' -Found @()
+                        )
+                    }
+                }
+                Mock New-ADEnvironment { }
+
+                $result = Repair-TestEnvironment -WhatIf
+
+                @($result.StepsRun) -join ',' | Should-Be 'OUStructure,Groups,PasswordPolicies'
+            }
+        }
+
         It 'leaves the AD groups step out under -SkipMembership' {
             InModuleScope TestEnvironment {
                 $script:ActiveProvider = 'AD'
