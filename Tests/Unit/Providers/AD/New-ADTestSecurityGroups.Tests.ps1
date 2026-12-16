@@ -66,6 +66,8 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
             Mock Add-ADGroupMember { $script:Added.Add(@{ Group = $Identity; Members = @($Members) }) }
+            Mock Get-ADObject { @() }
+            Mock Set-ADObject { }
         }
     }
 
@@ -156,6 +158,58 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                 @($r.Errors) | Should-BeCollection -Count 1
                 $r.Errors[0] | Should-MatchString 'Sales.*cannot be recognized'
                 $r.MembersAdded | Should-Be 1
+            }
+        }
+
+        Context 'A group that exists and lost its owner' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    $script:Created.Add('ZZ-TEST-Sales Management')
+                    Mock Get-ADUser { [PSCustomObject]@{ Name = 'Arturo Lopez'; DistinguishedName = "CN=Arturo Lopez,OU=Users,$($script:Root)"; adminDescription = 'ZZ-TEST-seed' } }
+                    Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=group)' } {
+                        [PSCustomObject]@{ Name = 'ZZ-TEST-Sales Management'; DistinguishedName = "CN=ZZ-TEST-Sales Management,OU=Groups,$($script:Root)"; managedBy = $null; adminDescription = 'ZZ-TEST-seed' }
+                    }
+                }
+            }
+
+            It 'gets it back, and is counted' {
+                InModuleScope TestEnvironment {
+                    $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
+
+                    $r.OwnersUpdated | Should-Be 1
+                    $r.SkippedGroups | Should-Be 1
+                    Should-Invoke Set-ADObject -Times 1 -Exactly -ParameterFilter {
+                        $Identity -like 'CN=ZZ-TEST-Sales Management,*' -and $Replace['managedBy'] -like 'CN=Arturo Lopez,*'
+                    }
+                }
+            }
+
+            It 'is reported after the rest of the work when it is refused, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Set-ADObject { throw 'Access is denied' }
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $run = {
+                        New-ADTestSecurityGroups -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    }
+
+                    if ($Preference -eq 'Stop') {
+                        $run | Should-Throw -FullyQualifiedErrorId 'ADTestOwnerNotSet,New-ADTestSecurityGroups'
+                    } else {
+                        & $run
+                        $received | Should-BeCollection -Count 2
+                        $received[1].FullyQualifiedErrorId | Should-Be 'ADTestOwnerNotSet,New-ADTestSecurityGroups'
+                    }
+
+                    $received[0].CreatedGroups | Should-Be 2
+                    $received[0].MembersAdded | Should-Be 3
+                    @($received[0].Errors) | Should-BeCollection -Count 1
+                }
             }
         }
 

@@ -312,6 +312,26 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'runs the AD devices step for a lost computer owner, and the groups step after it' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = 'AD'
+                Mock Test-ADEnvironment {
+                    [PSCustomObject]@{
+                        Passed = $false
+                        Checks = @(
+                            New-TestEnvironmentCheck -Name 'Users' -Expected 'a' -Found @()
+                            New-TestEnvironmentCheck -Name 'Computer owners' -Expected 'c <- a' -Found @()
+                        )
+                    }
+                }
+                Mock New-ADEnvironment { }
+
+                $result = Repair-TestEnvironment -WhatIf
+
+                @($result.StepsRun) -join ',' | Should-Be 'OUStructure,Users,Devices,Groups'
+            }
+        }
+
         It 'leaves the AD groups step out under -SkipMembership' {
             InModuleScope TestEnvironment {
                 $script:ActiveProvider = 'AD'

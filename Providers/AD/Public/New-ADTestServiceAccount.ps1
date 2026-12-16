@@ -87,6 +87,27 @@
 
             Write-TestMessage -Message "Processing $totalAccounts service accounts..." -Type Info
 
+            # An account that exists is skipped below, also when its manager was deleted and made again.
+            $seedPrefix = (Get-ADTestSeedMarker).Prefix
+            $ownerRows = @(foreach ($serviceAccount in $serviceAccounts) {
+                    [PSCustomObject]@{
+                        Label = $serviceAccount.SamAccountName
+                        Name = '{0}{1}' -f $seedPrefix, $serviceAccount.Name
+                        Owner = $serviceAccount.Manager
+                    }
+                })
+            $ownerArgs = @{
+                Row = $ownerRows
+                ObjectClass = 'user'
+                Container = 'ServiceAccounts'
+                Attribute = 'manager'
+            }
+            $ownerUpdate = Update-ADTestOwner @ownerArgs
+            foreach ($failure in $ownerUpdate.Failures) {
+                $script:Errors.Add($failure.Exception.Message)
+                $passOn.Add($failure)
+            }
+
             foreach ($serviceAccount in $serviceAccounts) {
                 $currentAccount++
                 $percentComplete = ($currentAccount / $totalAccounts) * 100
@@ -380,6 +401,7 @@
                 TotalAccounts = $totalAccounts
                 CreatedAccounts = $script:ServiceAccountsCreated
                 SkippedAccounts = $script:ServiceAccountsSkipped
+                OwnersUpdated = @($ownerUpdate.Updated).Count
                 PasswordData = $script:PasswordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
@@ -396,6 +418,9 @@
                 Write-TestMessage -Message "Service Account Creation Summary" -Type Success
                 Write-Host "  Accounts Created: $($results.CreatedAccounts)" -ForegroundColor Green
                 Write-Host "  Accounts Skipped: $($results.SkippedAccounts)" -ForegroundColor Yellow
+                if ($results.OwnersUpdated -gt 0) {
+                    Write-Host "  Managers Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+                }
 
                 if ($results.PasswordData.Count -gt 0) {
                     Write-Host "  Passwords Generated: $($results.PasswordData.Count)" -ForegroundColor Cyan

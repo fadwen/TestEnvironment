@@ -77,6 +77,17 @@
             $totalDevices = $devices.Count
             Write-TestMessage -Message "Processing $totalDevices devices in batches of $BatchSize..." -Type Info
 
+            # A device that exists is skipped below, also when its owner was deleted and made again.
+            $ownerRows = @(foreach ($device in $devices) {
+                    [PSCustomObject]@{
+                        Label = $device.DeviceName
+                        Name = '{0}{1}' -f $seedMarker.Prefix, $device.DeviceName
+                        Owner = $device.AssignedUser
+                    }
+                })
+            $ownerUpdate = Update-ADTestOwner -Row $ownerRows -ObjectClass computer -Container Devices
+            foreach ($failure in $ownerUpdate.Failures) { $script:Errors.Add($failure.Exception.Message) }
+
             # Group devices into batches
             $deviceBatches = @(Split-ADTestBatch -InputObject $devices -Size $BatchSize)
 
@@ -414,6 +425,7 @@
                 BatchesProcessed = $deviceBatches.Count
                 BatchSize = $BatchSize
                 ThrottleLimit = $ThrottleLimit
+                OwnersUpdated = @($ownerUpdate.Updated).Count
                 OwnersNotFound = $script:OwnersNotFound.ToArray()
                 Errors = $script:Errors.ToArray()
             }
@@ -424,6 +436,9 @@
             Write-Host "  Batch Size: $($results.BatchSize)" -ForegroundColor Cyan
             Write-Host "  Devices Created: $($results.CreatedDevices)" -ForegroundColor Green
             Write-Host "  Devices Skipped: $($results.SkippedDevices)" -ForegroundColor Yellow
+            if ($results.OwnersUpdated -gt 0) {
+                Write-Host "  Owners Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+            }
             if ($results.OwnersNotFound.Count -gt 0) {
                 Write-Host ("  Devices whose owner is not seeded: " +
                     "$($results.OwnersNotFound.Count)") -ForegroundColor Yellow

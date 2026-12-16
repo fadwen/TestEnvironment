@@ -42,8 +42,9 @@ Passed. Each check carries Name, Kind, Expected, Found, Missing, Unexpected and 
 full lists of missing and unexpected names, so a script can act on them and a diff of two results
 is about the directory. The console shows one line per check and a verdict.
 
-On Active Directory that includes the password policies, the group each one applies to, and the DNS
-zones with the records in them. Where the DnsServer module is not available, DNS is not judged and a
+On Active Directory that includes the owners of computers and groups, the managers of service
+accounts, the password policies, the group each one applies to, and the DNS zones with the records in
+them. Where the DnsServer module is not available, DNS is not judged and a
 warning says so. Reading password policies takes an account with the right to: for one without it, all
 of them and the groups they apply to are reported missing. A domain that was seeded with
 `-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.

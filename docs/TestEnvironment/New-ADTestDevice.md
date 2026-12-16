@@ -32,6 +32,9 @@ A device that lost the connection to the directory while it was created, or whil
 is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
 the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.
 
+A device that exists is not created again. When its owner is not the one in the data, the owner is
+written: the directory clears it when the person is deleted, also when they are created again.
+
 ## EXAMPLES
 
 ### Example 1: Creates all devices from ADDevices.csv using default batch size
@@ -181,7 +184,8 @@ This command does not accept pipeline input.
 ### ADTestDeviceResult
 
 Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
-count the computers made and those that already existed, of TotalDevices. OwnersNotFound names
+count the computers made and those that already existed, of TotalDevices. OwnersUpdated is how many
+of the existing ones were given the owner in the data. OwnersNotFound names
 the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
 each device that could not be created or given its owner; the step succeeded when it is empty.
 CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the

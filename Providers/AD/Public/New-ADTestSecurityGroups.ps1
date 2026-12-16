@@ -69,6 +69,20 @@
 
             Write-TestMessage -Message "Processing $totalGroups security groups..." -Type Info
 
+            # A group that exists is skipped below, also when its owner was deleted and made again.
+            $ownerRows = @(foreach ($group in $groups) {
+                    [PSCustomObject]@{
+                        Label = $group.GroupName
+                        Name = '{0}{1}' -f $seedPrefix, $group.GroupName
+                        Owner = $group.ManagedBy
+                    }
+                })
+            $ownerUpdate = Update-ADTestOwner -Row $ownerRows -ObjectClass group -Container Groups
+            foreach ($failure in $ownerUpdate.Failures) {
+                $script:Errors.Add($failure.Exception.Message)
+                $passOn.Add($failure)
+            }
+
             foreach ($group in $groups) {
                 $currentGroup++
                 $percentComplete = ($currentGroup / $totalGroups) * 80  # Reserve 20% for member assignment
@@ -380,6 +394,7 @@
                 TotalGroups = $totalGroups
                 CreatedGroups = $script:GroupsCreated
                 SkippedGroups = $script:GroupsSkipped
+                OwnersUpdated = @($ownerUpdate.Updated).Count
                 MembersAdded = if ($SkipMemberAssignment) { 0 } else { $script:MembersAdded }
                 GroupsNested = if ($SkipMemberAssignment) { 0 } else { $script:GroupsNested }
                 Errors = $script:Errors.ToArray()
@@ -389,6 +404,9 @@
             Write-TestMessage -Message "Security Group Creation Summary" -Type Success
             Write-Host "  Groups Created: $($results.CreatedGroups)" -ForegroundColor Green
             Write-Host "  Groups Skipped: $($results.SkippedGroups)" -ForegroundColor Yellow
+            if ($results.OwnersUpdated -gt 0) {
+                Write-Host "  Owners Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+            }
             if (-not $SkipMemberAssignment) {
                 Write-Host "  Members Added: $($results.MembersAdded)" -ForegroundColor Green
                 Write-Host "  Groups Nested: $($results.GroupsNested)" -ForegroundColor Green
