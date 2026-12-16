@@ -500,8 +500,9 @@ function Remove-AuthentikEnvironment {
             $account = @(Get-AuthentikSeededObject -Type Users -IncludeServiceAccount -Connection $connection |
                     Where-Object { $_.username -eq $accountName })
 
-            $isOwnCredential = $connection.AuthType -eq 'ServiceAccount'
-            if ($isOwnCredential -and $account.Count -gt 0) {
+            $isOwnCredential = ($account.Count -gt 0 -and
+                (Test-AuthentikOwnAccount -Connection $connection -Username $accountName))
+            if ($isOwnCredential) {
                 Write-Warning ('Removing the service account this session is connected as. Nothing else will ' +
                     'work afterwards until you reconnect with an API token.')
                 & $removeManagedRole $account { $false } $true
@@ -532,7 +533,8 @@ function Remove-AuthentikEnvironment {
                                     throw 'The record does not name its account.'
                                 }
                                 if ($removedKeys -contains [string]$found.userPk) { return }
-                                if ($connection.Identity -eq $found.username) { return $found.username }
+                                $ownArgs = @{ Connection = $connection; Username = $found.username }
+                                if (Test-AuthentikOwnAccount @ownArgs) { return $found.username }
                                 $requestArgs = @{
                                     Method = 'GET'
                                     Path = "/core/users/$([int]$found.userPk)/"
