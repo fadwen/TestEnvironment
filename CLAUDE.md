@@ -538,12 +538,15 @@ had configured, and set up a shared store again that another module was using. I
 answers the question by prompting for the password of a new store. A locked store that is set to
 prompt, as a store is by default, would prompt for its own, so `Get-TestSecretStoreConfiguration`
 asks in a runspace, whose host cannot prompt: the answer is the prompt's error, and that means
-locked. The command then opens the store with the caller's password or a default one, and nobody is
-asked. Any other failure
-of that read ends the function; it once read as a store nobody had configured. One of them has the
-type of the prompt's error, `PSInvalidOperationException`: the one SecretStore raises for a store
-without a password whose file it cannot read. Its `Source` names SecretStore, and it is not a locked
-store: `-ResetSecretStore` would empty it.
+locked. `Unlock-TestSecretStore` then opens the store with the caller's password or a default one, and
+raises the one error that names `-VaultPassword` when it cannot, so a locked store asks nobody. An
+open one still asks about a secret it cannot decrypt, when the secret is read or removed, and a
+runspace does not stop that: SecretManagement keeps one of its own for the process, with the host of
+the command that used it first. Any other failure of that read ends the function; it once read as a
+store nobody had configured. One of them has the type of the prompt's error,
+`PSInvalidOperationException`: the one SecretStore raises for a store without a password whose file it
+cannot read. Its `Source` names SecretStore, and it is not a locked store: `-ResetSecretStore` would
+empty it.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 
@@ -623,9 +626,9 @@ about its protection refused - and each provider's `Export-<Provider>Credential`
 predates the shared shape and is read by the Okta wrapper alone. `Remove-TestCredentialRecord` is the
 one place a record and its vault secret are deleted, the secret first: the record is the only pointer
 to the secret, so one whose secret could not be removed is kept, and so is one that cannot be
-interpreted. It takes the path alone and reads the pointer from the record's text, never through a
-provider's import: that one fetches the secret, so a locked store once read as a record with no
-pointer, and the Okta teardown deleted the file. `Unlock-TestSecretStore` holds the one list of
+interpreted. The caller gives it the path, and `-VaultPassword` for a store with a password of its own,
+never the pointer. It reads that from the record's text and not through a provider's import, which
+fetches the secret, so a locked store once read as a record with no pointer, and the Okta teardown deleted the file. `Unlock-TestSecretStore` holds the one list of
 default passwords that reading, removing and the two functions that set a vault up try, and it tries
 them on a locked store only: SecretStore keeps a password it has declined, so offering one to a store
 its user had already opened locks it, and one offered to a store that was never set up creates it.
