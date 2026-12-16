@@ -14,13 +14,17 @@ function Unlock-TestSecretStore {
     The defaults are tried only on a store that is locked. Offering one is not harmless:
     SecretStore keeps a wrong one after declining it, so a store its user had opened with a
     password of their own would be locked by the attempt, and opening it again by hand would not
-    help, because the next attempt would lock it again. A store that was never set up is offered
-    none either, because SecretStore would create it with the first one. When the state of the
-    store cannot be read, the function ends with that error.
+    help, because the next attempt would lock it again. When the state of the store cannot be
+    read, the function ends with that error.
+
+    A store that has no password, or was never set up, is offered none, the caller's included: the
+    first declines every one, and SecretStore would create the second with it. Neither is locked,
+    so the function returns.
 
     Reading, writing and removing a secret all need the store open, and a locked store answers
-    each with a prompt or an error about the secret. So every path that touches one calls this
-    first. When no password opens the store, the function ends with SecretStore's own error.
+    each with a prompt at a console, or an error about the secret. So every path that touches one
+    calls this first. When no password opens the store, the function ends with SecretStore's own
+    error, and the caller ends there too and does not go on to the call that would prompt.
 
     Where SecretStore is not installed there is nothing to unlock, and the function returns.
 
@@ -67,16 +71,18 @@ function Unlock-TestSecretStore {
     }
     Import-Module Microsoft.PowerShell.SecretStore -ErrorAction SilentlyContinue -Verbose:$false
 
-    if (-not $VaultPassword) {
-        try {
-            $storeState = Get-TestSecretStoreState
-        } catch {
-            $PSCmdlet.ThrowTerminatingError($_)
-        }
-        if (-not $storeState.Locked) {
-            Write-Verbose 'The store is not locked, so no default password is offered to it.'
-            return
-        }
+    try {
+        $storeState = Get-TestSecretStoreState
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+    if ($storeState.Authentication -ne 'Password') {
+        Write-Verbose 'The store has no password, so none is offered to it.'
+        return
+    }
+    if (-not $VaultPassword -and -not $storeState.Locked) {
+        Write-Verbose 'The store is not locked, so no default password is offered to it.'
+        return
     }
 
     $attempts = if ($VaultPassword) {

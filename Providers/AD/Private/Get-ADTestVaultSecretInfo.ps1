@@ -8,11 +8,9 @@ function Get-ADTestVaultSecretInfo {
         error. It is opened first, through Unlock-TestSecretStore, as every other reader of a stored
         secret opens it: with -VaultPassword, or without it with this project's default passwords.
 
-        A store that could not be opened is not a failure by itself, because a store without a
-        password declines one that is given and answers every lookup. Only a lookup that fails ends
-        the function, so that it is not read as a vault with no secrets. The error then also gives
-        the reason the store was not opened, because SecretStore's own words ask for a valid password
-        and name no parameter to pass it with.
+        A store that could not be opened ends the function, so that it is not read as a vault with no
+        secrets, and before SecretStore asks for the password at a console. The error names the
+        parameter to pass the password with, which SecretStore's own words do not.
 
     .PARAMETER VaultName
         The registered vault to list.
@@ -54,7 +52,6 @@ function Get-ADTestVaultSecretInfo {
         [string]$Name
     )
 
-    $notOpened = $null
     try {
         Unlock-TestSecretStore -VaultPassword $VaultPassword
     } catch {
@@ -67,7 +64,10 @@ function Get-ADTestVaultSecretInfo {
             "The SecretStore could not be opened: $reason. If it is locked with a password of its " +
             'own, pass it with -VaultPassword.'
         }
-        Write-Verbose $notOpened
+        $exception = [System.InvalidOperationException]::new($notOpened, $_.Exception)
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                $exception, 'ADTestSecretStoreNotOpened',
+                [System.Management.Automation.ErrorCategory]::OpenError, $VaultName))
     }
 
     $lookup = @{ Vault = $VaultName; ErrorAction = 'Stop' }
@@ -75,12 +75,7 @@ function Get-ADTestVaultSecretInfo {
     try {
         $secrets = @(Get-SecretInfo @lookup)
     } catch {
-        if (-not $notOpened) { $PSCmdlet.ThrowTerminatingError($_) }
-        $message = "$notOpened The lookup in vault '$VaultName' failed: $($_.Exception.Message)"
-        $exception = [System.InvalidOperationException]::new($message, $_.Exception)
-        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-                $exception, 'ADTestSecretStoreNotOpened',
-                [System.Management.Automation.ErrorCategory]::OpenError, $VaultName))
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $secrets

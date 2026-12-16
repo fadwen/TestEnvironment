@@ -76,16 +76,11 @@
 
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false
 
-    try {
-        Unlock-TestSecretStore -VaultPassword $VaultPassword
-    } catch {
-        # A wrong password, or none of the defaults opens the store. The read below is the
-        # authority on whether the store is open, and its error names the fix.
-        Write-Verbose "The store was not unlocked: $($_.Exception.Message)"
-    }
-
+    # A store that stays locked ends the read here: Get-Secret would ask for its password at a
+    # console.
     $secret = $null
     try {
+        Unlock-TestSecretStore -VaultPassword $VaultPassword
         $secret = Get-Secret -Name $SecretName -Vault $VaultName -ErrorAction Stop
     } catch {
         throw ([System.Exception]::new(
