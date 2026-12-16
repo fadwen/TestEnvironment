@@ -345,7 +345,7 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
                     $script:StoreError = [System.Management.Automation.PSInvalidOperationException]::new(
                         'Unable to read from local store file.')
                     $script:StoreError.Source = 'Microsoft.PowerShell.SecretStore'
-                    Mock Get-SecretStoreConfiguration { throw $script:StoreError }
+                    Mock Get-TestSecretStoreConfiguration { throw $script:StoreError }
                     Mock Test-TestSecretStoreFile { $true }
                     Mock Reset-SecretStore { }
 

@@ -530,8 +530,11 @@ of the call. And only the store's own configuration, read by `Get-TestSecretStor
 whether it is configured: the AD vault step once took a listing that failed for a store nobody
 had configured, and set up a shared store again that another module was using. It asks
 `Test-TestSecretStoreFile` first and leaves a store without a file alone, because SecretStore 1.0.6
-answers the question by prompting for the password of a new store. Where nobody can be prompted, a
-locked store that is set to prompt gives the prompt's error, and that means locked. Any other failure
+answers the question by prompting for the password of a new store. A locked store that is set to
+prompt, as a store is by default, would prompt for its own, so `Get-TestSecretStoreConfiguration`
+asks in a runspace, whose host cannot prompt: the answer is the prompt's error, and that means
+locked. The command then opens the store with the caller's password or a default one, and nobody is
+asked. Any other failure
 of that read ends the function; it once read as a store nobody had configured. One of them has the
 type of the prompt's error, `PSInvalidOperationException`: the one SecretStore raises for a store
 without a password whose file it cannot read. Its `Source` names SecretStore, and it is not a locked

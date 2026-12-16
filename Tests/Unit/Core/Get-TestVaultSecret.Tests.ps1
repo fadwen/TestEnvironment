@@ -49,7 +49,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
             Mock Import-Module { }
             Mock Test-TestSecretStoreFile { $true }
             Mock Get-Secret { 'c2VjcmV0' }
-            Mock Get-SecretStoreConfiguration {
+            Mock Get-TestSecretStoreConfiguration {
                 throw 'A valid password is required to access the Microsoft.PowerShell.SecretStore vault.'
             }
 
@@ -96,7 +96,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
 
         It 'reads the secret and offers the store no password' {
             InModuleScope TestEnvironment {
-                Mock Get-SecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+                Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
 
                 $result = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
 
