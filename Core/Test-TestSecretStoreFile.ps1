@@ -6,9 +6,8 @@ function Test-TestSecretStoreFile {
     .DESCRIPTION
     SecretStore keeps its secrets in one file per user and writes it when the store is set up,
     with a password or without one. Asking a store that was never set up for its configuration
-    writes a configuration file and no store file. So the file answers what the store's own
-    error cannot: where nobody can be prompted, a store that was never set up and a locked one
-    that is set to prompt give the same error.
+    writes a configuration file and no store file, and then asks for a new password. So the file
+    answers without that question whether there is a store.
 
     Only the presence of the file is read, never its content.
 
@@ -17,7 +16,7 @@ function Test-TestSecretStoreFile {
 
     DESCRIPTION: Looks for the store file of the current user
     OUTPUT: True when the store was set up
-    USE CASE: Get-TestSecretStoreState, when the store answered that it could not prompt
+    USE CASE: Get-TestSecretStoreState, before it asks the store for its configuration
 
     .INPUTS
     None.

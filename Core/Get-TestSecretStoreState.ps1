@@ -20,10 +20,12 @@
         being able to add a new password, which describes a different problem entirely and
         sends you looking in the wrong place.
 
-        A store that was never set up has no error of its own. It asks for a new password, and
-        where nobody can be asked, the error is that of the prompt. A locked store that is set to
-        prompt gives the same one, so Test-TestSecretStoreFile tells the two apart. Every other
-        failure says nothing about whether the store was set up: it ends the function with
+        A store that was never set up is not asked at all. The question would create it: SecretStore
+        asks for a new password, and gives the store the one that is typed. Test-TestSecretStoreFile
+        says whether there is a store, so reading the state never prompts for a new one.
+
+        A locked store that is set to prompt asks for its password, and where nobody can be asked,
+        the error is that of the prompt. It means locked. Every other failure says nothing about whether the store was set up: it ends the function with
         SecretStore's own error, so that no caller configures or resets a store it could not read.
 
     .INPUTS
@@ -56,6 +58,11 @@
         Locked = $false
     }
 
+    if (-not (Test-TestSecretStoreFile)) {
+        Write-Verbose 'SecretStore was never set up: it has no store file'
+        return $state
+    }
+
     try {
         $configuration = Get-SecretStoreConfiguration -ErrorAction Stop
         $state.Configured = $true
@@ -73,15 +80,11 @@
             $PSCmdlet.ThrowTerminatingError($_)
         }
 
-        if ($locked -or (Test-TestSecretStoreFile)) {
-            # Locked, which can only be true of a store that has a password.
-            $state.Configured = $true
-            $state.Authentication = 'Password'
-            $state.Locked = $true
-            Write-Verbose 'SecretStore is configured with a password and is currently locked'
-        } else {
-            Write-Verbose "SecretStore was never set up: $($_.Exception.Message)"
-        }
+        # Locked, which can only be true of a store that has a password.
+        $state.Configured = $true
+        $state.Authentication = 'Password'
+        $state.Locked = $true
+        Write-Verbose 'SecretStore is configured with a password and is currently locked'
     }
 
     return $state
