@@ -533,12 +533,15 @@ had configured, and set up a shared store again that another module was using. I
 answers the question by prompting for the password of a new store. A locked store that is set to
 prompt, as a store is by default, would prompt for its own, so `Get-TestSecretStoreConfiguration`
 asks in a runspace, whose host cannot prompt: the answer is the prompt's error, and that means
-locked. The command then opens the store with the caller's password or a default one, and nobody is
-asked. Any other failure
-of that read ends the function; it once read as a store nobody had configured. One of them has the
-type of the prompt's error, `PSInvalidOperationException`: the one SecretStore raises for a store
-without a password whose file it cannot read. Its `Source` names SecretStore, and it is not a locked
-store: `-ResetSecretStore` would empty it.
+locked. `Unlock-TestSecretStore` then opens the store with the caller's password or a default one, and
+raises the one error that names `-VaultPassword` when it cannot, so a locked store asks nobody. An
+open one still asks about a secret it cannot decrypt, when the secret is read or removed, and a
+runspace does not stop that: SecretManagement keeps one of its own for the process, with the host of
+the command that used it first. Any other failure of that read ends the function; it once read as a
+store nobody had configured. One of them has the type of the prompt's error,
+`PSInvalidOperationException`: the one SecretStore raises for a store without a password whose file it
+cannot read. Its `Source` names SecretStore, and it is not a locked store: `-ResetSecretStore` would
+empty it.
 
 ### Reports share one shape and one file writer; the console format is each provider's own
 

@@ -127,8 +127,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
                 $thrown | Should-NotBeNull
                 $thrown.Exception.InnerException | Should-HaveType ([System.InvalidOperationException])
                 $thrown.Exception.InnerException.Message | Should-Be $Inner
-                $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked. " +
-                    'If the vault is locked, unlock it with Unlock-SecretStore.'
+                $expected = "Could not read secret 'key' from vault 'EntraEnvironment': The vault is locked."
                 $thrown.Exception.Message | Should-Be $expected
             }
         }
@@ -138,7 +137,7 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
                 $script:Opens = 'none-of-them'
 
                 { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' } |
-                    Should-Throw -ExceptionMessage '*valid password is required*Unlock-SecretStore*'
+                    Should-Throw -ExceptionMessage '*valid password is required*pass it with -VaultPassword.'
                 # SecretStore would ask for the password of a store that is still locked.
                 Should-NotInvoke Get-Secret
 
@@ -171,7 +170,9 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
                 $own = ConvertTo-SecureString -String 'MyOwnPassword' -AsPlainText -Force
 
                 { Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key' -VaultPassword $own } |
-                    Should-Throw -ExceptionMessage "*Could not read secret 'key' from vault 'EntraEnvironment'*"
+                    Should-Throw -ExceptionMessage (
+                        "Could not read secret 'key' from vault 'EntraEnvironment': " +
+                        '*with the password given as -VaultPassword*valid password is required*')
 
                 $script:Attempts | Should-BeCollection @('MyOwnPassword')
                 Should-NotInvoke Get-Secret
