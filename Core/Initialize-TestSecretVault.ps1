@@ -158,11 +158,9 @@
         try {
             Unlock-TestSecretStore -VaultPassword $VaultPassword
         } catch {
-            Write-Error ("Could not unlock SecretStore: $(Get-TestErrorMessage -ErrorRecord $_). " +
-                "SecretStore configuration is per-user, so this one per-user store is shared with everything " +
-                "else that has ever used it - ADTestEnvironment, OktaTestEnvironment and " +
-                "EntraTestEnvironment all did, and their default passwords were tried here along with " +
-                "this module's. Pass -VaultPassword with the existing password.") -ErrorAction Stop
+            Write-Error ("$(Get-TestErrorMessage -ErrorRecord $_). The store is per user and shared with " +
+                'everything else that has ever used it, ADTestEnvironment, OktaTestEnvironment and ' +
+                'EntraTestEnvironment among them, so any of them can have set its password.') -ErrorAction Stop
             return $result
         }
     } else {

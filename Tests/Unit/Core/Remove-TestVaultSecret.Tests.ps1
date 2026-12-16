@@ -106,7 +106,12 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
 
         It 'ends before the lookup when the store stays locked, because SecretStore would prompt' {
             InModuleScope TestEnvironment {
-                Mock Unlock-TestSecretStore { throw 'A valid password is required.' }
+                # What the helper raises: its own message names -VaultPassword, which is not a
+                # parameter of this function, so the store's error is the one passed on.
+                Mock Unlock-TestSecretStore {
+                    $cause = [System.InvalidOperationException]::new('A valid password is required.')
+                    throw [System.InvalidOperationException]::new('Pass it with -VaultPassword.', $cause)
+                }
 
                 { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
                     Should-Throw -ExceptionMessage 'A valid password is required.'

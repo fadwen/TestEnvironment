@@ -59,7 +59,8 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
             $password = ConvertTo-TestSecureString -PlainText 'mine'
 
             { Unlock-TestSecretStore -VaultPassword $password } |
-                Should-Throw -ExceptionMessage '*valid password is required*'
+                Should-Throw -FullyQualifiedErrorId 'TestSecretStoreNotOpened,*' -ExceptionMessage (
+                    '*with the password given as -VaultPassword: A valid password is required.')
 
             $script:Attempts | Should-BeCollection -Count 1
             $script:Attempts[0] | Should-Be 'mine'
@@ -76,9 +77,13 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
         }
     }
 
-    It 'ends with the error of the store when nothing opens it' {
+    It 'names -VaultPassword and keeps the error of the store when nothing opens it' {
         InModuleScope TestEnvironment {
-            { Unlock-TestSecretStore } | Should-Throw -ExceptionMessage '*valid password is required*'
+            $failure = { Unlock-TestSecretStore } |
+                Should-Throw -FullyQualifiedErrorId 'TestSecretStoreNotOpened,*' -ExceptionMessage (
+                    '*could not be opened: A valid password is required. *pass it with -VaultPassword.')
+
+            $failure.Exception.InnerException.Message | Should-Be 'A valid password is required.'
             $script:Attempts | Should-BeCollection -Count 4
         }
     }
@@ -118,7 +123,8 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
         InModuleScope TestEnvironment {
             Mock Get-TestSecretStoreState { throw 'The configuration file is damaged.' }
 
-            { Unlock-TestSecretStore -ErrorAction Continue } | Should-Throw -ExceptionMessage '*is damaged*'
+            { Unlock-TestSecretStore -ErrorAction Continue } | Should-Throw -ExceptionMessage (
+                '*could not be opened: *is damaged. If it is locked*-VaultPassword.')
 
             Should-NotInvoke Unlock-SecretStore
         }
