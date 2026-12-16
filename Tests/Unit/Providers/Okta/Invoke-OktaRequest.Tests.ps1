@@ -307,6 +307,56 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 }
             }
 
+            It 'sends a DELETE again after a dropped connection, and takes the 404 that answers it' {
+                InModuleScope TestEnvironment {
+                    $script:Calls = 0
+                    Mock Invoke-WebRequest {
+                        $script:Calls++
+                        if ($script:Calls -eq 1) { throw 'The connection was closed.' }
+                        $exception = [System.Exception]::new('Not found')
+                        $response = [PSCustomObject]@{ StatusCode = 404 }
+                        $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
+                        throw $exception
+                    }
+                    Mock Start-Sleep { }
+                    $requestArgs = @{
+                        Method = 'DELETE'
+                        Path = '/api/v1/groups/g1'
+                        IgnoreStatus = 404
+                        Connection = $script:TestConnection
+                        WarningVariable = 'warned'
+                        WarningAction = 'SilentlyContinue'
+                    }
+
+                    Invoke-OktaRequest @requestArgs | Should-BeNull
+
+                    $script:Calls | Should-Be 2
+                    "$($warned[0])" | Should-BeLikeString 'Okta could not be reached (*closed*) for DELETE*'
+                }
+            }
+
+            It 'sends <Method> once after <Case>' -ForEach @(
+                @{ Method = 'POST'; Case = 'a dropped connection'; ErrorId = 'Dropped' }
+                @{ Method = 'PUT'; Case = 'a dropped connection'; ErrorId = 'Dropped' }
+                @{ Method = 'GET'; Case = 'a refused redirect'; ErrorId = 'TestWebRequestRedirectRefused' }
+                @{ Method = 'DELETE'; Case = 'a refused redirect'; ErrorId = 'TestWebRequestRedirectRefused' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Method = $Method; ErrorId = $ErrorId } {
+                    param($Method, $ErrorId)
+                    $script:ErrorId = $ErrorId
+                    Mock Invoke-TestWebRequest {
+                        throw [System.Management.Automation.ErrorRecord]::new(
+                            [System.Exception]::new('No status'), $script:ErrorId, 'ConnectionError', $null)
+                    }
+                    Mock Start-Sleep { }
+
+                    { Invoke-OktaRequest -Method $Method -Path '/api/v1/users' -Connection $script:TestConnection } |
+                        Should-Throw -ExceptionMessage "Okta $Method /api/v1/users failed: *"
+
+                    Should-Invoke Invoke-TestWebRequest -Times 1 -Exactly
+                }
+            }
+
             It 'does not retry a client error' {
                 # Retrying a 400 five times turns one clear failure into five identical ones and
                 # multiplies the rate limit cost of a bad request by five.
