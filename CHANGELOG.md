@@ -268,18 +268,33 @@ All notable changes to this module are recorded here. Format follows
 - **The Okta teardown no longer reports an object that is gone as a failure.** When Okta, or a gateway in
   front of it, deleted an object and then answered with a server error, the repeated request answered
   404 and the object was listed in `Errors`. It now counts as removed. Replacing the service app
-  with `-Force` and revoking an API token take a 404 the same way. (#351)
+  with `-Force` and revoking an API token take a 404 the same way. A user whose deactivation worked
+  and lost its reply is deleted as well, not reported as a failure. (#351)
 
-- **The AD edge cases no longer take over a password policy that somebody else made.** Every run of
-  `New-ADTestEdgeCase`, whatever `-EdgeCase` named, put the seed tag on a policy called `EdgeCase Short
-  Expiry`, and the next teardown deleted it. The policy is now tagged as it is created, and one
-  that exists without the tag is left alone and reported as an error. (#353)
+- **A dropped connection to Okta no longer ends a read or a deletion.** The request is sent again, as it
+  was after a server error and as the Authentik provider does. A request that creates or
+  changes something is still sent once, because it may already have done its work. (#351)
 
-- **A teardown keeps the credential record of an account it could not delete.** With
+- **The AD edge cases no longer take over objects that somebody else made.** Every run of
+  `New-ADTestEdgeCase`, whatever `-EdgeCase` named, put the seed tag on a password policy called
+  `EdgeCase Short Expiry`, and the next teardown deleted it. A group, user or computer anywhere in the
+  domain with one of the edge cases' account names was used as well: it got members, delegated
+  rights, the password policy or weak Kerberos settings. The policy is now tagged as it is created, and
+  one without the tag, like an account outside `OU=EdgeCases`, is left alone and reported as an
+  error. (#353)
+
+- **`New-ADTestEdgeCase` writes an error for every edge case that failed.** A failure was only listed in
+  `Errors` of the `-PassThru` result, and one that Active Directory reported without ending the command,
+  such as a refused group, policy or policy subject, was not noticed, and the edge case was listed
+  as created. (#353)
+
+- **A teardown keeps the credential record of an account that still exists.** With
   `-RemoveCredentialFile`, the Authentik, FreeIPA and Okta teardowns deleted the record and its vault
-  secret also when the service refused to delete the automation account or app, which left a working
-  account and no copy of its credential. Both are now kept and the error says so. Run the teardown
-  again with the same switches once the account can be deleted. (#356)
+  secret also when the service refused to delete the automation account or app, and when the record
+  belonged to an account of another `-Prefix` or an app with its own `-Label`. A working account was
+  left and no copy of its credential. The teardown now looks up the account that the record names,
+  and keeps both when it still exists, when it cannot be looked up, or when the record names none. The
+  error says which. (#356)
 
 - **The Authentik teardown no longer leaves the hidden role of a seeded outpost behind.** Authentik
   could make the role `ak-managed-role--user-<pk>` again between its removal and that of the outpost,
