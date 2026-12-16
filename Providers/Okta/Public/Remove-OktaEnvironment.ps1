@@ -52,10 +52,12 @@
         Also delete the local private key file. Off by default: the file is worthless once the
         app is gone, but deleting a key the user may have copied a path to is not something to
         do without being asked. A key kept in a SecretStore vault is removed with it, the secret
-        first. The file is kept, and the reason reported in Errors, when the app could not be
-        deleted, when the secret could not be removed, because the file is the only pointer to it,
-        or when the file cannot be read. Put the cause right, for a store with a password of its own
-        by passing it with -VaultPassword, and run the teardown again with this switch.
+        first. The file is kept, and the reason reported in Errors, when the app it names still
+        exists or cannot be looked up, when the secret could not be removed, because the file is the
+        only pointer to it, or when the file cannot be read or names no app. The app in the file
+        decides, which is not one the teardown finds when it was made with a -Label of its own. Put
+        the cause right, for a store with a password of its own by passing it with -VaultPassword,
+        and run the teardown again with this switch.
 
     .PARAMETER VaultPassword
         The password of the SecretStore, with -RemoveCredentialFile and a secret that was stored in
@@ -293,7 +295,21 @@
                             Path = "/api/v1/users/$($user.id)/lifecycle/deactivate"
                             IgnoreStatus = 404
                         }
-                        $null = Invoke-OktaRequest @requestArgs
+                        try {
+                            $null = Invoke-OktaRequest @requestArgs
+                        } catch {
+                            # A deactivation that worked and lost its reply is sent again and refused,
+                            # so the user is read. One that is still active keeps its error, because
+                            # the DELETE would only deactivate it and it would be counted as removed.
+                            $refusal = $_
+                            $requestArgs = @{
+                                Method = 'GET'
+                                Path = "/api/v1/users/$($user.id)"
+                                IgnoreStatus = 404
+                            }
+                            try { $current = Invoke-OktaRequest @requestArgs } catch { throw $refusal }
+                            if ($null -ne $current -and $current.status -ne 'DEPROVISIONED') { throw $refusal }
+                        }
                     }
                     $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/users/$($user.id)"
                     $results.Users.Removed.Add($login)
@@ -381,8 +397,8 @@
                         -not $_.label.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
                     })
 
-            # Two apps can have one label, so what stayed is noted rather than worked out from Removed.
-            $appsLeft = [System.Collections.Generic.List[string]]::new()
+            # Two apps can have one label, so the apps that went are noted by their id.
+            $removedAppIds = [System.Collections.Generic.List[string]]::new()
             foreach ($app in $serviceApps) {
                 if (-not $PSCmdlet.ShouldProcess($app.label, 'Deactivate and delete Okta app')) { continue }
 
@@ -397,9 +413,9 @@
                         Write-Verbose "App $($app.label) was already inactive."
                     }
                     $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
+                    $removedAppIds.Add($app.id)
                     $results.ServiceApp.Removed.Add($app.label)
                 } catch {
-                    $appsLeft.Add($app.label)
                     $results.ServiceApp.Errors.Add("$($app.label): $($_.Exception.Message)")
                     Write-Error "Failed to delete app '$($app.label)': $($_.Exception.Message)"
                 }
@@ -411,6 +427,18 @@
                 if (Test-Path -LiteralPath $credentialPath) {
                     $deleteAction = 'Delete the service app credential file and the vault secret it points to'
                     if ($PSCmdlet.ShouldProcess($credentialPath, $deleteAction)) {
+                        # The file can be another app's than the ones found above, such as one made with
+                        # a -Label of its own, so the id in the file decides. An app this run deleted is
+                        # not asked for, because the session may have ended with it.
+                        $findAccount = {
+                            param($found)
+                            if (-not $found.appId) { throw 'The file does not name its app.' }
+                            if ($removedAppIds -contains $found.appId) { return }
+                            $appPath = '/api/v1/apps/{0}' -f [uri]::EscapeDataString($found.appId)
+                            $left = Invoke-OktaRequest -Method GET -Path $appPath -IgnoreStatus 404
+                            if ($null -eq $left) { return }
+                            if ($left.label) { $left.label } else { $found.appId }
+                        }
                         # What could not be removed keeps its file, and the error is written after
                         # the result, so that under Stop neither the result nor the steps below
                         # are lost with it.
@@ -418,7 +446,7 @@
                             $recordArgs = @{
                                 Path = $credentialPath
                                 VaultPassword = $VaultPassword
-                                AccountNotDeleted = $appsLeft
+                                FindAccount = $findAccount
                                 Confirm = $false
                             }
                             $removal = Remove-TestCredentialRecord @recordArgs

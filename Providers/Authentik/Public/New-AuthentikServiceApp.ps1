@@ -35,9 +35,9 @@ function New-AuthentikServiceApp {
 
     .PARAMETER Force
         Replace an existing service account and mint a new token. The hidden role Authentik may have
-        made for the old account goes with it; one that may be left is named in a warning and in
-        Warnings. A session that is signed in as that account is refused, because it could not make
-        the new one: connect with an API token of another account.
+        made for the old account is removed after it; one that may be left is named in a warning and
+        in Warnings. A session that is signed in as that account is refused, because it could not
+        make the new one: connect with an API token of another administrator.
 
     .PARAMETER PassThru
         Returns the result object.
@@ -57,9 +57,12 @@ function New-AuthentikServiceApp {
         USE CASE: Once per instance, after connecting with an API token
 
     .EXAMPLE
+        Connect-AuthentikEnvironment -BaseUrl $url -ApiToken $adminToken
         New-AuthentikServiceApp -UseSecretStore -Force
 
-        DESCRIPTION: Replaces the account and keeps the new token in the vault
+        DESCRIPTION: Replaces the account and keeps the new token in the vault. The first command
+            connects as another administrator, because a session that runs on the account cannot
+            replace it
         OUTPUT: The banner, and the result under -PassThru
         USE CASE: Rotating the token, or moving it off disk on a shared machine
 
@@ -98,188 +101,209 @@ function New-AuthentikServiceApp {
         [switch]$PassThru
     )
 
-    $connection = Get-AuthentikConnection
-    $marker = Get-AuthentikSeedMarker -Connection $connection
-    $username = Get-AuthentikServiceAccountName -Marker $marker
-    $recordPath = Get-AuthentikCredentialPath -BaseUrl $connection.BaseUrl -Path $CredentialPath
     $warnings = @()
-
-    # --- An existing account ----------------------------------------------------------------
-    $requestArgs = @{
-        Method = 'GET'
-        Path = '/core/users/'
-        Query = @{ username = $username }
-        Connection = $connection
-        Paginate = $true
-    }
-    $existing = @(Invoke-AuthentikRequest @requestArgs)
-
-    if ($existing.Count -gt 0 -and -not $Force) {
-        throw ("'$username' already exists (pk $($existing[0].pk)). Use -Force to replace it and mint a new " +
-            'token, or Get-TestServiceApp to see what is stored.')
-    }
-    if ($existing.Count -gt 0) {
-        # The account goes before the new one is made, so a session that runs on it would be cut off
-        # in between, with the old account gone and no new one.
-        $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $connection
-        if ($me -and $me.user -and [string]$me.user.pk -eq [string]$existing[0].pk) {
-            $message = ("This session is signed in as '$username', the account that -Force replaces, so it " +
-                'could not create the new one. Nothing was changed. Connect with an API token of another ' +
-                'administrator and run this again.')
-            # Not throw, which a caller's -ErrorAction SilentlyContinue would step over.
-            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
-                    [System.InvalidOperationException]::new($message), 'AuthentikServiceAccountInUse',
-                    [System.Management.Automation.ErrorCategory]::InvalidOperation, $username))
-        }
+    $newError = {
+        param([string]$Message, [string]$ErrorId, [System.Management.Automation.ErrorCategory]$Category)
+        [System.Management.Automation.ErrorRecord]::new(
+            [System.InvalidOperationException]::new($Message), $ErrorId, $Category, $username)
     }
 
-    $action = 'Create a superuser service account with a non-expiring api-intent token'
-    if (-not $PSCmdlet.ShouldProcess($username, $action)) {
-        return
-    }
-
-    # --- The vault, before anything is created ----------------------------------------------
-    if ($UseSecretStore) {
-        $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
-        if (-not $vault -or -not $vault.Available) {
-            throw "Vault '$VaultName' is not usable, so nothing was created."
-        }
-    }
-
-    if ($existing.Count -gt 0) {
-        Write-Verbose "Replacing service account $username (pk $($existing[0].pk))"
-        $requestArgs = @{
-            Method = 'DELETE'
-            Path = "/core/users/$($existing[0].pk)/"
-            Connection = $connection
-            IgnoreStatus = 404
-        }
-        $deleteFailure = $null
-        try {
-            $null = Invoke-AuthentikRequest @requestArgs
-        } catch {
-            $deleteFailure = $_
-        }
-
-        # Also after a failure: the deletion can have worked and still have answered with an error,
-        # and no later run knows the key that the role is found by.
-        $roleArgs = @{
-            Account = $existing[0]
-            RemovedKey = @(if ($null -eq $deleteFailure) { [string]$existing[0].pk })
-            Connection = $connection
-            Confirm = $false
-        }
-        $roleOutcome = Remove-AuthentikManagedRole @roleArgs
-        if ($roleOutcome.Message) {
-            $warnings += $roleOutcome.Message
-            Write-Warning $roleOutcome.Message
-        }
-        if ($null -ne $deleteFailure) { $PSCmdlet.ThrowTerminatingError($deleteFailure) }
-    }
-
-    # --- Create ------------------------------------------------------------------------------
-    $requestArgs = @{ Method = 'POST'; Path = '/core/users/service_account/'; Connection = $connection }
-    $created = Invoke-AuthentikRequest @requestArgs -Body @{
-        name = $username
-        create_group = $false
-        expiring = $false
-    }
-    if (-not $created -or -not $created.user_pk) {
-        throw 'Authentik created the service account but returned no user.'
-    }
-    $userPk = [int]$created.user_pk
-
-    # The creation call's token has the app_password intent and is refused as a bearer
-    # credential. It is removed rather than left as an unused way in, and an api-intent
-    # token is minted in its place, whose key the API hands back exactly once through
-    # view_key.
+    # One try around everything that can fail. A request that failed ends with throw, and where no try
+    # is on the stack a caller's -ErrorAction SilentlyContinue steps over that: the next statement
+    # would delete the old account, or write a record for one that was never made.
     try {
+        $connection = Get-AuthentikConnection
+        $marker = Get-AuthentikSeedMarker -Connection $connection
+        $username = Get-AuthentikServiceAccountName -Marker $marker
+        $recordPath = Get-AuthentikCredentialPath -BaseUrl $connection.BaseUrl -Path $CredentialPath
+
+        # --- An existing account ----------------------------------------------------------------
         $requestArgs = @{
             Method = 'GET'
-            Path = '/core/tokens/'
-            Query = @{ user__username = $username; intent = 'app_password' }
+            Path = '/core/users/'
+            Query = @{ username = $username }
             Connection = $connection
             Paginate = $true
         }
-        $leftover = @(Invoke-AuthentikRequest @requestArgs)
-        foreach ($item in $leftover) {
+        $existing = @(Invoke-AuthentikRequest @requestArgs)
+
+        if ($existing.Count -gt 0 -and -not $Force) {
+            $message = ("'$username' already exists (pk $($existing[0].pk)). Use -Force to replace it and mint " +
+                'a new token, or Get-TestServiceApp to see what is stored.')
+            $PSCmdlet.ThrowTerminatingError(
+                (& $newError $message 'AuthentikServiceAccountExists' 'ResourceExists'))
+        }
+        if ($existing.Count -gt 0) {
+            # The account goes before the new one is made, so a session that runs on it would be cut off
+            # in between, with the old account gone and no new one.
+            if (Test-AuthentikOwnAccount -Connection $connection -Username $username) {
+                $message = ("This session is signed in as '$username', the account that -Force replaces, so it " +
+                    'could not create the new one. Nothing was changed. Connect with an API token of another ' +
+                    'administrator and run this again.')
+                $PSCmdlet.ThrowTerminatingError(
+                    (& $newError $message 'AuthentikServiceAccountInUse' 'InvalidOperation'))
+            }
+        }
+
+        $action = 'Create a superuser service account with a non-expiring api-intent token'
+        if (-not $PSCmdlet.ShouldProcess($username, $action)) {
+            return
+        }
+
+        # --- The vault, before anything is created ----------------------------------------------
+        if ($UseSecretStore) {
+            $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
+            if (-not $vault -or -not $vault.Available) {
+                $message = "Vault '$VaultName' is not usable, so nothing was created."
+                $PSCmdlet.ThrowTerminatingError(
+                    (& $newError $message 'AuthentikVaultNotUsable' 'ResourceUnavailable'))
+            }
+        }
+
+        if ($existing.Count -gt 0) {
+            Write-Verbose "Replacing service account $username (pk $($existing[0].pk))"
             $requestArgs = @{
                 Method = 'DELETE'
-                Path = "/core/tokens/$($item.identifier)/"
+                Path = "/core/users/$($existing[0].pk)/"
                 Connection = $connection
                 IgnoreStatus = 404
             }
-            $null = Invoke-AuthentikRequest @requestArgs
+            $deleteFailure = $null
+            try {
+                $null = Invoke-AuthentikRequest @requestArgs
+            } catch {
+                $deleteFailure = $_
+            }
+
+            # Also after a failure: the deletion can have worked and still have answered with an error,
+            # and no later run knows the key that the role is found by.
+            $roleArgs = @{
+                Account = $existing[0]
+                RemovedKey = @(if ($null -eq $deleteFailure) { [string]$existing[0].pk })
+                Connection = $connection
+                Confirm = $false
+            }
+            $roleOutcome = Remove-AuthentikManagedRole @roleArgs
+            if ($roleOutcome.Message) {
+                $warnings += $roleOutcome.Message
+                Write-Warning $roleOutcome.Message
+            }
+            if ($null -ne $deleteFailure) { $PSCmdlet.ThrowTerminatingError($deleteFailure) }
         }
-    } catch {
-        Write-Verbose "Could not remove the app-password token: $($_.Exception.Message)"
-    }
 
-    $tokenIdentifier = '{0}-api' -f $username
-    $null = Invoke-AuthentikRequest -Method POST -Path '/core/tokens/' -Connection $connection -Body @{
-        identifier = $tokenIdentifier
-        intent = 'api'
-        user = $userPk
-        expiring = $false
-        description = 'TestEnvironment automation. Safe to delete; teardown removes it with the account.'
-    }
-    $requestArgs = @{ Method = 'GET'; Path = "/core/tokens/$tokenIdentifier/view_key/"; Connection = $connection }
-    $key = Invoke-AuthentikRequest @requestArgs
-    if (-not $key -or -not $key.key) {
-        throw "Authentik created the token '$tokenIdentifier' but did not return its key."
-    }
-    $token = [string]$key.key
+        # --- Create ------------------------------------------------------------------------------
+        $requestArgs = @{ Method = 'POST'; Path = '/core/users/service_account/'; Connection = $connection }
+        $created = Invoke-AuthentikRequest @requestArgs -Body @{
+            name = $username
+            create_group = $false
+            expiring = $false
+        }
+        if (-not $created -or -not $created.user_pk) {
+            $message = 'Authentik created the service account but returned no user.'
+            $PSCmdlet.ThrowTerminatingError((& $newError $message 'AuthentikNoUserReturned' 'InvalidResult'))
+        }
+        $userPk = [int]$created.user_pk
 
-    # Stamped like every other seeded user, so it is found by the same evidence and kept
-    # apart only by its reserved username.
-    $attributes = [ordered]@{}
-    $attributes[$marker.Attribute] = $marker.Tag
-    $attributes['labKey'] = $username
-    $null = Invoke-AuthentikRequest -Method PATCH -Path "/core/users/$userPk/" -Connection $connection -Body @{
-        name = '{0}Automation' -f $marker.Prefix
-        path = $marker.UserPath
-        attributes = $attributes
-    }
+        # The creation call's token has the app_password intent and is refused as a bearer
+        # credential. It is removed rather than left as an unused way in, and an api-intent
+        # token is minted in its place, whose key the API hands back exactly once through
+        # view_key.
+        try {
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/core/tokens/'
+                Query = @{ user__username = $username; intent = 'app_password' }
+                Connection = $connection
+                Paginate = $true
+            }
+            $leftover = @(Invoke-AuthentikRequest @requestArgs)
+            foreach ($item in $leftover) {
+                $requestArgs = @{
+                    Method = 'DELETE'
+                    Path = "/core/tokens/$($item.identifier)/"
+                    Connection = $connection
+                    IgnoreStatus = 404
+                }
+                $null = Invoke-AuthentikRequest @requestArgs
+            }
+        } catch {
+            Write-Verbose "Could not remove the app-password token: $($_.Exception.Message)"
+        }
 
-    # --- Rights ------------------------------------------------------------------------------
-    $superuserGroup = $null
-    try {
+        $tokenIdentifier = '{0}-api' -f $username
+        $null = Invoke-AuthentikRequest -Method POST -Path '/core/tokens/' -Connection $connection -Body @{
+            identifier = $tokenIdentifier
+            intent = 'api'
+            user = $userPk
+            expiring = $false
+            description = 'TestEnvironment automation. Safe to delete; teardown removes it with the account.'
+        }
         $requestArgs = @{
             Method = 'GET'
-            Path = '/core/groups/'
-            Query = @{ is_superuser = 'true' }
-            Connection = $connection
-            Paginate = $true
-        }
-        $superusers = @(Invoke-AuthentikRequest @requestArgs)
-        if ($superusers.Count -eq 0) { throw 'no superuser group exists in this instance' }
-        $superuserGroup = $superusers[0]
-        $requestArgs = @{
-            Method = 'POST'
-            Path = "/core/groups/$($superuserGroup.pk)/add_user/"
-            Body = @{ pk = $userPk }
+            Path = "/core/tokens/$tokenIdentifier/view_key/"
             Connection = $connection
         }
-        $null = Invoke-AuthentikRequest @requestArgs
-    } catch {
-        $warnings += ("Could not add the account to a superuser group: $(Get-TestErrorMessage -ErrorRecord $_). " +
-            'It exists but cannot seed anything until it has rights.')
-        Write-Warning $warnings[-1]
-    }
+        $key = Invoke-AuthentikRequest @requestArgs
+        if (-not $key -or -not $key.key) {
+            $message = "Authentik created the token '$tokenIdentifier' but did not return its key."
+            $PSCmdlet.ThrowTerminatingError((& $newError $message 'AuthentikNoTokenKeyReturned' 'InvalidResult'))
+        }
+        $token = [string]$key.key
 
-    # --- The record --------------------------------------------------------------------------
-    $exportArgs = @{
-        Path = $recordPath
-        BaseUrl = $connection.BaseUrl
-        Username = $username
-        UserPk = $userPk
-        Token = ConvertTo-TestSecureString -PlainText $token
-        UseSecretStore = $UseSecretStore
-        VaultName = $VaultName
-        Confirm = $false
+        # Stamped like every other seeded user, so it is found by the same evidence and kept
+        # apart only by its reserved username.
+        $attributes = [ordered]@{}
+        $attributes[$marker.Attribute] = $marker.Tag
+        $attributes['labKey'] = $username
+        $null = Invoke-AuthentikRequest -Method PATCH -Path "/core/users/$userPk/" -Connection $connection -Body @{
+            name = '{0}Automation' -f $marker.Prefix
+            path = $marker.UserPath
+            attributes = $attributes
+        }
+
+        # --- Rights ------------------------------------------------------------------------------
+        $superuserGroup = $null
+        try {
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/core/groups/'
+                Query = @{ is_superuser = 'true' }
+                Connection = $connection
+                Paginate = $true
+            }
+            $superusers = @(Invoke-AuthentikRequest @requestArgs)
+            if ($superusers.Count -eq 0) { throw 'no superuser group exists in this instance' }
+            $superuserGroup = $superusers[0]
+            $requestArgs = @{
+                Method = 'POST'
+                Path = "/core/groups/$($superuserGroup.pk)/add_user/"
+                Body = @{ pk = $userPk }
+                Connection = $connection
+            }
+            $null = Invoke-AuthentikRequest @requestArgs
+        } catch {
+            $reason = Get-TestErrorMessage -ErrorRecord $_
+            $warnings += ("Could not add the account to a superuser group: $reason. " +
+                'It exists but cannot seed anything until it has rights.')
+            Write-Warning $warnings[-1]
+        }
+
+        # --- The record --------------------------------------------------------------------------
+        $exportArgs = @{
+            Path = $recordPath
+            BaseUrl = $connection.BaseUrl
+            Username = $username
+            UserPk = $userPk
+            Token = ConvertTo-TestSecureString -PlainText $token
+            UseSecretStore = $UseSecretStore
+            VaultName = $VaultName
+            Confirm = $false
+        }
+        if ($VaultPassword) { $exportArgs['VaultPassword'] = $VaultPassword }
+        $stored = Export-AuthentikCredential @exportArgs
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    if ($VaultPassword) { $exportArgs['VaultPassword'] = $VaultPassword }
-    $stored = Export-AuthentikCredential @exportArgs
 
     # --- Handover ------------------------------------------------------------------------------
     $handover = $false

@@ -285,6 +285,36 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            It 'reads a user whose deactivation was refused again: <Case>' -ForEach @(
+                @{ Case = 'deactivated after all'; Reply = 'DEPROVISIONED'; Deleted = 1 }
+                @{ Case = 'gone'; Reply = ''; Deleted = 1 }
+                @{ Case = 'still active'; Reply = 'ACTIVE'; Deleted = 0 }
+                @{ Case = 'not readable'; Reply = 'refused'; Deleted = 0 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Reply = $Reply; Deleted = $Deleted } {
+                    param($Reply, $Deleted)
+                    $script:Reply = $Reply
+                    Mock Invoke-OktaRequest { throw 'Okta POST failed with HTTP 403: E0000001' } -ParameterFilter {
+                        $Method -eq 'POST' -and $Path -eq '/api/v1/users/u1/lifecycle/deactivate'
+                    }
+                    Mock Invoke-OktaRequest {
+                        if ($script:Reply -eq 'refused') { throw 'Okta GET failed with HTTP 502' }
+                        if ($script:Reply) { [PSCustomObject]@{ id = 'u1'; status = $script:Reply } }
+                    } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/api/v1/users/u1' -and $IgnoreStatus -contains 404
+                    }
+
+                    $result = Remove-OktaEnvironment -Force -PassThru -ErrorAction SilentlyContinue
+
+                    Should-Invoke Invoke-OktaRequest -Times $Deleted -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                    }
+                    @($result.Users.Removed) | Should-BeCollection -Count $Deleted
+                    @($result.Users.Errors) | Should-BeCollection -Count (1 - $Deleted)
+                    if (-not $Deleted) { $result.Users.Errors[0] | Should-BeLikeString '*POST failed with HTTP 403*' }
+                }
+            }
+
             It 'deactivates a group rule before deleting it' {
                 InModuleScope TestEnvironment {
                     $null = Remove-OktaEnvironment -Force
@@ -349,7 +379,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     param($Folder)
                     $null = [System.IO.Directory]::CreateDirectory($Folder)
                     $script:CredentialFile = [System.IO.Path]::Combine($Folder, 'okta.json')
-                    [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
+                    [System.IO.File]::WriteAllText($script:CredentialFile, '{"appId":"a1"}')
                     Mock Get-OktaCredentialPath {
                         # No credential record until the reset has run, so a missing reset fails a check
                         # instead of stopping at a per-object prompt in an attached terminal.
@@ -374,7 +404,8 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     param($Preference)
                     # The record is the only copy of a credential that still works.
                     $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath "account-left-$Preference.json"
-                    $pointer = '{"protection":"SecretStore","vaultName":"Lab","secretName":"key"}'
+                    $pointer = '{"appId":"a1",' +
+                    '"protection":"SecretStore","vaultName":"Lab","secretName":"key"}'
                     [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)
                     Mock Get-OktaCredentialPath {
                         if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
@@ -386,6 +417,9 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     Mock Invoke-OktaRequest { throw 'Okta DELETE failed with HTTP 403: no' } -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/a1'
                     }
+                    Mock Invoke-OktaRequest {
+                        [PSCustomObject]@{ id = 'a1'; label = 'OKTALAB Test Environment Automation' }
+                    } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a1' }
 
                     $received = [System.Collections.Generic.List[object]]::new()
                     $caught = $null
@@ -412,7 +446,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         $result = @($received | Where-Object { $_ -isnot $errorType })
                         $result | Should-BeCollection -Count 1
                         @($result[0].ServiceApp.Removed) | Should-NotContainCollection @($script:CredentialFile)
-                        $result[0].ServiceApp.Errors[-1] | Should-BeLikeString "*was kept*'OKTALAB Test Environment Automation' could not be deleted*"
+                        $result[0].ServiceApp.Errors[-1] | Should-BeLikeString "*was kept*'OKTALAB Test Environment Automation', which still exists*"
                         $accountErrors = @($received | Where-Object {
                                 $_ -is $errorType -and
                                 $_.FullyQualifiedErrorId -like 'TestCredentialAccountNotDeleted*'
@@ -425,7 +459,10 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
             It 'removes the record of an app that is already gone' {
                 InModuleScope TestEnvironment {
                     $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'account-gone.json'
-                    [System.IO.File]::WriteAllText($script:CredentialFile, '{}')
+                    [System.IO.File]::WriteAllText($script:CredentialFile, '{"appId":"a1"}')
+                    Mock Invoke-OktaRequest { } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a1' -and $IgnoreStatus -contains 404
+                    }
                     Mock Get-OktaCredentialPath { $script:CredentialFile }
                     Mock Get-OktaSeededApp { @() }
 
@@ -478,6 +515,65 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            It 'judges the record by the account in it: <Case>' -ForEach @(
+                @{
+                    Case = 'an app with a label of its own'
+                    Record = '{"clientId":"c7","appId":"a7"}'
+                    Reply = 'found'
+                    Expected = "*was kept*'Nightly seeding', which still exists*"
+                }
+                @{
+                    Case = 'an app that is gone'
+                    Record = '{"clientId":"c7","appId":"a7"}'
+                    Reply = 'gone'
+                    Expected = ''
+                }
+                @{
+                    Case = 'an app that cannot be looked up'
+                    Record = '{"clientId":"c7","appId":"a7"}'
+                    Reply = 'refused'
+                    Expected = '*was kept*not known*HTTP 502*'
+                }
+                @{
+                    Case = 'no app'
+                    Record = '{"protection":"DPAPI"}'
+                    Reply = 'gone'
+                    Expected = '*was kept*does not name its app*'
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Record = $Record; Reply = $Reply; Expected = $Expected } {
+                    param($Record, $Reply, $Expected)
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
+                    [System.IO.File]::WriteAllText($script:CredentialFile, $Record)
+                    $script:Reply = $Reply
+                    Mock Get-OktaCredentialPath { $script:CredentialFile }
+                    Mock Invoke-OktaRequest {
+                        if ($script:Reply -eq 'refused') { throw 'Okta GET failed with HTTP 502' }
+                        if ($script:Reply -eq 'gone') {
+                            if ($IgnoreStatus -contains 404) { return }
+                            throw 'Okta GET failed with HTTP 404: Not found'
+                        }
+                        [PSCustomObject]@{ id = 'a7'; label = 'Nightly seeding' }
+                    } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a7' }
+
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                        ErrorAction = 'SilentlyContinue'
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $result = Remove-OktaEnvironment @teardownArgs
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-Be ([bool]$Expected)
+                    if ($Expected) {
+                        $result.ServiceApp.Errors[-1] | Should-BeLikeString $Expected
+                    } else {
+                        @($result.ServiceApp.Errors) | Should-BeCollection -Count 0
+                    }
+                }
+            }
+
             It 'hands -VaultPassword to the removal of the record' {
                 InModuleScope TestEnvironment {
                     $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
@@ -506,7 +602,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'kept.okta.json'
                     # A real record, read by the real code: a store that cannot be read refuses the
                     # secret too, so a pointer taken from an import of the whole credential is lost.
-                    $pointer = '{"orgUrl":"https://example.okta.com","clientId":"c","appId":"a",' +
+                    $pointer = '{"orgUrl":"https://example.okta.com","clientId":"a1","appId":"a1",' +
                         '"protection":"SecretStore","vaultName":"OktaTestEnvironment",' +
                         '"secretName":"OktaTestEnvironment-key"}'
                     [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)
@@ -551,7 +647,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'kept-after.okta.json'
                     # A real record, read by the real code: a store that cannot be read refuses the
                     # secret too, so a pointer taken from an import of the whole credential is lost.
-                    $pointer = '{"orgUrl":"https://example.okta.com","clientId":"c","appId":"a",' +
+                    $pointer = '{"orgUrl":"https://example.okta.com","clientId":"a1","appId":"a1",' +
                         '"protection":"SecretStore","vaultName":"OktaTestEnvironment",' +
                         '"secretName":"OktaTestEnvironment-key"}'
                     [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)

@@ -2392,6 +2392,11 @@ A password policy named EdgeCase Short Expiry that does not carry the seed tag i
 somebody else's. It is neither applied nor tagged, so Remove-TestEnvironment does not
 delete it. FineGrainedPolicy then makes nothing and reports an error.
 
+The same goes for a user, group or computer that has one of the account names used here
+and is not under OU=EdgeCases. It is not changed and gets no member or rights, and the edge
+case that needs the name reports an error. The other edge cases are still made, and the
+error for each one that failed is written after the result.
+
 GOVERNANCE ATTRIBUTES AND extensionAttribute1-15
 
 A governance export keyed on extensionAttribute1-15 cannot be exercised in a forest

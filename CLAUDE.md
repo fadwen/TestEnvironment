@@ -630,9 +630,11 @@ about its protection refused - and each provider's `Export-<Provider>Credential`
 predates the shared shape and is read by the Okta wrapper alone. `Remove-TestCredentialRecord` is the
 one place a record and its vault secret are deleted, the secret first: the record is the only pointer
 to the secret, so one whose secret could not be removed is kept, and so is one that cannot be
-interpreted. So is one whose account the teardown could not delete, which the caller names with
-`-AccountNotDeleted`: the credential in it still works. The caller gives it the path, and `-VaultPassword` for a store with a password of its own,
-never the pointer. It reads that from the record's text and not through a provider's import, which
+interpreted. So is one whose account still exists, because the credential in it still works. The account
+that the record itself names decides, and the caller looks it up in the `-FindAccount` block: the record
+is kept for each host, so it can belong to an account of another prefix or label that the teardown never
+looked for, and a failed lookup or a record that names no account keeps it as well. The caller gives the
+path, and `-VaultPassword` for a store with a password of its own, never the pointer. It reads that from the record's text and not through a provider's import, which
 fetches the secret, so a locked store once read as a record with no pointer, and the Okta teardown
 deleted the file. `Unlock-TestSecretStore` holds the one list of default passwords that reading,
 removing and the two functions that set a vault up try, and it tries them on a locked store only:
