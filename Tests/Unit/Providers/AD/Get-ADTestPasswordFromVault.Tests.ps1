@@ -169,7 +169,10 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment -Parameters $caseArgs {
                 param($Arguments, $With, $Opened)
                 Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
-                Mock Unlock-TestSecretStore { throw 'Store file integrity check failed.' }
+                # The real function, because its message is the one a caller reads.
+                $script:RealUnlock = Get-Command -Name Unlock-TestSecretStore -CommandType Function
+                Mock Unlock-TestSecretStore { & $script:RealUnlock -VaultPassword $VaultPassword }
+                Mock Get-TestSecretStoreState { throw 'Store file integrity check failed.' }
                 Mock Get-SecretInfo { }
                 $readArgs = $Arguments + @{ VaultName = 'Lab'; ErrorAction = 'Continue' }
                 if ($With -eq 'with') {

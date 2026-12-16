@@ -399,7 +399,7 @@ Describe 'Remove-ADTestSecretVault' -Tag 'Unit', 'Private', 'Destructive', 'Safe
 
             It 'leaves the vault registered, with the reason, when nothing opens the store' {
                 InModuleScope TestEnvironment {
-                    Mock Unlock-TestSecretStore { throw 'The password is declined.' }
+                    Mock Unlock-TestSecretStore { throw 'The password is declined. Pass it with -VaultPassword.' }
 
                     $result = Remove-ADTestSecretVault -VaultName 'V' -Force
 
