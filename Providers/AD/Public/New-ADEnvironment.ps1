@@ -60,8 +60,12 @@
         Name of the secret vault to use when UseSecretStore is specified. Defaults to "ADTestEnvironment"
 
     .PARAMETER VaultPassword
-        Password for the secret vault when UseSecretStore is specified. If not provided,
-        will use "ADTestEnvironmentPassword" as the default to avoid prompting.
+        The password of the SecretStore, with -UseSecretStore. It opens a store that is locked, and a
+        store that was never set up gets it as its password. Without it the default passwords of this
+        module and the ones before it are tried on a locked store, and a new store has no password.
+        A new store is set up without a prompt. A locked store that is set to prompt asks for its
+        password at a console, also when one is given here; Unlock-SecretStore before the seed avoids
+        that. A store that exists without a password does not get one.
 
     .PARAMETER GlobalVault
         Create SecretStore vault at AllUsers scope instead of CurrentUser scope.

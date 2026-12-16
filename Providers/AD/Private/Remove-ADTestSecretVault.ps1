@@ -257,32 +257,15 @@
                             $resetTarget = 'SecretStore shared by every vault of this user'
                             $resetAction = 'Delete every secret in the store and reset it to no authentication'
                             if ($PSCmdlet.ShouldProcess($resetTarget, $resetAction)) {
-                                # Reset SecretStore using proper parameters
-                                try {
-                                    # Try to reset with the known default password and set to no authentication
-                                    $defaultPassword = Get-ADTestDefaultVaultPassword
-                                    $resetArgs = @{
-                                        Password = $defaultPassword
-                                        Authentication = 'None'
-                                        Interaction = 'None'
-                                        Force = $true
-                                        ErrorAction = 'Stop'
-                                    }
-                                    Reset-SecretStore @resetArgs
-                                    Write-Verbose "SecretStore reset with known password to no authentication"
-                                } catch {
-                                    # If that fails, try resetting to no authentication
-                                    # without specifying the current password
-                                    Write-Verbose "Trying alternative reset method: $($_.Exception.Message)"
-                                    $fallbackArgs = @{
-                                        Authentication = 'None'
-                                        Interaction = 'None'
-                                        Force = $true
-                                        ErrorAction = 'Stop'
-                                    }
-                                    Reset-SecretStore @fallbackArgs
-                                    Write-Verbose "SecretStore reset to no authentication"
+                                # A reset needs no password, also for a store that is locked, and
+                                # SecretStore refuses one together with no authentication.
+                                $resetArgs = @{
+                                    Authentication = 'None'
+                                    Interaction = 'None'
+                                    Force = $true
+                                    ErrorAction = 'Stop'
                                 }
+                                Reset-SecretStore @resetArgs
 
                                 $result.SecretStoreReset = $true
                                 Write-Verbose ("Successfully reset SecretStore configuration (no authentication " +

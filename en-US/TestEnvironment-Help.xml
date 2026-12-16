@@ -3368,8 +3368,12 @@ specified, triggers SecretStore orchestration after account creation.</maml:para
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="1" aliases="none">
         <maml:name>VaultPassword</maml:name>
         <maml:description>
-          <maml:para>Password for the secret vault when UseSecretStore is specified. If not provided, will use
-"ADTestEnvironmentPassword" as the default to avoid prompting.</maml:para>
+          <maml:para>The password of the SecretStore, with -UseSecretStore. It opens a store that is locked, and a store
+that was never set up gets it as its password. Without it the default passwords of this module and
+the ones before it are tried on a locked store, and a new store has no password. A new store is set
+up without a prompt. A locked store that is set to prompt asks for its password at a console, also
+when one is given here; Unlock-SecretStore before the call avoids that. A store that exists without a
+password does not get one.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.Security.SecureString</command:parameterValue>
         <dev:type>
