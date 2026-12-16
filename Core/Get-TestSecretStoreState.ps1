@@ -25,8 +25,9 @@
         says whether there is a store, so reading the state never prompts for a new one.
 
         A locked store that is set to prompt asks for its password, and where nobody can be asked,
-        the error is that of the prompt. It means locked. Every other failure says nothing about whether the store was set up: it ends the function with
-        SecretStore's own error, so that no caller configures or resets a store it could not read.
+        the error is that of the prompt. It means locked. Every other failure says nothing about
+        whether the store was set up: it ends the function with SecretStore's own error, so that no
+        caller configures or resets a store it could not read.
 
     .INPUTS
         None.
