@@ -443,6 +443,41 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            It 'counts an object that a repeated DELETE no longer finds as removed, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $script:Deletes = [System.Collections.Generic.List[string]]::new()
+                    Mock Invoke-OktaRequest {
+                        $script:Deletes.Add($Path)
+                        if ($IgnoreStatus -notcontains 404) { throw "Okta DELETE $Path failed with HTTP 404" }
+                    } -ParameterFilter { $Method -eq 'DELETE' }
+                    # A user who went between the listing and here cannot be deactivated either.
+                    Mock Invoke-OktaRequest {
+                        if ($IgnoreStatus -notcontains 404) { throw "Okta POST $Path failed with HTTP 404" }
+                    } -ParameterFilter { $Path -eq '/api/v1/users/u1/lifecycle/deactivate' }
+                    Mock Get-OktaSeededApp {
+                        if ($ConfirmPreference -ne 'None') { return @() }
+                        if ($IncludeServiceApp) {
+                            return [PSCustomObject]@{ id = 'a1'; label = 'OKTALAB Automation'; status = 'ACTIVE' }
+                        }
+                        [PSCustomObject]@{ id = 'a2'; label = 'OKTALAB-Payroll'; status = 'ACTIVE' }
+                    }
+
+                    $result = Remove-OktaEnvironment -Force -PassThru -ErrorAction $Preference
+
+                    # One of each type the teardown deletes: the test would pass on a type it never reached.
+                    foreach ($type in 'EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'GroupRules',
+                        'Users', 'Groups', 'Apps', 'ServiceApp', 'LinkedObjects', 'UserTypes') {
+                        @($result.$type.Errors) | Should-BeCollection -Count 0 -Because $type
+                        @($result.$type.Removed).Count | Should-BeGreaterThan 0 -Because $type
+                    }
+                    $script:Deletes.Count | Should-BeGreaterThan 10
+                }
+            }
+
             It 'hands -VaultPassword to the removal of the record' {
                 InModuleScope TestEnvironment {
                     $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'

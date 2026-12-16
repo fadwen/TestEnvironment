@@ -31,7 +31,8 @@ Describe 'Revoke-OktaApiToken' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
 
                 $revoked | Should-BeTrue
                 Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/api-tokens/00T4abc'
+                    $Method -eq 'DELETE' -and $Path -eq '/api/v1/api-tokens/00T4abc' -and
+                    $IgnoreStatus -contains 404
                 }
             }
         }

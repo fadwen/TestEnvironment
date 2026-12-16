@@ -277,6 +277,36 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
                 }
             }
 
+            It 'takes a 404 as done for a DELETE that was carried out and then repeated' {
+                # A gateway answers 502 after the object has gone, so the second DELETE finds nothing.
+                InModuleScope TestEnvironment {
+                    $script:Answers = [System.Collections.Generic.Queue[int]]::new([int[]](502, 404, 502, 404, 403))
+                    Mock Start-Sleep { }
+                    Mock Invoke-WebRequest {
+                        $status = $script:Answers.Dequeue()
+                        $exception = [System.Exception]::new("status $status")
+                        $response = [PSCustomObject]@{ StatusCode = $status; Headers = @{} }
+                        $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response
+                        throw [System.Management.Automation.ErrorRecord]::new(
+                            $exception, 'Refused', 'InvalidOperation', $null)
+                    }
+                    $requestArgs = @{
+                        Method = 'DELETE'
+                        Path = '/api/v1/groups/g1'
+                        Connection = $script:TestConnection
+                        WarningAction = 'SilentlyContinue'
+                    }
+
+                    Invoke-OktaRequest @requestArgs -IgnoreStatus 404 | Should-BeNull
+                    Should-Invoke Invoke-WebRequest -Times 2 -Exactly
+
+                    # Without the parameter it is still a failure, and so is any other status.
+                    { Invoke-OktaRequest @requestArgs } | Should-Throw -ExceptionMessage '*HTTP 404*'
+                    { Invoke-OktaRequest @requestArgs -IgnoreStatus 404 } |
+                        Should-Throw -ExceptionMessage '*HTTP 403*'
+                }
+            }
+
             It 'does not retry a client error' {
                 # Retrying a 400 five times turns one clear failure into five identical ones and
                 # multiplies the rate limit cost of a bad request by five.

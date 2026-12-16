@@ -44,6 +44,11 @@
         Connection hashtable to use instead of the module's active connection. Used by
         Connect-OktaEnvironment to validate credentials before storing them.
 
+    .PARAMETER IgnoreStatus
+        HTTP statuses to treat as an empty result rather than a failure. A DELETE names 404: an
+        object that is gone is what it asked for, and a DELETE that worked and lost its reply is
+        sent again and answered that way.
+
     .PARAMETER MaxRetry
         Attempts made against a rate limit or a server error before giving up
 
@@ -90,6 +95,9 @@
 
         [Parameter()]
         [hashtable]$Connection,
+
+        [Parameter()]
+        [int[]]$IgnoreStatus = @(),
 
         [Parameter()]
         [ValidateRange(1, 10)]
@@ -142,6 +150,11 @@
                 $statusCode = 0
                 if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) {
                     try { $statusCode = [int]$_.Exception.Response.StatusCode } catch { $statusCode = 0 }
+                }
+
+                if ($IgnoreStatus -contains $statusCode) {
+                    Write-Verbose "Okta $Method $Path answered HTTP $statusCode, which the caller ignores"
+                    return $null
                 }
 
                 $retryable = ($statusCode -eq 429 -or $statusCode -ge 500)

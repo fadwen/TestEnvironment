@@ -265,6 +265,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta teardown no longer reports an object that is gone as a failure.** When Okta, or a gateway in
+  front of it, deleted an object and then answered with a server error, the repeated request answered
+  404 and the object was listed in `Errors`. It now counts as removed. Replacing the service app
+  with `-Force` and revoking an API token take a 404 the same way. (#351)
+
 - **The AD edge cases no longer take over a password policy that somebody else made.** Every run of
   `New-ADTestEdgeCase`, whatever `-EdgeCase` named, put the seed tag on a policy called `EdgeCase Short
   Expiry`, and the next teardown deleted it. The policy is now tagged as it is created, and one
