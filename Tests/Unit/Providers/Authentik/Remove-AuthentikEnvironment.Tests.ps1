@@ -233,7 +233,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                     $script:HiddenRoles = [System.Collections.Generic.List[int]]::new()
                     foreach ($key in 55, 56) { $script:Accounts.Add($key); $script:HiddenRoles.Add($key) }
                     # What the deletion of the outpost or account with that key does besides working.
-                    $script:Outcome = @{}
+                    $script:DeleteOutcome = @{}
                     $script:AccountReadFails = $false
                     $script:RoleListFails = $false
                     $script:RefusedRole = @()
@@ -263,11 +263,11 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                             if ($script:RefusedRole -contains $key) { throw "HTTP 500 for $key" }
                             if (-not $script:Accounts.Contains($key)) { $null = $script:HiddenRoles.Remove($key) }
                         } else {
-                            if ($script:Outcome[$key] -eq 'Refused') { throw 'HTTP 500' }
+                            if ($script:DeleteOutcome[$key] -eq 'Refused') { throw 'HTTP 500' }
                             $null = $script:Accounts.Remove($key)
-                            if ($script:Outcome[$key] -eq 'WorkedWithError') { throw 'HTTP 500' }
+                            if ($script:DeleteOutcome[$key] -eq 'WorkedWithError') { throw 'HTTP 500' }
                             # The second DELETE, after the reply to the first was lost.
-                            if ($script:Outcome[$key] -eq 'ReplyLost' -and $IgnoreStatus -notcontains 404) {
+                            if ($script:DeleteOutcome[$key] -eq 'ReplyLost' -and $IgnoreStatus -notcontains 404) {
                                 throw 'HTTP 404'
                             }
                         }
@@ -308,7 +308,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                     param($Of, $Outcome, $Left, $Errors, $Preference)
                     if ($Of -eq 'user') { Mock Get-AuthentikSeededObject $script:SeededUsers }
                     # The first one fails, so that under Stop its error comes before the second.
-                    $script:Outcome[55] = $Outcome
+                    $script:DeleteOutcome[55] = $Outcome
                     $teardown = { Remove-AuthentikEnvironment -Force -ErrorAction $Preference 2>&1 }
 
                     if ($Preference -eq 'Stop' -and $Errors -gt 0) {
@@ -328,8 +328,8 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
                     param($Preference)
-                    $script:Outcome[55] = 'WorkedWithError'
-                    $script:Outcome[56] = 'WorkedWithError'
+                    $script:DeleteOutcome[55] = 'WorkedWithError'
+                    $script:DeleteOutcome[56] = 'WorkedWithError'
                     $script:AccountReadFails = $true
                     $expected = '*ak-managed-role--user-55, ak-managed-role--user-56*by hand*HTTP 503*'
 
