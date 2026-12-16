@@ -1,7 +1,7 @@
 function Get-TestSecretStoreConfiguration {
     <#
     .SYNOPSIS
-    Reads the configuration of the SecretStore without asking anyone for its password
+        Reads the configuration of the SecretStore without a password prompt
 
     .DESCRIPTION
     Get-SecretStoreConfiguration asks for the password of a store that is locked and set to
