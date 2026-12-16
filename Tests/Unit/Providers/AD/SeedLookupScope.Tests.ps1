@@ -39,7 +39,7 @@ BeforeDiscovery {
         @{ Name = 'New-ADTestDevice'; LookupCount = 1 }
         @{ Name = 'New-ADTestServiceAccount'; LookupCount = 1 }
         @{ Name = 'New-ADTestPasswordPolicy'; LookupCount = 1 }
-        @{ Name = 'New-ADTestEdgeCase'; LookupCount = 1 }
+        @{ Name = 'New-ADTestEdgeCase'; LookupCount = 0 }
     )
 }
 
