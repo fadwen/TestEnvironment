@@ -55,9 +55,10 @@
 
         Security Notes:
         - A new store has no password unless -VaultPassword is given. SecretStore encrypts its file
-          in both cases.
+          in both cases, but without a password the permissions of the file are what protects it, and
+          an administrator of the computer can get past those.
         - The vault is registered for the current user. SecretStore has no store or vault for a
-          computer, so nobody else can read the passwords.
+          computer.
     #>
 
     # Exception to FUN-30: the one caller, Save-ADTestServiceAccountPassword, asks ShouldProcess
