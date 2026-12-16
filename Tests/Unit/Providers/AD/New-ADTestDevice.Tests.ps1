@@ -145,6 +145,33 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'counts the owner of a device that exists when the second attempt writes it, and no other' {
+            InModuleScope TestEnvironment {
+                # WS-01 exists, and its owner is lost once. WS-02 is made by this run and loses its own.
+                $script:Made.Add('ZZ-TEST-WS-01')
+                Mock Get-ADUser { [PSCustomObject]@{ Name = 'Ada Byron'; DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local'; adminDescription = 'ZZ-TEST-seed' } }
+                Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=computer)' } {
+                    [PSCustomObject]@{ Name = 'ZZ-TEST-WS-01'; DistinguishedName = 'CN=ZZ-TEST-WS-01,DC=lab,DC=local'; managedBy = $null; adminDescription = 'ZZ-TEST-seed' }
+                }
+                Mock Set-ADObject { throw 'Unable to contact the server.' }
+                $script:NewOwnerFailuresLeft = 1
+                Mock Set-ADComputer -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-02' } {
+                    if ($script:NewOwnerFailuresLeft -gt 0) {
+                        $script:NewOwnerFailuresLeft--
+                        throw 'Unable to contact the server.'
+                    }
+                }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 0
+                Should-Invoke Set-ADComputer -Times 1 -Exactly -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-01' }
+                Should-Invoke Set-ADComputer -Times 2 -Exactly -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-02' }
+                $r.OwnersUpdated | Should-Be 1
+                $r.CreatedDevices | Should-Be 1
+            }
+        }
+
         It 'writes the owner again when the first attempt lost its connection' {
             InModuleScope TestEnvironment {
                 $script:OwnerFailuresLeft = 1

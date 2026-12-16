@@ -14,9 +14,9 @@ function Test-ADEnvironment {
         there and govern nobody. Reading password policies takes an account with the right to, and
         for one without it they are all missing.
 
-        The owner the data names for each computer and group, and the manager of each service account,
-        is compared as well. The directory clears all three when the person is deleted, so an object can
-        be there and belong to nobody.
+        The manager the data names for each user and service account, and the owner of each computer and
+        group, is compared as well. The directory clears all four when that person is deleted, so an
+        object can be there and belong to nobody.
 
         The DNS zones are the seed's when their directory object carries the tag. Every record the
         data describes should be in them, judged on what is missing only. A zone whose records cannot
@@ -99,7 +99,7 @@ function Test-ADEnvironment {
 
     # --- Users and service accounts --------------------------------------------------------
     $userRows = & $read 'ADUsers.csv'
-    $users = & $search Get-ADUser 'Users' 'user'
+    $users = & $search Get-ADUser 'Users' 'user' 'Manager'
     $expected = @($userRows | ForEach-Object { $_.SamAccountName })
     $found = @($users | ForEach-Object { [string]$_.SamAccountName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
@@ -161,6 +161,13 @@ function Test-ADEnvironment {
             '{0} <- {1}' -f $Name, $loginByDn[[string]$OwnerDn]
         }
     }
+    $pairs = @{
+        Expected = @($userRows | ForEach-Object { & $expectedOwner $_.SamAccountName $_.Manager })
+        Found = @($users | ForEach-Object { & $foundOwner $_.SamAccountName $_.Manager })
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
     $pairs = @{
         Expected = @($deviceRows | ForEach-Object { & $expectedOwner (& $prefixed $_.DeviceName) $_.AssignedUser })
         Found = @($computers | ForEach-Object { & $foundOwner $_.Name $_.ManagedBy })

@@ -269,8 +269,8 @@ All notable changes to this module are recorded here. Format follows
   The directory clears those links when the person is deleted. `Repair-TestEnvironment` created the
   person and reported success while everything they owned stayed without an owner, and the group filled
   from the owners of mobile devices stayed one short. `Test-TestEnvironment` now has the checks
-  `Computer owners`, `Group owners` and `Service account managers`, and the seed steps write an owner
-  that differs from the data on an object that exists. (#333)
+  `Computer owners`, `Group owners`, `Service account managers` and `User managers`, and the seed steps
+  write an owner that differs from the data on an object that exists. (#333)
 
 - **Replacing the Authentik service account with `-Force` no longer leaves its hidden role behind.**
   Authentik can give an account a role named `ak-managed-role--user-<key>`, which stays when the

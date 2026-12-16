@@ -87,6 +87,7 @@
                 })
             $ownerUpdate = Update-ADTestOwner -Row $ownerRows -ObjectClass computer -Container Devices
             foreach ($failure in $ownerUpdate.Failures) { $script:Errors.Add($failure.Exception.Message) }
+            $ownersUpdated = @($ownerUpdate.Updated).Count
 
             # Group devices into batches
             $deviceBatches = @(Split-ADTestBatch -InputObject $devices -Size $BatchSize)
@@ -171,6 +172,7 @@
                         $batchResults = @{
                             Created = 0
                             Skipped = 0
+                            OwnersSet = [System.Collections.Generic.List[string]]::new()
                             OwnersNotFound = [System.Collections.Generic.List[string]]::new()
                             Errors = [System.Collections.Generic.List[string]]::new()
                         }
@@ -319,6 +321,7 @@
                                                     ManagedBy = $assignedUser.DistinguishedName
                                                 }
                                                 Set-ADComputer @setADComputerArgs1
+                                                $batchResults.OwnersSet.Add($device.DeviceName)
                                                 Write-Verbose ("Set managed by for $($device.DeviceName): " +
                                                     "$($device.AssignedUser)")
                                             } else {
@@ -412,6 +415,9 @@
                     $script:DevicesCreated += $retry.Result.Created
                     $owners = [string[]]@($retry.Result.OwnersNotFound | Where-Object { $_ })
                     $script:OwnersNotFound.AddRange($owners)
+                    # The retry also finishes devices this run made, whose owner is not an update.
+                    $failedLabels = @($ownerUpdate.Failures | ForEach-Object { $_.TargetObject })
+                    $ownersUpdated += @($retry.Result.OwnersSet | Where-Object { $_ -in $failedLabels }).Count
                 }
             }
 
@@ -425,7 +431,7 @@
                 BatchesProcessed = $deviceBatches.Count
                 BatchSize = $BatchSize
                 ThrottleLimit = $ThrottleLimit
-                OwnersUpdated = @($ownerUpdate.Updated).Count
+                OwnersUpdated = $ownersUpdated
                 OwnersNotFound = $script:OwnersNotFound.ToArray()
                 Errors = $script:Errors.ToArray()
             }
