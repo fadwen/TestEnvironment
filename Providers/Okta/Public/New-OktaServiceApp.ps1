@@ -251,7 +251,7 @@
                 } catch {
                     Write-Verbose "App $($app.id) was already inactive."
                 }
-                $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
+                $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
                 Write-Verbose "Deleted existing app $($app.id)"
             }
         }

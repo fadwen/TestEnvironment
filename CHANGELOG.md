@@ -265,6 +265,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta teardown no longer reports an object that is gone as a failure.** When Okta, or a gateway in
+  front of it, deleted an object and then answered with a server error, the repeated request answered
+  404 and the object was listed in `Errors`. It now counts as removed. Replacing the service app
+  with `-Force` and revoking an API token take a 404 the same way. A user whose deactivation worked
+  and lost its reply is deleted as well, not reported as a failure. (#351)
+
+- **A dropped connection to Okta no longer ends a read or a deletion.** The request is sent again, as it
+  was after a server error and as the Authentik provider does. A request that creates or
+  changes something is still sent once, because it may already have done its work. (#351)
+
 - **The AD edge cases no longer take over objects that somebody else made.** Every run of
   `New-ADTestEdgeCase`, whatever `-EdgeCase` named, put the seed tag on a password policy called
   `EdgeCase Short Expiry`, and the next teardown deleted it. A group, user or computer anywhere in the

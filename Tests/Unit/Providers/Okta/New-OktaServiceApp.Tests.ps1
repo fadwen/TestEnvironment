@@ -164,7 +164,8 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                         $Path -eq '/api/v1/apps/existing1/lifecycle/deactivate'
                     }
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/existing1'
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/existing1' -and
+                        $IgnoreStatus -contains 404
                     }
                 }
             }

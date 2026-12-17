@@ -229,7 +229,7 @@
                             Write-Verbose "$($item.name) was already inactive."
                         }
                     }
-                    $null = Invoke-OktaRequest -Method DELETE -Path "$($sweep.Path)/$($item.id)"
+                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "$($sweep.Path)/$($item.id)"
                     $results.($sweep.Key).Removed.Add($item.name)
                 } catch {
                     $results.($sweep.Key).Errors.Add("$($item.name): $($_.Exception.Message)")
@@ -261,7 +261,8 @@
                     } catch {
                         Write-Verbose "Rule $($rule.name) was already inactive."
                     }
-                    $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/groups/rules/$($rule.id)"
+                    $rulePath = "/api/v1/groups/rules/$($rule.id)"
+                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path $rulePath
                     $results.GroupRules.Removed.Add($rule.name)
                 } catch {
                     $results.GroupRules.Errors.Add("$($rule.name): $($_.Exception.Message)")
@@ -292,10 +293,25 @@
                         $requestArgs = @{
                             Method = 'POST'
                             Path = "/api/v1/users/$($user.id)/lifecycle/deactivate"
+                            IgnoreStatus = 404
                         }
-                        $null = Invoke-OktaRequest @requestArgs
+                        try {
+                            $null = Invoke-OktaRequest @requestArgs
+                        } catch {
+                            # A deactivation that worked and lost its reply is sent again and refused,
+                            # so the user is read. One that is still active keeps its error, because
+                            # the DELETE would only deactivate it and it would be counted as removed.
+                            $refusal = $_
+                            $requestArgs = @{
+                                Method = 'GET'
+                                Path = "/api/v1/users/$($user.id)"
+                                IgnoreStatus = 404
+                            }
+                            try { $current = Invoke-OktaRequest @requestArgs } catch { throw $refusal }
+                            if ($null -ne $current -and $current.status -ne 'DEPROVISIONED') { throw $refusal }
+                        }
                     }
-                    $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/users/$($user.id)"
+                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/users/$($user.id)"
                     $results.Users.Removed.Add($login)
                 } catch {
                     $results.Users.Errors.Add("$login`: $($_.Exception.Message)")
@@ -319,7 +335,7 @@
                 if (-not $PSCmdlet.ShouldProcess($name, 'Delete Okta group')) { continue }
 
                 try {
-                    $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/groups/$($group.id)"
+                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/groups/$($group.id)"
                     $results.Groups.Removed.Add($name)
                 } catch {
                     $results.Groups.Errors.Add("$name`: $($_.Exception.Message)")
@@ -353,7 +369,7 @@
                     } catch {
                         Write-Verbose "App $($app.label) was already inactive."
                     }
-                    $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
+                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
                     $results.Apps.Removed.Add($app.label)
                 } catch {
                     $results.Apps.Errors.Add("$($app.label): $($_.Exception.Message)")
@@ -396,7 +412,7 @@
                     } catch {
                         Write-Verbose "App $($app.label) was already inactive."
                     }
-                    $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
+                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
                     $removedAppIds.Add($app.id)
                     $results.ServiceApp.Removed.Add($app.label)
                 } catch {
@@ -419,12 +435,8 @@
                             if (-not $found.appId) { throw 'The file does not name its app.' }
                             if ($removedAppIds -contains $found.appId) { return }
                             $appPath = '/api/v1/apps/{0}' -f [uri]::EscapeDataString($found.appId)
-                            try {
-                                $left = Invoke-OktaRequest -Method GET -Path $appPath
-                            } catch {
-                                if ($_.Exception.Message -match 'HTTP 404') { return }
-                                throw
-                            }
+                            $left = Invoke-OktaRequest -Method GET -Path $appPath -IgnoreStatus 404
+                            if ($null -eq $left) { return }
                             if ($left.label) { $left.label } else { $found.appId }
                         }
                         # What could not be removed keeps its file, and the error is written after
@@ -490,6 +502,7 @@
                     $requestArgs = @{
                         Method = 'DELETE'
                         Path = "/api/v1/meta/schemas/user/linkedObjects/$primaryName"
+                        IgnoreStatus = 404
                     }
                     $null = Invoke-OktaRequest @requestArgs
                     $results.LinkedObjects.Removed.Add($primaryName)
@@ -535,7 +548,12 @@
                 $deleted = $false
                 foreach ($attempt in 1..2) {
                     try {
-                        $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/meta/types/user/$($ownedType.id)"
+                        $requestArgs = @{
+                            Method = 'DELETE'
+                            Path = "/api/v1/meta/types/user/$($ownedType.id)"
+                            IgnoreStatus = 404
+                        }
+                        $null = Invoke-OktaRequest @requestArgs
                         $deleted = $true
                         break
                     } catch {

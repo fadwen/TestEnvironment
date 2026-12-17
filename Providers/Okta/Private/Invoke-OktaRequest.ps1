@@ -44,8 +44,14 @@
         Connection hashtable to use instead of the module's active connection. Used by
         Connect-OktaEnvironment to validate credentials before storing them.
 
+    .PARAMETER IgnoreStatus
+        HTTP statuses to treat as an empty result rather than a failure. A DELETE names 404: an
+        object that is gone is what it asked for, and a DELETE that worked and lost its reply is
+        sent again and answered that way.
+
     .PARAMETER MaxRetry
-        Attempts made against a rate limit or a server error before giving up
+        Attempts made against a rate limit, a server error or, for a GET or a DELETE, a dropped
+        connection before giving up
 
     .INPUTS
         None.
@@ -90,6 +96,9 @@
 
         [Parameter()]
         [hashtable]$Connection,
+
+        [Parameter()]
+        [int[]]$IgnoreStatus = @(),
 
         [Parameter()]
         [ValidateRange(1, 10)]
@@ -144,7 +153,19 @@
                     try { $statusCode = [int]$_.Exception.Response.StatusCode } catch { $statusCode = 0 }
                 }
 
-                $retryable = ($statusCode -eq 429 -or $statusCode -ge 500)
+                if ($IgnoreStatus -contains $statusCode) {
+                    Write-Verbose "Okta $Method $Path answered HTTP $statusCode, which the caller ignores"
+                    return $null
+                }
+
+                # A failure with no status is a connection that dropped or was never made. It is
+                # retried only for the verbs that are safe to repeat: a GET reads the same thing
+                # twice and a DELETE that already happened answers 404, but a POST or PUT repeated
+                # after a lost reply can do its work a second time. A refused redirect has no status
+                # either, and asking again gets the same answer.
+                $redirectRefused = $_.FullyQualifiedErrorId -like 'TestWebRequestRedirectRefused*'
+                $retryable = ($statusCode -eq 429 -or $statusCode -ge 500) -or
+                ($statusCode -eq 0 -and -not $redirectRefused -and $Method -in 'GET', 'DELETE')
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # The constructor takes the message and the inner exception as two
                     # arguments, so the caller can read the original failure from
@@ -172,7 +193,12 @@
                     Write-Verbose "No usable X-Rate-Limit-Reset header; backing off instead."
                 }
 
-                Write-Warning ("Okta returned HTTP $statusCode for $Method $Path. " +
+                $reason = if ($statusCode) {
+                    "returned HTTP $statusCode"
+                } else {
+                    "could not be reached ($($_.Exception.Message))"
+                }
+                Write-Warning ("Okta $reason for $Method $Path. " +
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds
             }

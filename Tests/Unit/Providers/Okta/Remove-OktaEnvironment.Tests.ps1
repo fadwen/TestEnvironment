@@ -285,6 +285,36 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            It 'reads a user whose deactivation was refused again: <Case>' -ForEach @(
+                @{ Case = 'deactivated after all'; Reply = 'DEPROVISIONED'; Deleted = 1 }
+                @{ Case = 'gone'; Reply = ''; Deleted = 1 }
+                @{ Case = 'still active'; Reply = 'ACTIVE'; Deleted = 0 }
+                @{ Case = 'not readable'; Reply = 'refused'; Deleted = 0 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Reply = $Reply; Deleted = $Deleted } {
+                    param($Reply, $Deleted)
+                    $script:Reply = $Reply
+                    Mock Invoke-OktaRequest { throw 'Okta POST failed with HTTP 403: E0000001' } -ParameterFilter {
+                        $Method -eq 'POST' -and $Path -eq '/api/v1/users/u1/lifecycle/deactivate'
+                    }
+                    Mock Invoke-OktaRequest {
+                        if ($script:Reply -eq 'refused') { throw 'Okta GET failed with HTTP 502' }
+                        if ($script:Reply) { [PSCustomObject]@{ id = 'u1'; status = $script:Reply } }
+                    } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/api/v1/users/u1' -and $IgnoreStatus -contains 404
+                    }
+
+                    $result = Remove-OktaEnvironment -Force -PassThru -ErrorAction SilentlyContinue
+
+                    Should-Invoke Invoke-OktaRequest -Times $Deleted -Exactly -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
+                    }
+                    @($result.Users.Removed) | Should-BeCollection -Count $Deleted
+                    @($result.Users.Errors) | Should-BeCollection -Count (1 - $Deleted)
+                    if (-not $Deleted) { $result.Users.Errors[0] | Should-BeLikeString '*POST failed with HTTP 403*' }
+                }
+            }
+
             It 'deactivates a group rule before deleting it' {
                 InModuleScope TestEnvironment {
                     $null = Remove-OktaEnvironment -Force
@@ -430,8 +460,8 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 InModuleScope TestEnvironment {
                     $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'account-gone.json'
                     [System.IO.File]::WriteAllText($script:CredentialFile, '{"appId":"a1"}')
-                    Mock Invoke-OktaRequest { throw 'Okta GET failed with HTTP 404: Not found' } -ParameterFilter {
-                        $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a1'
+                    Mock Invoke-OktaRequest { } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a1' -and $IgnoreStatus -contains 404
                     }
                     Mock Get-OktaCredentialPath { $script:CredentialFile }
                     Mock Get-OktaSeededApp { @() }
@@ -447,6 +477,41 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     @($result.ServiceApp.Errors) | Should-BeCollection -Count 0
                     @($result.ServiceApp.Removed) | Should-BeCollection -Count 1
                     $result.ServiceApp.Removed[0] | Should-Be $script:CredentialFile
+                }
+            }
+
+            It 'counts an object that a repeated DELETE no longer finds as removed, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $script:Deletes = [System.Collections.Generic.List[string]]::new()
+                    Mock Invoke-OktaRequest {
+                        $script:Deletes.Add($Path)
+                        if ($IgnoreStatus -notcontains 404) { throw "Okta DELETE $Path failed with HTTP 404" }
+                    } -ParameterFilter { $Method -eq 'DELETE' }
+                    # A user who went between the listing and here cannot be deactivated either.
+                    Mock Invoke-OktaRequest {
+                        if ($IgnoreStatus -notcontains 404) { throw "Okta POST $Path failed with HTTP 404" }
+                    } -ParameterFilter { $Path -eq '/api/v1/users/u1/lifecycle/deactivate' }
+                    Mock Get-OktaSeededApp {
+                        if ($ConfirmPreference -ne 'None') { return @() }
+                        if ($IncludeServiceApp) {
+                            return [PSCustomObject]@{ id = 'a1'; label = 'OKTALAB Automation'; status = 'ACTIVE' }
+                        }
+                        [PSCustomObject]@{ id = 'a2'; label = 'OKTALAB-Payroll'; status = 'ACTIVE' }
+                    }
+
+                    $result = Remove-OktaEnvironment -Force -PassThru -ErrorAction $Preference
+
+                    # One of each type the teardown deletes: the test would pass on a type it never reached.
+                    foreach ($type in 'EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'GroupRules',
+                        'Users', 'Groups', 'Apps', 'ServiceApp', 'LinkedObjects', 'UserTypes') {
+                        @($result.$type.Errors) | Should-BeCollection -Count 0 -Because $type
+                        @($result.$type.Removed).Count | Should-BeGreaterThan 0 -Because $type
+                    }
+                    $script:Deletes.Count | Should-BeGreaterThan 10
                 }
             }
 
@@ -484,7 +549,10 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     Mock Get-OktaCredentialPath { $script:CredentialFile }
                     Mock Invoke-OktaRequest {
                         if ($script:Reply -eq 'refused') { throw 'Okta GET failed with HTTP 502' }
-                        if ($script:Reply -eq 'gone') { throw 'Okta GET failed with HTTP 404: Not found' }
+                        if ($script:Reply -eq 'gone') {
+                            if ($IgnoreStatus -contains 404) { return }
+                            throw 'Okta GET failed with HTTP 404: Not found'
+                        }
                         [PSCustomObject]@{ id = 'a7'; label = 'Nightly seeding' }
                     } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a7' }
 

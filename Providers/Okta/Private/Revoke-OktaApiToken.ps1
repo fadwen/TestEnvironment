@@ -47,7 +47,7 @@
         return $false
     }
 
-    $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/api-tokens/$TokenId"
+    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/api-tokens/$TokenId"
 
     Write-Verbose "Revoked API token $label."
     return $true
