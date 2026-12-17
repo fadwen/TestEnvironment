@@ -253,9 +253,9 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment -Parameters $case {
                 param($EdgeCase, $Command, $Target, $Lost)
                 # Only the call whose arguments name the target is refused; without one, every call.
-                $script:Target = $Target
+                $script:RefusedArgument = $Target
                 Mock $Command { Write-Error 'Access is denied.' } -ParameterFilter {
-                    "$($PesterBoundParameters.Values)".Contains($script:Target)
+                    "$($PesterBoundParameters.Values)".Contains($script:RefusedArgument)
                 }
                 $result = New-ADTestEdgeCase -EdgeCase $EdgeCase -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
@@ -287,9 +287,9 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ EdgeCase = $EdgeCase; Unit = $Unit; Command = $Command } {
                 param($EdgeCase, $Unit, $Command)
-                $script:Target = $Unit
+                $script:RefusedArgument = $Unit
                 Mock $Command { Write-Error 'Access is denied.' } -ParameterFilter {
-                    "$($PesterBoundParameters.Values)".Contains($script:Target)
+                    "$($PesterBoundParameters.Values)".Contains($script:RefusedArgument)
                 }
 
                 $received = @(New-ADTestEdgeCase -EdgeCase $EdgeCase -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
@@ -355,9 +355,9 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             }
             InModuleScope TestEnvironment -Parameters $case {
                 param($Command, $Target, $Preference, $Id, $Message)
-                $script:Target = $Target
+                $script:RefusedArgument = $Target
                 Mock $Command { Write-Error 'Access is denied.' } -ParameterFilter {
-                    "$($PesterBoundParameters.Values)".Contains($script:Target)
+                    "$($PesterBoundParameters.Values)".Contains($script:RefusedArgument)
                 }
                 $received = [System.Collections.Generic.List[object]]::new()
                 $caught = $null
