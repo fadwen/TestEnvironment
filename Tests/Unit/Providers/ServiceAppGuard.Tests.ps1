@@ -13,7 +13,7 @@
 
 BeforeDiscovery {
     # What every error after the application exists says: which one was left, and how to replace it.
-    $leftBehind = "*'ZZ-TEST-*' (a1) was left in the tenant; run again with -Force to replace it.*"
+    $script:LeftBehind = "*'ZZ-TEST-*' (a1) was left in the tenant; run again with -Force to replace it.*"
 }
 
 BeforeAll {
@@ -144,26 +144,26 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             }
             @{ Command = 'New-EntraServiceApp'; Case = 'the certificate is refused'
                 AppArgs = @{}; Fails = 'PATCH /applications/app1'; Id = 'EntraServiceAppCertificateNotAttached'
-                Writes = @('POST /applications', 'PATCH /applications/app1'); Says = $leftBehind
+                Writes = @('POST /applications', 'PATCH /applications/app1'); Says = $script:LeftBehind
             }
             @{ Command = 'New-EntraServiceApp'; Case = 'the service principal is refused'
                 AppArgs = @{}; Fails = 'POST /servicePrincipals'; Id = 'EntraServicePrincipalNotCreated'
-                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals'); Says = $leftBehind
+                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals'); Says = $script:LeftBehind
             }
             @{ Command = 'New-EntraServiceApp'; Case = 'the vault refuses the key'
                 AppArgs = @{ UseSecretStore = $true }; VaultUsable = $true; Fails = 'VAULT'; Id = 'EntraServiceAppKeyNotStored'
                 Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals',
-                    'VAULT'); Says = $leftBehind
+                    'VAULT'); Says = $script:LeftBehind
             }
             @{ Command = 'New-EntraServiceApp'; Case = 'the certificate store refuses the key'
                 AppArgs = @{}; Fails = 'STORE'; Id = 'EntraServiceAppKeyNotStored'
                 Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals',
-                    'STORE'); Says = $leftBehind
+                    'STORE'); Says = $script:LeftBehind
             }
             @{ Command = 'New-EntraServiceApp'; Case = 'the record cannot be written'
                 AppArgs = @{}; Fails = 'RECORD'; Id = 'EntraServiceAppRecordNotWritten'
                 Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals',
-                    'STORE', 'RECORD'); Says = $leftBehind
+                    'STORE', 'RECORD'); Says = $script:LeftBehind
             }
         ) {
             $script:Shell.Commands.Clear()
