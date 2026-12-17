@@ -45,12 +45,15 @@ function Remove-AuthentikEnvironment {
 
     .PARAMETER RemoveCredentialFile
         With -RemoveServiceAccount, also delete the credential record and the vault secret it
-        names. The secret goes first. A secret that cannot be removed keeps its record, which is
-        the only pointer to it, and so does a record that cannot be read; both are reported in
-        Errors. Put the cause right, for a store with a password of its own by passing it with
-        -VaultPassword, and run the teardown again with the same switches. Only the default
-        credential folder is looked in once the account is gone: for a record kept elsewhere,
-        remove the secret with Remove-Secret and then delete the file.
+        names. The secret goes first. The record is kept, and the reason reported in Errors, when
+        the account it names still exists or cannot be looked up, when the secret could not be
+        removed, because the record is the only pointer to it, or when the record cannot be read or
+        names no account. The account in the record decides, which is another than the one deleted
+        here when it was made under another -Prefix. Put the cause right, for a store with a
+        password of its own by passing it with -VaultPassword, and run the teardown again with the
+        same switches. Only the default credential folder is looked in once the
+        account is gone: for a record kept elsewhere, remove the secret with Remove-Secret and then
+        delete the file.
 
     .PARAMETER VaultPassword
         The password of the SecretStore, with -RemoveCredentialFile and a secret that was stored in
@@ -607,12 +610,35 @@ function Remove-AuthentikEnvironment {
                         $deleteAction = 'Delete the service account credential record and the vault secret ' +
                         'it points to'
                         if ($PSCmdlet.ShouldProcess($recordPath, $deleteAction)) {
+                            # The record can be another account's than the one looked for above, so
+                            # the key in the record decides. An account this run deleted is not asked
+                            # for, because the session may have ended with it, and the account that
+                            # the session runs on is there without asking.
+                            $removedKeys = @($account |
+                                    Where-Object { $results.ServiceAccount.Removed -contains $_.username } |
+                                    ForEach-Object { [string]$_.pk })
+                            $findAccount = {
+                                param($found)
+                                if (-not $found.username -or -not $found.userPk) {
+                                    throw 'The record does not name its account.'
+                                }
+                                if ($removedKeys -contains [string]$found.userPk) { return }
+                                if ($connection.Identity -eq $found.username) { return $found.username }
+                                $requestArgs = @{
+                                    Method = 'GET'
+                                    Path = "/core/users/$([int]$found.userPk)/"
+                                    Connection = $connection
+                                    IgnoreStatus = 404
+                                }
+                                if ($null -ne (Invoke-AuthentikRequest @requestArgs)) { $found.username }
+                            }
                             # What could not be removed keeps its record, and the error is written after
                             # the result, so that under Stop the result is not lost with it.
                             try {
                                 $recordArgs = @{
                                     Path = $recordPath
                                     VaultPassword = $VaultPassword
+                                    FindAccount = $findAccount
                                     Confirm = $false
                                 }
                                 $removal = Remove-TestCredentialRecord @recordArgs

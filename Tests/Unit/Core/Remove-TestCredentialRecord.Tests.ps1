@@ -96,9 +96,24 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
             }
         }
 
-        It 'removes nothing under -WhatIf' {
+        It 'hands the record to -FindAccount, and removes it when that finds no account' {
             InModuleScope TestEnvironment {
-                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -WhatIf
+                $text = '{"username":"lab","protection":"DPAPI","tokenProtected":"x"}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                $script:Asked = $null
+                $find = { param($found) $script:Asked = $found.username }
+
+                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -FindAccount $find -Confirm:$false
+
+                $script:Asked | Should-Be 'lab'
+                $removal.RecordRemoved | Should-BeTrue
+            }
+        }
+
+        It 'removes nothing and looks for no account under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $find = { throw 'asked' }
+                $removal = Remove-TestCredentialRecord -Path $script:RecordPath -FindAccount $find -WhatIf
 
                 $removal | Should-BeNull
                 [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
@@ -131,6 +146,46 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
                 $caught.TargetObject | Should-HaveType 'TestEnvironment.CredentialRecordRemoval'
                 @($caught.TargetObject.Removed) | Should-BeCollection -Count 0
                 [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
+            }
+        }
+
+        It 'removes neither the secret nor the record when the account <Case>' -ForEach @(
+            @{
+                Case = 'still exists'
+                Find = { 'zz-account' }
+                Id = 'TestCredentialAccountNotDeleted*'
+                Expected = "*was kept*'zz-account', which still exists*same switches*"
+            }
+            @{
+                Case = 'cannot be looked up'
+                Find = { throw 'HTTP 502' }
+                Id = 'TestCredentialAccountUnknown*'
+                Expected = '*was kept*not known whether its account still exists: HTTP 502*'
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Find = $Find; Id = $Id; Expected = $Expected } {
+                param($Find, $Id, $Expected)
+                $caught = $null
+                try {
+                    $removeArgs = @{
+                        Path = $script:RecordPath
+                        FindAccount = $Find
+                        Confirm = $false
+                        ErrorAction = 'Continue'
+                    }
+                    $null = Remove-TestCredentialRecord @removeArgs
+                } catch {
+                    $caught = $_
+                }
+
+                $caught | Should-NotBeNull
+                $caught.FullyQualifiedErrorId | Should-BeLikeString $Id
+                $message = $caught.Exception.Message
+                $message.Contains($script:RecordPath) | Should-BeTrue
+                $message | Should-BeLikeString $Expected
+                @($caught.TargetObject.Removed) | Should-BeCollection -Count 0
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
+                Should-NotInvoke Remove-TestVaultSecret
             }
         }
 

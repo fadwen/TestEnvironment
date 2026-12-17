@@ -22,6 +22,12 @@ function Remove-TestCredentialRecord {
       and the secret, or protected in a way this module does not know. It is kept, because it may
       be all that is left to find a secret by.
 
+    An account that is still there keeps its record too: it is the only copy of a credential that the
+    service does not show again. With -FindAccount the record is deleted only when the account that
+    the record itself names is known to be gone. That can be another account than the one the caller
+    deleted, because a record is kept for each host and an account is named by its prefix or label. A
+    record that names no account is kept, because nothing says whose credential it holds.
+
     Every failure ends the function with an error. Its TargetObject is the same object a success
     returns, so a caller can record what was removed before the failure.
 
@@ -32,11 +38,24 @@ function Remove-TestCredentialRecord {
     The password of the SecretStore, when the secret is in one that has a password of its own.
     Without it the default passwords are tried. A record that names no vault needs none.
 
+    .PARAMETER FindAccount
+    Looks for the account the record belongs to. The script block is given the record, as the object
+    its JSON holds. It writes the name of the account when that still exists and nothing when it is
+    known to be gone, and ends with an error when it cannot tell or the record names no account. Only
+    the second lets the record go. Without this parameter no account is looked for.
+
     .EXAMPLE
     Remove-TestCredentialRecord -Path $recordPath
 
     DESCRIPTION: Removes the vault secret the record points to, if it points to one, and then the record
     OUTPUT: A TestEnvironment.CredentialRecordRemoval object naming what was removed
+    USE CASE: A saved client secret, whose app the caller has already proved to be gone
+
+    .EXAMPLE
+    Remove-TestCredentialRecord -Path $recordPath -FindAccount $findAccount
+
+    DESCRIPTION: Removes the same only when the account in the record no longer exists
+    OUTPUT: The same object, or an error that says why the record was kept
     USE CASE: A teardown removing the service account it connected with
 
     .EXAMPLE
@@ -65,7 +84,10 @@ function Remove-TestCredentialRecord {
         [string]$Path,
 
         [Parameter()]
-        [System.Security.SecureString]$VaultPassword
+        [System.Security.SecureString]$VaultPassword,
+
+        [Parameter()]
+        [scriptblock]$FindAccount
     )
 
     if (-not $PSCmdlet.ShouldProcess($Path, 'Delete the credential record and the vault secret it points to')) {
@@ -133,6 +155,32 @@ function Remove-TestCredentialRecord {
             'secret is. Open it, remove a secret it names with Remove-Secret, then delete the file.')
         $PSCmdlet.ThrowTerminatingError(
             (& $newFailure $message 'TestCredentialRecordUnreadable' 'InvalidData' $cause))
+    }
+
+    if ($FindAccount) {
+        $accountLeft = $null
+        $lookupFailure = $null
+        try {
+            $accountLeft = [string](& $FindAccount $record)
+        } catch {
+            $lookupFailure = $_.Exception
+        }
+        if ($null -ne $lookupFailure) {
+            $message = ("The credential record '$Path' was kept, because it is not known whether its account " +
+                "still exists: $($lookupFailure.Message) It may be the only copy of a credential that works. " +
+                'Run the teardown again with the same switches, or delete the record by hand once the account ' +
+                'is gone, after removing a vault secret it names with Remove-Secret.')
+            $PSCmdlet.ThrowTerminatingError(
+                (& $newFailure $message 'TestCredentialAccountUnknown' 'InvalidResult' $lookupFailure))
+        }
+        if ($accountLeft) {
+            $message = ("The credential record '$Path' was kept, because it belongs to '$accountLeft', which " +
+                'still exists, and this is the only copy of its credential. Delete that account first, with the ' +
+                'teardown of the prefix it was made under or by hand, and run the teardown again with the same ' +
+                'switches.')
+            $PSCmdlet.ThrowTerminatingError(
+                (& $newFailure $message 'TestCredentialAccountNotDeleted' 'ResourceExists' $null))
+        }
     }
 
     $secretLabel = "'$($removal.SecretName)' in '$($removal.VaultName)'"

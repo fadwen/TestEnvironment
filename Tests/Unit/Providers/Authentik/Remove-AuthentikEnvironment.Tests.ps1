@@ -472,6 +472,10 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                         $record
                     }
                     Mock Remove-TestVaultSecret { $true }
+                    # The session ended with the account, so the account must not be asked for.
+                    Mock Invoke-AuthentikRequest { throw 'HTTP 403' } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/core/users/99/'
+                    }
 
                     $switches = @{ Force = $true; RemoveServiceAccount = $true; RemoveCredentialFile = $true }
                     $result = Remove-AuthentikEnvironment @switches -PassThru
@@ -481,6 +485,160 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
 
                     Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ParameterFilter { $SecretName -like 'AuthentikEnvironment-*' }
                     Test-Path -LiteralPath $record | Should-BeFalse
+                }
+            }
+
+            It 'keeps the record and the secret of an account that could not be deleted, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    # The record is the only copy of a credential that still works.
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath "account-left-$Preference.json"
+                    $pointer = '{"username":"zz-test-automation","userPk":99,' +
+                    '"protection":"SecretStore","vaultName":"Lab","secretName":"key"}'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, $pointer)
+                    Mock Get-AuthentikCredentialPath {
+                        if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) {
+                            return (Join-Path -Path $TestDrive -ChildPath 'unconfirmed.json')
+                        }
+                        $script:CredentialFile
+                    }
+                    Mock Remove-TestVaultSecret { $true }
+                    Mock Invoke-AuthentikRequest { [PSCustomObject]@{ pk = 99 } } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/core/users/99/'
+                    }
+                    Mock Invoke-AuthentikRequest { throw 'Authentik DELETE failed with HTTP 403: no' } -ParameterFilter {
+                        $Method -eq 'DELETE' -and $Path -eq '/core/users/99/'
+                    }
+
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $caught = $null
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveServiceAccount = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                        ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    try {
+                        Remove-AuthentikEnvironment @teardownArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeTrue
+                    Should-NotInvoke Remove-TestVaultSecret
+                    if ($Preference -eq 'Stop') {
+                        $caught | Should-NotBeNull
+                    } else {
+                        $caught | Should-BeNull
+                        $errorType = [System.Management.Automation.ErrorRecord]
+                        $result = @($received | Where-Object { $_ -isnot $errorType })
+                        $result | Should-BeCollection -Count 1
+                        @($result[0].ServiceAccount.Removed) | Should-NotContainCollection @($script:CredentialFile)
+                        $result[0].ServiceAccount.Errors[-1] | Should-BeLikeString "*was kept*'zz-test-automation', which still exists*"
+                        $accountErrors = @($received | Where-Object {
+                                $_ -is $errorType -and
+                                $_.FullyQualifiedErrorId -like 'TestCredentialAccountNotDeleted*'
+                            })
+                        $accountErrors | Should-BeCollection -Count 1
+                    }
+                }
+            }
+
+            It 'removes the record of an account that is already gone' {
+                InModuleScope TestEnvironment {
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'account-gone.json'
+                    $text = '{"username":"zz-test-automation","userPk":99}'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, $text)
+                    Mock Invoke-AuthentikRequest { } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/core/users/99/'
+                    }
+                    Mock Get-AuthentikCredentialPath { $script:CredentialFile }
+                    Mock Get-AuthentikSeededObject { @() }
+
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveServiceAccount = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                    }
+                    $result = Remove-AuthentikEnvironment @teardownArgs
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
+                    @($result.ServiceAccount.Errors) | Should-BeCollection -Count 0
+                    @($result.ServiceAccount.Removed) | Should-BeCollection -Count 1
+                    $result.ServiceAccount.Removed[0] | Should-Be $script:CredentialFile
+                }
+            }
+
+            It 'judges the record by the account in it: <Case>' -ForEach @(
+                @{
+                    Case = 'another account that exists'
+                    Record = '{"username":"lab-automation","userPk":7}'
+                    Reply = 'found'
+                    Expected = "*was kept*'lab-automation', which still exists*"
+                }
+                @{
+                    Case = 'another account that is gone'
+                    Record = '{"username":"lab-automation","userPk":7}'
+                    Reply = 'gone'
+                    Expected = ''
+                }
+                @{
+                    Case = 'an account that cannot be looked up'
+                    Record = '{"username":"lab-automation","userPk":7}'
+                    Reply = 'refused'
+                    Expected = '*was kept*not known*HTTP 502*'
+                }
+                @{
+                    Case = 'the account of the session, not asked for'
+                    Record = '{"username":"me-automation","userPk":8}'
+                    Reply = 'gone'
+                    Expected = "*was kept*'me-automation', which still exists*"
+                }
+                @{
+                    Case = 'no account'
+                    Record = '{"protection":"DPAPI"}'
+                    Reply = 'gone'
+                    Expected = '*was kept*does not name its account*'
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Record = $Record; Reply = $Reply; Expected = $Expected } {
+                    param($Record, $Reply, $Expected)
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
+                    [System.IO.File]::WriteAllText($script:CredentialFile, $Record)
+                    $script:Reply = $Reply
+                    Mock Get-AuthentikCredentialPath { $script:CredentialFile }
+                    Mock Get-AuthentikConnection {
+                        @{ BaseUrl = 'https://auth.example.com'; AuthType = 'ApiToken'; Identity = 'me-automation'
+                            Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'
+                        }
+                    }
+                    Mock Invoke-AuthentikRequest {
+                        if ($script:Reply -eq 'refused') { throw 'HTTP 502' }
+                        if ($script:Reply -eq 'found') { [PSCustomObject]@{ pk = 7; username = 'lab-automation' } }
+                    } -ParameterFilter { $Method -eq 'GET' -and $Path -like '/core/users/[78]/' -and $IgnoreStatus -eq 404 }
+
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveServiceAccount = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                        ErrorAction = 'SilentlyContinue'
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $result = Remove-AuthentikEnvironment @teardownArgs
+
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-Be ([bool]$Expected)
+                    if ($Expected) {
+                        $result.ServiceAccount.Errors[-1] | Should-BeLikeString $Expected
+                    } else {
+                        @($result.ServiceAccount.Errors) | Should-BeCollection -Count 0
+                    }
                 }
             }
 

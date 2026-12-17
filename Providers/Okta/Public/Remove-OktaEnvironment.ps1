@@ -52,10 +52,12 @@
         Also delete the local private key file. Off by default: the file is worthless once the
         app is gone, but deleting a key the user may have copied a path to is not something to
         do without being asked. A key kept in a SecretStore vault is removed with it, the secret
-        first. A secret that cannot be removed keeps its file, which is the only pointer to it,
-        and so does a file that cannot be read; both are reported in Errors. Put the cause right,
-        for a store with a password of its own by passing it with -VaultPassword, and run the
-        teardown again with this switch.
+        first. The file is kept, and the reason reported in Errors, when the app it names still
+        exists or cannot be looked up, when the secret could not be removed, because the file is the
+        only pointer to it, or when the file cannot be read or names no app. The app in the file
+        decides, which is not one the teardown finds when it was made with a -Label of its own. Put
+        the cause right, for a store with a password of its own by passing it with -VaultPassword,
+        and run the teardown again with this switch.
 
     .PARAMETER VaultPassword
         The password of the SecretStore, with -RemoveCredentialFile and a secret that was stored in
@@ -379,6 +381,8 @@
                         -not $_.label.StartsWith("$($connection.Prefix)-", [StringComparison]::OrdinalIgnoreCase)
                     })
 
+            # Two apps can have one label, so the apps that went are noted by their id.
+            $removedAppIds = [System.Collections.Generic.List[string]]::new()
             foreach ($app in $serviceApps) {
                 if (-not $PSCmdlet.ShouldProcess($app.label, 'Deactivate and delete Okta app')) { continue }
 
@@ -393,6 +397,7 @@
                         Write-Verbose "App $($app.label) was already inactive."
                     }
                     $null = Invoke-OktaRequest -Method DELETE -Path "/api/v1/apps/$($app.id)"
+                    $removedAppIds.Add($app.id)
                     $results.ServiceApp.Removed.Add($app.label)
                 } catch {
                     $results.ServiceApp.Errors.Add("$($app.label): $($_.Exception.Message)")
@@ -406,6 +411,22 @@
                 if (Test-Path -LiteralPath $credentialPath) {
                     $deleteAction = 'Delete the service app credential file and the vault secret it points to'
                     if ($PSCmdlet.ShouldProcess($credentialPath, $deleteAction)) {
+                        # The file can be another app's than the ones found above, such as one made with
+                        # a -Label of its own, so the id in the file decides. An app this run deleted is
+                        # not asked for, because the session may have ended with it.
+                        $findAccount = {
+                            param($found)
+                            if (-not $found.appId) { throw 'The file does not name its app.' }
+                            if ($removedAppIds -contains $found.appId) { return }
+                            $appPath = '/api/v1/apps/{0}' -f [uri]::EscapeDataString($found.appId)
+                            try {
+                                $left = Invoke-OktaRequest -Method GET -Path $appPath
+                            } catch {
+                                if ($_.Exception.Message -match 'HTTP 404') { return }
+                                throw
+                            }
+                            if ($left.label) { $left.label } else { $found.appId }
+                        }
                         # What could not be removed keeps its file, and the error is written after
                         # the result, so that under Stop neither the result nor the steps below
                         # are lost with it.
@@ -413,6 +434,7 @@
                             $recordArgs = @{
                                 Path = $credentialPath
                                 VaultPassword = $VaultPassword
+                                FindAccount = $findAccount
                                 Confirm = $false
                             }
                             $removal = Remove-TestCredentialRecord @recordArgs
