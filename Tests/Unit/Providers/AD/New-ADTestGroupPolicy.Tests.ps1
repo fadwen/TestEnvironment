@@ -168,12 +168,19 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
 
             It 'reuses an existing policy rather than creating a second one' {
                 InModuleScope TestEnvironment {
-                    Mock Get-GPO { [PSCustomObject]@{ Id = [guid]'99999999-9999-9999-9999-999999999999' } }
+                    Mock Get-GPO {
+                        [PSCustomObject]@{
+                            Id = [guid]'99999999-9999-9999-9999-999999999999'
+                            Description = (Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com').Comment
+                        }
+                    }
 
                     $null = New-ADTestGroupPolicy
 
                     Should-NotInvoke New-GPO
-                    Should-Invoke Set-ADTestPolicyUserRight -Times 1 -Exactly
+                    Should-Invoke Set-ADTestPolicyUserRight -Times 1 -Exactly -ParameterFilter {
+                        $PolicyId -eq [guid]'99999999-9999-9999-9999-999999999999'
+                    }
                 }
             }
 
@@ -184,6 +191,102 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                     Should-NotInvoke New-GPO
                     Should-NotInvoke New-GPLink
                     Should-NotInvoke Set-ADTestPolicyUserRight
+                }
+            }
+        }
+
+        Context 'A policy of the seed name that this module did not create' {
+
+            It 'is neither linked nor written, and is reported, under <Preference> with <Case>' -Tag 'Safety' -ForEach @(
+                @{ Preference = 'Stop'; Case = 'another comment'; Description = 'Baseline for the file servers' }
+                @{ Preference = 'Continue'; Case = 'another comment'; Description = 'Baseline for the file servers' }
+                @{ Preference = 'Continue'; Case = 'no comment'; Description = $null }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference; Description = $Description } {
+                    param($Preference, $Description)
+                    $script:ForeignComment = $Description
+                    Mock Get-GPO {
+                        [PSCustomObject]@{
+                            Id = [guid]'99999999-9999-9999-9999-999999999999'
+                            Description = $script:ForeignComment
+                        }
+                    }
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $caught = $null
+                    $errorsSeen = $null
+                    try {
+                        $policyArgs = @{
+                            PassThru = $true
+                            ErrorAction = $Preference
+                            ErrorVariable = 'errorsSeen'
+                        }
+                        New-ADTestGroupPolicy @policyArgs | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $caught = $_
+                    }
+
+                    Should-NotInvoke New-GPO
+                    Should-NotInvoke New-GPLink
+                    Should-NotInvoke Set-ADTestPolicyUserRight
+                    $received | Should-BeCollection -Count 1
+                    $received[0].Linked | Should-BeFalse
+                    @($received[0].Errors) | Should-BeCollection -Count 1
+                    $seen = if ($Preference -eq 'Stop') { @($caught) } else { @($errorsSeen) }
+                    $seen | Should-BeCollection -Count 1
+                    $seen[0].FullyQualifiedErrorId | Should-BeLikeString 'ADTestGroupPolicyNotOwned*'
+                }
+            }
+        }
+
+        Context 'A lookup that did not answer' {
+
+            It 'creates, links and writes nothing when <Command> fails' -ForEach @(
+                @{ Command = 'Get-GPO' }
+                @{ Command = 'Get-ADOrganizationalUnit' }
+                @{ Command = 'Get-ADUser' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Command = $Command } {
+                    param($Command)
+                    # Reported without ending, as the cmdlets do, so the call needs Stop to see it.
+                    Mock $Command { Write-Error 'the server is not operational' }
+
+                    $result = New-ADTestGroupPolicy -PassThru -ErrorAction Continue 2>$null
+
+                    Should-NotInvoke New-GPO
+                    Should-NotInvoke New-GPLink
+                    Should-NotInvoke Set-ADTestPolicyUserRight
+                    @($result.Errors) | Should-BeCollection -Count 1
+                    $result.Errors[0] | Should-BeLikeString '*the server is not operational*'
+                    @($result.Warnings) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'neither links nor writes the policy when the links cannot be read' {
+                InModuleScope TestEnvironment {
+                    Mock Get-GPInheritance { Write-Error 'the server is not operational' }
+
+                    $result = New-ADTestGroupPolicy -PassThru -ErrorAction Continue 2>$null
+
+                    Should-NotInvoke New-GPLink
+                    $result.Linked | Should-BeFalse
+                    @($result.Errors) | Should-BeCollection -Count 1
+                }
+            }
+
+            It 'takes an error that says <Command> found nothing as nothing there' -ForEach @(
+                @{ Command = 'Get-GPO'; Creates = 1; Warnings = 0 }
+                @{ Command = 'Get-ADOrganizationalUnit'; Creates = 0; Warnings = 1 }
+                @{ Command = 'Get-ADUser'; Creates = 0; Warnings = 1 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Command = $Command; Creates = $Creates; Expected = $Warnings } {
+                    param($Command, $Creates, $Expected)
+                    Mock $Command { Write-Error 'not found' -Category ObjectNotFound }
+
+                    $result = New-ADTestGroupPolicy -PassThru -ErrorAction Continue -WarningAction SilentlyContinue
+
+                    Should-Invoke New-GPO -Times $Creates -Exactly
+                    @($result.Errors) | Should-BeCollection -Count 0
+                    @($result.Warnings) | Should-BeCollection -Count $Expected
                 }
             }
         }

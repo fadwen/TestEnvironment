@@ -597,7 +597,7 @@
 
                     if (-not $testGpo) {
                         Write-Verbose 'No test Group Policy to remove'
-                    } elseif ([string]$testGpo.Description -notlike "*$($policy.Marker)*") {
+                    } elseif (-not (Test-ADTestSeededPolicy -Policy $testGpo -Setting $policy)) {
                         $skipMsg = "A GPO named '$($policy.Name)' exists but does not carry " +
                         'this module marker, so it was left alone'
                         Write-Warning $skipMsg

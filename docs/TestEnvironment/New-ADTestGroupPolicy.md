@@ -40,6 +40,8 @@ It is never linked at the domain root.
 - It names only accounts found in the test ServiceAccounts OU.
 - Remove-TestEnvironment deletes it, matching on the marker in its comment as
   well as the name so it cannot remove a real policy that happens to share a name.
+- A policy that already has the name is reused only when its comment holds that marker. One without
+  it is neither linked nor changed, and is reported as the error ADTestGroupPolicyNotOwned.
 
 User rights cannot be written through the GroupPolicy cmdlets, so the [Privilege Rights] section is
 written into the GPO's GptTmpl.inf in SYSVOL, the Security client-side extension is registered on

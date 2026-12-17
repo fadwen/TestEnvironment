@@ -54,7 +54,12 @@
 
             # The policy is meaningless without machines to apply to, and linking it
             # somewhere else would widen its scope beyond the test data.
-            $linkOU = Get-ADOrganizationalUnit -Identity $policy.LinkTarget -ErrorAction SilentlyContinue
+            $linkOU = $null
+            try {
+                $linkOU = Get-ADOrganizationalUnit -Identity $policy.LinkTarget -ErrorAction Stop
+            } catch {
+                if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+            }
             if (-not $linkOU) {
                 $msg = "Link target not found: $($policy.LinkTarget). Create the OU " +
                 'structure before the policy.'
@@ -63,7 +68,12 @@
                 return
             }
 
-            $accounts = @(Get-ADUser -Filter * -SearchBase $policy.AccountOU -ErrorAction SilentlyContinue)
+            $accounts = @()
+            try {
+                $accounts = @(Get-ADUser -Filter * -SearchBase $policy.AccountOU -ErrorAction Stop)
+            } catch {
+                if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+            }
             $result.AccountCount = $accounts.Count
 
             if ($accounts.Count -eq 0) {
@@ -75,7 +85,28 @@
 
             Write-TestMessage -Message "Denying logon to $($accounts.Count) service accounts..." -Type Info
 
-            $existing = Get-GPO -Name $policy.Name -ErrorAction SilentlyContinue
+            # A lookup that failed is not "no such policy": creating one then could leave two
+            # policies with the name.
+            $existing = $null
+            try {
+                $existing = Get-GPO -Name $policy.Name -ErrorAction Stop
+            } catch {
+                if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+            }
+
+            if ($existing -and -not (Test-ADTestSeededPolicy -Policy $existing -Setting $policy)) {
+                # Somebody's policy that happens to share the name. The steps below would link it to
+                # the seeded machines and replace every security setting it holds.
+                $message = ("A Group Policy object named '$($policy.Name)' already exists and does not carry " +
+                    "this module's marker in its comment, so this module cannot prove it created it. " +
+                    'Leaving it alone.')
+                $result.Errors.Add($message)
+                $failure = [System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new($message), 'ADTestGroupPolicyNotOwned',
+                    [System.Management.Automation.ErrorCategory]::ResourceExists, $policy.Name)
+                return
+            }
+
             if ($existing) {
                 Write-Verbose "Policy '$($policy.Name)' already exists - reusing it"
                 $gpo = $existing
@@ -91,7 +122,7 @@
 
             if ($PSCmdlet.ShouldProcess($policy.LinkTarget, "Link GPO '$($policy.Name)'")) {
                 $alreadyLinked = $false
-                $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction SilentlyContinue
+                $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction Stop
                 if ($inheritance) {
                     $alreadyLinked = @($inheritance.GpoLinks |
                             Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0

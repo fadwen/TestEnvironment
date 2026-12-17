@@ -265,6 +265,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The AD seed no longer takes over a Group Policy object that somebody else made.** A policy named
+  `ZZ-TEST-Deny Service Account Logon` was linked to the seeded devices and had all its security settings
+  replaced, whoever had made it. It is now left alone and reported unless its comment holds this
+  module's marker. A lookup that fails no longer reads as "no such policy". (#366)
+
 - **A repaired Active Directory person owns their computers, groups and service accounts again.**
   The directory clears those links when the person is deleted. `Repair-TestEnvironment` created the
   person and reported success while everything they owned stayed without an owner, and the group filled
