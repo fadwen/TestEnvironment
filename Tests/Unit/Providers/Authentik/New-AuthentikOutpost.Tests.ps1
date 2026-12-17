@@ -18,6 +18,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikOutpost' -Tag 'Unit', 'Public' {
 
@@ -38,11 +48,11 @@ Describe 'New-AuthentikOutpost' -Tag 'Unit', 'Public' {
                 @()
             }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST' -and $Path -eq '/outposts/instances/') {
-                    $script:Created.Add($Body)
-                    return [PSCustomObject]@{ pk = "op-$($script:Created.Count)"; name = $Body.name }
+                    $script:TestCreated.Add($Body)
+                    return [PSCustomObject]@{ pk = "op-$($script:TestCreated.Count)"; name = $Body.name }
                 }
                 return [PSCustomObject]@{ pk = 'op-existing'; name = $Body.name }
             }
@@ -60,18 +70,18 @@ Describe 'New-AuthentikOutpost' -Tag 'Unit', 'Public' {
                 $r.TotalOutposts | Should-Be 3
                 $r.CreatedOutposts | Should-Be 3
                 $r.Errors | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
-                ($script:Created | Where-Object { $_.type -eq 'ldap' }).providers | Should-BeCollection @(12)
-                ($script:Created | Where-Object { $_.type -eq 'radius' }).providers | Should-BeCollection @(13)
-                ($script:Created | Where-Object { $_.type -eq 'proxy' }).providers | Should-BeCollection @(11)
+                @($script:TestCreated | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
+                ($script:TestCreated | Where-Object { $_.type -eq 'ldap' }).providers | Should-BeCollection @(12)
+                ($script:TestCreated | Where-Object { $_.type -eq 'radius' }).providers | Should-BeCollection @(13)
+                ($script:TestCreated | Where-Object { $_.type -eq 'proxy' }).providers | Should-BeCollection @(11)
             }
         }
 
         It 'never sets a service connection, so nothing is deployed' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikOutpost -Confirm:$false
-                @($script:Created | Where-Object { $_.ContainsKey('service_connection') }) | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { $_.config.authentik_host -ne 'https://auth.example.com' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.ContainsKey('service_connection') }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.config.authentik_host -ne 'https://auth.example.com' }) | Should-BeCollection -Count 0
             }
         }
 
@@ -113,7 +123,7 @@ Describe 'New-AuthentikOutpost' -Tag 'Unit', 'Public' {
 
                 $r.CreatedOutposts | Should-Be 1
                 @($r.Errors).Count | Should-Be 1
-                $script:Created[0].providers | Should-BeCollection -Count 0
+                $script:TestCreated[0].providers | Should-BeCollection -Count 0
             }
         }
     }

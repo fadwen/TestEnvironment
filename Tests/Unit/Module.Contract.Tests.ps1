@@ -932,25 +932,44 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # The run shares one import of the module across its files and shuffles them, so a
         # variable one file leaves in the module's scope is met by a random file after it: a test
         # that reads it before its own setup gets another suite's fake rather than an error, and
-        # passes or fails by the seed. A variable the module's own source names is the module's
-        # state, which a file puts back rather than removes, as the connections are.
-        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleScopeWrite.ps1')
+        # passes or fails by the seed. What a file may leave is the module's own state, which it
+        # puts back rather than removes: what the module assigns when it loads, outside any
+        # function, and the provider connections, which the next test holds to being put back.
+        # A name some function happens to use as well is not enough: twelve suites once kept
+        # their fakes in Created, which New-ADTestEdgeCase also assigns, and the last of them
+        # stayed in the module after every run.
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
         $owned = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        foreach ($source in $script:ModuleSource) {
-            $references = $source.Ast.FindAll({
+        $loadedFrom = @($script:ModuleSource | Where-Object {
+                $_.Path -match '^Core[\\/][^\\/]+\.ps1$' -or
+                $_.Path -match '^Providers[\\/][^\\/]+[\\/]Initialize\.ps1$'
+            }) + @($script:ScriptSource | Where-Object { $_.Path -eq 'TestEnvironment.psm1' })
+        foreach ($source in $loadedFrom) {
+            $nodes = $source.Ast.FindAll({
                     param($node)
-                    $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                    $node.VariablePath.IsScript
+                    $parent = $node.Parent
+                    while ($null -ne $parent) {
+                        if ($parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) { return $false }
+                        $parent = $parent.Parent
+                    }
+                    $true
                 }, $true)
-            foreach ($reference in $references) {
-                $null = $owned.Add(($reference.VariablePath.UserPath -replace '^script:', ''))
+            foreach ($node in $nodes) {
+                foreach ($write in @(Get-TestScriptScopeWrite -Node $node)) { $null = $owned.Add($write.Name) }
             }
         }
+        foreach ($name in @(Get-TestModuleConnectionName)) { $null = $owned.Add($name) }
+        # Set-ADTestServerPin creates it on first use rather than at load; the AD suites that
+        # pin a server save it and put it back.
+        $null = $owned.Add('PSDefaultParameterValues')
         $owned.Contains('EntraConnection') | Should-BeTrue
+        $owned.Contains('ActiveProvider') | Should-BeTrue
+        $owned.Contains('Created') | Should-BeFalse
 
         # What the reading finds, and what it does not count: a write outside the module, a
         # removal in a Describe, which can run before a later test writes the name again, and a
-        # mock body, which Pester runs in the module.
+        # mock declared in the file, whose body Pester 6 runs in the file's scope, -ModuleName
+        # or not. A mock declared inside InModuleScope runs in the module, and counts.
         $readFile = {
             param([string]$Text)
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$null)
@@ -959,8 +978,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                     Where-Object { $cleaned -notcontains $_ } | Sort-Object -Unique) -join ',')
         }
         & $readFile '$script:Outside = 1; InModuleScope TestEnvironment { $script:Inside = 2 }' | Should-Be 'Inside'
-        & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls++ }' | Should-Be 'Calls'
-        & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls = 1 }' | Should-Be 'Calls'
+        & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls++ }' | Should-Be ''
+        & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls = 1 }' | Should-Be ''
+        & $readFile 'InModuleScope TestEnvironment { Mock Get-Thing { $script:Calls++ } }' | Should-Be 'Calls'
         & $readFile 'Mock Get-Thing { $script:Calls++ }' | Should-Be ''
         & $readFile ("InModuleScope TestEnvironment { `$script:A = 1; Set-Variable -Name B -Value 2 -Scope Script }`n" +
             "AfterAll { InModuleScope TestEnvironment { Remove-Variable -Scope Script -Name @('A', 'B') } }") |

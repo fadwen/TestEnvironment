@@ -23,7 +23,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ProviderPatches'
+            'ProviderPatches', 'TestCreated'
         )
     }
 }
@@ -47,12 +47,12 @@ Describe 'New-AuthentikScopeMapping' -Tag 'Unit', 'Public' {
                 @()
             }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             $script:ProviderPatches = @{}
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST' -and $Path -eq '/propertymappings/provider/scope/') {
-                    $script:Created.Add($Body)
-                    return [PSCustomObject]@{ pk = "map-$($script:Created.Count)"; name = $Body.name }
+                    $script:TestCreated.Add($Body)
+                    return [PSCustomObject]@{ pk = "map-$($script:TestCreated.Count)"; name = $Body.name }
                 }
                 if ($Method -eq 'GET' -and $Path -like '/providers/oauth2/2[12]/') {
                     return [PSCustomObject]@{ pk = 21; property_mappings = @('std-openid', 'std-email') }
@@ -75,9 +75,9 @@ Describe 'New-AuthentikScopeMapping' -Tag 'Unit', 'Public' {
                 $r.TotalMappings | Should-Be 3
                 $r.CreatedMappings | Should-Be 3
                 $r.Errors | Should-BeCollection -Count 0
-                $script:Created[0].name | Should-Be 'ZZ-TEST-Lab Profile'
-                $script:Created[0].scope_name | Should-Be 'lab_profile'
-                $script:Created[0].expression | Should-MatchString 'labClearanceLevel'
+                $script:TestCreated[0].name | Should-Be 'ZZ-TEST-Lab Profile'
+                $script:TestCreated[0].scope_name | Should-Be 'lab_profile'
+                $script:TestCreated[0].expression | Should-MatchString 'labClearanceLevel'
             }
         }
 

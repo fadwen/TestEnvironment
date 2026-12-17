@@ -29,7 +29,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Pass', 'Requests', 'SentBatches', 'TestConnection', 'TestMayHaveRun', 'TestStatus'
+            'Pass', 'Requests', 'SentBatches', 'TestCalls', 'TestConnection', 'TestMayHaveRun',
+            'TestStatus'
         )
     }
 }
@@ -434,16 +435,14 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 }
             }
 
-            It 'retries every request when the batch call itself fails' {
+            It 'ends every request with the error of a batch call that failed without an answer to judge' {
                 InModuleScope TestEnvironment {
-                    # Nothing inside it ran, so each request is retryable rather than failed.
+                    # A failure that carries no status, such as a token that could not be had, is
+                    # not one the shared rule sends again, so its message is each request's error.
                     $script:Pass = 0
                     Mock Invoke-EntraRequest {
                         $script:Pass++
-                        if ($script:Pass -eq 1) { throw 'gateway exploded' }
-                        [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
-                                    [PSCustomObject]@{ id = $_.id; status = 201; body = [PSCustomObject]@{ id = 'ok' } } })
-                        }
+                        throw 'the token request failed'
                     }
 
                     $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
@@ -451,8 +450,9 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                             [PSCustomObject]@{ Reference = 'b'; Method = 'POST'; Url = '/users' }
                         ))
 
+                    $script:Pass | Should-Be 1
                     $result.Count | Should-Be 2
-                    @($result | Where-Object Success).Count | Should-Be 2
+                    $result | Should-All { -not $_.Success -and $_.Error -eq 'the token request failed' }
                 }
             }
 
@@ -471,7 +471,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 }
             }
 
-            It 'sends the batch call once, so that this function sees every repeat of it' {
+            It 'does not let the batch call be repeated where this function cannot see it' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-EntraRequest {
                         [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 204; body = $null }) }
@@ -481,8 +481,34 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                         [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' })
 
                     Should-Invoke Invoke-EntraRequest -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter {
-                        $Path -eq '/$batch' -and $MaxRetry -eq 1
+                        $Path -eq '/$batch' -and $NoRepeatIfMayHaveRun
                     }
+                }
+            }
+
+            It 'waits as long as Graph asks for a throttled batch call, and spends no pass on it' {
+                InModuleScope TestEnvironment {
+                    # The real Invoke-EntraRequest, so that its own retry of a 429 runs. A throttled
+                    # batch call did not run, and one pass is enough when the wait is honoured.
+                    $script:TestCalls = 0
+                    Mock Invoke-TestWebRequest {
+                        $script:TestCalls++
+                        if ($script:TestCalls -eq 1) {
+                            $response = [PSCustomObject]@{ StatusCode = 429; Headers = @{ 'Retry-After' = '37' } }
+                            $exception = [System.Exception]::new('Too many requests')
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                            throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                        }
+                        [PSCustomObject]@{ Content = '{"responses":[{"id":"0","status":204}]}' }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -MaxRetry 1 -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' }))
+
+                    $script:TestCalls | Should-Be 2
+                    Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter { $Seconds -eq 37 }
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeTrue
                 }
             }
         }
@@ -493,17 +519,20 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 InModuleScope TestEnvironment {
                     $script:Requests = @(
                         [PSCustomObject]@{ Reference = 'make'; Method = 'POST'; Url = '/groups' }
+                        [PSCustomObject]@{ Reference = 'link'; Method = 'POST'; Url = '/groups/1/members/$ref' }
                         [PSCustomObject]@{ Reference = 'change'; Method = 'PATCH'; Url = '/groups/1' }
+                        [PSCustomObject]@{ Reference = 'manage'; Method = 'PUT'; Url = '/users/1/manager/$ref' }
                         [PSCustomObject]@{ Reference = 'read'; Method = 'GET'; Url = '/groups/2' }
                         [PSCustomObject]@{ Reference = 'remove'; Method = 'DELETE'; Url = '/groups/3' }
                     )
                 }
             }
 
-            It 'sends only its GET and DELETE again after the connection dropped' {
+            It 'sends again everything but a creation after the connection dropped' {
                 InModuleScope TestEnvironment {
                     # Graph may have run the batch: a second POST would make a second group of the
-                    # same name, and nothing would say so.
+                    # same name, and nothing would say so. A reference, a PATCH and a PUT give the
+                    # same result twice, and are sent again.
                     $script:Pass = 0
                     Mock Invoke-EntraRequest {
                         $script:Pass++
@@ -522,12 +551,14 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request $script:Requests)
 
                     $script:SentBatches.Count | Should-Be 2
-                    (@($script:SentBatches[1] | ForEach-Object { $_.method }) -join ',') | Should-Be 'GET,DELETE'
-                    $result.Count | Should-Be 4
-                    $notSent = @($result | Where-Object { $_.Reference -in 'make', 'change' })
-                    $notSent.Count | Should-Be 2
-                    $notSent | Should-All { -not $_.Success -and $_.Error -like '*may have been done*' }
-                    @($result | Where-Object { $_.Reference -in 'read', 'remove' -and $_.Success }).Count | Should-Be 2
+                    (@($script:SentBatches[1] | ForEach-Object { $_.method }) -join ',') | Should-Be 'POST,PATCH,PUT,GET,DELETE'
+                    @($script:SentBatches[1] | Where-Object { $_.method -eq 'POST' })[0].url | Should-Be '/groups/1/members/$ref'
+                    $result.Count | Should-Be 6
+                    $notSent = @($result | Where-Object { -not $_.Success })
+                    $notSent.Count | Should-Be 1
+                    $notSent[0].Reference | Should-Be 'make'
+                    $notSent[0].Error | Should-BeLikeString '*may have created its object*'
+                    @($result | Where-Object Success).Count | Should-Be 5
                 }
             }
 
@@ -556,8 +587,33 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
 
                     $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request $script:Requests)
 
-                    @($script:SentBatches[1]).Count | Should-Be 4
-                    @($result | Where-Object Success).Count | Should-Be 4
+                    @($script:SentBatches[1]).Count | Should-Be 6
+                    @($result | Where-Object Success).Count | Should-Be 6
+                }
+            }
+
+            It 'sends nothing again after a <Status> on the batch call, and gives each request its error' -ForEach @(
+                @{ Status = 400 }
+                @{ Status = 403 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status } {
+                    param($Status)
+                    # A refusal is the same on every pass, so waiting through them only hides what
+                    # Graph said.
+                    $script:TestStatus = $Status
+                    Mock Invoke-EntraRequest {
+                        $script:SentBatches.Add(@($Body.requests))
+                        $failure = [System.Exception]::new("Graph POST v1.0/`$batch failed with HTTP $script:TestStatus`: Request_BadRequest")
+                        $failure.Data['EntraMayHaveRun'] = $false
+                        $failure.Data['EntraStatusCode'] = $script:TestStatus
+                        throw $failure
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request $script:Requests)
+
+                    $script:SentBatches.Count | Should-Be 1
+                    $result.Count | Should-Be 6
+                    $result | Should-All { -not $_.Success -and $_.Status -eq $Status -and $_.Error -like '*Request_BadRequest*' }
                 }
             }
         }

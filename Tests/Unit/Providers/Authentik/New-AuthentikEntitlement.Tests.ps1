@@ -17,6 +17,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikEntitlement' -Tag 'Unit', 'Public' {
 
@@ -34,11 +44,11 @@ Describe 'New-AuthentikEntitlement' -Tag 'Unit', 'Public' {
                 @()
             }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST' -and $Path -eq '/core/application_entitlements/') {
-                    $script:Created.Add($Body)
-                    return [PSCustomObject]@{ pbm_uuid = "ent-$($script:Created.Count)"; name = $Body.name }
+                    $script:TestCreated.Add($Body)
+                    return [PSCustomObject]@{ pbm_uuid = "ent-$($script:TestCreated.Count)"; name = $Body.name }
                 }
                 return [PSCustomObject]@{ pbm_uuid = 'ent-existing'; name = $Body.name }
             }
@@ -73,9 +83,9 @@ Describe 'New-AuthentikEntitlement' -Tag 'Unit', 'Public' {
                 $r.TotalEntitlements | Should-Be 6
                 $r.CreatedEntitlements | Should-Be 6
                 $r.Errors | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
-                ($script:Created | Where-Object { $_.attributes.labKey -eq 'payroll/Administrator' }).app | Should-Be 'app-payroll'
+                @($script:TestCreated | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
+                ($script:TestCreated | Where-Object { $_.attributes.labKey -eq 'payroll/Administrator' }).app | Should-Be 'app-payroll'
             }
         }
 

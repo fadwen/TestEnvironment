@@ -26,7 +26,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Grants'
+            'Grants', 'TestCreated'
         )
     }
 }
@@ -60,10 +60,10 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public', 'Safety' {
             }
             Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'GET' -and ($Path -eq 'applications' -or $Path -like 'applications/*/grants') } { }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             $script:Grants = [System.Collections.Generic.List[string]]::new()
             Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'applications' } {
-                $script:Created.Add($Body)
+                $script:TestCreated.Add($Body)
                 [PSCustomObject]@{ id = "app-$($Body.name)" }
             }
             Mock Invoke-PingOneRequest -ParameterFilter { $Method -eq 'POST' -and $Path -like 'applications/*/grants' } {
@@ -88,7 +88,7 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public', 'Safety' {
         It 'requires PKCE on every public client' {
             InModuleScope TestEnvironment {
                 $null = New-PingOneApplication -Confirm:$false
-                $public = @($script:Created | Where-Object { $_.tokenEndpointAuthMethod -eq 'NONE' })
+                $public = @($script:TestCreated | Where-Object { $_.tokenEndpointAuthMethod -eq 'NONE' })
                 $public.Count | Should-BeGreaterThan 0
                 @($public | Where-Object { $_.pkceEnforcement -ne 'S256_REQUIRED' }) | Should-BeCollection -Count 0
             }
@@ -100,8 +100,8 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public', 'Safety' {
                 $result | Should-HaveType 'PingOneApplicationResult'
                 @($result.Applications) | Should-BeCollection -Count 1
                 $result.Applications[0] | Should-HaveType 'PingOneApplication'
-                $script:Created.Count | Should-Be 1
-                $script:Created[0].protocol | Should-Be 'SAML'
+                $script:TestCreated.Count | Should-Be 1
+                $script:TestCreated[0].protocol | Should-Be 'SAML'
                 $script:Grants | Should-BeCollection -Count 0
             }
         }
@@ -137,14 +137,14 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public', 'Safety' {
         It 'restricts access to groups through access control' {
             InModuleScope TestEnvironment {
                 $null = New-PingOneApplication -Key payroll -Confirm:$false
-                $script:Created[0].accessControl.group.groups.id | Should-BeCollection @('g-Finance')
+                $script:TestCreated[0].accessControl.group.groups.id | Should-BeCollection @('g-Finance')
             }
         }
 
         It 'writes redirect URLs against the connection domain, never a real host' {
             InModuleScope TestEnvironment {
                 $null = New-PingOneApplication -Confirm:$false
-                $urls = @($script:Created | ForEach-Object { $_.redirectUris; $_.acsUrls } | Where-Object { $_ -like 'http*' })
+                $urls = @($script:TestCreated | ForEach-Object { $_.redirectUris; $_.acsUrls } | Where-Object { $_ -like 'http*' })
                 $urls.Count | Should-BeGreaterThan 0
                 @($urls | Where-Object { $_ -notlike '*pingonelab.example.com*' }) | Should-BeCollection -Count 0
             }

@@ -30,7 +30,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'CallCount', 'CapturedUri', 'TestConnection', 'TestStatus'
+            'CallCount', 'CapturedUri', 'TestCalls', 'TestConnection', 'TestErrorId', 'TestStatus'
         )
     }
 }
@@ -543,18 +543,24 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 @{ Status = 0; MayHaveRun = $true; Ran = 'may have run, as a dropped connection' }
                 @{ Status = 429; MayHaveRun = $false; Ran = 'did not run' }
                 @{ Status = 400; MayHaveRun = $false; Ran = 'did not run' }
+                @{ Status = 0; MayHaveRun = $false; Ran = 'did not run, as a refused redirect'; ErrorId = 'TestWebRequestRedirectRefused' }
             ) {
-                InModuleScope TestEnvironment -Parameters @{ Status = $Status; MayHaveRun = $MayHaveRun } {
-                    param($Status, $MayHaveRun)
+                # Variable names ignore case, so the case's own ErrorId cannot be given a default in place.
+                $recordId = 'E'
+                if ($ErrorId) { $recordId = $ErrorId }
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; MayHaveRun = $MayHaveRun; ErrorId = $recordId } {
+                    param($Status, $MayHaveRun, $ErrorId)
                     # Invoke-EntraBatch reads it to tell a batch that ran from one that was refused.
                     $script:TestStatus = $Status
-                    Mock Invoke-WebRequest {
+                    $script:TestErrorId = $ErrorId
+                    # Invoke-TestWebRequest is what raises a refused redirect, so it is the boundary here.
+                    Mock Invoke-TestWebRequest {
                         $exception = [System.Exception]::new('No answer')
                         if ($script:TestStatus) {
                             $response = [PSCustomObject]@{ StatusCode = $script:TestStatus }
                             $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
                         }
-                        throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                        throw [System.Management.Automation.ErrorRecord]::new($exception, $script:TestErrorId, 'NotSpecified', $null)
                     }
 
                     $failure = $null
@@ -567,6 +573,40 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $failure | Should-NotBeNull
                     $failure.Data['EntraMayHaveRun'] | Should-Be $MayHaveRun
                     $failure.Data['EntraStatusCode'] | Should-Be $Status
+                }
+            }
+
+            It 'under -NoRepeatIfMayHaveRun sends a <Status> <Times> time(s)' -ForEach @(
+                @{ Status = 503; Times = 1 }
+                @{ Status = 0; Times = 1 }
+                @{ Status = 429; Times = 3 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; Times = $Times } {
+                    param($Status, $Times)
+                    # A request that may have run is not repeated; one that was refused still is.
+                    $script:TestStatus = $Status
+                    $script:TestCalls = 0
+                    Mock Start-Sleep { }
+                    Mock Invoke-WebRequest {
+                        $script:TestCalls++
+                        $exception = [System.Exception]::new('No answer')
+                        if ($script:TestStatus) {
+                            $response = [PSCustomObject]@{ StatusCode = $script:TestStatus }
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                        }
+                        throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                    }
+
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/$batch'
+                        MaxRetry = 3
+                        NoRepeatIfMayHaveRun = $true
+                        Connection = $script:TestConnection
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    { Invoke-EntraRequest @requestArgs } | Should-Throw
+                    $script:TestCalls | Should-Be $Times
                 }
             }
         }
