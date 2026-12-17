@@ -430,15 +430,6 @@
                         # The file can be another app's than the ones found above, such as one made with
                         # a -Label of its own, so the id in the file decides. An app this run deleted is
                         # not asked for, because the session may have ended with it.
-                        $findAccount = {
-                            param($found)
-                            if (-not $found.appId) { throw 'The file does not name its app.' }
-                            if ($removedAppIds -contains $found.appId) { return }
-                            $appPath = '/api/v1/apps/{0}' -f [uri]::EscapeDataString($found.appId)
-                            $left = Invoke-OktaRequest -Method GET -Path $appPath -IgnoreStatus 404
-                            if ($null -eq $left) { return }
-                            if ($left.label) { $left.label } else { $found.appId }
-                        }
                         # What could not be removed keeps its file, and the error is written after
                         # the result, so that under Stop neither the result nor the steps below
                         # are lost with it.
@@ -446,7 +437,8 @@
                             $recordArgs = @{
                                 Path = $credentialPath
                                 VaultPassword = $VaultPassword
-                                FindAccount = $findAccount
+                                FindAccount = ${function:Get-OktaCredentialRecordAccount}
+                                FindAccountParameter = @{ SkipAppId = @($removedAppIds) }
                                 Confirm = $false
                             }
                             $removal = Remove-TestCredentialRecord @recordArgs

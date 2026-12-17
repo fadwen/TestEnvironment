@@ -46,6 +46,9 @@
 
     .PARAMETER CredentialPath
         Where to write the credential. Defaults to a per-user file outside the repository.
+        The default is named after the host alone. When the file there belongs to another app
+        that still exists, the command ends with an error and changes nothing, because that file
+        holds the only copy of its credential.
 
     .PARAMETER UseSecretStore
         Store the private key in a PowerShell SecretStore vault instead of encrypting it into
@@ -91,6 +94,9 @@
         for the old app stops working the moment it is superseded. A session that is not
         connected with an SSWS token is refused before anything is deleted, -Force or not,
         because it could not register the replacement.
+        It also writes over a credential file at the record path that is not JSON or names no
+        service, but never over the record of another app that still exists: use -CredentialPath
+        for that.
 
     .PARAMETER PassThru
         Return the detailed result object
@@ -252,20 +258,36 @@
             Paginate = $true
         }
         $existing = @(Invoke-OktaRequest @requestArgs | Where-Object { $_.label -eq $appLabel })
+        # Read one by one rather than as $existing.id, which strict mode refuses on an empty list.
+        $existingIds = @($existing | ForEach-Object { [string]$_.id })
 
         if ($existing.Count -gt 0 -and -not $Force) {
             $message = ("An app labelled '$appLabel' already exists (id $($existing[0].id)). Its private " +
                 "key is at '$resolvedCredentialPath' if it was created by this module. Pass " +
-                '-Force to replace it, which invalidates that key, or -Label to create a second app.')
+                '-Force to replace it, which invalidates that key, or -Label together with ' +
+                '-CredentialPath to create a second app with a key file of its own.')
             $errorArgs = @{ ErrorId = 'OktaServiceAppExists'; Category = 'ResourceExists'; TargetObject = $appLabel }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
+
+        # The file is named after the host alone. An app made with another -Label has its only key there,
+        # and the last step here writes over it. The ID decides, because an app can be renamed.
+        # The teardown asks the same function, so the two read a record alike.
+        $recordArgs = @{
+            Path = $resolvedCredentialPath
+            ServiceUrl = $connection.OrgUrl
+            ServiceField = 'orgUrl'
+            FindAccount = ${function:Get-OktaCredentialRecordAccount}
+            FindAccountParameter = @{ SkipAppId = $existingIds }
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
 
         # One question for the whole replacement. Asked apart, the deletion could be declined and the
         # registration accepted, which leaves two apps with one label and the key of only one of them.
         $action = 'Register an OAuth service app with an admin role'
         if ($existing.Count -gt 0) {
-            $action = "Delete the existing app $($existing.id -join ', ') and register an OAuth service app with an admin role"
+            $action = "Delete the existing app $($existingIds -join ', ') and register an OAuth service app with an admin role"
         }
         if (-not $PSCmdlet.ShouldProcess($appLabel, $action)) {
             return

@@ -23,6 +23,9 @@ function New-AuthentikServiceApp {
 
     .PARAMETER CredentialPath
         Where to write the credential record, when not the default location.
+        The default is named after the host alone. When the file there belongs to another account
+        that still exists, the command ends with an error and changes nothing, because that file
+        holds the only copy of its credential.
 
     .PARAMETER UseSecretStore
         Keep the token in a SecretStore vault rather than in the record.
@@ -38,6 +41,9 @@ function New-AuthentikServiceApp {
         made for the old account is removed after it; one that may be left is named in a warning and
         in Warnings. A session that is signed in as that account is refused, because it could not
         make the new one: connect with an API token of another administrator.
+        It also writes over a credential file at the record path that is not JSON or names no
+        service, but never over the record of another account that still exists: use -CredentialPath
+        for that.
 
     .PARAMETER PassThru
         Returns the result object.
@@ -139,6 +145,20 @@ function New-AuthentikServiceApp {
                 $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
             }
         }
+
+        # --- The record of another account --------------------------------------------------------
+        # The file is named after the host alone. An account made under another prefix has its only
+        # credential there, and the last step here writes over it.
+        # The teardown asks the same function, so the two read a record alike.
+        $recordArgs = @{
+            Path = $recordPath
+            ServiceUrl = $connection.BaseUrl
+            ServiceField = 'baseUrl'
+            FindAccount = ${function:Get-AuthentikCredentialRecordAccount}
+            FindAccountParameter = @{ Connection = $connection; SkipUsername = $username }
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
 
         $action = 'Create a superuser service account with a non-expiring api-intent token'
         if (-not $PSCmdlet.ShouldProcess($username, $action)) {

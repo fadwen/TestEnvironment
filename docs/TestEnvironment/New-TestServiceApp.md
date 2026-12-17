@@ -67,6 +67,19 @@ Output: The application, its service principal and the certificate thumbprint.
 Use case: A tenant with a policy on credential lifetime. These parameters are the Entra provider's;
 Okta's bootstrap takes -Label and -KeySize instead.
 
+### Example 4: Makes a second Okta app beside the first
+
+```powershell
+New-TestServiceApp -Label 'Second seeder' -CredentialPath ./second.serviceapp.json
+```
+
+Output: The second app, with its key in a file of its own.
+
+Use case: Two seeders on one Okta org. The default credential file is named after the host alone, so
+without -CredentialPath the command ends with an error and changes nothing while the first app still
+exists. Authentik and FreeIPA do the same for an account made under another -Prefix. Teardown looks
+for a credential file only at the default path, so delete one kept elsewhere by hand.
+
 ## PARAMETERS
 
 ### -Confirm

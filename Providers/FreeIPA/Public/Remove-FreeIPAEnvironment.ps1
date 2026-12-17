@@ -465,25 +465,17 @@ function Remove-FreeIPAEnvironment {
                         # The record can be another account's than the one looked for above, so the
                         # name in the record decides. An account this run deleted is not asked for,
                         # because the session may have ended with it.
-                        $findAccount = {
-                            param($found)
-                            if (-not $found.username) { throw 'The record does not name its account.' }
-                            if ($results.ServiceAccount.Removed -contains $found.username) { return }
-                            $requestArgs = @{
-                                Method = 'user_show'
-                                Arguments = [string]$found.username
-                                IgnoreError = 'NotFound'
-                                Connection = $connection
-                            }
-                            if ($null -ne (Invoke-FreeIPARequest @requestArgs)) { $found.username }
-                        }
                         # What could not be removed keeps its record, and the error is written after
                         # the result, so that under Stop the result is not lost with it.
                         try {
                             $recordArgs = @{
                                 Path = $recordPath
                                 VaultPassword = $VaultPassword
-                                FindAccount = $findAccount
+                                FindAccount = ${function:Get-FreeIPACredentialRecordAccount}
+                                FindAccountParameter = @{
+                                    Connection = $connection
+                                    SkipUsername = @($results.ServiceAccount.Removed)
+                                }
                                 Confirm = $false
                             }
                             $removal = Remove-TestCredentialRecord @recordArgs

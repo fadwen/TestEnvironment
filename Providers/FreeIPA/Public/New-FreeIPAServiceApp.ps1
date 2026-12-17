@@ -23,6 +23,9 @@ function New-FreeIPAServiceApp {
 
     .PARAMETER CredentialPath
         Where to write the credential record, when not the default location.
+        The default is named after the host alone. When the file there belongs to another account
+        that still exists, the command ends with an error and changes nothing, because that file
+        holds the only copy of its credential.
 
     .PARAMETER UseSecretStore
         Keep the password in a SecretStore vault rather than in the record.
@@ -35,6 +38,9 @@ function New-FreeIPAServiceApp {
 
     .PARAMETER Force
         Replace an existing service account and mint a new password.
+        It also writes over a credential file at the record path that is not JSON or names no
+        service, but never over the record of another account that still exists: use -CredentialPath
+        for that.
 
     .PARAMETER PassThru
         Returns the result object.
@@ -114,6 +120,20 @@ function New-FreeIPAServiceApp {
             $errorArgs = @{ ErrorId = 'FreeIPAServiceAccountExists'; Category = 'ResourceExists'; TargetObject = $username }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
+
+        # --- The record of another account --------------------------------------------------------
+        # The file is named after the host alone. An account made under another prefix has its only
+        # credential there, and the last step here writes over it.
+        # The teardown asks the same function, so the two read a record alike.
+        $recordArgs = @{
+            Path = $recordPath
+            ServiceUrl = $connection.BaseUrl
+            ServiceField = 'baseUrl'
+            FindAccount = ${function:Get-FreeIPACredentialRecordAccount}
+            FindAccountParameter = @{ Connection = $connection; SkipUsername = $username }
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
 
         if (-not $PSCmdlet.ShouldProcess($username, "Create an admins-group service account with a random password")) {
             return

@@ -19730,6 +19730,23 @@ Okta's bootstrap takes -Label and -KeySize instead.</maml:para>
         <dev:code />
         <dev:remarks />
       </command:example>
+      <command:example>
+        <maml:title>--------- Example 4: Makes a second Okta app beside the first ---------</maml:title>
+        <maml:introduction>
+          <maml:para>```powershell
+New-TestServiceApp -Label 'Second seeder' -CredentialPath ./second.serviceapp.json
+```</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>Output: The second app, with its key in a file of its own.</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>Use case: Two seeders on one Okta org. The default credential file is named after the host alone, so
+without -CredentialPath the command ends with an error and changes nothing while the first app still
+exists. Authentik and FreeIPA do the same for an account made under another -Prefix. Teardown looks
+for a credential file only at the default path, so delete one kept elsewhere by hand.</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
     </command:examples>
     <command:relatedLinks>
       <maml:navigationLink>

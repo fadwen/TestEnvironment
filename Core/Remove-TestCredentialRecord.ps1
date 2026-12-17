@@ -44,6 +44,11 @@ function Remove-TestCredentialRecord {
     known to be gone, and ends with an error when it cannot tell or the record names no account. Only
     the second lets the record go. Without this parameter no account is looked for.
 
+    .PARAMETER FindAccountParameter
+    Named arguments for -FindAccount, after the record: the connection, and the accounts that this run
+    deleted and that are therefore not asked for. Passed this way, the block reads nothing from the
+    scope that calls it.
+
     .EXAMPLE
     Remove-TestCredentialRecord -Path $recordPath
 
@@ -52,7 +57,7 @@ function Remove-TestCredentialRecord {
     USE CASE: A saved client secret, whose app the caller has already proved to be gone
 
     .EXAMPLE
-    Remove-TestCredentialRecord -Path $recordPath -FindAccount $findAccount
+    Remove-TestCredentialRecord -Path $recordPath -FindAccount ${function:Get-OktaCredentialRecordAccount}
 
     DESCRIPTION: Removes the same only when the account in the record no longer exists
     OUTPUT: The same object, or an error that says why the record was kept
@@ -87,7 +92,10 @@ function Remove-TestCredentialRecord {
         [System.Security.SecureString]$VaultPassword,
 
         [Parameter()]
-        [scriptblock]$FindAccount
+        [scriptblock]$FindAccount,
+
+        [Parameter()]
+        [hashtable]$FindAccountParameter = @{}
     )
 
     if (-not $PSCmdlet.ShouldProcess($Path, 'Delete the credential record and the vault secret it points to')) {
@@ -161,7 +169,7 @@ function Remove-TestCredentialRecord {
         $accountLeft = $null
         $lookupFailure = $null
         try {
-            $accountLeft = [string](& $FindAccount $record)
+            $accountLeft = [string](& $FindAccount $record @FindAccountParameter)
         } catch {
             $lookupFailure = $_.Exception
         }

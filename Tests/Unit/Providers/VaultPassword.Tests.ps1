@@ -469,6 +469,8 @@ Describe 'The vault password' -Tag 'Unit', 'Private', 'Security' {
                 Mock Invoke-EntraRequest { }
                 Mock Invoke-FreeIPARequest { }
                 Mock Invoke-OktaRequest { }
+                # The record of this suite names no account; ServiceAppRecord.Tests.ps1 tests the check.
+                Mock Assert-TestCredentialRecordFree { }
                 $linkArgs = @{
                     UseSecretStore = $true
                     VaultName = 'LabVault'
