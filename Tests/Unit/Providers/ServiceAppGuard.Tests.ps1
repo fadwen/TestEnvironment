@@ -11,6 +11,11 @@
     module, because a mock does not reach it. The Authentik bootstrap has its own such tests.
 #>
 
+BeforeDiscovery {
+    # What every error after the application exists says: which one was left, and how to replace it.
+    $leftBehind = "*'ZZ-TEST-*' (a1) was left in the tenant; run again with -Force to replace it.*"
+}
+
 BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
     $script:Shell = [powershell]::Create()
@@ -26,7 +31,11 @@ BeforeAll {
                 if ($script:AuthType) { $authType = $script:AuthType }
                 @{ OrgUrl = 'https://lab.example.com'; Prefix = 'ZZ-TEST'; AuthType = $authType }
             }
-            function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
+            function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = [bool]$script:VaultUsable } }
+            function script:Set-TestVaultSecret {
+                $script:Sent.Add('VAULT')
+                if ($script:Fails -eq 'VAULT') { throw 'the vault refused the secret' }
+            }
             function script:New-OktaRsaKeyPair { @{ PublicJwk = @{ kid = 'k' }; PrivateJwk = @{ kid = 'k' } } }
             function script:Set-FreeIPAPassword { }
             function script:Export-FreeIPACredential { $script:Sent.Add('RECORD') }
@@ -37,11 +46,18 @@ BeforeAll {
             function script:Get-EntraSeedMarker { @{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; Description = 'seeded' } }
             function script:Get-EntraSeedData { [PSCustomObject]@{ Permission = 'User.Read.All'; AppRoleId = 'role1' } }
             function script:Get-EntraAccessToken { }
-            function script:Save-TestCertificate { $true }
+            function script:Save-TestCertificate {
+                $script:Sent.Add('STORE')
+                if ($script:Fails -eq 'STORE') { throw 'the store refused the certificate' }
+                $true
+            }
             function script:Get-TestCredentialPath { 'record.json' }
             # The Entra record is written with Set-Content; this copy in the module scope is found
             # first, so nothing reaches the disk.
-            function script:Set-Content { $script:Sent.Add('RECORD') }
+            function script:Set-Content {
+                $script:Sent.Add('RECORD')
+                if ($script:Fails -eq 'RECORD') { throw 'the record could not be written' }
+            }
             function script:Start-Sleep { }
             function script:Invoke-EntraRequest {
                 param($Method, $Path)
@@ -128,28 +144,44 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             }
             @{ Command = 'New-EntraServiceApp'; Case = 'the certificate is refused'
                 AppArgs = @{}; Fails = 'PATCH /applications/app1'; Id = 'EntraServiceAppCertificateNotAttached'
-                Writes = @('POST /applications', 'PATCH /applications/app1')
+                Writes = @('POST /applications', 'PATCH /applications/app1'); Says = $leftBehind
             }
             @{ Command = 'New-EntraServiceApp'; Case = 'the service principal is refused'
                 AppArgs = @{}; Fails = 'POST /servicePrincipals'; Id = 'EntraServicePrincipalNotCreated'
-                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals')
+                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals'); Says = $leftBehind
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the vault refuses the key'
+                AppArgs = @{ UseSecretStore = $true }; VaultUsable = $true; Fails = 'VAULT'; Id = 'EntraServiceAppKeyNotStored'
+                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals',
+                    'VAULT'); Says = $leftBehind
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the certificate store refuses the key'
+                AppArgs = @{}; Fails = 'STORE'; Id = 'EntraServiceAppKeyNotStored'
+                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals',
+                    'STORE'); Says = $leftBehind
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the record cannot be written'
+                AppArgs = @{}; Fails = 'RECORD'; Id = 'EntraServiceAppRecordNotWritten'
+                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals',
+                    'STORE', 'RECORD'); Says = $leftBehind
             }
         ) {
             $script:Shell.Commands.Clear()
             $script:Shell.Streams.ClearStreams()
             $run = {
-                param($Command, $AppArgs, $Fails, $AuthType)
+                param($Command, $AppArgs, $Fails, $AuthType, $VaultUsable)
                 & (Get-Module -Name TestEnvironment) {
-                    param($Command, $AppArgs, $Fails, $AuthType)
+                    param($Command, $AppArgs, $Fails, $AuthType, $VaultUsable)
                     $script:Fails = $Fails
                     $script:AuthType = $AuthType
+                    $script:VaultUsable = $VaultUsable
                     $script:Sent = [System.Collections.Generic.List[string]]::new()
                     & $Command @AppArgs -Confirm:$false -ErrorAction SilentlyContinue
-                } $Command $AppArgs $Fails $AuthType
+                } $Command $AppArgs $Fails $AuthType $VaultUsable
                 & (Get-Module -Name TestEnvironment) { $script:Sent }
             }
             $null = $script:Shell.AddScript($run.ToString())
-            foreach ($value in $Command, $AppArgs, $Fails, $AuthType) {
+            foreach ($value in $Command, $AppArgs, $Fails, $AuthType, $VaultUsable) {
                 $null = $script:Shell.AddArgument($value)
             }
             $sent = @($script:Shell.Invoke() | ForEach-Object { "$_" })
@@ -157,6 +189,9 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             @($sent | Where-Object { $_ -notlike 'GET *' -and $_ -ne 'user_show' }) -join '; ' |
                 Should-Be ($Writes -join '; ')
             $script:Shell.Streams.Error[0].FullyQualifiedErrorId | Should-BeLikeString "*$Id*"
+            if ($Says) {
+                $script:Shell.Streams.Error[0].Exception.Message | Should-BeLikeString $Says
+            }
         }
     }
 }

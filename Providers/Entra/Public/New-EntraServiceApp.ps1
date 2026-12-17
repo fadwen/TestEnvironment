@@ -28,6 +28,10 @@
         It records which application and which certificate to use; the private key is not in
         it, because the key lives in the certificate store.
 
+        Every step ends the command when it fails, the storing of the key and the writing of
+        the record included. A failure after step 2 leaves the application in the tenant, and
+        the error names it: run again with -Force to replace it.
+
         > **RoleManagement.ReadWrite.Directory is privileged.** It is included by default
         > because the module seeds custom directory roles, and it permits creating and
         > assigning directory roles - an escalation path. Pass -Scope without it, and skip the
@@ -267,6 +271,11 @@
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
 
+        # From here on a failure leaves the application in the tenant, and a plain re-run finds it
+        # and stops, so every error below says so and names the way past it.
+        $leftBehind = ("The application '{0}' ({1}) was left in the tenant; run again with -Force to replace it." -f
+            $appName, $application.appId)
+
         try {
             # Only the public half. RawData is the DER-encoded certificate with no private key in
             # it, which is the entire security property this design rests on.
@@ -281,7 +290,7 @@
             Write-Verbose 'Uploaded the certificate public key'
         } catch {
             $errorArgs = @{
-                Message = "Could not attach the certificate: $($_.Exception.Message)"
+                Message = "Could not attach the certificate: $($_.Exception.Message) $leftBehind"
                 ErrorId = 'EntraServiceAppCertificateNotAttached'
                 Category = [System.Management.Automation.ErrorCategory]::NotSpecified
                 TargetObject = $appName
@@ -308,7 +317,7 @@
             Write-Verbose "Created the service principal ($($principal.id))"
         } catch {
             $errorArgs = @{
-                Message = "Could not create the service principal: $($_.Exception.Message)"
+                Message = "Could not create the service principal: $($_.Exception.Message) $leftBehind"
                 ErrorId = 'EntraServicePrincipalNotCreated'
                 Category = [System.Management.Automation.ErrorCategory]::NotSpecified
                 TargetObject = $appName
@@ -433,8 +442,8 @@
                 Write-Verbose "Private key stored in SecretStore vault '$VaultName' as '$secretName'"
             } catch {
                 $errorArgs = @{
-                    Message = ('The application was created but its private key could not be stored in the vault: ' +
-                        $_.Exception.Message)
+                    Message = ('The private key could not be stored in the vault: {0} {1}' -f
+                        $_.Exception.Message, $leftBehind)
                     ErrorId = 'EntraServiceAppKeyNotStored'
                     Category = [System.Management.Automation.ErrorCategory]::WriteError
                     TargetObject = $VaultName
@@ -445,14 +454,28 @@
                 [Array]::Clear($pfx, 0, $pfx.Length)
             }
         } else {
+            # Past this point the private key exists only in $certificate, which is disposed when
+            # the command ends, so a certificate the store did not take leaves an application whose
+            # key nobody holds. That ends the command, as a key the vault refused does.
+            $storeFailure = $null
+            $storeError = $null
             try {
                 if (-not (Save-TestCertificate -Certificate $certificate)) {
-                    Write-Warning "The certificate was stored without a usable private key; the handover will not work."
+                    $storeFailure = 'The certificate was stored without a usable private key.'
                 }
             } catch {
-                Write-Warning ("Could not add the certificate to the store: " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). The application exists but you will need to " +
-                    'supply the certificate another way.')
+                $storeFailure = "Could not add the certificate to the store: $(Get-TestErrorMessage -ErrorRecord $_)"
+                $storeError = $_
+            }
+            if ($null -ne $storeFailure) {
+                $errorArgs = @{
+                    Message = "$storeFailure $leftBehind"
+                    ErrorId = 'EntraServiceAppKeyNotStored'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $certificate.Thumbprint
+                }
+                if ($null -ne $storeError) { $errorArgs['InnerException'] = $storeError.Exception }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
             }
         }
 
@@ -476,10 +499,20 @@
                 secretName = $(if ($UseSecretStore) { $secretName } else { $null })
                 grantedPermissions = @($granted)
                 createdOn = (Get-Date).ToString('o')
-            } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recordPath -Encoding UTF8
+            } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recordPath -Encoding UTF8 -ErrorAction Stop
             Write-Verbose "Wrote the credential record to $recordPath"
         } catch {
-            Write-Warning "Could not write the credential record to ${recordPath}: $($_.Exception.Message)"
+            # The record is what Connect-TestEnvironment -UseSecretStore reads. One left from an
+            # earlier bootstrap would pair the new key with the old application, so a record that
+            # cannot be written ends the command, as it does in the Okta and FreeIPA bootstraps.
+            $errorArgs = @{
+                Message = "Could not write the credential record to ${recordPath}: $($_.Exception.Message) $leftBehind"
+                ErrorId = 'EntraServiceAppRecordNotWritten'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $recordPath
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
