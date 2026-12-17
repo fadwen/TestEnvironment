@@ -194,166 +194,180 @@
         [switch]$PassThru
     )
 
-    $connection = Get-OktaConnection
+    # One try around everything that can fail. A request that failed ends with throw, and where no try
+    # is on the stack a caller's -ErrorAction SilentlyContinue steps over that: the next statement
+    # would delete the old app, or write a record for one that was never made.
+    try {
+        $connection = Get-OktaConnection
 
-    if ($connection.AuthType -ne 'ApiToken') {
-        # Confirmed against a live tenant: this fails with a bare 403. Client registration goes
-        # through /oauth2/v1/clients, which is gated by okta.clients.manage - NOT by
-        # okta.apps.manage, and not by holding SUPER_ADMIN either. That scope is deliberately
-        # absent from the default grant, because an app that can register further OAuth clients
-        # can escalate its own privileges, and seeding a lab never needs to.
-        #
-        # The practical consequence: rotating the key means reconnecting with an SSWS token.
-        # That is a reasonable thing to require once, and the alternative is a lab credential
-        # that can mint more of itself.
-        Write-Warning ('Registering an app requires the okta.clients.manage scope, which the ' +
-            'seeded service app is deliberately not granted. Reconnect with -ApiToken (an SSWS ' +
-            'token held by a super admin) to create or rotate a service app.')
-    }
+        if ($connection.AuthType -ne 'ApiToken') {
+            # Confirmed against a live tenant: this fails with a bare 403. Client registration goes
+            # through /oauth2/v1/clients, which is gated by okta.clients.manage - NOT by
+            # okta.apps.manage, and not by holding SUPER_ADMIN either. That scope is deliberately
+            # absent from the default grant, because an app that can register further OAuth clients
+            # can escalate its own privileges, and seeding a lab never needs to.
+            #
+            # The practical consequence: rotating the key means reconnecting with an SSWS token.
+            # That is a reasonable thing to require once, and the alternative is a lab credential
+            # that can mint more of itself.
+            Write-Warning ('Registering an app requires the okta.clients.manage scope, which the ' +
+                'seeded service app is deliberately not granted. Reconnect with -ApiToken (an SSWS ' +
+                'token held by a super admin) to create or rotate a service app.')
+        }
 
-    $appLabel = $Label
-    if (-not $appLabel) { $appLabel = '{0} Test Environment Automation' -f $connection.Prefix }
-    $resolvedCredentialPath = Get-OktaCredentialPath -OrgUrl $connection.OrgUrl -Path $CredentialPath
+        $appLabel = $Label
+        if (-not $appLabel) { $appLabel = '{0} Test Environment Automation' -f $connection.Prefix }
+        $resolvedCredentialPath = Get-OktaCredentialPath -OrgUrl $connection.OrgUrl -Path $CredentialPath
 
-    $result = [PSCustomObject]@{
-        PSTypeName = 'OktaServiceApp'
-        ClientId = $null
-        AppId = $null
-        Label = $appLabel
-        Scopes = [System.Collections.Generic.List[string]]::new()
-        AdminRoles = [System.Collections.Generic.List[string]]::new()
-        CredentialPath = $resolvedCredentialPath
-        Protection = $null
-        VaultName = $null
-        ApiTokenRevoked = $null
-        Warnings = [System.Collections.Generic.List[string]]::new()
-    }
+        $result = [PSCustomObject]@{
+            PSTypeName = 'OktaServiceApp'
+            ClientId = $null
+            AppId = $null
+            Label = $appLabel
+            Scopes = [System.Collections.Generic.List[string]]::new()
+            AdminRoles = [System.Collections.Generic.List[string]]::new()
+            CredentialPath = $resolvedCredentialPath
+            Protection = $null
+            VaultName = $null
+            ApiTokenRevoked = $null
+            Warnings = [System.Collections.Generic.List[string]]::new()
+        }
 
-    $requestArgs = @{
-        Method = 'GET'
-        Path = '/api/v1/apps'
-        Query = @{ q = $appLabel; limit = 50 }
-        Paginate = $true
-    }
-    $existing = @(Invoke-OktaRequest @requestArgs | Where-Object { $_.label -eq $appLabel })
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/api/v1/apps'
+            Query = @{ q = $appLabel; limit = 50 }
+            Paginate = $true
+        }
+        $existing = @(Invoke-OktaRequest @requestArgs | Where-Object { $_.label -eq $appLabel })
 
-    if ($existing.Count -gt 0) {
-        if (-not $Force) {
-            throw ("An app labelled '$appLabel' already exists (id $($existing[0].id)). Its private " +
+        if ($existing.Count -gt 0 -and -not $Force) {
+            $message = ("An app labelled '$appLabel' already exists (id $($existing[0].id)). Its private " +
                 "key is at '$resolvedCredentialPath' if it was created by this module. Pass " +
                 '-Force to replace it, which invalidates that key, or -Label to create a second app.')
+            $errorArgs = @{ ErrorId = 'OktaServiceAppExists'; Category = 'ResourceExists'; TargetObject = $appLabel }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+        }
+
+        # One question for the whole replacement. Asked apart, the deletion could be declined and the
+        # registration accepted, which leaves two apps with one label and the key of only one of them.
+        $action = 'Register an OAuth service app with an admin role'
+        if ($existing.Count -gt 0) {
+            $action = "Delete the existing app $($existing.id -join ', ') and register an OAuth service app with an admin role"
+        }
+        if (-not $PSCmdlet.ShouldProcess($appLabel, $action)) {
+            return
+        }
+
+        # The vault is proven usable BEFORE an app is deleted or registered, not at the point the key is
+        # written to it. A store that cannot be opened is a likely failure - its configuration is
+        # per user and shared with ADTestEnvironment and EntraTestEnvironment, so another module
+        # may have set a password this one does not know - and discovering that after registration
+        # leaves an OAuth client in the org whose private key was never saved anywhere. The app
+        # would then be unusable and would have to be found and deleted by hand.
+        if ($UseSecretStore) {
+            $vaultState = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
+            if (-not $vaultState -or -not $vaultState.Available) {
+                $message = ("SecretStore vault '$VaultName' is not usable, so no service app was deleted or " +
+                    'registered.')
+                $errorArgs = @{ ErrorId = 'OktaVaultNotUsable'; Category = 'ResourceUnavailable'; TargetObject = $appLabel }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+            }
+            Write-Verbose "Vault '$VaultName' is ready."
         }
 
         foreach ($app in $existing) {
-            if ($PSCmdlet.ShouldProcess($app.label, "Delete the existing app $($app.id)")) {
-                try {
-                    $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
-                } catch {
-                    Write-Verbose "App $($app.id) was already inactive."
+            try {
+                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
+            } catch {
+                Write-Verbose "App $($app.id) was already inactive."
+            }
+            $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
+            Write-Verbose "Deleted existing app $($app.id)"
+        }
+
+        $keyPair = New-OktaRsaKeyPair -KeySize $KeySize
+
+        # The client registration endpoint rather than /api/v1/apps. It takes the flat OAuth
+        # client shape, which is the documented way to register a service app with an inline JWKS,
+        # and it returns the client_id that the grant and role endpoints both key off.
+        $registration = @{
+            client_name = $appLabel
+            response_types = @('token')
+            grant_types = @('client_credentials')
+            token_endpoint_auth_method = 'private_key_jwt'
+            application_type = 'service'
+            jwks = @{ keys = @($keyPair.PublicJwk) }
+        }
+
+        $client = Invoke-OktaRequest -Method POST -Path '/oauth2/v1/clients' -Body $registration
+        $result.ClientId = $client.client_id
+
+        # For OIDC clients the app instance id and the client_id are the same value, but the
+        # grants API is an app API and this is cheap insurance against that ever diverging.
+        $appId = $client.client_id
+        try {
+            $app = Invoke-OktaRequest -Method GET -Path "/api/v1/apps/$($client.client_id)"
+            $appId = $app.id
+        } catch {
+            Write-Verbose "Could not read the app instance back; assuming the app id equals the client id."
+        }
+        $result.AppId = $appId
+
+        foreach ($scopeId in $Scope) {
+            try {
+                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$appId/grants" -Body @{
+                    scopeId = $scopeId
+                    issuer = $connection.OrgUrl
                 }
-                $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
-                Write-Verbose "Deleted existing app $($app.id)"
+                $result.Scopes.Add($scopeId)
+                Write-Verbose "Granted $scopeId"
+            } catch {
+                $message = "Could not grant '$scopeId': $($_.Exception.Message)"
+                $result.Warnings.Add($message)
+                Write-Warning $message
             }
         }
-    }
 
-    if (-not $PSCmdlet.ShouldProcess($appLabel, 'Register an OAuth service app with an admin role')) {
-        return
-    }
-
-    # The vault is proven usable BEFORE the app is registered, not at the point the key is
-    # written to it. A store that cannot be opened is a likely failure - its configuration is
-    # per user and shared with ADTestEnvironment and EntraTestEnvironment, so another module
-    # may have set a password this one does not know - and discovering that after registration
-    # leaves an OAuth client in the org whose private key was never saved anywhere. The app
-    # would then be unusable and would have to be found and deleted by hand.
-    if ($UseSecretStore) {
-        $vaultState = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
-        if (-not $vaultState -or -not $vaultState.Available) {
-            throw "SecretStore vault '$VaultName' is not usable, so no service app was registered."
+        foreach ($role in $AdminRole) {
+            try {
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/oauth2/v1/clients/$($client.client_id)/roles"
+                    Body = @{ type = $role }
+                }
+                $null = Invoke-OktaRequest @requestArgs
+                $result.AdminRoles.Add($role)
+                Write-Verbose "Assigned the $role role"
+            } catch {
+                $message = ("Could not assign the $role role: $(Get-TestErrorMessage -ErrorRecord $_). The app has " +
+                    'scopes but no permissions, so every management call will return 403 until a ' +
+                    'role is assigned in the admin console.')
+                $result.Warnings.Add($message)
+                Write-Warning $message
+            }
         }
-        Write-Verbose "Vault '$VaultName' is ready."
-    }
 
-    $keyPair = New-OktaRsaKeyPair -KeySize $KeySize
+        $exportArgs = @{
+            Path = $resolvedCredentialPath
+            OrgUrl = $connection.OrgUrl
+            ClientId = $client.client_id
+            AppId = $appId
+            Label = $appLabel
+            Scopes = $result.Scopes
+            PrivateJwk = $keyPair.PrivateJwk
+            Confirm = $false
+        }
+        if ($UseSecretStore) {
+            $exportArgs.UseSecretStore = $true
+            $exportArgs.VaultName = $VaultName
+            if ($VaultPassword) { $exportArgs.VaultPassword = $VaultPassword }
+        }
 
-    # The client registration endpoint rather than /api/v1/apps. It takes the flat OAuth
-    # client shape, which is the documented way to register a service app with an inline JWKS,
-    # and it returns the client_id that the grant and role endpoints both key off.
-    $registration = @{
-        client_name = $appLabel
-        response_types = @('token')
-        grant_types = @('client_credentials')
-        token_endpoint_auth_method = 'private_key_jwt'
-        application_type = 'service'
-        jwks = @{ keys = @($keyPair.PublicJwk) }
-    }
-
-    $client = Invoke-OktaRequest -Method POST -Path '/oauth2/v1/clients' -Body $registration
-    $result.ClientId = $client.client_id
-
-    # For OIDC clients the app instance id and the client_id are the same value, but the
-    # grants API is an app API and this is cheap insurance against that ever diverging.
-    $appId = $client.client_id
-    try {
-        $app = Invoke-OktaRequest -Method GET -Path "/api/v1/apps/$($client.client_id)"
-        $appId = $app.id
+        $export = Export-OktaAppCredential @exportArgs
     } catch {
-        Write-Verbose "Could not read the app instance back; assuming the app id equals the client id."
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    $result.AppId = $appId
-
-    foreach ($scopeId in $Scope) {
-        try {
-            $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$appId/grants" -Body @{
-                scopeId = $scopeId
-                issuer = $connection.OrgUrl
-            }
-            $result.Scopes.Add($scopeId)
-            Write-Verbose "Granted $scopeId"
-        } catch {
-            $message = "Could not grant '$scopeId': $($_.Exception.Message)"
-            $result.Warnings.Add($message)
-            Write-Warning $message
-        }
-    }
-
-    foreach ($role in $AdminRole) {
-        try {
-            $requestArgs = @{
-                Method = 'POST'
-                Path = "/oauth2/v1/clients/$($client.client_id)/roles"
-                Body = @{ type = $role }
-            }
-            $null = Invoke-OktaRequest @requestArgs
-            $result.AdminRoles.Add($role)
-            Write-Verbose "Assigned the $role role"
-        } catch {
-            $message = ("Could not assign the $role role: $(Get-TestErrorMessage -ErrorRecord $_). The app has " +
-                'scopes but no permissions, so every management call will return 403 until a ' +
-                'role is assigned in the admin console.')
-            $result.Warnings.Add($message)
-            Write-Warning $message
-        }
-    }
-
-    $exportArgs = @{
-        Path = $resolvedCredentialPath
-        OrgUrl = $connection.OrgUrl
-        ClientId = $client.client_id
-        AppId = $appId
-        Label = $appLabel
-        Scopes = $result.Scopes
-        PrivateJwk = $keyPair.PrivateJwk
-        Confirm = $false
-    }
-    if ($UseSecretStore) {
-        $exportArgs.UseSecretStore = $true
-        $exportArgs.VaultName = $VaultName
-        if ($VaultPassword) { $exportArgs.VaultPassword = $VaultPassword }
-    }
-
-    $export = Export-OktaAppCredential @exportArgs
     $result.Protection = $export.Protection
     $result.VaultName = $export.VaultName
 

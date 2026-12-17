@@ -93,102 +93,117 @@ function New-FreeIPAServiceApp {
         [switch]$PassThru
     )
 
-    $connection = Get-FreeIPAConnection
-    $marker = Get-FreeIPASeedMarker -Connection $connection
-    $username = Get-FreeIPAServiceAccountName -Marker $marker
-    $recordPath = Get-FreeIPACredentialPath -BaseUrl $connection.BaseUrl -Path $CredentialPath
-    $adminGroup = 'admins'
     $warnings = @()
 
-    # --- An existing account ----------------------------------------------------------------
-    $existing = Invoke-FreeIPARequest -Method 'user_show' -Arguments $username -IgnoreError 'NotFound' -Connection $connection
-
-    if ($existing -and -not $Force) {
-        throw "'$username' already exists. Use -Force to replace it and mint a new password, or Get-TestServiceApp to see what is stored."
-    }
-
-    if (-not $PSCmdlet.ShouldProcess($username, "Create an admins-group service account with a random password")) {
-        return
-    }
-
-    # --- The vault, before anything is created ----------------------------------------------
-    if ($UseSecretStore) {
-        $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
-        if (-not $vault -or -not $vault.Available) {
-            throw "Vault '$VaultName' is not usable, so nothing was created."
-        }
-    }
-
-    if ($existing) {
-        Write-Verbose "Replacing service account $username"
-        $null = Invoke-FreeIPARequest -Method 'user_del' -Arguments $username -Connection $connection
-    }
-
-    # --- Create ------------------------------------------------------------------------------
-    # The server mints the first password and hands it back once. It is expired on arrival,
-    # as every admin-set password is, so it is changed immediately as the user.
-    $created = Invoke-FreeIPARequest -Method 'user_add' -Arguments $username -Connection $connection -Options @{
-        givenname = 'TestEnvironment'
-        sn = 'Automation'
-        cn = '{0}Automation' -f $marker.Prefix
-        displayname = '{0}Automation' -f $marker.Prefix
-        userclass = @($marker.Tag)
-        loginshell = '/sbin/nologin'
-        random = $true
-    }
-    if (-not $created -or -not $created.result -or -not $created.result.randompassword) {
-        throw 'FreeIPA created the service account but returned no password.'
-    }
-    $initial = [string]$created.result.randompassword
-
-    $password = New-TestPassword -Length 32
-    $securePassword = ConvertTo-TestSecureString -PlainText $password
-    $changeArgs = @{
-        Connection = $connection
-        Username = $username
-        OldPassword = ConvertTo-TestSecureString -PlainText $initial
-        NewPassword = $securePassword
-        Confirm = $false
-    }
-    Set-FreeIPAPassword @changeArgs
-
-    # Far enough out that the realm's policy never expires it underneath a run. Connect still
-    # rotates on 'password-expired' should an administrator shorten it by hand.
+    # One try around everything that can fail. A request that failed ends with throw, and where no try
+    # is on the stack a caller's -ErrorAction SilentlyContinue steps over that: the next statement
+    # would delete the old account, or write a record for one that was never made.
     try {
-        $null = Invoke-FreeIPARequest -Method 'user_mod' -Arguments $username -Connection $connection -Options @{
-            krbpasswordexpiration = ConvertTo-FreeIPADateTime -Value ([DateTimeOffset]::UtcNow.AddYears(10))
-        }
-    } catch {
-        $warnings += ("Could not extend the password expiry: $(Get-TestErrorMessage -ErrorRecord $_). " +
-            "The realm's policy applies and the connect will rotate the password when it expires.")
-        Write-Warning $warnings[-1]
-    }
+        $connection = Get-FreeIPAConnection
+        $marker = Get-FreeIPASeedMarker -Connection $connection
+        $username = Get-FreeIPAServiceAccountName -Marker $marker
+        $recordPath = Get-FreeIPACredentialPath -BaseUrl $connection.BaseUrl -Path $CredentialPath
+        $adminGroup = 'admins'
 
-    # --- Rights ------------------------------------------------------------------------------
-    try {
-        $membership = Invoke-FreeIPARequest -Method 'group_add_member' -Arguments $adminGroup -Connection $connection -Options @{ user = @($username) }
-        if ($membership -and $membership.completed -ne 1) {
-            throw "the realm reported $($membership.completed) completed additions"
-        }
-    } catch {
-        $warnings += ("Could not add the account to '$adminGroup': $(Get-TestErrorMessage -ErrorRecord $_). " +
-            'It exists but cannot seed anything until it has rights.')
-        Write-Warning $warnings[-1]
-    }
+        # --- An existing account ----------------------------------------------------------------
+        $existing = Invoke-FreeIPARequest -Method 'user_show' -Arguments $username -IgnoreError 'NotFound' -Connection $connection
 
-    # --- The record --------------------------------------------------------------------------
-    $exportArgs = @{
-        Path = $recordPath
-        BaseUrl = $connection.BaseUrl
-        Username = $username
-        Password = $securePassword
-        CaCertificate = $connection.CaCertificate
-        UseSecretStore = $UseSecretStore
-        VaultName = $VaultName
-        Confirm = $false
+        if ($existing -and -not $Force) {
+            $message = ("'$username' already exists. Use -Force to replace it and mint a new password, or " +
+                'Get-TestServiceApp to see what is stored.')
+            $errorArgs = @{ ErrorId = 'FreeIPAServiceAccountExists'; Category = 'ResourceExists'; TargetObject = $username }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+        }
+
+        if (-not $PSCmdlet.ShouldProcess($username, "Create an admins-group service account with a random password")) {
+            return
+        }
+
+        # --- The vault, before anything is created ----------------------------------------------
+        if ($UseSecretStore) {
+            $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
+            if (-not $vault -or -not $vault.Available) {
+                $message = "Vault '$VaultName' is not usable, so nothing was created."
+                $errorArgs = @{ ErrorId = 'FreeIPAVaultNotUsable'; Category = 'ResourceUnavailable'; TargetObject = $username }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+            }
+        }
+
+        if ($existing) {
+            Write-Verbose "Replacing service account $username"
+            $null = Invoke-FreeIPARequest -Method 'user_del' -Arguments $username -Connection $connection
+        }
+
+        # --- Create ------------------------------------------------------------------------------
+        # The server mints the first password and hands it back once. It is expired on arrival,
+        # as every admin-set password is, so it is changed immediately as the user.
+        $created = Invoke-FreeIPARequest -Method 'user_add' -Arguments $username -Connection $connection -Options @{
+            givenname = 'TestEnvironment'
+            sn = 'Automation'
+            cn = '{0}Automation' -f $marker.Prefix
+            displayname = '{0}Automation' -f $marker.Prefix
+            userclass = @($marker.Tag)
+            loginshell = '/sbin/nologin'
+            random = $true
+        }
+        if (-not $created -or -not $created.result -or -not $created.result.randompassword) {
+            $message = 'FreeIPA created the service account but returned no password.'
+            $errorArgs = @{ ErrorId = 'FreeIPANoPasswordReturned'; Category = 'InvalidResult'; TargetObject = $username }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+        }
+        $initial = [string]$created.result.randompassword
+
+        $password = New-TestPassword -Length 32
+        $securePassword = ConvertTo-TestSecureString -PlainText $password
+        $changeArgs = @{
+            Connection = $connection
+            Username = $username
+            OldPassword = ConvertTo-TestSecureString -PlainText $initial
+            NewPassword = $securePassword
+            Confirm = $false
+        }
+        Set-FreeIPAPassword @changeArgs
+
+        # Far enough out that the realm's policy never expires it underneath a run. Connect still
+        # rotates on 'password-expired' should an administrator shorten it by hand.
+        try {
+            $null = Invoke-FreeIPARequest -Method 'user_mod' -Arguments $username -Connection $connection -Options @{
+                krbpasswordexpiration = ConvertTo-FreeIPADateTime -Value ([DateTimeOffset]::UtcNow.AddYears(10))
+            }
+        } catch {
+            $warnings += ("Could not extend the password expiry: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                "The realm's policy applies and the connect will rotate the password when it expires.")
+            Write-Warning $warnings[-1]
+        }
+
+        # --- Rights ------------------------------------------------------------------------------
+        try {
+            $membership = Invoke-FreeIPARequest -Method 'group_add_member' -Arguments $adminGroup -Connection $connection -Options @{ user = @($username) }
+            if ($membership -and $membership.completed -ne 1) {
+                throw "the realm reported $($membership.completed) completed additions"
+            }
+        } catch {
+            $warnings += ("Could not add the account to '$adminGroup': $(Get-TestErrorMessage -ErrorRecord $_). " +
+                'It exists but cannot seed anything until it has rights.')
+            Write-Warning $warnings[-1]
+        }
+
+        # --- The record --------------------------------------------------------------------------
+        $exportArgs = @{
+            Path = $recordPath
+            BaseUrl = $connection.BaseUrl
+            Username = $username
+            Password = $securePassword
+            CaCertificate = $connection.CaCertificate
+            UseSecretStore = $UseSecretStore
+            VaultName = $VaultName
+            Confirm = $false
+        }
+        if ($VaultPassword) { $exportArgs['VaultPassword'] = $VaultPassword }
+        $stored = Export-FreeIPACredential @exportArgs
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    if ($VaultPassword) { $exportArgs['VaultPassword'] = $VaultPassword }
-    $stored = Export-FreeIPACredential @exportArgs
 
     # --- Handover ------------------------------------------------------------------------------
     $handover = $false

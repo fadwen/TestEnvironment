@@ -343,10 +343,10 @@ Describe 'Invoke-OktaRequest' -Tag 'Unit', 'Private' {
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Method = $Method; ErrorId = $ErrorId } {
                     param($Method, $ErrorId)
-                    $script:ErrorId = $ErrorId
+                    $script:DropId = $ErrorId
                     Mock Invoke-TestWebRequest {
                         throw [System.Management.Automation.ErrorRecord]::new(
-                            [System.Exception]::new('No status'), $script:ErrorId, 'ConnectionError', $null)
+                            [System.Exception]::new('No status'), $script:DropId, 'ConnectionError', $null)
                     }
                     Mock Start-Sleep { }
 

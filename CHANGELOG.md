@@ -265,6 +265,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestServiceApp` on Okta and FreeIPA no longer deletes the account in use without `-Force`.** Run
+  with `-ErrorAction SilentlyContinue` it stepped over its own refusal and replaced the account, with no
+  error shown. Each refusal now ends the command, with an error ID such as `OktaServiceAppExists`. (#367)
+
+- **`New-TestServiceApp -Provider Okta -Force -UseSecretStore` checks the vault before it deletes the old
+  app.** With a vault that could not be used, the old app was gone and no new one was made. The command
+  also asks one question for the whole replacement, where declining only the deletion left two apps
+  with one label. (#367)
+
 - **A dropped connection to Entra, PingOne or OneLogin no longer ends a read or a deletion.** The request
   is sent again, as Authentik and Okta already did, so one lost reply no longer lists an object as
   failed that is gone. PingOne also waits out a throttle or a server error, and OneLogin a server

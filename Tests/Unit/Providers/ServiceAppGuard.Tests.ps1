@@ -1,0 +1,114 @@
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+
+<#
+    The guards in front of a deletion in New-FreeIPAServiceApp and New-OktaServiceApp, for a caller
+    with -ErrorAction SilentlyContinue and no try around the call. PowerShell steps over a throw
+    there, and the next statement deleted the account in use.
+
+    Pester runs every test inside a try, where a throw is never stepped over. These run in a
+    runspace of their own, with the functions the command calls replaced in its own copy of the
+    module, because a mock does not reach it. The Authentik bootstrap has its own such tests.
+#>
+
+BeforeAll {
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
+    $script:Shell = [powershell]::Create()
+    $setup = {
+        param($ManifestPath)
+        Import-Module -Name $ManifestPath
+        & (Get-Module -Name TestEnvironment) {
+            function script:Get-FreeIPAConnection {
+                @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; ApiVersion = '2.257' }
+            }
+            function script:Get-OktaConnection {
+                @{ OrgUrl = 'https://lab.example.com'; Prefix = 'ZZ-TEST'; AuthType = 'ApiToken' }
+            }
+            function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
+            function script:New-OktaRsaKeyPair { @{ PublicJwk = @{ kid = 'k' }; PrivateJwk = @{ kid = 'k' } } }
+            function script:Set-FreeIPAPassword { }
+            function script:Export-FreeIPACredential { $script:Sent.Add('RECORD') }
+            function script:Export-OktaAppCredential { $script:Sent.Add('RECORD') }
+            function script:Invoke-FreeIPARequest {
+                # The other arguments of a call are not read, and land in the rest.
+                param($Method)
+                $script:Sent.Add($Method)
+                if ($Method -eq $script:Fails) { throw "$Method failed" }
+                if ($Method -in 'user_show', 'user_add') { return [PSCustomObject]@{ result = [PSCustomObject]@{} } }
+            }
+            function script:Invoke-OktaRequest {
+                param($Method, $Path)
+                $script:Sent.Add("$Method $Path")
+                if ("$Method $Path" -eq $script:Fails) { throw "$Method $Path failed" }
+                if ("$Method $Path" -eq 'GET /api/v1/apps') {
+                    return [PSCustomObject]@{ id = 'old1'; label = 'ZZ-TEST Test Environment Automation' }
+                }
+            }
+        }
+    }
+    $null = $script:Shell.AddScript($setup.ToString()).AddArgument(
+        (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')).Invoke()
+}
+
+AfterAll {
+    $script:Shell.Dispose()
+}
+
+Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public', 'Safety' {
+
+    Context 'Error Handling' {
+
+        It '<Command> ends at once, with <Id>, when <Case>' -ForEach @(
+            @{ Command = 'New-FreeIPAServiceApp'; Case = 'the account exists and -Force is not given'
+                AppArgs = @{}; Fails = ''; Id = 'FreeIPAServiceAccountExists'; Writes = @()
+            }
+            @{ Command = 'New-FreeIPAServiceApp'; Case = 'the account cannot be looked up'
+                AppArgs = @{ Force = $true }; Fails = 'user_show'; Id = 'user_show failed'; Writes = @()
+            }
+            @{ Command = 'New-FreeIPAServiceApp'; Case = 'the vault is not usable'
+                AppArgs = @{ Force = $true; UseSecretStore = $true }; Fails = ''; Id = 'FreeIPAVaultNotUsable'; Writes = @()
+            }
+            @{ Command = 'New-FreeIPAServiceApp'; Case = 'the deletion is refused'
+                AppArgs = @{ Force = $true }; Fails = 'user_del'; Id = 'user_del failed'; Writes = @('user_del')
+            }
+            @{ Command = 'New-FreeIPAServiceApp'; Case = 'the new account has no password'
+                AppArgs = @{ Force = $true }; Fails = ''; Id = 'FreeIPANoPasswordReturned'; Writes = @('user_del', 'user_add')
+            }
+            @{ Command = 'New-OktaServiceApp'; Case = 'the app exists and -Force is not given'
+                AppArgs = @{}; Fails = ''; Id = 'OktaServiceAppExists'; Writes = @()
+            }
+            @{ Command = 'New-OktaServiceApp'; Case = 'the apps cannot be listed'
+                AppArgs = @{ Force = $true }; Fails = 'GET /api/v1/apps'; Id = 'GET /api/v1/apps failed'; Writes = @()
+            }
+            @{ Command = 'New-OktaServiceApp'; Case = 'the vault is not usable'
+                AppArgs = @{ Force = $true; UseSecretStore = $true }; Fails = ''; Id = 'OktaVaultNotUsable'; Writes = @()
+            }
+            @{ Command = 'New-OktaServiceApp'; Case = 'the deletion is refused'
+                AppArgs = @{ Force = $true }; Fails = 'DELETE /api/v1/apps/old1'; Id = 'DELETE /api/v1/apps/old1 failed'
+                Writes = @('POST /api/v1/apps/old1/lifecycle/deactivate', 'DELETE /api/v1/apps/old1')
+            }
+            @{ Command = 'New-OktaServiceApp'; Case = 'the registration is refused'
+                AppArgs = @{ Force = $true }; Fails = 'POST /oauth2/v1/clients'; Id = 'POST /oauth2/v1/clients failed'
+                Writes = @('POST /api/v1/apps/old1/lifecycle/deactivate', 'DELETE /api/v1/apps/old1', 'POST /oauth2/v1/clients')
+            }
+        ) {
+            $script:Shell.Commands.Clear()
+            $script:Shell.Streams.ClearStreams()
+            $run = {
+                param($Command, $AppArgs, $Fails)
+                & (Get-Module -Name TestEnvironment) {
+                    param($Command, $AppArgs, $Fails)
+                    $script:Fails = $Fails
+                    $script:Sent = [System.Collections.Generic.List[string]]::new()
+                    & $Command @AppArgs -Confirm:$false -ErrorAction SilentlyContinue
+                } $Command $AppArgs $Fails
+                & (Get-Module -Name TestEnvironment) { $script:Sent }
+            }
+            $null = $script:Shell.AddScript($run.ToString()).AddArgument($Command).AddArgument($AppArgs).AddArgument($Fails)
+            $sent = @($script:Shell.Invoke() | ForEach-Object { "$_" })
+
+            @($sent | Where-Object { $_ -notlike 'GET *' -and $_ -ne 'user_show' }) -join '; ' |
+                Should-Be ($Writes -join '; ')
+            $script:Shell.Streams.Error[0].FullyQualifiedErrorId | Should-BeLikeString "*$Id*"
+        }
+    }
+}

@@ -169,6 +169,34 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                     }
                 }
             }
+
+            It 'neither deletes nor registers when -Force is combined with <Case>' -ForEach @(
+                @{ Case = '-WhatIf'; AppArgs = @{ WhatIf = $true }; Message = $null }
+                @{ Case = 'a vault that cannot be used'; AppArgs = @{ UseSecretStore = $true; Confirm = $false }
+                    Message = "*not usable, so no service app was deleted or registered*"
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ AppArgs = $AppArgs; Message = $Message } {
+                    param($AppArgs, $Message)
+                    Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
+                    Mock Invoke-OktaRequest {
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
+                            return @([PSCustomObject]@{
+                                    id = 'existing1'; label = 'OKTALAB Test Environment Automation'
+                                })
+                        }
+                    }
+
+                    if ($Message) {
+                        { New-OktaServiceApp -Force @AppArgs } | Should-Throw -ExceptionMessage $Message
+                    } else {
+                        $null = New-OktaServiceApp -Force @AppArgs
+                        Should-NotInvoke Initialize-TestSecretVault
+                    }
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
+                }
+            }
         }
 
         Context 'Credential Protection' -Tag 'Security' {
