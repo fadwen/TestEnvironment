@@ -1138,6 +1138,40 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($offending -join '; ') | Should-Be ''
     }
 
+    It 'returns after a throw inside a while loop, and has none in a catch there' {
+        # With no try up the stack, -ErrorAction SilentlyContinue makes PowerShell go on after a
+        # throw: with the next statement, or after the whole try when the throw is in a catch. In a
+        # loop that repeats a request the next pass then sends it again, and the one after that.
+        $throws = @(
+            foreach ($file in $script:ModuleSource) {
+                foreach ($statement in $file.Ast.FindAll(
+                        { $args[0] -is [System.Management.Automation.Language.ThrowStatementAst] }, $true)) {
+                    $parent = $statement.Parent
+                    $inCatch = $false
+                    while ($null -ne $parent -and
+                        $parent -isnot [System.Management.Automation.Language.WhileStatementAst] -and
+                        $parent -isnot [System.Management.Automation.Language.DoWhileStatementAst] -and
+                        $parent -isnot [System.Management.Automation.Language.DoUntilStatementAst]) {
+                        if ($parent -is [System.Management.Automation.Language.CatchClauseAst]) { $inCatch = $true }
+                        $parent = $parent.Parent
+                    }
+                    if ($null -eq $parent) { continue }
+
+                    $siblings = @($statement.Parent.Statements)
+                    $following = $siblings[[array]::IndexOf($siblings, $statement) + 1]
+                    [PSCustomObject]@{
+                        Place = '{0}:{1}' -f (Split-Path -Path $statement.Extent.File -Leaf),
+                            $statement.Extent.StartLineNumber
+                        Returns = -not $inCatch -and $following -is [System.Management.Automation.Language.ReturnStatementAst]
+                    }
+                }
+            }
+        )
+
+        $throws.Count | Should-BeGreaterThan 10
+        (@($throws | Where-Object { -not $_.Returns }).Place -join '; ') | Should-Be ''
+    }
+
     It 'never reads module scope inside a parallel worker' {
         # Invoke-TestParallel runs its block on a runspace that imported the module afresh: the
         # module's functions are there, the session's state is not. $script:AuthentikConnection

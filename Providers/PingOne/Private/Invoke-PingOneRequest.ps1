@@ -150,6 +150,8 @@
             }
         }
         if ($null -ne $Body) { $arguments['Body'] = $Body }
+        $response = $null
+        $failure = $null
         try {
             Write-Verbose "PingOne $Method $uri"
             $response = Invoke-TestWebRequest @arguments
@@ -164,7 +166,15 @@
             # No status when no response arrived, or when a redirect was refused.
             $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
             $message = 'PingOne {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
-            throw ([System.Exception]::new($message, $_.Exception))
+            $failure = [System.Exception]::new($message, $_.Exception)
+        }
+
+        if ($null -ne $failure) {
+            # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
+            # stack PowerShell steps over a throw, and from inside the catch it would go on below with
+            # the page before this one. The return ends the request instead.
+            throw $failure
+            return
         }
 
         $content = $response.Content
@@ -193,8 +203,10 @@
         # The authorization header goes only to the origin that was asked. A next link that
         # points anywhere else ends the request before the credential is sent there.
         if (-not (Test-TestSameOrigin -Uri $next -Reference $uri)) {
+            # The credential must not follow the link when the throw is stepped over.
             throw ("PingOne $Method $Path returned a next-page link that is not an absolute address on " +
                 'the origin that was asked, and it is not followed.')
+            return
         }
         $uri = $next
     }

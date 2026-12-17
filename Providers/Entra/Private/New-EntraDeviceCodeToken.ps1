@@ -113,6 +113,7 @@
         $body = 'client_id={0}&scope={1}' -f [uri]::EscapeDataString($ClientId),
             [uri]::EscapeDataString($scopeText)
 
+        $failure = $null
         try {
             $requestArgs = @{
                 Uri = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/devicecode"
@@ -123,8 +124,14 @@
             $response = Invoke-TestWebRequest @requestArgs
             $device = $response.Content | ConvertFrom-Json
         } catch {
-            throw ([System.Exception]::new(
-                    "Could not start device code sign-in: $(Get-EntraErrorDetail -ErrorRecord $_)", $_.Exception))
+            $failure = [System.Exception]::new(
+                "Could not start device code sign-in: $(Get-EntraErrorDetail -ErrorRecord $_)", $_.Exception)
+        }
+        # Raised outside the catch here and below. A caller with SilentlyContinue steps over a throw,
+        # and from inside a catch that goes on after the whole try, which here is asking again.
+        if ($null -ne $failure) {
+            throw $failure
+            return
         }
 
         # Write-Host is the right call here and the only place in the module that uses it.
@@ -182,7 +189,11 @@
                     Write-Error 'The device code expired before sign-in completed.' -ErrorAction Stop
                     return
                 }
-                throw ([System.Exception]::new("Device code sign-in failed: $detail", $_.Exception))
+                $failure = [System.Exception]::new("Device code sign-in failed: $detail", $_.Exception)
+            }
+            if ($null -ne $failure) {
+                throw $failure
+                return
             }
         }
 

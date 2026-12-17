@@ -133,6 +133,7 @@
     while ($nextUri) {
         $attempt = 0
         $response = $null
+        $failure = $null
 
         while ($true) {
             $attempt++
@@ -174,7 +175,8 @@
                     $message = "Okta $Method $Path failed${statusText}: " +
                     (Get-OktaErrorDetail -ErrorRecord $_)
 
-                    throw ([System.Exception]::new($message, $_.Exception))
+                    $failure = [System.Exception]::new($message, $_.Exception)
+                    break
                 }
 
                 # Okta answers a 429 with the epoch second the window resets. Prefer it
@@ -202,6 +204,14 @@
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds
             }
+        }
+
+        if ($null -ne $failure) {
+            # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
+            # stack PowerShell steps over a throw, and from inside the catch it would go on with the
+            # loop and send the same request again. The return ends what would follow here.
+            throw $failure
+            return
         }
 
         $content = $response.Content
@@ -235,8 +245,10 @@
                 # The authorization header goes only to the origin that was asked. A next link
                 # that points anywhere else ends the request before the credential is sent there.
                 if (-not (Test-TestSameOrigin -Uri $nextUri -Reference $currentUri)) {
+                    # The credential must not follow the link when the throw is stepped over.
                     throw ("Okta $Method $Path returned a next-page link that is not an absolute address on " +
                         'the origin that was asked, and it is not followed.')
+                    return
                 }
             }
         }

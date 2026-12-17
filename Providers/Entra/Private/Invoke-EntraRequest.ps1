@@ -167,6 +167,7 @@
         $attempt = 0
         $renewed = $false
         $response = $null
+        $failure = $null
 
         while ($true) {
             $attempt++
@@ -218,7 +219,8 @@
                     $statusText = if ($statusCode) { " with HTTP $statusCode" } else { '' }
                     $message = "Graph $Method $ApiVersion$Path failed$statusText`: $detail"
 
-                    throw ([System.Exception]::new($message, $_.Exception))
+                    $failure = [System.Exception]::new($message, $_.Exception)
+                    break
                 }
 
                 # Graph sends Retry-After in seconds on a 429. Prefer it over guessing,
@@ -240,6 +242,14 @@
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds
             }
+        }
+
+        if ($null -ne $failure) {
+            # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
+            # stack PowerShell steps over a throw, and from inside the catch it would go on with the
+            # loop and send the same request again. The return ends what would follow here.
+            throw $failure
+            return
         }
 
         $content = $response.Content
@@ -270,7 +280,9 @@
                 # The authorization header goes only to the origin that was asked. A next link
                 # that points anywhere else ends the request before the credential is sent there.
                 if (-not (Test-TestSameOrigin -Uri $nextUri -Reference $currentUri)) {
+                    # The credential must not follow the link when the throw is stepped over.
                     throw "Graph $Method $ApiVersion$Path returned a next-page link that is not an absolute address on the origin that was asked, and it is not followed."
+                    return
                 }
             }
         }
