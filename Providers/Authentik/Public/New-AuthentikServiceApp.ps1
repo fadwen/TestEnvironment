@@ -102,11 +102,6 @@ function New-AuthentikServiceApp {
     )
 
     $warnings = @()
-    $newError = {
-        param([string]$Message, [string]$ErrorId, [System.Management.Automation.ErrorCategory]$Category)
-        [System.Management.Automation.ErrorRecord]::new(
-            [System.InvalidOperationException]::new($Message), $ErrorId, $Category, $username)
-    }
 
     # One try around everything that can fail. A request that failed ends with throw, and where no try
     # is on the stack a caller's -ErrorAction SilentlyContinue steps over that: the next statement
@@ -130,8 +125,8 @@ function New-AuthentikServiceApp {
         if ($existing.Count -gt 0 -and -not $Force) {
             $message = ("'$username' already exists (pk $($existing[0].pk)). Use -Force to replace it and mint " +
                 'a new token, or Get-TestServiceApp to see what is stored.')
-            $PSCmdlet.ThrowTerminatingError(
-                (& $newError $message 'AuthentikServiceAccountExists' 'ResourceExists'))
+            $errorArgs = @{ ErrorId = 'AuthentikServiceAccountExists'; Category = 'ResourceExists'; TargetObject = $username }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
         if ($existing.Count -gt 0) {
             # The account goes before the new one is made, so a session that runs on it would be cut off
@@ -140,8 +135,8 @@ function New-AuthentikServiceApp {
                 $message = ("This session is signed in as '$username', the account that -Force replaces, so it " +
                     'could not create the new one. Nothing was changed. Connect with an API token of another ' +
                     'administrator and run this again.')
-                $PSCmdlet.ThrowTerminatingError(
-                    (& $newError $message 'AuthentikServiceAccountInUse' 'InvalidOperation'))
+                $errorArgs = @{ ErrorId = 'AuthentikServiceAccountInUse'; Category = 'InvalidOperation'; TargetObject = $username }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
             }
         }
 
@@ -155,8 +150,8 @@ function New-AuthentikServiceApp {
             $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
             if (-not $vault -or -not $vault.Available) {
                 $message = "Vault '$VaultName' is not usable, so nothing was created."
-                $PSCmdlet.ThrowTerminatingError(
-                    (& $newError $message 'AuthentikVaultNotUsable' 'ResourceUnavailable'))
+                $errorArgs = @{ ErrorId = 'AuthentikVaultNotUsable'; Category = 'ResourceUnavailable'; TargetObject = $username }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
             }
         }
 
@@ -200,7 +195,8 @@ function New-AuthentikServiceApp {
         }
         if (-not $created -or -not $created.user_pk) {
             $message = 'Authentik created the service account but returned no user.'
-            $PSCmdlet.ThrowTerminatingError((& $newError $message 'AuthentikNoUserReturned' 'InvalidResult'))
+            $errorArgs = @{ ErrorId = 'AuthentikNoUserReturned'; Category = 'InvalidResult'; TargetObject = $username }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
         $userPk = [int]$created.user_pk
 
@@ -246,7 +242,8 @@ function New-AuthentikServiceApp {
         $key = Invoke-AuthentikRequest @requestArgs
         if (-not $key -or -not $key.key) {
             $message = "Authentik created the token '$tokenIdentifier' but did not return its key."
-            $PSCmdlet.ThrowTerminatingError((& $newError $message 'AuthentikNoTokenKeyReturned' 'InvalidResult'))
+            $errorArgs = @{ ErrorId = 'AuthentikNoTokenKeyReturned'; Category = 'InvalidResult'; TargetObject = $username }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
         $token = [string]$key.key
 

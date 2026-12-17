@@ -116,24 +116,28 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'warns when connected as something other than an API token' {
+        It 'refuses before any request when connected as something other than an API token' -Tag 'Safety' -ForEach @(
+            @{ ErrorAction = 'Stop' }
+            @{ ErrorAction = 'Continue' }
+        ) {
             # The seeded app is deliberately not granted okta.clients.manage, so it cannot
-            # register another app. Failing later with a bare 403 explains nothing.
-            InModuleScope TestEnvironment {
+            # register another app. Under -Force it would first delete the old one, which may be
+            # the app this session is signed in as.
+            InModuleScope TestEnvironment -Parameters @{ ErrorAction = $ErrorAction } {
+                param($ErrorAction)
                 Mock Get-OktaConnection {
                     @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'; AuthType = 'ServiceApp' }
                 }
+                Mock Invoke-OktaRequest { }
 
-                $appArgs = @{
-                    PassThru = $true
-                    Confirm = $false
-                    WarningVariable = 'warned'
-                    WarningAction = 'SilentlyContinue'
+                $appArgs = @{ Force = $true; Confirm = $false; ErrorAction = $ErrorAction }
+                $refusal = @{
+                    FullyQualifiedErrorId = 'OktaServiceAppNeedsApiToken,*'
+                    ExceptionMessage = '*okta.clients.manage*'
                 }
-                $null = New-OktaServiceApp @appArgs
+                { New-OktaServiceApp @appArgs } | Should-Throw @refusal
 
-                @($warned) | Should-BeCollection -Count 1
-                "$warned" | Should-MatchString 'okta\.clients\.manage'
+                Should-Invoke Invoke-OktaRequest -Times 0 -Exactly
             }
         }
 
@@ -167,6 +171,34 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/existing1' -and
                         $IgnoreStatus -contains 404
                     }
+                }
+            }
+
+            It 'neither deletes nor registers when -Force is combined with <Case>' -ForEach @(
+                @{ Case = '-WhatIf'; AppArgs = @{ WhatIf = $true }; Message = $null }
+                @{ Case = 'a vault that cannot be used'; AppArgs = @{ UseSecretStore = $true; Confirm = $false }
+                    Message = "*not usable, so no service app was deleted or registered*"
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ AppArgs = $AppArgs; Message = $Message } {
+                    param($AppArgs, $Message)
+                    Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
+                    Mock Invoke-OktaRequest {
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
+                            return @([PSCustomObject]@{
+                                    id = 'existing1'; label = 'OKTALAB Test Environment Automation'
+                                })
+                        }
+                    }
+
+                    if ($Message) {
+                        { New-OktaServiceApp -Force @AppArgs } | Should-Throw -ExceptionMessage $Message
+                    } else {
+                        $null = New-OktaServiceApp -Force @AppArgs
+                        Should-NotInvoke Initialize-TestSecretVault
+                    }
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
                 }
             }
         }

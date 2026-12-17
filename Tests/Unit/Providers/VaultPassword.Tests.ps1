@@ -457,7 +457,7 @@ Describe 'The vault password' -Tag 'Unit', 'Private', 'Security' {
                 $connection = @{
                     BaseUrl = 'https://lab.example.com'
                     OrgUrl = 'https://lab.example.com'
-                    AuthType = 'SSWS'
+                    AuthType = 'ApiToken'
                     TenantId = '11111111-1111-1111-1111-111111111111'
                     TenantName = 'Example'
                     Prefix = 'ZZ-TEST-'
