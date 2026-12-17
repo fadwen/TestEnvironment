@@ -272,6 +272,12 @@ All notable changes to this module are recorded here. Format follows
   Graph's answer as the inner exception, and so do an unknown `-Scope` permission and a vault that
   cannot be used. (#377)
 
+- **A re-run of the Entra Devices step reuses the devices it made before.** Each run sent new devices
+  with the keys of the last, so a re-run on a tenant that may write devices either failed for every
+  device or made a second set. Devices are now looked for by their seeded name first, as groups are,
+  and the ones found are returned and given their registered owner and administrative unit again. The
+  step's count includes them, and `-WhatIf` sets no owner on them. (#298)
+
 - **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
   a batch whose connection dropped, and every request in it was sent again, so a group, device,
   application or administrative unit could be made a second time under the same name, and a user was

@@ -32,8 +32,14 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 }
             }
             $script:TestSeededUsers = @('jnino', 'zmueller')
+            $script:TestExistingDevices = @()
             Mock Get-EntraSeededObject {
                 switch ($Type) {
+                    'Devices' {
+                        foreach ($key in $script:TestExistingDevices) {
+                            [PSCustomObject]@{ id = "found-$key"; displayName = "ZZ-TEST-Device $key" }
+                        }
+                    }
                     'AdministrativeUnits' { [PSCustomObject]@{ id = 'au-devices'; displayName = 'ZZ-TEST-Devices' } }
                     'Users' {
                         foreach ($key in $script:TestSeededUsers) {
@@ -114,6 +120,47 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 $output = @(New-EntraDevice -PassThru -WhatIf -ErrorAction Continue 2>&1)
 
                 $output | Should-BeCollection -Count 0
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
+            }
+        }
+
+        It 'reuses the devices of an earlier run, and puts their owners and their unit back' {
+            InModuleScope TestEnvironment {
+                $script:TestExistingDevices = @('laptop', 'phone')
+
+                $output = @(New-EntraDevice -PassThru -ErrorAction Continue 2>&1)
+
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                $output | Should-BeCollection -Count 2
+                (@($output | ForEach-Object { $_.Id } | Sort-Object) -join ',') | Should-Be 'found-laptop,found-phone'
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly -ParameterFilter { $Activity -eq 'Seeding devices' }
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                    $Activity -eq 'Assigning device owners' -and @($Request).Count -eq 2
+                }
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
+            }
+        }
+
+        It 'creates only the devices an earlier run did not' {
+            InModuleScope TestEnvironment {
+                $script:TestExistingDevices = @('laptop')
+
+                $output = @(New-EntraDevice -PassThru -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 2
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                    $Activity -eq 'Seeding devices' -and @($Request).Count -eq 1 -and $Request[0].Reference -eq 'phone'
+                }
+            }
+        }
+
+        It 'sends nothing under -WhatIf when the devices exist' {
+            InModuleScope TestEnvironment {
+                $script:TestExistingDevices = @('laptop', 'phone')
+
+                $null = New-EntraDevice -WhatIf -ErrorAction Continue
+
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
             }
         }
