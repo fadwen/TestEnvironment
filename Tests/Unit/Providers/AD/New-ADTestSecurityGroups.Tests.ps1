@@ -26,7 +26,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Added', 'Root', 'Rows'
+            'Added', 'Root', 'Rows', 'TestCreated'
         )
     }
 }
@@ -53,13 +53,13 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
             Mock Import-Csv { $script:Rows }
             Mock Test-Path { $true }
 
-            $script:Created = [System.Collections.Generic.List[string]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[string]]::new()
             $script:Added = [System.Collections.Generic.List[object]]::new()
-            Mock New-ADGroup { $script:Created.Add($Name) }
+            Mock New-ADGroup { $script:TestCreated.Add($Name) }
             # No group exists before the run, and every seeded group exists after: the second
             # lookup pattern is what nesting and membership use.
             Mock Get-ADGroup {
-                if ($Filter -match "Name -eq '(?<n>[^']+)'" -and $script:Created -contains $Matches.n) {
+                if ($Filter -match "Name -eq '(?<n>[^']+)'" -and $script:TestCreated -contains $Matches.n) {
                     [PSCustomObject]@{ Name = $Matches.n; DistinguishedName = "CN=$($Matches.n),OU=Groups,$($script:Root)" }
                 }
             }
@@ -175,7 +175,7 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
 
             BeforeEach {
                 InModuleScope TestEnvironment {
-                    $script:Created.Add('ZZ-TEST-Sales Management')
+                    $script:TestCreated.Add('ZZ-TEST-Sales Management')
                     Mock Get-ADUser { [PSCustomObject]@{ Name = 'Arturo Lopez'; DistinguishedName = "CN=Arturo Lopez,OU=Users,$($script:Root)"; adminDescription = 'ZZ-TEST-seed' } }
                     Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=group)' } {
                         [PSCustomObject]@{ Name = 'ZZ-TEST-Sales Management'; DistinguishedName = "CN=ZZ-TEST-Sales Management,OU=Groups,$($script:Root)"; managedBy = $null; adminDescription = 'ZZ-TEST-seed' }
@@ -231,7 +231,7 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                     # created, and the first still has to get its members.
                     Mock New-ADGroup {
                         if ($Name -like '*Sales Management') { throw 'The specified group already exists' }
-                        $script:Created.Add($Name)
+                        $script:TestCreated.Add($Name)
                     }
                 }
             }
@@ -245,8 +245,8 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                             ForEach-Object { $received.Add($_) }
                     } | Should-Throw -FullyQualifiedErrorId 'ADTestSecurityGroupNotCreated,New-ADTestSecurityGroups'
 
-                    $script:Created | Should-BeCollection -Count 2
-                    @($script:Created | Where-Object { $_ -like '*Site Access' }) | Should-BeCollection -Count 1
+                    $script:TestCreated | Should-BeCollection -Count 2
+                    @($script:TestCreated | Where-Object { $_ -like '*Site Access' }) | Should-BeCollection -Count 1
                     $received | Should-BeCollection -Count 1
                     $received[0].CreatedGroups | Should-Be 2
                     @($received[0].Errors | Where-Object { $_ -like 'Group creation error for Sales Management:*already exists*' }) |

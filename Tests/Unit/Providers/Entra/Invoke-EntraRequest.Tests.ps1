@@ -30,7 +30,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'CallCount', 'CapturedUri', 'TestConnection', 'TestStatus'
+            'CallCount', 'CapturedUri', 'TestCalls', 'TestConnection', 'TestErrorId', 'TestStatus'
         )
     }
 }

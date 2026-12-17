@@ -27,7 +27,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Applied', 'ForeignTag'
+            'Applied', 'ForeignTag', 'TestCreated'
         )
     }
 }
@@ -39,14 +39,14 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             $script:Applied = [System.Collections.Generic.List[object]]::new()
 
             Mock Get-ADFineGrainedPasswordPolicy { $null }
             # Captured by name: a Pester mock body receives the bound parameters as
             # variables, and $PSBoundParameters inside one is not populated from them.
             Mock New-ADFineGrainedPasswordPolicy {
-                $script:Created.Add(@{
+                $script:TestCreated.Add(@{
                         Name = $Name
                         Precedence = $Precedence
                         MinPasswordLength = $MinPasswordLength
@@ -96,9 +96,9 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 $r.SubjectsApplied | Should-Be 3
                 $r.Errors | Should-BeCollection -Count 0
 
-                @($script:Created | ForEach-Object { $_.Name }) |
+                @($script:TestCreated | ForEach-Object { $_.Name }) |
                     Should-BeCollection @('ZZ-TEST-executives', 'ZZ-TEST-privileged', 'ZZ-TEST-contractors')
-                foreach ($policy in $script:Created) {
+                foreach ($policy in $script:TestCreated) {
                     $policy.OtherAttributes['adminDescription'] | Should-Be 'ZZ-TEST-seed'
                     # A protected object cannot be deleted without clearing the flag first.
                     $policy.Protected | Should-BeFalse
@@ -111,7 +111,7 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestPasswordPolicy -Confirm:$false
 
-                $strict = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-executives' })
+                $strict = ($script:TestCreated | Where-Object { $_.Name -eq 'ZZ-TEST-executives' })
                 $strict.Precedence | Should-Be 50
                 $strict.MinPasswordLength | Should-Be 16
                 $strict.MaxPasswordAge | Should-Be ([TimeSpan]::FromDays(60))
@@ -119,17 +119,17 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 $strict.Reversible | Should-BeFalse
 
                 # Never expires and never locks out, which is the shape a review flags.
-                $privileged = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-privileged' })
+                $privileged = ($script:TestCreated | Where-Object { $_.Name -eq 'ZZ-TEST-privileged' })
                 $privileged.MaxPasswordAge | Should-Be ([TimeSpan]::Zero)
                 $privileged.LockoutThreshold | Should-Be 0
 
                 # The weakest, and the only one with either of the two settings a review should
                 # never find enabled.
-                $weak = ($script:Created | Where-Object { $_.Name -eq 'ZZ-TEST-contractors' })
+                $weak = ($script:TestCreated | Where-Object { $_.Name -eq 'ZZ-TEST-contractors' })
                 $weak.Complexity | Should-BeFalse
                 $weak.Reversible | Should-BeTrue
                 $weak.Precedence | Should-Be 200
-                @($script:Created | Where-Object { $_.Reversible }).Count | Should-Be 1
+                @($script:TestCreated | Where-Object { $_.Reversible }).Count | Should-Be 1
             }
         }
 
@@ -189,7 +189,7 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 }
 
                 Should-NotInvoke Set-ADFineGrainedPasswordPolicy
-                $script:Created | Should-BeCollection -Count 2
+                $script:TestCreated | Should-BeCollection -Count 2
                 $script:Applied | Should-BeCollection -Count 2
                 @($script:Applied | Where-Object { $_.Identity -like '*executives' }) | Should-BeCollection -Count 0
                 $received | Should-BeCollection -Count 2
@@ -271,7 +271,7 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 param($Preference)
                 Mock New-ADFineGrainedPasswordPolicy {
                     if ($Name -like '*executives') { throw 'precedence already in use' }
-                    $script:Created.Add(@{ Name = $Name })
+                    $script:TestCreated.Add(@{ Name = $Name })
                 }
                 $received = [System.Collections.Generic.List[object]]::new()
                 $caught = $null
@@ -288,7 +288,7 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                     $caught = $_
                 }
 
-                $script:Created | Should-BeCollection -Count 2
+                $script:TestCreated | Should-BeCollection -Count 2
                 $received | Should-BeCollection -Count 1
                 $received[0].CreatedPolicies | Should-Be 2
                 @($received[0].Errors) | Should-BeCollection -Count 1

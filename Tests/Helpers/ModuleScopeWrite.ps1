@@ -1,12 +1,99 @@
+function Get-TestScriptScopeWrite {
+    <#
+    .SYNOPSIS
+    Gives the script-scope variables a node of a syntax tree writes, if any.
+
+    .DESCRIPTION
+    The one reading of a $script: write for the test contracts, so that the contract on what a
+    test file leaves in the module and the contract on provider connections agree on what a
+    write is. A node writes when it is an assignment to $script:<name>, typed or not; an
+    increment or decrement of one, which creates it as well; or a call of Set-Variable,
+    New-Variable, Remove-Variable or Clear-Variable bound with -Scope Script. The command's
+    names are read from the constants given to -Name; a name given as an expression cannot be
+    read and is not listed.
+
+    .PARAMETER Node
+    The node to read. Any other kind of node writes nothing.
+
+    .EXAMPLE
+    $ast.FindAll({ $true }, $true) | ForEach-Object { Get-TestScriptScopeWrite -Node $_ }
+
+    Lists every script-scope write in a file.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Management.Automation.PSCustomObject. Name and Kind: Assign, Step, Set, New, Remove
+    or Clear.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Node
+    )
+
+    $target = $null
+    $kind = $null
+    if ($Node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+        $target = $Node.Left
+        $kind = 'Assign'
+    } elseif ($Node -is [System.Management.Automation.Language.UnaryExpressionAst] -and
+        $Node.TokenKind -in 'PlusPlus', 'MinusMinus', 'PostfixPlusPlus', 'PostfixMinusMinus') {
+        $target = $Node.Child
+        $kind = 'Step'
+    }
+    if ($null -ne $kind) {
+        # A cast and a type constraint both wrap the variable.
+        while ($target -is [System.Management.Automation.Language.AttributedExpressionAst]) {
+            $target = $target.Child
+        }
+        if ($target -is [System.Management.Automation.Language.VariableExpressionAst] -and
+            $target.VariablePath.IsScript) {
+            [PSCustomObject]@{
+                Name = $target.VariablePath.UserPath -replace '^script:', ''
+                Kind = $kind
+            }
+        }
+        return
+    }
+
+    if ($Node -isnot [System.Management.Automation.Language.CommandAst]) { return }
+    $commandName = $Node.GetCommandName()
+    if ($commandName -notin 'Set-Variable', 'New-Variable', 'Remove-Variable', 'Clear-Variable') { return }
+    $bound = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($Node, $true)
+    $scope = $bound.BoundParameters['Scope']
+    $nameArgument = $bound.BoundParameters['Name']
+    if ($null -eq $scope -or $null -eq $nameArgument -or
+        -not ($scope.Value -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+            $scope.Value.Value -eq 'Script')) {
+        return
+    }
+    $constants = @($nameArgument.Value.FindAll({
+                param($child)
+                $child -is [System.Management.Automation.Language.StringConstantExpressionAst]
+            }, $true))
+    foreach ($constant in $constants) {
+        [PSCustomObject]@{
+            Name = $constant.Value
+            Kind = ($commandName -split '-')[0]
+        }
+    }
+}
+
+
 function Test-TestModuleScopeBlock {
     <#
     .SYNOPSIS
     Tells whether a piece of a test file runs in the module's scope.
 
     .DESCRIPTION
-    Walks up from the node and answers true when it sits in the script block of InModuleScope,
-    or of a command given -ModuleName, such as a Mock whose body Pester runs inside the module.
-    A $script: variable assigned there is the module's, and stays after the test.
+    Walks up from the node and answers true when it sits in the script block of InModuleScope.
+    A $script: variable assigned there is the module's, and stays after the test. The body of a
+    Mock declared there runs in the module too. A Mock declared in the file, with -ModuleName or
+    without, does not: on Pester 6 its body writes $script: into the test file's own scope, so
+    it is not counted.
 
     .PARAMETER Node
     The node of the test file's syntax tree.
@@ -31,16 +118,9 @@ function Test-TestModuleScopeBlock {
 
     $parent = $Node.Parent
     while ($null -ne $parent) {
-        if ($parent -is [System.Management.Automation.Language.CommandAst]) {
-            if ($parent.GetCommandName() -eq 'InModuleScope') {
-                return $true
-            }
-            foreach ($element in $parent.CommandElements) {
-                if ($element -is [System.Management.Automation.Language.CommandParameterAst] -and
-                    $element.ParameterName -eq 'ModuleName') {
-                    return $true
-                }
-            }
+        if ($parent -is [System.Management.Automation.Language.CommandAst] -and
+            $parent.GetCommandName() -eq 'InModuleScope') {
+            return $true
         }
         $parent = $parent.Parent
     }
@@ -54,13 +134,9 @@ function Get-TestModuleScopeWrite {
     Lists the variables a test file writes into the module's scope.
 
     .DESCRIPTION
-    Emits one object for each assignment to a $script: variable, typed or not, each increment
-    or decrement of one, which creates it as well, and each Set-Variable or New-Variable with
-    -Scope Script, that runs in the module's scope: inside
-    InModuleScope or in the script block of a command given -ModuleName. The suite shares one
-    import of the module across its files, so such a variable is met by whichever file runs
-    next. A name given to Set-Variable or New-Variable as an expression cannot be read and is
-    not listed.
+    Emits one object for each write Get-TestScriptScopeWrite reads, other than a removal or a
+    clearing, that runs in the module's scope: inside InModuleScope. The suite shares one import
+    of the module across its files, so such a variable is met by whichever file runs next.
 
     .PARAMETER Ast
     The syntax tree of the test file.
@@ -83,47 +159,22 @@ function Get-TestModuleScopeWrite {
         [System.Management.Automation.Language.Ast]$Ast
     )
 
-    $writes = $Ast.FindAll({
+    $nodes = $Ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
-            ($node -is [System.Management.Automation.Language.UnaryExpressionAst] -and
-                $node.TokenKind -in 'PlusPlus', 'MinusMinus', 'PostfixPlusPlus', 'PostfixMinusMinus') -or
-            ($node -is [System.Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -in 'Set-Variable', 'New-Variable')
+            $node -is [System.Management.Automation.Language.UnaryExpressionAst] -or
+            $node -is [System.Management.Automation.Language.CommandAst]
         }, $true)
-    foreach ($write in $writes) {
-        $name = $null
-        if ($write -is [System.Management.Automation.Language.AssignmentStatementAst] -or
-            $write -is [System.Management.Automation.Language.UnaryExpressionAst]) {
-            if ($write -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-                $target = $write.Left
-            } else {
-                $target = $write.Child
-            }
-            while ($target -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                $target = $target.Child
-            }
-            if ($target -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                $target.VariablePath.IsScript) {
-                $name = $target.VariablePath.UserPath -replace '^script:', ''
-            }
-        } else {
-            $bound = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($write, $true)
-            $scope = $bound.BoundParameters['Scope']
-            $nameArgument = $bound.BoundParameters['Name']
-            if ($null -ne $scope -and $null -ne $nameArgument -and
-                $scope.Value -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
-                $scope.Value.Value -eq 'Script' -and
-                $nameArgument.Value -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
-                $name = $nameArgument.Value.Value
-            }
-        }
-        if ($null -eq $name -or -not (Test-TestModuleScopeBlock -Node $write)) {
+    foreach ($node in $nodes) {
+        $writes = @(Get-TestScriptScopeWrite -Node $node | Where-Object { $_.Kind -notin 'Remove', 'Clear' })
+        if ($writes.Count -eq 0 -or -not (Test-TestModuleScopeBlock -Node $node)) {
             continue
         }
-        [PSCustomObject]@{
-            Name = $name
-            Line = $write.Extent.StartLineNumber
+        foreach ($write in $writes) {
+            [PSCustomObject]@{
+                Name = $write.Name
+                Line = $node.Extent.StartLineNumber
+            }
         }
     }
 }
@@ -184,21 +235,7 @@ function Get-TestModuleScopeCleanup {
                 $node.GetCommandName() -eq 'Remove-Variable'
             }, $true)
         foreach ($removal in $removals) {
-            $bound = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($removal, $true)
-            $scope = $bound.BoundParameters['Scope']
-            $nameArgument = $bound.BoundParameters['Name']
-            if ($null -eq $scope -or $null -eq $nameArgument -or
-                -not ($scope.Value -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
-                    $scope.Value.Value -eq 'Script')) {
-                continue
-            }
-            $constants = $nameArgument.Value.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.StringConstantExpressionAst]
-                }, $true)
-            foreach ($constant in $constants) {
-                $constant.Value
-            }
+            Get-TestScriptScopeWrite -Node $removal | ForEach-Object { $_.Name }
         }
     }
 }

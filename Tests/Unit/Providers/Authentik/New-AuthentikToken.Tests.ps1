@@ -19,6 +19,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikToken' -Tag 'Unit', 'Public', 'Safety' {
 
@@ -38,10 +48,10 @@ Describe 'New-AuthentikToken' -Tag 'Unit', 'Public', 'Safety' {
                 @()
             }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST' -and $Path -eq '/core/tokens/') {
-                    $script:Created.Add($Body)
+                    $script:TestCreated.Add($Body)
                     return [PSCustomObject]@{ identifier = $Body.identifier; key = 'SECRET-THAT-MUST-NOT-LEAK' }
                 }
                 return [PSCustomObject]@{ identifier = $Body.identifier }
@@ -62,9 +72,9 @@ Describe 'New-AuthentikToken' -Tag 'Unit', 'Public', 'Safety' {
                 $r.Errors | Should-BeCollection -Count 0
                 # The identifier has to be a string, not a one-element array: the loop variable once
                 # shared its name with the [string[]] parameter and the JSON carried an array.
-                @($script:Created | Where-Object { $_.identifier -isnot [string] }) | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { -not $_.identifier.StartsWith('zz-test-') }) | Should-BeCollection -Count 0
-                ($script:Created | Where-Object { $_.identifier -eq 'zz-test-reporting-service' }).user | Should-Be 10
+                @($script:TestCreated | Where-Object { $_.identifier -isnot [string] }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { -not $_.identifier.StartsWith('zz-test-') }) | Should-BeCollection -Count 0
+                ($script:TestCreated | Where-Object { $_.identifier -eq 'zz-test-reporting-service' }).user | Should-Be 10
             }
         }
 
@@ -72,16 +82,16 @@ Describe 'New-AuthentikToken' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikToken -PassThru -Confirm:$false
 
-                $never = $script:Created | Where-Object { $_.identifier -eq 'zz-test-reporting-service' }
+                $never = $script:TestCreated | Where-Object { $_.identifier -eq 'zz-test-reporting-service' }
                 $never.expiring | Should-BeFalse
                 $never.ContainsKey('expires') | Should-BeFalse
 
-                $soon = $script:Created | Where-Object { $_.identifier -eq 'zz-test-ada-cli' }
+                $soon = $script:TestCreated | Where-Object { $_.identifier -eq 'zz-test-ada-cli' }
                 $soon.expiring | Should-BeTrue
                 ([DateTimeOffset]::Parse($soon.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddMinutes(15))
                 ([DateTimeOffset]::Parse($soon.expires)) | Should-BeLessThan ([DateTimeOffset]::UtcNow.AddMinutes(30))
 
-                $stale = $script:Created | Where-Object { $_.identifier -eq 'zz-test-tomas-stale' }
+                $stale = $script:TestCreated | Where-Object { $_.identifier -eq 'zz-test-tomas-stale' }
                 ([DateTimeOffset]::Parse($stale.expires)) | Should-BeLessThan ([DateTimeOffset]::UtcNow)
                 # An API token's expiry is server-assigned, so only an app password can be seeded expired.
                 $stale.intent | Should-Be 'app_password'
