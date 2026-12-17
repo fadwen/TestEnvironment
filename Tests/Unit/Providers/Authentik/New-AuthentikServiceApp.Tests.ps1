@@ -289,6 +289,7 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                             $script:Sent.Add("$Method $Path")
                             if ("$Method $Path" -eq $script:Fails) { throw "$Method $Path failed with HTTP 502" }
                             if ("$Method $Path" -eq 'GET /core/users/') { return [PSCustomObject]@{ pk = 7 } }
+                            if ("$Method $Path" -eq $script:Empty) { return [PSCustomObject]@{ detail = 'ok' } }
                             if ($Path -eq '/core/users/service_account/') { return [PSCustomObject]@{ user_pk = 42 } }
                         }
                     }
@@ -326,6 +327,11 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                     Id = 'POST /core/users/service_account/ failed'
                     Writes = @('DELETE /core/users/7/', 'POST /core/users/service_account/')
                 }
+                @{ Case = 'the answer names no new account'; AppArgs = @{ Force = $true }
+                    User = 'akadmin'; Fails = ''; Empty = 'POST /core/users/service_account/'
+                    Id = 'AuthentikNoUserReturned'
+                    Writes = @('DELETE /core/users/7/', 'POST /core/users/service_account/')
+                }
                 @{ Case = 'the new token has no key'; AppArgs = @{ Force = $true }
                     User = 'akadmin'; Fails = ''; Id = 'AuthentikNoTokenKeyReturned'
                     Writes = @('DELETE /core/users/7/', 'POST /core/users/service_account/', 'POST /core/tokens/')
@@ -334,18 +340,19 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 $script:Shell.Commands.Clear()
                 $script:Shell.Streams.ClearStreams()
                 $run = {
-                    param($AppArgs, $User, $Fails)
+                    param($AppArgs, $User, $Fails, $Empty)
                     & (Get-Module -Name TestEnvironment) {
-                        param($AppArgs, $User, $Fails)
+                        param($AppArgs, $User, $Fails, $Empty)
                         $script:User = $User
                         $script:Fails = $Fails
+                        $script:Empty = $Empty
                         $script:Sent = [System.Collections.Generic.List[string]]::new()
                         New-AuthentikServiceApp @AppArgs -Confirm:$false -ErrorAction SilentlyContinue
-                    } $AppArgs $User $Fails
+                    } $AppArgs $User $Fails $Empty
                     & (Get-Module -Name TestEnvironment) { $script:Sent }
                 }
                 $null = $script:Shell.AddScript($run.ToString()).AddArgument($AppArgs).AddArgument(
-                    $User).AddArgument($Fails)
+                    $User).AddArgument($Fails).AddArgument("$Empty")
                 $sent = @($script:Shell.Invoke() | ForEach-Object { "$_" })
 
                 @($sent | Where-Object { $_ -notlike 'GET *' }) -join '; ' | Should-Be ($Writes -join '; ')
