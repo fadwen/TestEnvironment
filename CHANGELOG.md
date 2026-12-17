@@ -265,6 +265,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A dropped connection to Entra, PingOne or OneLogin no longer ends a read or a deletion.** The request
+  is sent again, as Authentik and Okta already did, so one lost reply no longer lists an object as
+  failed that is gone. PingOne also waits out a throttle or a server error, and OneLogin a server
+  error; both gave up at the first one. A request that creates or changes something is not repeated
+  after a dropped connection, because it may already have done its work. (#364)
+
 - **A refused request ends under `-ErrorAction SilentlyContinue` instead of repeating without end.** With an
   expired or under-privileged credential, a command run that way on Authentik, Entra, FreeIPA, Okta or
   OneLogin sent the same request for ever and looked hung. PingOne read the page before it a second

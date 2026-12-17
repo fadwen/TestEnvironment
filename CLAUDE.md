@@ -297,6 +297,24 @@ or with an ordinal `[string]::Equals`** - never by `.Length`, which three questi
 a three-unit name pass, and never with `-eq`, which is linguistic and calls a decomposed and a
 precomposed name equal.
 
+### One rule decides whether a failed request is sent again, and a failure ends outside its loop
+
+`Core/Test-TestRequestRetry.ps1` answers for every REST provider: a 429 and a 5xx for every verb, and
+a connection that dropped for a GET and a DELETE only, because a POST whose reply was lost may have
+created its object. A DELETE that worked and lost its reply is answered 404 when it is repeated, so
+every deletion takes a 404 as done. On Entra a 404 can also be a replica that has not caught up, so
+`Invoke-EntraRequest` takes it as done only for a DELETE it has itself repeated, after the attempts
+that `-RetryOnNotFound` allows.
+
+The request functions raise their final error after the retry loop, never with a `throw` in its
+`catch`, and follow it with `return`. With `-ErrorAction SilentlyContinue` from any caller and no
+`try` up the stack, PowerShell steps over a `throw`: it goes on with the next statement, or, from
+inside a `catch`, after the whole `try`. In the loop that was the next attempt, without end, and
+after a refused next-page link it was the request to the other host. A `return` directly after a
+`throw` in the `catch` does not help. Pester hides this, because it runs every `It` inside a `try`;
+`RequestFailure.Tests.ps1` uses a runspace of its own, and a contract test holds every `while` loop
+to the rule.
+
 ### A credential goes only to the origin that was asked
 
 `Invoke-TestWebRequest` passes `-MaximumRedirection 0` and turns a 3xx into the error

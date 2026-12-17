@@ -159,14 +159,7 @@
                     return $null
                 }
 
-                # A failure with no status is a connection that dropped or was never made. It is
-                # retried only for the verbs that are safe to repeat: a GET reads the same thing
-                # twice and a DELETE that already happened answers 404, but a POST or PUT repeated
-                # after a lost reply can do its work a second time. A refused redirect has no status
-                # either, and asking again gets the same answer.
-                $redirectRefused = $_.FullyQualifiedErrorId -like 'TestWebRequestRedirectRefused*'
-                $retryable = ($statusCode -eq 429 -or $statusCode -ge 500) -or
-                ($statusCode -eq 0 -and -not $redirectRefused -and $Method -in 'GET', 'DELETE')
+                $retryable = Test-TestRequestRetry -ErrorRecord $_ -Method $Method -StatusCode $statusCode
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # The constructor takes the message and the inner exception as two
                     # arguments, so the caller can read the original failure from

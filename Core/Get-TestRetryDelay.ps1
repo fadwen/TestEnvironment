@@ -1,0 +1,61 @@
+function Get-TestRetryDelay {
+    <#
+    .SYNOPSIS
+        Gets the seconds to wait before a failed web request is sent again
+
+    .DESCRIPTION
+        The answer's Retry-After header in seconds when it has a usable one, and otherwise a wait
+        that doubles with each attempt. Both are capped at a minute, so that a malformed header
+        cannot park a run.
+
+    .PARAMETER ErrorRecord
+        The error the request raised, as Invoke-TestWebRequest raises it.
+
+    .PARAMETER Attempt
+        The number of attempts made so far.
+
+    .INPUTS
+        None.
+
+    .OUTPUTS
+        System.Int32. The seconds to wait, from 1 to 60.
+
+    .EXAMPLE
+        Start-Sleep -Seconds (Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt)
+
+        DESCRIPTION: Waits before the next attempt
+        OUTPUT: 2 after the first attempt, 4 after the second, or what the service asked for
+        USE CASE: The retry loop of a provider's Invoke-<Provider>Request
+
+    .NOTES
+        Author: Jeffrey Stuhr
+        Blog: https://www.techbyjeff.net
+        LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
+    #>
+
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Management.Automation.ErrorRecord]$ErrorRecord,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateRange(1, 100)]
+        [int]$Attempt
+    )
+
+    $longest = 60
+    $response = $ErrorRecord.Exception.PSObject.Properties['Response']
+    if ($null -ne $response -and $null -ne $response.Value) {
+        $headers = $response.Value.PSObject.Properties['Headers']
+        if ($null -ne $headers -and $null -ne $headers.Value) {
+            $seconds = 0
+            $asked = [string](@($headers.Value['Retry-After'])[0])
+            if ([int]::TryParse($asked, [ref]$seconds) -and $seconds -gt 0) {
+                return [Math]::Min($longest, $seconds)
+            }
+        }
+    }
+
+    [int][Math]::Min($longest, [Math]::Pow(2, $Attempt))
+}
