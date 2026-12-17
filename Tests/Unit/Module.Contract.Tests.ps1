@@ -967,8 +967,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $owned.Contains('Created') | Should-BeFalse
 
         # What the reading finds, and what it does not count: a write outside the module, a
-        # removal in a Describe, which can run before a later test writes the name again, and a
-        # mock declared in the file, whose body Pester 6 runs in the file's scope, -ModuleName
+        # removal in a Describe, which can run before a later test writes the name again, a
+        # removal outside InModuleScope, which removes the file's own variable, and a mock declared in the file, whose body Pester 6 runs in the file's scope, -ModuleName
         # or not. A mock declared inside InModuleScope runs in the module, and counts.
         $readFile = {
             param([string]$Text)
@@ -987,6 +987,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             Should-Be ''
         & $readFile ("InModuleScope TestEnvironment { `$script:A = 1 }`n" +
             "Describe 'x' { AfterAll { InModuleScope TestEnvironment { Remove-Variable -Name A -Scope Script } } }") |
+            Should-Be 'A'
+        & $readFile ("InModuleScope TestEnvironment { `$script:A = 1 }`n" +
+            "AfterAll { Remove-Variable -Name A -Scope Script }") |
             Should-Be 'A'
 
         $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
