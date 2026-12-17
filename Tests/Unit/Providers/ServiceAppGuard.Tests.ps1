@@ -48,6 +48,11 @@ BeforeAll {
                 $script:Sent.Add("$Method $Path")
                 if ("$Method $Path" -eq $script:Fails) { throw "$Method $Path failed" }
                 if ("$Method $Path" -eq 'POST /applications') { return [PSCustomObject]@{ id = 'app1'; appId = 'a1' } }
+                # A previous app exists only in the cases about replacing it.
+                if ($script:Fails -like 'DELETE *') {
+                    if ("$Method $Path" -eq 'GET /applications') { return [PSCustomObject]@{ id = 'old1'; appId = 'olda' } }
+                    if ("$Method $Path" -eq 'GET /servicePrincipals') { return [PSCustomObject]@{ id = 'oldsp' } }
+                }
                 if ("$Method $Path" -eq 'POST /servicePrincipals') { return [PSCustomObject]@{ id = 'sp1' } }
             }
             function script:Invoke-FreeIPARequest {
@@ -79,7 +84,7 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
 
     Context 'Error Handling' {
 
-        It '<Command> ends at once, with <Id>, when <Case>' -ForEach @(
+        It '<Command> sends only what it should and gives <Id> when <Case>' -ForEach @(
             @{ Command = 'New-FreeIPAServiceApp'; Case = 'the account exists and -Force is not given'
                 AppArgs = @{}; Fails = ''; Id = 'FreeIPAServiceAccountExists'; Writes = @()
             }
@@ -130,6 +135,15 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
                 AppArgs = @{}; Fails = 'PATCH /applications/app1'; Id = 'EntraServiceAppCertificateNotAttached'
                 Writes = @('POST /applications', 'PATCH /applications/app1')
             }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the previous application cannot be deleted'
+                AppArgs = @{ Force = $true }; Fails = 'DELETE /applications/old1'; Id = 'EntraServiceAppNotRemoved'
+                Writes = @('DELETE /servicePrincipals/oldsp', 'DELETE /applications/old1')
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'only the previous service principal cannot be deleted'
+                AppArgs = @{ Force = $true }; Fails = 'DELETE /servicePrincipals/oldsp'; Id = 'no error'
+                Writes = @('DELETE /servicePrincipals/oldsp', 'DELETE /applications/old1', 'POST /applications',
+                    'PATCH /applications/app1', 'POST /servicePrincipals', 'RECORD')
+            }
             @{ Command = 'New-EntraServiceApp'; Case = 'the service principal is refused'
                 AppArgs = @{}; Fails = 'POST /servicePrincipals'; Id = 'EntraServicePrincipalNotCreated'
                 Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals')
@@ -156,7 +170,11 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
 
             @($sent | Where-Object { $_ -notlike 'GET *' -and $_ -ne 'user_show' }) -join '; ' |
                 Should-Be ($Writes -join '; ')
-            $script:Shell.Streams.Error[0].FullyQualifiedErrorId | Should-BeLikeString "*$Id*"
+            if ($Id -eq 'no error') {
+                $script:Shell.Streams.Error.Count | Should-Be 0
+            } else {
+                $script:Shell.Streams.Error[0].FullyQualifiedErrorId | Should-BeLikeString "*$Id*"
+            }
         }
     }
 }

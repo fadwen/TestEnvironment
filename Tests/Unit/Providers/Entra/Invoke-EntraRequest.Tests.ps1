@@ -527,6 +527,37 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $script:CallCount | Should-Be 3
                 }
             }
+
+            It 'says on its error that a request answered <Status> <Ran>' -ForEach @(
+                @{ Status = 503; MayHaveRun = $true; Ran = 'may have run' }
+                @{ Status = 0; MayHaveRun = $true; Ran = 'may have run, as a dropped connection' }
+                @{ Status = 429; MayHaveRun = $false; Ran = 'did not run' }
+                @{ Status = 400; MayHaveRun = $false; Ran = 'did not run' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; MayHaveRun = $MayHaveRun } {
+                    param($Status, $MayHaveRun)
+                    # Invoke-EntraBatch reads it to tell a batch that ran from one that was refused.
+                    $script:Status = $Status
+                    Mock Invoke-WebRequest {
+                        $exception = [System.Exception]::new('No answer')
+                        if ($script:Status) {
+                            $response = [PSCustomObject]@{ StatusCode = $script:Status }
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                        }
+                        throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                    }
+
+                    $failure = $null
+                    try {
+                        Invoke-EntraRequest -Method POST -Path '/$batch' -MaxRetry 1 -Connection $script:TestConnection
+                    } catch {
+                        $failure = $_.Exception
+                    }
+
+                    $failure | Should-NotBeNull
+                    $failure.Data['EntraMayHaveRun'] | Should-Be $MayHaveRun
+                }
+            }
         }
 
         It 'surfaces the Graph error code and message rather than the bare HTTP status' {

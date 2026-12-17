@@ -460,6 +460,118 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $result[0].Error | Should-MatchString 'Still failing'
                 }
             }
+
+            It 'sends the batch call once, so that this function sees every repeat of it' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 204; body = $null }) }
+                    }
+
+                    $null = Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                        [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' })
+
+                    Should-Invoke Invoke-EntraRequest -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq '/$batch' -and $MaxRetry -eq 1
+                    }
+                }
+            }
+        }
+
+        Context 'A DELETE that may already have run' {
+
+            It 'takes a 404 as done when the first answer was a server error<Flag>' -ForEach @(
+                @{ Flag = ''; RetryOnNotFound = $false; Passes = 2 }
+                @{ Flag = ', after the attempts -RetryOnNotFound gives'; RetryOnNotFound = $true; Passes = 3 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ RetryOnNotFound = $RetryOnNotFound; Passes = $Passes } {
+                    param($RetryOnNotFound, $Passes)
+                    # The first DELETE worked and its answer was lost to the error, so the repeat
+                    # finds nothing to delete.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $status = 404
+                        if ($script:Pass -eq 1) { $status = 503 }
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = $status; body = $null }) }
+                    }
+
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        MaxRetry = 3
+                        RetryOnNotFound = $RetryOnNotFound
+                        WarningAction = 'SilentlyContinue'
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' })
+                    }
+                    $result = @(Invoke-EntraBatch @batchArgs)
+
+                    $script:Pass | Should-Be $Passes
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeTrue
+                    $result[0].Error | Should-BeNull
+                }
+            }
+
+            It 'takes a 404 as done when the batch call that carried it may have run' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) {
+                            $failure = [System.Exception]::new('Graph POST v1.0/$batch failed with HTTP 502')
+                            $failure.Data['EntraMayHaveRun'] = $true
+                            throw $failure
+                        }
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 404; body = $null }) }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' }))
+
+                    $result[0].Success | Should-BeTrue
+                }
+            }
+
+            It 'reports a 404 as a failure when the batch call was refused before it ran' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) {
+                            $failure = [System.Exception]::new('Graph POST v1.0/$batch failed with HTTP 429')
+                            $failure.Data['EntraMayHaveRun'] = $false
+                            throw $failure
+                        }
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 404; body = $null }) }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' }))
+
+                    $result[0].Success | Should-BeFalse
+                    $result[0].Status | Should-Be 404
+                }
+            }
+
+            It 'reports a 404 to a <Method> as a failure after a server error' -ForEach @(
+                @{ Method = 'POST' }
+                @{ Method = 'PATCH' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Method = $Method } {
+                    param($Method)
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $status = 404
+                        if ($script:Pass -eq 1) { $status = 503 }
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = $status; body = $null }) }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = $Method; Url = '/groups/1/members/$ref' }))
+
+                    $result[0].Success | Should-BeFalse
+                }
+            }
         }
     }
 }

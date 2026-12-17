@@ -235,6 +235,12 @@
                     $message = "Graph $Method $ApiVersion$Path failed$statusText`: $detail"
 
                     $failure = [System.Exception]::new($message, $_.Exception)
+                    # Whether the request may have done its work before it failed: a server error,
+                    # or a connection that dropped, which is a failure with no status apart from a
+                    # refused redirect. Invoke-EntraBatch reads it to tell a batch that ran from one
+                    # that was refused.
+                    $failure.Data['EntraMayHaveRun'] = ($statusCode -ge 500 -or ($statusCode -eq 0 -and
+                            $_.FullyQualifiedErrorId -notlike 'TestWebRequestRedirectRefused*'))
                     break
                 }
 
