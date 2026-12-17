@@ -144,5 +144,30 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
                 $result.Action | Should-Be 'Failed'
             }
         }
+
+        It 'reports Failed when <Command> writes its refusal without ending' -ForEach @(
+            @{ Command = 'Get-ADOrganizationalUnit'; Created = 0 }
+            @{ Command = 'New-ADOrganizationalUnit'; Created = 1 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Created = $Created } {
+                param($Command, $Created)
+                Mock Get-ADOrganizationalUnit { $null }
+                Mock New-ADOrganizationalUnit { }
+                Mock $Command { Write-Error 'Access is denied' }
+
+                $ouArgs = @{
+                    Name = 'Widgets'
+                    Path = 'OU=Test,DC=contoso,DC=com'
+                    Description = 'd'
+                    ErrorAction = 'SilentlyContinue'
+                }
+                $result = New-ADTestOU @ouArgs
+
+                $result.Success | Should-BeFalse
+                $result.Action | Should-Be 'Failed'
+                $result.Message | Should-BeLikeString '*Access is denied*'
+                Should-Invoke New-ADOrganizationalUnit -Times $Created -Exactly
+            }
+        }
     }
 }

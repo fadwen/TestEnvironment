@@ -22,6 +22,9 @@ function Set-ADTestSeedTag {
         module made an object, so an object outside the seed's own tree gets it as it is created,
         where nobody else's can be mistaken for it.
 
+        Nothing is written as an error. Teardown leaves what has no tag, so whatever was missed is in
+        the result, for the step to report with its own failures.
+
     .PARAMETER SearchBase
         Distinguished name of a subtree to stamp, base included.
 
@@ -29,13 +32,14 @@ function Set-ADTestSeedTag {
         None.
 
     .OUTPUTS
-        System.Int32, the number of objects stamped.
+        ADTestSeedTagResult. Stamped, the number of objects stamped, and Failures, one error record for
+        each object that could not be, or one for a search that failed.
 
     .EXAMPLE
         Set-ADTestSeedTag -SearchBase 'OU=EdgeCases,OU=ZZ-TEST-TestData,DC=ad,DC=contoso,DC=com'
 
         DESCRIPTION: Tags everything the edge cases created under their own container
-        OUTPUT: The count stamped
+        OUTPUT: The count stamped, and what could not be
         USE CASE: Called at the end of New-ADTestEdgeCase
 
     .NOTES
@@ -45,7 +49,7 @@ function Set-ADTestSeedTag {
     #>
 
     [CmdletBinding(SupportsShouldProcess)]
-    [OutputType([int])]
+    [OutputType('ADTestSeedTagResult')]
     param(
         [Parameter(Mandatory)]
         [string]$SearchBase
@@ -53,14 +57,26 @@ function Set-ADTestSeedTag {
 
     $tag = (Get-ADTestSeedMarker).Tag
     $stamped = 0
+    $failures = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+    $objects = @()
 
     $objectArgs = @{
         Filter = '*'
         SearchBase = $SearchBase
         Properties = 'adminDescription'
-        ErrorAction = 'SilentlyContinue'
+        ErrorAction = 'Stop'
     }
-    foreach ($object in @(Get-ADObject @objectArgs)) {
+    try {
+        $objects = @(Get-ADObject @objectArgs)
+    } catch {
+        $message = "Could not search $SearchBase for objects without the seed tag: " +
+        "$(Get-TestErrorMessage -ErrorRecord $_). Teardown will not remove one that has none."
+        $failures.Add([System.Management.Automation.ErrorRecord]::new(
+                [System.InvalidOperationException]::new($message, $_.Exception),
+                'ADTestSeedTagNotSearched', $_.CategoryInfo.Category, $SearchBase))
+    }
+
+    foreach ($object in $objects) {
         if ($object.adminDescription -eq $tag) { continue }
 
         if ($PSCmdlet.ShouldProcess($object.DistinguishedName, "Stamp the seed tag $tag")) {
@@ -75,11 +91,18 @@ function Set-ADTestSeedTag {
             } catch {
                 # A failure here costs ownership proof rather than the object, so it is worth
                 # naming loudly: teardown will refuse to remove whatever was missed.
-                Write-Warning ("Could not stamp the seed tag on $($object.DistinguishedName): " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). Teardown will not remove it.")
+                $message = "Could not stamp the seed tag on $($object.DistinguishedName): " +
+                "$(Get-TestErrorMessage -ErrorRecord $_). Teardown will not remove it."
+                $failures.Add([System.Management.Automation.ErrorRecord]::new(
+                        [System.InvalidOperationException]::new($message, $_.Exception),
+                        'ADTestSeedTagNotSet', $_.CategoryInfo.Category, $object.DistinguishedName))
             }
         }
     }
 
-    return $stamped
+    [PSCustomObject]@{
+        PSTypeName = 'ADTestSeedTagResult'
+        Stamped = $stamped
+        Failures = $failures.ToArray()
+    }
 }
