@@ -110,6 +110,25 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
             }
         }
 
+        It 'gives -FindAccount the -FindAccountParameter as named arguments after the record' {
+            InModuleScope TestEnvironment {
+                $text = '{"username":"lab","protection":"DPAPI","tokenProtected":"x"}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                $script:Asked = $null
+                $removeArgs = @{
+                    Path = $script:RecordPath
+                    FindAccount = { param($found, $Skip) $script:Asked = '{0}/{1}' -f $found.username, ($Skip -join ',') }
+                    FindAccountParameter = @{ Skip = @('a', 'b') }
+                    Confirm = $false
+                }
+
+                $removal = Remove-TestCredentialRecord @removeArgs
+
+                $script:Asked | Should-Be 'lab/a,b'
+                $removal.RecordRemoved | Should-BeTrue
+            }
+        }
+
         It 'removes nothing and looks for no account under -WhatIf' {
             InModuleScope TestEnvironment {
                 $find = { throw 'asked' }

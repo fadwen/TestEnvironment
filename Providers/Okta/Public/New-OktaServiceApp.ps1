@@ -94,6 +94,9 @@
         for the old app stops working the moment it is superseded. A session that is not
         connected with an SSWS token is refused before anything is deleted, -Force or not,
         because it could not register the replacement.
+        It also writes over a credential file at the record path that is not JSON or names no
+        service, but never over the record of another app that still exists: use -CredentialPath
+        for that.
 
     .PARAMETER PassThru
         Return the detailed result object
@@ -255,6 +258,8 @@
             Paginate = $true
         }
         $existing = @(Invoke-OktaRequest @requestArgs | Where-Object { $_.label -eq $appLabel })
+        # Read one by one rather than as $existing.id, which strict mode refuses on an empty list.
+        $existingIds = @($existing | ForEach-Object { [string]$_.id })
 
         if ($existing.Count -gt 0 -and -not $Force) {
             $message = ("An app labelled '$appLabel' already exists (id $($existing[0].id)). Its private " +
@@ -267,20 +272,13 @@
 
         # The file is named after the host alone. An app made with another -Label has its only key there,
         # and the last step here writes over it. The ID decides, because an app can be renamed.
-        $findAccount = {
-            param($found)
-            if (-not $found.appId) { throw 'the file does not name its app.' }
-            if ($existing.id -contains $found.appId) { return }
-            $appPath = '/api/v1/apps/{0}' -f [uri]::EscapeDataString($found.appId)
-            $left = Invoke-OktaRequest -Method GET -Path $appPath -IgnoreStatus 404
-            if ($null -eq $left) { return }
-            if ($left.label) { $left.label } else { $found.appId }
-        }
+        # The teardown asks the same function, so the two read a record alike.
         $recordArgs = @{
             Path = $resolvedCredentialPath
             ServiceUrl = $connection.OrgUrl
             ServiceField = 'orgUrl'
-            FindAccount = $findAccount
+            FindAccount = ${function:Get-OktaCredentialRecordAccount}
+            FindAccountParameter = @{ SkipAppId = $existingIds }
             AllowUnreadable = $Force
         }
         Assert-TestCredentialRecordFree @recordArgs
@@ -289,7 +287,7 @@
         # registration accepted, which leaves two apps with one label and the key of only one of them.
         $action = 'Register an OAuth service app with an admin role'
         if ($existing.Count -gt 0) {
-            $action = "Delete the existing app $($existing.id -join ', ') and register an OAuth service app with an admin role"
+            $action = "Delete the existing app $($existingIds -join ', ') and register an OAuth service app with an admin role"
         }
         if (-not $PSCmdlet.ShouldProcess($appLabel, $action)) {
             return

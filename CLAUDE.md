@@ -653,7 +653,10 @@ that the record itself names decides, and the caller looks it up in the `-FindAc
 is kept for each host, so it can belong to an account of another prefix or label that the teardown never
 looked for, and a failed lookup or a record that names no account keeps it as well.
 `Assert-TestCredentialRecordFree` is the same rule for a bootstrap, asked before its first change: a
-record of another account that still exists is never written over. The caller gives the
+record of another account that still exists is never written over. Both are given the provider's
+`Get-<Provider>CredentialRecordAccount` as the block, with its connection and the accounts to skip in
+`-FindAccountParameter`, so the bootstrap and the teardown read a record alike and the block reads
+nothing from the scope around it. The caller gives the
 path, and `-VaultPassword` for a store with a password of its own, never the pointer. It reads that from the record's text and not through a provider's import, which
 fetches the secret, so a locked store once read as a record with no pointer, and the Okta teardown
 deleted the file. `Unlock-TestSecretStore` holds the one list of default passwords that reading,

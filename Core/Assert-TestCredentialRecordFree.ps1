@@ -27,7 +27,12 @@ function Assert-TestCredentialRecordFree {
 
     .PARAMETER FindAccount
         A script block that gets the record and returns the name of its account when that is another
-        one and still exists, and nothing otherwise. It throws when it cannot tell.
+        one and still exists, and nothing otherwise. It throws when it cannot tell. The provider's
+        Get-<Provider>CredentialRecordAccount, given as ${function:...}, is what each bootstrap passes.
+
+    .PARAMETER FindAccountParameter
+        Named arguments for -FindAccount, after the record: the connection, and the accounts that are
+        not another one. Passed this way, the block reads nothing from the scope that calls it.
 
     .PARAMETER AllowUnreadable
         Accepts a record that cannot be interpreted or names no service. The bootstrap passes its
@@ -41,7 +46,9 @@ function Assert-TestCredentialRecordFree {
 
     .EXAMPLE
         $recordArgs = @{ Path = $recordPath; ServiceUrl = $connection.BaseUrl; ServiceField = 'baseUrl' }
-        Assert-TestCredentialRecordFree @recordArgs -FindAccount $findAccount -AllowUnreadable:$Force
+        $findArgs = @{ Connection = $connection; SkipUsername = $username }
+        $findAccount = ${function:Get-FreeIPACredentialRecordAccount}
+        Assert-TestCredentialRecordFree @recordArgs -FindAccount $findAccount -FindAccountParameter $findArgs
 
         DESCRIPTION: Checks the record before a service account is created
         OUTPUT: Nothing, or a terminating error that names the other account and -CredentialPath
@@ -67,6 +74,9 @@ function Assert-TestCredentialRecordFree {
 
         [Parameter(Mandatory = $true)]
         [scriptblock]$FindAccount,
+
+        [Parameter()]
+        [hashtable]$FindAccountParameter = @{},
 
         [Parameter()]
         [switch]$AllowUnreadable
@@ -112,7 +122,7 @@ function Assert-TestCredentialRecordFree {
         $other = "an account on $recordUrl"
     } else {
         try {
-            $name = [string](& $FindAccount $record)
+            $name = [string](& $FindAccount $record @FindAccountParameter)
             if ($name) { $other = "'$name', which still exists" }
         } catch {
             $lookupFailure = $_.Exception.Message

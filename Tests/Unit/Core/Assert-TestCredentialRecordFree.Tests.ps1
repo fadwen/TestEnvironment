@@ -58,6 +58,25 @@ Describe 'Assert-TestCredentialRecordFree' -Tag 'Unit', 'Private', 'Safety' {
             $script:Asked | Should-Be 'first'
         }
 
+        It 'gives the block -FindAccountParameter as named arguments after the record' {
+            $path = & $script:NewRecord '{"baseUrl":"https://lab.example.com","username":"first"}'
+            InModuleScope TestEnvironment -Parameters @{ Path = $path } {
+                param($Path)
+                $script:Asked = $null
+                $checkArgs = @{
+                    Path = $Path
+                    ServiceUrl = 'https://lab.example.com'
+                    ServiceField = 'baseUrl'
+                    FindAccount = { param($found, $Skip) $script:Asked = '{0}/{1}' -f $found.username, ($Skip -join ',') }
+                    FindAccountParameter = @{ Skip = @('a', 'b') }
+                }
+
+                Assert-TestCredentialRecordFree @checkArgs | Should-BeNull
+
+                $script:Asked | Should-Be 'first/a,b'
+            }
+        }
+
         It 'accepts <Case> when the caller allows it' -ForEach @(
             @{ Case = 'text that is not JSON'; Text = 'not json' }
             @{ Case = 'a JSON list'; Text = '[1, 2]' }

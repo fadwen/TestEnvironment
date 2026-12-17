@@ -527,29 +527,18 @@ function Remove-AuthentikEnvironment {
                             $removedKeys = @($account |
                                     Where-Object { $results.ServiceAccount.Removed -contains $_.username } |
                                     ForEach-Object { [string]$_.pk })
-                            $findAccount = {
-                                param($found)
-                                if (-not $found.username -or -not $found.userPk) {
-                                    throw 'The record does not name its account.'
-                                }
-                                if ($removedKeys -contains [string]$found.userPk) { return }
-                                $ownArgs = @{ Connection = $connection; Username = $found.username }
-                                if (Test-AuthentikOwnAccount @ownArgs) { return $found.username }
-                                $requestArgs = @{
-                                    Method = 'GET'
-                                    Path = "/core/users/$([int]$found.userPk)/"
-                                    Connection = $connection
-                                    IgnoreStatus = 404
-                                }
-                                if ($null -ne (Invoke-AuthentikRequest @requestArgs)) { $found.username }
-                            }
                             # What could not be removed keeps its record, and the error is written after
                             # the result, so that under Stop the result is not lost with it.
                             try {
                                 $recordArgs = @{
                                     Path = $recordPath
                                     VaultPassword = $VaultPassword
-                                    FindAccount = $findAccount
+                                    FindAccount = ${function:Get-AuthentikCredentialRecordAccount}
+                                    FindAccountParameter = @{
+                                        Connection = $connection
+                                        SkipPk = $removedKeys
+                                        CountSessionAccount = $true
+                                    }
                                     Confirm = $false
                                 }
                                 $removal = Remove-TestCredentialRecord @recordArgs

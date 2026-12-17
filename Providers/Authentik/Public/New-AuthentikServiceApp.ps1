@@ -41,6 +41,9 @@ function New-AuthentikServiceApp {
         made for the old account is removed after it; one that may be left is named in a warning and
         in Warnings. A session that is signed in as that account is refused, because it could not
         make the new one: connect with an API token of another administrator.
+        It also writes over a credential file at the record path that is not JSON or names no
+        service, but never over the record of another account that still exists: use -CredentialPath
+        for that.
 
     .PARAMETER PassThru
         Returns the result object.
@@ -146,23 +149,13 @@ function New-AuthentikServiceApp {
         # --- The record of another account --------------------------------------------------------
         # The file is named after the host alone. An account made under another prefix has its only
         # credential there, and the last step here writes over it.
-        $findAccount = {
-            param($found)
-            if (-not $found.username -or -not $found.userPk) { throw 'the record does not name its account.' }
-            if ($found.username -eq $username) { return }
-            $requestArgs = @{
-                Method = 'GET'
-                Path = "/core/users/$([int]$found.userPk)/"
-                Connection = $connection
-                IgnoreStatus = 404
-            }
-            if ($null -ne (Invoke-AuthentikRequest @requestArgs)) { $found.username }
-        }
+        # The teardown asks the same function, so the two read a record alike.
         $recordArgs = @{
             Path = $recordPath
             ServiceUrl = $connection.BaseUrl
             ServiceField = 'baseUrl'
-            FindAccount = $findAccount
+            FindAccount = ${function:Get-AuthentikCredentialRecordAccount}
+            FindAccountParameter = @{ Connection = $connection; SkipUsername = $username }
             AllowUnreadable = $Force
         }
         Assert-TestCredentialRecordFree @recordArgs

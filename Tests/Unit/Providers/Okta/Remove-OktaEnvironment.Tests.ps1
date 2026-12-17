@@ -480,6 +480,38 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            # The session may have been signed in as the app it deleted, so a lookup of that app
+            # could only fail, and the record would be kept for an app that is gone.
+            It 'does not ask for the app of the record when this run deleted it' {
+                InModuleScope TestEnvironment {
+                    $script:CredentialFile = Join-Path -Path $TestDrive -ChildPath 'account-deleted.json'
+                    [System.IO.File]::WriteAllText($script:CredentialFile, '{"appId":"a1"}')
+                    Mock Invoke-OktaRequest { } -ParameterFilter { $Method -ne 'GET' }
+                    Mock Invoke-OktaRequest { throw 'Okta GET failed with HTTP 401' } -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a1'
+                    }
+                    Mock Get-OktaCredentialPath { $script:CredentialFile }
+                    Mock Get-OktaSeededApp {
+                        if ($IncludeServiceApp) {
+                            return [PSCustomObject]@{ id = 'a1'; label = 'OKTALAB Test Environment Automation'; status = 'ACTIVE' }
+                        }
+                    }
+
+                    $teardownArgs = @{
+                        Force = $true
+                        RemoveCredentialFile = $true
+                        PassThru = $true
+                    }
+                    $result = Remove-OktaEnvironment @teardownArgs
+
+                    Should-Invoke Invoke-OktaRequest -Times 0 -Exactly -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq '/api/v1/apps/a1'
+                    }
+                    [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
+                    @($result.ServiceApp.Errors) | Should-BeCollection -Count 0
+                }
+            }
+
             It 'counts an object that a repeated DELETE no longer finds as removed, under <Preference>' -ForEach @(
                 @{ Preference = 'Stop' }
                 @{ Preference = 'Continue' }
