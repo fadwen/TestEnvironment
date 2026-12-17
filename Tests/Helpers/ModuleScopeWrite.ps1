@@ -186,10 +186,11 @@ function Get-TestModuleScopeCleanup {
     Lists the module variables a test file removes once its tests have run.
 
     .DESCRIPTION
-    Emits each name given as a constant to Remove-Variable with -Scope Script inside an
-    AfterAll at the top of the file, outside every Describe and Context, which Pester runs
-    after the last test of the file. A removal anywhere else may run before a later test of the
-    same file writes the variable again, and is not counted.
+    Emits each name given as a constant to Remove-Variable with -Scope Script inside
+    InModuleScope, inside an AfterAll at the top of the file, outside every Describe and
+    Context, which Pester runs after the last test of the file. A removal anywhere else either
+    leaves the module's variable or may run before a later test of the same file writes it
+    again, and is not counted.
 
     .PARAMETER Ast
     The syntax tree of the test file.
@@ -235,6 +236,9 @@ function Get-TestModuleScopeCleanup {
                 $node.GetCommandName() -eq 'Remove-Variable'
             }, $true)
         foreach ($removal in $removals) {
+            # Outside InModuleScope the call removes the test file's own variable and leaves the
+            # module's.
+            if (-not (Test-TestModuleScopeBlock -Node $removal)) { continue }
             Get-TestScriptScopeWrite -Node $removal | ForEach-Object { $_.Name }
         }
     }
