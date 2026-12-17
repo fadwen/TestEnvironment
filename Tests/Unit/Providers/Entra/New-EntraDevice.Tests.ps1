@@ -185,6 +185,38 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'sends the creates and the owners on the signed-in session, and the rest on the app' {
+            InModuleScope TestEnvironment {
+                $null = New-EntraDevice -ErrorAction Stop
+
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 2 -Exactly -ParameterFilter {
+                    $Connection.AuthMode -eq 'DeviceCode'
+                }
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly -ParameterFilter {
+                    $Connection.AuthMode -ne 'DeviceCode'
+                }
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                    $Connection.AuthMode -eq 'Certificate'
+                }
+            }
+        }
+
+        It 'ends with EntraDeviceNeedsSignIn and sends nothing under -ErrorAction <Preference> without a signed-in person' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; AuthMode = 'Certificate'; DeviceSession = $null } }
+
+                $callArgs = @{ ErrorAction = $Preference }
+                { New-EntraDevice @callArgs } |
+                    Should-Throw -FullyQualifiedErrorId 'EntraDeviceNeedsSignIn*'
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
+                Should-Invoke -CommandName Get-EntraSeededObject -Times 0 -Exactly
+            }
+        }
+
         It 'reports a device Graph refused as an error and still returns the one it created' {
             InModuleScope TestEnvironment {
                 $script:TestCreateRefusal = @{ phone = 'Authorization_RequestDenied: Insufficient privileges' }

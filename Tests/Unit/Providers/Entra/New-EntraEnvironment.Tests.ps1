@@ -247,6 +247,48 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
             }
         }
 
+        Context 'Device sign-in' {
+
+            It 'skips the devices with one warning when nobody signed in, and seeds the rest' {
+                InModuleScope TestEnvironment {
+                    $script:EntraConnection.DeviceSession = $null
+
+                    $result = New-EntraEnvironment -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    Should-NotInvoke New-EntraDevice
+                    Should-Invoke New-EntraUser -Times 1 -Exactly
+                    $devices = $result.Steps | Where-Object { $_.Step -eq 'Devices' }
+                    $devices.Status | Should-Be 'Skipped'
+                    $devices.Reason | Should-MatchString '-DeviceSignIn'
+                    @($warnings | Where-Object { $_ -like '*Skipping Devices*' }).Count | Should-Be 1
+                }
+            }
+
+            It 'gives no warning when -Skip already leaves the devices out' {
+                InModuleScope TestEnvironment {
+                    $script:EntraConnection.DeviceSession = $null
+
+                    $result = New-EntraEnvironment -Skip Devices -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    @($warnings) | Should-BeCollection -Count 0
+                    ($result.Steps | Where-Object { $_.Step -eq 'Devices' }).Reason | Should-Be 'Skipped by -Skip'
+                }
+            }
+
+            It 'runs the devices for a person signed in with -Interactive -FullAccess' {
+                InModuleScope TestEnvironment {
+                    $script:EntraConnection.DeviceSession = $null
+                    $script:EntraConnection.AuthMode = 'DeviceCode'
+                    $script:EntraConnection.TokenRoles = @('Directory.AccessAsUser.All')
+
+                    New-EntraEnvironment -WarningVariable warnings -WarningAction SilentlyContinue | Out-Null
+
+                    Should-Invoke New-EntraDevice -Times 1 -Exactly
+                    @($warnings) | Should-BeCollection -Count 0
+                }
+            }
+        }
+
         Context 'Result' {
 
             It 'names the tenant it seeded and the namespace it used' {

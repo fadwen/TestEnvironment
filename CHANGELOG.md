@@ -8,6 +8,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Added
 
+- **The Entra seed can create its devices.** Graph creates a device, and adds an owner to one, only for
+  a signed-in person, never for an application, so every device was refused with
+  `Authorization_RequestDenied`, however the service app was granted. `Connect-TestEnvironment -Provider
+  Entra -DeviceSignIn` now signs a person in by device code beside the app. They need Intune
+  Administrator, Windows 365 Administrator or a role above them. The device step sends those two requests
+  on that session and everything else as the app. A connection made with `-Interactive -FullAccess`
+  serves as well. Without either, `New-TestEnvironment` skips the devices with one warning that names
+  `-DeviceSignIn`, instead of reporting about seven hundred refusals, and `New-EntraDevice` ends with
+  `EntraDeviceNeedsSignIn` before it sends anything. (#384)
+
 - **`Remove-TestEnvironment` takes `-VaultPassword` on Authentik, FreeIPA, Okta and OneLogin.** It opens a
   SecretStore with a password of its own, so that `-RemoveCredentialFile`, or on OneLogin the
   removal of saved app secrets, can delete the secret as well as the record. Until now such a store

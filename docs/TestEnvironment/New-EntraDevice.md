@@ -45,6 +45,15 @@ alternativeSecurityIds.key must be a base64 string. Passing raw bytes makes Conv
 JSON array, and Graph rejects it with an OData error about a StartArray node that names neither the
 property nor the reason.
 
+Graph creates a device, and adds a registered owner to one, only for a signed-in person. Both
+requests support the delegated permission Directory.AccessAsUser.All and no application permission,
+so the service app cannot do it, even with Device.ReadWrite.All. Those two requests go out on the
+session that Connect-TestEnvironment -DeviceSignIn signs in beside the app, or on a connection made
+with -Interactive -FullAccess. The person who signs in needs the Intune Administrator or Windows 365
+Administrator role, or one above them. Without such a session the command ends with
+EntraDeviceNeedsSignIn before it sends anything. Everything else, the lookups and the
+administrative unit, stays on the app's connection.
+
 A device that already exists under its seeded name is reused rather than created again, so a re-run
 makes no second set. Its registered owner is set and it is placed in the Devices administrative unit
 again, which puts either back if it was lost.

@@ -145,6 +145,53 @@ Describe 'Connect-EntraEnvironment' -Tag 'Unit', 'Public', 'Safety' {
         }
     }
 
+    Context 'Device sign-in' {
+
+        It 'signs a person in for the devices beside the app under -DeviceSignIn, asking for nothing else' {
+            InModuleScope TestEnvironment {
+                $connect = @{
+                    TenantId = 'contoso.onmicrosoft.com'
+                    ClientId = '11111111-1111-1111-1111-111111111111'
+                    CertificateThumbprint = 'AB12'
+                }
+                $result = Connect-EntraEnvironment @connect -DeviceSignIn -PassThru -ErrorAction Stop
+
+                Should-Invoke -CommandName New-EntraDeviceCodeToken -Times 1 -Exactly -ParameterFilter {
+                    $Purpose -eq 'Devices'
+                }
+                (@($script:AskedScope) -join ',') | Should-Be 'Directory.AccessAsUser.All,openid'
+                $result.DeviceSignIn | Should-BeTrue
+                $script:EntraConnection['AuthMode'] | Should-NotBe 'DeviceCode'
+                $script:EntraConnection.DeviceSession.AuthMode | Should-Be 'DeviceCode'
+                $script:EntraConnection.DeviceSession.AccessToken | Should-Be 't'
+                $script:EntraConnection.DeviceSession.RefreshToken | Should-Be 'r'
+            }
+        }
+
+        It 'signs nobody in without -DeviceSignIn' {
+            InModuleScope TestEnvironment {
+                $connect = @{
+                    TenantId = 'contoso.onmicrosoft.com'
+                    ClientId = '11111111-1111-1111-1111-111111111111'
+                    CertificateThumbprint = 'AB12'
+                }
+                $result = Connect-EntraEnvironment @connect -PassThru -ErrorAction Stop
+
+                Should-Invoke -CommandName New-EntraDeviceCodeToken -Times 0 -Exactly
+                $result.DeviceSignIn | Should-BeFalse
+                $script:EntraConnection.DeviceSession | Should-BeNull
+            }
+        }
+
+        It 'takes -DeviceSignIn with a certificate or a stored credential, and not with -Interactive' {
+            InModuleScope TestEnvironment {
+                $command = Get-Command -Name Connect-EntraEnvironment
+                $sets = @($command.Parameters['DeviceSignIn'].ParameterSets.Keys | Sort-Object)
+                ($sets -join ',') | Should-Be 'Object,Path,Stored,Thumbprint'
+            }
+        }
+    }
+
     Context 'Error Handling' {
 
         It 'still refuses a suffix the tenant has not verified' {

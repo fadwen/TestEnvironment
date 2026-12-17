@@ -347,6 +347,24 @@ New-TestServiceApp
         <dev:code />
         <dev:remarks />
       </command:example>
+      <command:example>
+        <maml:title>--------- Example 5: Signs a person in beside the app so the devices can be seeded ---------</maml:title>
+        <maml:introduction>
+          <maml:para>```powershell
+Connect-TestEnvironment -Provider Entra -TenantId $tenantId -UseStoredCredential -DeviceSignIn
+New-TestEnvironment
+```</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>Output: The device code to enter, then the connection</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>Use case: Graph creates a device only for a signed-in person, never for an application. The person
+signs in once, as an Intune Administrator, Windows 365 Administrator or higher, and the seed creates
+the devices on that session and everything else as the app. Without -DeviceSignIn the seed skips
+the devices with one warning.</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
     </command:examples>
     <command:relatedLinks>
       <maml:navigationLink>
@@ -7478,6 +7496,15 @@ them from the registration that never happened. isCompliant, isManaged and accou
 alternativeSecurityIds.key must be a base64 string. Passing raw bytes makes ConvertTo-Json emit a
 JSON array, and Graph rejects it with an OData error about a StartArray node that names neither the
 property nor the reason.
+
+Graph creates a device, and adds a registered owner to one, only for a signed-in person. Both
+requests support the delegated permission Directory.AccessAsUser.All and no application permission,
+so the service app cannot do it, even with Device.ReadWrite.All. Those two requests go out on the
+session that Connect-TestEnvironment -DeviceSignIn signs in beside the app, or on a connection made
+with -Interactive -FullAccess. The person who signs in needs the Intune Administrator or Windows 365
+Administrator role, or one above them. Without such a session the command ends with
+EntraDeviceNeedsSignIn before it sends anything. Everything else, the lookups and the
+administrative unit, stays on the app's connection.
 
 A device that already exists under its seeded name is reused rather than created again, so a re-run
 makes no second set. Its registered owner is set and it is placed in the Devices administrative unit
