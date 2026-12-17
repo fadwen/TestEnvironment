@@ -14,10 +14,6 @@
       credential; sending both makes Okta reject it.
 #>
 
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-    Justification = 'A fake vault password in a suite that never reaches a tenant or a vault.')]
-param()
-
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
