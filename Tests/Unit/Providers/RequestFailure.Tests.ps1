@@ -4,8 +4,8 @@
     What a provider's request function does when a caller asked for -ErrorAction SilentlyContinue and
     no try is on the stack. PowerShell then steps over a throw and goes on with the next statement,
     or, from inside a catch, after the whole try.
-    In a loop that repeats a request that was the next attempt, so a refused credential was sent
-    without end, and after a refused next-page link it was the request to the other host.
+    In a loop that repeats a request that would be the next attempt, sending a refused credential
+    again and again, and after a refused next-page link it would be the request to the other host.
 
     Pester runs every test inside a try, where a throw is never stepped over. These run in a
     runspace of their own, with the transport and the token functions replaced in its own copy of
@@ -145,13 +145,27 @@ Describe 'A failed request under SilentlyContinue' -Tag 'Unit', 'Private' {
             @($run.Answer[0].Sent) | Should-BeCollection -Count 1
         }
 
-        It '<Provider> reads no page twice when the second page is refused' -ForEach @(
+        # A listing that stopped at a refused page and handed back what it had read would look
+        # complete, and the seed and the teardown decide what exists from it.
+        It '<Provider> returns nothing when the second page is refused' -ForEach @(
             @{ Provider = 'PingOne'; Path = 'users'
                 Page = '{"_embedded":{"users":[{"id":"1"}]},"_links":{"next":{"href":"https://lab.example.com/v1/environments/env/users?cursor=2"}}}'
             }
+            @{ Provider = 'OneLogin'; Path = 'users'
+                Page = '[' + ((0..99 | ForEach-Object { '{"id":' + $_ + '}' }) -join ',') + ']'
+            }
+            @{ Provider = 'Authentik'; Path = '/core/users/'
+                Page = '{"pagination":{"next":2},"results":[{"pk":1}]}'
+            }
+            @{ Provider = 'Entra'; Path = '/users'
+                Page = '{"value":[{"id":"1"}],"@odata.nextLink":"https://lab.example.com/users?skiptoken=2"}'
+            }
+            @{ Provider = 'Okta'; Path = '/api/v1/users'; Page = '[{"id":"1"}]'
+                Link = '<https://lab.example.com/api/v1/users?after=1>; rel="next"'
+            }
         ) {
             $callArguments = @{ Method = 'GET'; Path = $Path; Paginate = $true; Connection = $script:Connections[$Provider] }
-            $run = & $script:Invoke "Invoke-${Provider}Request" $callArguments 403 @($Page) $null '{}' $false
+            $run = & $script:Invoke "Invoke-${Provider}Request" $callArguments 403 @($Page) $Link '{}' $false
 
             $run.Answer | Should-BeCollection -Count 1
             @($run.Answer[0].Sent) | Should-BeCollection -Count 2

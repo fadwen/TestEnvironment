@@ -171,8 +171,8 @@
 
         if ($null -ne $failure) {
             # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
-            # stack PowerShell steps over a throw, and from inside the catch it went on below with the
-            # page before this one. The return ends the request instead.
+            # stack PowerShell steps over a throw, and from inside the catch it would go on below with
+            # the page before this one. The return ends the request instead.
             throw $failure
             return
         }

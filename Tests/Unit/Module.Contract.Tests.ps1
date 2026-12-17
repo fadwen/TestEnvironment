@@ -1141,7 +1141,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     It 'returns after a throw inside a while loop, and has none in a catch there' {
         # With no try up the stack, -ErrorAction SilentlyContinue makes PowerShell go on after a
         # throw: with the next statement, or after the whole try when the throw is in a catch. In a
-        # loop that repeats a request the next pass then sent it again, without end.
+        # loop that repeats a request the next pass then sends it again, and the one after that.
         $throws = @(
             foreach ($file in $script:ModuleSource) {
                 foreach ($statement in $file.Ast.FindAll(

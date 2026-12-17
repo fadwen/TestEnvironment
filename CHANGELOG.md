@@ -268,8 +268,8 @@ All notable changes to this module are recorded here. Format follows
 - **A refused request ends under `-ErrorAction SilentlyContinue` instead of repeating without end.** With an
   expired or under-privileged credential, a command run that way on Authentik, Entra, FreeIPA, Okta or
   OneLogin sent the same request for ever and looked hung. PingOne read the page before it a second
-  time. The same preference also made Entra, Okta and PingOne follow a next-page link to another host,
-  with the credential, although the module refuses such a link. (#368)
+  time. A paged OneLogin listing whose later page was refused returned the pages before it as if they
+  were all there; it now returns nothing, as the other providers do. (#368)
 
 - **The AD seed no longer takes over a Group Policy object that somebody else made.** A policy named
   `ZZ-TEST-Deny Service Account Logon` was linked to the seeded devices and had all its security settings
@@ -852,6 +852,10 @@ All notable changes to this module are recorded here. Format follows
   a teardown shows. (#226)
 
 ### Security
+
+- **Entra, Okta and PingOne no longer follow a next-page link to another host under
+  `-ErrorAction SilentlyContinue`.** The module refuses such a link, but that preference stepped over
+  the refusal and the next page was requested from the other host with the credential. (#368)
 
 - **Okta teardown no longer deletes a policy, network zone, trusted origin, event hook, group rule
   or user type for its name alone.** Anything named like a seeded object was deleted, so a real

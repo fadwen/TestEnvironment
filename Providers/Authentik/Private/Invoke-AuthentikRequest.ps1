@@ -214,8 +214,8 @@ function Invoke-AuthentikRequest {
 
         if ($null -ne $failure) {
             # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
-            # stack PowerShell steps over a throw, and from inside the catch it goes on with the loop,
-            # which sent the same request without end. The return ends what would follow here.
+            # stack PowerShell steps over a throw, and from inside the catch it would go on with the
+            # loop and send the same request again. The return ends what would follow here.
             throw $failure
             return
         }
