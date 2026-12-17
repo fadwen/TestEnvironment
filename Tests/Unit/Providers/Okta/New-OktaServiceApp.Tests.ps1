@@ -116,24 +116,28 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'warns when connected as something other than an API token' {
+        It 'refuses before any request when connected as something other than an API token' -Tag 'Safety' -ForEach @(
+            @{ ErrorAction = 'Stop' }
+            @{ ErrorAction = 'Continue' }
+        ) {
             # The seeded app is deliberately not granted okta.clients.manage, so it cannot
-            # register another app. Failing later with a bare 403 explains nothing.
-            InModuleScope TestEnvironment {
+            # register another app. Under -Force it would first delete the old one, which may be
+            # the app this session is signed in as.
+            InModuleScope TestEnvironment -Parameters @{ ErrorAction = $ErrorAction } {
+                param($ErrorAction)
                 Mock Get-OktaConnection {
                     @{ OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'; AuthType = 'ServiceApp' }
                 }
+                Mock Invoke-OktaRequest { }
 
-                $appArgs = @{
-                    PassThru = $true
-                    Confirm = $false
-                    WarningVariable = 'warned'
-                    WarningAction = 'SilentlyContinue'
+                $appArgs = @{ Force = $true; Confirm = $false; ErrorAction = $ErrorAction }
+                $refusal = @{
+                    FullyQualifiedErrorId = 'OktaServiceAppNeedsApiToken,*'
+                    ExceptionMessage = '*okta.clients.manage*'
                 }
-                $null = New-OktaServiceApp @appArgs
+                { New-OktaServiceApp @appArgs } | Should-Throw @refusal
 
-                @($warned) | Should-BeCollection -Count 1
-                "$warned" | Should-MatchString 'okta\.clients\.manage'
+                Should-Invoke Invoke-OktaRequest -Times 0 -Exactly
             }
         }
 

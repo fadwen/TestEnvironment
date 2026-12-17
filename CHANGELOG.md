@@ -272,7 +272,9 @@ All notable changes to this module are recorded here. Format follows
 - **`New-TestServiceApp -Provider Okta -Force -UseSecretStore` checks the vault before it deletes the old
   app.** With a vault that could not be used, the old app was gone and no new one was made. The command
   also asks one question for the whole replacement, where declining only the deletion left two apps
-  with one label. (#367)
+  with one label. A session that is not connected with an SSWS token, which cannot register an app, is
+  now refused before anything is deleted, where it was warned and then lost the old app under
+  `-Force`. (#367)
 
 - **A dropped connection to Entra, PingOne or OneLogin no longer ends a read or a deletion.** The request
   is sent again, as Authentik and Okta already did, so one lost reply no longer lists an object as

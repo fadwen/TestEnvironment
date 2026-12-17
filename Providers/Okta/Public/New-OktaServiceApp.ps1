@@ -88,7 +88,9 @@
     .PARAMETER Force
         Delete an existing app with the same label first. Needed because re-registering
         produces a second app rather than replacing the first, and because the credential file
-        for the old app stops working the moment it is superseded.
+        for the old app stops working the moment it is superseded. A session that is not
+        connected with an SSWS token is refused before anything is deleted, -Force or not,
+        because it could not register the replacement.
 
     .PARAMETER PassThru
         Return the detailed result object
@@ -210,9 +212,19 @@
             # The practical consequence: rotating the key means reconnecting with an SSWS token.
             # That is a reasonable thing to require once, and the alternative is a lab credential
             # that can mint more of itself.
-            Write-Warning ('Registering an app requires the okta.clients.manage scope, which the ' +
-                'seeded service app is deliberately not granted. Reconnect with -ApiToken (an SSWS ' +
-                'token held by a super admin) to create or rotate a service app.')
+            #
+            # Refused here, before anything is listed or deleted: under -Force the old app, which may
+            # be the one this session is signed in as, would otherwise be gone before the
+            # registration fails, leaving no app and no working credential.
+            $errorArgs = @{
+                Message = ('Registering an app requires the okta.clients.manage scope, which the ' +
+                    'seeded service app is deliberately not granted. Reconnect with -ApiToken (an SSWS ' +
+                    'token held by a super admin) to create or rotate a service app.')
+                ErrorId = 'OktaServiceAppNeedsApiToken'
+                Category = [System.Management.Automation.ErrorCategory]::PermissionDenied
+                TargetObject = $connection.OrgUrl
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
 
         $appLabel = $Label

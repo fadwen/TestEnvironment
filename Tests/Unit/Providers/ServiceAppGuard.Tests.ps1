@@ -21,7 +21,9 @@ BeforeAll {
                 @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; ApiVersion = '2.257' }
             }
             function script:Get-OktaConnection {
-                @{ OrgUrl = 'https://lab.example.com'; Prefix = 'ZZ-TEST'; AuthType = 'ApiToken' }
+                $authType = 'ApiToken'
+                if ($script:AuthType) { $authType = $script:AuthType }
+                @{ OrgUrl = 'https://lab.example.com'; Prefix = 'ZZ-TEST'; AuthType = $authType }
             }
             function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
             function script:New-OktaRsaKeyPair { @{ PublicJwk = @{ kid = 'k' }; PrivateJwk = @{ kid = 'k' } } }
@@ -73,6 +75,10 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             @{ Command = 'New-FreeIPAServiceApp'; Case = 'the new account has no password'
                 AppArgs = @{ Force = $true }; Fails = ''; Id = 'FreeIPANoPasswordReturned'; Writes = @('user_del', 'user_add')
             }
+            @{ Command = 'New-OktaServiceApp'; Case = 'the session is not on an API token'
+                AppArgs = @{ Force = $true }; Fails = ''; Id = 'OktaServiceAppNeedsApiToken'; Writes = @()
+                AuthType = 'ServiceApp'
+            }
             @{ Command = 'New-OktaServiceApp'; Case = 'the app exists and -Force is not given'
                 AppArgs = @{}; Fails = ''; Id = 'OktaServiceAppExists'; Writes = @()
             }
@@ -94,16 +100,20 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             $script:Shell.Commands.Clear()
             $script:Shell.Streams.ClearStreams()
             $run = {
-                param($Command, $AppArgs, $Fails)
+                param($Command, $AppArgs, $Fails, $AuthType)
                 & (Get-Module -Name TestEnvironment) {
-                    param($Command, $AppArgs, $Fails)
+                    param($Command, $AppArgs, $Fails, $AuthType)
                     $script:Fails = $Fails
+                    $script:AuthType = $AuthType
                     $script:Sent = [System.Collections.Generic.List[string]]::new()
                     & $Command @AppArgs -Confirm:$false -ErrorAction SilentlyContinue
-                } $Command $AppArgs $Fails
+                } $Command $AppArgs $Fails $AuthType
                 & (Get-Module -Name TestEnvironment) { $script:Sent }
             }
-            $null = $script:Shell.AddScript($run.ToString()).AddArgument($Command).AddArgument($AppArgs).AddArgument($Fails)
+            $null = $script:Shell.AddScript($run.ToString())
+            foreach ($value in $Command, $AppArgs, $Fails, $AuthType) {
+                $null = $script:Shell.AddArgument($value)
+            }
             $sent = @($script:Shell.Invoke() | ForEach-Object { "$_" })
 
             @($sent | Where-Object { $_ -notlike 'GET *' -and $_ -ne 'user_show' }) -join '; ' |
