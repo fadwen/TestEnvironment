@@ -54,6 +54,7 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
                 TokenRoles = @()
+                DeviceSession = @{ AuthMode = 'DeviceCode'; GraphBaseUri = 'https://graph.microsoft.com' }
             }
 
             $script:StepOrder = [System.Collections.Generic.List[string]]::new()
@@ -550,6 +551,7 @@ Describe 'New-EntraEnvironment with real step functions' -Tag 'Unit' {
                 AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
                 TokenRoles = @()
+                DeviceSession = @{ AuthMode = 'DeviceCode'; GraphBaseUri = 'https://graph.microsoft.com' }
             }
 
             Mock New-EntraAdministrativeUnit { @([PSCustomObject]@{ Key = 'au' }) }

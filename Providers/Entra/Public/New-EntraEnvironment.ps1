@@ -16,7 +16,9 @@
         4. Guest users - the external identities, which join groups rather than being listed
            by them, so they follow the groups instead of travelling with the other users
         5. Licences - assigned to a group and to users, so both must exist first
-        6. Devices - registered owners are users
+        6. Devices - registered owners are users. Graph creates a device and sets its owner
+           only for a signed-in person, so this step needs a connection made with -DeviceSignIn
+           or -Interactive -FullAccess, and is skipped with a warning otherwise
         7. Applications - assignments name both users and groups
         8. Directory extensions - attributes on a schema application of their own, targeting
            users, groups and devices, which all exist by now
@@ -229,6 +231,16 @@
             'environment is seeded regardless; -IncludeUnlicensed attempts the skipped step anyway.')
     }
 
+    # Graph creates a device only for a signed-in person, so a session that is the service app
+    # alone cannot seed devices, whatever the app is granted. Skipped once, with the way to
+    # do it, rather than refused once for every device.
+    $cannotRun = [ordered]@{}
+    if ($Skip -notcontains 'Devices' -and $null -eq (Get-EntraDeviceWriteConnection -Connection $connection)) {
+        $cannotRun['Devices'] = 'Graph creates a device only for a signed-in person; connect with -DeviceSignIn'
+        Write-Warning ("Skipping Devices: Graph creates a device only for a signed-in person, not for an " +
+            'application. Connect with -DeviceSignIn to sign one in for the devices, or with -Interactive -FullAccess.')
+    }
+
     $outcomes = [System.Collections.Generic.List[object]]::new()
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $stepIndex = 0
@@ -241,6 +253,8 @@
             $reason = 'Skipped by -Skip'
         } elseif ($unlicensed.Contains($step.Name)) {
             $reason = $unlicensed[$step.Name]
+        } elseif ($cannotRun.Contains($step.Name)) {
+            $reason = $cannotRun[$step.Name]
         }
         if ($reason) {
             Write-Verbose "Skipping step $($step.Name): $reason"

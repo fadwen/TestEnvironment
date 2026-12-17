@@ -71,9 +71,19 @@
         screen for exactly that list. A Global Administrator's role does not by itself make
         the token able to call the APIs; the scopes do, and this is what asks for them.
 
+    .PARAMETER DeviceSignIn
+        With a service app credential: also sign a person in by device code, for creating the
+        seeded devices and setting their owners. Graph allows those two requests only for a
+        signed-in person, with Directory.AccessAsUser.All, and never for an application, so
+        without this the seed skips devices. The person needs Intune Administrator, Windows 365
+        Administrator or Global Administrator. Their token is held in memory for the session
+        and used for nothing else; every other request still goes as the service app. Not
+        needed with -Interactive, which already acts as a person.
+
     .PARAMETER BootstrapClientId
-        The public client the device-code sign-in goes through. Defaults to Microsoft Graph
-        Command Line Tools, which is present in every tenant.
+        The public client the device-code sign-in goes through, for -Interactive and
+        -DeviceSignIn. Defaults to Microsoft Graph Command Line Tools, which is present in
+        every tenant.
 
     .PARAMETER Scope
         An explicit list of delegated scopes to ask for instead of either default. Takes
@@ -99,7 +109,8 @@
 
     .OUTPUTS
         EntraConnection when -PassThru is supplied, carrying Capabilities: whether the tenant's
-        licences could be read, and whether it holds Entra ID P1 and P2
+        licences could be read, and whether it holds Entra ID P1 and P2; and DeviceSignIn:
+        whether a person signed in for the devices
 
     .EXAMPLE
         Connect-EntraEnvironment -TenantId b818de68-9112-40b3-adc2-6838048cd611 `
@@ -126,6 +137,14 @@
         OUTPUT: A device code to enter, one consent screen on the first run, then the seed
         USE CASE: A tenant whose owner does not want an application registration left behind
 
+    .EXAMPLE
+        Connect-EntraEnvironment -TenantId $tenant -UseSecretStore -DeviceSignIn
+        New-EntraEnvironment
+
+        DESCRIPTION: Seeds as the service app, with a person signed in for the devices only
+        OUTPUT: A device code to enter, then the seed with its devices
+        USE CASE: The service app seeds everything else, and Graph lets only a person create a device
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net
@@ -148,7 +167,13 @@
         [Parameter(Mandatory = $true, ParameterSetName = 'Interactive')]
         [switch]$Interactive,
 
-        [Parameter(ParameterSetName = 'Interactive')]
+        [Parameter(ParameterSetName = 'Thumbprint')]
+        [Parameter(ParameterSetName = 'Path')]
+        [Parameter(ParameterSetName = 'Object')]
+        [Parameter(ParameterSetName = 'Stored')]
+        [switch]$DeviceSignIn,
+
+        [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$BootstrapClientId = '14d82eec-204b-4c2f-b7e8-296a70dab67e',
 
@@ -243,6 +268,7 @@
         TokenExpiresOn = $null
         TokenRoles = @()
         Capabilities = $null
+        DeviceSession = $null
     }
 
     $requestedScope = $Scope
@@ -328,6 +354,34 @@
     # hold with one message rather than discover it one refusal per object. A tenant that will
     # not let the app read its SKUs answers "unknown", and every step is attempted as before.
     $candidate.Capabilities = Get-EntraCapability -Connection $candidate
+
+    if ($DeviceSignIn) {
+        # A second, delegated session beside the application's, for the two device requests Graph
+        # refuses every application. It asks for Directory.AccessAsUser.All alone, so the person
+        # consents to nothing else, and New-EntraDevice is the only thing that uses it.
+        $deviceTokenArgs = @{
+            TenantId = $candidate.TenantId
+            ClientId = $BootstrapClientId
+            GraphBaseUri = $candidate.GraphBaseUri
+            Scope = @('Directory.AccessAsUser.All', 'openid')
+            Purpose = 'Devices'
+        }
+        $deviceToken = New-EntraDeviceCodeToken @deviceTokenArgs
+        $candidate.DeviceSession = @{
+            TenantId = $candidate.TenantId
+            TenantName = $candidate.TenantName
+            ClientId = $BootstrapClientId
+            AuthMode = 'DeviceCode'
+            GraphBaseUri = $candidate.GraphBaseUri
+            Prefix = $candidate.Prefix
+            AccessToken = $deviceToken.AccessToken
+            RefreshToken = $deviceToken.RefreshToken
+            TokenExpiresOn = $deviceToken.ExpiresOn
+            TokenRoles = @(
+                Get-EntraTokenRole -AccessToken (ConvertTo-TestSecureString -PlainText $deviceToken.AccessToken)
+            )
+        }
+    }
     if ($candidate.Capabilities.Known) {
         Write-Verbose ("Tenant licences: Entra ID P1 {0}, P2 {1}" -f $candidate.Capabilities.EntraP1, $candidate.Capabilities.EntraP2)
     }
@@ -363,6 +417,7 @@
             VerifiedDomains = $candidate.VerifiedDomains
             GrantedRoles = $candidate.TokenRoles
             Capabilities = $candidate.Capabilities
+            DeviceSignIn = ($null -ne $candidate.DeviceSession)
         }
     }
 }

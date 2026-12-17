@@ -40,6 +40,10 @@
 
     .PARAMETER TimeoutSeconds
         How long to wait for the human before giving up
+    .PARAMETER Purpose
+        What the sign-in is for, shown to the person with the code. Bootstrap, the default,
+        asks for a Global Administrator to authorise creating the service app. Devices asks for
+        someone allowed to create devices, for the session that seeds them.
 
     .INPUTS
         None.
@@ -84,7 +88,10 @@
 
         [Parameter()]
         [ValidateNotNullOrEmpty()]
-        [string[]]$Scope = @('.default')
+        [string[]]$Scope = @('.default'),
+        [Parameter()]
+        [ValidateSet('Bootstrap', 'Devices')]
+        [string]$Purpose = 'Bootstrap'
     )
 
     $previousProgress = $ProgressPreference
@@ -139,10 +146,17 @@
         # capturable into a variable, redirected into a transcript as output, or silenced by a
         # caller who suppressed the information stream.
         Write-Host ''
-        Write-Host '  Sign in to authorise the bootstrap:' -ForegroundColor Cyan
+        if ($Purpose -eq 'Devices') {
+            $reason = 'Sign in to create the seeded devices, which Graph allows only a person to do:'
+            $who = 'Sign in as an Intune Administrator, Windows 365 Administrator or Global Administrator'
+        } else {
+            $reason = 'Sign in to authorise the bootstrap:'
+            $who = 'Sign in as a Global Administrator of this tenant'
+        }
+        Write-Host "  $reason" -ForegroundColor Cyan
         Write-Host "    1. Open $($device.verification_uri)"
         Write-Host "    2. Enter the code: $($device.user_code)" -ForegroundColor Yellow
-        Write-Host '    3. Sign in as a Global Administrator of this tenant'
+        Write-Host "    3. $who"
         Write-Host ''
         Write-Host '  Waiting...' -ForegroundColor DarkGray
 

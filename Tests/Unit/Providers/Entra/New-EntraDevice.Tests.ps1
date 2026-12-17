@@ -27,7 +27,14 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; GraphBaseUri = 'https://graph.microsoft.com' } }
+            Mock Get-EntraConnection {
+                @{
+                    TenantId = 'tenant-1'
+                    GraphBaseUri = 'https://graph.microsoft.com'
+                    AuthMode = 'Certificate'
+                    DeviceSession = @{ AuthMode = 'DeviceCode'; GraphBaseUri = 'https://graph.microsoft.com' }
+                }
+            }
             Mock Get-EntraSeedMarker {
                 [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; UpnSuffix = 'lab.example.com' }
             }

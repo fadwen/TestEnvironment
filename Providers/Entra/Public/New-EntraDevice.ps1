@@ -28,6 +28,20 @@
     $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
 
+    # Graph creates a device and sets its owner only for a signed-in person, never for an
+    # application, so those two requests go on the delegated connection and everything else on
+    # the service app's. Without one, every create would be refused one by one.
+    $writeConnection = Get-EntraDeviceWriteConnection -Connection $connection
+    if ($null -eq $writeConnection) {
+        $errorArgs = @{
+            Message = ('Graph creates a device only for a signed-in person, not for an application. ' +
+                'Connect with -DeviceSignIn to sign one in for the devices, or with -Interactive -FullAccess.')
+            ErrorId = 'EntraDeviceNeedsSignIn'
+            Category = 'PermissionDenied'
+        }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+    }
+
     $definitions = @(Get-EntraSeedData -Name 'EntraDevices')
     if ($Tier) { $definitions = @($definitions | Where-Object { $Tier -contains $_.Tier }) }
     if ($DeviceKey) {
@@ -103,7 +117,7 @@
     if ($createRequests.Count -gt 0) {
         $batchArgs = @{
             Request = $createRequests.ToArray()
-            Connection = $connection
+            Connection = $writeConnection
             Activity = 'Seeding devices'
             ShowProgress = $ShowProgress
         }
@@ -159,7 +173,7 @@
             # reference for a few seconds after the create returns.
             $batchArgs = @{
                 Request = $ownerRequests.ToArray()
-                Connection = $connection
+                Connection = $writeConnection
                 RetryOnNotFound = $true
                 Activity = 'Assigning device owners'
                 ShowProgress = $ShowProgress
