@@ -9,8 +9,9 @@
         in one specific attribute being unusual - no UPN, a comma in the name, an expiring
         password - rather than in being part of a realistic organisation.
 
-        Skips silently and reports false if the account already exists, so the caller stays
-        re-runnable.
+        Creates nothing and reports false when the account is there from an earlier run, so the
+        caller stays re-runnable. An account of this name outside OU=EdgeCases is somebody else's
+        and is an error: see Get-ADTestEdgeObject.
 
     .PARAMETER Name
         Common name for the account. May contain a comma; Active Directory escapes it.
@@ -54,7 +55,7 @@
     .OUTPUTS
         System.Boolean
 
-        True when an account was created, false when one already existed.
+        True when an account was created, false when an earlier run had made it.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -88,7 +89,12 @@
         [switch]$NoUserPrincipalName
     )
 
-    if (Get-ADUser -Filter "SamAccountName -eq '$SamAccountName'" -ErrorAction SilentlyContinue) {
+    try {
+        $existing = Get-ADTestEdgeObject -SamAccountName $SamAccountName -ErrorAction Stop
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+    if ($existing) {
         Write-Verbose "User already exists: $SamAccountName"
         return $false
     }
@@ -107,6 +113,7 @@
         Description = $Description
         AccountPassword = $password
         Enabled = $true
+        ErrorAction = 'Stop'
     }
 
     if (-not $NoUserPrincipalName) {
@@ -118,7 +125,11 @@
     }
 
     if ($PSCmdlet.ShouldProcess($Name, 'Create edge case user')) {
-        New-ADUser @userParam
+        try {
+            New-ADUser @userParam
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
         return $true
     }
 

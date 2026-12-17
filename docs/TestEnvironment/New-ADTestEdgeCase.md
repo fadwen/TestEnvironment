@@ -211,7 +211,7 @@ This command does not accept pipeline input.
 
 ### ADTestEdgeCaseResult
 
-Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run, EdgeCaseRoot is the distinguished name of the organizational unit the edge cases live under, and Requested is the value of -EdgeCase. Created holds one entry per edge case that was made, with its name in EdgeCase and what was made in Detail. Errors holds one message for each edge case that could not be made; the step succeeded when it is empty.
+Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run, EdgeCaseRoot is the distinguished name of the organizational unit the edge cases live under, and Requested is the value of -EdgeCase. Created holds one entry per edge case that was made, with its name in EdgeCase and what was made in Detail. Errors holds one message for each edge case that could not be made, and one that starts with SeedTag for each object that could not be given the seed tag, which teardown would leave behind; the step succeeded when it is empty.
 
 ## NOTES
 
@@ -224,6 +224,15 @@ Run it as an account that can write ACLs.
 Remove-TestEnvironment removes OU=EdgeCases and everything beneath it, and the
 password settings object created by FineGrainedPolicy, which lives outside that OU
 in the domain's Password Settings Container.
+
+A password policy named EdgeCase Short Expiry that does not carry the seed tag is
+somebody else's. It is neither applied nor tagged, so Remove-TestEnvironment does not
+delete it. FineGrainedPolicy then makes nothing and reports an error.
+
+The same goes for a user, group or computer that has one of the account names used here
+and is not under OU=EdgeCases. It is not changed and gets no member or rights, and the edge
+case that needs the name reports an error. The other edge cases are still made, and the
+error for each one that failed is written after the result.
 
 GOVERNANCE ATTRIBUTES AND extensionAttribute1-15
 
