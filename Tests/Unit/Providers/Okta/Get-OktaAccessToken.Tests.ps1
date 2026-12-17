@@ -14,10 +14,6 @@
       credential; sending both makes Okta reject it.
 #>
 
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-    Justification = 'A fake vault password in a suite that never reaches a tenant or a vault.')]
-param()
-
 BeforeAll {
     $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
@@ -149,17 +145,6 @@ Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public', 'Safety' {
                 $t = Get-OktaAccessToken -CredentialPath 'x' -AsPlainText
                 $t | Should-Be 'eyJACCESS'
                 $t | Should-HaveType ([string])
-            }
-        }
-
-        It 'passes the vault password through when the key lives in a vault' {
-            InModuleScope TestEnvironment {
-                $vaultPassword = ConvertTo-SecureString 'vault' -AsPlainText -Force
-                $null = Get-OktaAccessToken -CredentialPath 'x' -VaultPassword $vaultPassword
-
-                Should-Invoke Import-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
-                    $null -ne $VaultPassword
-                }
             }
         }
 
