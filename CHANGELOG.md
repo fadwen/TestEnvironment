@@ -270,7 +270,11 @@ All notable changes to this module are recorded here. Format follows
   on through the handover, and replaced the tenant's record with one that names no app. Each failed step
   now ends the command with an error ID of its own, such as `EntraServiceAppNotCreated`, that keeps
   Graph's answer as the inner exception, and so do an unknown `-Scope` permission and a vault that
-  cannot be used. (#377)
+  cannot be used. A private key that the vault or the certificate store refuses, and a record that
+  cannot be written, now end the command as well, with `EntraServiceAppKeyNotStored` and
+  `EntraServiceAppRecordNotWritten`, as they do in the Okta and FreeIPA bootstraps. They were warnings
+  followed by "Bootstrap complete", and under `-Force` the old record went on naming the deleted app.
+  Every error after the application exists names it and says that `-Force` replaces it. (#377)
 
 - **The Entra teardown no longer reports an object as failed that it deleted.** In a batch, a DELETE
   whose first answer was a server error, or whose batch ended in one or in a dropped connection, may
