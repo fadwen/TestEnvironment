@@ -55,8 +55,11 @@
         a fraction of them and reports the rest as failures.
 
     .PARAMETER MaxRetry
-        Attempts made against an individual request that is throttled, fails with a server
-        error, or fails in a way -RetryOnNotFound or -RetryOnErrorMatch names as retryable
+        Passes made over the requests: each pass sends again, in a fresh batch, those whose own
+        response was throttled, a server error, or a failure -RetryOnNotFound or
+        -RetryOnErrorMatch names as retryable, and those of a batch call that ended in a server
+        error or a dropped connection. A batch call that Graph throttled is sent again inside
+        Invoke-EntraRequest, after the wait Graph asks for, and does not use a pass.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -181,16 +184,17 @@
 
             $response = $null
             try {
-                # One attempt: the passes below are the retries. Sent again inside
-                # Invoke-EntraRequest, a batch that had run would be repeated where this function
-                # cannot see it.
+                # A batch call that may have run is not sent again inside Invoke-EntraRequest, where
+                # this function could not see it repeated; the passes below decide what goes again.
+                # One refused before it ran, a 429 above all, is sent again there, after the wait
+                # Graph asked for, and costs no pass.
                 $requestArgs = @{
                     Method = 'POST'
                     Path = '/$batch'
                     ApiVersion = $ApiVersion
                     Connection = $activeConnection
                     Body = @{ requests = $requests }
-                    MaxRetry = 1
+                    NoRepeatIfMayHaveRun = $true
                 }
                 $response = Invoke-EntraRequest @requestArgs
             } catch {
