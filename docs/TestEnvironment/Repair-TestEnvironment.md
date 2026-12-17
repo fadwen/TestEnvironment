@@ -42,6 +42,10 @@ step. It puts a re-created account back into its groups, and it adds the owners 
 to the group that takes its members from them. The group rules are evaluated against what exists, so
 the first verification cannot report the memberships that depend on a missing object.
 
+A deleted person also takes the links of what they owned: computers, groups and service accounts, and
+of the people they managed. The repair that creates the person again puts those links back, and one
+that was lost in another way is a failed check of its own.
+
 A deleted group also takes the link of the password policy that applied to it, so a repair that puts the
 group back applies the policy to it again.
 

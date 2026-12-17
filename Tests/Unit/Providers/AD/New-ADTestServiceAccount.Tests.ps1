@@ -39,6 +39,8 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ DistinguishedName = 'OU=ServiceAccounts,OU=ZZ-TEST-TestData,DC=contoso,DC=com' } }
             Mock Get-ADUser { $null }
             Mock Get-ADGroup { $null }
+            Mock Get-ADObject { @() }
+            Mock Set-ADObject { }
             Mock Set-ADUser { }
             Mock New-ADTestGroupPolicy { [PSCustomObject]@{ Warnings = @() } }
             Mock Export-ADTestPasswordDocumentation { 'C:\out\ServiceAccountPW.txt' }
@@ -84,6 +86,61 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 $result.CreatedAccounts | Should-Be 25
                 @($result.PasswordData).Count | Should-Be 25
                 @($result.PasswordData | Where-Object { $null -eq $_ }) | Should-BeCollection -Count 0
+            }
+        }
+
+        Context 'An account that exists and lost its manager' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADUser -ParameterFilter { $SearchBase -like 'OU=Users,*' } {
+                        [PSCustomObject]@{ Name = 'Christine Koch'; DistinguishedName = 'CN=Christine Koch,DC=contoso,DC=com'; adminDescription = 'ZZ-TEST-seed' }
+                    }
+                    Mock Get-ADUser -ParameterFilter { $Filter -eq "SamAccountName -eq 'svc-sqlengine'" } {
+                        [PSCustomObject]@{ SamAccountName = 'svc-sqlengine' }
+                    }
+                    Mock Get-ADObject -ParameterFilter { $SearchBase -like 'OU=ServiceAccounts,*' } {
+                        [PSCustomObject]@{ Name = 'ZZ-TEST-SQL Database Engine Service'; DistinguishedName = 'CN=sql,DC=contoso,DC=com'; manager = $null; adminDescription = 'ZZ-TEST-seed' }
+                    }
+                }
+            }
+
+            It 'gets it back, and no new password' {
+                InModuleScope TestEnvironment {
+                    $r = New-ADTestServiceAccount -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                    $r.OwnersUpdated | Should-Be 1
+                    $r.SkippedAccounts | Should-Be 1
+                    @($r.PasswordData) | Should-BeCollection -Count 24
+                    Should-Invoke Set-ADObject -Times 1 -Exactly -ParameterFilter {
+                        $Identity -eq 'CN=sql,DC=contoso,DC=com' -and $Replace['manager'] -like 'CN=Christine Koch,*'
+                    }
+                }
+            }
+
+            It 'is reported after the passwords of the others are returned when it is refused, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Set-ADObject { throw 'Access is denied' }
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $run = {
+                        New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction $Preference -WarningAction SilentlyContinue 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    }
+
+                    if ($Preference -eq 'Stop') {
+                        $run | Should-Throw -FullyQualifiedErrorId 'ADTestOwnerNotSet,New-ADTestServiceAccount'
+                    } else {
+                        & $run
+                        $received | Should-BeCollection -Count 2
+                    }
+
+                    @($received[0].PasswordData) | Should-BeCollection -Count 24
+                    @($received[0].Errors) | Should-BeCollection -Count 1
+                }
             }
         }
 

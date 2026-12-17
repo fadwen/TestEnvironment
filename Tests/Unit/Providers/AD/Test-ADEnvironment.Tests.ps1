@@ -62,14 +62,20 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             $script:Users = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {
                     [PSCustomObject]@{ SamAccountName = $_.SamAccountName; DisplayName = $_.Name; DistinguishedName = "CN=$($_.Name),OU=$($_.Department),OU=Users,$seedRoot"; adminDescription = 'ZZ-TEST-seed' }
                 })
+            $dnByName = @{}
+            foreach ($user in $script:Users) { $dnByName[$user.DisplayName] = $user.DistinguishedName }
+            for ($i = 0; $i -lt $userRows.Count; $i++) {
+                $managerDn = $dnByName[($userRows[$i].Manager -replace '^CN=', '')]
+                $script:Users[$i] | Add-Member -NotePropertyName Manager -NotePropertyValue $managerDn
+            }
             $script:ServiceAccounts = @($serviceRows | ForEach-Object {
-                    [PSCustomObject]@{ SamAccountName = $_.SamAccountName; DisplayName = $_.Name; DistinguishedName = "CN=$($_.Name),OU=ServiceAccounts,$seedRoot"; adminDescription = 'ZZ-TEST-seed' }
+                    [PSCustomObject]@{ SamAccountName = $_.SamAccountName; DisplayName = $_.Name; DistinguishedName = "CN=$($_.Name),OU=ServiceAccounts,$seedRoot"; adminDescription = 'ZZ-TEST-seed'; Manager = $dnByName[($_.Manager -replace '^CN=', '')] }
                 })
             $script:Computers = @($deviceRows | ForEach-Object {
-                    [PSCustomObject]@{ Name = 'ZZ-TEST-{0}' -f $_.DeviceName; DistinguishedName = "CN=ZZ-TEST-$($_.DeviceName),OU=Devices,$seedRoot"; adminDescription = 'ZZ-TEST-seed' }
+                    [PSCustomObject]@{ Name = 'ZZ-TEST-{0}' -f $_.DeviceName; DistinguishedName = "CN=ZZ-TEST-$($_.DeviceName),OU=Devices,$seedRoot"; adminDescription = 'ZZ-TEST-seed'; ManagedBy = if ($_.AssignedUser) { $dnByName[$_.AssignedUser] } }
                 })
             $script:Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
-                    [PSCustomObject]@{ Name = 'ZZ-TEST-{0}' -f $_.GroupName; DistinguishedName = "CN=ZZ-TEST-$($_.GroupName),OU=Groups,$seedRoot"; adminDescription = 'ZZ-TEST-seed' }
+                    [PSCustomObject]@{ Name = 'ZZ-TEST-{0}' -f $_.GroupName; DistinguishedName = "CN=ZZ-TEST-$($_.GroupName),OU=Groups,$seedRoot"; adminDescription = 'ZZ-TEST-seed'; ManagedBy = if ($_.ManagedBy) { $dnByName[($_.ManagedBy -replace '^CN=', '')] } }
                 })
 
             # What each rule resolves to: two seeded users, chosen by the group so the sets differ.
@@ -172,6 +178,8 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
 
                 Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                # The directory leaves out a property nobody asked for, and the mock does not.
+                Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $Properties -contains 'Manager' }
                 Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
                 Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
                 # Once for every row of the groups file, rule or not, and every one under the seed
@@ -214,6 +222,76 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 @($names.Missing).Count | Should-Be 1
                 $names.Missing[0] | Should-MatchString '^josen:'
                 @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+            }
+        }
+
+        It 'names what a deleted person owned, as the directory leaves it' {
+            InModuleScope TestEnvironment {
+                # The person and the links to them go together, so the group filled from the owners
+                # of the mobile devices expects one member less and passes.
+                $gone = $script:Users | Where-Object { $_.SamAccountName -eq 'danj' }
+                $null = $script:Users.Remove($gone)
+                $lost = @{ ManagedBy = 0; Group = 0; Manager = 0 }
+                foreach ($report in @($script:Users | Where-Object { $_.Manager -eq $gone.DistinguishedName })) {
+                    $report.Manager = $null
+                    $lost.Manager++
+                }
+                foreach ($computer in @($script:Computers | Where-Object { $_.ManagedBy -eq $gone.DistinguishedName })) {
+                    $computer.ManagedBy = $null
+                    $lost.ManagedBy++
+                }
+                foreach ($group in @($script:Groups | Where-Object { $_.ManagedBy -eq $gone.DistinguishedName })) {
+                    $group.ManagedBy = $null
+                    $lost.Group++
+                }
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet
+
+                $lost.ManagedBy | Should-BeGreaterThan 0
+                $lost.Group | Should-BeGreaterThan 0
+                $lost.Manager | Should-BeGreaterThan 0
+                $managers = $result.Checks | Where-Object { $_.Name -eq 'User managers' }
+                @($managers.Missing) | Should-BeCollection -Count $lost.Manager
+                @($managers.Missing) | Should-All { $_ -like '* <- danj' }
+                $computers = $result.Checks | Where-Object { $_.Name -eq 'Computer owners' }
+                $groups = $result.Checks | Where-Object { $_.Name -eq 'Group owners' }
+                @($computers.Missing) | Should-BeCollection -Count $lost.ManagedBy
+                @($computers.Missing) | Should-All { $_ -like 'ZZ-TEST-* <- danj' }
+                @($groups.Missing) | Should-BeCollection -Count $lost.Group
+                @($groups.Missing) | Should-All { $_ -like 'ZZ-TEST-* <- danj' }
+            }
+        }
+
+        It 'names a person who lost a manager that is still there' {
+            InModuleScope TestEnvironment {
+                @($script:Users | Where-Object { $_.SamAccountName -eq 'adamb' })[0].Manager = $null
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeFalse
+                @($result.Failed) | Should-BeCollection -Count 1
+                $check = $result.Checks | Where-Object { $_.Name -eq 'User managers' }
+                @($check.Missing) | Should-BeCollection @('adamb <- danj')
+            }
+        }
+
+        It 'names an object whose owner is <Case>' -ForEach @(
+            @{ Case = 'another seeded person'; OwnerDn = $null }
+            @{ Case = 'a person of the same name outside the seed'; OwnerDn = 'CN=Christine Koch,OU=Staff,DC=contoso,DC=com' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ OwnerDn = $OwnerDn } {
+                param($OwnerDn)
+                if (-not $OwnerDn) {
+                    $OwnerDn = @($script:Users | Where-Object { $_.SamAccountName -eq 'danj' })[0].DistinguishedName
+                }
+                @($script:ServiceAccounts | Where-Object { $_.SamAccountName -eq 'svc-sqlengine' })[0].Manager = $OwnerDn
+
+                $check = (Test-ADEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Service account managers' }
+
+                @($check.Missing) | Should-BeCollection -Count 1
+                $check.Missing[0] | Should-BeLikeString 'svc-sqlengine <- *'
+                $check.Passed | Should-BeFalse
             }
         }
 

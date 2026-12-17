@@ -1813,7 +1813,10 @@ appropriate type OUs (Workstations, Servers, etc.).
 
 A device that lost the connection to the directory while it was created, or while its owner was set,
 is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
-the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.</maml:para>
+the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.
+
+A device that exists is not created again. When its owner is not the one in the data, the owner is
+written: the directory clears it when the person is deleted, also when they are created again.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -1925,7 +1928,8 @@ controller's capacity.</maml:para>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
-count the computers made and those that already existed, of TotalDevices. OwnersNotFound names
+count the computers made and those that already existed, of TotalDevices. OwnersUpdated is how many
+of the existing ones were given the owner in the data. OwnersNotFound names
 the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
 each device that could not be created or given its owner; the step succeeded when it is empty.
 CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the
@@ -3054,6 +3058,9 @@ populated, and which an environment built only from names cannot exercise:
 - ManagedBy     a display name, resolved to the owner's distinguished name inside the seed OU
 - MemberOfGroup groups this group is nested into, semicolon separated
 
+A group that exists is not created again, but it is given the owner in the data when it has another
+or none: the directory clears ManagedBy when the person is deleted.
+
 A group the domain refuses does not stop the run: the remaining groups are created, nested and
 filled. The error for it is written last, after the result -PassThru returns, so under
 -ErrorAction Stop it ends the command only once the rest of the work is done.</maml:para>
@@ -3146,7 +3153,7 @@ the MemberOfGroup column, since that is member assignment too.</maml:para>
           <maml:name>ADTestSecurityGroupsResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. OwnersUpdated is how many of the existing ones were given the owner in the data. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3244,6 +3251,9 @@ Both switches work only on the run that creates the accounts. A later run skips 
 exist and generates no password, so adding a switch then stores and writes nothing. When the
 passwords of a run were kept nowhere, remove the seed with Remove-TestEnvironment and seed again
 with one of the switches, or reset the passwords of the accounts.
+
+An account that exists is given the manager in the data when it has another or none: the directory
+clears the manager when the person is deleted. OwnersUpdated in the result counts them.
 
 An account the domain refuses does not stop the run. Whatever it left behind is removed, when it
 carries the seed tag, so that the next run can make it again, and the remaining accounts are still
@@ -19979,6 +19989,10 @@ step. It puts a re-created account back into its groups, and it adds the owners 
 to the group that takes its members from them. The group rules are evaluated against what exists, so
 the first verification cannot report the memberships that depend on a missing object.
 
+A deleted person also takes the links of what they owned: computers, groups and service accounts, and
+of the people they managed. The repair that creates the person again puts those links back, and one
+that was lost in another way is a failed check of its own.
+
 A deleted group also takes the link of the password policy that applied to it, so a repair that puts the
 group back applies the policy to it again.
 
@@ -20401,8 +20415,9 @@ Passed. Each check carries Name, Kind, Expected, Found, Missing, Unexpected and 
 full lists of missing and unexpected names, so a script can act on them and a diff of two results
 is about the directory. The console shows one line per check and a verdict.
 
-On Active Directory that includes the password policies, the group each one applies to, and the DNS
-zones with the records in them. Where the DnsServer module is not available, DNS is not judged and a
+On Active Directory that includes the owners of computers and groups, the managers of users and
+service accounts, the password policies, the group each one applies to, and the DNS zones with the records in
+them. Where the DnsServer module is not available, DNS is not judged and a
 warning says so. Reading password policies takes an account with the right to: for one without it, all
 of them and the groups they apply to are reported missing. A domain that was seeded with
 `-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.

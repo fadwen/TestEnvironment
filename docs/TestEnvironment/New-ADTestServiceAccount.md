@@ -41,6 +41,9 @@ exist and generates no password, so adding a switch then stores and writes nothi
 passwords of a run were kept nowhere, remove the seed with Remove-TestEnvironment and seed again
 with one of the switches, or reset the passwords of the accounts.
 
+An account that exists is given the manager in the data when it has another or none: the directory
+clears the manager when the person is deleted. OwnersUpdated in the result counts them.
+
 An account the domain refuses does not stop the run. Whatever it left behind is removed, when it
 carries the seed tag, so that the next run can make it again, and the remaining accounts are still
 created. The error for it is written last: after the passwords of the accounts that were created

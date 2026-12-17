@@ -14,6 +14,10 @@ function Test-ADEnvironment {
         there and govern nobody. Reading password policies takes an account with the right to, and
         for one without it they are all missing.
 
+        The manager the data names for each user and service account, and the owner of each computer and
+        group, is compared as well. The directory clears all four when that person is deleted, so an
+        object can be there and belong to nobody.
+
         The DNS zones are the seed's when their directory object carries the tag. Every record the
         data describes should be in them, judged on what is missing only. A zone whose records cannot
         be read is reported in a warning and its records count as missing. Where the DnsServer module
@@ -81,12 +85,12 @@ function Test-ADEnvironment {
         Write-Warning "The seed OU $seedRoot does not exist; nothing is seeded."
     }
     $search = {
-        param($Command, $Container, $Kind)
+        param($Command, $Container, $Kind, $ExtraProperty)
         if (-not $rootExists) { return @() }
         $query = @{
             Filter = '*'
             SearchBase = "OU=$Container,$seedRoot"
-            Properties = 'adminDescription', 'DisplayName'
+            Properties = @('adminDescription', 'DisplayName', $ExtraProperty | Where-Object { $_ })
             ErrorAction = 'Stop'
         }
         @(& $Command @query |
@@ -95,7 +99,7 @@ function Test-ADEnvironment {
 
     # --- Users and service accounts --------------------------------------------------------
     $userRows = & $read 'ADUsers.csv'
-    $users = & $search Get-ADUser 'Users' 'user'
+    $users = & $search Get-ADUser 'Users' 'user' 'Manager'
     $expected = @($userRows | ForEach-Object { $_.SamAccountName })
     $found = @($users | ForEach-Object { [string]$_.SamAccountName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Users' -Expected $expected -Found $found -IgnoreCase))
@@ -116,23 +120,75 @@ function Test-ADEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'User display names' -Compared $compared -Mismatch @($mismatch)))
 
     $serviceRows = & $read 'ADServiceAccounts.csv'
-    $serviceAccounts = & $search Get-ADUser 'ServiceAccounts' 'service account'
+    $serviceAccounts = & $search Get-ADUser 'ServiceAccounts' 'service account' 'Manager'
     $expected = @($serviceRows | ForEach-Object { $_.SamAccountName })
     $found = @($serviceAccounts | ForEach-Object { [string]$_.SamAccountName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Service accounts' -Expected $expected -Found $found -IgnoreCase))
 
     # --- Computers and groups --------------------------------------------------------------
     $deviceRows = & $read 'ADDevices.csv'
-    $computers = & $search Get-ADComputer 'Devices' 'computer'
+    $computers = & $search Get-ADComputer 'Devices' 'computer' 'ManagedBy'
     $expected = @($deviceRows | ForEach-Object { & $prefixed $_.DeviceName })
     $found = @($computers | ForEach-Object { [string]$_.Name })
     $checks.Add((New-TestEnvironmentCheck -Name 'Computers' -Expected $expected -Found $found -IgnoreCase))
 
     $groupRows = & $read 'ADSecurityGroups.csv'
-    $groups = & $search Get-ADGroup 'Groups' 'group'
+    $groups = & $search Get-ADGroup 'Groups' 'group' 'ManagedBy'
     $expected = @($groupRows | ForEach-Object { & $prefixed $_.GroupName })
     $found = @($groups | ForEach-Object { [string]$_.Name })
     $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found -IgnoreCase))
+
+    # --- Owners ----------------------------------------------------------------------------
+    # Read from the data, not from what exists, so a person who was deleted fails here at the first
+    # verification, and a repair gives their objects back in the same pass as the person. An owner is
+    # named by login, and only when it is a seeded person: one elsewhere can have the same name.
+    $loginByName = [System.Collections.Generic.Dictionary[string, string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($row in $userRows) { $loginByName[[string]$row.Name] = [string]$row.SamAccountName }
+    $loginByDn = [System.Collections.Generic.Dictionary[string, string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($user in $users) { $loginByDn[[string]$user.DistinguishedName] = [string]$user.SamAccountName }
+    $expectedOwner = {
+        param($Name, $Owner)
+        $ownerName = ([string]$Owner) -replace '^CN=', ''
+        if ([string]::IsNullOrWhiteSpace($ownerName)) { return }
+        if ($loginByName.ContainsKey($ownerName)) { $ownerName = $loginByName[$ownerName] }
+        '{0} <- {1}' -f $Name, $ownerName
+    }
+    $foundOwner = {
+        param($Name, $OwnerDn)
+        if ($OwnerDn -and $loginByDn.ContainsKey([string]$OwnerDn)) {
+            '{0} <- {1}' -f $Name, $loginByDn[[string]$OwnerDn]
+        }
+    }
+    $pairs = @{
+        Expected = @($userRows | ForEach-Object { & $expectedOwner $_.SamAccountName $_.Manager })
+        Found = @($users | ForEach-Object { & $foundOwner $_.SamAccountName $_.Manager })
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
+    $pairs = @{
+        Expected = @($deviceRows | ForEach-Object { & $expectedOwner (& $prefixed $_.DeviceName) $_.AssignedUser })
+        Found = @($computers | ForEach-Object { & $foundOwner $_.Name $_.ManagedBy })
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'Computer owners' @pairs))
+    $pairs = @{
+        Expected = @($groupRows | ForEach-Object { & $expectedOwner (& $prefixed $_.GroupName) $_.ManagedBy })
+        Found = @($groups | ForEach-Object { & $foundOwner $_.Name $_.ManagedBy })
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'Group owners' @pairs))
+    $pairs = @{
+        Expected = @($serviceRows | ForEach-Object { & $expectedOwner $_.SamAccountName $_.Manager })
+        Found = @($serviceAccounts | ForEach-Object { & $foundOwner $_.SamAccountName $_.Manager })
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'Service account managers' @pairs))
 
     # Contacts are counted, not judged: the seed makes one only with -IncludeEdgeCase. The count
     # is what shows a contact left behind after a teardown, which no other check here can see.

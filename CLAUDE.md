@@ -594,8 +594,12 @@ and left for teardown. A verifier that works out its expected memberships from w
 does with its group rules, passes the ones that hang on a missing object, so such a map also has
 `Membership`: the step that writes memberships and the steps it has to follow. `Devices` is one of
 them although no computer is in a group: `Mobile Device Users` takes its members from the owners of
-the mobile devices. `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map
-that does not cover every judged check, so a new check has to say which step puts it back.
+the mobile devices. The AD owner checks read who should own an object from the data, not from what
+exists, because the directory clears `managedBy` and `manager` with the person: the first verification
+then names them beside the missing person, and one repair puts both back. `Update-ADTestOwner` writes
+them, for the devices, groups and service accounts steps alike, and only on an object with the tag.
+`Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map that does not cover
+every judged check, so a new check has to say which step puts it back.
 
 `Compare-TestEnvironment` is the cross-provider half: each provider's `Get-<Provider>IdentitySnapshot`
 reduces the users teardown would find to a `TestIdentity` whose `Key` is the login with that

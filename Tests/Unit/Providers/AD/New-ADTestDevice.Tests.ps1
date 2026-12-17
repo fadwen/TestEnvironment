@@ -48,6 +48,8 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
             Mock Remove-Job -RemoveParameterType Job { }
 
             Mock Import-Module { }
+            Mock Get-ADObject { @() }
+            Mock Set-ADObject { }
             Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ Name = 'Workstations' } }
             Mock Get-ADUser { [PSCustomObject]@{ DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local' } }
             $script:Made = [System.Collections.Generic.List[string]]::new()
@@ -125,6 +127,51 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'gives a device that exists the owner it lost, and counts it' {
+            InModuleScope TestEnvironment {
+                $script:Made.Add('ZZ-TEST-WS-01')
+                Mock Get-ADUser { [PSCustomObject]@{ Name = 'Ada Byron'; DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local'; adminDescription = 'ZZ-TEST-seed' } }
+                Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=computer)' } {
+                    [PSCustomObject]@{ Name = 'ZZ-TEST-WS-01'; DistinguishedName = 'CN=ZZ-TEST-WS-01,DC=lab,DC=local'; managedBy = $null; adminDescription = 'ZZ-TEST-seed' }
+                }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                $r.OwnersUpdated | Should-Be 1
+                $r.SkippedDevices | Should-Be 1
+                Should-Invoke Set-ADObject -Times 1 -Exactly -ParameterFilter {
+                    $Identity -like 'CN=ZZ-TEST-WS-01,*' -and $Replace['managedBy'] -eq 'CN=Ada Byron,DC=lab,DC=local'
+                }
+            }
+        }
+
+        It 'counts the owner of a device that exists when the second attempt writes it, and no other' {
+            InModuleScope TestEnvironment {
+                # WS-01 exists, and its owner is lost once. WS-02 is made by this run and loses its own.
+                $script:Made.Add('ZZ-TEST-WS-01')
+                Mock Get-ADUser { [PSCustomObject]@{ Name = 'Ada Byron'; DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local'; adminDescription = 'ZZ-TEST-seed' } }
+                Mock Get-ADObject -ParameterFilter { $LDAPFilter -eq '(objectClass=computer)' } {
+                    [PSCustomObject]@{ Name = 'ZZ-TEST-WS-01'; DistinguishedName = 'CN=ZZ-TEST-WS-01,DC=lab,DC=local'; managedBy = $null; adminDescription = 'ZZ-TEST-seed' }
+                }
+                Mock Set-ADObject { throw 'Unable to contact the server.' }
+                $script:NewOwnerFailuresLeft = 1
+                Mock Set-ADComputer -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-02' } {
+                    if ($script:NewOwnerFailuresLeft -gt 0) {
+                        $script:NewOwnerFailuresLeft--
+                        throw 'Unable to contact the server.'
+                    }
+                }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                @($r.Errors) | Should-BeCollection -Count 0
+                Should-Invoke Set-ADComputer -Times 1 -Exactly -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-01' }
+                Should-Invoke Set-ADComputer -Times 2 -Exactly -ParameterFilter { $ManagedBy -and $Identity -eq 'WS-02' }
+                $r.OwnersUpdated | Should-Be 1
+                $r.CreatedDevices | Should-Be 1
+            }
+        }
+
         It 'writes the owner again when the first attempt lost its connection' {
             InModuleScope TestEnvironment {
                 $script:OwnerFailuresLeft = 1
@@ -175,6 +222,22 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
 
                 @($r.Errors) | Should-BeCollection -Count 1
                 $r.Errors[0] | Should-BeLikeString 'Managed by error for WS-01: *transient condition*'
+            }
+        }
+
+        It 'creates the devices and reports it when the owners of existing ones cannot be read, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-ADObject { throw 'Access is denied' }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false -ErrorAction $Preference
+
+                $r.CreatedDevices | Should-Be 2
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString 'Could not compare the owners*OU=Devices: Access is denied'
             }
         }
 

@@ -52,6 +52,9 @@ populated, and which an environment built only from names cannot exercise:
 - ManagedBy     a display name, resolved to the owner's distinguished name inside the seed OU
 - MemberOfGroup groups this group is nested into, semicolon separated
 
+A group that exists is not created again, but it is given the owner in the data when it has another
+or none: the directory clears ManagedBy when the person is deleted.
+
 A group the domain refuses does not stop the run: the remaining groups are created, nested and
 filled. The error for it is written last, after the result -PassThru returns, so under
 -ErrorAction Stop it ends the command only once the rest of the work is done.
@@ -188,7 +191,7 @@ This command does not accept pipeline input.
 
 ### ADTestSecurityGroupsResult
 
-Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.
+Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. OwnersUpdated is how many of the existing ones were given the owner in the data. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.
 
 ## NOTES
 
