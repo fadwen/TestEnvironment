@@ -537,11 +537,11 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 InModuleScope TestEnvironment -Parameters @{ Status = $Status; MayHaveRun = $MayHaveRun } {
                     param($Status, $MayHaveRun)
                     # Invoke-EntraBatch reads it to tell a batch that ran from one that was refused.
-                    $script:Status = $Status
+                    $script:TestStatus = $Status
                     Mock Invoke-WebRequest {
                         $exception = [System.Exception]::new('No answer')
-                        if ($script:Status) {
-                            $response = [PSCustomObject]@{ StatusCode = $script:Status }
+                        if ($script:TestStatus) {
+                            $response = [PSCustomObject]@{ StatusCode = $script:TestStatus }
                             $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
                         }
                         throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
