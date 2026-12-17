@@ -150,7 +150,10 @@ function Invoke-OneLoginRequest {
     }
 
     # One request, with the 401 renewal and the 429 backoff. Returns the response, or $null for a
-    # status the caller asked to ignore.
+    # status the caller asked to ignore. A failure is also recorded in $sendState, because under
+    # SilentlyContinue the throw below is stepped over and the block then returns nothing, which
+    # the paging loop would otherwise read as an ignored status and the end of the listing.
+    $sendState = @{ Failure = $null }
     $send = {
         param([string]$Uri)
         $renewed = $false
@@ -218,8 +221,9 @@ function Invoke-OneLoginRequest {
             }
 
             # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
-            # stack PowerShell steps over a throw, and from inside the catch it goes on with the loop,
-            # which sent the same request without end. The return ends the request instead.
+            # stack PowerShell steps over a throw, and from inside the catch it would go on with the
+            # loop and send the same request again. The return ends the request instead.
+            $sendState.Failure = $failure
             throw $failure
             return
         }
@@ -240,6 +244,9 @@ function Invoke-OneLoginRequest {
     # A guard on the guard: no account this module seeds needs anywhere near this many pages, and
     # a server that ignored the page parameter would otherwise be read forever.
     $maxPages = 1000
+    # Every page is held until the last one has arrived, so a page that fails leaves the caller
+    # with nothing rather than a listing that looks complete and is not.
+    $collected = [System.Collections.Generic.List[object]]::new()
 
     while ($page -le $maxPages) {
         $values = @{}
@@ -248,6 +255,10 @@ function Invoke-OneLoginRequest {
         $values['page'] = $page
 
         $response = & $send (& $buildUri $values)
+        if ($null -ne $sendState.Failure) {
+            throw $sendState.Failure
+            return
+        }
         if ($null -eq $response -or [string]::IsNullOrWhiteSpace($response.Content)) { break }
 
         # Assigned before it is wrapped. Windows PowerShell's ConvertFrom-Json emits a JSON array
@@ -255,7 +266,7 @@ function Invoke-OneLoginRequest {
         # a page of a hundred users would read as one item and end the loop.
         $parsed = $response.Content | ConvertFrom-Json
         $items = @($parsed)
-        foreach ($item in $items) { if ($null -ne $item) { $item } }
+        foreach ($item in $items) { if ($null -ne $item) { $collected.Add($item) } }
 
         if ($items.Count -lt $pageSize) { break }
         $totalPages = 0
@@ -263,4 +274,6 @@ function Invoke-OneLoginRequest {
             $totalPages -gt 0 -and $page -ge $totalPages) { break }
         $page++
     }
+
+    foreach ($item in $collected) { $item }
 }
