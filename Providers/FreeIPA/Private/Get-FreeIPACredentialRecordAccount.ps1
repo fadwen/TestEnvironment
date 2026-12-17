@@ -1,7 +1,7 @@
 function Get-FreeIPACredentialRecordAccount {
     <#
     .SYNOPSIS
-        Gets the name of the FreeIPA account a credential record names, when it still exists
+        Gets the FreeIPA account named in a credential record, if it still exists
 
     .DESCRIPTION
         A credential record is kept for each host, so it can belong to another account than the one

@@ -1,7 +1,7 @@
 function Get-OktaCredentialRecordAccount {
     <#
     .SYNOPSIS
-        Gets the label of the Okta app a credential record names, when that app still exists
+        Gets the label of the Okta app named in a credential record, if the app exists
 
     .DESCRIPTION
         A credential record is kept for each org, so it can belong to another app than the one the
