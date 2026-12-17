@@ -528,15 +528,15 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 InModuleScope TestEnvironment -Parameters @{ Status = $Status; MayHaveRun = $MayHaveRun } {
                     param($Status, $MayHaveRun)
                     $script:Pass = 0
-                    $script:Status = $Status
-                    $script:MayHaveRun = $MayHaveRun
+                    $script:TestStatus = $Status
+                    $script:TestMayHaveRun = $MayHaveRun
                     Mock Invoke-EntraRequest {
                         $script:Pass++
                         $script:SentBatches.Add(@($Body.requests))
                         if ($script:Pass -eq 1) {
-                            $failure = [System.Exception]::new("Graph POST v1.0/`$batch failed with HTTP $script:Status")
-                            $failure.Data['EntraMayHaveRun'] = $script:MayHaveRun
-                            $failure.Data['EntraStatusCode'] = $script:Status
+                            $failure = [System.Exception]::new("Graph POST v1.0/`$batch failed with HTTP $script:TestStatus")
+                            $failure.Data['EntraMayHaveRun'] = $script:TestMayHaveRun
+                            $failure.Data['EntraStatusCode'] = $script:TestStatus
                             throw $failure
                         }
                         [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
