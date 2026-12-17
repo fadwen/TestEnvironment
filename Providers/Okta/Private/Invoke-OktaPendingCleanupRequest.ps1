@@ -79,14 +79,18 @@
     $waited = 0
     $delay = 5
 
-    while ($true) {
+    $failure = $null
+    while ($null -eq $failure) {
         try {
             return Invoke-OktaRequest -Method $Method -Path $Path -Body $Body
         } catch {
             $isPending = $_.Exception.Message -match 'HTTP 400' -and
             $_.Exception.Message -match $pendingPattern
 
-            if (-not $isPending -or $waited -ge $MaxWaitSeconds) { throw }
+            if (-not $isPending -or $waited -ge $MaxWaitSeconds) {
+                $failure = $_
+                break
+            }
 
             Write-Warning ("Okta has not finished deleting a previous object of this name. " +
                 "Waiting $delay seconds and retrying ($waited of $MaxWaitSeconds elapsed).")
@@ -95,4 +99,8 @@
             $delay = [Math]::Min(20, $delay * 2)
         }
     }
+
+    # Raised after the loop. A caller with SilentlyContinue steps over a throw, and from inside the
+    # catch that went on with the next wait, without end.
+    throw $failure
 }

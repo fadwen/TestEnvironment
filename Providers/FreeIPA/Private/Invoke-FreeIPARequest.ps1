@@ -137,11 +137,18 @@ function Invoke-FreeIPARequest {
         $response = Send-FreeIPAHttpRequest -Connection $activeConnection -Path '/ipa/session/json' -Json $json -Accept 'application/json'
 
         if ($response.StatusCode -eq 401) {
-            if ($attempt -ge 2) { throw "FreeIPA $Method failed: the session could not be renewed at $($activeConnection.BaseUrl)." }
+            # With SilentlyContinue from any caller and no try up the stack PowerShell steps over a
+            # throw. The return after each one ends the call, which a refused session would otherwise
+            # repeat without end.
+            if ($attempt -ge 2) {
+                throw "FreeIPA $Method failed: the session could not be renewed at $($activeConnection.BaseUrl)."
+                return
+            }
             Write-Verbose 'The FreeIPA session has expired; opening a new one.'
             $login = Connect-FreeIPASession -Connection $activeConnection
             if (-not $login.Success) {
                 throw "FreeIPA $Method failed: the session expired and the credential was rejected ($($login.Reason))."
+                return
             }
             continue
         }
@@ -149,13 +156,20 @@ function Invoke-FreeIPARequest {
         if ($response.StatusCode -ne 200) {
             $firstLine = @(($response.Body -split "`r?`n") | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1)
             throw "FreeIPA $Method failed with HTTP $($response.StatusCode): $($firstLine -join '')"
+            return
         }
 
         $parsed = $null
+        $notJson = $null
         try {
             $parsed = $response.Body | ConvertFrom-Json -ErrorAction Stop
         } catch {
-            throw "FreeIPA $Method answered something that is not JSON: $($_.Exception.Message)"
+            # Raised below: a throw stepped over inside a catch goes on after the whole try.
+            $notJson = "FreeIPA $Method answered something that is not JSON: $($_.Exception.Message)"
+        }
+        if ($notJson) {
+            throw $notJson
+            return
         }
 
         if ($parsed.PSObject.Properties['error'] -and $parsed.error) {
@@ -165,6 +179,7 @@ function Invoke-FreeIPARequest {
                 return $null
             }
             throw "FreeIPA $Method failed ($errorName $($parsed.error.code)): $($parsed.error.message)"
+            return
         }
 
         $envelope = $parsed.result

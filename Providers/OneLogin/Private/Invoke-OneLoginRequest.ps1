@@ -150,6 +150,7 @@ function Invoke-OneLoginRequest {
                 Headers = @{ Authorization = 'Bearer {0}' -f (Get-OneLoginAccessToken -Connection $activeConnection -AsPlainText) }
             }
             if ($null -ne $requestBody) { $arguments['Body'] = $requestBody }
+            $failure = $null
 
             try {
                 Write-Verbose "OneLogin $Method $Uri"
@@ -172,20 +173,30 @@ function Invoke-OneLoginRequest {
                 if ($detail.Status -eq 429 -and $throttled -lt 3) {
                     $wait = if ($detail.RetryAfterSeconds) { $detail.RetryAfterSeconds } else { 10 }
                     if ($wait -gt 60) {
-                        throw ('OneLogin rate limit reached on {0} {1}: the hourly allowance resets in {2} seconds. ' +
+                        $message = ('OneLogin rate limit reached on {0} {1}: the hourly allowance resets in {2} seconds. ' +
                             'Run the step again after that; every seed step reuses what already exists.') -f $Method, $Path, $wait
+                        $failure = [System.Exception]::new($message, $_.Exception)
+                    } else {
+                        $throttled++
+                        Write-Warning "OneLogin rate limit reached; waiting $wait seconds before retrying $Method $Path"
+                        Start-Sleep -Seconds $wait
+                        continue
                     }
-                    $throttled++
-                    Write-Warning "OneLogin rate limit reached; waiting $wait seconds before retrying $Method $Path"
-                    Start-Sleep -Seconds $wait
-                    continue
                 }
 
-                # No status when no response arrived, or when a redirect was refused.
-                $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
-                $message = 'OneLogin {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
-                throw ([System.Exception]::new($message, $_.Exception))
+                if ($null -eq $failure) {
+                    # No status when no response arrived, or when a redirect was refused.
+                    $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
+                    $message = 'OneLogin {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
+                    $failure = [System.Exception]::new($message, $_.Exception)
+                }
             }
+
+            # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
+            # stack PowerShell steps over a throw, and from inside the catch it goes on with the loop,
+            # which sent the same request without end. The return ends the request instead.
+            throw $failure
+            return
         }
     }
 

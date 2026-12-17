@@ -265,6 +265,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A refused request ends under `-ErrorAction SilentlyContinue` instead of repeating without end.** With an
+  expired or under-privileged credential, a command run that way on Authentik, Entra, FreeIPA, Okta or
+  OneLogin sent the same request for ever and looked hung. PingOne read the page before it a second
+  time. The same preference also made Entra, Okta and PingOne follow a next-page link to another host,
+  with the credential, although the module refuses such a link. (#368)
+
 - **The AD seed no longer takes over a Group Policy object that somebody else made.** A policy named
   `ZZ-TEST-Deny Service Account Logon` was linked to the seeded devices and had all its security settings
   replaced, whoever had made it. It is now left alone and reported unless its comment holds this

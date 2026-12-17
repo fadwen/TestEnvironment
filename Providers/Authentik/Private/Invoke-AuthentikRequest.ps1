@@ -145,6 +145,7 @@ function Invoke-AuthentikRequest {
 
         $attempt = 0
         $response = $null
+        $failure = $null
 
         while ($true) {
             $attempt++
@@ -185,7 +186,8 @@ function Invoke-AuthentikRequest {
                     $message = "Authentik $Method $Path failed${statusText}: " +
                     (Get-AuthentikErrorDetail -ErrorRecord $_)
 
-                    throw ([System.Exception]::new($message, $_.Exception))
+                    $failure = [System.Exception]::new($message, $_.Exception)
+                    break
                 }
 
                 $waitSeconds = [Math]::Min(60, [Math]::Pow(2, $attempt))
@@ -210,6 +212,14 @@ function Invoke-AuthentikRequest {
             }
         }
 
+        if ($null -ne $failure) {
+            # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
+            # stack PowerShell steps over a throw, and from inside the catch it goes on with the loop,
+            # which sent the same request without end. The return ends what would follow here.
+            throw $failure
+            return
+        }
+
         $content = $response.Content
 
         $parsed = $null
@@ -226,6 +236,7 @@ function Invoke-AuthentikRequest {
         # worth failing on, not silently returning one object as a page of one.
         if (-not $parsed -or -not ($parsed.PSObject.Properties.Name -contains 'results')) {
             throw "Authentik $Method $Path did not return a paginated listing, so -Paginate does not apply."
+            return
         }
 
         $collected.AddRange(@($parsed.results))
