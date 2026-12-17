@@ -25,11 +25,31 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             Mock Write-TestMessage { }
             Mock Write-Host { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
-            Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ DistinguishedName = 'OU=ZZ-TEST-TestData' } }
-            Mock New-ADTestOU { [PSCustomObject]@{ DistinguishedName = "OU=$Name,$Path" } }
+            # The seed's own OU is there, and the ones the edge cases ask for are not.
+            Mock Get-ADOrganizationalUnit {
+                if ("$Filter" -eq "DistinguishedName -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'") {
+                    [PSCustomObject]@{ DistinguishedName = 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
+                }
+            }
+            Mock New-ADOrganizationalUnit { }
+            Mock Get-ADDomain { [PSCustomObject]@{ DomainSID = [PSCustomObject]@{ Value = 'S-1-5-21-1-2-3' } } }
+            Mock Get-ADComputer { [PSCustomObject]@{ DistinguishedName = "CN=$Identity,OU=EdgeCases" } }
+            Mock Get-ADUser {
+                [PSCustomObject]@{ DistinguishedName = "CN=$Identity,OU=EdgeCases"; userAccountControl = 512 }
+            }
+            Mock Get-Acl {
+                [PSCustomObject]@{ } | Add-Member -MemberType ScriptMethod -Name AddAccessRule -Value { } -PassThru
+            }
+            Mock Set-Acl { }
+            Mock New-ADObject { }
             Mock New-ADUser { }
             Mock Set-ADUser { }
-            Mock Get-ADGroup { }
+            Mock Get-ADGroup {
+                [PSCustomObject]@{
+                    Name = 'A group'; DistinguishedName = "CN=$Identity,OU=EdgeCases"
+                    SID = 'S-1-5-21-1-2-3-1105'; member = @()
+                }
+            }
             Mock Set-ADGroup { }
             Mock New-ADComputer { }
             Mock New-ADGroup { }
@@ -52,6 +72,8 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
                     if ($dn) { return [PSCustomObject]@{ DistinguishedName = $dn } }
                     return
                 }
+                # The contact, which no earlier run has made.
+                if ("$Filter" -like 'DistinguishedName -eq*') { return }
                 [PSCustomObject]@{
                     DistinguishedName = 'CN=EdgeCase User,OU=EdgeCases,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                     adminDescription = $null
@@ -185,22 +207,172 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'reports the policy as failed, not as created, when <Command> is refused' -ForEach @(
-            @{ Command = 'New-ADFineGrainedPasswordPolicy' }
-            @{ Command = 'Add-ADFineGrainedPasswordPolicySubject' }
-            @{ Command = 'New-ADGroup' }
-            @{ Command = 'New-ADUser' }
-            @{ Command = 'Add-ADGroupMember' }
+        It 'makes every edge case with nothing in the way, and reports none' {
+            InModuleScope TestEnvironment {
+                $result = New-ADTestEdgeCase -PassThru -Confirm:$false -ErrorAction Stop
+
+                $result.Errors | Should-BeCollection -Count 0
+                @($result.Created | ForEach-Object { $_.EdgeCase } | Select-Object -Unique) |
+                    Should-BeCollection -Count 11
+            }
+        }
+
+        It 'reports <EdgeCase> as failed, and does not list <Lost> as created, when <Command> is refused' -ForEach @(
+            @{ EdgeCase = 'FineGrainedPolicy'; Command = 'New-ADFineGrainedPasswordPolicy' }
+            @{ EdgeCase = 'FineGrainedPolicy'; Command = 'Add-ADFineGrainedPasswordPolicySubject' }
+            @{ EdgeCase = 'FineGrainedPolicy'; Command = 'New-ADGroup' }
+            @{ EdgeCase = 'FineGrainedPolicy'; Command = 'New-ADUser' }
+            @{ EdgeCase = 'FineGrainedPolicy'; Command = 'Add-ADGroupMember' }
+            @{ EdgeCase = 'AclDelegation'; Command = 'Get-ADGroup' }
+            @{ EdgeCase = 'AclDelegation'; Command = 'Get-Acl' }
+            @{ EdgeCase = 'AclDelegation'; Command = 'Set-Acl' }
+            @{ EdgeCase = 'OrphanedSid'; Command = 'Get-ADDomain' }
+            @{ EdgeCase = 'OrphanedSid'; Command = 'Get-ADGroup' }
+            @{ EdgeCase = 'OrphanedSid'; Command = 'Get-Acl' }
+            @{ EdgeCase = 'OrphanedSid'; Command = 'Set-Acl' }
+            @{ EdgeCase = 'LegacyEncryption'; Command = 'Set-ADUser'; Target = 'EdgeCaseKerbRc4' }
+            # The five accounts before this one were made, and are listed.
+            @{ EdgeCase = 'LegacyEncryption'; Command = 'Get-ADUser'; Lost = 'EdgeCaseKerbDesOnly' }
+            @{
+                EdgeCase = 'LegacyEncryption'; Command = 'Set-ADUser'
+                Target = 'EdgeCaseKerbDesOnly'; Lost = 'EdgeCaseKerbDesOnly'
+            }
+            @{ EdgeCase = 'CommaName'; Command = 'Add-ADGroupMember'; Target = 'EdgeCaseCommaUser' }
+            @{ EdgeCase = 'CommaName'; Command = 'Add-ADGroupMember'; Target = 'EdgeCaseCommaChild' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'New-ADComputer' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'New-ADObject' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'Get-ADObject'; Target = 'EdgeCase Contact' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'Get-ADComputer' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'Get-ADUser' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'Add-ADGroupMember' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'Get-ADGroup' }
+            @{ EdgeCase = 'MixedMembership'; Command = 'Set-ADObject'; Target = 'EdgeCaseMixedMembers' }
+            @{ EdgeCase = 'GovernanceAttribute'; Command = 'Set-ADGroup' }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Command = $Command } {
-                param($Command)
-                Mock $Command { Write-Error 'Access is denied.' }
-                $caseArgs = @{ EdgeCase = 'FineGrainedPolicy'; PassThru = $true; Confirm = $false }
-                $result = New-ADTestEdgeCase @caseArgs -ErrorAction SilentlyContinue
+            $case = @{ EdgeCase = $EdgeCase; Command = $Command; Target = "$Target"; Lost = "$Lost" }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($EdgeCase, $Command, $Target, $Lost)
+                # Only the call whose arguments name the target is refused; without one, every call.
+                $script:Target = $Target
+                Mock $Command { Write-Error 'Access is denied.' } -ParameterFilter {
+                    "$($PesterBoundParameters.Values)".Contains($script:Target)
+                }
+                $result = New-ADTestEdgeCase -EdgeCase $EdgeCase -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
                 $result.Errors | Should-BeCollection -Count 1
-                $result.Errors[0] | Should-Be 'FineGrainedPolicy: Access is denied.'
-                @($result.Created) | Should-BeCollection -Count 0
+                $result.Errors[0] | Should-Be "${EdgeCase}: Access is denied."
+                @($result.Created | Where-Object { $_.Detail.Contains($Lost) }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'reports <EdgeCase> as failed, not as created, when OU=<Unit> cannot be <Case>' -ForEach @(
+            foreach ($case in @(
+                    @{ Case = 'made'; Command = 'New-ADOrganizationalUnit' }
+                    @{ Case = 'looked up'; Command = 'Get-ADOrganizationalUnit' }
+                )) {
+                foreach ($pair in @(
+                        @{ EdgeCase = 'AclDelegation'; Unit = 'Delegated' }
+                        @{ EdgeCase = 'OrphanedSid'; Unit = 'Orphaned' }
+                        @{ EdgeCase = 'LegacyEncryption'; Unit = 'Kerberos' }
+                        @{ EdgeCase = 'PasswordExpiry'; Unit = 'PasswordPolicy' }
+                        @{ EdgeCase = 'AmbiguousName'; Unit = 'Ambiguous' }
+                        @{ EdgeCase = 'MoveTarget'; Unit = 'MoveTarget' }
+                        @{ EdgeCase = 'CommaName'; Unit = 'CommaNames' }
+                        @{ EdgeCase = 'MixedMembership'; Unit = 'MixedMembership' }
+                        @{ EdgeCase = 'GovernanceAttribute'; Unit = 'Governance' }
+                    )) {
+                    $case + $pair
+                }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ EdgeCase = $EdgeCase; Unit = $Unit; Command = $Command } {
+                param($EdgeCase, $Unit, $Command)
+                $script:Target = $Unit
+                Mock $Command { Write-Error 'Access is denied.' } -ParameterFilter {
+                    "$($PesterBoundParameters.Values)".Contains($script:Target)
+                }
+
+                $received = @(New-ADTestEdgeCase -EdgeCase $EdgeCase -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                # One error, the step's own, and none from the function that makes the unit.
+                $received | Should-BeCollection -Count 2
+                $received[0].Errors | Should-BeCollection -Count 1
+                $received[0].Errors[0] | Should-Be "${EdgeCase}: Failed to create OU '$Unit': Access is denied."
+                @($received[0].Created) | Should-BeCollection -Count 0
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestEdgeOUNotCreated*'
+            }
+        }
+
+        It 'makes nothing and ends when the OU that holds them all is refused, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-ADOrganizationalUnit { Write-Error 'Access is denied.' }
+                $caseArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+
+                { New-ADTestEdgeCase @caseArgs } |
+                    Should-Throw -ExceptionMessage "*Failed to create OU 'EdgeCases': Access is denied.*"
+
+                Should-Invoke New-ADOrganizationalUnit -Times 1 -Exactly
+                Should-NotInvoke New-ADGroup
+                Should-NotInvoke New-ADUser
+                Should-NotInvoke New-ADComputer
+                Should-NotInvoke New-ADObject
+                Should-NotInvoke New-ADFineGrainedPasswordPolicy
+                Should-NotInvoke Set-ADObject
+            }
+        }
+
+        It 'does not say that the seed OU is missing when it could not be looked up' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADOrganizationalUnit { Write-Error 'The server is not operational.' }
+
+                { New-ADTestEdgeCase -Confirm:$false -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage '*The server is not operational.*'
+
+                Should-NotInvoke New-ADOrganizationalUnit
+            }
+        }
+
+        It 'reports it, after the result, when the tag sweep <Case>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Stop', 'Continue') {
+                @{
+                    Case = 'cannot search'; Command = 'Get-ADObject'; Target = 'OU=EdgeCases,OU='
+                    Preference = $preference; Id = 'ADTestSeedTagNotSearched'
+                    Message = 'SeedTag: Could not search OU=EdgeCases,*: Access is denied*'
+                }
+                @{
+                    Case = 'cannot write one'; Command = 'Set-ADObject'; Target = 'EdgeCase User'
+                    Preference = $preference; Id = 'ADTestSeedTagNotSet'
+                    Message = 'SeedTag: Could not stamp the seed tag on CN=EdgeCase User,*: Access is denied*'
+                }
+            }
+        ) {
+            $case = @{
+                Command = $Command; Target = $Target; Preference = $Preference; Id = $Id; Message = $Message
+            }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Command, $Target, $Preference, $Id, $Message)
+                $script:Target = $Target
+                Mock $Command { Write-Error 'Access is denied.' } -ParameterFilter {
+                    "$($PesterBoundParameters.Values)".Contains($script:Target)
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    New-ADTestEdgeCase -EdgeCase MissingUpn -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $received[0] | Should-HaveType 'ADTestEdgeCaseResult'
+                $received[0].Errors | Should-BeCollection -Count 1
+                $received[0].Errors[0] | Should-BeLikeString $Message
+                $written = if ($Preference -eq 'Stop') { $caught } else { $received[1] }
+                $written.FullyQualifiedErrorId | Should-BeLikeString "$Id*"
             }
         }
 

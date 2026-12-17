@@ -2368,7 +2368,7 @@ See the note about extensionAttribute below.</maml:para>
           <maml:name>ADTestEdgeCaseResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run, EdgeCaseRoot is the distinguished name of the organizational unit the edge cases live under, and Requested is the value of -EdgeCase. Created holds one entry per edge case that was made, with its name in EdgeCase and what was made in Detail. Errors holds one message for each edge case that could not be made; the step succeeded when it is empty.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run, EdgeCaseRoot is the distinguished name of the organizational unit the edge cases live under, and Requested is the value of -EdgeCase. Created holds one entry per edge case that was made, with its name in EdgeCase and what was made in Detail. Errors holds one message for each edge case that could not be made, and one that starts with SeedTag for each object that could not be given the seed tag, which teardown would leave behind; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

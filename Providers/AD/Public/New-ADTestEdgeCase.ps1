@@ -67,9 +67,8 @@
                 Name = $script:ADTestEdgeCaseOUName
                 Path = $testDataOU
                 Description = 'Deliberately awkward directory states for script testing'
-                Unprotected = $true
             }
-            $null = (New-ADTestOU @ouArgs).DistinguishedName
+            $null = New-ADTestEdgeOU @ouArgs
 
             #region AclDelegation
             if (& $wanted 'AclDelegation') {
@@ -80,9 +79,8 @@
                         Name = 'Delegated'
                         Path = $edgeOU
                         Description = 'Objects an edge case group holds explicit rights over'
-                        Unprotected = $true
                     }
-                    $delegatedOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $delegatedOU = New-ADTestEdgeOU @ouArgs
 
                     $delegateName = 'EdgeCase Delegated Admins'
                     $delegateSam = 'EdgeCaseDelegatedAdmins'
@@ -140,9 +138,8 @@
                         Name = 'Orphaned'
                         Path = $edgeOU
                         Description = 'Objects carrying access control entries for deleted principals'
-                        Unprotected = $true
                     }
-                    $orphanOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $orphanOU = New-ADTestEdgeOU @ouArgs
 
                     foreach ($n in 1..2) {
                         $sam = "EdgeCaseOrphanHost$n"
@@ -196,9 +193,8 @@
                         Name = 'Kerberos'
                         Path = $edgeOU
                         Description = 'Accounts carrying legacy Kerberos encryption settings'
-                        Unprotected = $true
                     }
-                    $kerbOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $kerbOU = New-ADTestEdgeOU @ouArgs
 
                     # The values matter individually.
                     #
@@ -307,9 +303,8 @@
                         Name = 'PasswordPolicy'
                         Path = $edgeOU
                         Description = 'Accounts exercising each password expiry outcome'
-                        Unprotected = $true
                     }
-                    $pwOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $pwOU = New-ADTestEdgeOU @ouArgs
 
                     # Every account the rest of the module creates has PasswordNeverExpires
                     # set, so a password expiry report only ever reaches one of its branches.
@@ -384,9 +379,8 @@
                         Name = 'Ambiguous'
                         Path = $edgeOU
                         Description = 'Holds the second group sharing an ambiguous display name'
-                        Unprotected = $true
                     }
-                    $ambiguousOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $ambiguousOU = New-ADTestEdgeOU @ouArgs
 
                     # A common name is unique only within its container, so the same display
                     # name can exist twice in one domain as long as the two live in different
@@ -427,9 +421,8 @@
                         Name = 'MoveTarget'
                         Path = $edgeOU
                         Description = 'Empty destination for group move and migration scripts'
-                        Unprotected = $true
                     }
-                    $moveOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $moveOU = New-ADTestEdgeOU @ouArgs
 
                     $script:Created.Add([PSCustomObject]@{
                             EdgeCase = 'MoveTarget'
@@ -450,9 +443,8 @@
                         Name = 'CommaNames'
                         Path = $edgeOU
                         Description = 'Objects whose common name contains a comma'
-                        Unprotected = $true
                     }
-                    $commaOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $commaOU = New-ADTestEdgeOU @ouArgs
 
                     # "Surname, Given" is one of the most common naming conventions there is,
                     # and AD stores the resulting CN escaped: CN=Nakamura\, Yuki. Code that
@@ -550,9 +542,8 @@
                         Name = 'MixedMembership'
                         Path = $edgeOU
                         Description = 'A group whose members are not all users or groups'
-                        Unprotected = $true
                     }
-                    $mixedOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $mixedOU = New-ADTestEdgeOU @ouArgs
 
                     $mixedSam = 'EdgeCaseMixedMembers'
                     $groupArgs = @{
@@ -731,9 +722,8 @@
                         Name = 'Governance'
                         Path = $edgeOU
                         Description = 'Groups carrying base-schema attributes a governance export can read'
-                        Unprotected = $true
                     }
-                    $govOU = (New-ADTestOU @ouArgs).DistinguishedName
+                    $govOU = New-ADTestEdgeOU @ouArgs
 
                     # See the note in .NOTES: extensionAttribute1-15 need the Exchange schema,
                     # so these are the base-schema attributes that come closest in meaning and
@@ -793,6 +783,21 @@
             }
             #endregion
 
+            # Every object above gets the seed tag here, which is what teardown requires
+            # before it will delete anything. Swept once here rather than threaded through a
+            # dozen creation calls across four nested containers - the thirteenth call added
+            # later would be the one that got forgotten, and an untagged object is one teardown
+            # leaves behind for somebody to find by hand. So what the sweep missed is an error too,
+            # and it comes before the result that lists the errors.
+            #
+            # The password settings object lives in a container of the domain's own and is tagged
+            # as it is created. Only what is under the edge case OU is the seed's by its place.
+            $sweep = Set-ADTestSeedTag -SearchBase $edgeOU -Confirm:$false
+            Write-Verbose "Stamped the seed tag on $($sweep.Stamped) edge case object(s)"
+            foreach ($failure in $sweep.Failures) {
+                & $fail 'SeedTag' $failure
+            }
+
             $results = [PSCustomObject]@{
                 PSTypeName = 'ADTestEdgeCaseResult'
                 CorrelationId = $correlationId
@@ -809,18 +814,6 @@
                 Write-Host "  [$($item.EdgeCase)] $($item.Detail)" -ForegroundColor Green
             }
 
-            # Every object above now carries the seed tag, which is what teardown requires
-            # before it will delete anything. Swept once here rather than threaded through a
-            # dozen creation calls across four nested containers - the thirteenth call added
-            # later would be the one that got forgotten, and an untagged object is one teardown
-            # leaves behind for somebody to find by hand.
-            #
-            # The password settings object lives in a container of the domain's own and is tagged
-            # as it is created. Only what is under the edge case OU is the seed's by its place.
-            if (-not $WhatIfPreference) {
-                $stamped = Set-ADTestSeedTag -SearchBase $edgeOU -Confirm:$false
-                Write-Verbose "Stamped the seed tag on $stamped edge case object(s)"
-            }
             if ($script:EdgeErrors.Count -gt 0) {
                 Write-Host "  Errors: $($script:EdgeErrors.Count)" -ForegroundColor Red
                 $script:EdgeErrors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
