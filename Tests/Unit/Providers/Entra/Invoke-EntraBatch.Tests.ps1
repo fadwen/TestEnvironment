@@ -461,7 +461,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 }
             }
 
-            It 'sends the batch call once, so that this function sees every repeat of it' {
+            It 'does not let the batch call be repeated where this function cannot see it' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-EntraRequest {
                         [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 204; body = $null }) }
@@ -471,8 +471,34 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                         [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' })
 
                     Should-Invoke Invoke-EntraRequest -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter {
-                        $Path -eq '/$batch' -and $MaxRetry -eq 1
+                        $Path -eq '/$batch' -and $NoRepeatIfMayHaveRun
                     }
+                }
+            }
+
+            It 'waits as long as Graph asks for a throttled batch call, and spends no pass on it' {
+                InModuleScope TestEnvironment {
+                    # The real Invoke-EntraRequest, so that its own retry of a 429 runs. A throttled
+                    # batch call did not run, and one pass is enough when the wait is honoured.
+                    $script:TestCalls = 0
+                    Mock Invoke-TestWebRequest {
+                        $script:TestCalls++
+                        if ($script:TestCalls -eq 1) {
+                            $response = [PSCustomObject]@{ StatusCode = 429; Headers = @{ 'Retry-After' = '37' } }
+                            $exception = [System.Exception]::new('Too many requests')
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                            throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                        }
+                        [PSCustomObject]@{ Content = '{"responses":[{"id":"0","status":204}]}' }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -MaxRetry 1 -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' }))
+
+                    $script:TestCalls | Should-Be 2
+                    Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter { $Seconds -eq 37 }
+                    $result.Count | Should-Be 1
+                    $result[0].Success | Should-BeTrue
                 }
             }
         }
