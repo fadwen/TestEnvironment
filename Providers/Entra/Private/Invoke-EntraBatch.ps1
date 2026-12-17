@@ -12,7 +12,7 @@
         tenant, where a twenty-first is refused with "Number of requests inside batch exceed
         the limit" - so this chunks whatever it is given and reports per-request outcomes.
 
-        Three things about $batch are worth knowing because none of them behaves like a normal
+        These things about $batch are worth knowing because none of them behaves like a normal
         call:
 
         - The outer call returns 200 even when every request inside it failed. The real status
@@ -29,11 +29,15 @@
           and its repeat is then answered 404. That 404 is taken as done once the attempts are
           spent, as Invoke-EntraRequest does for a single DELETE: under -RetryOnNotFound the
           attempts first give a replica that has not caught up its time.
-        - After a batch call whose connection dropped, only its GET and DELETE requests are sent
-          again, by the rule Test-TestRequestRetry holds for a single request. A POST, PATCH or
-          PUT in it may have created or changed its object, and Graph lets two groups, devices,
-          applications or units share a name, so it is reported as a failure whose Error says it
-          may have been done, and a run of the step afterwards finds what is there.
+        - A failure of the batch call itself is judged by the rule Test-TestRequestRetry holds
+          for a single request. A 429 or a server error sends every request in it again. A
+          refusal such as a 400 or a 403 sends nothing again: each request ends with the batch
+          call's own error and status. After a connection that dropped, the requests that are
+          safe to send twice go again: a GET or a DELETE, a PATCH or a PUT, which set fixed
+          values, and a POST to a $ref, whose repeat Graph answers as already there. Any other
+          POST creates an object, and Graph lets two groups, devices, applications or units
+          share a name, so it is reported as a failure whose Error says it may have been done
+          rather than sent twice.
 
         Failures are reported rather than thrown. At this volume an individual failure is
         expected - a name collision, a licence refused for a user with no usage location - and
@@ -60,8 +64,11 @@
         a fraction of them and reports the rest as failures.
 
     .PARAMETER MaxRetry
-        Attempts made against an individual request that is throttled, fails with a server
-        error, or fails in a way -RetryOnNotFound or -RetryOnErrorMatch names as retryable
+        Passes made over the requests: each pass sends again, in a fresh batch, those whose own
+        response was throttled, a server error, or a failure -RetryOnNotFound or
+        -RetryOnErrorMatch names as retryable, and those of a batch call that ended in a server
+        error or a dropped connection. A batch call that Graph throttled is sent again inside
+        Invoke-EntraRequest, after the wait Graph asks for, and does not use a pass.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -186,16 +193,17 @@
 
             $response = $null
             try {
-                # One attempt: the passes below are the retries. Sent again inside
-                # Invoke-EntraRequest, a batch that had run would be repeated where this function
-                # cannot see it.
+                # A batch call that may have run is not sent again inside Invoke-EntraRequest, where
+                # this function could not see it repeated; the passes below decide what goes again.
+                # One refused before it ran, a 429 above all, is sent again there, after the wait
+                # Graph asked for, and costs no pass.
                 $requestArgs = @{
                     Method = 'POST'
                     Path = '/$batch'
                     ApiVersion = $ApiVersion
                     Connection = $activeConnection
                     Body = @{ requests = $requests }
-                    MaxRetry = 1
+                    NoRepeatIfMayHaveRun = $true
                 }
                 $response = Invoke-EntraRequest @requestArgs
             } catch {
@@ -206,17 +214,32 @@
                 $batchStatus = 0
                 if ($_.Exception.Data.Contains('EntraStatusCode')) { $batchStatus = [int]$_.Exception.Data['EntraStatusCode'] }
                 Write-Verbose "Batch call failed: $($_.Exception.Message)"
+                $batchError = $_.Exception.Message
                 foreach ($envelope in $envelopes) {
                     $method = "$($envelope.Request.Method)"
-                    if ($batchMayHaveRun -and -not (Test-TestRequestRetry -ErrorRecord $_ -Method $method -StatusCode $batchStatus)) {
+                    $sendAgain = Test-TestRequestRetry -ErrorRecord $_ -Method $method -StatusCode $batchStatus
+                    # The rule for a single request cannot tell a write that creates from one that
+                    # sets a value; the batch can, from the method and the address.
+                    $repeatable = $method -in 'PATCH', 'PUT' -or
+                    ($method -eq 'POST' -and "$($envelope.Request.Url)".EndsWith('/$ref'))
+                    if (-not $sendAgain -and $batchMayHaveRun -and $repeatable) { $sendAgain = $true }
+
+                    if (-not $sendAgain) {
+                        if ($batchMayHaveRun) {
+                            $status = 0
+                            $errorText = ('The batch lost its reply, so this ' + $method + ' may have created ' +
+                                'its object. It was not sent again, so that the object is not created twice.')
+                        } else {
+                            $status = $batchStatus
+                            $errorText = $batchError
+                        }
                         $results.Add([PSCustomObject]@{
                                 PSTypeName = 'EntraBatchResult'
                                 Reference = $envelope.Request.Reference
                                 Success = $false
-                                Status = 0
+                                Status = $status
                                 Body = $null
-                                Error = ('The batch lost its reply, so this ' + $method + ' may have been done ' +
-                                    'and was not sent again. Run the step again to find what exists.')
+                                Error = $errorText
                             })
                         $completed++
                         continue

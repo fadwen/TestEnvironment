@@ -270,7 +270,11 @@ All notable changes to this module are recorded here. Format follows
   on through the handover, and replaced the tenant's record with one that names no app. Each failed step
   now ends the command with an error ID of its own, such as `EntraServiceAppNotCreated`, that keeps
   Graph's answer as the inner exception, and so do an unknown `-Scope` permission and a vault that
-  cannot be used. (#377)
+  cannot be used. A private key that the vault or the certificate store refuses, and a record that
+  cannot be written, now end the command as well, with `EntraServiceAppKeyNotStored` and
+  `EntraServiceAppRecordNotWritten`, as they do in the Okta and FreeIPA bootstraps. They were warnings
+  followed by "Bootstrap complete", and under `-Force` the old record went on naming the deleted app.
+  Every error after the application exists names it and says that `-Force` replaces it. (#377)
 
 - **A re-run of the Entra Devices step reuses the devices it made before.** Each run sent new devices
   with the keys of the last, so a re-run on a tenant that may write devices either failed for every
@@ -281,16 +285,19 @@ All notable changes to this module are recorded here. Format follows
 - **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
   a batch whose connection dropped, and every request in it was sent again, so a group, device,
   application or administrative unit could be made a second time under the same name, and a user was
-  reported as failed although it existed. Only the batch's reads and deletions are sent again now;
-  each creation or change in it is reported as failed with an error that says it may have been done,
-  and a later run of the step finds what is there. A batch refused with a server error is still sent
-  again whole, as a single request is. (#369)
+  reported as failed although it existed. Now only the requests in it that give the same result twice
+  are sent again: reads, deletions, references, and the PATCH and PUT requests that set a value. Each
+  creation in it is reported as failed with an error saying it may have created its object. A batch
+  answered 429 or with a server error is still sent again whole, as a single request is. A batch refused
+  with a 400 or 403 is no longer retried through every pass and then reported as "Still failing": each
+  request in it ends at once with Graph's error. (#369)
 
 - **The Entra teardown no longer reports an object as failed that it deleted.** In a batch, a DELETE
   whose first answer was a server error, or whose batch ended in one or in a dropped connection, may
   already have worked, and its repeat was answered 404 and reported as a failure. That 404 now counts
-  as deleted, as it already did for a single request. A batch call is no longer sent again inside the
-  request function, where the batch could not see that it may have run. `New-TestServiceApp -Provider
+  as deleted, as it already did for a single request. A batch call that may have run is no longer sent
+  again inside the request function, where the batch could not see it; one that Graph throttled still
+  is, after the wait Graph asks for. `New-TestServiceApp -Provider
   Entra -Force` deletes the previous application even when its service principal could not be deleted,
   and ends with `EntraServiceAppNotRemoved` before it makes a second application of the same name. (#358)
 
