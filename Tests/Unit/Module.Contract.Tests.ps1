@@ -949,7 +949,9 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                     param($node)
                     $parent = $node.Parent
                     while ($null -ne $parent) {
-                        if ($parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) { return $false }
+                        if ($parent -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                            return $false
+                        }
                         $parent = $parent.Parent
                     }
                     $true
@@ -966,10 +968,11 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $owned.Contains('ActiveProvider') | Should-BeTrue
         $owned.Contains('Created') | Should-BeFalse
 
-        # What the reading finds, and what it does not count: a write outside the module, a
-        # removal in a Describe, which can run before a later test writes the name again, a
-        # removal outside InModuleScope, which removes the file's own variable, and a mock declared in the file, whose body Pester 6 runs in the file's scope, -ModuleName
-        # or not. A mock declared inside InModuleScope runs in the module, and counts.
+        # What the reading finds, and what it does not count: a write outside the module; a
+        # removal in a Describe, which can run before a later test writes the name again; a
+        # removal outside InModuleScope, which removes the file's own variable; and a mock
+        # declared in the file, whose body Pester 6 runs in the file's scope, -ModuleName or
+        # not. A mock declared inside InModuleScope runs in the module, and counts.
         $readFile = {
             param([string]$Text)
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$null)
@@ -977,16 +980,19 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             (@(Get-TestModuleScopeWrite -Ast $ast | ForEach-Object { $_.Name } |
                     Where-Object { $cleaned -notcontains $_ } | Sort-Object -Unique) -join ',')
         }
-        & $readFile '$script:Outside = 1; InModuleScope TestEnvironment { $script:Inside = 2 }' | Should-Be 'Inside'
+        & $readFile '$script:Outside = 1; InModuleScope TestEnvironment { $script:Inside = 2 }' |
+            Should-Be 'Inside'
         & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls++ }' | Should-Be ''
         & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls = 1 }' | Should-Be ''
         & $readFile 'InModuleScope TestEnvironment { Mock Get-Thing { $script:Calls++ } }' | Should-Be 'Calls'
         & $readFile 'Mock Get-Thing { $script:Calls++ }' | Should-Be ''
-        & $readFile ("InModuleScope TestEnvironment { `$script:A = 1; Set-Variable -Name B -Value 2 -Scope Script }`n" +
+        & $readFile ("InModuleScope TestEnvironment { `$script:A = 1; " +
+            "Set-Variable -Name B -Value 2 -Scope Script }`n" +
             "AfterAll { InModuleScope TestEnvironment { Remove-Variable -Scope Script -Name @('A', 'B') } }") |
             Should-Be ''
         & $readFile ("InModuleScope TestEnvironment { `$script:A = 1 }`n" +
-            "Describe 'x' { AfterAll { InModuleScope TestEnvironment { Remove-Variable -Name A -Scope Script } } }") |
+            "Describe 'x' { AfterAll { InModuleScope TestEnvironment { " +
+            "Remove-Variable -Name A -Scope Script } } }") |
             Should-Be 'A'
         & $readFile ("InModuleScope TestEnvironment { `$script:A = 1 }`n" +
             "AfterAll { Remove-Variable -Name A -Scope Script }") |
@@ -996,7 +1002,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $writing = 0
         $left = @(
             foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                    $file.FullName, [ref]$null, [ref]$null)
                 $written = @(Get-TestModuleScopeWrite -Ast $ast | ForEach-Object { $_.Name } |
                         Where-Object { -not $owned.Contains($_) } | Sort-Object -Unique)
                 if ($written.Count -eq 0) { continue }

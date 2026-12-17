@@ -187,9 +187,10 @@ function Get-TestModuleScopeCleanup {
 
     .DESCRIPTION
     Emits each name given as a constant to Remove-Variable with -Scope Script inside
-    InModuleScope, inside an AfterAll at the top of the file, outside every Describe and Context, which Pester runs
-    after the last test of the file. A removal anywhere else may run before a later test of the
-    same file writes the variable again, and is not counted.
+    InModuleScope, inside an AfterAll at the top of the file, outside every Describe and
+    Context, which Pester runs after the last test of the file. A removal anywhere else either
+    leaves the module's variable or may run before a later test of the same file writes it
+    again, and is not counted.
 
     .PARAMETER Ast
     The syntax tree of the test file.
