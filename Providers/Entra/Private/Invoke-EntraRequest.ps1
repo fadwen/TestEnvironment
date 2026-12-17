@@ -73,8 +73,11 @@
         Connection to use instead of the module's active one
 
     .PARAMETER MaxRetry
-        Attempts made against a throttle, a server error, a 404 under -RetryOnNotFound, or a 4xx
-        whose text matches -RetryOnErrorMatch
+        Attempts made against a throttle, a server error, a GET or a DELETE whose connection
+        dropped before the answer arrived, a 404 under -RetryOnNotFound, or a 4xx whose text
+        matches -RetryOnErrorMatch. A DELETE that was sent again after a lost answer and is then
+        answered 404 is taken as done, because the first one deleted it; under -RetryOnNotFound
+        only once these attempts have given replication its time.
 
     .INPUTS
         None.
@@ -253,8 +256,8 @@
 
         if ($null -ne $failure) {
             # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
-            # stack PowerShell steps over a throw, and from inside the catch it goes on with the loop,
-            # which sent the same request without end. The return ends what would follow here.
+            # stack PowerShell steps over a throw, and from inside the catch it would go on with the
+            # loop and send the same request again. The return ends what would follow here.
             throw $failure
             return
         }

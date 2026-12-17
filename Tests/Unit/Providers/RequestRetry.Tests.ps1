@@ -38,11 +38,15 @@ Describe 'A request that was lost on the way to <Provider>' -Tag 'Unit', 'Privat
             Mock Get-OneLoginAccessToken { 'token' }
             Mock Get-PingOneAccessToken { 'token' }
             Mock Start-Sleep { }
-            # One answer for each request: a status, or 0 for a connection that drops.
+            # One answer for each request: a status, 0 for a connection that drops, or 1503 for a
+            # 503 that asks for a wait of seven seconds.
             Mock Invoke-TestWebRequest {
                 $status = $script:Answers.Dequeue()
                 if ($status -eq 200) { return [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Content = '{"id":"1"}' } }
                 if ($status -eq 0) { throw 'The connection was closed.' }
+                if ($status -eq 1503) {
+                    throw (New-TestWebRequestError -Method GET -Uri $Uri -StatusCode 503 -Headers @{ 'Retry-After' = '7' })
+                }
                 $body = if ($status -eq 404) { '{"code":"NOT_FOUND","message":"gone"}' } else { '' }
                 throw (New-TestWebRequestError -Method GET -Uri $Uri -StatusCode $status -Body $body)
             }
@@ -98,6 +102,52 @@ Describe 'A request that was lost on the way to <Provider>' -Tag 'Unit', 'Privat
                 Should-Throw -ExceptionMessage '*The connection was closed.*'
 
             Should-Invoke Invoke-TestWebRequest -ModuleName TestEnvironment -Times 3 -Exactly
+        }
+    }
+
+    Context 'Core Functionality' {
+
+        It 'waits for the Retry-After of a server error' {
+            (& $script:Send @(1503, 200) @{ Method = 'GET' }).id | Should-Be '1'
+
+            Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter { $Seconds -eq 7 }
+        }
+    }
+}
+
+Describe 'A OneLogin request that was throttled before a server error' -Tag 'Unit', 'Private' {
+
+    Context 'Core Functionality' {
+
+        # The throttle and the token renewal have counts of their own, so they must not use up the
+        # attempts -MaxRetry gives a server error, nor lengthen its first wait.
+        It 'still sends a server error again <MaxRetry> times, from the first wait' -ForEach @(
+            @{ MaxRetry = 3 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ MaxRetry = $MaxRetry } {
+                param($MaxRetry)
+                Mock Get-OneLoginAccessToken { 'token' }
+                Mock Start-Sleep { }
+                $script:Answers = [System.Collections.Generic.Queue[int]]::new([int[]]@(401, 429, 429, 429, 503, 503, 200))
+                Mock Invoke-TestWebRequest {
+                    $status = $script:Answers.Dequeue()
+                    if ($status -eq 200) { return [PSCustomObject]@{ StatusCode = 200; Headers = @{}; Content = '{"id":"1"}' } }
+                    throw (New-TestWebRequestError -Method GET -Uri $Uri -StatusCode $status)
+                }
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = 'users/1'
+                    MaxRetry = $MaxRetry
+                    Connection = @{ ApiHost = 'lab.example.com' }
+                    WarningAction = 'SilentlyContinue'
+                }
+
+                (Invoke-OneLoginRequest @requestArgs).id | Should-Be '1'
+
+                Should-Invoke Invoke-TestWebRequest -Times 7 -Exactly
+                Should-Invoke Start-Sleep -Times 1 -Exactly -ParameterFilter { $Seconds -eq 2 }
+                Should-Invoke Start-Sleep -Times 1 -Exactly -ParameterFilter { $Seconds -eq 4 }
+            }
         }
     }
 }

@@ -101,6 +101,6 @@
     }
 
     # Raised after the loop. A caller with SilentlyContinue steps over a throw, and from inside the
-    # catch that went on with the next wait, without end.
+    # catch that would go on with the next wait, and the next, for as long as the refusal lasts.
     throw $failure
 }
