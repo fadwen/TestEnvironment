@@ -279,10 +279,12 @@ All notable changes to this module are recorded here. Format follows
 - **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
   a batch whose connection dropped, and every request in it was sent again, so a group, device,
   application or administrative unit could be made a second time under the same name, and a user was
-  reported as failed although it existed. Only the batch's reads and deletions are sent again now;
-  each creation or change in it is reported as failed with an error that says it may have been done,
-  and a later run of the step finds what is there. A batch refused with a server error is still sent
-  again whole, as a single request is. (#369)
+  reported as failed although it existed. Now only the requests in it that give the same result twice
+  are sent again: reads, deletions, references, and the PATCH and PUT requests that set a value. Each
+  creation in it is reported as failed with an error saying it may have created its object. A batch
+  answered 429 or with a server error is still sent again whole, as a single request is. A batch refused
+  with a 400 or 403 is no longer retried through every pass and then reported as "Still failing": each
+  request in it ends at once with Graph's error. (#369)
 
 - **The Entra teardown no longer reports an object as failed that it deleted.** In a batch, a DELETE
   whose first answer was a server error, or whose batch ended in one or in a dropped connection, may
