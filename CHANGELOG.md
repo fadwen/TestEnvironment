@@ -265,6 +265,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestServiceApp` no longer writes over the credential of another account.** The record is named
+  after the host alone, so on Okta, Authentik and FreeIPA a second account, made with another `-Label`
+  or `-Prefix`, replaced the only copy of the first one's credential without a warning. The command now
+  ends before it changes anything, and names the account and `-CredentialPath`. (#365)
+
 - **`New-TestServiceApp` on Okta and FreeIPA no longer deletes the account in use without `-Force`.** Run
   with `-ErrorAction SilentlyContinue` it stepped over its own refusal and replaced the account, with no
   error shown. Each refusal now ends the command, with an error ID such as `OktaServiceAppExists`. (#367)

@@ -27,7 +27,7 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
         InModuleScope TestEnvironment {
             Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; CaCertificate = '-----BEGIN CERTIFICATE-----'; ApiVersion = '2.257'; Client = 'client' } }
             Mock Write-Host { }
-            Mock Get-FreeIPACredentialPath { 'C:\record.json' }
+            Mock Get-FreeIPACredentialPath { Join-Path -Path $TestDrive -ChildPath 'record.json' }
             Mock Set-FreeIPAPassword { }
             Mock Export-FreeIPACredential { [PSCustomObject]@{ Path = $Path; Protection = 'DPAPI'; VaultName = $null; SecretName = $null } }
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
@@ -82,7 +82,7 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $r = New-FreeIPAServiceApp -PassThru -Confirm:$false
                 Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter { $Username -eq 'zz-test-automation' -and
-                        (ConvertFrom-TestSecureString -SecureString $Password) -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -eq 'C:\record.json' }
+                        (ConvertFrom-TestSecureString -SecureString $Password) -ne 'RANDOM-FROM-SERVER' -and $CaCertificate -like '-----BEGIN*' -and $Path -like '*record.json' }
                 ($r | ConvertTo-Json -Depth 3) | Should-NotMatchString 'RANDOM-FROM-SERVER'
                 $r.PSObject.Properties.Name | Should-NotContainCollection @('Password')
             }

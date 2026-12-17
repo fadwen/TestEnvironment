@@ -23,6 +23,9 @@ function New-FreeIPAServiceApp {
 
     .PARAMETER CredentialPath
         Where to write the credential record, when not the default location.
+        The default is named after the host alone. When the file there belongs to another account
+        that still exists, the command ends with an error and changes nothing, because that file
+        holds the only copy of its credential.
 
     .PARAMETER UseSecretStore
         Keep the password in a SecretStore vault rather than in the record.
@@ -114,6 +117,30 @@ function New-FreeIPAServiceApp {
             $errorArgs = @{ ErrorId = 'FreeIPAServiceAccountExists'; Category = 'ResourceExists'; TargetObject = $username }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
+
+        # --- The record of another account --------------------------------------------------------
+        # The file is named after the host alone. An account made under another prefix has its only
+        # credential there, and the last step here writes over it.
+        $findAccount = {
+            param($found)
+            if (-not $found.username) { throw 'the record does not name its account.' }
+            if ($found.username -eq $username) { return }
+            $requestArgs = @{
+                Method = 'user_show'
+                Arguments = [string]$found.username
+                IgnoreError = 'NotFound'
+                Connection = $connection
+            }
+            if ($null -ne (Invoke-FreeIPARequest @requestArgs)) { $found.username }
+        }
+        $recordArgs = @{
+            Path = $recordPath
+            ServiceUrl = $connection.BaseUrl
+            ServiceField = 'baseUrl'
+            FindAccount = $findAccount
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
 
         if (-not $PSCmdlet.ShouldProcess($username, "Create an admins-group service account with a random password")) {
             return

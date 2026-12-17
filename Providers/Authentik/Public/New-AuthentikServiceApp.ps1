@@ -23,6 +23,9 @@ function New-AuthentikServiceApp {
 
     .PARAMETER CredentialPath
         Where to write the credential record, when not the default location.
+        The default is named after the host alone. When the file there belongs to another account
+        that still exists, the command ends with an error and changes nothing, because that file
+        holds the only copy of its credential.
 
     .PARAMETER UseSecretStore
         Keep the token in a SecretStore vault rather than in the record.
@@ -139,6 +142,30 @@ function New-AuthentikServiceApp {
                 $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
             }
         }
+
+        # --- The record of another account --------------------------------------------------------
+        # The file is named after the host alone. An account made under another prefix has its only
+        # credential there, and the last step here writes over it.
+        $findAccount = {
+            param($found)
+            if (-not $found.username -or -not $found.userPk) { throw 'the record does not name its account.' }
+            if ($found.username -eq $username) { return }
+            $requestArgs = @{
+                Method = 'GET'
+                Path = "/core/users/$([int]$found.userPk)/"
+                Connection = $connection
+                IgnoreStatus = 404
+            }
+            if ($null -ne (Invoke-AuthentikRequest @requestArgs)) { $found.username }
+        }
+        $recordArgs = @{
+            Path = $recordPath
+            ServiceUrl = $connection.BaseUrl
+            ServiceField = 'baseUrl'
+            FindAccount = $findAccount
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
 
         $action = 'Create a superuser service account with a non-expiring api-intent token'
         if (-not $PSCmdlet.ShouldProcess($username, $action)) {

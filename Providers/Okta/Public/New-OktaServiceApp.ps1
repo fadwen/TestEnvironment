@@ -46,6 +46,9 @@
 
     .PARAMETER CredentialPath
         Where to write the credential. Defaults to a per-user file outside the repository.
+        The default is named after the host alone. When the file there belongs to another app
+        that still exists, the command ends with an error and changes nothing, because that file
+        holds the only copy of its credential.
 
     .PARAMETER UseSecretStore
         Store the private key in a PowerShell SecretStore vault instead of encrypting it into
@@ -244,10 +247,31 @@
         if ($existing.Count -gt 0 -and -not $Force) {
             $message = ("An app labelled '$appLabel' already exists (id $($existing[0].id)). Its private " +
                 "key is at '$resolvedCredentialPath' if it was created by this module. Pass " +
-                '-Force to replace it, which invalidates that key, or -Label to create a second app.')
+                '-Force to replace it, which invalidates that key, or -Label together with ' +
+                '-CredentialPath to create a second app with a key file of its own.')
             $errorArgs = @{ ErrorId = 'OktaServiceAppExists'; Category = 'ResourceExists'; TargetObject = $appLabel }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
+
+        # The file is named after the host alone. An app made with another -Label has its only key there,
+        # and the last step here writes over it. The ID decides, because an app can be renamed.
+        $findAccount = {
+            param($found)
+            if (-not $found.appId) { throw 'the file does not name its app.' }
+            if ($existing.id -contains $found.appId) { return }
+            $appPath = '/api/v1/apps/{0}' -f [uri]::EscapeDataString($found.appId)
+            $left = Invoke-OktaRequest -Method GET -Path $appPath -IgnoreStatus 404
+            if ($null -eq $left) { return }
+            if ($left.label) { $left.label } else { $found.appId }
+        }
+        $recordArgs = @{
+            Path = $resolvedCredentialPath
+            ServiceUrl = $connection.OrgUrl
+            ServiceField = 'orgUrl'
+            FindAccount = $findAccount
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
 
         # One question for the whole replacement. Asked apart, the deletion could be declined and the
         # registration accepted, which leaves two apps with one label and the key of only one of them.
