@@ -189,7 +189,11 @@
                 }
 
                 $waitSeconds = Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt
-                $reason = if ($detail.Status) { "returned HTTP $($detail.Status)" } else { "could not be reached ($($detail.Message))" }
+                $reason = if ($detail.Status) {
+                    "returned HTTP $($detail.Status)"
+                } else {
+                    "could not be reached ($($detail.Message))"
+                }
                 Write-Warning ("PingOne $reason for $Method $Path. " +
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds

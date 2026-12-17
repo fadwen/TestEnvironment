@@ -158,7 +158,9 @@ function Invoke-OneLoginRequest {
         param([string]$Uri)
         $renewed = $false
         $throttled = 0
-        $attempt = 0
+        # Counts only the sends the shared retry rule decides on. The token renewal and the
+        # throttle have counts of their own, so neither uses up the attempts -MaxRetry gives.
+        $attempt = 1
         while ($true) {
             $arguments = @{
                 Method = $requestMethod
@@ -167,7 +169,6 @@ function Invoke-OneLoginRequest {
             }
             if ($null -ne $requestBody) { $arguments['Body'] = $requestBody }
             $failure = $null
-            $attempt++
 
             try {
                 Write-Verbose "OneLogin $Method $Uri"
@@ -205,10 +206,15 @@ function Invoke-OneLoginRequest {
                 if ($detail.Status -ne 429 -and $attempt -lt $attemptLimit -and
                     (Test-TestRequestRetry -ErrorRecord $_ -Method $requestMethod -StatusCode $detail.Status)) {
                     $waitSeconds = Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt
-                    $reason = if ($detail.Status) { "returned HTTP $($detail.Status)" } else { "could not be reached ($($detail.Message))" }
+                    $reason = if ($detail.Status) {
+                        "returned HTTP $($detail.Status)"
+                    } else {
+                        "could not be reached ($($detail.Message))"
+                    }
                     Write-Warning ("OneLogin $reason for $Method $Path. " +
                         "Retrying in $waitSeconds second(s) (attempt $attempt of $attemptLimit).")
                     Start-Sleep -Seconds $waitSeconds
+                    $attempt++
                     continue
                 }
 

@@ -269,7 +269,9 @@ All notable changes to this module are recorded here. Format follows
   is sent again, as Authentik and Okta already did, so one lost reply no longer lists an object as
   failed that is gone. PingOne also waits out a throttle or a server error, and OneLogin a server
   error; both gave up at the first one. A request that creates or changes something is not repeated
-  after a dropped connection, because it may already have done its work. (#364)
+  after a dropped connection, because it may already have done its work. Every provider now waits as
+  long as a server error's `Retry-After` asks, Okta included, and a OneLogin throttle or token renewal
+  no longer uses up the attempts that `-MaxRetry` gives a server error. (#364)
 
 - **A refused request ends under `-ErrorAction SilentlyContinue` instead of repeating without end.** With an
   expired or under-privileged credential, a command run that way on Authentik, Entra, FreeIPA, Okta or

@@ -73,8 +73,11 @@
         Connection to use instead of the module's active one
 
     .PARAMETER MaxRetry
-        Attempts made against a throttle, a server error, a 404 under -RetryOnNotFound, or a 4xx
-        whose text matches -RetryOnErrorMatch
+        Attempts made against a throttle, a server error, a GET or a DELETE whose connection
+        dropped before the answer arrived, a 404 under -RetryOnNotFound, or a 4xx whose text
+        matches -RetryOnErrorMatch. A DELETE that was sent again after a lost answer and is then
+        answered 404 is taken as done, because the first one deleted it; under -RetryOnNotFound
+        only once these attempts have given replication its time.
 
     .INPUTS
         None.
