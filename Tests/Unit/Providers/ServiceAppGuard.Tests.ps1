@@ -1,9 +1,10 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    The guards in front of a deletion in New-FreeIPAServiceApp and New-OktaServiceApp, for a caller
-    with -ErrorAction SilentlyContinue and no try around the call. PowerShell steps over a throw
-    there, and the next statement deleted the account in use.
+    The guards in front of a deletion in New-FreeIPAServiceApp and New-OktaServiceApp, and the
+    creation steps of New-EntraServiceApp, for a caller with -ErrorAction SilentlyContinue and no
+    try around the call. PowerShell steps over a throw there: the next statement deleted the account
+    in use, or wrote a credential record that names no app.
 
     Pester runs every test inside a try, where a throw is never stepped over. These run in a
     runspace of their own, with the functions the command calls replaced in its own copy of the
@@ -30,6 +31,25 @@ BeforeAll {
             function script:Set-FreeIPAPassword { }
             function script:Export-FreeIPACredential { $script:Sent.Add('RECORD') }
             function script:Export-OktaAppCredential { $script:Sent.Add('RECORD') }
+            function script:Get-EntraConnection {
+                @{ TenantId = 'tenant1'; TenantName = 'lab'; AuthMode = 'DeviceCode'; GraphBaseUri = 'https://graph.example.com' }
+            }
+            function script:Get-EntraSeedMarker { @{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; Description = 'seeded' } }
+            function script:Get-EntraSeedData { [PSCustomObject]@{ Permission = 'User.Read.All'; AppRoleId = 'role1' } }
+            function script:Get-EntraAccessToken { }
+            function script:Save-TestCertificate { $true }
+            function script:Get-TestCredentialPath { 'record.json' }
+            # The Entra record is written with Set-Content; this copy in the module scope is found
+            # first, so nothing reaches the disk.
+            function script:Set-Content { $script:Sent.Add('RECORD') }
+            function script:Start-Sleep { }
+            function script:Invoke-EntraRequest {
+                param($Method, $Path)
+                $script:Sent.Add("$Method $Path")
+                if ("$Method $Path" -eq $script:Fails) { throw "$Method $Path failed" }
+                if ("$Method $Path" -eq 'POST /applications') { return [PSCustomObject]@{ id = 'app1'; appId = 'a1' } }
+                if ("$Method $Path" -eq 'POST /servicePrincipals') { return [PSCustomObject]@{ id = 'sp1' } }
+            }
             function script:Invoke-FreeIPARequest {
                 # The other arguments of a call are not read, and land in the rest.
                 param($Method)
@@ -95,6 +115,24 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             @{ Command = 'New-OktaServiceApp'; Case = 'the registration is refused'
                 AppArgs = @{ Force = $true }; Fails = 'POST /oauth2/v1/clients'; Id = 'POST /oauth2/v1/clients failed'
                 Writes = @('POST /api/v1/apps/old1/lifecycle/deactivate', 'DELETE /api/v1/apps/old1', 'POST /oauth2/v1/clients')
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'a permission is unknown'
+                AppArgs = @{ Scope = 'Nope.All' }; Fails = ''; Id = 'EntraServiceAppUnknownPermission'; Writes = @()
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the vault is not usable'
+                AppArgs = @{ UseSecretStore = $true }; Fails = ''; Id = 'EntraVaultNotUsable'; Writes = @()
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the application is refused'
+                AppArgs = @{}; Fails = 'POST /applications'; Id = 'EntraServiceAppNotCreated'
+                Writes = @('POST /applications')
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the certificate is refused'
+                AppArgs = @{}; Fails = 'PATCH /applications/app1'; Id = 'EntraServiceAppCertificateNotAttached'
+                Writes = @('POST /applications', 'PATCH /applications/app1')
+            }
+            @{ Command = 'New-EntraServiceApp'; Case = 'the service principal is refused'
+                AppArgs = @{}; Fails = 'POST /servicePrincipals'; Id = 'EntraServicePrincipalNotCreated'
+                Writes = @('POST /applications', 'PATCH /applications/app1', 'POST /servicePrincipals')
             }
         ) {
             $script:Shell.Commands.Clear()

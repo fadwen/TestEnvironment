@@ -25,6 +25,17 @@ Describe 'New-TestErrorRecord' -Tag 'Unit', 'Private' {
                 $record.FullyQualifiedErrorId | Should-Be 'ThingExists'
                 "$($record.CategoryInfo.Category)" | Should-Be 'ResourceExists'
                 $record.TargetObject | Should-Be 'thing'
+                $record.Exception.InnerException | Should-BeNull
+            }
+        }
+
+        It 'keeps the failure it adds context to as the inner exception' {
+            InModuleScope TestEnvironment {
+                $original = [System.Net.WebException]::new('HTTP 403')
+                $record = New-TestErrorRecord -Message 'Could not create it.' -ErrorId 'NotCreated' -Category NotSpecified -InnerException $original
+
+                $record.Exception.Message | Should-Be 'Could not create it.'
+                $record.Exception.InnerException | Should-BeSame $original
             }
         }
     }

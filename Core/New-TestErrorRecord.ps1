@@ -23,6 +23,10 @@ function New-TestErrorRecord {
     .PARAMETER TargetObject
         The name of the object the failure is about. Never a credential.
 
+    .PARAMETER InnerException
+        The failure this one adds context to, kept as the inner exception so that the original
+        message and type still reach a caller who looks for them.
+
     .INPUTS
         None.
 
@@ -36,6 +40,14 @@ function New-TestErrorRecord {
         DESCRIPTION: Ends the calling function with an error of its own
         OUTPUT: An ErrorRecord with the ID OktaServiceAppExists
         USE CASE: A guard in front of a change
+
+    .EXAMPLE
+        $errorArgs = @{ ErrorId = 'EntraServiceAppNotCreated'; Category = 'NotSpecified'; InnerException = $_.Exception }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+
+        DESCRIPTION: Ends the calling function from a catch, keeping the request's own failure inside
+        OUTPUT: An ErrorRecord whose exception has the original as its InnerException
+        USE CASE: A step that failed, named for what the command was doing
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -59,9 +71,13 @@ function New-TestErrorRecord {
 
         [Parameter()]
         [AllowNull()]
-        [object]$TargetObject
+        [object]$TargetObject,
+
+        [Parameter()]
+        [AllowNull()]
+        [System.Exception]$InnerException
     )
 
-    [System.Management.Automation.ErrorRecord]::new(
-        [System.InvalidOperationException]::new($Message), $ErrorId, $Category, $TargetObject)
+    $exception = [System.InvalidOperationException]::new($Message, $InnerException)
+    [System.Management.Automation.ErrorRecord]::new($exception, $ErrorId, $Category, $TargetObject)
 }

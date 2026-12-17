@@ -121,330 +121,373 @@
         [switch]$PassThru
     )
 
-    $connection = Get-EntraConnection
-    $marker = Get-EntraSeedMarker -Connection $connection
-    $appName = '{0}{1}' -f $marker.Prefix, $DisplayName
-
-    if ($connection.AuthMode -ne 'DeviceCode') {
-        Write-Warning ("Bootstrapping while connected app-only. Granting admin consent needs a Global " +
-            "Administrator, which an application usually is not - if this fails with Authorization_RequestDenied, " +
-            "reconnect with -Interactive and run it again.")
-    }
-
-    # --- Permissions -------------------------------------------------------------------
-    $catalogue = @(Get-EntraSeedData -Name 'EntraServiceAppPermissions')
-    $wanted = if ($Scope) {
-        $unknown = @($Scope | Where-Object { $catalogue.Permission -notcontains $_ })
-        if ($unknown) {
-            Write-Error ("Unknown permission(s): $($unknown -join ', '). Known: " +
-                ($catalogue.Permission -join ', ')) -ErrorAction Stop
-            return
-        }
-        @($catalogue | Where-Object { $Scope -contains $_.Permission })
-    } else {
-        $catalogue
-    }
-
-    Write-Verbose "Granting $($wanted.Count) application permission(s)"
-
-    # --- The vault, before anything is created -----------------------------------------
-    # Checked up front rather than at the point the key is stored. A vault that cannot be
-    # opened is a very likely failure - SecretStore configuration is per user and shared with
-    # whatever else uses it - and discovering that after the application exists leaves an
-    # orphaned registration with a private key that was never saved anywhere.
-    if ($UseSecretStore) {
-        $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
-        if (-not $vault -or -not $vault.Available) {
-            Write-Error "Vault '$VaultName' is not usable, so nothing was created." -ErrorAction Stop
-            return
-        }
-        Write-Verbose "Vault '$VaultName' is ready"
-    }
-
-    # --- An existing bootstrap ---------------------------------------------------------
-    $existing = $null
-    try {
-        $requestArgs = @{
-            Method = 'GET'
-            Path = '/applications'
-            Connection = $connection
-            Paginate = $true
-            ConsistencyLevel = $true
-            Query = @{
-                '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
-                '$select' = 'id,appId,displayName'
-            }
-        }
-        $existing = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
-    } catch {
-        Write-Verbose "Could not check for an existing service app: $($_.Exception.Message)"
-    }
-
-    if ($existing -and -not $Force) {
-        Write-Warning ("'$appName' already exists (appId $($existing.appId)). Use -Force to replace it and mint " +
-            "a new certificate, or Get-TestServiceApp to see what is stored.")
-        return
-    }
-
-    if ($existing -and $Force) {
-        if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {
-            try {
-                $requestArgs = @{
-                    Method = 'GET'
-                    Path = '/servicePrincipals'
-                    Connection = $connection
-                    Paginate = $true
-                    ConsistencyLevel = $true
-                    Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
-                }
-                foreach ($principal in @(Invoke-EntraRequest @requestArgs)) {
-                    Invoke-EntraRequest -Method DELETE -Path "/servicePrincipals/$($principal.id)" -Connection $connection -RetryOnNotFound | Out-Null
-                }
-                Invoke-EntraRequest -Method DELETE -Path "/applications/$($existing.id)" -Connection $connection -RetryOnNotFound | Out-Null
-                Write-Verbose "Removed the previous '$appName'"
-            } catch {
-                Write-Warning "Could not remove the previous service app: $($_.Exception.Message)"
-            }
-        }
-    }
-
-    if (-not $PSCmdlet.ShouldProcess($appName,
-            "Create an application and grant it $($wanted.Count) application permission(s) in tenant $($connection.TenantName)")) {
-        return
-    }
-
-    # --- 1. The key pair, generated locally --------------------------------------------
-    $rsa = [System.Security.Cryptography.RSA]::Create(2048)
+    # One try around everything that can fail, through the credential record. A failed step
+    # ends with ThrowTerminatingError, and where no try is on the stack a caller's
+    # -ErrorAction SilentlyContinue steps over a plain throw: the steps after it would run on
+    # with no application and write a record that names none.
     $certificate = $null
     try {
-        $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
-            "CN=$appName", $rsa,
-            [System.Security.Cryptography.HashAlgorithmName]::SHA256,
-            [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $connection = Get-EntraConnection
+        $marker = Get-EntraSeedMarker -Connection $connection
+        $appName = '{0}{1}' -f $marker.Prefix, $DisplayName
 
-        # Backdated slightly so a workstation clock a little ahead of Entra's does not make a
-        # certificate that is not yet valid at the moment it is first used.
-        $certificate = $request.CreateSelfSigned(
-            [DateTimeOffset]::UtcNow.AddMinutes(-5),
-            [DateTimeOffset]::UtcNow.AddDays($CertificateValidityDays))
-    } finally {
-        $rsa.Dispose()
-    }
-
-    # --- 2. The application ------------------------------------------------------------
-    $application = $null
-    try {
-        $application = Invoke-EntraRequest -Method POST -Path '/applications' -Connection $connection -Body @{
-            displayName = $appName
-            signInAudience = 'AzureADMyOrg'
-            tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
-            notes = "Authenticates EntraEnvironment. $($marker.Description)"
+        if ($connection.AuthMode -ne 'DeviceCode') {
+            Write-Warning ("Bootstrapping while connected app-only. Granting admin consent needs a Global " +
+                "Administrator, which an application usually is not - if this fails with Authorization_RequestDenied, " +
+                "reconnect with -Interactive and run it again.")
         }
-        Write-Verbose "Created application '$appName' ($($application.appId))"
-    } catch {
-        $certificate.Dispose()
-        throw ([System.Exception]::new("Could not create the service app: $($_.Exception.Message)", $_.Exception))
-    }
 
-    try {
-        # Only the public half. RawData is the DER-encoded certificate with no private key in
-        # it, which is the entire security property this design rests on.
-        Invoke-EntraRequest -Method PATCH -Path "/applications/$($application.id)" -Connection $connection -RetryOnNotFound -Body @{
-            keyCredentials = @(@{
-                    type = 'AsymmetricX509Cert'
-                    usage = 'Verify'
-                    key = [Convert]::ToBase64String($certificate.RawData)
-                    displayName = "CN=$appName"
-                })
-        } | Out-Null
-        Write-Verbose 'Uploaded the certificate public key'
-    } catch {
-        $certificate.Dispose()
-        throw ([System.Exception]::new("Could not attach the certificate: $($_.Exception.Message)", $_.Exception))
-    }
-
-    # --- 3. The service principal ------------------------------------------------------
-    $principal = $null
-    try {
-        $requestArgs = @{
-            Method = 'POST'
-            Path = '/servicePrincipals'
-            Connection = $connection
-            RetryOnNotFound = $true
-            RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
-            Body = @{
-                appId = $application.appId
-                tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
-            }
-        }
-        $principal = Invoke-EntraRequest @requestArgs
-        Write-Verbose "Created the service principal ($($principal.id))"
-    } catch {
-        $certificate.Dispose()
-        throw ([System.Exception]::new("Could not create the service principal: $($_.Exception.Message)", $_.Exception))
-    }
-
-    # --- 4. Admin consent --------------------------------------------------------------
-    $graphAppId = '00000003-0000-0000-c000-000000000000'
-    $graphPrincipal = $null
-    try {
-        $requestArgs = @{
-            Method = 'GET'
-            Connection = $connection
-            Path = "/servicePrincipals?`$filter=appId eq '$graphAppId'"
-        }
-        $graphPrincipal = (Invoke-EntraRequest @requestArgs).value | Select-Object -First 1
-    } catch {
-        Write-Warning "Could not resolve the Microsoft Graph service principal: $($_.Exception.Message)"
-    }
-
-    $granted = [System.Collections.Generic.List[string]]::new()
-    $refused = [System.Collections.Generic.List[string]]::new()
-
-    if ($graphPrincipal) {
-        foreach ($permission in $wanted) {
-            try {
-                # Not $script:EntraServicePrincipalRaceMatch: this request assigns a role and
-                # creates no service principal, so the 403 about one being created is not an
-                # answer to it. The phrase is the 400's without the object it names.
-                $requestArgs = @{
-                    Method = 'POST'
-                    Connection = $connection
-                    RetryOnNotFound = $true
-                    RetryOnErrorMatch = 'does not reference a valid'
-                    Path = "/servicePrincipals/$($principal.id)/appRoleAssignments"
-                    Body = @{
-                        principalId = $principal.id
-                        resourceId = $graphPrincipal.id
-                        appRoleId = $permission.AppRoleId
-                    }
+        # --- Permissions -------------------------------------------------------------------
+        $catalogue = @(Get-EntraSeedData -Name 'EntraServiceAppPermissions')
+        $wanted = if ($Scope) {
+            $unknown = @($Scope | Where-Object { $catalogue.Permission -notcontains $_ })
+            if ($unknown) {
+                $errorArgs = @{
+                    Message = ("Unknown permission(s): $($unknown -join ', '). Known: " +
+                        ($catalogue.Permission -join ', '))
+                    ErrorId = 'EntraServiceAppUnknownPermission'
+                    Category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+                    TargetObject = ($unknown -join ', ')
                 }
-                Invoke-EntraRequest @requestArgs | Out-Null
-                $granted.Add($permission.Permission)
-                Write-Verbose "Consented: $($permission.Permission)"
-            } catch {
-                $refused.Add($permission.Permission)
-                Write-Warning "Could not grant '$($permission.Permission)': $($_.Exception.Message)"
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+            }
+            @($catalogue | Where-Object { $Scope -contains $_.Permission })
+        } else {
+            $catalogue
+        }
+
+        Write-Verbose "Granting $($wanted.Count) application permission(s)"
+
+        # --- The vault, before anything is created -----------------------------------------
+        # Checked up front rather than at the point the key is stored. A vault that cannot be
+        # opened is a very likely failure - SecretStore configuration is per user and shared with
+        # whatever else uses it - and discovering that after the application exists leaves an
+        # orphaned registration with a private key that was never saved anywhere.
+        if ($UseSecretStore) {
+            $vault = Initialize-TestSecretVault -VaultName $VaultName -VaultPassword $VaultPassword -Install
+            if (-not $vault -or -not $vault.Available) {
+                $errorArgs = @{
+                    Message = "Vault '$VaultName' is not usable, so nothing was created."
+                    ErrorId = 'EntraVaultNotUsable'
+                    Category = [System.Management.Automation.ErrorCategory]::ResourceUnavailable
+                    TargetObject = $VaultName
+                }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+            }
+            Write-Verbose "Vault '$VaultName' is ready"
+        }
+
+        # --- An existing bootstrap ---------------------------------------------------------
+        $existing = $null
+        try {
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/applications'
+                Connection = $connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{
+                    '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
+                    '$select' = 'id,appId,displayName'
+                }
+            }
+            $existing = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
+        } catch {
+            Write-Verbose "Could not check for an existing service app: $($_.Exception.Message)"
+        }
+
+        if ($existing -and -not $Force) {
+            Write-Warning ("'$appName' already exists (appId $($existing.appId)). Use -Force to replace it and mint " +
+                "a new certificate, or Get-TestServiceApp to see what is stored.")
+            return
+        }
+
+        if ($existing -and $Force) {
+            if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {
+                try {
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = '/servicePrincipals'
+                        Connection = $connection
+                        Paginate = $true
+                        ConsistencyLevel = $true
+                        Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
+                    }
+                    foreach ($principal in @(Invoke-EntraRequest @requestArgs)) {
+                        Invoke-EntraRequest -Method DELETE -Path "/servicePrincipals/$($principal.id)" -Connection $connection -RetryOnNotFound | Out-Null
+                    }
+                    Invoke-EntraRequest -Method DELETE -Path "/applications/$($existing.id)" -Connection $connection -RetryOnNotFound | Out-Null
+                    Write-Verbose "Removed the previous '$appName'"
+                } catch {
+                    Write-Warning "Could not remove the previous service app: $($_.Exception.Message)"
+                }
             }
         }
-    }
 
-    if ($refused.Count -gt 0) {
-        Write-Warning ("$($refused.Count) permission(s) were not granted: $($refused -join ', '). Granting an " +
-            "application permission requires a Global Administrator; the seeding steps that need these will fail.")
-    }
-
-    # --- 5. Prove the handover before claiming success ---------------------------------
-    # Nothing is reported as working until the new application has actually authenticated.
-    Write-Verbose 'Waiting for the credential to become usable, then testing the handover'
-    $handover = $false
-    $handoverRoles = @()
-
-    foreach ($delay in 10, 15, 20, 30, 30) {
-        Start-Sleep -Seconds $delay
-        try {
-            $probe = @{
-                TenantId = $connection.TenantId
-                ClientId = $application.appId
-                Certificate = $certificate
-                AuthMode = 'Certificate'
-                GraphBaseUri = $connection.GraphBaseUri
-                AccessToken = $null
-                TokenExpiresOn = $null
-                TokenRoles = @()
-            }
-            $null = Get-EntraAccessToken -Connection $probe
-            $handoverRoles = @($probe.TokenRoles)
-            $handover = $true
-            break
-        } catch {
-            Write-Verbose "Handover not ready yet: $($_.Exception.Message)"
+        if (-not $PSCmdlet.ShouldProcess($appName,
+                "Create an application and grant it $($wanted.Count) application permission(s) in tenant $($connection.TenantName)")) {
+            return
         }
-    }
 
-    # --- Store the certificate and the record -------------------------------------------
-    $storedThumbprint = $certificate.Thumbprint
-    $keyProtection = 'CertificateStore'
-    $secretName = "EntraEnvironment-$($connection.TenantId)"
-
-    if ($UseSecretStore) {
-        # The portable path. The certificate store is the right default on Windows, but off it
-        # the store is a file-backed shim whose behaviour varies by distribution, so a lab that
-        # has to run on Linux or in a container needs the key somewhere it controls. The PFX
-        # goes into the vault and the certificate store is left alone entirely.
-        $keyProtection = 'SecretStore'
-        $transitPassword = New-TestPassword -Length 48
-        $pfx = $certificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $transitPassword)
-
+        # --- 1. The key pair, generated locally --------------------------------------------
+        $rsa = [System.Security.Cryptography.RSA]::Create(2048)
         try {
-            # The vault was already proven usable before anything was created, so this only
-            # writes.
-            #
-            # Two secrets, because the PFX is useless without the password that unwraps it and
-            # storing them together would make the vault entry self-decrypting.
-            $secretArgs = @{
-                VaultName = $VaultName
-                SecretName = $secretName
-                Secret = ConvertTo-TestSecureString -PlainText ([Convert]::ToBase64String($pfx))
-                Confirm = $false
-            }
-            $null = Set-TestVaultSecret @secretArgs
-            $secretArgs = @{
-                VaultName = $VaultName
-                SecretName = "$secretName-password"
-                Secret = ConvertTo-TestSecureString -PlainText $transitPassword
-                Confirm = $false
-            }
-            $null = Set-TestVaultSecret @secretArgs
+            $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
+                "CN=$appName", $rsa,
+                [System.Security.Cryptography.HashAlgorithmName]::SHA256,
+                [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
 
-            Write-Verbose "Private key stored in SecretStore vault '$VaultName' as '$secretName'"
-        } catch {
-            $certificate.Dispose()
-            throw ([System.Exception]::new(
-                    "The application was created but its private key could not be stored in the vault: $($_.Exception.Message)",
-                    $_.Exception))
+            # Backdated slightly so a workstation clock a little ahead of Entra's does not make a
+            # certificate that is not yet valid at the moment it is first used.
+            $certificate = $request.CreateSelfSigned(
+                [DateTimeOffset]::UtcNow.AddMinutes(-5),
+                [DateTimeOffset]::UtcNow.AddDays($CertificateValidityDays))
         } finally {
-            [Array]::Clear($pfx, 0, $pfx.Length)
+            $rsa.Dispose()
         }
-    } else {
+
+        # --- 2. The application ------------------------------------------------------------
+        $application = $null
         try {
-            if (-not (Save-TestCertificate -Certificate $certificate)) {
-                Write-Warning "The certificate was stored without a usable private key; the handover will not work."
+            $application = Invoke-EntraRequest -Method POST -Path '/applications' -Connection $connection -Body @{
+                displayName = $appName
+                signInAudience = 'AzureADMyOrg'
+                tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
+                notes = "Authenticates EntraEnvironment. $($marker.Description)"
             }
+            Write-Verbose "Created application '$appName' ($($application.appId))"
         } catch {
-            Write-Warning ("Could not add the certificate to the store: " +
-                "$(Get-TestErrorMessage -ErrorRecord $_). The application exists but you will need to " +
-                'supply the certificate another way.')
+            $errorArgs = @{
+                Message = "Could not create the service app: $($_.Exception.Message)"
+                ErrorId = 'EntraServiceAppNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+                TargetObject = $appName
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
+
+        try {
+            # Only the public half. RawData is the DER-encoded certificate with no private key in
+            # it, which is the entire security property this design rests on.
+            Invoke-EntraRequest -Method PATCH -Path "/applications/$($application.id)" -Connection $connection -RetryOnNotFound -Body @{
+                keyCredentials = @(@{
+                        type = 'AsymmetricX509Cert'
+                        usage = 'Verify'
+                        key = [Convert]::ToBase64String($certificate.RawData)
+                        displayName = "CN=$appName"
+                    })
+            } | Out-Null
+            Write-Verbose 'Uploaded the certificate public key'
+        } catch {
+            $errorArgs = @{
+                Message = "Could not attach the certificate: $($_.Exception.Message)"
+                ErrorId = 'EntraServiceAppCertificateNotAttached'
+                Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+                TargetObject = $appName
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
+
+        # --- 3. The service principal ------------------------------------------------------
+        $principal = $null
+        try {
+            $requestArgs = @{
+                Method = 'POST'
+                Path = '/servicePrincipals'
+                Connection = $connection
+                RetryOnNotFound = $true
+                RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
+                Body = @{
+                    appId = $application.appId
+                    tags = @($marker.Tag, 'EntraEnvironmentServiceApp')
+                }
+            }
+            $principal = Invoke-EntraRequest @requestArgs
+            Write-Verbose "Created the service principal ($($principal.id))"
+        } catch {
+            $errorArgs = @{
+                Message = "Could not create the service principal: $($_.Exception.Message)"
+                ErrorId = 'EntraServicePrincipalNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+                TargetObject = $appName
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
+
+        # --- 4. Admin consent --------------------------------------------------------------
+        $graphAppId = '00000003-0000-0000-c000-000000000000'
+        $graphPrincipal = $null
+        try {
+            $requestArgs = @{
+                Method = 'GET'
+                Connection = $connection
+                Path = "/servicePrincipals?`$filter=appId eq '$graphAppId'"
+            }
+            $graphPrincipal = (Invoke-EntraRequest @requestArgs).value | Select-Object -First 1
+        } catch {
+            Write-Warning "Could not resolve the Microsoft Graph service principal: $($_.Exception.Message)"
+        }
+
+        $granted = [System.Collections.Generic.List[string]]::new()
+        $refused = [System.Collections.Generic.List[string]]::new()
+
+        if ($graphPrincipal) {
+            foreach ($permission in $wanted) {
+                try {
+                    # Not $script:EntraServicePrincipalRaceMatch: this request assigns a role and
+                    # creates no service principal, so the 403 about one being created is not an
+                    # answer to it. The phrase is the 400's without the object it names.
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Connection = $connection
+                        RetryOnNotFound = $true
+                        RetryOnErrorMatch = 'does not reference a valid'
+                        Path = "/servicePrincipals/$($principal.id)/appRoleAssignments"
+                        Body = @{
+                            principalId = $principal.id
+                            resourceId = $graphPrincipal.id
+                            appRoleId = $permission.AppRoleId
+                        }
+                    }
+                    Invoke-EntraRequest @requestArgs | Out-Null
+                    $granted.Add($permission.Permission)
+                    Write-Verbose "Consented: $($permission.Permission)"
+                } catch {
+                    $refused.Add($permission.Permission)
+                    Write-Warning "Could not grant '$($permission.Permission)': $($_.Exception.Message)"
+                }
+            }
+        }
+
+        if ($refused.Count -gt 0) {
+            Write-Warning ("$($refused.Count) permission(s) were not granted: $($refused -join ', '). Granting an " +
+                "application permission requires a Global Administrator; the seeding steps that need these will fail.")
+        }
+
+        # --- 5. Prove the handover before claiming success ---------------------------------
+        # Nothing is reported as working until the new application has actually authenticated.
+        Write-Verbose 'Waiting for the credential to become usable, then testing the handover'
+        $handover = $false
+        $handoverRoles = @()
+
+        foreach ($delay in 10, 15, 20, 30, 30) {
+            Start-Sleep -Seconds $delay
+            try {
+                $probe = @{
+                    TenantId = $connection.TenantId
+                    ClientId = $application.appId
+                    Certificate = $certificate
+                    AuthMode = 'Certificate'
+                    GraphBaseUri = $connection.GraphBaseUri
+                    AccessToken = $null
+                    TokenExpiresOn = $null
+                    TokenRoles = @()
+                }
+                $null = Get-EntraAccessToken -Connection $probe
+                $handoverRoles = @($probe.TokenRoles)
+                $handover = $true
+                break
+            } catch {
+                Write-Verbose "Handover not ready yet: $($_.Exception.Message)"
+            }
+        }
+
+        # --- Store the certificate and the record -------------------------------------------
+        $storedThumbprint = $certificate.Thumbprint
+        $keyProtection = 'CertificateStore'
+        $secretName = "EntraEnvironment-$($connection.TenantId)"
+
+        if ($UseSecretStore) {
+            # The portable path. The certificate store is the right default on Windows, but off it
+            # the store is a file-backed shim whose behaviour varies by distribution, so a lab that
+            # has to run on Linux or in a container needs the key somewhere it controls. The PFX
+            # goes into the vault and the certificate store is left alone entirely.
+            $keyProtection = 'SecretStore'
+            $transitPassword = New-TestPassword -Length 48
+            $pfx = $certificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $transitPassword)
+
+            try {
+                # The vault was already proven usable before anything was created, so this only
+                # writes.
+                #
+                # Two secrets, because the PFX is useless without the password that unwraps it and
+                # storing them together would make the vault entry self-decrypting.
+                $secretArgs = @{
+                    VaultName = $VaultName
+                    SecretName = $secretName
+                    Secret = ConvertTo-TestSecureString -PlainText ([Convert]::ToBase64String($pfx))
+                    Confirm = $false
+                }
+                $null = Set-TestVaultSecret @secretArgs
+                $secretArgs = @{
+                    VaultName = $VaultName
+                    SecretName = "$secretName-password"
+                    Secret = ConvertTo-TestSecureString -PlainText $transitPassword
+                    Confirm = $false
+                }
+                $null = Set-TestVaultSecret @secretArgs
+
+                Write-Verbose "Private key stored in SecretStore vault '$VaultName' as '$secretName'"
+            } catch {
+                $errorArgs = @{
+                    Message = ('The application was created but its private key could not be stored in the vault: ' +
+                        $_.Exception.Message)
+                    ErrorId = 'EntraServiceAppKeyNotStored'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $VaultName
+                    InnerException = $_.Exception
+                }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+            } finally {
+                [Array]::Clear($pfx, 0, $pfx.Length)
+            }
+        } else {
+            try {
+                if (-not (Save-TestCertificate -Certificate $certificate)) {
+                    Write-Warning "The certificate was stored without a usable private key; the handover will not work."
+                }
+            } catch {
+                Write-Warning ("Could not add the certificate to the store: " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). The application exists but you will need to " +
+                    'supply the certificate another way.')
+            }
+        }
+
+        $recordPath = Get-TestCredentialPath -TenantId $connection.TenantId
+        try {
+            [ordered]@{
+                schemaVersion = 1
+                tenantId = $connection.TenantId
+                tenantName = $connection.TenantName
+                applicationObjectId = $application.id
+                clientId = $application.appId
+                servicePrincipalId = $principal.id
+                displayName = $appName
+                certificateThumbprint = $storedThumbprint
+                certificateExpires = $certificate.NotAfter.ToString('o')
+                # Where the private key actually is. Connect-EntraEnvironment reads this to
+                # decide whether to look in the certificate store or open the vault, so a record
+                # that guessed would send it to the wrong place.
+                keyProtection = $keyProtection
+                vaultName = $(if ($UseSecretStore) { $VaultName } else { $null })
+                secretName = $(if ($UseSecretStore) { $secretName } else { $null })
+                grantedPermissions = @($granted)
+                createdOn = (Get-Date).ToString('o')
+            } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recordPath -Encoding UTF8
+            Write-Verbose "Wrote the credential record to $recordPath"
+        } catch {
+            Write-Warning "Could not write the credential record to ${recordPath}: $($_.Exception.Message)"
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    } finally {
+        if ($null -ne $certificate) {
+            $certificate.Dispose()
         }
     }
-
-    $recordPath = Get-TestCredentialPath -TenantId $connection.TenantId
-    try {
-        [ordered]@{
-            schemaVersion = 1
-            tenantId = $connection.TenantId
-            tenantName = $connection.TenantName
-            applicationObjectId = $application.id
-            clientId = $application.appId
-            servicePrincipalId = $principal.id
-            displayName = $appName
-            certificateThumbprint = $storedThumbprint
-            certificateExpires = $certificate.NotAfter.ToString('o')
-            # Where the private key actually is. Connect-EntraEnvironment reads this to
-            # decide whether to look in the certificate store or open the vault, so a record
-            # that guessed would send it to the wrong place.
-            keyProtection = $keyProtection
-            vaultName = $(if ($UseSecretStore) { $VaultName } else { $null })
-            secretName = $(if ($UseSecretStore) { $secretName } else { $null })
-            grantedPermissions = @($granted)
-            createdOn = (Get-Date).ToString('o')
-        } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recordPath -Encoding UTF8
-        Write-Verbose "Wrote the credential record to $recordPath"
-    } catch {
-        Write-Warning "Could not write the credential record to ${recordPath}: $($_.Exception.Message)"
-    }
-
-    $certificate.Dispose()
 
     if (-not $handover) {
         Write-Warning ("The application was created and consented but has not yet authenticated. Entra sometimes " +
