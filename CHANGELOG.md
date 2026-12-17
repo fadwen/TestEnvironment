@@ -286,7 +286,10 @@ All notable changes to this module are recorded here. Format follows
 - **`New-ADTestEdgeCase` writes an error for every edge case that failed.** A failure was only listed in
   `Errors` of the `-PassThru` result, and one that Active Directory reported without ending the command,
   such as a refused group, policy or policy subject, was not noticed, and the edge case was listed
-  as created. (#353)
+  as created. So was one whose organizational unit could not be made. An object that could not be given
+  the seed tag, which teardown then leaves behind, was only a warning or, when the search for such
+  objects failed, nothing at all. `New-ADTestOUStructure` likewise listed a refused unit as
+  created. (#353)
 
 - **A teardown keeps the credential record of an account that still exists.** With
   `-RemoveCredentialFile`, the Authentik, FreeIPA and Okta teardowns deleted the record and its vault

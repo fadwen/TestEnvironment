@@ -70,7 +70,7 @@
     try {
         $adOrganizationalUnitArgs = @{
             Filter = "DistinguishedName -eq '$fullPath'"
-            ErrorAction = 'SilentlyContinue'
+            ErrorAction = 'Stop'
         }
         if (-not (Get-ADOrganizationalUnit @adOrganizationalUnitArgs)) {
             if ($PSCmdlet.ShouldProcess($fullPath, "Create OU")) {
@@ -83,6 +83,7 @@
                     # containers. adminDescription is base schema and on top, so one attribute
                     # covers organisational units, users, computers and groups alike.
                     OtherAttributes = @{ adminDescription = (Get-ADTestSeedMarker).Tag }
+                    ErrorAction = 'Stop'
                 }
 
                 if ($Unprotected) {
