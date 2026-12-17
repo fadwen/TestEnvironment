@@ -27,7 +27,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Get-AuthentikConnection {
-                @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; AuthType = 'ApiToken'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; CredentialPath = $null }
+                @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; AuthType = 'ApiToken'; Identity = 'akadmin'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; CredentialPath = $null }
             }
             Mock Write-TestMessage { }
             Mock Write-Host { }
@@ -195,10 +195,10 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
             It 'removes the hidden per-user roles Authentik made for a seeded user and for the outpost''s service user, after them, and nobody else''s' {
                 InModuleScope TestEnvironment {
                     $null = Remove-AuthentikEnvironment -Force
-                    $script:Deleted.IndexOf('/core/users/11/') | Should-BeGreaterThan -1
+                    $script:Deleted.IndexOf('/core/users/11/') | Should-BeGreaterThan (-1)
                     $script:Deleted.IndexOf('/rbac/roles/mr-11/') | Should-BeGreaterThan $script:Deleted.IndexOf('/core/users/11/')
                     $outpost = $script:Deleted.IndexOf('/outposts/instances/2d9c22e3-bbb1-4671-aebf-9763e109d4e1/')
-                    $outpost | Should-BeGreaterThan -1
+                    $outpost | Should-BeGreaterThan (-1)
                     $script:Deleted.IndexOf('/rbac/roles/mr-55/') | Should-BeGreaterThan $outpost
                     $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-2/')
                     $script:Deleted | Should-NotContainCollection @('/rbac/roles/mr-99/')
@@ -438,15 +438,22 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                 }
             }
 
-            It 'is removed last when asked, <Order> its hidden role, in a session with <AuthType>' -ForEach @(
-                @{ AuthType = 'ApiToken'; Order = 'before'; Last = '/core/users/99/', '/rbac/roles/mr-99/' }
-                @{ AuthType = 'ServiceAccount'; Order = 'after'; Last = '/rbac/roles/mr-99/', '/core/users/99/' }
+            It 'is removed last when asked, <Order> its hidden role, in a session with <AuthType> of <Identity>' -ForEach @(
+                @{ AuthType = 'ApiToken'; Identity = 'akadmin'; Order = 'before'; Last = '/core/users/99/', '/rbac/roles/mr-99/' }
+                @{ AuthType = 'ServiceAccount'; Identity = 'zz-test-automation'; Order = 'after'
+                    Last = '/rbac/roles/mr-99/', '/core/users/99/'
+                }
+                @{ AuthType = 'ApiToken'; Identity = 'zz-test-automation'; Order = 'after'
+                    Last = '/rbac/roles/mr-99/', '/core/users/99/'
+                }
             ) {
-                InModuleScope TestEnvironment -Parameters @{ AuthType = $AuthType; Last = $Last } {
-                    param($AuthType, $Last)
+                InModuleScope TestEnvironment -Parameters @{ AuthType = $AuthType; Identity = $Identity; Last = $Last } {
+                    param($AuthType, $Identity, $Last)
                     $script:SessionType = $AuthType
+                    $script:SessionUser = $Identity
                     Mock Get-AuthentikConnection {
                         @{ BaseUrl = 'https://auth.example.com'; AuthType = $script:SessionType; Prefix = 'ZZ-TEST-'
+                            Identity = $script:SessionUser
                             SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; CredentialPath = $null
                         }
                     }

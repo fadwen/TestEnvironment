@@ -108,7 +108,11 @@ creation call hands back with a non-expiring api-intent token, since only the la
 as a bearer credential, adds the account to the instance's superuser group, proves the token by calling the API with it, and
 writes the record `Connect-TestEnvironment -ServiceAccount` reads. It is a seeded user in every
 respect but one: teardown keeps it unless you pass `-RemoveServiceAccount`, because it is the
-credential doing the tearing down. Authentik's RBAC could scope it more narrowly; a lab account
+credential doing the tearing down. To rotate the token, connect with an API token of another
+administrator and run `New-TestServiceApp -Force`; a session signed in as the service account is
+refused, because it could not make the new one once the old one is gone. `-Force` deletes the old
+account and then the hidden role Authentik may have made for it, and warns when that role may be
+left behind. Authentik's RBAC could scope it more narrowly; a lab account
 that creates and deletes users, groups, applications, providers and policies needs most of the
 instance anyway, and a superuser is the honest description of that.
 

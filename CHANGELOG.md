@@ -265,6 +265,24 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **Replacing the Authentik service account with `-Force` no longer leaves its hidden role behind.**
+  Authentik can give an account a role named `ak-managed-role--user-<key>`, which stays when the
+  account is deleted, and no teardown finds it afterwards. It now goes with the old account, and one
+  that may be left is named in a warning. A deletion that worked and lost its reply no longer ends the
+  command with the old account gone and no new one. (#357)
+
+- **`New-TestServiceApp -Provider Authentik -Force` refuses to replace the account it is signed in as.**
+  It deleted the account first, which ended the session, and could then not create the new one. It
+  now changes nothing and asks for an API token of another administrator. (#357)
+
+- **`New-TestServiceApp -Provider Authentik` stops at a failure under `-ErrorAction SilentlyContinue`.** It
+  stepped over it, and could replace an existing account without `-Force`, or delete the old account with
+  a vault that could not be used. (#357)
+
+- **The Authentik teardown knows its own account in a session that uses the account's token as an API
+  token.** With `-RemoveServiceAccount` it deleted the account first and could then not remove the
+  account's hidden role. (#357)
+
 - **The Okta teardown no longer reports an object that is gone as a failure.** When Okta, or a gateway in
   front of it, deleted an object and then answered with a server error, the repeated request answered
   404 and the object was listed in `Errors`. It now counts as removed. Replacing the service app
