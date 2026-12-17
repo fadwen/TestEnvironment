@@ -29,6 +29,11 @@
           and its repeat is then answered 404. That 404 is taken as done once the attempts are
           spent, as Invoke-EntraRequest does for a single DELETE: under -RetryOnNotFound the
           attempts first give a replica that has not caught up its time.
+        - After a batch call whose connection dropped, only its GET and DELETE requests are sent
+          again, by the rule Test-TestRequestRetry holds for a single request. A POST, PATCH or
+          PUT in it may have created or changed its object, and Graph lets two groups, devices,
+          applications or units share a name, so it is reported as a failure whose Error says it
+          may have been done, and a run of the step afterwards finds what is there.
 
         Failures are reported rather than thrown. At this volume an individual failure is
         expected - a name collision, a licence refused for a user with no usage location - and
@@ -198,8 +203,24 @@
                 # dropped connection may have come after it ran, so its requests may have done
                 # their work.
                 $batchMayHaveRun = $_.Exception.Data.Contains('EntraMayHaveRun') -and $_.Exception.Data['EntraMayHaveRun']
-                Write-Verbose "Batch call failed, will retry its $($chunk.Count) request(s): $($_.Exception.Message)"
+                $batchStatus = 0
+                if ($_.Exception.Data.Contains('EntraStatusCode')) { $batchStatus = [int]$_.Exception.Data['EntraStatusCode'] }
+                Write-Verbose "Batch call failed: $($_.Exception.Message)"
                 foreach ($envelope in $envelopes) {
+                    $method = "$($envelope.Request.Method)"
+                    if ($batchMayHaveRun -and -not (Test-TestRequestRetry -ErrorRecord $_ -Method $method -StatusCode $batchStatus)) {
+                        $results.Add([PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $envelope.Request.Reference
+                                Success = $false
+                                Status = 0
+                                Body = $null
+                                Error = ('The batch lost its reply, so this ' + $method + ' may have been done ' +
+                                    'and was not sent again. Run the step again to find what exists.')
+                            })
+                        $completed++
+                        continue
+                    }
                     if ($batchMayHaveRun) { $envelope.MayHaveRun = $true }
                     $retryable.Add($envelope)
                 }

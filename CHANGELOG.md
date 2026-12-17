@@ -272,6 +272,14 @@ All notable changes to this module are recorded here. Format follows
   Graph's answer as the inner exception, and so do an unknown `-Scope` permission and a vault that
   cannot be used. (#377)
 
+- **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
+  a batch whose connection dropped, and every request in it was sent again, so a group, device,
+  application or administrative unit could be made a second time under the same name, and a user was
+  reported as failed although it existed. Only the batch's reads and deletions are sent again now;
+  each creation or change in it is reported as failed with an error that says it may have been done,
+  and a later run of the step finds what is there. A batch refused with a server error is still sent
+  again whole, as a single request is. (#369)
+
 - **The Entra teardown no longer reports an object as failed that it deleted.** In a batch, a DELETE
   whose first answer was a server error, or whose batch ended in one or in a dropped connection, may
   already have worked, and its repeat was answered 404 and reported as a failure. That 404 now counts

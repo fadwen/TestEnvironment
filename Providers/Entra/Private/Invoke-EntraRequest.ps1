@@ -241,6 +241,7 @@
                     # that was refused.
                     $failure.Data['EntraMayHaveRun'] = ($statusCode -ge 500 -or ($statusCode -eq 0 -and
                             $_.FullyQualifiedErrorId -notlike 'TestWebRequestRedirectRefused*'))
+                    $failure.Data['EntraStatusCode'] = $statusCode
                     break
                 }
 

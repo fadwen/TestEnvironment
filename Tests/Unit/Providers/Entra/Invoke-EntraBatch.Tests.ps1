@@ -477,6 +477,81 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
             }
         }
 
+        Context 'A batch whose reply was lost' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    $script:Requests = @(
+                        [PSCustomObject]@{ Reference = 'make'; Method = 'POST'; Url = '/groups' }
+                        [PSCustomObject]@{ Reference = 'change'; Method = 'PATCH'; Url = '/groups/1' }
+                        [PSCustomObject]@{ Reference = 'read'; Method = 'GET'; Url = '/groups/2' }
+                        [PSCustomObject]@{ Reference = 'remove'; Method = 'DELETE'; Url = '/groups/3' }
+                    )
+                }
+            }
+
+            It 'sends only its GET and DELETE again after the connection dropped' {
+                InModuleScope TestEnvironment {
+                    # Graph may have run the batch: a second POST would make a second group of the
+                    # same name, and nothing would say so.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $script:SentBatches.Add(@($Body.requests))
+                        if ($script:Pass -eq 1) {
+                            $failure = [System.Exception]::new('Graph POST v1.0/$batch failed: connection reset')
+                            $failure.Data['EntraMayHaveRun'] = $true
+                            $failure.Data['EntraStatusCode'] = 0
+                            throw $failure
+                        }
+                        [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
+                                    [PSCustomObject]@{ id = $_.id; status = 200; body = $null } })
+                        }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request $script:Requests)
+
+                    $script:SentBatches.Count | Should-Be 2
+                    (@($script:SentBatches[1] | ForEach-Object { $_.method }) -join ',') | Should-Be 'GET,DELETE'
+                    $result.Count | Should-Be 4
+                    $notSent = @($result | Where-Object { $_.Reference -in 'make', 'change' })
+                    $notSent.Count | Should-Be 2
+                    $notSent | Should-All { -not $_.Success -and $_.Error -like '*may have been done*' }
+                    @($result | Where-Object { $_.Reference -in 'read', 'remove' -and $_.Success }).Count | Should-Be 2
+                }
+            }
+
+            It 'sends every request again after a <Status>, as the shared rule does for one request' -ForEach @(
+                @{ Status = 503; MayHaveRun = $true }
+                @{ Status = 429; MayHaveRun = $false }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; MayHaveRun = $MayHaveRun } {
+                    param($Status, $MayHaveRun)
+                    $script:Pass = 0
+                    $script:Status = $Status
+                    $script:MayHaveRun = $MayHaveRun
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $script:SentBatches.Add(@($Body.requests))
+                        if ($script:Pass -eq 1) {
+                            $failure = [System.Exception]::new("Graph POST v1.0/`$batch failed with HTTP $script:Status")
+                            $failure.Data['EntraMayHaveRun'] = $script:MayHaveRun
+                            $failure.Data['EntraStatusCode'] = $script:Status
+                            throw $failure
+                        }
+                        [PSCustomObject]@{ responses = @($Body.requests | ForEach-Object {
+                                    [PSCustomObject]@{ id = $_.id; status = 200; body = $null } })
+                        }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request $script:Requests)
+
+                    @($script:SentBatches[1]).Count | Should-Be 4
+                    @($result | Where-Object Success).Count | Should-Be 4
+                }
+            }
+        }
+
         Context 'A DELETE that may already have run' {
 
             It 'takes a 404 as done when the first answer was a server error<Flag>' -ForEach @(
