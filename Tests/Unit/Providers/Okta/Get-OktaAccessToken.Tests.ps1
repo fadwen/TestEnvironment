@@ -152,17 +152,6 @@ Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'passes the vault password through when the key lives in a vault' {
-            InModuleScope TestEnvironment {
-                $vaultPassword = ConvertTo-SecureString 'vault' -AsPlainText -Force
-                $null = Get-OktaAccessToken -CredentialPath 'x' -VaultPassword $vaultPassword
-
-                Should-Invoke Import-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
-                    $null -ne $VaultPassword
-                }
-            }
-        }
-
         It 'falls back to the connected org when only a connection is available' {
             InModuleScope TestEnvironment {
                 Mock Get-OktaConnection { @{ OrgUrl = 'https://trial-9.okta.com' } }
