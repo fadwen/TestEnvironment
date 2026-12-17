@@ -24,6 +24,16 @@ BeforeAll {
     $script:UserRows = @(Import-Csv -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Authentik\Data\AuthentikUsers.csv') -Encoding UTF8)
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'SeededGroupKeys'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
 

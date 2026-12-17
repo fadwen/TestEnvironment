@@ -25,6 +25,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'AdaDirectory', 'NewAda', 'NextApp', 'NextId', 'Now', 'Reads', 'Sent', 'Until'
+        )
+    }
+}
+
 # Exception to TST-01: this suite tests the OneLogin seed steps together and the safety properties
 # they share, which no single step file holds.
 Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {

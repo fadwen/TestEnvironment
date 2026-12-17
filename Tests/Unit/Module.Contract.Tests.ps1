@@ -245,6 +245,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'ContractProbeConnection'
+        )
+    }
+}
+
 
 # Exception to TST-01: this suite tests the module as a whole - the manifest, the exports, provider
 # discovery, the layout and the compiled help - not one file.
@@ -883,48 +893,12 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($unresolved -join ', ') | Should-Be '' -Because 'a mocked command that cannot be resolved adds no names'
         $mockedNames.Count | Should-BeGreaterThan 100
 
-        # An assignment, typed or not, and Set-Variable or New-Variable with -Scope Script all
-        # write the module's scope. A name given to those two as an expression cannot be read.
+        # Tests/Helpers/ModuleScopeWrite.ps1 reads what a test file writes into the module's scope.
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleScopeWrite.ps1')
         $findModuleScopeWrite = {
             param($Ast, $Names)
-            $writes = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
-                    ($node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -in 'Set-Variable', 'New-Variable')
-                }, $true)
-            foreach ($write in $writes) {
-                $name = $null
-                if ($write -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-                    $target = $write.Left
-                    while ($target -is [System.Management.Automation.Language.ConvertExpressionAst]) {
-                        $target = $target.Child
-                    }
-                    if ($target -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                        $target.VariablePath.IsScript) {
-                        $name = $target.VariablePath.UserPath -replace '^script:', ''
-                    }
-                } else {
-                    $bound = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($write, $true)
-                    $scope = $bound.BoundParameters['Scope']
-                    $nameArgument = $bound.BoundParameters['Name']
-                    if ($null -ne $scope -and $null -ne $nameArgument -and
-                        $scope.Value -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
-                        $scope.Value.Value -eq 'Script' -and
-                        $nameArgument.Value -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
-                        $name = $nameArgument.Value.Value
-                    }
-                }
-                if ($null -eq $name -or -not $Names.Contains($name)) { continue }
-                $parent = $write.Parent
-                while ($null -ne $parent) {
-                    if ($parent -is [System.Management.Automation.Language.CommandAst] -and
-                        $parent.GetCommandName() -eq 'InModuleScope') {
-                        '{0}:{1}' -f $name, $write.Extent.StartLineNumber
-                        break
-                    }
-                    $parent = $parent.Parent
-                }
+            foreach ($write in @(Get-TestModuleScopeWrite -Ast $Ast)) {
+                if ($Names.Contains($write.Name)) { '{0}:{1}' -f $write.Name, $write.Line }
             }
         }
 
@@ -952,6 +926,68 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         }
 
         (@($found) -join '; ') | Should-Be ''
+    }
+
+    It 'removes, once its tests have run, every variable a test file writes into the module' {
+        # The run shares one import of the module across its files and shuffles them, so a
+        # variable one file leaves in the module's scope is met by a random file after it: a test
+        # that reads it before its own setup gets another suite's fake rather than an error, and
+        # passes or fails by the seed. A variable the module's own source names is the module's
+        # state, which a file puts back rather than removes, as the connections are.
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleScopeWrite.ps1')
+        $owned = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($source in $script:ModuleSource) {
+            $references = $source.Ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                    $node.VariablePath.IsScript
+                }, $true)
+            foreach ($reference in $references) {
+                $null = $owned.Add(($reference.VariablePath.UserPath -replace '^script:', ''))
+            }
+        }
+        $owned.Contains('EntraConnection') | Should-BeTrue
+
+        # What the reading finds, and what it does not count: a write outside the module, a
+        # removal in a Describe, which can run before a later test writes the name again, and a
+        # mock body, which Pester runs in the module.
+        $readFile = {
+            param([string]$Text)
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($Text, [ref]$null, [ref]$null)
+            $cleaned = @(Get-TestModuleScopeCleanup -Ast $ast)
+            (@(Get-TestModuleScopeWrite -Ast $ast | ForEach-Object { $_.Name } |
+                    Where-Object { $cleaned -notcontains $_ } | Sort-Object -Unique) -join ',')
+        }
+        & $readFile '$script:Outside = 1; InModuleScope TestEnvironment { $script:Inside = 2 }' | Should-Be 'Inside'
+        & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls++ }' | Should-Be 'Calls'
+        & $readFile 'Mock Get-Thing -ModuleName TestEnvironment { $script:Calls = 1 }' | Should-Be 'Calls'
+        & $readFile 'Mock Get-Thing { $script:Calls++ }' | Should-Be ''
+        & $readFile ("InModuleScope TestEnvironment { `$script:A = 1; Set-Variable -Name B -Value 2 -Scope Script }`n" +
+            "AfterAll { InModuleScope TestEnvironment { Remove-Variable -Scope Script -Name @('A', 'B') } }") |
+            Should-Be ''
+        & $readFile ("InModuleScope TestEnvironment { `$script:A = 1 }`n" +
+            "Describe 'x' { AfterAll { InModuleScope TestEnvironment { Remove-Variable -Name A -Scope Script } } }") |
+            Should-Be 'A'
+
+        $testRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Tests'
+        $writing = 0
+        $left = @(
+            foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $written = @(Get-TestModuleScopeWrite -Ast $ast | ForEach-Object { $_.Name } |
+                        Where-Object { -not $owned.Contains($_) } | Sort-Object -Unique)
+                if ($written.Count -eq 0) { continue }
+                $writing++
+                $cleaned = @(Get-TestModuleScopeCleanup -Ast $ast)
+                $missing = @($written | Where-Object { $cleaned -notcontains $_ })
+                if ($missing.Count -gt 0) {
+                    '{0} ({1})' -f $file.FullName.Substring($script:ModuleRoot.Length + 1), ($missing -join ', ')
+                }
+            }
+        )
+
+        $writing | Should-BeGreaterThan 100
+        ($left -join '; ') | Should-Be ''
     }
 
     It 'puts back every provider connection a test file changes in module scope' {

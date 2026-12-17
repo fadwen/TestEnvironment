@@ -25,6 +25,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'AppDeleted', 'CredentialRoot', 'LockedPath', 'NextApp', 'OwnPassword', 'Sent', 'TestLeft'
+        )
+    }
+}
+
 # Exception to TST-01: this suite tests the four files that save, read and remove an app secret
 # record together, as one feature, so no one file name fits it.
 Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {

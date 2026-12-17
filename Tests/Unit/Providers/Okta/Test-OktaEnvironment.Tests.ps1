@@ -24,6 +24,16 @@ BeforeAll {
     $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\Okta\Data'
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'Apps', 'ExpectedPairs', 'Groups', 'LiveObject', 'MembersByGroupId', 'UserRows', 'Users'
+        )
+    }
+}
+
 Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
 
     BeforeEach {

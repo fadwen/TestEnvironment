@@ -192,6 +192,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'Failing', 'HasResult', 'MissingCheck', 'Passing', 'Ran', 'Verdicts', 'Verifications'
+        )
+    }
+}
+
 Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
 
     BeforeEach {
