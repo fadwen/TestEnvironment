@@ -12,8 +12,8 @@
         - Cursor pagination. Okta pages with a Link header, not a page number, so -Paginate
           follows rel="next" until a page comes back empty.
         - 429 handling. The Integrator Free Plan has a low per-minute ceiling and seeding an
-          environment will hit it. Retries honour X-Rate-Limit-Reset when Okta sends it and
-          fall back to exponential backoff when it does not.
+          environment will hit it. Retries honour X-Rate-Limit-Reset when Okta sends it, then
+          Retry-After, and fall back to exponential backoff when neither is there.
         - Readable errors. Okta puts the useful part in errorCauses inside the response body,
           which PowerShell discards by default on both editions.
 
@@ -172,10 +172,11 @@
                     break
                 }
 
-                # Okta answers a 429 with the epoch second the window resets. Prefer it
-                # over guessing, but cap it: a clock skew between here and Okta would
+                # The shared wait, which honours a Retry-After. Okta answers a 429 with the
+                # epoch second the window resets instead, which is preferred over the shared
+                # wait when it is usable, but capped: a clock skew between here and Okta would
                 # otherwise park the run for an arbitrarily long time.
-                $waitSeconds = [Math]::Min(60, [Math]::Pow(2, $attempt))
+                $waitSeconds = Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt
                 try {
                     $resetHeader = $_.Exception.Response.Headers['X-Rate-Limit-Reset']
                     if ($resetHeader) {
@@ -201,8 +202,8 @@
 
         if ($null -ne $failure) {
             # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
-            # stack PowerShell steps over a throw, and from inside the catch it goes on with the loop,
-            # which sent the same request without end. The return ends what would follow here.
+            # stack PowerShell steps over a throw, and from inside the catch it would go on with the
+            # loop and send the same request again. The return ends what would follow here.
             throw $failure
             return
         }

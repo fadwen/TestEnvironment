@@ -277,19 +277,23 @@ All notable changes to this module are recorded here. Format follows
 - **`New-TestServiceApp -Provider Okta -Force -UseSecretStore` checks the vault before it deletes the old
   app.** With a vault that could not be used, the old app was gone and no new one was made. The command
   also asks one question for the whole replacement, where declining only the deletion left two apps
-  with one label. (#367)
+  with one label. A session that is not connected with an SSWS token, which cannot register an app, is
+  now refused before anything is deleted, where it was warned and then lost the old app under
+  `-Force`. (#367)
 
 - **A dropped connection to Entra, PingOne or OneLogin no longer ends a read or a deletion.** The request
   is sent again, as Authentik and Okta already did, so one lost reply no longer lists an object as
   failed that is gone. PingOne also waits out a throttle or a server error, and OneLogin a server
   error; both gave up at the first one. A request that creates or changes something is not repeated
-  after a dropped connection, because it may already have done its work. (#364)
+  after a dropped connection, because it may already have done its work. Every provider now waits as
+  long as a server error's `Retry-After` asks, Okta included, and a OneLogin throttle or token renewal
+  no longer uses up the attempts that `-MaxRetry` gives a server error. (#364)
 
 - **A refused request ends under `-ErrorAction SilentlyContinue` instead of repeating without end.** With an
   expired or under-privileged credential, a command run that way on Authentik, Entra, FreeIPA, Okta or
   OneLogin sent the same request for ever and looked hung. PingOne read the page before it a second
-  time. The same preference also made Entra, Okta and PingOne follow a next-page link to another host,
-  with the credential, although the module refuses such a link. (#368)
+  time. A paged OneLogin listing whose later page was refused returned the pages before it as if they
+  were all there; it now returns nothing, as the other providers do. (#368)
 
 - **The AD seed no longer takes over a Group Policy object that somebody else made.** A policy named
   `ZZ-TEST-Deny Service Account Logon` was linked to the seeded devices and had all its security settings
@@ -872,6 +876,10 @@ All notable changes to this module are recorded here. Format follows
   a teardown shows. (#226)
 
 ### Security
+
+- **Entra, Okta and PingOne no longer follow a next-page link to another host under
+  `-ErrorAction SilentlyContinue`.** The module refuses such a link, but that preference stepped over
+  the refusal and the next page was requested from the other host with the credential. (#368)
 
 - **Okta teardown no longer deletes a policy, network zone, trusted origin, event hook, group rule
   or user type for its name alone.** Anything named like a seeded object was deleted, so a real
