@@ -38,6 +38,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 ApiHost = 'api.pingone.com'
             }
             Mock Get-PingOneAccessToken { 'test-token' }
+            Mock Start-Sleep { }
 
             # Builds what Invoke-WebRequest hands back for a JSON body. Content is decoded as
             # ISO-8859-1 on purpose - 28591, spelled by number because .NET Framework has no Latin1

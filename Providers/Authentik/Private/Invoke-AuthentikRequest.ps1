@@ -47,7 +47,8 @@ function Invoke-AuthentikRequest {
         sent again and answered that way.
 
     .PARAMETER MaxRetry
-        Attempts before a 429 or 5xx is reported as a failure.
+        Attempts before a 429, a 5xx or, for a GET or a DELETE, a dropped connection is reported as
+        a failure.
 
     .INPUTS
         None.
@@ -167,17 +168,7 @@ function Invoke-AuthentikRequest {
                     return $null
                 }
 
-                # A throttle or a server error is retried for every verb. A transport
-                # failure with no status at all - a dropped connection, a tunnel hiccup -
-                # is retried only for the verbs that are safe to repeat: a GET reads the
-                # same thing twice, a DELETE that already happened answers 404, but a POST
-                # repeated after a lost response creates a second object.
-                #
-                # A refused redirect has no status either, and is not a transport failure:
-                # the server answered, and asking again gets the same answer.
-                $redirectRefused = $_.FullyQualifiedErrorId -like 'TestWebRequestRedirectRefused*'
-                $retryable = ($statusCode -eq 429 -or $statusCode -ge 500) -or
-                ($statusCode -eq 0 -and -not $redirectRefused -and $Method -in 'GET', 'DELETE')
+                $retryable = Test-TestRequestRetry -ErrorRecord $_ -Method $Method -StatusCode $statusCode
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # The constructor takes the message and the inner exception as two
                     # arguments, so the caller can read the original failure from
@@ -190,17 +181,7 @@ function Invoke-AuthentikRequest {
                     break
                 }
 
-                $waitSeconds = [Math]::Min(60, [Math]::Pow(2, $attempt))
-                try {
-                    $retryAfter = $_.Exception.Response.Headers['Retry-After']
-                    if ($retryAfter) {
-                        $fromHeader = [int](@($retryAfter)[0])
-                        if ($fromHeader -gt 0) { $waitSeconds = [Math]::Min(60, $fromHeader) }
-                    }
-                } catch {
-                    Write-Verbose 'No usable Retry-After header; backing off instead.'
-                }
-
+                $waitSeconds = Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt
                 $reason = if ($statusCode) {
                     "returned HTTP $statusCode"
                 } else {

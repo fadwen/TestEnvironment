@@ -27,6 +27,9 @@ function Invoke-OneLoginRequest {
           that is reported rather than slept through, because a seed that stops for most of an
           hour without saying so looks hung.
 
+        - A server error is waited out and the request is sent again, and so is a GET or a DELETE
+          whose connection dropped. Test-TestRequestRetry decides.
+
         - Callers that expect a particular failure - a lookup that may find nothing, a delete of
           something already gone - name the HTTP status in -IgnoreStatus and get $null back.
           OneLogin's error names are too broad to key on: a 400 BadRequestError covers an invalid
@@ -57,6 +60,10 @@ function Invoke-OneLoginRequest {
 
     .PARAMETER Connection
         The connection to use. Defaults to the session's.
+
+    .PARAMETER MaxRetry
+        Attempts before a 5xx or, for a GET or a DELETE, a dropped connection is reported as a
+        failure. A 429 has its own limit of three waits.
 
     .INPUTS
         None.
@@ -108,7 +115,11 @@ function Invoke-OneLoginRequest {
         [int[]]$IgnoreStatus = @(),
 
         [Parameter()]
-        [hashtable]$Connection
+        [hashtable]$Connection,
+
+        [Parameter()]
+        [ValidateRange(1, 10)]
+        [int]$MaxRetry = 5
     )
 
     $activeConnection = $Connection
@@ -119,6 +130,7 @@ function Invoke-OneLoginRequest {
     $requestMethod = $Method
     $requestBody = $Body
     $ignoredStatus = $IgnoreStatus
+    $attemptLimit = $MaxRetry
 
     $base = if ($Path.StartsWith('/')) {
         'https://{0}{1}' -f $activeConnection.ApiHost, $Path
@@ -146,6 +158,9 @@ function Invoke-OneLoginRequest {
         param([string]$Uri)
         $renewed = $false
         $throttled = 0
+        # Counts only the sends the shared retry rule decides on. The token renewal and the
+        # throttle have counts of their own, so neither uses up the attempts -MaxRetry gives.
+        $attempt = 1
         while ($true) {
             $arguments = @{
                 Method = $requestMethod
@@ -185,6 +200,22 @@ function Invoke-OneLoginRequest {
                         Start-Sleep -Seconds $wait
                         continue
                     }
+                }
+
+                # The throttle has its own count and wait above, because its reset can be an hour away.
+                if ($detail.Status -ne 429 -and $attempt -lt $attemptLimit -and
+                    (Test-TestRequestRetry -ErrorRecord $_ -Method $requestMethod -StatusCode $detail.Status)) {
+                    $waitSeconds = Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt
+                    $reason = if ($detail.Status) {
+                        "returned HTTP $($detail.Status)"
+                    } else {
+                        "could not be reached ($($detail.Message))"
+                    }
+                    Write-Warning ("OneLogin $reason for $Method $Path. " +
+                        "Retrying in $waitSeconds second(s) (attempt $attempt of $attemptLimit).")
+                    Start-Sleep -Seconds $waitSeconds
+                    $attempt++
+                    continue
                 }
 
                 if ($null -eq $failure) {

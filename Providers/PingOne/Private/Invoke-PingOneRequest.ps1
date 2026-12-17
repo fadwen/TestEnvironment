@@ -34,6 +34,9 @@
           something already gone - name the PingOne code in -IgnoreError and get $null back.
           Anything else is thrown.
 
+        - A throttle and a server error are waited out and the request is sent again, and so is a GET
+          or a DELETE whose connection dropped. Test-TestRequestRetry decides.
+
         Written for Windows PowerShell 5.1 as well as 7, following the HTTP encoding invariant in
         CLAUDE.md: bodies go out as UTF-8 bytes, responses are decoded from their raw bytes as
         UTF-8 whatever charset they declare, TLS 1.2 is added on the Desktop edition, and the
@@ -63,6 +66,10 @@
 
     .PARAMETER Connection
         The connection to use. Defaults to the session's.
+
+    .PARAMETER MaxRetry
+        Attempts before a 429, a 5xx or, for a GET or a DELETE, a dropped connection is reported as
+        a failure.
 
     .INPUTS
         None.
@@ -114,7 +121,11 @@
         [string[]]$IgnoreError = @(),
 
         [Parameter()]
-        [hashtable]$Connection
+        [hashtable]$Connection,
+
+        [Parameter()]
+        [ValidateRange(1, 10)]
+        [int]$MaxRetry = 5
     )
 
     $activeConnection = $Connection
@@ -139,40 +150,60 @@
     $collected = [System.Collections.Generic.List[object]]::new()
 
     while ($true) {
-        # Encoding, TLS and the progress bar are Invoke-TestWebRequest's job: the body goes
-        # out as UTF-8 bytes and the response comes back decoded from its raw bytes, which is
-        # what Windows PowerShell 5.1 got wrong here when this function did it itself.
-        $arguments = @{
-            Method = $Method
-            Uri = $uri
-            Headers = @{
-                Authorization = 'Bearer {0}' -f (Get-PingOneAccessToken -Connection $activeConnection -AsPlainText)
-            }
-        }
-        if ($null -ne $Body) { $arguments['Body'] = $Body }
+        $attempt = 0
         $response = $null
         $failure = $null
-        try {
-            Write-Verbose "PingOne $Method $uri"
-            $response = Invoke-TestWebRequest @arguments
-        } catch {
-            $detail = Get-PingOneErrorDetail -ErrorRecord $_
 
-            if ($detail.Code -and $IgnoreError -contains $detail.Code) {
-                Write-Verbose "PingOne $Method $Path answered $($detail.Code), which the caller asked to ignore"
-                return $null
+        while ($true) {
+            $attempt++
+            # Encoding, TLS and the progress bar are Invoke-TestWebRequest's job: the body goes
+            # out as UTF-8 bytes and the response comes back decoded from its raw bytes, which is
+            # what Windows PowerShell 5.1 got wrong here when this function did it itself.
+            $arguments = @{
+                Method = $Method
+                Uri = $uri
+                Headers = @{
+                    Authorization = 'Bearer {0}' -f (Get-PingOneAccessToken -Connection $activeConnection -AsPlainText)
+                }
             }
+            if ($null -ne $Body) { $arguments['Body'] = $Body }
+            try {
+                Write-Verbose "PingOne $Method $uri (attempt $attempt)"
+                $response = Invoke-TestWebRequest @arguments
+                break
+            } catch {
+                $detail = Get-PingOneErrorDetail -ErrorRecord $_
 
-            # No status when no response arrived, or when a redirect was refused.
-            $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
-            $message = 'PingOne {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
-            $failure = [System.Exception]::new($message, $_.Exception)
+                if ($detail.Code -and $IgnoreError -contains $detail.Code) {
+                    Write-Verbose "PingOne $Method $Path answered $($detail.Code), which the caller asked to ignore"
+                    return $null
+                }
+
+                $retryable = Test-TestRequestRetry -ErrorRecord $_ -Method $Method -StatusCode $detail.Status
+                if (-not $retryable -or $attempt -ge $MaxRetry) {
+                    # No status when no response arrived, or when a redirect was refused.
+                    $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
+                    $message = 'PingOne {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
+                    $failure = [System.Exception]::new($message, $_.Exception)
+                    break
+                }
+
+                $waitSeconds = Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt
+                $reason = if ($detail.Status) {
+                    "returned HTTP $($detail.Status)"
+                } else {
+                    "could not be reached ($($detail.Message))"
+                }
+                Write-Warning ("PingOne $reason for $Method $Path. " +
+                    "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
+                Start-Sleep -Seconds $waitSeconds
+            }
         }
 
         if ($null -ne $failure) {
             # Raised here and not in the catch. With SilentlyContinue from any caller and no try up the
-            # stack PowerShell steps over a throw, and from inside the catch it would go on below with
-            # the page before this one. The return ends the request instead.
+            # stack PowerShell steps over a throw, and from inside the catch it would go on with the
+            # loop and send the same request again. The return ends what would follow here.
             throw $failure
             return
         }

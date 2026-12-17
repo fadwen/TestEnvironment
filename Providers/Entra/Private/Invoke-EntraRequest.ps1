@@ -25,6 +25,8 @@
           return 404. This is real and reproducible, so -RetryOnNotFound turns that specific
           case into a bounded retry rather than a spurious failure. It is opt-in, because
           for a read a 404 usually means what it says.
+        - Lost replies. A GET or a DELETE whose connection dropped is sent again. When a repeated
+          DELETE is answered 404, the first one worked, and that is success.
         - Readable errors. Graph puts the diagnosis and the request id in the response body,
           which PowerShell discards on both editions.
 
@@ -71,8 +73,11 @@
         Connection to use instead of the module's active one
 
     .PARAMETER MaxRetry
-        Attempts made against a throttle, a server error, a 404 under -RetryOnNotFound, or a 4xx
-        whose text matches -RetryOnErrorMatch
+        Attempts made against a throttle, a server error, a GET or a DELETE whose connection
+        dropped before the answer arrived, a 404 under -RetryOnNotFound, or a 4xx whose text
+        matches -RetryOnErrorMatch. A DELETE that was sent again after a lost answer and is then
+        answered 404 is taken as done, because the first one deleted it; under -RetryOnNotFound
+        only once these attempts have given replication its time.
 
     .INPUTS
         None.
@@ -168,6 +173,7 @@
         $renewed = $false
         $response = $null
         $failure = $null
+        $replyLost = $false
 
         while ($true) {
             $attempt++
@@ -209,10 +215,19 @@
 
                 $isClientError = $statusCode -ge 400 -and $statusCode -lt 500
                 $matchesRetryText = $RetryOnErrorMatch -and $isClientError -and $detail -match $RetryOnErrorMatch
-                $retryable = ($statusCode -eq 429 -or $statusCode -ge 500 -or
+                $sendAgain = Test-TestRequestRetry -ErrorRecord $_ -Method $Method -StatusCode $statusCode
+                $retryable = ($sendAgain -or
                     ($RetryOnNotFound -and $statusCode -eq 404) -or $matchesRetryText)
 
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
+                    # A DELETE whose reply was lost may have worked, and the repeat is then
+                    # answered 404. With -RetryOnNotFound the attempts above have first given
+                    # replication its time.
+                    if ($replyLost -and $statusCode -eq 404) {
+                        Write-Verbose "Graph $Method $Path answered HTTP 404 to a repeat, so the object is gone"
+                        return $null
+                    }
+
                     # The constructor takes the message and the inner exception as two
                     # arguments, so the caller can read the original failure from
                     # InnerException.
@@ -223,22 +238,17 @@
                     break
                 }
 
-                # Graph sends Retry-After in seconds on a 429. Prefer it over guessing,
-                # but cap it so a malformed header cannot park the run for an hour.
-                $waitSeconds = [Math]::Min(60, [Math]::Pow(2, $attempt))
-                try {
-                    $retryAfter = $_.Exception.Response.Headers['Retry-After']
-                    if ($retryAfter) {
-                        $parsed = 0
-                        if ([int]::TryParse((@($retryAfter)[0]), [ref]$parsed) -and $parsed -gt 0) {
-                            $waitSeconds = [Math]::Min(60, $parsed)
-                        }
-                    }
-                } catch {
-                    Write-Verbose "No usable Retry-After header; backing off instead."
+                if ($Method -eq 'DELETE' -and ($statusCode -eq 0 -or $statusCode -ge 500)) {
+                    $replyLost = $true
                 }
 
-                Write-Warning ("Graph returned HTTP $statusCode for $Method $Path. " +
+                $waitSeconds = Get-TestRetryDelay -ErrorRecord $_ -Attempt $attempt
+                $reason = if ($statusCode) {
+                    "returned HTTP $statusCode"
+                } else {
+                    "could not be reached ($($_.Exception.Message))"
+                }
+                Write-Warning ("Graph $reason for $Method $Path. " +
                     "Retrying in $waitSeconds second(s) (attempt $attempt of $MaxRetry).")
                 Start-Sleep -Seconds $waitSeconds
             }
