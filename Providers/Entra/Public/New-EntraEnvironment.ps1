@@ -35,7 +35,7 @@
         warnings that each say the same thing in Graph's words. A tenant whose licences could not
         be read gets every step, and -IncludeUnlicensed attempts them regardless.
 
-        This creates roughly 1,190 objects. Everything that can be sent
+        This creates roughly 500 objects. Everything that can be sent
         through Graph's $batch endpoint is, in chunks of twenty, which is the difference
         between a run of a few minutes and a run of well over an hour.
 

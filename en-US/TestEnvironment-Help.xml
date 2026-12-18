@@ -7543,7 +7543,7 @@ other means, is reused, so its owner and unit stay as the data describes them.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>DeviceKey</maml:name>
         <maml:description>
-          <maml:para>Creates only the named devices, by their Key column. Defaults to all of them.</maml:para>
+          <maml:para>Acts only on the named devices, by their Key column. Defaults to all of them.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -7553,7 +7553,7 @@ other means, is reused, so its owner and unit stay as the data describes them.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the devices created and the ones found already present</maml:para>
+          <maml:para>Returns the seeded devices found in the tenant</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -7571,7 +7571,7 @@ other means, is reused, so its owner and unit stay as the data describes them.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>SkipOwners</maml:name>
         <maml:description>
-          <maml:para>Creates the devices but assigns no registered owners</maml:para>
+          <maml:para>Places the devices in their unit but sets no registered owners</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -7580,7 +7580,7 @@ other means, is reused, so its owner and unit stay as the data describes them.</
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="1" aliases="none">
         <maml:name>Tier</maml:name>
         <maml:description>
-          <maml:para>Creates only Core rows (the designed states) or only Bulk rows (the volume).</maml:para>
+          <maml:para>Acts only on Core rows (the designed states) or only on Bulk rows (the volume).</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
