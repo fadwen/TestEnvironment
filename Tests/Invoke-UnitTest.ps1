@@ -63,7 +63,7 @@ workflow enforces. It is ignored without -Coverage.
 The time budget of the run in seconds. A run that takes longer writes a warning, and one that
 takes more than a quarter longer fails. The default is the number of tests that ran times the
 time measured on CI for the running edition of PowerShell, 0.18 seconds a test on PowerShell 7
-and 0.20 on Windows PowerShell, which is 846 and 940 seconds for 4,700 tests. The time is
+and 0.20 on Windows PowerShell, which is 1,152 and 1,280 seconds for 6,400 tests. The time is
 Pester's own duration, the one the summary line prints. 0 turns the check off, for a
 workstation that is slower than the CI runners. With -Path or -TagFilter the default is 0,
 because the time for a test was measured on the whole suite.
@@ -205,7 +205,7 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
 # both are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
-# The standards give a unit suite 30 seconds (TST-47). This suite has about 4,700 tests and runs
+# The standards give a unit suite 30 seconds (TST-47). This suite has about 6,400 tests and runs
 # for minutes, so the budget is measured on CI instead. The figure is Pester's own duration, the
 # "in S seconds" line this script prints; the step time the Actions page shows is larger, by the
 # import and, with -Coverage, by building the coverage report, so it is not the figure to measure.
@@ -215,6 +215,11 @@ $failures = [System.Collections.Generic.List[string]]::new()
 # seconds a test on 7.6, median 0.096, and 0.069 to 0.199 on 5.1, median 0.122. The slowest of
 # both came on 2026-12-17, when every test file of a run took about twice as long as on another
 # runner the same day, so the spread is the runner a job lands on and not the suite.
+# The suite did get slower as well. The median rose from 0.077 on 7.6 and 0.100 on 5.1, and the
+# fastest run from 0.060 seconds a test on 2026-12-13 to 0.068 on 2026-12-17, a rise on the best
+# runner both times. Most of it is a few files: the contract tests, which parse every shipped
+# file and so grow with the source rather than their own count, and AD test files that run a step
+# over the whole seed data (#389). The rest of the median's rise is the runners.
 # The budget is a time for each test, 0.18 seconds on 7.6 and 0.20 on 5.1, the slowest run,
 # times the tests that ran, and the run fails a quarter over it. It was 0.12 and 0.15, measured
 # from 2026-12-08 to 2026-12-12, and 12 of the 7.6 jobs and 13 of the 5.1 jobs above failed it
