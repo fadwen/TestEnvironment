@@ -142,7 +142,7 @@ The Authentik seed result, when -PassThru is mirrored through and supplied: Corr
 
 The Entra seed result, when -PassThru is mirrored through and supplied: TenantId, TenantName, Prefix, UpnSuffix, TotalCount, and Steps, where each step has Step, Status, Count, Items, Error, Errors and Reason. Nothing is written to the pipeline without -PassThru.
 
-The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users and Devices write only what they created, so on a re-run Users reports 0.
+The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users writes only what it created, so on a re-run Users reports 0.
 
 The result is written before the errors the steps passed on. Under -ErrorAction Stop the first of those errors ends the command, so a command further down the pipeline has received the result by then, while a variable assigned from the call is not assigned and keeps whatever it held before, which in a retry loop is the result of the previous run. To stop and still have the result, name a variable with -OutVariable, which is filled before the error ends the command, or pipe the call to the command that reads it. -ErrorAction Continue gives the result and the errors both and does not stop.
 

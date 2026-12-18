@@ -41,13 +41,33 @@
 
     Write-Verbose "Creating $($definitions.Count) device(s)"
 
+    # Looked for first, as groups are. Each create sends a new deviceId, and whether Graph
+    # refuses a second device with the same alternativeSecurityIds key or makes it has not been
+    # observed: a refusal would fail every re-run, and an acceptance would double the devices.
+    # A device found by its seeded name is reused, so neither can happen, and its owner and its
+    # unit are put back below if they were lost.
+    $existingByName = @{}
+    foreach ($device in (Get-EntraSeededObject -Type Devices -Connection $connection)) {
+        $existingByName[$device.displayName] = $device
+    }
+    if ($existingByName.Count -gt 0) {
+        Write-Verbose "$($existingByName.Count) seeded device(s) already exist and will be reused"
+    }
+
     # --- Phase 1: create ---------------------------------------------------------------
     $createRequests = [System.Collections.Generic.List[object]]::new()
     $definitionByKey = @{}
+    $idByKey = @{}
 
     foreach ($definition in $definitions) {
         $displayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
         $definitionByKey[$definition.Key] = $definition
+
+        if ($existingByName.ContainsKey($displayName)) {
+            Write-Verbose "Device '$displayName' already exists; reusing it"
+            $idByKey[$definition.Key] = $existingByName[$displayName].id
+            continue
+        }
 
         if (-not $PSCmdlet.ShouldProcess($displayName, 'Create device')) { continue }
 
@@ -75,28 +95,31 @@
             })
     }
 
-    if ($createRequests.Count -eq 0) {
+    if ($createRequests.Count -eq 0 -and $idByKey.Count -eq 0) {
         Write-TestProgress -Activity 'Seeding devices' -Completed -ShowProgress:$ShowProgress
         return
     }
 
-    $batchArgs = @{
-        Request = $createRequests.ToArray()
-        Connection = $connection
-        Activity = 'Seeding devices'
-        ShowProgress = $ShowProgress
-    }
-    $createResults = @(Invoke-EntraBatch @batchArgs)
-
-    $idByKey = @{}
-    foreach ($result in $createResults) {
-        if ($result.Success -and $result.Body.id) {
-            $idByKey[$result.Reference] = $result.Body.id
-        } else {
-            Write-Error "Could not create device '$($result.Reference)': $($result.Error)"
+    if ($createRequests.Count -gt 0) {
+        $batchArgs = @{
+            Request = $createRequests.ToArray()
+            Connection = $connection
+            Activity = 'Seeding devices'
+            ShowProgress = $ShowProgress
         }
+        $createResults = @(Invoke-EntraBatch @batchArgs)
+
+        $created = 0
+        foreach ($result in $createResults) {
+            if ($result.Success -and $result.Body.id) {
+                $idByKey[$result.Reference] = $result.Body.id
+                $created++
+            } else {
+                Write-Error "Could not create device '$($result.Reference)': $($result.Error)"
+            }
+        }
+        Write-Verbose "Created $created of $($createRequests.Count) device(s)"
     }
-    Write-Verbose "Created $($idByKey.Count) of $($createRequests.Count) device(s)"
 
     # --- Phase 2: registered owners ----------------------------------------------------
     if (-not $SkipOwners -and $idByKey.Count -gt 0) {
@@ -127,7 +150,11 @@
             Write-Warning "$missingOwners device(s) named an owner that does not exist and were left unowned."
         }
 
-        if ($ownerRequests.Count -gt 0) {
+        # Asked once for the batch, because a device that was reused was not asked about when it
+        # was found, and -WhatIf must still send nothing.
+        $ownerTarget = "$($ownerRequests.Count) device(s)"
+        if ($ownerRequests.Count -gt 0 -and
+            $PSCmdlet.ShouldProcess($ownerTarget, "Set $($ownerRequests.Count) registered owner(s)")) {
             # -RetryOnNotFound because a device is reliably not addressable for its owner
             # reference for a few seconds after the create returns.
             $batchArgs = @{

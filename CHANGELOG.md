@@ -276,6 +276,12 @@ All notable changes to this module are recorded here. Format follows
   followed by "Bootstrap complete", and under `-Force` the old record went on naming the deleted app.
   Every error after the application exists names it and says that `-Force` replaces it. (#377)
 
+- **A re-run of the Entra Devices step reuses the devices it made before.** Each run sent new devices
+  with the keys of the last, so a re-run on a tenant that may write devices either failed for every
+  device or made a second set. Devices are now looked for by their seeded name first, as groups are,
+  and the ones found are returned and given their registered owner and administrative unit again. The
+  step's count includes them, and `-WhatIf` sets no owner on them. (#298)
+
 - **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
   a batch whose connection dropped, and every request in it was sent again, so a group or a device could
   be made a second time under the same name. Now only the requests in it that give the same result

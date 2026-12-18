@@ -45,6 +45,10 @@ alternativeSecurityIds.key must be a base64 string. Passing raw bytes makes Conv
 JSON array, and Graph rejects it with an OData error about a StartArray node that names neither the
 property nor the reason.
 
+A device that already exists under its seeded name is reused rather than created again, so a re-run
+makes no second set. Its registered owner is set and it is placed in the Devices administrative unit
+again, which puts either back if it was lost.
+
 ## EXAMPLES
 
 ### Example 1: Creates every device object and assigns its owner
@@ -124,7 +128,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created devices
+Returns the devices created and the ones found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -245,7 +249,7 @@ This command does not accept pipeline input.
 
 ### EntraDevice
 
-One object per device created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per device created or found already present, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

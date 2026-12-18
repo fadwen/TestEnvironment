@@ -58,12 +58,12 @@
         step.
 
         Re-running over an existing environment is safe but not a no-op. Administrative units,
-        groups, guest users, applications, directory extensions, custom roles, role
+        groups, devices, guest users, applications, directory extensions, custom roles, role
         eligibilities, named locations, authentication strengths and Conditional Access
         policies are looked for first, and the ones that exist are returned rather than
         created again. Users are not looked for: every create is sent, a user whose
         userPrincipalName already exists is taken as present, and the step reports 0 created
-        without an error. Devices are not looked for either. Memberships, owners, assignments
+        without an error. Memberships, owners, assignments
         and a group licence that already exist are recognised and skipped quietly. To rebuild
         cleanly, tear down first with -PurgeRecycleBin, because a soft-deleted group keeps its
         name reserved for thirty days and the re-seed will collide with it.
@@ -85,8 +85,8 @@
         Returns a summary of each step. Status is Completed, Failed or Skipped, and Errors holds
         every error a failed step wrote or threw, with Error the first of them. A step's Count
         is the number of objects it wrote: most steps write the objects they found already
-        present as well as those they created, while Users and Devices write only what they
-        created, so on a re-run Users reports 0.
+        present as well as those they created, while Users writes only what it created, so on a
+        re-run Users reports 0.
 
     .INPUTS
         None.
