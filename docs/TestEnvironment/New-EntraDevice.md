@@ -13,7 +13,7 @@ title: New-EntraDevice
 
 ## SYNOPSIS
 
-Creates the seeded device objects defined in Data\EntraDevices.csv
+Restores the owners and unit of the seeded devices, which Graph cannot create
 
 ## SYNTAX
 
@@ -26,32 +26,23 @@ New-EntraDevice [[-DeviceKey] <string[]>] [[-Tier] <string[]>] [-SkipOwners] [-S
 
 ## DESCRIPTION
 
-Creates around seven hundred device objects spanning compliant, non-compliant, unmanaged, mobile,
-orphaned and disabled, so that device-conditioned policy and device inventory reporting have
-something to disagree about at a realistic size.
+Looks for the seeded devices described in Data\EntraDevices.csv, sets the registered owner of
+each one that exists and places it in the Devices administrative unit, which puts either back if it
+was lost. It creates no device.
 
-These are directory objects, not registered devices, and the distinction bounds what they are good
-for. A real device object is created by a device actually joining or registering, which produces a
-certificate and a hardware identity. One created through Graph has neither. It is enough to be found
-by a report, counted in an inventory, owned by a user and named by a group membership rule. It is
-not enough to sign in from, so a Conditional Access evaluation will never see one of these as the
-device in play.
+Graph creates a device only for one of Microsoft's own applications. Any other caller is refused,
+whether it connects as an application with Device.ReadWrite.All or as a signed-in administrator with
+Directory.AccessAsUser.All: POST /devices answers 403 "Only first-party applications can write
+alternative security identifiers on devices", and a body without alternativeSecurityIds answers 400
+because the property is required. The devices the data describes and the tenant does not hold are
+skipped with one warning that names the first three, rather than refused one by one.
 
-Two properties do not behave as the API surface implies. Verified against a live tenant: trustType
-and profileType are accepted in the create body and silently come back empty, because Entra sets
-them from the registration that never happened. isCompliant, isManaged and accountEnabled do stick.
-
-alternativeSecurityIds.key must be a base64 string. Passing raw bytes makes ConvertTo-Json emit a
-JSON array, and Graph rejects it with an OData error about a StartArray node that names neither the
-property nor the reason.
-
-A device that already exists under its seeded name is reused rather than created again, so a re-run
-makes no second set. Its registered owner is set and it is placed in the Devices administrative unit
-again, which puts either back if it was lost.
+A device found under its seeded name, for example one created before Graph closed this, or by
+other means, is reused, so its owner and unit stay as the data describes them.
 
 ## EXAMPLES
 
-### Example 1: Creates every device object and assigns its owner
+### Example 1: Restores the owner and unit of every seeded device
 
 ```powershell
 New-EntraDevice
@@ -61,7 +52,7 @@ Output: None
 
 Use case: Called by New-TestEnvironment with Entra the connected provider
 
-### Example 2: Creates only the six designed device states
+### Example 2: Restores only the six designed device states
 
 ```powershell
 New-EntraDevice -Tier Core
@@ -69,17 +60,17 @@ New-EntraDevice -Tier Core
 
 Output: None
 
-Use case: A fast rebuild when seven hundred machines are not what you are testing
+Use case: A fast repair when seven hundred machines are not what you are testing
 
-### Example 3: Creates two specific devices with no owner
+### Example 3: Returns two specific devices without touching their owners
 
 ```powershell
 New-EntraDevice -DeviceKey win-noncompliant, mac-unmanaged -SkipOwners -PassThru
 ```
 
-Output: The two device objects.
+Output: The two device objects, for each of them that exists.
 
-Use case: Reproducing the ownerless-device case a compliance report has to handle.
+Use case: Checking which designed devices a tenant holds.
 
 ## PARAMETERS
 
@@ -107,7 +98,7 @@ HelpMessage: ''
 
 ### -DeviceKey
 
-Creates only the named devices, by their Key column. Defaults to all of them.
+Acts only on the named devices, by their Key column. Defaults to all of them.
 
 ```yaml
 Type: System.String[]
@@ -128,7 +119,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the devices created and the ones found already present
+Returns the seeded devices found in the tenant
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -170,7 +161,7 @@ HelpMessage: ''
 
 ### -SkipOwners
 
-Creates the devices but assigns no registered owners
+Places the devices in their unit but sets no registered owners
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -191,7 +182,7 @@ HelpMessage: ''
 
 ### -Tier
 
-Creates only Core rows (the designed states) or only Bulk rows (the volume).
+Acts only on Core rows (the designed states) or only on Bulk rows (the volume).
 
 ```yaml
 Type: System.String[]
@@ -249,7 +240,7 @@ This command does not accept pipeline input.
 
 ### EntraDevice
 
-One object per device created or found already present, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per seeded device found in the tenant, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

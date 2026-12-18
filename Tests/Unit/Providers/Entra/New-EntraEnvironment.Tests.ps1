@@ -571,27 +571,38 @@ Describe 'New-EntraEnvironment with real step functions' -Tag 'Unit' {
                     [PSCustomObject]@{
                         Key = $key; DisplayName = "Device $key"; OperatingSystem = 'Windows'
                         OperatingSystemVersion = '10.0.26100'; IsCompliant = 'TRUE'; IsManaged = 'TRUE'
-                        AccountEnabled = 'TRUE'; RegisteredOwner = ''; Tier = 'Core'; Purpose = 'x'
+                        AccountEnabled = 'TRUE'; RegisteredOwner = "o$key"; Tier = 'Core'; Purpose = 'x'
                     }
                 }
             }
 
-            # One seeded user sits outside its unit, so the containment step has a placement to make.
+            # The devices exist, because the module cannot create one, and the seeded users that
+            # own them sit outside their unit, so the containment step has placements to make.
             Mock Get-EntraSeededObject {
                 switch ($Type) {
                     'AdministrativeUnits' {
                         [PSCustomObject]@{ id = 'au-users'; displayName = 'ENTRALAB-Users' }
                         [PSCustomObject]@{ id = 'au-devices'; displayName = 'ENTRALAB-Devices' }
                     }
-                    'Users' { [PSCustomObject]@{ id = 'user-outside'; userPrincipalName = 'ENTRALAB-a@contoso.onmicrosoft.com' } }
+                    'Users' {
+                        foreach ($key in 'd1', 'd2', 'd3') {
+                            [PSCustomObject]@{ id = "user-o$key"; userPrincipalName = "ENTRALAB-o$key@contoso.onmicrosoft.com" }
+                        }
+                    }
+                    'Devices' {
+                        foreach ($key in 'd1', 'd2', 'd3') {
+                            [PSCustomObject]@{ id = "id-$key"; displayName = "ENTRALAB-Device $key" }
+                        }
+                    }
                 }
             }
             Mock Invoke-EntraRequest { }
 
-            # Graph refuses the first two devices and creates the third; every placement succeeds.
+            # Graph refuses the owners of the first two devices and sets the third's; every
+            # placement succeeds.
             Mock Invoke-EntraBatch {
                 foreach ($item in $Request) {
-                    $refused = $item.Url -eq '/devices' -and $item.Reference -ne 'd3'
+                    $refused = $item.Url -like '*/registeredOwners/*' -and $item.Reference -ne 'd3'
                     [PSCustomObject]@{
                         PSTypeName = 'EntraBatchResult'
                         Reference = $item.Reference
@@ -631,20 +642,19 @@ Describe 'New-EntraEnvironment with real step functions' -Tag 'Unit' {
 
                 $devices = @($result.Steps | Where-Object { $_.Step -eq 'Devices' })
                 $devices[0].Status | Should-Be 'Failed'
-                $devices[0].Count | Should-Be 1
-                @($devices[0].Errors) | Should-BeCollection -Count 2
-                $devices[0].Errors[0] | Should-Be "Could not create device 'd1': Authorization_RequestDenied"
-                $devices[0].Errors[1] | Should-Be "Could not create device 'd2': Authorization_RequestDenied"
+                $devices[0].Count | Should-Be 3
+                @($devices[0].Errors) | Should-BeCollection -Count 1
+                $devices[0].Errors[0] | Should-Be '2 device owner(s) could not be set. First error: Authorization_RequestDenied'
                 ($result.Steps | Where-Object { $_.Step -eq 'Containment' }).Status | Should-Be 'Completed'
             }
         }
 
         It 'lets a real step finish under -ErrorAction Stop, and stops once the last step has run' {
-            # Under the caller's Stop the step's first refusal would end it, and the run with it.
-            # It goes on to place the device it did create, and containment still runs.
+            # Under the caller's Stop the step's refusal would end it, and the run with it. It
+            # goes on to place the devices, and containment still runs.
             InModuleScope TestEnvironment {
                 { New-EntraEnvironment -ErrorAction Stop -WarningAction SilentlyContinue } |
-                    Should-Throw -ExceptionMessage "Could not create device 'd1': Authorization_RequestDenied"
+                    Should-Throw -ExceptionMessage '2 device owner(s) could not be set. First error: Authorization_RequestDenied'
 
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
                     $Activity -eq 'Placing devices in their administrative unit'

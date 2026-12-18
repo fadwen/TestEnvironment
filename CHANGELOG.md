@@ -282,6 +282,16 @@ All notable changes to this module are recorded here. Format follows
   and the ones found are returned and given their registered owner and administrative unit again. The
   step's count includes them, and `-WhatIf` sets no owner on them. (#298)
 
+- **The Entra seed skips the devices Graph will not let it create, with one warning.** Graph creates a
+  device only for Microsoft's own applications. Measured against a live tenant, `POST /devices` answers
+  403 "Only first-party applications can write alternative security identifiers on devices" both to the
+  service app with `Device.ReadWrite.All` and to a signed-in Global Administrator with
+  `Directory.AccessAsUser.All`, and a body without that property is refused because it is required. The
+  Devices step reported about seven hundred refusals and a failed step on every run. `New-EntraDevice`
+  now sends no create: it keeps the owner and administrative unit of the seeded devices that exist and
+  skips the rest with one warning naming the first three. `Test-TestEnvironment` no longer calls a
+  missing device a failure, and still names a seeded device the data does not describe. (#384)
+
 - **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
   a batch whose connection dropped, and every request in it was sent again, so a group or a device could
   be made a second time under the same name. Now only the requests in it that give the same result

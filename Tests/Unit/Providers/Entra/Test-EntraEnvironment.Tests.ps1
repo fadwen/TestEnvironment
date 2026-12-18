@@ -147,6 +147,35 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'passes a tenant with no seeded devices, which the seed cannot create' {
+            InModuleScope TestEnvironment {
+                $script:Fixture.Devices = @()
+
+                $result = Test-EntraEnvironment -Quiet
+
+                $result.Passed | Should-BeTrue
+                $devices = $result.Checks | Where-Object { $_.Name -eq 'Devices' }
+                $devices.Passed | Should-BeTrue
+                @($devices.Missing) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'still names a seeded device the data does not describe, and judges the ones it does by codepoint' {
+            InModuleScope TestEnvironment {
+                $kept = @($script:Fixture.Devices | Select-Object -First 2)
+                # The second described device comes back in another case, which is not the device
+                # the data names, so it is unexpected rather than found.
+                $folded = [PSCustomObject]@{ id = $kept[1].id; displayName = $kept[1].displayName.ToUpperInvariant() }
+                $script:Fixture.Devices = @($kept[0], $folded, [PSCustomObject]@{ id = 'd-stray'; displayName = 'ZZ-TEST-Stray device' })
+
+                $devices = (Test-EntraEnvironment -Quiet).Checks | Where-Object { $_.Name -eq 'Devices' }
+
+                $devices.Passed | Should-BeFalse
+                @($devices.Missing) | Should-BeCollection -Count 0
+                @($devices.Unexpected | Sort-Object) | Should-BeCollection @(@($folded.displayName, 'ZZ-TEST-Stray device') | Sort-Object)
+            }
+        }
+
         It 'names a membership the data lists and the tenant lacks, and forgives one it never listed' {
             InModuleScope TestEnvironment {
                 $groupId = @($script:MembersByGroupId.Keys | Where-Object { $script:MembersByGroupId[$_].Count -gt 1 } | Sort-Object)[0]

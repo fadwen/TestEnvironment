@@ -1,6 +1,6 @@
 # The Entra provider
 
-Part of [TestEnvironment](../../README.md). Seeds roughly 1,180 objects into a tenant, held in
+Part of [TestEnvironment](../../README.md). Seeds roughly 500 objects into a tenant, held in
 administrative units so teardown can ask the container what it created rather than guessing from
 names, and tears them down again proving ownership first.
 
@@ -27,7 +27,7 @@ Prefix ENTRALAB- on contoso.onmicrosoft.com
   GuestsByExternalUpn          3
   GuestsPendingAcceptance      3
   Groups                     104
-  Devices                    694
+  Devices                      0
   Applications               8
   ServicePrincipals          7
   NamedLocations             6
@@ -41,7 +41,7 @@ Prefix ENTRALAB- on contoso.onmicrosoft.com
 ## ⏱️  Seed: ~7 minutes.  Teardown: ~2 minutes.  Report: ~30 seconds.
 
 
-**Volume, contained in a container.** Roughly 1,180 objects, held in administrative
+**Volume, contained in a container.** Roughly 500 objects, held in administrative
 units, so teardown can say exactly what it created by asking the container rather than guessing
 from names.
 
@@ -51,7 +51,7 @@ from names.
 | Users | 318 | 18 designed edge cases, 300 for volume |
 | External identities | 4 | B2B guests and a local one, arranged so no single property separates insiders from outsiders |
 | Groups | 104 | 14 designed shapes, 90 for volume with real nesting |
-| Devices | 694 | 6 designed states, 688 for volume |
+| Devices | 0 | The data describes 694, 6 designed states and 688 for volume, but Graph lets only Microsoft's own applications create a device; see [Devices](#devices-694--6-core--688-bulk) |
 | Applications | 8 | The direct-vs-group assignment split access reviews miss, plus reply URLs |
 | Service principals | 7 | Distinct from their applications, because people conflate them |
 | Named locations | 6 | The network-zone equivalent: IPv4, IPv6, trusted, single-host, country |
@@ -67,7 +67,7 @@ from names.
 - ✅ **Ownership is proven** — nothing is deleted for merely looking like test data
 - ✅ **Safe in a tenant you care about** — a seeded CA policy is report-only or disabled, never enforcing; a seeded role eligibility is eligible, never active; neither state is a parameter
 - ✅ **Nothing leaves the tenant** — the four guests are invited with `sendInvitationMessage` false on RFC 2606 reserved domains, and there is no parameter that makes the module send mail
-- ✅ **Batched** — ~1,180 objects in about seven minutes, not an hour
+- ✅ **Batched** — ~500 objects in minutes, not an hour
 - ✅ **Idempotent** — a re-run reuses what exists rather than duplicating it
 - ✅ **No Graph SDK** — the client assertion is signed with in-box .NET types and every call goes through `Invoke-WebRequest`
 
@@ -247,7 +247,7 @@ enough to be the primary containment mechanism here. Four are created, one per o
 ```
 ENTRALAB-Users          333 members
 ENTRALAB-Groups         104 members
-ENTRALAB-Devices        694 members
+ENTRALAB-Devices          0 members
 ENTRALAB-Applications     8 members
 ```
 
@@ -318,7 +318,7 @@ ObjectType   AdministrativeUnit    Seeded AlreadyContained Missing Placed
 ----------   ------------------    ------ ---------------- ------- ------
 Users        ENTRALAB-Users           333              333       0      0
 Groups       ENTRALAB-Groups          104              104       0      0
-Devices      ENTRALAB-Devices         694              694       0      0
+Devices      ENTRALAB-Devices           0                0       0      0
 Applications ENTRALAB-Applications      8                8       0      0
 ```
 
@@ -398,7 +398,7 @@ works, because each depends on the last.
 - **`New-EntraGroup`** — the groups, their membership and the nesting
   - `GroupKey[]`, `Tier`, `SkipMembership`, `ShowProgress`, `PassThru`
 - **`Set-EntraLicense`** — group-based and direct licence assignment
-- **`New-EntraDevice`** — the device objects and their registered owners
+- **`New-EntraDevice`** — the registered owners and containment of seeded devices that exist; Graph lets no caller but Microsoft's own applications create a device, so it creates none
   - `DeviceKey[]`, `Tier`, `SkipOwners`, `ShowProgress`, `PassThru`
 - **`New-EntraApplication`** — applications, service principals and app role assignments
 - **`New-EntraNamedLocation`** — the IP and country locations policies condition on
@@ -621,6 +621,15 @@ The SKU is chosen at run time from what the tenant has spare, preferring the no-
 Source: `Data\EntraDevices.csv`. Compliant, non-compliant, unmanaged, mobile, **orphaned** (no
 registered owner — what a departed user leaves behind) and disabled. The bulk devices carry a
 deterministic mix of platforms and compliance states derived from a stable hash of their own name.
+
+> **The seed cannot create these any more.** Graph creates a device only for Microsoft's own
+> applications. Asked by the service app with `Device.ReadWrite.All`, or by a signed-in Global
+> Administrator with `Directory.AccessAsUser.All`, `POST /devices` answers 403 "Only first-party
+> applications can write alternative security identifiers on devices", and without that required
+> property 400. `New-TestEnvironment` therefore skips the missing devices with one warning, keeps
+> the owner and unit of any seeded device that already exists, and `Test-TestEnvironment` judges
+> devices only on ones the data does not describe. The counts in this README are what the data
+> describes.
 
 > **These are directory objects, not registered devices.** A real device object is created by a
 > device actually joining, which produces a certificate and a hardware identity. One created

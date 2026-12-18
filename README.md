@@ -29,7 +29,7 @@ Remove-TestEnvironment -Force
 
 | Provider | Connecting needs | Seeds |
 |---|---|---|
-| [`Entra`](Providers/Entra/README.md) | a certificate, or a one-off device-code bootstrap | ~1,180 objects across thirteen types, held in administrative units |
+| [`Entra`](Providers/Entra/README.md) | a certificate, or a one-off device-code bootstrap | ~500 objects across twelve types, held in administrative units |
 | [`AD`](Providers/AD/README.md) | nothing — the caller's own Windows identity | ~1,160 objects across nine types, held in `OU=TestData`, resolving in DNS zones of their own |
 | [`Okta`](Providers/Okta/README.md) | an OAuth service app, bootstrapped once from an API token | ~65 objects across eleven types, seed-tagged |
 | [`Authentik`](Providers/Authentik/README.md) | a service account token, bootstrapped once from an API token | ~490 objects across seventeen types, under a user path of their own |

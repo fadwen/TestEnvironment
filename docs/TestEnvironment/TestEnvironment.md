@@ -160,7 +160,7 @@ Creates the seeded Conditional Access policies, always in report-only state
 
 ### [New-EntraDevice](New-EntraDevice.md)
 
-Creates the seeded device objects defined in Data\EntraDevices.csv
+Restores the owners and unit of the seeded devices, which Graph cannot create
 
 ### [New-EntraDirectoryExtension](New-EntraDirectoryExtension.md)
 

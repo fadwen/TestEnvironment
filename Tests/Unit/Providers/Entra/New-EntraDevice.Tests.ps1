@@ -1,9 +1,11 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    A device Graph refuses, and an owner it refuses, are errors the seed counts as a failed
-    step. A device that names an owner nobody seeded is a gap in the data the step warns about
-    and goes on from, and an owner that is already set is a re-run.
+    Graph creates a device only for Microsoft's own applications, so the step creates none: it
+    reuses the seeded devices that exist and skips the rest with one warning. An owner Graph
+    refuses is an error the seed counts as a failed step. A device that names an owner nobody
+    seeded is a gap in the data the step warns about and goes on from, and an owner that is
+    already set is a re-run.
 #>
 
 BeforeAll {
@@ -18,7 +20,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestCreateRefusal', 'TestExistingDevices', 'TestOwnerRefusal', 'TestSeededUsers'
+            'TestDeviceKeys', 'TestExistingDevices', 'TestOwnerRefusal', 'TestSeededUsers'
         )
     }
 }
@@ -32,17 +34,21 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; UpnSuffix = 'lab.example.com' }
             }
             Mock Write-TestProgress { }
+            $script:TestDeviceKeys = @('laptop', 'phone')
             Mock Get-EntraSeedData {
-                foreach ($row in @{ Key = 'laptop'; Owner = 'jnino' }, @{ Key = 'phone'; Owner = 'zmueller' }) {
+                $owners = @{ laptop = 'jnino'; phone = 'zmueller' }
+                foreach ($key in $script:TestDeviceKeys) {
+                    $owner = ''
+                    if ($owners.ContainsKey($key)) { $owner = $owners[$key] }
                     [PSCustomObject]@{
-                        Key = $row.Key; DisplayName = "Device $($row.Key)"; OperatingSystem = 'Windows'
+                        Key = $key; DisplayName = "Device $key"; OperatingSystem = 'Windows'
                         OperatingSystemVersion = '10.0.26100'; IsCompliant = 'TRUE'; IsManaged = 'TRUE'
-                        AccountEnabled = 'TRUE'; RegisteredOwner = $row.Owner; Tier = 'Core'; Purpose = 'x'
+                        AccountEnabled = 'TRUE'; RegisteredOwner = $owner; Tier = 'Core'; Purpose = 'x'
                     }
                 }
             }
             $script:TestSeededUsers = @('jnino', 'zmueller')
-            $script:TestExistingDevices = @()
+            $script:TestExistingDevices = @('laptop', 'phone')
             Mock Get-EntraSeededObject {
                 switch ($Type) {
                     'Devices' {
@@ -60,23 +66,17 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
             }
             Mock Add-EntraUnitMember { @($ObjectId).Count }
 
-            # What Graph answers a create and an owner reference with; $null is success.
-            $script:TestCreateRefusal = @{}
+            # What Graph answers an owner reference with; $null is success.
             $script:TestOwnerRefusal = $null
             Mock Invoke-EntraBatch {
                 foreach ($item in $Request) {
-                    $refusal = $null
-                    if ($item.Url -eq '/devices') {
-                        $refusal = $script:TestCreateRefusal[$item.Reference]
-                    } else {
-                        $refusal = $script:TestOwnerRefusal
-                    }
+                    $refusal = $script:TestOwnerRefusal
                     [PSCustomObject]@{
                         PSTypeName = 'EntraBatchResult'
                         Reference = $item.Reference
                         Success = $null -eq $refusal
-                        Status = if ($refusal) { 400 } else { 201 }
-                        Body = if ($refusal) { $null } else { [PSCustomObject]@{ id = "id-$($item.Reference)" } }
+                        Status = if ($refusal) { 400 } else { 204 }
+                        Body = $null
                         Error = $refusal
                     }
                 }
@@ -86,16 +86,20 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
 
     Context 'Core Functionality' {
 
-        It 'creates the devices, sets their owners and writes no error' {
+        It 'reuses the seeded devices, puts their owners and their unit back, and writes no error' {
             InModuleScope TestEnvironment {
-                $output = @(New-EntraDevice -PassThru -ErrorAction Continue 2>&1)
+                $output = @(New-EntraDevice -PassThru -ErrorAction Continue -WarningVariable warnings 2>&1)
 
                 @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
                     Should-BeCollection -Count 0
+                $warnings | Should-BeCollection -Count 0
                 $output | Should-BeCollection -Count 2
+                (@($output | ForEach-Object { $_.Id } | Sort-Object) -join ',') | Should-Be 'found-laptop,found-phone'
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
                     $Activity -eq 'Assigning device owners' -and @($Request).Count -eq 2
                 }
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
             }
         }
 
@@ -125,74 +129,64 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'sends nothing and writes no error under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $output = @(New-EntraDevice -PassThru -WhatIf -ErrorAction Continue 2>&1)
-
-                $output | Should-BeCollection -Count 0
-                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
-            }
-        }
-
-        It 'reuses the devices of an earlier run, and puts their owners and their unit back' {
-            InModuleScope TestEnvironment {
-                $script:TestExistingDevices = @('laptop', 'phone')
-
-                $output = @(New-EntraDevice -PassThru -ErrorAction Continue 2>&1)
-
-                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
-                    Should-BeCollection -Count 0
-                $output | Should-BeCollection -Count 2
-                (@($output | ForEach-Object { $_.Id } | Sort-Object) -join ',') | Should-Be 'found-laptop,found-phone'
-                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly -ParameterFilter { $Activity -eq 'Seeding devices' }
-                Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
-                    $Activity -eq 'Assigning device owners' -and @($Request).Count -eq 2
-                }
-                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
-            }
-        }
-
-        It 'creates only the devices an earlier run did not' {
+        It 'skips a device that does not exist with one warning, and sends no create for it' {
             InModuleScope TestEnvironment {
                 $script:TestExistingDevices = @('laptop')
 
-                $output = @(New-EntraDevice -PassThru -ErrorAction Continue 2>&1)
+                $output = @(New-EntraDevice -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
 
-                $output | Should-BeCollection -Count 2
-                Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
-                    $Activity -eq 'Seeding devices' -and @($Request).Count -eq 1 -and $Request[0].Reference -eq 'phone'
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                $output | Should-BeCollection -Count 1
+                $output[0].Key | Should-Be 'laptop'
+                $warnings | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString "Skipping 1 seeded device(s) that do not exist: 'ZZ-TEST-Device phone'. Graph creates a device only for Microsoft's own applications*"
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly -ParameterFilter {
+                    @($Request | Where-Object { $_.Url -eq '/devices' }).Count -gt 0
+                }
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                    @($ObjectId).Count -eq 1 -and $ObjectId[0] -eq 'found-laptop'
                 }
             }
         }
 
-        It 'sends nothing under -WhatIf when the devices exist' {
+        It 'names three missing devices and counts the rest' {
             InModuleScope TestEnvironment {
-                $script:TestExistingDevices = @('laptop', 'phone')
+                $script:TestDeviceKeys = @('a', 'b', 'c', 'd', 'e')
+                $script:TestExistingDevices = @()
 
-                $null = New-EntraDevice -WhatIf -ErrorAction Continue
+                $output = @(New-EntraDevice -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
 
+                $output | Should-BeCollection -Count 0
+                $warnings | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString "Skipping 5 seeded device(s) that do not exist: 'ZZ-TEST-Device a', 'ZZ-TEST-Device b', 'ZZ-TEST-Device c' and 2 more. *"
+                Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
+            }
+        }
+
+        It 'only warns about missing devices under -ErrorAction Stop' {
+            InModuleScope TestEnvironment {
+                $script:TestExistingDevices = @('laptop')
+
+                $output = @(New-EntraDevice -PassThru -ErrorAction Stop -WarningAction SilentlyContinue)
+
+                $output | Should-BeCollection -Count 1
+                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly
+            }
+        }
+
+        It 'sends nothing and writes no error under -WhatIf' {
+            InModuleScope TestEnvironment {
+                $output = @(New-EntraDevice -WhatIf -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 0
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
             }
         }
     }
 
     Context 'Error Handling' {
-
-        It 'reports a device Graph refused as an error and still returns the one it created' {
-            InModuleScope TestEnvironment {
-                $script:TestCreateRefusal = @{ phone = 'Authorization_RequestDenied: Insufficient privileges' }
-
-                $output = @(New-EntraDevice -PassThru -ErrorAction Continue 2>&1)
-
-                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                $errors | Should-BeCollection -Count 1
-                "$($errors[0])" |
-                    Should-Be "Could not create device 'phone': Authorization_RequestDenied: Insufficient privileges"
-                $created = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
-                $created | Should-BeCollection -Count 1
-                $created[0].Key | Should-Be 'laptop'
-            }
-        }
 
         It 'reports owners Graph refused as one error naming how many and the first refusal' {
             InModuleScope TestEnvironment {
