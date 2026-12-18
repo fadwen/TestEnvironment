@@ -781,6 +781,7 @@ that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fi
 ./Tests/Invoke-ScriptAnalysis.ps1       # the analyzer as CI runs it: pinned version, retried if it crashes
 ./Build/Build-Help.ps1                  # rebuild MAML after editing docs/
 ./Build/Publish-Module.ps1 -WhatIf      # full release rehearsal, publishes nothing
+./Build/Measure-CommandStyle.ps1        # counts aliases and positional arguments (STY-14), changes nothing
 ```
 
 The unit suite has a time budget in place of TST-47's 30 seconds, which a suite of about 6,400
