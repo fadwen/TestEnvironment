@@ -5,13 +5,17 @@ function Test-EntraEnvironment {
     .DESCRIPTION
         Reads the users, groups, devices and applications the module owns in the connected tenant,
         the same way teardown finds them, and compares them with the seed files: every seeded UPN,
-        group, device and application name should be present, nothing the module owns should be
+        group and application name should be present, nothing the module owns should be
         there that the data does not describe, every user's display name should match the data by
         codepoint, and every member a group row lists should be in that group.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
         exists to catch. UPNs are compared case-insensitively because the directory folds them.
+
+        Devices are judged only on what should not be there: Graph creates a device only for
+        Microsoft's own applications, so the seed cannot create one and a missing device is not
+        a fault. A seeded device the data does not describe still fails the check.
 
         Guests are counted rather than named, because an invited guest's UPN is minted by Entra.
         Memberships are judged on what is missing only: a dynamic group owns its own membership.
@@ -91,8 +95,12 @@ function Test-EntraEnvironment {
 
     $deviceRows = @(Get-EntraSeedData -Name EntraDevices)
     $devices = @(Get-EntraSeededObject -Type Devices -Connection $connection)
-    $expected = @($deviceRows | ForEach-Object { & $prefixed $_.DisplayName })
     $found = @($devices | ForEach-Object { [string]$_.displayName })
+    # Only the devices that exist are expected, because the seed cannot create a device; see the
+    # description. A found name the data does not describe is still reported as unexpected.
+    $described = @($deviceRows | ForEach-Object { & $prefixed $_.DisplayName })
+    $foundSet = [System.Collections.Generic.HashSet[string]]::new([string[]]$found, [System.StringComparer]::Ordinal)
+    $expected = @($described | Where-Object { $foundSet.Contains($_) })
     $checks.Add((New-TestEnvironmentCheck -Name 'Devices' -Expected $expected -Found $found))
 
     $applicationRows = @(Get-EntraSeedData -Name EntraApplications)

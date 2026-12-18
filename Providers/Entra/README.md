@@ -398,7 +398,7 @@ works, because each depends on the last.
 - **`New-EntraGroup`** — the groups, their membership and the nesting
   - `GroupKey[]`, `Tier`, `SkipMembership`, `ShowProgress`, `PassThru`
 - **`Set-EntraLicense`** — group-based and direct licence assignment
-- **`New-EntraDevice`** — the device objects and their registered owners
+- **`New-EntraDevice`** — the registered owners and containment of seeded devices that exist; Graph lets no caller but Microsoft's own applications create a device, so it creates none
   - `DeviceKey[]`, `Tier`, `SkipOwners`, `ShowProgress`, `PassThru`
 - **`New-EntraApplication`** — applications, service principals and app role assignments
 - **`New-EntraNamedLocation`** — the IP and country locations policies condition on
@@ -621,6 +621,15 @@ The SKU is chosen at run time from what the tenant has spare, preferring the no-
 Source: `Data\EntraDevices.csv`. Compliant, non-compliant, unmanaged, mobile, **orphaned** (no
 registered owner — what a departed user leaves behind) and disabled. The bulk devices carry a
 deterministic mix of platforms and compliance states derived from a stable hash of their own name.
+
+> **The seed cannot create these any more.** Graph creates a device only for Microsoft's own
+> applications. Asked by the service app with `Device.ReadWrite.All`, or by a signed-in Global
+> Administrator with `Directory.AccessAsUser.All`, `POST /devices` answers 403 "Only first-party
+> applications can write alternative security identifiers on devices", and without that required
+> property 400. `New-TestEnvironment` therefore skips the missing devices with one warning, keeps
+> the owner and unit of any seeded device that already exists, and `Test-TestEnvironment` judges
+> devices only on ones the data does not describe. The counts in this README are what the data
+> describes.
 
 > **These are directory objects, not registered devices.** A real device object is created by a
 > device actually joining, which produces a certificate and a hardware identity. One created

@@ -8,16 +8,6 @@ All notable changes to this module are recorded here. Format follows
 
 ### Added
 
-- **The Entra seed can create its devices.** Graph creates a device, and adds an owner to one, only for
-  a signed-in person, never for an application, so every device was refused with
-  `Authorization_RequestDenied`, however the service app was granted. `Connect-TestEnvironment -Provider
-  Entra -DeviceSignIn` now signs a person in by device code beside the app. They need Intune
-  Administrator, Windows 365 Administrator or a role above them. The device step sends those two requests
-  on that session and everything else as the app. A connection made with `-Interactive -FullAccess`
-  serves as well. Without either, `New-TestEnvironment` skips the devices with one warning that names
-  `-DeviceSignIn`, instead of reporting about seven hundred refusals, and `New-EntraDevice` ends with
-  `EntraDeviceNeedsSignIn` before it sends anything. (#384)
-
 - **`Remove-TestEnvironment` takes `-VaultPassword` on Authentik, FreeIPA, Okta and OneLogin.** It opens a
   SecretStore with a password of its own, so that `-RemoveCredentialFile`, or on OneLogin the
   removal of saved app secrets, can delete the secret as well as the record. Until now such a store
@@ -291,6 +281,16 @@ All notable changes to this module are recorded here. Format follows
   device or made a second set. Devices are now looked for by their seeded name first, as groups are,
   and the ones found are returned and given their registered owner and administrative unit again. The
   step's count includes them, and `-WhatIf` sets no owner on them. (#298)
+
+- **The Entra seed skips the devices Graph will not let it create, with one warning.** Graph creates a
+  device only for Microsoft's own applications. Measured against a live tenant, `POST /devices` answers
+  403 "Only first-party applications can write alternative security identifiers on devices" both to the
+  service app with `Device.ReadWrite.All` and to a signed-in Global Administrator with
+  `Directory.AccessAsUser.All`, and a body without that property is refused because it is required. The
+  Devices step reported about seven hundred refusals and a failed step on every run. `New-EntraDevice`
+  now sends no create: it keeps the owner and administrative unit of the seeded devices that exist and
+  skips the rest with one warning naming the first three. `Test-TestEnvironment` no longer calls a
+  missing device a failure, and still names a seeded device the data does not describe. (#384)
 
 - **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
   a batch whose connection dropped, and every request in it was sent again, so a group or a device could

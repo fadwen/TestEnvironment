@@ -94,20 +94,6 @@ Output: The device code to enter, then the connection
 
 Use case: First run against a new tenant
 
-### Example 5: Signs a person in beside the app so the devices can be seeded
-
-```powershell
-Connect-TestEnvironment -Provider Entra -TenantId $tenantId -UseStoredCredential -DeviceSignIn
-New-TestEnvironment
-```
-
-Output: The device code to enter, then the connection
-
-Use case: Graph creates a device only for a signed-in person, never for an application. The person
-signs in once, as an Intune Administrator, Windows 365 Administrator or higher, and the seed creates
-the devices on that session and everything else as the app. Without -DeviceSignIn the seed skips
-the devices with one warning.
-
 ## PARAMETERS
 
 ### -PassThru

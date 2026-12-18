@@ -54,7 +54,6 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
                 TokenRoles = @()
-                DeviceSession = @{ AuthMode = 'DeviceCode'; GraphBaseUri = 'https://graph.microsoft.com' }
             }
 
             $script:StepOrder = [System.Collections.Generic.List[string]]::new()
@@ -243,48 +242,6 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                     $result = New-EntraEnvironment -Skip RoleEligibilities -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
                     [string]@($warnings)[0] | Should-NotMatchString 'RoleEligibilities'
                     ($result.Steps | Where-Object { $_.Step -eq 'RoleEligibilities' }).Reason | Should-Be 'Skipped by -Skip'
-                }
-            }
-        }
-
-        Context 'Device sign-in' {
-
-            It 'skips the devices with one warning when nobody signed in, and seeds the rest' {
-                InModuleScope TestEnvironment {
-                    $script:EntraConnection.DeviceSession = $null
-
-                    $result = New-EntraEnvironment -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
-
-                    Should-NotInvoke New-EntraDevice
-                    Should-Invoke New-EntraUser -Times 1 -Exactly
-                    $devices = $result.Steps | Where-Object { $_.Step -eq 'Devices' }
-                    $devices.Status | Should-Be 'Skipped'
-                    $devices.Reason | Should-MatchString '-DeviceSignIn'
-                    @($warnings | Where-Object { $_ -like '*Skipping Devices*' }).Count | Should-Be 1
-                }
-            }
-
-            It 'gives no warning when -Skip already leaves the devices out' {
-                InModuleScope TestEnvironment {
-                    $script:EntraConnection.DeviceSession = $null
-
-                    $result = New-EntraEnvironment -Skip Devices -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
-
-                    @($warnings) | Should-BeCollection -Count 0
-                    ($result.Steps | Where-Object { $_.Step -eq 'Devices' }).Reason | Should-Be 'Skipped by -Skip'
-                }
-            }
-
-            It 'runs the devices for a person signed in with -Interactive -FullAccess' {
-                InModuleScope TestEnvironment {
-                    $script:EntraConnection.DeviceSession = $null
-                    $script:EntraConnection.AuthMode = 'DeviceCode'
-                    $script:EntraConnection.TokenRoles = @('Directory.AccessAsUser.All')
-
-                    New-EntraEnvironment -WarningVariable warnings -WarningAction SilentlyContinue | Out-Null
-
-                    Should-Invoke New-EntraDevice -Times 1 -Exactly
-                    @($warnings) | Should-BeCollection -Count 0
                 }
             }
         }
@@ -593,7 +550,6 @@ Describe 'New-EntraEnvironment with real step functions' -Tag 'Unit' {
                 AccessToken = 'test-token'
                 TokenExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1)
                 TokenRoles = @()
-                DeviceSession = @{ AuthMode = 'DeviceCode'; GraphBaseUri = 'https://graph.microsoft.com' }
             }
 
             Mock New-EntraAdministrativeUnit { @([PSCustomObject]@{ Key = 'au' }) }
@@ -615,27 +571,38 @@ Describe 'New-EntraEnvironment with real step functions' -Tag 'Unit' {
                     [PSCustomObject]@{
                         Key = $key; DisplayName = "Device $key"; OperatingSystem = 'Windows'
                         OperatingSystemVersion = '10.0.26100'; IsCompliant = 'TRUE'; IsManaged = 'TRUE'
-                        AccountEnabled = 'TRUE'; RegisteredOwner = ''; Tier = 'Core'; Purpose = 'x'
+                        AccountEnabled = 'TRUE'; RegisteredOwner = "o$key"; Tier = 'Core'; Purpose = 'x'
                     }
                 }
             }
 
-            # One seeded user sits outside its unit, so the containment step has a placement to make.
+            # The devices exist, because the module cannot create one, and the seeded users that
+            # own them sit outside their unit, so the containment step has placements to make.
             Mock Get-EntraSeededObject {
                 switch ($Type) {
                     'AdministrativeUnits' {
                         [PSCustomObject]@{ id = 'au-users'; displayName = 'ENTRALAB-Users' }
                         [PSCustomObject]@{ id = 'au-devices'; displayName = 'ENTRALAB-Devices' }
                     }
-                    'Users' { [PSCustomObject]@{ id = 'user-outside'; userPrincipalName = 'ENTRALAB-a@contoso.onmicrosoft.com' } }
+                    'Users' {
+                        foreach ($key in 'd1', 'd2', 'd3') {
+                            [PSCustomObject]@{ id = "user-o$key"; userPrincipalName = "ENTRALAB-o$key@contoso.onmicrosoft.com" }
+                        }
+                    }
+                    'Devices' {
+                        foreach ($key in 'd1', 'd2', 'd3') {
+                            [PSCustomObject]@{ id = "id-$key"; displayName = "ENTRALAB-Device $key" }
+                        }
+                    }
                 }
             }
             Mock Invoke-EntraRequest { }
 
-            # Graph refuses the first two devices and creates the third; every placement succeeds.
+            # Graph refuses the owners of the first two devices and sets the third's; every
+            # placement succeeds.
             Mock Invoke-EntraBatch {
                 foreach ($item in $Request) {
-                    $refused = $item.Url -eq '/devices' -and $item.Reference -ne 'd3'
+                    $refused = $item.Url -like '*/registeredOwners/*' -and $item.Reference -ne 'd3'
                     [PSCustomObject]@{
                         PSTypeName = 'EntraBatchResult'
                         Reference = $item.Reference
@@ -675,20 +642,19 @@ Describe 'New-EntraEnvironment with real step functions' -Tag 'Unit' {
 
                 $devices = @($result.Steps | Where-Object { $_.Step -eq 'Devices' })
                 $devices[0].Status | Should-Be 'Failed'
-                $devices[0].Count | Should-Be 1
-                @($devices[0].Errors) | Should-BeCollection -Count 2
-                $devices[0].Errors[0] | Should-Be "Could not create device 'd1': Authorization_RequestDenied"
-                $devices[0].Errors[1] | Should-Be "Could not create device 'd2': Authorization_RequestDenied"
+                $devices[0].Count | Should-Be 3
+                @($devices[0].Errors) | Should-BeCollection -Count 1
+                $devices[0].Errors[0] | Should-Be '2 device owner(s) could not be set. First error: Authorization_RequestDenied'
                 ($result.Steps | Where-Object { $_.Step -eq 'Containment' }).Status | Should-Be 'Completed'
             }
         }
 
         It 'lets a real step finish under -ErrorAction Stop, and stops once the last step has run' {
-            # Under the caller's Stop the step's first refusal would end it, and the run with it.
-            # It goes on to place the device it did create, and containment still runs.
+            # Under the caller's Stop the step's refusal would end it, and the run with it. It
+            # goes on to place the devices, and containment still runs.
             InModuleScope TestEnvironment {
                 { New-EntraEnvironment -ErrorAction Stop -WarningAction SilentlyContinue } |
-                    Should-Throw -ExceptionMessage "Could not create device 'd1': Authorization_RequestDenied"
+                    Should-Throw -ExceptionMessage '2 device owner(s) could not be set. First error: Authorization_RequestDenied'
 
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
                     $Activity -eq 'Placing devices in their administrative unit'
