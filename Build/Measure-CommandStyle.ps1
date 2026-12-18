@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-Counts the command calls that STY-14 asks about: aliases and arguments given by position.
+Counts the aliases and positional arguments in command calls, for STY-14.
 
 .DESCRIPTION
 STY-14 asks for commands to be called by their full name with named parameters, and allows one
@@ -99,7 +99,7 @@ $measure = {
         $isDefinition = { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }
         foreach ($definition in $fileAst.FindAll($isDefinition, $true)) {
             if (-not (Get-Command -Name $definition.Name -ErrorAction SilentlyContinue)) {
-                Set-Item -Path "function:script:$($definition.Name)" -Value $definition.Body.GetScriptBlock()
+                Set-Item -LiteralPath "function:script:$($definition.Name)" -Value $definition.Body.GetScriptBlock()
             }
         }
     }
