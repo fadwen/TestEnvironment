@@ -265,6 +265,17 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestServiceApp -Provider Entra` no longer writes a credential record for an app that was never
+  made.** Run with `-ErrorAction SilentlyContinue`, it stepped over the failure of a creation step, went
+  on through the handover, and replaced the tenant's record with one that names no app. Each failed step
+  now ends the command with an error ID of its own, such as `EntraServiceAppNotCreated`, that keeps
+  Graph's answer as the inner exception, and so do an unknown `-Scope` permission and a vault that
+  cannot be used. A private key that the vault or the certificate store refuses, and a record that
+  cannot be written, now end the command as well, with `EntraServiceAppKeyNotStored` and
+  `EntraServiceAppRecordNotWritten`, as they do in the Okta and FreeIPA bootstraps. They were warnings
+  followed by "Bootstrap complete", and under `-Force` the old record went on naming the deleted app.
+  Every error after the application exists names it and says that `-Force` replaces it. (#377)
+
 - **`New-TestServiceApp` no longer writes over the credential of another account.** The record is named
   after the host alone, so on Okta, Authentik and FreeIPA a second account, made with another `-Label`
   or `-Prefix`, replaced the only copy of the first one's credential without a warning. The command now
