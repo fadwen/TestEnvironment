@@ -229,8 +229,8 @@ All notable changes to this module are recorded here. Format follows
   PSScriptAnalyzer to 1.25.0 in every job, and a pull request now rehearses the release with
   `./Build/Publish-Module.ps1 -WhatIf`. (#76)
 - **The unit run has a time budget.** `Tests/Invoke-UnitTest.ps1` warns when the tests take longer
-  than 0.12 seconds for each test that ran on PowerShell 7 or 0.15 on Windows PowerShell, about the
-  slowest runs measured on CI, and fails a quarter over that. The budget grows with the suite: a
+  than 0.18 seconds for each test that ran on PowerShell 7 or 0.20 on Windows PowerShell, the
+  slowest of 585 runs measured on CI, and fails a quarter over that. The budget grows with the suite: a
   fixed 300 and 500 seconds failed runs in which every test passed once the suite had grown from
   3,800 to 4,200 tests. A run of part of the suite, by `-Path` or `-TagFilter`, has no budget
   unless one is passed. The time on a runner varies by more than two to one with

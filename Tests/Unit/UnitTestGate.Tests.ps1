@@ -104,11 +104,11 @@ Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
     Context 'Core Functionality' {
 
         It 'gives <Expected> seconds for <TestCount> tests on <Edition> when no budget is passed' -ForEach @(
-            @{ Edition = 'Core'; TestCount = 4248; Expected = 510 }
-            @{ Edition = 'Desktop'; TestCount = 4248; Expected = 638 }
+            @{ Edition = 'Core'; TestCount = 4248; Expected = 765 }
+            @{ Edition = 'Desktop'; TestCount = 4248; Expected = 850 }
             # An exact product is not rounded up a second.
-            @{ Edition = 'Core'; TestCount = 3000; Expected = 360 }
-            @{ Edition = 'Desktop'; TestCount = 3000; Expected = 450 }
+            @{ Edition = 'Core'; TestCount = 3000; Expected = 540 }
+            @{ Edition = 'Desktop'; TestCount = 3000; Expected = 600 }
             # A part of a second counts as a whole one, so a run of one test still has a budget.
             @{ Edition = 'Core'; TestCount = 1; Expected = 1 }
             @{ Edition = 'Desktop'; TestCount = 7; Expected = 2 }
@@ -120,8 +120,8 @@ Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
             $smaller = Get-UnitTestDurationBudget -Edition 'Core' -TestCount 4000
             $larger = Get-UnitTestDurationBudget -Edition 'Core' -TestCount 5000
 
-            $smaller | Should-Be 480
-            $larger | Should-Be 600
+            $smaller | Should-Be 720
+            $larger | Should-Be 900
         }
 
         It 'gives a run of part of the suite no budget on <Edition>' -ForEach @(
@@ -144,7 +144,7 @@ Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
         }
 
         It 'gives the whole suite its budget when -Partial is passed as false' {
-            Get-UnitTestDurationBudget -Edition 'Core' -TestCount 4248 -Partial:$false | Should-Be 510
+            Get-UnitTestDurationBudget -Edition 'Core' -TestCount 4248 -Partial:$false | Should-Be 765
         }
 
         It 'uses a passed budget of <Budget> over the edition''s' -ForEach @(

@@ -231,7 +231,7 @@ function Get-UnitTestDurationBudget {
     }
 
     # Whole milliseconds, so the product is exact before it is rounded up.
-    $millisecondsPerTest = @{ Core = 120; Desktop = 150 }[$Edition]
+    $millisecondsPerTest = @{ Core = 180; Desktop = 200 }[$Edition]
     [int][math]::Ceiling(([long]$TestCount * $millisecondsPerTest) / 1000)
 }
 
