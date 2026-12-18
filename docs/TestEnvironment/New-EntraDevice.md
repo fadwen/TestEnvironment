@@ -98,7 +98,7 @@ HelpMessage: ''
 
 ### -DeviceKey
 
-Creates only the named devices, by their Key column. Defaults to all of them.
+Acts only on the named devices, by their Key column. Defaults to all of them.
 
 ```yaml
 Type: System.String[]
@@ -119,7 +119,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the devices created and the ones found already present
+Returns the seeded devices found in the tenant
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -161,7 +161,7 @@ HelpMessage: ''
 
 ### -SkipOwners
 
-Creates the devices but assigns no registered owners
+Places the devices in their unit but sets no registered owners
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -182,7 +182,7 @@ HelpMessage: ''
 
 ### -Tier
 
-Creates only Core rows (the designed states) or only Bulk rows (the volume).
+Acts only on Core rows (the designed states) or only on Bulk rows (the volume).
 
 ```yaml
 Type: System.String[]

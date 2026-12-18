@@ -116,6 +116,8 @@
             $batchArgs = @{
                 Request = $ownerRequests.ToArray()
                 Connection = $connection
+                # The owner is a user the Users step may have created moments before, and its
+                # directoryObjects reference can answer 404 until that user has replicated.
                 RetryOnNotFound = $true
                 Activity = 'Assigning device owners'
                 ShowProgress = $ShowProgress
@@ -148,7 +150,7 @@
             $placed = Add-EntraUnitMember @memberArgs
             Write-Verbose "Placed $placed device(s) in '$($unit.displayName)'"
         } else {
-            Write-Warning ("No $($marker.Prefix)Devices administrative unit exists, so the created devices are not " +
+            Write-Warning ("No $($marker.Prefix)Devices administrative unit exists, so the seeded devices found are not " +
                 "contained. Run New-EntraAdministrativeUnit first.")
         }
     }
