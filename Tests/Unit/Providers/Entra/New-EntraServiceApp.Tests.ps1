@@ -31,7 +31,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Calls', 'Consented', 'VaultWrites'
+            'Calls', 'Consented', 'VaultWrites', 'RecordPathInModule'
         )
     }
 
@@ -316,6 +316,106 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
     }
 
     Context 'Error Handling' {
+
+        Context 'One service app per tenant' {
+
+            BeforeEach {
+                $script:RecordPath = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
+                $script:RecordText = '{"tenantId":"00000000-0000-0000-0000-000000000001","clientId":"other-client"}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $script:RecordText)
+                InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:RecordPath } {
+                    param($RecordPath)
+                    $script:RecordPathInModule = $RecordPath
+                    Mock Get-TestCredentialPath { $script:RecordPathInModule }
+                    Mock Invoke-EntraRequest {
+                        $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                        if ($Path -eq "/applications(appId='other-client')") {
+                            return [PSCustomObject]@{ id = 'other-object'; appId = 'other-client'; displayName = 'LAB2-ServiceApp' }
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/applications') { return @() }
+                        return $null
+                    }
+                }
+            }
+
+            It 'refuses before any change while the record names another app that exists, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                $thrown = $null
+                try {
+                    InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                        param($Preference)
+                        New-EntraServiceApp -Confirm:$false -ErrorAction $Preference 6>$null | Out-Null
+                    }
+                } catch {
+                    $thrown = $_
+                }
+
+                $thrown.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialRecordInUse,*'
+                $thrown.Exception.Message | Should-BeLikeString "*'LAB2-ServiceApp', which still exists*one service app*"
+                InModuleScope TestEnvironment {
+                    @($script:Calls | Where-Object { $_.Method -ne 'GET' }).Count | Should-Be 0
+                }
+                [System.IO.File]::ReadAllText($script:RecordPath) | Should-Be $script:RecordText
+            }
+
+            It 'replaces the app the record names under -Force without asking whether it is another one' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                        if ($Method -eq 'GET' -and $Path -eq '/applications') {
+                            return @([PSCustomObject]@{ id = 'other-object'; appId = 'other-client'; displayName = 'ENTRALAB-ServiceApp' })
+                        }
+                        if ($Path -like "*servicePrincipals?`$filter=appId eq '00000003*") {
+                            return [PSCustomObject]@{ value = @([PSCustomObject]@{ id = 'graph-sp-id' }) }
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/servicePrincipals') { return @() }
+                        if ($Method -eq 'POST' -and $Path -eq '/applications') {
+                            return [PSCustomObject]@{ id = 'app-object-id'; appId = 'app-client-id' }
+                        }
+                        if ($Method -eq 'POST' -and $Path -eq '/servicePrincipals') { return [PSCustomObject]@{ id = 'new-sp-id' } }
+                        return $null
+                    }
+
+                    New-EntraServiceApp -Force -Confirm:$false -WarningAction SilentlyContinue 6>$null | Out-Null
+
+                    @($script:Calls | Where-Object { $_.Path -like '/applications(appId=*' }).Count | Should-Be 0
+                    @($script:Calls | Where-Object { $_.Method -eq 'DELETE' -and $_.Path -eq '/applications/other-object' }).Count |
+                        Should-Be 1
+                    @($script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/applications' }).Count | Should-Be 1
+                }
+            }
+
+            It 'ends before any change when the lookup of an existing app fails, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                [System.IO.File]::Delete($script:RecordPath)
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                        if ($Method -eq 'GET' -and $Path -eq '/applications') { throw 'Graph GET failed with HTTP 503' }
+                        return $null
+                    }
+                }
+
+                $thrown = $null
+                try {
+                    InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                        param($Preference)
+                        New-EntraServiceApp -Confirm:$false -ErrorAction $Preference 6>$null | Out-Null
+                    }
+                } catch {
+                    $thrown = $_
+                }
+
+                $thrown.FullyQualifiedErrorId | Should-BeLikeString 'EntraServiceAppLookupFailed,*'
+                InModuleScope TestEnvironment {
+                    @($script:Calls | Where-Object { $_.Method -ne 'GET' }).Count | Should-Be 0
+                }
+            }
+        }
 
         Context 'Honesty about the handover' {
 

@@ -32,6 +32,12 @@
         the record included. A failure after step 2 leaves the application in the tenant, and
         the error names it: run again with -Force to replace it.
 
+        A tenant has one service app, because its credential record and vault secret are named
+        after the tenant. While the record names another application that still exists, made under
+        another -DisplayName or prefix, the command refuses before it changes anything, and so it
+        does when it cannot find out whether that application exists or whether an application of
+        this name does.
+
         > **RoleManagement.ReadWrite.Directory is privileged.** It is included by default
         > because the module seeds custom directory roles, and it permits creating and
         > assigning directory roles - an escalation path. Pass -Scope without it, and skip the
@@ -199,7 +205,15 @@
             }
             $existing = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
         } catch {
-            Write-Verbose "Could not check for an existing service app: $($_.Exception.Message)"
+            # Read as no app, a failed lookup would make a second app of the same name.
+            $errorArgs = @{
+                Message = "Could not check for an existing '$appName', so nothing was changed: $($_.Exception.Message)"
+                ErrorId = 'EntraServiceAppLookupFailed'
+                Category = [System.Management.Automation.ErrorCategory]::ReadError
+                TargetObject = $appName
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
 
         if ($existing -and -not $Force) {
@@ -207,6 +221,23 @@
                 "a new certificate, or Get-TestServiceApp to see what is stored.")
             return
         }
+
+        # The record and the vault secret are named after the tenant alone, so a tenant has one
+        # service app. One made under another display name or prefix has its only credential there,
+        # and the steps below write over both. The client id decides, because an app can be renamed.
+        $replacedClientId = @()
+        if ($existing) { $replacedClientId = @([string]$existing.appId) }
+        $recordArgs = @{
+            Path = Get-TestCredentialPath -TenantId $connection.TenantId
+            ServiceUrl = $connection.TenantId
+            ServiceField = 'tenantId'
+            FindAccount = ${function:Get-EntraCredentialRecordAccount}
+            FindAccountParameter = @{ Connection = $connection; SkipClientId = $replacedClientId }
+            Advice = ('A tenant has one service app. Delete the other app in the tenant first, or connect ' +
+                'with its prefix and run this again with its -DisplayName and -Force to replace it.')
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
 
         if ($existing -and $Force) {
             if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {

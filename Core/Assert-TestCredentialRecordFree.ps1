@@ -34,6 +34,11 @@ function Assert-TestCredentialRecordFree {
         Named arguments for -FindAccount, after the record: the connection, and the accounts that are
         not another one. Passed this way, the block reads nothing from the scope that calls it.
 
+    .PARAMETER Advice
+        What the errors tell the person to do, after saying that nothing was changed. The default
+        advises -CredentialPath, which a provider whose record is named after its tenant does not
+        have, so that provider passes its own.
+
     .PARAMETER AllowUnreadable
         Accepts a record that cannot be interpreted or names no service. The bootstrap passes its
         -Force here, which is what the errors about such a record advise.
@@ -79,10 +84,14 @@ function Assert-TestCredentialRecordFree {
         [hashtable]$FindAccountParameter = @{},
 
         [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$Advice = 'Pass -CredentialPath to keep the new credential in a file of its own.',
+
+        [Parameter()]
         [switch]$AllowUnreadable
     )
 
-    $advice = 'Nothing was changed. Pass -CredentialPath to keep the new credential in a file of its own.'
+    $nextStep = "Nothing was changed. $Advice"
 
     try {
         $bytes = [System.IO.File]::ReadAllBytes($PSCmdlet.GetUnresolvedProviderPathFromPSPath($Path))
@@ -91,7 +100,7 @@ function Assert-TestCredentialRecordFree {
         if ($cause -is [System.IO.FileNotFoundException] -or $cause -is [System.IO.DirectoryNotFoundException]) {
             return
         }
-        $message = "The credential record '$Path' could not be read: $($cause.Message) $advice"
+        $message = "The credential record '$Path' could not be read: $($cause.Message) $nextStep"
         $errorArgs = @{ ErrorId = 'TestCredentialRecordUnreadable'; Category = 'ReadError'; TargetObject = $Path }
         $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
     }
@@ -111,7 +120,7 @@ function Assert-TestCredentialRecordFree {
     if (-not $recordUrl) {
         if ($AllowUnreadable) { return }
         $message = ("The file '$Path' does not say which account it belongs to, and it may hold the only copy of " +
-            "a credential. $advice Pass -Force to write over it.")
+            "a credential. $nextStep Pass -Force to write over it.")
         $errorArgs = @{ ErrorId = 'TestCredentialRecordUnreadable'; Category = 'InvalidData'; TargetObject = $Path }
         $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
     }
@@ -130,13 +139,13 @@ function Assert-TestCredentialRecordFree {
     }
     if ($null -ne $lookupFailure) {
         $message = ("It is not known whether the account of the credential record '$Path' still exists: " +
-            "$lookupFailure $advice")
+            "$lookupFailure $nextStep")
         $errorArgs = @{ ErrorId = 'TestCredentialAccountUnknown'; Category = 'InvalidResult'; TargetObject = $Path }
         $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
     }
     if ($null -ne $other) {
         $message = ("The credential record '$Path' belongs to $other, and it is the only copy of that account's " +
-            "credential. $advice")
+            "credential. $nextStep")
         $errorArgs = @{ ErrorId = 'TestCredentialRecordInUse'; Category = 'ResourceExists'; TargetObject = $Path }
         $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
     }

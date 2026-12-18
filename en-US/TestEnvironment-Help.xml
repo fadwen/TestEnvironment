@@ -19737,7 +19737,10 @@ New-TestServiceApp -Label 'Second seeder' -CredentialPath ./second.serviceapp.js
           <maml:para>Use case: Two seeders on one Okta org. The default credential file is named after the host alone, so
 without -CredentialPath the command ends with an error and changes nothing while the first app still
 exists. Authentik and FreeIPA do the same for an account made under another -Prefix. Teardown looks
-for a credential file only at the default path, so delete one kept elsewhere by hand.</maml:para>
+for a credential file only at the default path, so delete one kept elsewhere by hand. Entra has no
+-CredentialPath: its record and vault secret are named after the tenant, so a tenant has one service
+app, and a bootstrap under another -DisplayName or prefix ends with an error while the first app
+exists.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

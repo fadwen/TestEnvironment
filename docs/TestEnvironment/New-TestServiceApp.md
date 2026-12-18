@@ -78,7 +78,10 @@ Output: The second app, with its key in a file of its own.
 Use case: Two seeders on one Okta org. The default credential file is named after the host alone, so
 without -CredentialPath the command ends with an error and changes nothing while the first app still
 exists. Authentik and FreeIPA do the same for an account made under another -Prefix. Teardown looks
-for a credential file only at the default path, so delete one kept elsewhere by hand.
+for a credential file only at the default path, so delete one kept elsewhere by hand. Entra has no
+-CredentialPath: its record and vault secret are named after the tenant, so a tenant has one service
+app, and a bootstrap under another -DisplayName or prefix ends with an error while the first app
+exists.
 
 ## PARAMETERS
 
