@@ -19740,7 +19740,7 @@ exists. Authentik and FreeIPA do the same for an account made under another -Pre
 for a credential file only at the default path, so delete one kept elsewhere by hand. Entra has no
 -CredentialPath: its record and vault secret are named after the tenant, so a tenant has one service
 app, and a bootstrap under another -DisplayName or prefix ends with an error while the first app
-exists.</maml:para>
+exists, also with -Force, which replaces only the apps of its own name.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
