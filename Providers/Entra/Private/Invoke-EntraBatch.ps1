@@ -24,6 +24,11 @@
         - Throttling appears per response as a 429, not as a failure of the batch. Those
           individual requests are retried in a fresh batch rather than the whole chunk being
           resent, so a single throttled request does not duplicate the nineteen that succeeded.
+        - A batch call that ended in a server error or a dropped connection may have run. A
+          DELETE in it, or one whose own response was a server error, may already have worked,
+          and its repeat is then answered 404. That 404 is taken as done once the attempts are
+          spent, as Invoke-EntraRequest does for a single DELETE: under -RetryOnNotFound the
+          attempts first give a replica that has not caught up its time.
 
         Failures are reported rather than thrown. At this volume an individual failure is
         expected - a name collision, a licence refused for a user with no usage location - and
@@ -50,8 +55,11 @@
         a fraction of them and reports the rest as failures.
 
     .PARAMETER MaxRetry
-        Attempts made against an individual request that is throttled, fails with a server
-        error, or fails in a way -RetryOnNotFound or -RetryOnErrorMatch names as retryable
+        Passes made over the requests: each pass sends again, in a fresh batch, those whose own
+        response was throttled, a server error, or a failure -RetryOnNotFound or
+        -RetryOnErrorMatch names as retryable, and those of a batch call that ended in a server
+        error or a dropped connection. A batch call that Graph throttled is sent again inside
+        Invoke-EntraRequest, after the wait Graph asks for, and does not use a pass.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -126,8 +134,10 @@
     $batchLimit = 20
 
     $results = [System.Collections.Generic.List[object]]::new()
+    # Each request travels in an envelope of its own, which remembers whether it may already
+    # have run: the caller's objects are not this function's to mark.
     $pending = [System.Collections.Generic.List[object]]::new()
-    foreach ($item in $Request) { $pending.Add($item) }
+    foreach ($item in $Request) { $pending.Add(@{ Request = $item; MayHaveRun = $false }) }
 
     $attempt = 0
     $total = $pending.Count
@@ -138,7 +148,8 @@
         $retryable = [System.Collections.Generic.List[object]]::new()
 
         for ($offset = 0; $offset -lt $pending.Count; $offset += $batchLimit) {
-            $chunk = @($pending[$offset..([Math]::Min($offset + $batchLimit - 1, $pending.Count - 1))])
+            $envelopes = @($pending[$offset..([Math]::Min($offset + $batchLimit - 1, $pending.Count - 1))])
+            $chunk = @($envelopes | ForEach-Object { $_.Request })
 
             # The id is the chunk position, not the caller's reference: Graph requires ids
             # unique within the batch and says nothing about their format, and a caller's key
@@ -146,7 +157,7 @@
             $byId = @{}
             $requests = @(for ($i = 0; $i -lt $chunk.Count; $i++) {
                     $id = [string]$i
-                    $byId[$id] = $chunk[$i]
+                    $byId[$id] = $envelopes[$i]
 
                     $entry = [ordered]@{
                         id = $id
@@ -173,28 +184,39 @@
 
             $response = $null
             try {
+                # A batch call that may have run is not sent again inside Invoke-EntraRequest, where
+                # this function could not see it repeated; the passes below decide what goes again.
+                # One refused before it ran, a 429 above all, is sent again there, after the wait
+                # Graph asked for, and costs no pass.
                 $requestArgs = @{
                     Method = 'POST'
                     Path = '/$batch'
                     ApiVersion = $ApiVersion
                     Connection = $activeConnection
                     Body = @{ requests = $requests }
+                    NoRepeatIfMayHaveRun = $true
                 }
                 $response = Invoke-EntraRequest @requestArgs
             } catch {
-                # The batch call itself failed, so nothing inside it ran. Every request in the
-                # chunk is retryable rather than failed.
+                # A 429 or any other refusal means the batch did not run. A server error or a
+                # dropped connection may have come after it ran, so its requests may have done
+                # their work.
+                $batchMayHaveRun = $_.Exception.Data.Contains('EntraMayHaveRun') -and $_.Exception.Data['EntraMayHaveRun']
                 Write-Verbose "Batch call failed, will retry its $($chunk.Count) request(s): $($_.Exception.Message)"
-                foreach ($item in $chunk) { $retryable.Add($item) }
+                foreach ($envelope in $envelopes) {
+                    if ($batchMayHaveRun) { $envelope.MayHaveRun = $true }
+                    $retryable.Add($envelope)
+                }
                 continue
             }
 
             foreach ($item in @($response.responses)) {
-                $original = $byId[[string]$item.id]
-                if (-not $original) {
+                $envelope = $byId[[string]$item.id]
+                if (-not $envelope) {
                     Write-Warning "Batch returned a response with id '$($item.id)', which was not sent. Ignoring it."
                     continue
                 }
+                $original = $envelope.Request
 
                 $status = [int]$item.status
 
@@ -221,12 +243,25 @@
                 $retryThis = ($status -eq 429 -or $status -ge 500 -or
                     ($RetryOnNotFound -and $status -eq 404) -or $matchesRetryText)
 
+                # A DELETE that may already have run is answered 404 when it is repeated: the
+                # first one deleted the object.
+                $repeatedDelete = ($envelope.MayHaveRun -and $status -eq 404 -and "$($original.Method)" -eq 'DELETE')
+                $lastPass = $attempt -ge $MaxRetry
+                if ($repeatedDelete -and ($lastPass -or -not $RetryOnNotFound)) {
+                    $retryThis = $false
+                }
+
                 if ($retryThis) {
-                    $retryable.Add($original)
+                    if ($status -ge 500) { $envelope.MayHaveRun = $true }
+                    $retryable.Add($envelope)
                     continue
                 }
 
-                $succeeded = $status -ge 200 -and $status -lt 300
+                $succeeded = ($status -ge 200 -and $status -lt 300) -or $repeatedDelete
+                if ($repeatedDelete) {
+                    $errorText = $null
+                    Write-Verbose "$($original.Url) answered 404 to a repeated DELETE, so the object is gone"
+                }
 
                 $results.Add([PSCustomObject]@{
                         PSTypeName = 'EntraBatchResult'
@@ -263,10 +298,10 @@
 
     # Anything still pending exhausted the retries. Reported as failures rather than dropped,
     # so a caller counting results always gets one per request it sent.
-    foreach ($item in $pending) {
+    foreach ($envelope in $pending) {
         $results.Add([PSCustomObject]@{
                 PSTypeName = 'EntraBatchResult'
-                Reference = $item.Reference
+                Reference = $envelope.Request.Reference
                 Success = $false
                 Status = 0
                 Body = $null

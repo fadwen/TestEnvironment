@@ -527,6 +527,77 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     $script:CallCount | Should-Be 3
                 }
             }
+
+            It 'says on its error that a request answered <Status> <Ran>' -ForEach @(
+                @{ Status = 503; MayHaveRun = $true; Ran = 'may have run' }
+                @{ Status = 0; MayHaveRun = $true; Ran = 'may have run, as a dropped connection' }
+                @{ Status = 429; MayHaveRun = $false; Ran = 'did not run' }
+                @{ Status = 400; MayHaveRun = $false; Ran = 'did not run' }
+                @{ Status = 0; MayHaveRun = $false; Ran = 'did not run, as a refused redirect'; ErrorId = 'TestWebRequestRedirectRefused' }
+            ) {
+                # Variable names ignore case, so the case's own ErrorId cannot be given a default in place.
+                $recordId = 'E'
+                if ($ErrorId) { $recordId = $ErrorId }
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; MayHaveRun = $MayHaveRun; ErrorId = $recordId } {
+                    param($Status, $MayHaveRun, $ErrorId)
+                    # Invoke-EntraBatch reads it to tell a batch that ran from one that was refused.
+                    $script:TestStatus = $Status
+                    $script:TestErrorId = $ErrorId
+                    # Invoke-TestWebRequest is what raises a refused redirect, so it is the boundary here.
+                    Mock Invoke-TestWebRequest {
+                        $exception = [System.Exception]::new('No answer')
+                        if ($script:TestStatus) {
+                            $response = [PSCustomObject]@{ StatusCode = $script:TestStatus }
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                        }
+                        throw [System.Management.Automation.ErrorRecord]::new($exception, $script:TestErrorId, 'NotSpecified', $null)
+                    }
+
+                    $failure = $null
+                    try {
+                        Invoke-EntraRequest -Method POST -Path '/$batch' -MaxRetry 1 -Connection $script:TestConnection
+                    } catch {
+                        $failure = $_.Exception
+                    }
+
+                    $failure | Should-NotBeNull
+                    $failure.Data['EntraMayHaveRun'] | Should-Be $MayHaveRun
+                }
+            }
+
+            It 'under -NoRepeatIfMayHaveRun sends a <Status> <Times> time(s)' -ForEach @(
+                @{ Status = 503; Times = 1 }
+                @{ Status = 0; Times = 1 }
+                @{ Status = 429; Times = 3 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; Times = $Times } {
+                    param($Status, $Times)
+                    # A request that may have run is not repeated; one that was refused still is.
+                    $script:TestStatus = $Status
+                    $script:TestCalls = 0
+                    Mock Start-Sleep { }
+                    Mock Invoke-WebRequest {
+                        $script:TestCalls++
+                        $exception = [System.Exception]::new('No answer')
+                        if ($script:TestStatus) {
+                            $response = [PSCustomObject]@{ StatusCode = $script:TestStatus }
+                            $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
+                        }
+                        throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
+                    }
+
+                    $requestArgs = @{
+                        Method = 'POST'
+                        Path = '/$batch'
+                        MaxRetry = 3
+                        NoRepeatIfMayHaveRun = $true
+                        Connection = $script:TestConnection
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    { Invoke-EntraRequest @requestArgs } | Should-Throw
+                    $script:TestCalls | Should-Be $Times
+                }
+            }
         }
 
         It 'surfaces the Graph error code and message rather than the bare HTTP status' {

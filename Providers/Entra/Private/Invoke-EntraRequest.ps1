@@ -72,6 +72,13 @@
     .PARAMETER Connection
         Connection to use instead of the module's active one
 
+    .PARAMETER NoRepeatIfMayHaveRun
+        Ends at the first failure that may have done its work, a server error or a dropped
+        connection, and reports it with EntraMayHaveRun set, instead of sending the request again.
+        A 429 and the other retryable answers are still sent again, after the wait Graph asks for.
+        Invoke-EntraBatch passes it for the batch call, because a batch that ran is repeated by
+        sending again only the requests in it that are safe to send twice.
+
     .PARAMETER MaxRetry
         Attempts made against a throttle, a server error, a GET or a DELETE whose connection
         dropped before the answer arrived, a 404 under -RetryOnNotFound, or a 4xx whose text
@@ -145,7 +152,10 @@
 
         [Parameter()]
         [ValidateRange(1, 10)]
-        [int]$MaxRetry = 5
+        [int]$MaxRetry = 5,
+
+        [Parameter()]
+        [switch]$NoRepeatIfMayHaveRun
     )
 
     $activeConnection = $Connection
@@ -213,11 +223,20 @@
                 # second time.
                 $detail = Get-EntraErrorDetail -ErrorRecord $_
 
+                # Whether the request may have done its work before it failed: a server error, or
+                # a connection that dropped, which is a failure with no status apart from a
+                # refused redirect. A 429 or any other 4xx was refused before it ran.
+                $mayHaveRun = ($statusCode -ge 500 -or ($statusCode -eq 0 -and
+                        $_.FullyQualifiedErrorId -notlike 'TestWebRequestRedirectRefused*'))
+
                 $isClientError = $statusCode -ge 400 -and $statusCode -lt 500
                 $matchesRetryText = $RetryOnErrorMatch -and $isClientError -and $detail -match $RetryOnErrorMatch
                 $sendAgain = Test-TestRequestRetry -ErrorRecord $_ -Method $Method -StatusCode $statusCode
                 $retryable = ($sendAgain -or
                     ($RetryOnNotFound -and $statusCode -eq 404) -or $matchesRetryText)
+                if ($NoRepeatIfMayHaveRun -and $mayHaveRun) {
+                    $retryable = $false
+                }
 
                 if (-not $retryable -or $attempt -ge $MaxRetry) {
                     # A DELETE whose reply was lost may have worked, and the repeat is then
@@ -235,10 +254,12 @@
                     $message = "Graph $Method $ApiVersion$Path failed$statusText`: $detail"
 
                     $failure = [System.Exception]::new($message, $_.Exception)
+                    # Invoke-EntraBatch reads it to tell a batch that ran from one that was refused.
+                    $failure.Data['EntraMayHaveRun'] = $mayHaveRun
                     break
                 }
 
-                if ($Method -eq 'DELETE' -and ($statusCode -eq 0 -or $statusCode -ge 500)) {
+                if ($Method -eq 'DELETE' -and $mayHaveRun) {
                     $replyLost = $true
                 }
 

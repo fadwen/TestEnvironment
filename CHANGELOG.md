@@ -276,6 +276,15 @@ All notable changes to this module are recorded here. Format follows
   followed by "Bootstrap complete", and under `-Force` the old record went on naming the deleted app.
   Every error after the application exists names it and says that `-Force` replaces it. (#377)
 
+- **The Entra teardown no longer reports an object as failed that it deleted.** In a batch, a DELETE
+  whose first answer was a server error, or whose batch ended in one or in a dropped connection, may
+  already have worked, and its repeat was answered 404 and reported as a failure. That 404 now counts
+  as deleted, as it already did for a single request. A batch call that may have run is no longer sent
+  again inside the request function, where the batch could not see it; one that Graph throttled still
+  is, after the wait Graph asks for. `New-TestServiceApp -Provider
+  Entra -Force` deletes the previous application even when its service principal could not be deleted,
+  and ends with `EntraServiceAppNotRemoved` before it makes a second application of the same name. (#358)
+
 - **`New-TestServiceApp` no longer writes over the credential of another account.** The record is named
   after the host alone, so on Okta, Authentik and FreeIPA a second account, made with another `-Label`
   or `-Prefix`, replaced the only copy of the first one's credential without a warning. The command now

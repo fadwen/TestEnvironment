@@ -48,7 +48,9 @@
         How long the generated certificate is valid for
 
     .PARAMETER Force
-        Replaces an existing bootstrapped application and its certificate
+        Replaces an existing bootstrapped application and its certificate. When the previous
+        application cannot be deleted, the command ends before it makes a new one, so that two
+        applications never share the name.
 
     .PARAMETER PassThru
         Returns the details of what was created
@@ -208,6 +210,9 @@
 
         if ($existing -and $Force) {
             if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {
+                # The service principal first, on its own. Deleting the application removes it as
+                # well, so a principal that could not be deleted does not stop the application's
+                # deletion.
                 try {
                     $requestArgs = @{
                         Method = 'GET'
@@ -217,13 +222,41 @@
                         ConsistencyLevel = $true
                         Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
                     }
-                    foreach ($principal in @(Invoke-EntraRequest @requestArgs)) {
-                        Invoke-EntraRequest -Method DELETE -Path "/servicePrincipals/$($principal.id)" -Connection $connection -RetryOnNotFound | Out-Null
+                    foreach ($oldPrincipal in @(Invoke-EntraRequest @requestArgs)) {
+                        $deleteArgs = @{
+                            Method = 'DELETE'
+                            Path = "/servicePrincipals/$($oldPrincipal.id)"
+                            Connection = $connection
+                            RetryOnNotFound = $true
+                        }
+                        $null = Invoke-EntraRequest @deleteArgs
                     }
-                    Invoke-EntraRequest -Method DELETE -Path "/applications/$($existing.id)" -Connection $connection -RetryOnNotFound | Out-Null
+                } catch {
+                    Write-Warning ("Could not remove the previous service principal, which goes with its " +
+                        "application: $($_.Exception.Message)")
+                }
+
+                # An application that is still there when the new one is made would leave two with
+                # one name, and the next run could pick either.
+                try {
+                    $deleteArgs = @{
+                        Method = 'DELETE'
+                        Path = "/applications/$($existing.id)"
+                        Connection = $connection
+                        RetryOnNotFound = $true
+                    }
+                    $null = Invoke-EntraRequest @deleteArgs
                     Write-Verbose "Removed the previous '$appName'"
                 } catch {
-                    Write-Warning "Could not remove the previous service app: $($_.Exception.Message)"
+                    $errorArgs = @{
+                        Message = ("Could not remove the previous '$appName', so no new one was made: " +
+                            $_.Exception.Message)
+                        ErrorId = 'EntraServiceAppNotRemoved'
+                        Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+                        TargetObject = $appName
+                        InnerException = $_.Exception
+                    }
+                    $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
                 }
             }
         }
