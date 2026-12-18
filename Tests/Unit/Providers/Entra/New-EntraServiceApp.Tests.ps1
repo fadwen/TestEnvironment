@@ -360,6 +360,87 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                 [System.IO.File]::ReadAllText($script:RecordPath) | Should-Be $script:RecordText
             }
 
+            It 'refuses under -Force too while the record names an app of another name, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                        if ($Path -eq "/applications(appId='other-client')") {
+                            return [PSCustomObject]@{ id = 'other-object'; appId = 'other-client'; displayName = 'LAB2-ServiceApp' }
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/applications') {
+                            return @([PSCustomObject]@{ id = 'object-1'; appId = 'client-1'; displayName = 'ENTRALAB-ServiceApp' })
+                        }
+                        return $null
+                    }
+                }
+
+                $thrown = $null
+                try {
+                    InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                        param($Preference)
+                        New-EntraServiceApp -Force -Confirm:$false -ErrorAction $Preference 6>$null | Out-Null
+                    }
+                } catch {
+                    $thrown = $_
+                }
+
+                $thrown.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialRecordInUse,*'
+                InModuleScope TestEnvironment {
+                    @($script:Calls | Where-Object { $_.Method -ne 'GET' }).Count | Should-Be 0
+                }
+                [System.IO.File]::ReadAllText($script:RecordPath) | Should-Be $script:RecordText
+            }
+
+            It 'sets up no vault before it refuses, under -UseSecretStore' {
+                $thrown = $null
+                try {
+                    InModuleScope TestEnvironment {
+                        Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
+                        New-EntraServiceApp -UseSecretStore -Confirm:$false -ErrorAction Stop 6>$null | Out-Null
+                    }
+                } catch {
+                    $thrown = $_
+                }
+
+                $thrown.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialRecordInUse,*'
+                InModuleScope TestEnvironment {
+                    Should-Invoke Initialize-TestSecretVault -Times 0 -Exactly
+                }
+            }
+
+            It 'replaces every app of its name under -Force, when the record names the second of two' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest {
+                        $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
+                        if ($Method -eq 'GET' -and $Path -eq '/applications') {
+                            return @(
+                                [PSCustomObject]@{ id = 'old-object'; appId = 'old-client'; displayName = 'ENTRALAB-ServiceApp' }
+                                [PSCustomObject]@{ id = 'other-object'; appId = 'other-client'; displayName = 'ENTRALAB-ServiceApp' }
+                            )
+                        }
+                        if ($Path -like "*servicePrincipals?`$filter=appId eq '00000003*") {
+                            return [PSCustomObject]@{ value = @([PSCustomObject]@{ id = 'graph-sp-id' }) }
+                        }
+                        if ($Method -eq 'GET' -and $Path -eq '/servicePrincipals') { return @() }
+                        if ($Method -eq 'POST' -and $Path -eq '/applications') {
+                            return [PSCustomObject]@{ id = 'app-object-id'; appId = 'app-client-id' }
+                        }
+                        if ($Method -eq 'POST' -and $Path -eq '/servicePrincipals') { return [PSCustomObject]@{ id = 'new-sp-id' } }
+                        return $null
+                    }
+
+                    New-EntraServiceApp -Force -Confirm:$false -WarningAction SilentlyContinue 6>$null | Out-Null
+
+                    $deleted = @($script:Calls | Where-Object { $_.Method -eq 'DELETE' -and $_.Path -like '/applications/*' })
+                    $deleted | Should-BeCollection -Count 2
+                    @($deleted.Path) | Should-ContainCollection @('/applications/old-object', '/applications/other-object')
+                    @($script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/applications' }).Count | Should-Be 1
+                }
+            }
+
             It 'replaces the app the record names under -Force without asking whether it is another one' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-EntraRequest {

@@ -278,14 +278,18 @@ All notable changes to this module are recorded here. Format follows
   teardown finds them and reused, as groups and devices are: no create is sent for them, and they are
   tagged, given their manager and placed in their unit. A manager outside `-UserKey` or `-Tier` that
   exists is now set as well. With `-PassThru` the step returns the users it found as well as those it
-  created, so its `Count` in the seed's result no longer drops to 0 on a re-run. (#385)
+  created, so its `Count` in the seed's result no longer drops to 0 on a re-run. A UPN held by an
+  object the seed cannot prove is its own, such as a deleted user still in the recycle bin, is now an
+  error naming it instead of a verbose line, and the step's errors are written after its result, so
+  under `-ErrorAction Stop` the other users are still tagged, managed and contained. (#385)
 
 - **A second Entra service app no longer replaces the first one's credential.** The Entra record and
   vault secret are named after the tenant, so a bootstrap under another `-DisplayName` or prefix wrote
   over the private key of an app that stayed in the tenant with its permissions. `New-TestServiceApp`
   now refuses while the record names another app that still exists, as the Okta, Authentik and FreeIPA
-  bootstraps do, and a lookup of an existing app that fails ends the command instead of making a second
-  app of the same name. (#370)
+  bootstraps do, even with `-Force`, and before `-UseSecretStore` sets up a vault. A lookup of an
+  existing app that fails ends the command instead of making a second app of the same name, and
+  `-Force` replaces every app of its name, so a tenant that already has two is put right. (#370)
 
 - **`New-TestServiceApp -Provider Entra` no longer writes a credential record for an app that was never
   made.** Run with `-ErrorAction SilentlyContinue`, it stepped over the failure of a creation step, went
