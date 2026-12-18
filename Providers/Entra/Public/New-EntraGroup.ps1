@@ -43,8 +43,8 @@
 
     # Entra places no uniqueness constraint on a group's displayName, so re-running would
     # cheerfully create a second copy of every group - verified live, a re-run produced 103
-    # duplicates. Users collide on their userPrincipalName and are idempotent for free; groups
-    # and devices have to be checked.
+    # duplicates. Users collide on their userPrincipalName, and are looked up as well so that a
+    # re-run still tags and contains them.
     $existingByName = @{}
     foreach ($group in (Get-EntraSeededObject -Type Groups -Connection $connection)) {
         $existingByName[$group.displayName] = $group

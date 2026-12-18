@@ -265,6 +265,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A re-run of the Entra seed finishes the users an earlier run left part way.** The users step sent
+  every create again and left a user whose UPN was taken out of the later phases, so a user that an
+  interrupted run or a lost batch reply left untagged, without its manager or outside its unit stayed
+  that way, and `Repair-TestEnvironment` could not fix it. Seeded users that exist are now found the way
+  teardown finds them and reused, as groups and devices are: no create is sent for them, and they are
+  tagged, given their manager and placed in their unit. A manager outside `-UserKey` or `-Tier` that
+  exists is now set as well. With `-PassThru` the step returns the users it found as well as those it
+  created, so its `Count` in the seed's result no longer drops to 0 on a re-run. (#385)
+
 - **A second Entra service app no longer replaces the first one's credential.** The Entra record and
   vault secret are named after the tenant, so a bootstrap under another `-DisplayName` or prefix wrote
   over the private key of an app that stayed in the tenant with its permissions. `New-TestServiceApp`

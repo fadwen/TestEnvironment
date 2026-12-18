@@ -41,13 +41,40 @@
 
     Write-Verbose "Creating $($definitions.Count) user(s)"
 
+    # A user that exists from an earlier run is reused rather than created again, so that the
+    # tag, manager and unit phases still reach it: a run that stopped part way, or a create whose
+    # reply was lost, leaves a user without them. Found the way teardown finds them, so a user
+    # this step reuses is one teardown would remove. A UPN is case-insensitive in Entra.
+    $existingByUpn = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    try {
+        foreach ($user in @(Get-EntraSeededObject -Type Users -Connection $connection -ErrorAction Stop)) {
+            $upnProperty = $user.PSObject.Properties['userPrincipalName']
+            if ($null -ne $upnProperty -and $upnProperty.Value) { $existingByUpn[[string]$upnProperty.Value] = $user }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+    if ($existingByUpn.Count -gt 0) {
+        Write-Verbose "$($existingByUpn.Count) seeded user(s) already exist and will be reused"
+    }
+
     # --- Phase 1: create ---------------------------------------------------------------
     $createRequests = [System.Collections.Generic.List[object]]::new()
     $definitionByKey = @{}
+    $idByKey = @{}
 
     foreach ($definition in $definitions) {
         $upn = '{0}{1}@{2}' -f $marker.Prefix, $definition.Key, $marker.UpnSuffix
         $definitionByKey[$definition.Key] = $definition
+
+        if ($existingByUpn.ContainsKey($upn)) {
+            # Asked here, because the later phases change the user and -WhatIf must send nothing.
+            if ($PSCmdlet.ShouldProcess($upn, 'Tag, set the manager of and contain existing user')) {
+                Write-Verbose "User '$upn' already exists; reusing it"
+                $idByKey[$definition.Key] = $existingByUpn[$upn].id
+            }
+            continue
+        }
 
         # ShouldProcess is asked per object even though the send is batched, so -WhatIf still
         # names every user and -Confirm can still decline one.
@@ -92,31 +119,31 @@
             })
     }
 
-    if ($createRequests.Count -eq 0) {
-        Write-TestProgress -Activity 'Seeding users' -Completed -ShowProgress:$ShowProgress
-        return
+    $createResults = @()
+    if ($createRequests.Count -gt 0) {
+        $batchArgs = @{
+            Request = $createRequests
+            Connection = $connection
+            Activity = 'Seeding users'
+            ShowProgress = $ShowProgress
+        }
+        $createResults = @(Invoke-EntraBatch @batchArgs)
     }
 
-    $batchArgs = @{
-        Request = $createRequests
-        Connection = $connection
-        Activity = 'Seeding users'
-        ShowProgress = $ShowProgress
-    }
-    $createResults = @(Invoke-EntraBatch @batchArgs)
-
-    $idByKey = @{}
+    $createdCount = 0
     foreach ($result in $createResults) {
         if ($result.Success -and $result.Body.id) {
             $idByKey[$result.Reference] = $result.Body.id
+            $createdCount++
         } elseif ([string]$result.Error -match 'same value for property userPrincipalName already exists') {
-            # A re-run over a seeded tenant. The user is there, which is what was asked for.
-            Write-Verbose "User '$($result.Reference)' already exists"
+            # The UPN is taken by a user the lookup above did not prove to be the seed's, or by one
+            # made since. It is not adopted here, and the phases below leave it alone.
+            Write-Verbose "User '$($result.Reference)' already exists and is not proved to be the seed's"
         } else {
             Write-Error "Could not create user '$($result.Reference)': $($result.Error)"
         }
     }
-    Write-Verbose "Created $($idByKey.Count) of $($createRequests.Count) user(s)"
+    Write-Verbose "Created $createdCount of $($createRequests.Count) user(s)"
 
     # --- Phase 2: seed tag -------------------------------------------------------------
     # Separate because Graph rejects onPremisesExtensionAttributes on POST /users.
@@ -142,7 +169,7 @@
         $tagResults = @(Invoke-EntraBatch @batchArgs)
         $untagged = @($tagResults | Where-Object { -not $_.Success })
         if ($untagged.Count -gt 0) {
-            Write-Error ("$($untagged.Count) user(s) were created but could not be tagged. They remain " +
+            Write-Error ("$($untagged.Count) user(s) could not be tagged. They remain " +
                 "identifiable by their prefixed UPN and their administrative unit, so teardown will still find them.")
         }
     }
@@ -155,8 +182,16 @@
             $definition = $definitionByKey[$key]
             if (-not $definition.Manager) { continue }
 
-            if (-not $idByKey.ContainsKey($definition.Manager)) {
-                Write-Verbose "User '$key' names manager '$($definition.Manager)', which was not created in this run."
+            # A manager outside -UserKey or -Tier may still exist from an earlier run.
+            $managerId = $null
+            $managerUpn = '{0}{1}@{2}' -f $marker.Prefix, $definition.Manager, $marker.UpnSuffix
+            if ($idByKey.ContainsKey($definition.Manager)) {
+                $managerId = $idByKey[$definition.Manager]
+            } elseif ($existingByUpn.ContainsKey($managerUpn)) {
+                $managerId = $existingByUpn[$managerUpn].id
+            }
+            if (-not $managerId) {
+                Write-Verbose "User '$key' names manager '$($definition.Manager)', who does not exist."
                 continue
             }
 
@@ -164,7 +199,7 @@
                     Reference = $key
                     Method = 'PUT'
                     Url = "/users/$($idByKey[$key])/manager/`$ref"
-                    Body = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/users/$($idByKey[$definition.Manager])" }
+                    Body = @{ '@odata.id' = "$($connection.GraphBaseUri)/v1.0/users/$managerId" }
                 })
         }
 
@@ -201,7 +236,7 @@
             $placed = Add-EntraUnitMember @memberArgs
             Write-Verbose "Placed $placed user(s) in '$($unit.displayName)'"
         } else {
-            Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the created users are not " +
+            Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the seeded users are not " +
                 "contained. Teardown will fall back to matching on the prefixed UPN. Run " +
                 "New-EntraAdministrativeUnit first.")
         }

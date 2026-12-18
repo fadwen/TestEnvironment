@@ -84,9 +84,8 @@
     .PARAMETER PassThru
         Returns a summary of each step. Status is Completed, Failed or Skipped, and Errors holds
         every error a failed step wrote or threw, with Error the first of them. A step's Count
-        is the number of objects it wrote: most steps write the objects they found already
-        present as well as those they created, while Users writes only what it created, so on a
-        re-run Users reports 0.
+        is the number of objects it wrote: the objects it found already present as well as those
+        it created, so a re-run over a seeded tenant reports the same counts as the first run.
 
     .INPUTS
         None.
