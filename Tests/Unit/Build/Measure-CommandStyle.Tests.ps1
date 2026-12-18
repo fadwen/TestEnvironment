@@ -36,7 +36,8 @@ Describe 'Measure-CommandStyle' -Tag 'Unit', 'Build' {
                 $command = "& '$($script:ScriptPath)' -Path '$fixture' -Detail | ConvertTo-Json -Compress -Depth 3"
                 $json = & $script:Pwsh.Source -NoProfile -NonInteractive -Command $command
                 if ($LASTEXITCODE -ne 0) { throw "The measurement failed with exit code $LASTEXITCODE." }
-                $script:Calls = @($json | ConvertFrom-Json)
+                # Windows PowerShell passes a JSON array on as one object; this unrolls it on both.
+                $script:Calls = @($json | ConvertFrom-Json | ForEach-Object { $_ })
             }
         }
 
