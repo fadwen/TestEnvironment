@@ -1,8 +1,8 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 <#
-    A user Graph refuses is an error the seed counts as a failed step. A user that already
-    exists is a re-run over a seeded tenant, and is not.
+    A user Graph refuses is an error the seed counts as a failed step. A seeded user that already
+    exists is a re-run over a seeded tenant, and is not; a UPN held by anything else is.
 #>
 
 BeforeAll {
@@ -65,25 +65,50 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
 
     Context 'Core Functionality' {
 
-        It 'takes a user that already exists as there, and writes no error for it' {
+        It 'reports a UPN held by an object it cannot prove is its own, and seeds the rest, under Continue' {
             InModuleScope TestEnvironment {
                 $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
 
-                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
-                    Should-BeCollection -Count 0
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraUserUpnTaken,*'
+                "$($errors[0])" | Should-BeLikeString "User 'ZZ-TEST-hkobayashi@lab.example.com' was not created*recycle bin*"
                 $created = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
                 $created | Should-BeCollection -Count 1
+                $created[0].Key | Should-Be 'zmueller'
+                Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                    @($Request | Where-Object { $_.Method -eq 'PATCH' }).Count -eq 1 -and
+                    @($Request | Where-Object { $_.Url -like '*hkobayashi*' }).Count -eq 0
+                }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId) -join ',' -eq 'id-zmueller' }
+            }
+        }
+
+        It 'reports a UPN held by an object it cannot prove is its own after seeding the rest, under Stop' {
+            InModuleScope TestEnvironment {
+                { New-EntraUser -Confirm:$false -ErrorAction Stop } |
+                    Should-Throw -FullyQualifiedErrorId 'EntraUserUpnTaken,*'
+
+                Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                    @($Request | Where-Object { $_.Method -eq 'PATCH' }).Count -eq 1
+                }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId) -join ',' -eq 'id-zmueller' }
             }
         }
 
         It 'warns, and writes no error, when the Users administrative unit does not exist' {
             InModuleScope TestEnvironment {
                 Mock Get-EntraSeededObject { if ($Type -eq 'Users') { return $script:ExistingUsers } }
+                $script:ExistingUsers = @(
+                    [PSCustomObject]@{ id = 'old-hkobayashi'; userPrincipalName = 'ZZ-TEST-hkobayashi@lab.example.com' }
+                )
 
                 $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
 
-                $output | Should-BeCollection -Count 1
-                $output[0].Key | Should-Be 'zmueller'
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 0
+                @($output.Key | Sort-Object) | Should-BeCollection -Count 2
+                ($output.Key | Sort-Object) -join ',' | Should-Be 'hkobayashi,zmueller'
                 $warnings | Should-BeCollection -Count 1
                 "$($warnings[0])" | Should-BeLikeString 'No ZZ-TEST-Users administrative unit exists*'
                 Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly

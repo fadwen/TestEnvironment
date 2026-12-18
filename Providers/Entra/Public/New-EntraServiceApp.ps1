@@ -44,7 +44,9 @@
         > DirectoryRoles seeding step, if that is not a trade you want.
 
     .PARAMETER DisplayName
-        Name for the application. The seed prefix is applied automatically.
+        Name for the application. The seed prefix is applied automatically. A tenant has one
+        service app, so while the credential record names an application of another name that
+        still exists, a bootstrap under this name is refused.
 
     .PARAMETER Scope
         Application permissions to grant. Defaults to every permission marked Required in the
@@ -54,9 +56,11 @@
         How long the generated certificate is valid for
 
     .PARAMETER Force
-        Replaces an existing bootstrapped application and its certificate. When the previous
-        application cannot be deleted, the command ends before it makes a new one, so that two
-        applications never share the name.
+        Replaces the bootstrapped application of this -DisplayName and prefix, and its
+        certificate; every application of that name is deleted. When one cannot be deleted, the
+        command ends before it makes a new one, so that two applications never share the name.
+        -Force replaces nothing else: while the credential record names an application of another
+        name that still exists, the command is still refused.
 
     .PARAMETER PassThru
         Returns the details of what was created
@@ -170,6 +174,59 @@
 
         Write-Verbose "Granting $($wanted.Count) application permission(s)"
 
+        # --- An existing bootstrap ---------------------------------------------------------
+        # Before the vault, which -UseSecretStore may install and configure: a refused bootstrap
+        # changes nothing.
+        $existingApps = @()
+        try {
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/applications'
+                Connection = $connection
+                Paginate = $true
+                ConsistencyLevel = $true
+                Query = @{
+                    '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
+                    '$select' = 'id,appId,displayName'
+                }
+            }
+            $existingApps = @(Invoke-EntraRequest @requestArgs)
+        } catch {
+            # Read as no app, a failed lookup would make a second app of the same name.
+            $errorArgs = @{
+                Message = "Could not check for an existing '$appName', so nothing was changed: $($_.Exception.Message)"
+                ErrorId = 'EntraServiceAppLookupFailed'
+                Category = [System.Management.Automation.ErrorCategory]::ReadError
+                TargetObject = $appName
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
+        $existingIds = @($existingApps | ForEach-Object { [string]$_.appId })
+
+        if ($existingApps.Count -gt 0 -and -not $Force) {
+            Write-Warning ("'$appName' already exists (appId $($existingIds -join ', ')). Use -Force to " +
+                "replace it and mint a new certificate, or Get-TestServiceApp to see what is stored.")
+            return
+        }
+
+        # The record and the vault secret are named after the tenant alone, so a tenant has one
+        # service app. One made under another display name or prefix has its only credential there,
+        # and the steps below write over both. The client id decides, because an app can be renamed.
+        # Every app of this name is one -Force replaces: a failed lookup once made a second one, and
+        # the record may name either.
+        $recordArgs = @{
+            Path = Get-TestCredentialPath -TenantId $connection.TenantId
+            ServiceUrl = $connection.TenantId
+            ServiceField = 'tenantId'
+            FindAccount = ${function:Get-EntraCredentialRecordAccount}
+            FindAccountParameter = @{ Connection = $connection; SkipClientId = $existingIds }
+            Advice = ('A tenant has one service app. Delete the other app in the tenant first, or connect ' +
+                'with its prefix and run this again with its -DisplayName and -Force to replace it.')
+            AllowUnreadable = $Force
+        }
+        Assert-TestCredentialRecordFree @recordArgs
+
         # --- The vault, before anything is created -----------------------------------------
         # Checked up front rather than at the point the key is stored. A vault that cannot be
         # opened is a very likely failure - SecretStore configuration is per user and shared with
@@ -189,105 +246,57 @@
             Write-Verbose "Vault '$VaultName' is ready"
         }
 
-        # --- An existing bootstrap ---------------------------------------------------------
-        $existing = $null
-        try {
-            $requestArgs = @{
-                Method = 'GET'
-                Path = '/applications'
-                Connection = $connection
-                Paginate = $true
-                ConsistencyLevel = $true
-                Query = @{
-                    '$filter' = "displayName eq '$($appName.Replace("'", "''"))'"
-                    '$select' = 'id,appId,displayName'
-                }
-            }
-            $existing = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
-        } catch {
-            # Read as no app, a failed lookup would make a second app of the same name.
-            $errorArgs = @{
-                Message = "Could not check for an existing '$appName', so nothing was changed: $($_.Exception.Message)"
-                ErrorId = 'EntraServiceAppLookupFailed'
-                Category = [System.Management.Automation.ErrorCategory]::ReadError
-                TargetObject = $appName
-                InnerException = $_.Exception
-            }
-            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
-        }
-
-        if ($existing -and -not $Force) {
-            Write-Warning ("'$appName' already exists (appId $($existing.appId)). Use -Force to replace it and mint " +
-                "a new certificate, or Get-TestServiceApp to see what is stored.")
-            return
-        }
-
-        # The record and the vault secret are named after the tenant alone, so a tenant has one
-        # service app. One made under another display name or prefix has its only credential there,
-        # and the steps below write over both. The client id decides, because an app can be renamed.
-        $replacedClientId = @()
-        if ($existing) { $replacedClientId = @([string]$existing.appId) }
-        $recordArgs = @{
-            Path = Get-TestCredentialPath -TenantId $connection.TenantId
-            ServiceUrl = $connection.TenantId
-            ServiceField = 'tenantId'
-            FindAccount = ${function:Get-EntraCredentialRecordAccount}
-            FindAccountParameter = @{ Connection = $connection; SkipClientId = $replacedClientId }
-            Advice = ('A tenant has one service app. Delete the other app in the tenant first, or connect ' +
-                'with its prefix and run this again with its -DisplayName and -Force to replace it.')
-            AllowUnreadable = $Force
-        }
-        Assert-TestCredentialRecordFree @recordArgs
-
-        if ($existing -and $Force) {
+        if ($existingApps.Count -gt 0 -and $Force) {
             if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {
-                # The service principal first, on its own. Deleting the application removes it as
-                # well, so a principal that could not be deleted does not stop the application's
-                # deletion.
-                try {
-                    $requestArgs = @{
-                        Method = 'GET'
-                        Path = '/servicePrincipals'
-                        Connection = $connection
-                        Paginate = $true
-                        ConsistencyLevel = $true
-                        Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
+                foreach ($existing in $existingApps) {
+                    # The service principal first, on its own. Deleting the application removes it
+                    # as well, so a principal that could not be deleted does not stop the
+                    # application's deletion.
+                    try {
+                        $requestArgs = @{
+                            Method = 'GET'
+                            Path = '/servicePrincipals'
+                            Connection = $connection
+                            Paginate = $true
+                            ConsistencyLevel = $true
+                            Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
+                        }
+                        foreach ($oldPrincipal in @(Invoke-EntraRequest @requestArgs)) {
+                            $deleteArgs = @{
+                                Method = 'DELETE'
+                                Path = "/servicePrincipals/$($oldPrincipal.id)"
+                                Connection = $connection
+                                RetryOnNotFound = $true
+                            }
+                            $null = Invoke-EntraRequest @deleteArgs
+                        }
+                    } catch {
+                        Write-Warning ("Could not remove the previous service principal, which goes with its " +
+                            "application: $($_.Exception.Message)")
                     }
-                    foreach ($oldPrincipal in @(Invoke-EntraRequest @requestArgs)) {
+
+                    # An application that is still there when the new one is made would leave two
+                    # with one name, and the next run could pick either.
+                    try {
                         $deleteArgs = @{
                             Method = 'DELETE'
-                            Path = "/servicePrincipals/$($oldPrincipal.id)"
+                            Path = "/applications/$($existing.id)"
                             Connection = $connection
                             RetryOnNotFound = $true
                         }
                         $null = Invoke-EntraRequest @deleteArgs
+                        Write-Verbose "Removed the previous '$appName' ($($existing.appId))"
+                    } catch {
+                        $errorArgs = @{
+                            Message = ("Could not remove the previous '$appName', so no new one was made: " +
+                                $_.Exception.Message)
+                            ErrorId = 'EntraServiceAppNotRemoved'
+                            Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+                            TargetObject = $appName
+                            InnerException = $_.Exception
+                        }
+                        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
                     }
-                } catch {
-                    Write-Warning ("Could not remove the previous service principal, which goes with its " +
-                        "application: $($_.Exception.Message)")
-                }
-
-                # An application that is still there when the new one is made would leave two with
-                # one name, and the next run could pick either.
-                try {
-                    $deleteArgs = @{
-                        Method = 'DELETE'
-                        Path = "/applications/$($existing.id)"
-                        Connection = $connection
-                        RetryOnNotFound = $true
-                    }
-                    $null = Invoke-EntraRequest @deleteArgs
-                    Write-Verbose "Removed the previous '$appName'"
-                } catch {
-                    $errorArgs = @{
-                        Message = ("Could not remove the previous '$appName', so no new one was made: " +
-                            $_.Exception.Message)
-                        ErrorId = 'EntraServiceAppNotRemoved'
-                        Category = [System.Management.Automation.ErrorCategory]::NotSpecified
-                        TargetObject = $appName
-                        InnerException = $_.Exception
-                    }
-                    $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
                 }
             }
         }

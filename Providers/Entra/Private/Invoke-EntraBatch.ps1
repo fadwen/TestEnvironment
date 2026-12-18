@@ -70,7 +70,8 @@
         response was throttled, a server error, or a failure -RetryOnNotFound or
         -RetryOnErrorMatch names as retryable, and those of a batch call that ended in a server
         error or a dropped connection. A batch call that Graph throttled is sent again inside
-        Invoke-EntraRequest, after the wait Graph asks for, and does not use a pass.
+        Invoke-EntraRequest, after the wait Graph asks for, and does not use a pass. The function
+        waits between passes only: what still fails after the last one is reported at once.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -345,7 +346,8 @@
         }
 
         $pending = $retryable
-        if ($pending.Count -gt 0) {
+        # No wait after the last pass, which no pass follows: the survivors are reported below.
+        if ($pending.Count -gt 0 -and $attempt -lt $MaxRetry) {
             # Backoff between whole passes rather than per request. Graph throttles per
             # resource, so retrying the survivors immediately just collects more 429s. A pass
             # waits at least as long as the longest Retry-After a throttled request asked for.

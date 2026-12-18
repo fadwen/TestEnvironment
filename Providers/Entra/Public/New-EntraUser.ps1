@@ -45,11 +45,14 @@
     # tag, manager and unit phases still reach it: a run that stopped part way, or a create whose
     # reply was lost, leaves a user without them. Found the way teardown finds them, so a user
     # this step reuses is one teardown would remove. A UPN is case-insensitive in Entra.
-    $existingByUpn = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $upnComparer = [System.StringComparer]::OrdinalIgnoreCase
+    $existingByUpn = [System.Collections.Generic.Dictionary[string, object]]::new($upnComparer)
     try {
         foreach ($user in @(Get-EntraSeededObject -Type Users -Connection $connection -ErrorAction Stop)) {
             $upnProperty = $user.PSObject.Properties['userPrincipalName']
-            if ($null -ne $upnProperty -and $upnProperty.Value) { $existingByUpn[[string]$upnProperty.Value] = $user }
+            if ($null -ne $upnProperty -and $upnProperty.Value) {
+                $existingByUpn[[string]$upnProperty.Value] = $user
+            }
         }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
@@ -57,6 +60,10 @@
     if ($existingByUpn.Count -gt 0) {
         Write-Verbose "$($existingByUpn.Count) seeded user(s) already exist and will be reused"
     }
+
+    # Written once the result is out. Under -ErrorAction Stop a report written where the failure
+    # is found would end the step there, before the later phases reach the users that did work.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # --- Phase 1: create ---------------------------------------------------------------
     $createRequests = [System.Collections.Generic.List[object]]::new()
@@ -136,11 +143,26 @@
             $idByKey[$result.Reference] = $result.Body.id
             $createdCount++
         } elseif ([string]$result.Error -match 'same value for property userPrincipalName already exists') {
-            # The UPN is taken by a user the lookup above did not prove to be the seed's, or by one
-            # made since. It is not adopted here, and the phases below leave it alone.
-            Write-Verbose "User '$($result.Reference)' already exists and is not proved to be the seed's"
+            # The UPN is taken by something the lookup above did not prove to be the seed's: most
+            # often a seeded user deleted in the portal, which keeps its UPN while it is in the
+            # recycle bin, or one made since. It is not adopted, so this user is not seeded.
+            $upn = '{0}{1}@{2}' -f $marker.Prefix, $result.Reference, $marker.UpnSuffix
+            $errorArgs = @{
+                Message = ("User '$upn' was not created: the UPN is held by an object the seed cannot prove is " +
+                    'its own, such as a deleted user still in the recycle bin. Restore or purge it and run again.')
+                ErrorId = 'EntraUserUpnTaken'
+                Category = [System.Management.Automation.ErrorCategory]::ResourceExists
+                TargetObject = $upn
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
         } else {
-            Write-Error "Could not create user '$($result.Reference)': $($result.Error)"
+            $errorArgs = @{
+                Message = "Could not create user '$($result.Reference)': $($result.Error)"
+                ErrorId = 'EntraUserNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $result.Reference
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
         }
     }
     Write-Verbose "Created $createdCount of $($createRequests.Count) user(s)"
@@ -169,8 +191,14 @@
         $tagResults = @(Invoke-EntraBatch @batchArgs)
         $untagged = @($tagResults | Where-Object { -not $_.Success })
         if ($untagged.Count -gt 0) {
-            Write-Error ("$($untagged.Count) user(s) could not be tagged. They remain " +
-                "identifiable by their prefixed UPN and their administrative unit, so teardown will still find them.")
+            $errorArgs = @{
+                Message = ("$($untagged.Count) user(s) could not be tagged. They remain identifiable by " +
+                    'their prefixed UPN and their administrative unit, so teardown will still find them.')
+                ErrorId = 'EntraUserNotTagged'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = @($untagged.Reference)
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
         }
     }
 
@@ -213,7 +241,14 @@
             $managerResults = @(Invoke-EntraBatch @batchArgs)
             $failed = @($managerResults | Where-Object { -not $_.Success })
             if ($failed.Count -gt 0) {
-                Write-Error "$($failed.Count) manager relationship(s) could not be set. First error: $($failed[0].Error)"
+                $errorArgs = @{
+                    Message = ("$($failed.Count) manager relationship(s) could not be set. First error: " +
+                        $failed[0].Error)
+                    ErrorId = 'EntraUserManagerNotSet'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = @($failed.Reference)
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
             Write-Verbose "Set $(@($managerResults | Where-Object Success).Count) manager relationship(s)"
         }
@@ -245,20 +280,24 @@
     Write-TestProgress -Activity 'Seeding users' -Completed -ShowProgress:$ShowProgress
 
     if ($PassThru) {
-        return @(foreach ($key in $idByKey.Keys) {
-                $definition = $definitionByKey[$key]
-                [PSCustomObject]@{
-                    PSTypeName = 'EntraUser'
-                    Key = $key
-                    Id = $idByKey[$key]
-                    DisplayName = $definition.DisplayName
-                    UserPrincipalName = '{0}{1}@{2}' -f $marker.Prefix, $key, $marker.UpnSuffix
-                    Department = $definition.Department
-                    AccountEnabled = [bool]::Parse($definition.AccountEnabled)
-                    UsageLocation = $definition.UsageLocation
-                    Tier = $definition.Tier
-                    Purpose = $definition.Purpose
-                }
-            })
+        foreach ($key in $idByKey.Keys) {
+            $definition = $definitionByKey[$key]
+            [PSCustomObject]@{
+                PSTypeName = 'EntraUser'
+                Key = $key
+                Id = $idByKey[$key]
+                DisplayName = $definition.DisplayName
+                UserPrincipalName = '{0}{1}@{2}' -f $marker.Prefix, $key, $marker.UpnSuffix
+                Department = $definition.Department
+                AccountEnabled = [bool]::Parse($definition.AccountEnabled)
+                UsageLocation = $definition.UsageLocation
+                Tier = $definition.Tier
+                Purpose = $definition.Purpose
+            }
+        }
+    }
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
     }
 }
