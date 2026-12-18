@@ -62,8 +62,8 @@ workflow enforces. It is ignored without -Coverage.
 .PARAMETER DurationBudget
 The time budget of the run in seconds. A run that takes longer writes a warning, and one that
 takes more than a quarter longer fails. The default is the number of tests that ran times the
-time measured on CI for the running edition of PowerShell, 0.12 seconds a test on PowerShell 7
-and 0.15 on Windows PowerShell, which is 564 and 705 seconds for 4,700 tests. The time is
+time measured on CI for the running edition of PowerShell, 0.18 seconds a test on PowerShell 7
+and 0.20 on Windows PowerShell, which is 846 and 940 seconds for 4,700 tests. The time is
 Pester's own duration, the one the summary line prints. 0 turns the check off, for a
 workstation that is slower than the CI runners. With -Path or -TagFilter the default is 0,
 because the time for a test was measured on the whole suite.
@@ -209,16 +209,16 @@ $failures = [System.Collections.Generic.List[string]]::new()
 # for minutes, so the budget is measured on CI instead. The figure is Pester's own duration, the
 # "in S seconds" line this script prints; the step time the Actions page shows is larger, by the
 # import and, with -Coverage, by building the coverage report, so it is not the figure to measure.
-# The quality-gate runs from 2026-12-08 to 2026-12-12 that printed it, with 4,261 to 4,702 tests,
-# took 213 to 645 seconds, median 402, in 176 PowerShell 7.6 jobs, which also measure coverage, and
-# 282 to 791, median 528, in 171 Windows PowerShell 5.1 jobs. Every test passed in all of them.
-# About 14 percent of each was two contract tests that looked every command name up with
-# Get-Command, which the suite no longer does. Without those two tests the slowest runs took 0.120
-# seconds a test on 7.6 and 0.147 on 5.1, and the medians 0.077 and 0.100. The spread is the runner
-# a job lands on and not the suite.
-# The budget is a time for each test, 0.12 seconds on 7.6 and 0.15 on 5.1, about the slowest run,
-# times the tests that ran, and the run fails a quarter over it. It was 0.1 on 7.6, the slowest of
-# three days in which no runner was as slow as later ones, and 12 of the 176 jobs failed it. A
+# The quality-gate jobs from 2026-12-13 to 2026-12-17 that printed it, with 4,898 to 6,406 tests,
+# took 297 to 1,143 seconds, median 543, in 293 PowerShell 7.6 jobs, which also measure coverage,
+# and 349 to 1,249, median 709, in 292 Windows PowerShell 5.1 jobs. That is 0.060 to 0.179
+# seconds a test on 7.6, median 0.096, and 0.069 to 0.199 on 5.1, median 0.122. The slowest of
+# both came on 2026-12-17, when every test file of a run took about twice as long as on another
+# runner the same day, so the spread is the runner a job lands on and not the suite.
+# The budget is a time for each test, 0.18 seconds on 7.6 and 0.20 on 5.1, the slowest run,
+# times the tests that ran, and the run fails a quarter over it. It was 0.12 and 0.15, measured
+# from 2026-12-08 to 2026-12-12, and 12 of the 7.6 jobs and 13 of the 5.1 jobs above failed it
+# with every test passing. Before that it was 0.1 on 7.6, from three days with no slow runner. A
 # budget for each test does not need measuring again when tests are added, and a failure means a
 # suite slower than the slowest runner has made it. The price is that it catches a large slowdown,
 # not every one: on a fast runner the suite can become more than twice as slow before a run fails.
