@@ -46,5 +46,21 @@ Describe 'Get-TestRetryDelay' -Tag 'Unit', 'Private' {
                 Get-TestRetryDelay -ErrorRecord $record -Attempt 2 | Should-Be 4
             }
         }
+
+        It 'waits <Expected> seconds after attempt <Attempt> for a Retry-After value of <Value>' -ForEach @(
+            @{ Attempt = 1; Value = '37'; Expected = 37 }
+            @{ Attempt = 1; Value = '3600'; Expected = 60 }
+            @{ Attempt = 3; Value = ''; Expected = 8 }
+            @{ Attempt = 3; Value = 'soon'; Expected = 8 }
+        ) {
+            # A request inside a Graph batch gives the value itself, not an error record.
+            InModuleScope TestEnvironment -Parameters @{ Attempt = $Attempt; Value = $Value; Expected = $Expected } {
+                param($Attempt, $Value, $Expected)
+                $seconds = Get-TestRetryDelay -RetryAfter $Value -Attempt $Attempt
+
+                $seconds | Should-HaveType ([int])
+                $seconds | Should-Be $Expected
+            }
+        }
     }
 }
