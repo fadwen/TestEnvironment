@@ -565,7 +565,7 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
                 Mock Invoke-FreeIPARequest {
                     [PSCustomObject]@{ result = [PSCustomObject]@{ failed = @('zz-test-db01.zz-test-lab.ipa.example.com: no such entry') }; value = @() }
                 }
-                $r = Remove-FreeIPAEnvironment -Force -Keep Users, Groups, Hostgroups -PassThru -ErrorAction SilentlyContinue
+                $r = Remove-FreeIPAEnvironment -WarningAction SilentlyContinue -Force -Keep Users, Groups, Hostgroups -PassThru -ErrorAction SilentlyContinue
                 $r.Hosts.Removed | Should-BeCollection @('zz-test-web01.zz-test-lab.ipa.example.com')
                 @($r.Hosts.Errors).Count | Should-Be 1
                 $r.Hosts.Errors[0] | Should-MatchString 'db01'

@@ -386,7 +386,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
                     }
                 }
 
-                $result = New-OktaEnvironment -Confirm:$false -PassThru -ErrorAction SilentlyContinue
+                $result = New-OktaEnvironment -WarningAction SilentlyContinue -Confirm:$false -PassThru -ErrorAction SilentlyContinue
 
                 $result.Summary.SuccessfulOperations | Should-Be 11
                 $result.Summary.FailedOperations | Should-Be 1
@@ -405,7 +405,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
                 }
 
                 $errors = @()
-                $null = New-OktaEnvironment -Confirm:$false -PassThru -ErrorVariable errors -ErrorAction SilentlyContinue
+                $null = New-OktaEnvironment -WarningAction SilentlyContinue -Confirm:$false -PassThru -ErrorVariable errors -ErrorAction SilentlyContinue
 
                 ($errors -join ' ') | Should-MatchString 'the specific thing that went wrong'
             }
@@ -415,7 +415,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock New-OktaGroup { throw 'Okta POST /api/v1/groups failed with HTTP 403' }
 
-                $result = New-OktaEnvironment -Confirm:$false -PassThru -ErrorAction SilentlyContinue
+                $result = New-OktaEnvironment -WarningAction SilentlyContinue -Confirm:$false -PassThru -ErrorAction SilentlyContinue
 
                 $result.Summary.FailedOperations | Should-Be 1
                 $result.Summary.SuccessfulOperations | Should-Be 11

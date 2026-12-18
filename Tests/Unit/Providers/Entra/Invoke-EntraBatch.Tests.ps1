@@ -217,7 +217,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                         return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'later' } }) }
                     }
 
-                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -Request @(
+                    $result = @(Invoke-EntraBatch -WarningAction SilentlyContinue -Connection $script:TestConnection -Request @(
                             [PSCustomObject]@{ Reference = 'first'; Method = 'POST'; Url = '/users' }
                             [PSCustomObject]@{ Reference = 'throttled'; Method = 'POST'; Url = '/users' }
                         ))
@@ -319,7 +319,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                         return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 204; body = $null }) }
                     }
 
-                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -RetryOnNotFound -Request @(
+                    $result = @(Invoke-EntraBatch -WarningAction SilentlyContinue -Connection $script:TestConnection -RetryOnNotFound -Request @(
                             [PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/directory/administrativeUnits/x/members/$ref' }))
 
                     $script:Pass | Should-Be 3
@@ -351,6 +351,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                         Connection = $script:TestConnection
                         RetryOnErrorMatch = 'extension properties are not available'
                         Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
+                        WarningAction = 'SilentlyContinue'
                     }
                     $result = @(Invoke-EntraBatch @batchArgs)
 
@@ -436,6 +437,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                         Connection = $script:TestConnection
                         RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
                         Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'POST'; Url = '/servicePrincipals' })
+                        WarningAction = 'SilentlyContinue'
                     }
                     $result = @(Invoke-EntraBatch @batchArgs)
 

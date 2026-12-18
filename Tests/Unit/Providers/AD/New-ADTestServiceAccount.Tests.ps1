@@ -88,7 +88,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'returns one results object, not the results object behind a pile of password entries' {
             InModuleScope TestEnvironment {
-                $result = New-ADTestServiceAccount -PassThru -Confirm:$false
+                $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false
 
                 # The regression: the entry builder's output used to land here too.
                 @($result).Count | Should-Be 1
@@ -156,7 +156,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'holds each generated password as a SecureString in the result, never as text' {
             InModuleScope TestEnvironment {
-                $result = New-ADTestServiceAccount -PassThru -Confirm:$false
+                $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false
 
                 $passwords = @($result.PasswordData | ForEach-Object { $_.Password })
                 $passwords | Should-BeCollection -Count 25
@@ -212,7 +212,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
         It 'stores the passwords in the vault under -UseSecretStore and writes no file' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }
-                $result = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
+                $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
 
                 Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly -ParameterFilter {
                     $VaultName -eq 'Lab' -and @($PasswordData).Count -eq 25
@@ -237,7 +237,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     }
                 }
 
-                $null = New-ADTestServiceAccount -UseSecretStore -VaultPassword $script:OwnPassword -Confirm:$false
+                $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultPassword $script:OwnPassword -Confirm:$false
 
                 Should-Invoke Save-ADTestServiceAccountPassword -Times 1 -Exactly -ParameterFilter {
                     [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
@@ -257,7 +257,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'registers a principal name on some accounts and not most, each against a seeded server' {
             InModuleScope TestEnvironment {
-                $null = New-ADTestServiceAccount -Confirm:$false
+                $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -Confirm:$false
 
                 $withSpn = @($script:TestCreated | Where-Object { $_.Spns })
                 $withSpn.Count | Should-Be 8
@@ -272,7 +272,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'delegates constrained where the data says so, and never unconstrained' {
             InModuleScope TestEnvironment {
-                $null = New-ADTestServiceAccount -Confirm:$false
+                $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -Confirm:$false
 
                 $script:Delegated.Count | Should-Be 1
                 @($script:Delegated[0].Targets) | Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
@@ -285,7 +285,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'creates nothing under -WhatIf' {
             InModuleScope TestEnvironment {
-                $null = New-ADTestServiceAccount -WhatIf
+                $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -WhatIf
                 Should-NotInvoke New-ADUser
             }
         }

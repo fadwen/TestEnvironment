@@ -811,6 +811,18 @@ The suite reaches no tenant, no domain, no org, no instance, no realm and no env
 mocks, because the Okta module's suite once made real network calls for a while after a step was
 added without one.
 
+A test run prints no `WARNING:` line. A test whose warning is the behaviour under test captures it
+with `-WarningVariable` and asserts it; any other call that warns passes `-WarningAction
+SilentlyContinue`, so a warning nobody expected stands out in the log instead of among four
+hundred. `What if:` lines stay, about three thousand of them: `ShouldProcess` writes them to the
+host itself, and no redirection, `*>&1` or `*> $null`, captures them on either edition, so the only
+way to silence them would be to stop testing `-WhatIf`.
+
+The suite does not mock `Write-Verbose` and `Write-Information` at module level, which TST-20
+asks for. Both streams are silent unless a caller asks for them, so the mocks would hide nothing.
+And the commands that print move from `Write-Host` to the information stream under #109, where a
+module-level mock of `Write-Information` would hide what they print from the tests that read it.
+
 A new test that guards a rule - a contract test, or a test that a fix holds - is run once against
 the fault before it is trusted: take the guarded line out, or put the old one back, and watch the
 test fail. Reviews in December 2026 kept finding tests that passed with the code they were written

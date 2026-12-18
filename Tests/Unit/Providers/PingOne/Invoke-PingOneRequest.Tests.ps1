@@ -245,7 +245,7 @@ Describe 'Invoke-PingOneRequest' -Tag 'Unit', 'Private' {
                 Mock Invoke-WebRequest { throw 'boom' }
                 Mock Get-PingOneErrorDetail { [PSCustomObject]@{ Status = 500; Code = 'UNEXPECTED_ERROR'; Summary = 'x' } }
                 $ProgressPreference = 'Continue'
-                try { $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:TestConnection } catch { $null = $_ }
+                try { $null = Invoke-PingOneRequest -Method GET -Path 'users' -Connection $script:TestConnection -WarningAction SilentlyContinue } catch { $null = $_ }
                 $ProgressPreference | Should-Be 'Continue'
             }
         }

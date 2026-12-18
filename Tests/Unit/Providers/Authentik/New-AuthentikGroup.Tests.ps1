@@ -142,7 +142,7 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Get-AuthentikSeededObject { @([PSCustomObject]@{ pk = 'pk-existing'; name = 'ZZ-TEST-Department Finance'; attributes = [PSCustomObject]@{ labKey = 'Dept-Finance' } }) }
 
-                $r = New-AuthentikGroup -GroupName Dept-Finance -PassThru -Confirm:$false
+                $r = New-AuthentikGroup -GroupName Dept-Finance -PassThru -Confirm:$false -WarningAction SilentlyContinue
 
                 $r.UpdatedGroups | Should-Be 1
                 $r.CreatedGroups | Should-Be 0

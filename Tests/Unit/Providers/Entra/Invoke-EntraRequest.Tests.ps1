@@ -390,7 +390,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                         [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"1"}'; Headers = @{} }
                     }
 
-                    $result = Invoke-EntraRequest -Method DELETE -Path '/users/1' -RetryOnNotFound -Connection $script:TestConnection
+                    $result = Invoke-EntraRequest -WarningAction SilentlyContinue -Method DELETE -Path '/users/1' -RetryOnNotFound -Connection $script:TestConnection
                     $script:CallCount | Should-Be 3
                     $result.id | Should-Be '1'
                 }
@@ -421,6 +421,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                         Connection = $script:TestConnection
                         RetryOnErrorMatch = 'does not reference a valid application object'
                         Body = @{ appId = 'x' }
+                        WarningAction = 'SilentlyContinue'
                     }
                     $result = Invoke-EntraRequest @requestArgs
 
@@ -485,6 +486,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                         Connection = $script:TestConnection
                         RetryOnErrorMatch = $script:EntraServicePrincipalRaceMatch
                         Body = @{ appId = 'x' }
+                        WarningAction = 'SilentlyContinue'
                     }
                     $result = Invoke-EntraRequest @requestArgs
 
@@ -533,7 +535,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                         throw [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                     }
 
-                    { Invoke-EntraRequest -Method GET -Path '/users' -MaxRetry 3 -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 503*'
+                    { Invoke-EntraRequest -WarningAction SilentlyContinue -Method GET -Path '/users' -MaxRetry 3 -Connection $script:TestConnection } | Should-Throw -ExceptionMessage '*failed with HTTP 503*'
                     $script:CallCount | Should-Be 3
                 }
             }

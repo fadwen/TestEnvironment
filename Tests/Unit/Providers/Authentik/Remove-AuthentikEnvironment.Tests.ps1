@@ -321,7 +321,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                     if ($Of -eq 'user') { Mock Get-AuthentikSeededObject $script:SeededUsers }
                     # The first one fails, so that under Stop its error comes before the second.
                     $script:DeleteOutcome[55] = $Outcome
-                    $teardown = { Remove-AuthentikEnvironment -Force -ErrorAction $Preference 2>&1 }
+                    $teardown = { Remove-AuthentikEnvironment -Force -WarningAction SilentlyContinue -ErrorAction $Preference 2>&1 }
 
                     if ($Preference -eq 'Stop' -and $Errors -gt 0) {
                         $teardown | Should-Throw -ExceptionMessage '*HTTP 500*'
@@ -349,7 +349,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                         { Remove-AuthentikEnvironment -Force -ErrorAction Stop } |
                             Should-Throw -ExceptionMessage $expected
                     } else {
-                        $result = Remove-AuthentikEnvironment -Force -PassThru -ErrorAction SilentlyContinue
+                        $result = Remove-AuthentikEnvironment -Force -WarningAction SilentlyContinue -PassThru -ErrorAction SilentlyContinue
                         $result.Roles.Errors | Should-BeCollection -Count 1
                         $result.Roles.Errors[0] | Should-BeLikeString $expected
                     }
@@ -371,7 +371,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                         { Remove-AuthentikEnvironment -Force -ErrorAction Stop } |
                             Should-Throw -ExceptionMessage $expected
                     } else {
-                        $output = @(Remove-AuthentikEnvironment -Force -PassThru -ErrorAction Continue 2>&1)
+                        $output = @(Remove-AuthentikEnvironment -Force -WarningAction SilentlyContinue -PassThru -ErrorAction Continue 2>&1)
                         $output | Should-BeCollection -Count 2
                         "$($output[0])" | Should-BeLikeString $expected
                         $output[1].Roles.Errors | Should-BeCollection -Count 1
@@ -392,7 +392,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                         { Remove-AuthentikEnvironment -Force -ErrorAction Stop } |
                             Should-Throw -ExceptionMessage $expected
                     } else {
-                        $output = @(Remove-AuthentikEnvironment -Force -PassThru -ErrorAction Continue 2>&1)
+                        $output = @(Remove-AuthentikEnvironment -Force -WarningAction SilentlyContinue -PassThru -ErrorAction Continue 2>&1)
                         $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                         $result = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
                         $errors | Should-BeCollection -Count 1
