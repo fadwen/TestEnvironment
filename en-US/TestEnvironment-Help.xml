@@ -9118,7 +9118,10 @@ The work is done in four phases, and the ordering of the last three is forced:
 1.
 Create the users that do not exist yet. A seeded user from an earlier run, found the way
    teardown finds it, is reused, so the phases below still reach a user that a run which stopped
-   part way left untagged or outside its unit.
+   part way left untagged or outside its unit. A UPN held by anything the seed cannot prove is its
+   own, such as a deleted user still in the recycle bin, is reported as an error and that user is
+   not seeded. Every error is written once the step's work and its result are done, so under
+   -ErrorAction Stop the other users still go through all four phases.
 2.
 Write the seed tag.
 This cannot go in the create call - Graph rejects
