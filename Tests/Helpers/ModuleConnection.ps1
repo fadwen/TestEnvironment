@@ -1,3 +1,7 @@
+# Get-TestConnectionWrite reads a write as the module-scope contract does.
+. (Join-Path -Path $PSScriptRoot -ChildPath 'ModuleScopeWrite.ps1')
+
+
 function Get-TestModuleConnectionCacheKey {
     <#
     .SYNOPSIS
@@ -130,10 +134,11 @@ function Get-TestConnectionWrite {
     Lists the connection variables a piece of parsed code writes in script scope.
 
     .DESCRIPTION
-    Finds the two forms a write takes: an assignment to $script:<name>, with or without a type
-    in front, and a call of Set-Variable, New-Variable, Remove-Variable or Clear-Variable that
-    names the variable and the Script scope as literals. A name that is computed cannot be
-    read from the source and is not found.
+    Reads every write Get-TestScriptScopeWrite finds, in Tests/Helpers/ModuleScopeWrite.ps1:
+    an assignment to $script:<name>, typed or not, an increment or decrement of one, and a
+    call of Set-Variable, New-Variable, Remove-Variable or Clear-Variable bound with -Scope
+    Script whose -Name is a constant. It keeps the connection variables among them. A name
+    that is computed cannot be read from the source and is not found.
 
     .PARAMETER Ast
     The parsed code: a file, a function or a script block.
@@ -163,38 +168,19 @@ function Get-TestConnectionWrite {
     )
 
     # Walking a tree with a script block is slow, and most code holds neither form.
-    $mayWrite = '\$script:\w*Connection\s*[-+]?=|\b(Set|New|Remove|Clear)-Variable\b'
+    $mayWrite = '\$script:\w*Connection\b|\b(Set|New|Remove|Clear)-Variable\b'
     if ($Ast.Extent.Text -notmatch $mayWrite) { return }
 
-    $variableCommands = 'Set-Variable', 'New-Variable', 'Remove-Variable', 'Clear-Variable'
     $nodes = $Ast.FindAll({
             param($node)
             $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+            $node -is [System.Management.Automation.Language.UnaryExpressionAst] -or
             $node -is [System.Management.Automation.Language.CommandAst]
         }, $true)
 
     $written = foreach ($node in $nodes) {
-        if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-            $target = $node.Left
-            while ($target -is [System.Management.Automation.Language.AttributedExpressionAst]) {
-                $target = $target.Child
-            }
-            if ($target -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                $target.VariablePath.IsScript) {
-                $name = $target.VariablePath.UserPath -replace '^script:', ''
-                if ($ConnectionName -contains $name) { $name }
-            }
-            continue
-        }
-
-        if ($variableCommands -notcontains $node.GetCommandName()) { continue }
-        $constants = @($node.FindAll({
-                    param($child)
-                    $child -is [System.Management.Automation.Language.StringConstantExpressionAst]
-                }, $true) | ForEach-Object { $_.Value })
-        if ($constants -notcontains 'Script') { continue }
-        foreach ($constant in $constants) {
-            if ($ConnectionName -contains $constant) { $constant }
+        foreach ($write in @(Get-TestScriptScopeWrite -Node $node)) {
+            if ($ConnectionName -contains $write.Name) { $write.Name }
         }
     }
 

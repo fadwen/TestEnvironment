@@ -25,6 +25,16 @@ BeforeAll {
     $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\OneLogin\Data'
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'ApiPart', 'Fixture', 'IdOf', 'Now', 'PolicyDetail', 'TestAppId'
+        )
+    }
+}
+
 Describe 'Test-OneLoginEnvironment' -Tag 'Unit', 'Public' {
 
     BeforeEach {

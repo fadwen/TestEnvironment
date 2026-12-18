@@ -20,6 +20,16 @@ BeforeAll {
     $script:EntitlementRows = @(Import-Csv -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Authentik\Data\AuthentikEntitlements.csv') -Encoding UTF8)
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'SeededEntitlements', 'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
 
@@ -44,12 +54,12 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'GET' -and $Path -eq '/policies/bindings/') { return @() }
                 if ($Method -eq 'POST' -and $Path -eq '/policies/bindings/') {
-                    $script:Created.Add($Body)
-                    return [PSCustomObject]@{ pk = "b-$($script:Created.Count)" }
+                    $script:TestCreated.Add($Body)
+                    return [PSCustomObject]@{ pk = "b-$($script:TestCreated.Count)" }
                 }
                 return $null
             }
@@ -69,17 +79,17 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
                 $r.CreatedBindings | Should-Be $expected
                 $r.Errors | Should-BeCollection -Count 0
 
-                $groupOnApp = $script:Created | Where-Object { $_.target -eq 'pbm-expenses' -and $_.group }
+                $groupOnApp = $script:TestCreated | Where-Object { $_.target -eq 'pbm-expenses' -and $_.group }
                 $groupOnApp.group | Should-Be 'g-All-Staff'
 
-                $userOnApp = $script:Created | Where-Object { $_.target -eq 'pbm-intranet' }
+                $userOnApp = $script:TestCreated | Where-Object { $_.target -eq 'pbm-intranet' }
                 $userOnApp.user | Should-Be 1
                 ($userOnApp.user -is [int]) | Should-BeTrue
 
-                $userOnEntitlement = $script:Created | Where-Object { $_.target -eq 'pbm-payroll-Administrator' }
+                $userOnEntitlement = $script:TestCreated | Where-Object { $_.target -eq 'pbm-payroll-Administrator' }
                 $userOnEntitlement.user | Should-Be 5
 
-                $policyOnRule = $script:Created | Where-Object { $_.target -eq 'rule-alert' }
+                $policyOnRule = $script:TestCreated | Where-Object { $_.target -eq 'rule-alert' }
                 $policyOnRule.policy | Should-Be 'pol-lf'
             }
         }
@@ -87,8 +97,8 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
         It 'never sends more than one subject on a binding' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikBinding -Confirm:$false
-                @($script:Created).Count | Should-BeGreaterThan 0
-                foreach ($body in $script:Created) {
+                @($script:TestCreated).Count | Should-BeGreaterThan 0
+                foreach ($body in $script:TestCreated) {
                     @(@('group', 'user', 'policy') | Where-Object { $body.ContainsKey($_) }).Count | Should-Be 1
                 }
             }
@@ -98,7 +108,7 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-AuthentikRequest {
                     if ($Method -eq 'GET') { return @([PSCustomObject]@{ pk = 'b-old'; group = 'g-Team-Platform'; user = $null; policy = $null }) }
-                    if ($Method -eq 'POST') { $script:Created.Add($Body); return [PSCustomObject]@{ pk = 'b-new' } }
+                    if ($Method -eq 'POST') { $script:TestCreated.Add($Body); return [PSCustomObject]@{ pk = 'b-new' } }
                     return $null
                 }
 
@@ -106,7 +116,7 @@ Describe 'New-AuthentikBinding' -Tag 'Unit', 'Public', 'Safety' {
 
                 $r.ExistingBindings | Should-Be 1
                 $r.CreatedBindings | Should-Be 1
-                $script:Created[0].user | Should-Be 6
+                $script:TestCreated[0].user | Should-Be 6
             }
         }
 

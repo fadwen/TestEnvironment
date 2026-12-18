@@ -34,6 +34,19 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'BrokenModule', 'ConfirmSeen', 'DnsAnswers', 'ExpectedLine', 'FailingBase',
+            'ImportFailure', 'LinkFailure', 'NewLookupError', 'NewOwned', 'OtherLine', 'OwnPassword',
+            'PolicyMarker', 'PolicySetting', 'RecordError', 'SeedTag', 'SeedZones', 'TeardownRoot',
+            'TestPolicyName', 'UnlinkFails', 'ZoneTag'
+        )
+    }
+}
+
 
 Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 

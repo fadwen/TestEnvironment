@@ -19,6 +19,16 @@ BeforeAll {
     $script:GroupRows = @(Import-Csv -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Authentik\Data\AuthentikGroups.csv') -Encoding UTF8)
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
 
@@ -29,10 +39,10 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
             }
             Mock Get-AuthentikSeededObject { @() }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST') {
-                    $script:Created.Add($Body)
+                    $script:TestCreated.Add($Body)
                     return [PSCustomObject]@{ pk = "pk-$($Body.attributes.labKey)"; name = $Body.name }
                 }
                 return [PSCustomObject]@{ pk = 'pk-existing'; name = $Body.name }
@@ -61,8 +71,8 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
                 $r.TotalGroups | Should-Be $expected
                 $r.CreatedGroups | Should-Be $expected
                 $r.Errors | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { -not $_.name.StartsWith('ZZ-TEST-') }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
             }
         }
 
@@ -71,8 +81,8 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
                 $r = New-AuthentikGroup -Tier Core -PassThru -Confirm:$false
 
                 $r.TotalGroups | Should-Be 9
-                @($script:Created | ForEach-Object { $_.attributes.labKey }) | Should-ContainCollection @('All-Staff', 'Empty-Hold')
-                @($script:Created | Where-Object { $_.attributes.labKey -eq 'allemployees' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | ForEach-Object { $_.attributes.labKey }) | Should-ContainCollection @('All-Staff', 'Empty-Hold')
+                @($script:TestCreated | Where-Object { $_.attributes.labKey -eq 'allemployees' }) | Should-BeCollection -Count 0
             }
         }
 
@@ -80,11 +90,11 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikGroup -Confirm:$false
 
-                $keys = @($script:Created | ForEach-Object { $_.attributes.labKey })
+                $keys = @($script:TestCreated | ForEach-Object { $_.attributes.labKey })
                 $keys.IndexOf('All-Staff') | Should-BeLessThan $keys.IndexOf('Dept-Engineering')
                 $keys.IndexOf('Dept-Engineering') | Should-BeLessThan $keys.IndexOf('Team-Platform')
 
-                $leaf = $script:Created | Where-Object { $_.attributes.labKey -eq 'Team-Platform' }
+                $leaf = $script:TestCreated | Where-Object { $_.attributes.labKey -eq 'Team-Platform' }
                 $leaf.parents | Should-BeCollection @('pk-Dept-Engineering')
             }
         }
@@ -93,13 +103,13 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikGroup -Confirm:$false
 
-                $keys = @($script:Created | ForEach-Object { $_.attributes.labKey })
+                $keys = @($script:TestCreated | ForEach-Object { $_.attributes.labKey })
                 # AD's Print Operators sit under Server Operators and Account Operators, which
                 # both sit under Domain Admins: a graph, not a tree.
                 $keys.IndexOf('testserveroperators') | Should-BeLessThan $keys.IndexOf('testprintoperators')
                 $keys.IndexOf('testaccountoperators') | Should-BeLessThan $keys.IndexOf('testprintoperators')
 
-                $child = $script:Created | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }
+                $child = $script:TestCreated | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }
                 @($child.parents | Sort-Object) | Should-BeCollection @('pk-testaccountoperators', 'pk-testserveroperators')
             }
         }
@@ -110,14 +120,14 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
 
                 $r.CreatedGroups | Should-Be 2
                 @($warnings | Where-Object { $_ -like '*testaccountoperators*' }).Count | Should-Be 1
-                ($script:Created | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }).parents | Should-BeCollection @('pk-testserveroperators')
+                ($script:TestCreated | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }).parents | Should-BeCollection @('pk-testserveroperators')
             }
         }
 
         It 'never makes a superuser group' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikGroup -Confirm:$false
-                @($script:Created | Where-Object { $_.is_superuser }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.is_superuser }) | Should-BeCollection -Count 0
             }
         }
 

@@ -27,6 +27,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'Delegated', 'OrphanTag', 'OuChecks', 'OwnPassword', 'Refused', 'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
@@ -45,9 +55,9 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             Mock New-ADTestGroupPolicy { [PSCustomObject]@{ Warnings = @() } }
             Mock Export-ADTestPasswordDocumentation { 'C:\out\ServiceAccountPW.txt' }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock New-ADUser {
-                $script:Created.Add(@{
+                $script:TestCreated.Add(@{
                         Name = $Name
                         Sam = $SamAccountName
                         Spns = $ServicePrincipalNames
@@ -249,14 +259,14 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestServiceAccount -Confirm:$false
 
-                $withSpn = @($script:Created | Where-Object { $_.Spns })
+                $withSpn = @($script:TestCreated | Where-Object { $_.Spns })
                 $withSpn.Count | Should-Be 8
-                $withSpn.Count | Should-BeLessThan $script:Created.Count
+                $withSpn.Count | Should-BeLessThan $script:TestCreated.Count
 
-                $sql = ($script:Created | Where-Object { $_.Sam -eq 'svc-sqlengine' }).Spns
+                $sql = ($script:TestCreated | Where-Object { $_.Sam -eq 'svc-sqlengine' }).Spns
                 @($sql) | Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
                 # The placeholders are resolved, never sent as written.
-                @($script:Created | Where-Object { $_.Spns -like '*{*' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.Spns -like '*{*' }) | Should-BeCollection -Count 0
             }
         }
 
@@ -322,7 +332,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 }
                 Mock New-ADUser {
                     if ($SamAccountName -eq 'svc-sqlengine') { throw 'The password does not meet the requirements of the domain' }
-                    $script:Created.Add(@{ Name = $Name; Sam = $SamAccountName; Spns = $ServicePrincipalNames })
+                    $script:TestCreated.Add(@{ Name = $Name; Sam = $SamAccountName; Spns = $ServicePrincipalNames })
                     [PSCustomObject]@{ DistinguishedName = "CN=$Name,OU=ServiceAccounts,DC=contoso,DC=com"; SamAccountName = $SamAccountName }
                 }
 
@@ -336,9 +346,9 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 $result = New-ADTestServiceAccount @accountArgs
 
                 $result.CreatedAccounts | Should-Be 23
-                $script:Created | Should-BeCollection -Count 23
+                $script:TestCreated | Should-BeCollection -Count 23
                 $kept = @($result.PasswordData | ForEach-Object { $_.ServiceAccountName } | Sort-Object)
-                $made = @($script:Created | ForEach-Object { $_.Sam } | Sort-Object)
+                $made = @($script:TestCreated | ForEach-Object { $_.Sam } | Sort-Object)
                 $kept | Should-BeCollection -Count 23
                 ($kept -join ',') | Should-Be ($made -join ',')
                 $kept | Should-NotContainCollection @('svc-sqlengine')
@@ -349,7 +359,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
                 # The count in the warning is the same list.
                 $script:OuChecks = 0
-                $script:Created.Clear()
+                $script:TestCreated.Clear()
                 $warnArgs = @{
                     Confirm = $false
                     ErrorAction = 'SilentlyContinue'
@@ -371,7 +381,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                         if ($SamAccountName -eq $script:Refused) {
                             throw 'The password does not meet the requirements of the domain'
                         }
-                        $script:Created.Add(@{ Name = $Name; Sam = $SamAccountName; Spns = $ServicePrincipalNames })
+                        $script:TestCreated.Add(@{ Name = $Name; Sam = $SamAccountName; Spns = $ServicePrincipalNames })
                         [PSCustomObject]@{ DistinguishedName = "CN=$Name,OU=ServiceAccounts,DC=contoso,DC=com"; SamAccountName = $SamAccountName }
                     }
                     # The refused create leaves the object behind, as a live domain does. The
@@ -399,7 +409,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                             ForEach-Object { $received.Add($_) }
                     } | Should-Throw -FullyQualifiedErrorId 'ADTestServiceAccountNotCreated,New-ADTestServiceAccount'
 
-                    $script:Created | Should-BeCollection -Count 24
+                    $script:TestCreated | Should-BeCollection -Count 24
                     $received | Should-BeCollection -Count 1
                     $received[0] | Should-HaveType 'ADTestServiceAccountResult'
                     $received[0].CreatedAccounts | Should-Be 24

@@ -19,6 +19,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
 
@@ -32,11 +42,11 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
                 @()
             }
 
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST' -and $Path -eq '/stages/invitation/invitations/') {
-                    $script:Created.Add($Body)
-                    return [PSCustomObject]@{ pk = "inv-$($script:Created.Count)"; name = $Body.name }
+                    $script:TestCreated.Add($Body)
+                    return [PSCustomObject]@{ pk = "inv-$($script:TestCreated.Count)"; name = $Body.name }
                 }
                 return [PSCustomObject]@{ pk = 'inv-existing'; name = $Body.name }
             }
@@ -54,8 +64,8 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
                 $r.TotalInvitations | Should-Be 3
                 $r.CreatedInvitations | Should-Be 3
                 $r.Errors | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { -not $_.name.StartsWith('zz-test-') }) | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { $_.fixed_data.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { -not $_.name.StartsWith('zz-test-') }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.fixed_data.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
             }
         }
 
@@ -63,12 +73,12 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikInvitation -Confirm:$false
 
-                $batch = $script:Created | Where-Object { $_.name -eq 'zz-test-contractor-batch' }
+                $batch = $script:TestCreated | Where-Object { $_.name -eq 'zz-test-contractor-batch' }
                 $batch.fixed_data.labIsContractor | Should-BeTrue
                 $batch.fixed_data.labDepartment | Should-Be 'Contractors'
                 $batch.single_use | Should-BeFalse
 
-                $hire = $script:Created | Where-Object { $_.name -eq 'zz-test-new-hire-pending' }
+                $hire = $script:TestCreated | Where-Object { $_.name -eq 'zz-test-new-hire-pending' }
                 $hire.single_use | Should-BeTrue
                 $hire.fixed_data.name | Should-Be 'Pending Hire'
             }
@@ -78,8 +88,8 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikInvitation -PassThru -Confirm:$false
 
-                ($script:Created | Where-Object { $_.name -eq 'zz-test-contractor-batch' }).flow | Should-Be 'flow-refuse'
-                @($script:Created | Where-Object { $_.name -ne 'zz-test-contractor-batch' -and $_.ContainsKey('flow') }) | Should-BeCollection -Count 0
+                ($script:TestCreated | Where-Object { $_.name -eq 'zz-test-contractor-batch' }).flow | Should-Be 'flow-refuse'
+                @($script:TestCreated | Where-Object { $_.name -ne 'zz-test-contractor-batch' -and $_.ContainsKey('flow') }) | Should-BeCollection -Count 0
                 ($r.Invitations | Where-Object Key -eq 'contractor-batch').Flow | Should-Be 'Contractor-Enrolment'
             }
         }
@@ -88,11 +98,11 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikInvitation -PassThru -Confirm:$false
 
-                @($script:Created).Count | Should-BeGreaterThan 0
-                foreach ($body in $script:Created) {
+                @($script:TestCreated).Count | Should-BeGreaterThan 0
+                foreach ($body in $script:TestCreated) {
                     ([DateTimeOffset]::Parse($body.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow)
                 }
-                $long = $script:Created | Where-Object { $_.name -eq 'zz-test-forgotten-offer' }
+                $long = $script:TestCreated | Where-Object { $_.name -eq 'zz-test-forgotten-offer' }
                 ([DateTimeOffset]::Parse($long.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddDays(300))
                 ($r.Invitations | Where-Object Key -eq 'new-hire-pending').Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
             }
@@ -127,7 +137,7 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
 
                 $r.CreatedInvitations | Should-Be 1
                 @($r.Errors).Count | Should-Be 1
-                $script:Created[0].ContainsKey('flow') | Should-BeFalse
+                $script:TestCreated[0].ContainsKey('flow') | Should-BeFalse
             }
         }
     }

@@ -26,6 +26,16 @@ BeforeAll {
     $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\PingOne\Data'
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'ExpectedPairs', 'Fixture', 'MembershipsByUserId', 'UserRows', 'UsersWithGroups'
+        )
+    }
+}
+
 Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
 
     BeforeEach {

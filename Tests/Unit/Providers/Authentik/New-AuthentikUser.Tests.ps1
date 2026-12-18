@@ -24,6 +24,16 @@ BeforeAll {
     $script:UserRows = @(Import-Csv -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Authentik\Data\AuthentikUsers.csv') -Encoding UTF8)
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'SeededGroupKeys', 'TestCreated'
+        )
+    }
+}
+
 
 Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
 
@@ -57,11 +67,11 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
                     $i++
                 }
             }
-            $script:Created = [System.Collections.Generic.List[object]]::new()
+            $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-AuthentikRequest {
                 if ($Method -eq 'POST' -and $Path -eq '/core/users/') {
-                    $script:Created.Add($Body)
-                    return [PSCustomObject]@{ pk = $script:Created.Count; username = $Body.username }
+                    $script:TestCreated.Add($Body)
+                    return [PSCustomObject]@{ pk = $script:TestCreated.Count; username = $Body.username }
                 }
                 return $null
             }
@@ -80,9 +90,9 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
                 $r.TotalUsers | Should-Be $expected
                 $r.CreatedUsers | Should-Be $expected
                 $r.Errors | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { $_.path -ne 'zz-test' }) | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
-                @($script:Created | Where-Object { $_.username -like 'ZZ-TEST*' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.path -ne 'zz-test' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.attributes.labSeedTag -ne 'ZZ-TEST-seed' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.username -like 'ZZ-TEST*' }) | Should-BeCollection -Count 0
             }
         }
 
@@ -91,12 +101,12 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
                 param($bulk)
                 $core = New-AuthentikUser -Tier Core -PassThru -Confirm:$false
                 $core.TotalUsers | Should-Be 19
-                @($script:Created | ForEach-Object { $_.username }) | Should-ContainCollection @('awhitfield', 'svc-reporting')
+                @($script:TestCreated | ForEach-Object { $_.username }) | Should-ContainCollection @('awhitfield', 'svc-reporting')
 
-                $script:Created.Clear()
+                $script:TestCreated.Clear()
                 $rest = New-AuthentikUser -Tier Bulk -PassThru -Confirm:$false
                 $rest.TotalUsers | Should-Be $bulk
-                @($script:Created | Where-Object { $_.username -eq 'awhitfield' }) | Should-BeCollection -Count 0
+                @($script:TestCreated | Where-Object { $_.username -eq 'awhitfield' }) | Should-BeCollection -Count 0
             }
         }
 
@@ -104,15 +114,15 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment -Parameters @{ row = ($script:UserRows | Where-Object Username -eq 'adamb') } {
                 param($row)
                 $null = New-AuthentikUser -UserName adamb -Confirm:$false
-                $script:Created[0].groups | Should-BeCollection @($row.Groups -split ';' | ForEach-Object { "pk-$_" })
-                $script:Created[0].attributes.labIsContractor | Should-BeFalse
+                $script:TestCreated[0].groups | Should-BeCollection @($row.Groups -split ';' | ForEach-Object { "pk-$_" })
+                $script:TestCreated[0].attributes.labIsContractor | Should-BeFalse
             }
         }
 
         It 'resolves memberships to the group pks' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikUser -UserName zmueller -Confirm:$false
-                $script:Created[0].groups | Should-BeCollection @('pk-All-Staff', 'pk-Dept-Engineering', 'pk-Team-Platform', 'pk-Site-Zurich')
+                $script:TestCreated[0].groups | Should-BeCollection @('pk-All-Staff', 'pk-Dept-Engineering', 'pk-Team-Platform', 'pk-Site-Zurich')
             }
         }
 
@@ -120,9 +130,9 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikUser -UserName talvarez, hkobayashi -Confirm:$false
 
-                ($script:Created | Where-Object username -eq 'talvarez').is_active | Should-BeFalse
-                ($script:Created | Where-Object username -eq 'hkobayashi').attributes.labIsContractor | Should-BeTrue
-                ($script:Created | Where-Object username -eq 'hkobayashi').type | Should-Be 'external'
+                ($script:TestCreated | Where-Object username -eq 'talvarez').is_active | Should-BeFalse
+                ($script:TestCreated | Where-Object username -eq 'hkobayashi').attributes.labIsContractor | Should-BeTrue
+                ($script:TestCreated | Where-Object username -eq 'hkobayashi').type | Should-Be 'external'
             }
         }
 
@@ -185,7 +195,7 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
 
                 $r.CreatedUsers | Should-Be 1
                 @($r.Errors).Count | Should-Be 3
-                $script:Created[0].groups | Should-BeCollection -Count 0
+                $script:TestCreated[0].groups | Should-BeCollection -Count 0
             }
         }
     }

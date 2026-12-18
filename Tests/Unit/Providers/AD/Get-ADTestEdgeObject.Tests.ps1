@@ -10,6 +10,16 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'FoundDN'
+        )
+    }
+}
+
 
 Describe 'Get-ADTestEdgeObject' -Tag 'Unit', 'Private', 'Safety' {
 
