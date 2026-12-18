@@ -254,8 +254,9 @@
                     $message = "Graph $Method $ApiVersion$Path failed$statusText`: $detail"
 
                     $failure = [System.Exception]::new($message, $_.Exception)
-                    # Invoke-EntraBatch reads it to tell a batch that ran from one that was refused.
+                    # Invoke-EntraBatch reads both to tell a batch that ran from one that was refused.
                     $failure.Data['EntraMayHaveRun'] = $mayHaveRun
+                    $failure.Data['EntraStatusCode'] = $statusCode
                     break
                 }
 

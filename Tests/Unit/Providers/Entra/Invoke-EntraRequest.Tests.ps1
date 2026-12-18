@@ -562,6 +562,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
 
                     $failure | Should-NotBeNull
                     $failure.Data['EntraMayHaveRun'] | Should-Be $MayHaveRun
+                    $failure.Data['EntraStatusCode'] | Should-Be $Status
                 }
             }
 

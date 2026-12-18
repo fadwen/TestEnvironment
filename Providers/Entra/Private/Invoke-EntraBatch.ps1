@@ -12,7 +12,7 @@
         tenant, where a twenty-first is refused with "Number of requests inside batch exceed
         the limit" - so this chunks whatever it is given and reports per-request outcomes.
 
-        Three things about $batch are worth knowing because none of them behaves like a normal
+        These things about $batch are worth knowing because none of them behaves like a normal
         call:
 
         - The outer call returns 200 even when every request inside it failed. The real status
@@ -29,6 +29,15 @@
           and its repeat is then answered 404. That 404 is taken as done once the attempts are
           spent, as Invoke-EntraRequest does for a single DELETE: under -RetryOnNotFound the
           attempts first give a replica that has not caught up its time.
+        - A failure of the batch call itself is judged by the rule Test-TestRequestRetry holds
+          for a single request. A 429 or a server error sends every request in it again. A
+          refusal such as a 400 or a 403 sends nothing again: each request ends with the batch
+          call's own error and status. After a connection that dropped, the requests that are
+          safe to send twice go again: a GET or a DELETE, a PATCH or a PUT, which set fixed
+          values, and a POST to a $ref, whose repeat Graph answers as already there. Any other
+          POST creates an object, and Graph lets two groups, devices, applications or units
+          share a name, so it is reported as a failure whose Error says it may have been done
+          rather than sent twice.
 
         Failures are reported rather than thrown. At this volume an individual failure is
         expected - a name collision, a licence refused for a user with no usage location - and
@@ -202,8 +211,39 @@
                 # dropped connection may have come after it ran, so its requests may have done
                 # their work.
                 $batchMayHaveRun = $_.Exception.Data.Contains('EntraMayHaveRun') -and $_.Exception.Data['EntraMayHaveRun']
-                Write-Verbose "Batch call failed, will retry its $($chunk.Count) request(s): $($_.Exception.Message)"
+                $batchStatus = 0
+                if ($_.Exception.Data.Contains('EntraStatusCode')) { $batchStatus = [int]$_.Exception.Data['EntraStatusCode'] }
+                Write-Verbose "Batch call failed: $($_.Exception.Message)"
+                $batchError = $_.Exception.Message
                 foreach ($envelope in $envelopes) {
+                    $method = "$($envelope.Request.Method)"
+                    $sendAgain = Test-TestRequestRetry -ErrorRecord $_ -Method $method -StatusCode $batchStatus
+                    # The rule for a single request cannot tell a write that creates from one that
+                    # sets a value; the batch can, from the method and the address.
+                    $repeatable = $method -in 'PATCH', 'PUT' -or
+                    ($method -eq 'POST' -and "$($envelope.Request.Url)".EndsWith('/$ref'))
+                    if (-not $sendAgain -and $batchMayHaveRun -and $repeatable) { $sendAgain = $true }
+
+                    if (-not $sendAgain) {
+                        if ($batchMayHaveRun) {
+                            $status = 0
+                            $errorText = ('The batch lost its reply, so this ' + $method + ' may have created ' +
+                                'its object. It was not sent again, so that the object is not created twice.')
+                        } else {
+                            $status = $batchStatus
+                            $errorText = $batchError
+                        }
+                        $results.Add([PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $envelope.Request.Reference
+                                Success = $false
+                                Status = $status
+                                Body = $null
+                                Error = $errorText
+                            })
+                        $completed++
+                        continue
+                    }
                     if ($batchMayHaveRun) { $envelope.MayHaveRun = $true }
                     $retryable.Add($envelope)
                 }

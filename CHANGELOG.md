@@ -276,6 +276,17 @@ All notable changes to this module are recorded here. Format follows
   followed by "Bootstrap complete", and under `-Force` the old record went on naming the deleted app.
   Every error after the application exists names it and says that `-Force` replaces it. (#377)
 
+- **The Entra seed no longer creates an object twice after a batch lost its reply.** Graph may have run
+  a batch whose connection dropped, and every request in it was sent again, so a group or a device could
+  be made a second time under the same name. Now only the requests in it that give the same result
+  twice are sent again: reads, deletions, references, and the PATCH and PUT requests that set a value.
+  Each user, group or device it would have created is reported as failed, with an error saying it may
+  have been created. A later run finds a group that was made, a device once #381 is in, and a user once
+  #385 is fixed. A batch
+  answered 429 or with a server error is still sent again whole, as a single request is. A batch refused
+  with a 400 or 403 is no longer retried through every pass and then reported as "Still failing": each
+  request in it ends at once with Graph's error. (#369)
+
 - **The Entra teardown no longer reports an object as failed that it deleted.** In a batch, a DELETE
   whose first answer was a server error, or whose batch ended in one or in a dropped connection, may
   already have worked, and its repeat was answered 404 and reported as a failure. That 404 now counts
