@@ -516,7 +516,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 }
             }
 
-            It 'gives up after MaxRetry passes and reports the survivors as failures' {
+            It 'gives up after MaxRetry passes and reports the survivors as failures, waiting only between passes' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-EntraRequest {
                         [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 429; body = $null }) }
@@ -528,6 +528,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $result.Count | Should-Be 1
                     $result[0].Success | Should-BeFalse
                     $result[0].Error | Should-MatchString 'Still failing'
+                    Should-Invoke Invoke-EntraRequest -Times 2 -Exactly
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
                 }
             }
 

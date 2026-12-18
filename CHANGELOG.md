@@ -269,7 +269,8 @@ All notable changes to this module are recorded here. Format follows
   request inside a `$batch` that Graph answered 429 carries its own `Retry-After`, and the batch
   waited 2, 4, 8 and 16 seconds whatever it said, so on a busy tenant the passes were spent early and
   objects were left out of a seed or reported as left behind by a teardown. A pass now waits for the
-  longest wait its throttled requests asked for, capped at a minute as single requests are. (#383)
+  longest wait its throttled requests asked for, capped at a minute as single requests are, and no
+  longer waits after the last pass, when nothing is sent again. (#383)
 
 - **A re-run of the Entra seed finishes the users an earlier run left part way.** The users step sent
   every create again and left a user whose UPN was taken out of the later phases, so a user that an
