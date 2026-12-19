@@ -66,3 +66,8 @@ $script:FreeIPATeardownType = [ordered]@{
     IdentityProviders = 'RADIUS proxies and external identity providers'
     Groups = 'user groups'
 }
+
+# The connection, $null until Connect-FreeIPAEnvironment sets it. Assigned when the module loads so that a
+# function asking whether there is one reads $null, rather than failing under strict mode on
+# a variable nothing has set. A disconnect sets it back to $null and never removes it.
+$script:FreeIPAConnection = $null

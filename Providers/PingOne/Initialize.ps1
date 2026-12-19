@@ -62,3 +62,8 @@ $script:PingOneRepairStep = @{
     }
     Always = @()
 }
+
+# The connection, $null until Connect-PingOneEnvironment sets it. Assigned when the module loads so that a
+# function asking whether there is one reads $null, rather than failing under strict mode on
+# a variable nothing has set. A disconnect sets it back to $null and never removes it.
+$script:PingOneConnection = $null

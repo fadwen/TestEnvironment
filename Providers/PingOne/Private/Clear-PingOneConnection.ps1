@@ -41,7 +41,7 @@ function Clear-PingOneConnection {
     [OutputType([void])]
     param()
 
-    $connection = Get-Variable -Name PingOneConnection -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $connection = $script:PingOneConnection
     if ($connection) {
         if ($connection.ClientSecret -is [System.Security.SecureString]) {
             $connection.ClientSecret.Dispose()
@@ -49,5 +49,7 @@ function Clear-PingOneConnection {
         $connection.AccessToken = $null
     }
 
-    Remove-Variable -Name PingOneConnection -Scope Script -ErrorAction SilentlyContinue
+    # Set to $null rather than removed: the module assigns it when it loads, and a function that
+    # asks whether there is a connection reads it under strict mode.
+    $script:PingOneConnection = $null
 }
