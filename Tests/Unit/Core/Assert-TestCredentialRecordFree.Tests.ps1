@@ -128,5 +128,30 @@ Describe 'Assert-TestCredentialRecordFree' -Tag 'Unit', 'Private', 'Safety' {
             { & $script:Check $TestDrive { throw 'asked' } $true } |
                 Should-Throw -FullyQualifiedErrorId 'TestCredentialRecordUnreadable,*'
         }
+
+        It 'gives the advice it is passed in place of -CredentialPath' {
+            # Entra's record is named after its tenant and it has no -CredentialPath to advise.
+            $path = & $script:NewRecord '{"baseUrl":"https://lab.example.com","username":"first"}'
+            $call = {
+                InModuleScope TestEnvironment -Parameters @{ Path = $path } {
+                    param($Path)
+                    $checkArgs = @{
+                        Path = $Path
+                        ServiceUrl = 'https://lab.example.com'
+                        ServiceField = 'baseUrl'
+                        FindAccount = { 'first' }
+                        Advice = 'Delete the other one first.'
+                    }
+                    Assert-TestCredentialRecordFree @checkArgs
+                }
+            }
+
+            $thrown = $null
+            try { & $call } catch { $thrown = $_ }
+
+            $thrown.FullyQualifiedErrorId | Should-BeLikeString 'TestCredentialRecordInUse,*'
+            $thrown.Exception.Message | Should-BeLikeString '*Nothing was changed. Delete the other one first.'
+            $thrown.Exception.Message.Contains('-CredentialPath') | Should-BeFalse
+        }
     }
 }

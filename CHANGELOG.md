@@ -265,6 +265,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A second Entra service app no longer replaces the first one's credential.** The Entra record and
+  vault secret are named after the tenant, so a bootstrap under another `-DisplayName` or prefix wrote
+  over the private key of an app that stayed in the tenant with its permissions. `New-TestServiceApp`
+  now refuses while the record names another app that still exists, as the Okta, Authentik and FreeIPA
+  bootstraps do, even with `-Force`, and before `-UseSecretStore` sets up a vault. A lookup of an
+  existing app that fails ends the command instead of making a second app of the same name, and
+  `-Force` replaces every app of its name, so a tenant that already has two is put right. (#370)
+
 - **`New-TestServiceApp -Provider Entra` no longer writes a credential record for an app that was never
   made.** Run with `-ErrorAction SilentlyContinue`, it stepped over the failure of a creation step, went
   on through the handover, and replaced the tenant's record with one that names no app. Each failed step
