@@ -10,8 +10,8 @@ TestEnvironment/
 │                         password generation, secure strings, base64url,
 │                         progress, credential paths
 ├── Providers/
-│   ├── AD/               README.md Private/ Public/ Data/
-│   ├── Entra/            README.md Private/ Public/ Data/ Tools/
+│   ├── AD/               README.md Private/ Public/ Data/ + Initialize.ps1
+│   ├── Entra/            README.md Private/ Public/ Data/ Tools/ + Initialize.ps1
 │   ├── Okta/             README.md Private/ Public/ Data/ + Initialize.ps1
 │   ├── Authentik/        README.md Private/ Public/ Data/ Tools/ + Initialize.ps1
 │   ├── FreeIPA/          README.md Private/ Public/ Data/ Tools/ + Initialize.ps1
