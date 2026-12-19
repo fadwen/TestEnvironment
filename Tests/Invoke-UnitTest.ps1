@@ -19,10 +19,13 @@ caused it, where under Continue it would be printed and the test could still pas
 a failure that is meant to be non-terminating passes -ErrorAction to say so.
 
 The run fails when Pester returns nothing, when it found no tests, and when its result is not
-Passed. It also fails when a test wrote a warning that it neither asserted nor silenced: such a
-warning is printed among hundreds of lines and read by nobody, so a test that expects one
-captures it with -WarningVariable and -WarningAction SilentlyContinue. The result is tested, not the count of failed tests, because a failed BeforeAll or a
+Passed. The result is tested, not the count of failed tests, because a failed BeforeAll or a
 file that failed discovery fails no test.
+
+It also fails when a test wrote a warning that it neither asserted nor silenced: such a warning
+is printed among hundreds of lines and read by nobody, so a test that expects one captures it
+with -WarningVariable and -WarningAction SilentlyContinue together. Each warning is printed as
+it arrives, beside the test file that wrote it.
 
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
@@ -193,20 +196,10 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 # workflow step and a prompt. It is held at Stop for the run, the stricter value and the one a
 # workflow step has, and restored afterwards.
 #
-# A warning a test writes and does not silence reaches Invoke-Pester's warning stream. It is
-# taken from there into the output, printed again, and collected so the run can fail on it.
-# -WarningVariable is not used: it also records the warnings a test silenced.
-$runWarnings = [System.Collections.Generic.List[object]]::new()
-$result = $null
-$runOutput = Invoke-UnitTestUnderStop -ScriptBlock { Invoke-Pester -Configuration $configuration 3>&1 }
-foreach ($item in $runOutput) {
-    if ($item -is [System.Management.Automation.WarningRecord]) {
-        $runWarnings.Add($item)
-        Write-Warning $item.Message
-    } else {
-        $result = $item
-    }
-}
+# Invoke-UnitTestRun also collects the warnings that reached Invoke-Pester's warning stream,
+# printing each as it arrives, so the run can fail on them below.
+$run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
+$result = $run.Result
 
 $runFailure = Get-UnitTestRunFailure -Result $result -TestPath $testPath -Seed $seed
 if ($runFailure) {
@@ -221,7 +214,7 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
 # together after all are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
-$warningFailure = Get-UnitTestWarningFailure -Warning $runWarnings.ToArray()
+$warningFailure = Get-UnitTestWarningFailure -Warning $run.Warnings
 if ($warningFailure) {
     $failures.Add($warningFailure)
 }
