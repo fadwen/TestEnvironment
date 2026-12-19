@@ -184,9 +184,11 @@ shipped, and every Remove suite pins it.
 Each provider's README covers the order its directory forces and what happens after a delete.
 
 **What a command prints goes to the information stream.** The progress lines, summaries, console
-reports and bootstrap instructions are shown unless the command is given `-InformationAction`, so
-`-InformationAction SilentlyContinue` runs a seed or teardown quietly, and `-InformationVariable`
-captures the lines either way. Nothing is printed to the output a caller assigns.
+reports and bootstrap instructions are shown by default. The `-InformationAction` value given to the
+command decides, so `-InformationAction SilentlyContinue` or `Ignore` runs a seed or teardown quietly,
+and `-InformationVariable` captures the lines either way. A device-code sign-in
+(`Connect-TestEnvironment -Provider Entra -Interactive`) has to show its code, so it refuses to start
+when silenced. Nothing is printed to the output a caller assigns.
 
 ## 📖 Command help
 

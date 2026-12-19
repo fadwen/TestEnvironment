@@ -172,18 +172,22 @@ THE PREFIX AND THE SEED TAG
 WHAT IS PRINTED, AND HOW TO SILENCE IT
     The progress lines of a seed or a teardown, the summaries, the console
     reports and the bootstrap instructions go to the information stream, never
-    to the output a caller assigns. They are shown unless the command was given
-    -InformationAction, so a person watching a run sees every line:
+    to the output a caller assigns. The -InformationAction value given to the
+    command decides whether they are shown, and without one they are, so a
+    person watching a run sees every line:
 
         Remove-TestEnvironment -Force -InformationAction SilentlyContinue
 
-    runs a teardown without printing, and -InformationVariable or 6>&1 still
+    runs a teardown without printing, as Ignore does, and -InformationVariable or 6>&1 still
     captures every line. Only -InformationAction on the module's own command is
     read. $InformationPreference set in a script, or -InformationAction given
     to a function of the caller's own, does not reach the module.
 
-    A device-code sign-in prints its code the same way. Silenced, the code is
-    not shown, and the sign-in waits until it times out.
+    A device-code sign-in prints its code the same way, and a person has to
+    type that code. Given -InformationAction SilentlyContinue or Ignore, it
+    fails with the error DeviceCodeSignInSilenced before any code is requested,
+    rather than wait for a code nobody can see. Leave -InformationAction off,
+    or connect with a certificate or a client secret.
 
 TEARDOWN PROVES OWNERSHIP
     Remove-TestEnvironment never deletes an object for merely matching a name

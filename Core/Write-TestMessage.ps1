@@ -14,9 +14,10 @@ function Write-TestMessage {
         and keeping both would have meant changing a colour twice.
 
         The lines go to the information stream through Write-TestInformation, never to the
-        pipeline, where a caller assigning the result would silently collect them. They are shown
-        unless the command that was called was given -InformationAction, so a person watching a
-        five-minute operation sees the commentary and an automated caller can silence it.
+        pipeline, where a caller assigning the result would silently collect them. The
+        -InformationAction value the called command was given decides whether they are shown,
+        and without one they are, so a person watching a five-minute operation sees the
+        commentary and an automated caller can silence it with SilentlyContinue or Ignore.
 
     .PARAMETER Message
         The text to write.

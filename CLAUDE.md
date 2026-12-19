@@ -429,10 +429,13 @@ are written by `Core/Write-TestInformation.ps1` to the information stream, as a
 `HostInformationMessage` so the colour travels with the text. A contract test refuses `Write-Host`
 anywhere in the shipped code, because a caller cannot silence it.
 
-`Write-Information` is silent by default, and the lines are meant to be seen, so the function reads
-the call stack: the line is shown unless a command of this module up the stack was given
-`-InformationAction`, and then the nearest one's value is passed to `Write-Information` as it was
-given. Passing the value, rather than letting the preference variable it set be inherited, is what
+`Write-Information` is silent by default, and the lines are meant to be seen, so
+`Core/Get-TestInformationAction.ps1` reads the call stack: the line is shown unless a command of
+this module up the stack was given `-InformationAction`, and then the nearest one's value is passed
+to `Write-Information` as it was given. It is the one place that decides. The device-code sign-in
+asks it too, and refuses with `DeviceCodeSignInSilenced` before requesting a code when the answer
+is `SilentlyContinue` or `Ignore`, because a person has to read that code and the sign-in would
+otherwise wait out its fifteen minutes for nobody. Passing the value, rather than letting the preference variable it set be inherited, is what
 keeps `-InformationAction Ignore` working on Windows PowerShell 5.1, which refuses `Ignore` as a
 preference value. A preference set outside the module is not read, and cannot be: a module function
 sees only its module's scope and the global one. `ActionPreference.SilentlyContinue` is 0, so the

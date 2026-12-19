@@ -11,9 +11,9 @@ function Write-TestInformation {
 
         Write-Information is silent by default, and these lines are meant to be seen by a person
         watching a run, while a caller running the module unattended must be able to silence
-        them. So the line is shown unless a command of this module further up the call stack
-        was given -InformationAction. The nearest such
-        command decides, and its value is passed to Write-Information as it was given, because
+        them. So Get-TestInformationAction decides: the nearest command of this module up the
+        call stack that was given -InformationAction decides with its value, and without one the
+        line is shown. The value is passed to Write-Information as it was given, because
         Windows PowerShell 5.1 refuses Ignore as a value of the preference variable a parameter
         would otherwise set.
 
@@ -71,23 +71,9 @@ function Write-TestInformation {
 
     begin {
         # Decided once for the whole pipeline: the call stack does not change between its items.
-        # Frame 0 is this function. ActionPreference.SilentlyContinue is 0, so the choice is kept
-        # as the value itself and never tested for truth.
-        $action = [System.Management.Automation.ActionPreference]::Continue
-        $module = $ExecutionContext.SessionState.Module
-        foreach ($frame in @(Get-PSCallStack | Select-Object -Skip 1)) {
-            $invocation = $frame.InvocationInfo
-            if ($null -eq $invocation -or $null -eq $invocation.MyCommand) {
-                continue
-            }
-            if ($invocation.MyCommand.Module -ne $module) {
-                continue
-            }
-            if ($invocation.BoundParameters.ContainsKey('InformationAction')) {
-                $action = $invocation.BoundParameters['InformationAction']
-                break
-            }
-        }
+        # ActionPreference.SilentlyContinue is 0, so the choice is kept as the value itself and
+        # never tested for truth.
+        $action = Get-TestInformationAction
     }
 
     process {

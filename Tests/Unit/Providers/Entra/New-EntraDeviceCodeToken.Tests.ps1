@@ -70,5 +70,62 @@ Describe 'New-EntraDeviceCodeToken' -Tag 'Unit', 'Private' {
                 $script:TestBody | Should-MatchString '\.default'
             }
         }
+
+        It 'shows the code and signs in when the caller asks for Continue' {
+            InModuleScope TestEnvironment {
+                Mock Start-Sleep { }
+                Mock Invoke-TestWebRequest {
+                    if ($Uri -like '*/devicecode') {
+                        $device = @{ verification_uri = 'https://microsoft.com/devicelogin'; user_code = 'ZZCODE42'
+                            device_code = 'device'; expires_in = 900; interval = 5 }
+                        return [PSCustomObject]@{ Content = ($device | ConvertTo-Json) }
+                    }
+                    $token = @{ access_token = 'access'; refresh_token = 'refresh'; expires_in = 3600 }
+                    [PSCustomObject]@{ Content = ($token | ConvertTo-Json) }
+                }
+
+                $session = New-EntraDeviceCodeToken -TenantId t -InformationAction Continue -ErrorAction Stop
+
+                $session.AccessToken | Should-Be 'access'
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter {
+                    "$MessageData" -like '*Enter the code: ZZCODE42*'
+                }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        # A person has to read the code. Silenced, the sign-in would request one and then wait out
+        # its timeout for nobody, so it refuses first and asks Entra for nothing.
+        It 'refuses before requesting a code when the caller silenced it with <Action>' -ForEach @(
+            @{ Action = 'SilentlyContinue' }
+            @{ Action = 'Ignore' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Action = $Action } {
+                param($Action)
+                { New-EntraDeviceCodeToken -TenantId t -InformationAction $Action -ErrorAction Stop } |
+                    Should-Throw -FullyQualifiedErrorId 'DeviceCodeSignInSilenced,*' -ExceptionMessage "*-InformationAction $Action*"
+
+                Should-Invoke Invoke-WebRequest -Times 0 -Exactly
+                Should-Invoke Write-TestInformation -Times 0 -Exactly
+            }
+        }
+
+        It 'refuses when the module command the caller called was silenced, not only this one' {
+            InModuleScope TestEnvironment {
+                # A module function standing in for Connect-EntraEnvironment, which passes no
+                # -InformationAction on to the sign-in: the caller's value is read up the stack.
+                function Invoke-ZzSilencedConnect {
+                    [CmdletBinding()]
+                    param()
+                    New-EntraDeviceCodeToken -TenantId t -ErrorAction Stop
+                }
+
+                { Invoke-ZzSilencedConnect -InformationAction SilentlyContinue } |
+                    Should-Throw -FullyQualifiedErrorId 'DeviceCodeSignInSilenced,*'
+                Should-Invoke Invoke-WebRequest -Times 0 -Exactly
+            }
+        }
     }
 }

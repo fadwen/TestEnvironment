@@ -85,6 +85,21 @@
         [string[]]$Scope = @('.default')
     )
 
+    # A person has to read the code and type it. Silenced, the code would be requested and then
+    # waited on for up to fifteen minutes with nobody able to enter it, so the sign-in refuses
+    # before it asks for one.
+    $informationAction = Get-TestInformationAction
+    if ($informationAction -eq [System.Management.Automation.ActionPreference]::SilentlyContinue -or
+        $informationAction -eq [System.Management.Automation.ActionPreference]::Ignore) {
+        $message = ('A device-code sign-in has to show its code, and -InformationAction {0} hides it. ' +
+            'Leave -InformationAction off, or connect with a certificate or a client secret.') -f $informationAction
+        $exception = [System.InvalidOperationException]::new($message)
+        $category = [System.Management.Automation.ErrorCategory]::InvalidOperation
+        $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+            $exception, 'DeviceCodeSignInSilenced', $category, $TenantId)
+        $PSCmdlet.ThrowTerminatingError($errorRecord)
+    }
+
     $previousProgress = $ProgressPreference
     $ProgressPreference = 'SilentlyContinue'
 
@@ -133,9 +148,8 @@
         }
 
         # An instruction to the person at the console, not data, so it goes to the information
-        # stream and never to the pipeline. It is shown unless the command that was called was
-        # given -InformationAction; a caller who silences it does not see the code, and the wait
-        # below ends at the timeout.
+        # stream and never to the pipeline. The check at the top has already refused a caller
+        # who silenced it, so whoever reaches this line sees the code.
         Write-TestInformation ''
         Write-TestInformation '  Sign in to authorise the bootstrap:' -ForegroundColor Cyan
         Write-TestInformation "    1. Open $($device.verification_uri)"
