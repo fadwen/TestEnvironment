@@ -36,7 +36,7 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; CaCertificate = '-----BEGIN CERTIFICATE-----'; ApiVersion = '2.257'; Client = 'client' } }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Get-FreeIPACredentialPath { Join-Path -Path $TestDrive -ChildPath 'record.json' }
             Mock Set-FreeIPAPassword { }
             Mock Export-FreeIPACredential { [PSCustomObject]@{ Path = $Path; Protection = 'DPAPI'; VaultName = $null; SecretName = $null } }

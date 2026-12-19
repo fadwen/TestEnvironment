@@ -96,8 +96,6 @@ function Remove-AuthentikEnvironment {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The summary is for the person watching; the result carries it for scripts.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Keep',
         Justification = 'Read inside the per-type sweep, which the analyzer does not follow.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
@@ -573,7 +571,7 @@ function Remove-AuthentikEnvironment {
     $errorCount = @($tracked | ForEach-Object { @($results.$_.Errors).Count } | Measure-Object -Sum).Sum
 
     Write-TestMessage -Message 'Teardown Summary' -Type Header
-    Write-Host "Objects removed: $removedCount" -ForegroundColor Green
+    Write-TestInformation "Objects removed: $removedCount" -ForegroundColor Green
     if ($errorCount -gt 0) {
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }

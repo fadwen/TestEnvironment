@@ -21,6 +21,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **Everything the module prints goes to the information stream and can be silenced.** The seed and
+  teardown progress, the summaries, the console reports and the bootstrap instructions were written
+  with `Write-Host`, which a caller could not turn off. They are still shown by default, and now
+  `-InformationAction SilentlyContinue` on the command silences them, while `-InformationVariable`
+  or `6>&1` captures them. Only `-InformationAction` given to the module's own command is read; a
+  `$InformationPreference` set in a script does not reach the module. A device-code sign-in that is
+  silenced this way does not show its code and waits until it times out. (#109)
+
 - **`-GlobalVault` writes a warning that it has no effect.** The Active Directory seed and teardown said
   that the switch registers the vault for all users of the computer. SecretStore has no such vault: the
   vault was always that of the current user, also in an elevated session. An existing call still

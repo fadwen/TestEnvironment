@@ -39,7 +39,7 @@ Describe 'Remove-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
         InModuleScope TestEnvironment {
             Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; AuthType = 'Credential'; CredentialPath = $null } }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
 
             Mock Get-FreeIPASeededObject {
                 # Nothing to delete until the reset has run, so a missing reset fails a count

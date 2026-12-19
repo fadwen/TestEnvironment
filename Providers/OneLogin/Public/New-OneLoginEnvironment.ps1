@@ -112,8 +112,6 @@ function New-OneLoginEnvironment {
         Remove-OneLoginEnvironment
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The step summary is written for the person watching the seed run; the result object carries the same data for scripts.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
@@ -186,7 +184,7 @@ function New-OneLoginEnvironment {
     foreach ($step in $plan) {
         $number++
         if ($Skip -contains $step.Name) {
-            Write-Host ('Step {0}: Skipping {1}' -f $number, $step.Name.ToLowerInvariant())
+            Write-TestInformation ('Step {0}: Skipping {1}' -f $number, $step.Name.ToLowerInvariant())
             $steps.Add([PSCustomObject]@{
                     PSTypeName = 'OneLoginEnvironmentStep'
                     Name = $step.Name
@@ -198,7 +196,7 @@ function New-OneLoginEnvironment {
             continue
         }
 
-        Write-Host ('Step {0}: {1}' -f $number, $step.Label)
+        Write-TestInformation ('Step {0}: {1}' -f $number, $step.Label)
 
         # A step that fails is recorded rather than allowed to end the run, so the steps after it
         # that do not depend on it still happen and the summary says what stopped.
@@ -212,10 +210,10 @@ function New-OneLoginEnvironment {
     $failed = @($attempted | Where-Object { -not $_.Success })
 
     Write-TestMessage -Message 'Environment Creation Summary' -Type Header
-    Write-Host ('Operations Completed: {0}/{1}' -f ($attempted.Count - $failed.Count), $attempted.Count)
-    Write-Host ('Duration: {0:hh\:mm\:ss}' -f ($endTime - $startTime))
+    Write-TestInformation ('Operations Completed: {0}/{1}' -f ($attempted.Count - $failed.Count), $attempted.Count)
+    Write-TestInformation ('Duration: {0:hh\:mm\:ss}' -f ($endTime - $startTime))
     foreach ($step in $failed) {
-        foreach ($message in $step.Errors) { Write-Host ('  ! {0}' -f $message) }
+        foreach ($message in $step.Errors) { Write-TestInformation ('  ! {0}' -f $message) }
     }
 
     # The result goes out before the errors. Under -ErrorAction Stop the first error ends the command,

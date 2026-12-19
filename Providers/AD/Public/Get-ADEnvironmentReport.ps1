@@ -52,8 +52,6 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding()]
     [OutputType('ADEnvironmentReport')]
     param(
@@ -286,41 +284,41 @@
 
             if ($OutputFormat -eq 'Console') {
                 if ($report.Counts.OrganizationalUnits -gt 0) {
-                    Write-Host "=== ORGANIZATIONAL UNITS ===" -ForegroundColor Yellow
+                    Write-TestInformation "=== ORGANIZATIONAL UNITS ===" -ForegroundColor Yellow
                     $report.OrganizationalUnits |
                         Format-Table Name, Description, ProtectedFromAccidentalDeletion -AutoSize |
-                        Out-String -Width 200 | Write-Host
+                        Out-String -Width 200 | Write-TestInformation
                 }
                 if ($report.Counts.Users -gt 0) {
-                    Write-Host "=== USERS ===" -ForegroundColor Yellow
+                    Write-TestInformation "=== USERS ===" -ForegroundColor Yellow
                     $report.Users | Format-Table Name, Department, Title, Enabled -AutoSize |
-                        Out-String -Width 200 | Write-Host
+                        Out-String -Width 200 | Write-TestInformation
                 }
                 if ($report.Counts.ServiceAccounts -gt 0) {
-                    Write-Host "=== SERVICE ACCOUNTS ===" -ForegroundColor Yellow
+                    Write-TestInformation "=== SERVICE ACCOUNTS ===" -ForegroundColor Yellow
                     $report.ServiceAccounts | Format-Table Name, SamAccountName, Description, Enabled -AutoSize |
-                        Out-String -Width 200 | Write-Host
+                        Out-String -Width 200 | Write-TestInformation
                 }
                 if ($report.Counts.Devices -gt 0) {
-                    Write-Host "=== DEVICES ===" -ForegroundColor Yellow
+                    Write-TestInformation "=== DEVICES ===" -ForegroundColor Yellow
                     $report.Devices | Format-Table Name, OperatingSystem, Enabled -AutoSize |
-                        Out-String -Width 200 | Write-Host
+                        Out-String -Width 200 | Write-TestInformation
                 }
                 if ($report.Counts.Groups -gt 0) {
-                    Write-Host "=== SECURITY GROUPS ===" -ForegroundColor Yellow
+                    Write-TestInformation "=== SECURITY GROUPS ===" -ForegroundColor Yellow
                     $report.Groups | Format-Table Name, GroupScope, MemberCount -AutoSize |
-                        Out-String -Width 200 | Write-Host
+                        Out-String -Width 200 | Write-TestInformation
                 }
                 Write-TestMessage -Message "Active Directory Test Data Report" -Type Success
-                Write-Host ""
-                Write-Host "Domain: $($report.Domain)" -ForegroundColor Cyan
-                Write-Host "Generated: $($report.GeneratedOn)" -ForegroundColor Cyan
-                Write-Host ""
-                Write-Host "=== SUMMARY ===" -ForegroundColor Yellow
+                Write-TestInformation ""
+                Write-TestInformation "Domain: $($report.Domain)" -ForegroundColor Cyan
+                Write-TestInformation "Generated: $($report.GeneratedOn)" -ForegroundColor Cyan
+                Write-TestInformation ""
+                Write-TestInformation "=== SUMMARY ===" -ForegroundColor Yellow
                 foreach ($property in $report.Counts.PSObject.Properties) {
-                    Write-Host ("Total {0}: {1}" -f $property.Name, $property.Value) -ForegroundColor Green
+                    Write-TestInformation ("Total {0}: {1}" -f $property.Name, $property.Value) -ForegroundColor Green
                 }
-                Write-Host ""
+                Write-TestInformation ""
             } else {
                 $reportArgs = @{
                     Report = $report

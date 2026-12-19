@@ -50,7 +50,7 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
             Mock Get-OneLoginConnection { @{ Subdomain = 'contoso'; ApiHost = 'contoso.onelogin.com'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' } }
             Mock Invoke-OneLoginRequest { throw "Escaped the mocks: $Method $Path" }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
         }
     }
 

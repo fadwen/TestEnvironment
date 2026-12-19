@@ -37,7 +37,7 @@ Describe 'New-EntraDeviceCodeToken' -Tag 'Unit', 'Private' {
                 $script:TestBody = [System.Text.Encoding]::UTF8.GetString($Body)
                 throw 'stop after the device-code request'
             }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
         }
     }
 

@@ -99,8 +99,6 @@ function Remove-OneLoginEnvironment {
         Get-OneLoginEnvironmentReport
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The teardown summary is written for the person watching the run; the result object carries the same data for scripts.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('OneLoginTeardownResult')]
     param(
@@ -155,7 +153,7 @@ function Remove-OneLoginEnvironment {
             $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $question -Caption 'Remove OneLogin test environment'
         }
         if (-not $confirmed) {
-            Write-Host 'Teardown cancelled. Nothing was removed. Pass -Force to remove without being asked.'
+            Write-TestInformation 'Teardown cancelled. Nothing was removed. Pass -Force to remove without being asked.'
             if ($PassThru) { return (& $buildResult $true) }
             return
         }
@@ -259,7 +257,7 @@ function Remove-OneLoginEnvironment {
         if ($type -eq 'AppRules' -and -not $kept.Contains('Apps')) { continue }
         if (@($found[$type]).Count -eq 0) { continue }
 
-        Write-Host ('Removing {0}' -f $noun[$type])
+        Write-TestInformation ('Removing {0}' -f $noun[$type])
         foreach ($object in $found[$type]) {
             $label = & $labelOf $type $object
             $secret = if ($type -eq 'Apps') { $secretByAppId[[string]$object.id] } else { $null }
@@ -303,14 +301,14 @@ function Remove-OneLoginEnvironment {
     $result = & $buildResult $false
 
     Write-TestMessage -Message 'Teardown Summary' -Type Header
-    Write-Host ('Objects removed: {0}' -f $result.TotalRemoved)
-    foreach ($type in $removed.Keys) { Write-Host ('  {0,-17} {1}' -f $type, $removed[$type]) }
-    if ($appSecretsRemoved -gt 0) { Write-Host ('Saved app secrets deleted from this machine: {0}' -f $appSecretsRemoved) }
+    Write-TestInformation ('Objects removed: {0}' -f $result.TotalRemoved)
+    foreach ($type in $removed.Keys) { Write-TestInformation ('  {0,-17} {1}' -f $type, $removed[$type]) }
+    if ($appSecretsRemoved -gt 0) { Write-TestInformation ('Saved app secrets deleted from this machine: {0}' -f $appSecretsRemoved) }
     if ($leftAlone.Count -gt 0) {
-        Write-Host ('Left alone, because they could not be proved seeded: {0}' -f $leftAlone.Count)
-        foreach ($item in $leftAlone) { Write-Host ('  {0} {1} ({2}): {3}' -f $noun[$item.Type], $item.Name, $item.Id, $item.Reason) }
+        Write-TestInformation ('Left alone, because they could not be proved seeded: {0}' -f $leftAlone.Count)
+        foreach ($item in $leftAlone) { Write-TestInformation ('  {0} {1} ({2}): {3}' -f $noun[$item.Type], $item.Name, $item.Id, $item.Reason) }
     }
-    foreach ($message in $errors) { Write-Host ('  ! {0}' -f $message) }
+    foreach ($message in $errors) { Write-TestInformation ('  ! {0}' -f $message) }
 
     if ($PassThru) { return $result }
 }

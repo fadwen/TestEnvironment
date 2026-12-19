@@ -37,7 +37,7 @@ Describe 'New-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; Domain = 'ipa.example.com' } }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Test-FreeIPAPrerequisite { $true }
 
             $script:StepOrder = [System.Collections.Generic.List[string]]::new()

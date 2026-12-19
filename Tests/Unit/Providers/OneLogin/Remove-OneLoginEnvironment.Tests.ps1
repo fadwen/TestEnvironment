@@ -37,7 +37,7 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Saf
         InModuleScope TestEnvironment {
             Mock Get-OneLoginConnection { @{ Subdomain = 'contoso'; ApiHost = 'contoso.onelogin.com'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' } }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             # Never the real credential folder; saved app secrets have a suite of their own.
             Mock Get-OneLoginAppSecretRecord { }
 

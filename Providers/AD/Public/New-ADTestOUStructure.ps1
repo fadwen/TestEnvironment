@@ -5,8 +5,6 @@
         Creates the standardized organizational unit (OU) structure for AD test data.
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Every creation goes through New-ADTestOU, which calls ShouldProcess.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
@@ -31,10 +29,10 @@
         # is not caught there and reported as this step's.
         $results = $null
         try {
-            Write-Host ""
-            Write-Host "=========================================" -ForegroundColor Cyan
-            Write-Host "   Active Directory TestData OU Structure Creation" -ForegroundColor Cyan
-            Write-Host "=========================================" -ForegroundColor Cyan
+            Write-TestInformation ""
+            Write-TestInformation "=========================================" -ForegroundColor Cyan
+            Write-TestInformation "   Active Directory TestData OU Structure Creation" -ForegroundColor Cyan
+            Write-TestInformation "=========================================" -ForegroundColor Cyan
 
             # Initialize results
             $results = @{

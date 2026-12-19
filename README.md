@@ -183,6 +183,11 @@ shipped, and every Remove suite pins it.
 
 Each provider's README covers the order its directory forces and what happens after a delete.
 
+**What a command prints goes to the information stream.** The progress lines, summaries, console
+reports and bootstrap instructions are shown unless the command is given `-InformationAction`, so
+`-InformationAction SilentlyContinue` runs a seed or teardown quietly, and `-InformationVariable`
+captures the lines either way. Nothing is printed to the output a caller assigns.
+
 ## 📖 Command help
 
 `Get-Help` on any exported command reads compiled help, and `about_TestEnvironment` covers what no

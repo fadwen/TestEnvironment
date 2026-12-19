@@ -50,13 +50,13 @@ AfterAll {
 
 Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
-    # The command renders its progress and its summary with Write-TestMessage and Write-Host.
+    # The command renders its progress and its summary with Write-TestMessage and Write-TestInformation.
     # Both are mocked for every test here, so a run prints the result of the tests and not the
     # console output of the command.
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             # An error with a category, as the real cmdlets raise it: read on a domain controller,
             # each of them gives ObjectNotFound for what is not there and another category for a
             # server that cannot answer.
@@ -707,8 +707,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                     $result = Remove-ADEnvironment @keepArgs -WarningAction SilentlyContinue
 
                     Should-NotInvoke Remove-ADTestSecretVault
-                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
-                        "$Object" -like "*vault 'ADTestEnvironment' is left alone*"
+                    Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter {
+                        "$MessageData" -like "*vault 'ADTestEnvironment' is left alone*"
                     }
                     @($result.Errors) | Should-BeCollection -Count 0
                 }
@@ -1401,8 +1401,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 InModuleScope TestEnvironment {
                     $null = Remove-ADEnvironment -ResetSecretStore -Confirm:$false -PassThru -WarningAction SilentlyContinue
 
-                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Deleted every secret in the SecretStore*' }
-                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like "*vault 'ADTestEnvironment' was not found*" }
+                    Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like '*Deleted every secret in the SecretStore*' }
+                    Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like "*vault 'ADTestEnvironment' was not found*" }
                 }
             }
 
@@ -1431,7 +1431,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
 
                     Should-NotInvoke Remove-ADTestSecretVault
                     @($result.Errors) | Should-BeCollection -Count 0
-                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like "*vault 'ADTestEnvironment' was not found*" }
+                    Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like "*vault 'ADTestEnvironment' was not found*" }
                 }
             }
         }
@@ -1468,7 +1468,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                     $found | Should-BeCollection -Count 1
                     @($warnings | Where-Object { "$_" -like "*looking for SecretStore vault 'ADTestEnvironment'*" }) |
                         Should-BeCollection -Count 1
-                    Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*was not found*' }
+                    Should-NotInvoke Write-TestInformation -ParameterFilter { "$MessageData" -like '*was not found*' }
                     Should-NotInvoke Remove-ADTestSecretVault
                 }
             }

@@ -36,7 +36,7 @@ Describe 'Get-PingOneEnvironmentReport' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Get-PingOneConnection { @{ EnvironmentId = 'env-1'; EnvironmentName = 'Ping-Test'; Prefix = 'ZZ-TEST-' } }
             $script:Fixture = @{
                 Attributes = @([PSCustomObject]@{ id = 'at1'; name = 'zzTestSeedTag'; type = 'STRING'; required = $false; unique = $false })

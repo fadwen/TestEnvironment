@@ -5,8 +5,6 @@
         Creates the Group Policy object that denies logon to the test service accounts
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType('ADTestGroupPolicyResult')]
     param(
@@ -140,9 +138,9 @@
                 Write-Verbose "Wrote $($policy.Right.Count) deny-logon rights"
             }
 
-            Write-Host "  Policy: $($policy.Name)" -ForegroundColor Green
-            Write-Host "  Linked to: $($policy.LinkTarget)" -ForegroundColor Green
-            Write-Host "  Accounts denied logon: $($accounts.Count)" -ForegroundColor Green
+            Write-TestInformation "  Policy: $($policy.Name)" -ForegroundColor Green
+            Write-TestInformation "  Linked to: $($policy.LinkTarget)" -ForegroundColor Green
+            Write-TestInformation "  Accounts denied logon: $($accounts.Count)" -ForegroundColor Green
         } catch {
             $errorMsg = "Failed to create test Group Policy: $($_.Exception.Message)"
             $result.Errors.Add($errorMsg)

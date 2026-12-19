@@ -38,7 +38,7 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
                 @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; AuthType = 'ServiceAccount'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]' }
             }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
 
             $script:Fixture = @{
                 Users = @(
@@ -274,7 +274,7 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
                 $null = Get-AuthentikEnvironmentReport
                 @($script:AuthentikReportSections).Count | Should-BeGreaterThan 0
                 foreach ($section in $script:AuthentikReportSections) {
-                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
+                    Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { $MessageData -like "$section (*" }
                 }
             }
         }

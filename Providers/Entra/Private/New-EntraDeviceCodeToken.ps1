@@ -60,8 +60,6 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The sign-in code is an instruction to a human standing at the console, not data. It must not be capturable into a variable, silenced by a caller who redirected the information stream, or lost from a transcript that shows only output - which is exactly what Write-Information, Write-Output and Write-Verbose would each do to it. This and the handover banner are the only Write-Host calls in the module.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Changes no state in the tenant. It obtains a token for the human already signing in, and the sign-in itself is the confirmation.')]
     [CmdletBinding()]
@@ -134,17 +132,17 @@
             return
         }
 
-        # Write-Host is the right call here and the only place in the module that uses it.
-        # This is an instruction to a human standing at the console, not data: it must not be
-        # capturable into a variable, redirected into a transcript as output, or silenced by a
-        # caller who suppressed the information stream.
-        Write-Host ''
-        Write-Host '  Sign in to authorise the bootstrap:' -ForegroundColor Cyan
-        Write-Host "    1. Open $($device.verification_uri)"
-        Write-Host "    2. Enter the code: $($device.user_code)" -ForegroundColor Yellow
-        Write-Host '    3. Sign in as a Global Administrator of this tenant'
-        Write-Host ''
-        Write-Host '  Waiting...' -ForegroundColor DarkGray
+        # An instruction to the person at the console, not data, so it goes to the information
+        # stream and never to the pipeline. It is shown unless the command that was called was
+        # given -InformationAction; a caller who silences it does not see the code, and the wait
+        # below ends at the timeout.
+        Write-TestInformation ''
+        Write-TestInformation '  Sign in to authorise the bootstrap:' -ForegroundColor Cyan
+        Write-TestInformation "    1. Open $($device.verification_uri)"
+        Write-TestInformation "    2. Enter the code: $($device.user_code)" -ForegroundColor Yellow
+        Write-TestInformation '    3. Sign in as a Global Administrator of this tenant'
+        Write-TestInformation ''
+        Write-TestInformation '  Waiting...' -ForegroundColor DarkGray
 
         $deadline = [DateTimeOffset]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, [int]$device.expires_in))
         $interval = [Math]::Max(5, [int]$device.interval)
@@ -168,7 +166,7 @@
 
                 $token = $tokenResponse.Content | ConvertFrom-Json
 
-                Write-Host '  Signed in.' -ForegroundColor Green
+                Write-TestInformation '  Signed in.' -ForegroundColor Green
                 return @{
                     AccessToken = $token.access_token
                     RefreshToken = $token.refresh_token

@@ -41,7 +41,7 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 @{ EnvironmentId = '11111111-1111-1111-1111-111111111111'; EnvironmentName = 'Sandbox'; Prefix = 'ZZ-TEST-'; EmailDomain = 'pingonelab.example.com' }
             }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
 
             $script:StepOrder = [System.Collections.Generic.List[string]]::new()
             Mock New-PingOneProfileAttribute { $script:StepOrder.Add('Attributes'); [PSCustomObject]@{ Created = @(1, 2, 3, 4, 5); Errors = @() } }
@@ -211,7 +211,7 @@ Describe 'New-PingOneEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Start-Sleep { }
             $script:Held = @{}
             $script:Changed = [System.Collections.Generic.List[string]]::new()

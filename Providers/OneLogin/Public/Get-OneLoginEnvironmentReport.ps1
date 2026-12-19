@@ -62,8 +62,6 @@ function Get-OneLoginEnvironmentReport {
         Remove-OneLoginEnvironment
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The summary is written for a person reading it; -PassThru returns the object for scripts.')]
     [CmdletBinding()]
     [OutputType('OneLoginEnvironmentReport')]
     param(
@@ -220,31 +218,31 @@ function Get-OneLoginEnvironmentReport {
 
     if ($OutputFormat -eq 'Console') {
         Write-TestMessage -Message ('OneLogin Test Environment Report ({0}.onelogin.com)' -f $connection.Subdomain) -Type Header
-        Write-Host 'Counts'
-        foreach ($property in $report.Counts.PSObject.Properties) { Write-Host ('  {0,-12} {1}' -f $property.Name, $property.Value) }
-        Write-Host ''
-        Write-Host 'Users by status'
-        foreach ($property in $report.UsersByStatus.PSObject.Properties) { Write-Host ('  {0,-24} {1}' -f $property.Name, $property.Value) }
-        Write-Host 'Users by state'
-        foreach ($property in $report.UsersByState.PSObject.Properties) { Write-Host ('  {0,-24} {1}' -f $property.Name, $property.Value) }
-        Write-Host ('  with a manager {0}, in no group {1}' -f $report.UsersWithManager, $report.UsersInNoGroup)
-        Write-Host ''
-        Write-Host 'Roles'
-        $report.Roles | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        Write-Host 'Groups'
-        $report.Groups | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        Write-Host 'Apps'
-        $report.Apps | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        Write-Host 'Mappings'
-        $report.Mappings | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        Write-Host 'Policies'
-        $report.Policies | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        Write-Host 'API authorizations'
-        $report.ApiAuthorizations | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        Write-Host 'App rules, Smart Hooks and sign-up'
-        $report.AppRules | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        $report.Hooks | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        $report.SelfRegistration | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
+        Write-TestInformation 'Counts'
+        foreach ($property in $report.Counts.PSObject.Properties) { Write-TestInformation ('  {0,-12} {1}' -f $property.Name, $property.Value) }
+        Write-TestInformation ''
+        Write-TestInformation 'Users by status'
+        foreach ($property in $report.UsersByStatus.PSObject.Properties) { Write-TestInformation ('  {0,-24} {1}' -f $property.Name, $property.Value) }
+        Write-TestInformation 'Users by state'
+        foreach ($property in $report.UsersByState.PSObject.Properties) { Write-TestInformation ('  {0,-24} {1}' -f $property.Name, $property.Value) }
+        Write-TestInformation ('  with a manager {0}, in no group {1}' -f $report.UsersWithManager, $report.UsersInNoGroup)
+        Write-TestInformation ''
+        Write-TestInformation 'Roles'
+        $report.Roles | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        Write-TestInformation 'Groups'
+        $report.Groups | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        Write-TestInformation 'Apps'
+        $report.Apps | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        Write-TestInformation 'Mappings'
+        $report.Mappings | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        Write-TestInformation 'Policies'
+        $report.Policies | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        Write-TestInformation 'API authorizations'
+        $report.ApiAuthorizations | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        Write-TestInformation 'App rules, Smart Hooks and sign-up'
+        $report.AppRules | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        $report.Hooks | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        $report.SelfRegistration | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
     } else {
         $reportArgs = @{
             Report = $report

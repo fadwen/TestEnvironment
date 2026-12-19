@@ -110,8 +110,6 @@
         Connect-OktaEnvironment
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('OktaTeardownResult')]
     param(
@@ -573,7 +571,7 @@
             Measure-Object -Sum).Sum
 
     Write-TestMessage -Message 'Teardown Summary' -Type Header
-    Write-Host "Objects removed: $removedCount" -ForegroundColor Green
+    Write-TestInformation "Objects removed: $removedCount" -ForegroundColor Green
     if ($errorCount -gt 0) {
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }

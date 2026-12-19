@@ -38,7 +38,7 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
         InModuleScope TestEnvironment {
             $script:Root = 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Write-Progress { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com'; ForestDN = 'DC=contoso,DC=com' } }
             Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ DistinguishedName = $Identity } }

@@ -58,8 +58,6 @@ function Get-PingOneEnvironmentReport {
         Remove-PingOneEnvironment
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The summary is for a person reading it; -PassThru returns the object for scripts.')]
     [CmdletBinding()]
     [OutputType('PingOneEnvironmentReport')]
     param(
@@ -185,21 +183,21 @@ function Get-PingOneEnvironmentReport {
     if ($OutputFormat -eq 'Console') {
         $header = 'PingOne Test Environment Report ({0})' -f $connection.EnvironmentName
         Write-TestMessage -Message $header -Type Header
-        Write-Host 'Counts'
+        Write-TestInformation 'Counts'
         foreach ($property in $report.Counts.PSObject.Properties) {
-            Write-Host ("  {0,-14} {1}" -f $property.Name, $property.Value)
+            Write-TestInformation ("  {0,-14} {1}" -f $property.Name, $property.Value)
         }
-        Write-Host ''
-        Write-Host 'Users by population'
+        Write-TestInformation ''
+        Write-TestInformation 'Users by population'
         foreach ($property in $report.UsersByPopulation.PSObject.Properties) {
-            Write-Host ("  {0,-32} {1}" -f $property.Name, $property.Value)
+            Write-TestInformation ("  {0,-32} {1}" -f $property.Name, $property.Value)
         }
-        Write-Host ("  disabled {0}, with MFA {1}" -f $report.UsersDisabled, $report.UsersWithMfa)
-        Write-Host ''
-        Write-Host 'Groups'
-        $report.Groups | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
-        Write-Host 'Applications'
-        $report.Applications | Format-Table -AutoSize | Out-String -Width 120 | Write-Host
+        Write-TestInformation ("  disabled {0}, with MFA {1}" -f $report.UsersDisabled, $report.UsersWithMfa)
+        Write-TestInformation ''
+        Write-TestInformation 'Groups'
+        $report.Groups | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
+        Write-TestInformation 'Applications'
+        $report.Applications | Format-Table -AutoSize | Out-String -Width 120 | Write-TestInformation
     } else {
         $reportArgs = @{
             Report = $report

@@ -43,7 +43,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Write-Progress { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
             Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ DistinguishedName = 'OU=ServiceAccounts,OU=ZZ-TEST-TestData,DC=contoso,DC=com' } }
@@ -181,8 +181,8 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 $notKept | Should-BeCollection -Count 1
                 # No result was returned, so the warning may not send the reader to one.
                 "$($notKept[0])" | Should-BeLikeString '*not returned either, because -PassThru was not given*cannot be recovered*'
-                Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*results object*' }
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+                Should-NotInvoke Write-TestInformation -ParameterFilter { "$MessageData" -like '*results object*' }
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like '*Passwords Kept: none*' }
             }
         }
 
@@ -259,7 +259,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
                 $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false
 
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab' }
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like '*Passwords Stored In Vault: Lab' }
             }
         }
 
@@ -341,11 +341,11 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
                 $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -ExportPasswordFile -Confirm:$false
 
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
-                    "$Object" -like '*Password File (plain text): C:\out\ServiceAccountPW.txt'
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter {
+                    "$MessageData" -like '*Password File (plain text): C:\out\ServiceAccountPW.txt'
                 }
-                Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Stored In Vault*' }
-                Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+                Should-NotInvoke Write-TestInformation -ParameterFilter { "$MessageData" -like '*Passwords Stored In Vault*' }
+                Should-NotInvoke Write-TestInformation -ParameterFilter { "$MessageData" -like '*Passwords Kept: none*' }
             }
         }
 
@@ -559,8 +559,8 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 1; Errors = @() } }
                 $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -Confirm:$false
 
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab (1 of 25)' }
-                Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like '*Passwords Stored In Vault: Lab (1 of 25)' }
+                Should-NotInvoke Write-TestInformation -ParameterFilter { "$MessageData" -like '*Passwords Kept: none*' }
 
                 $partial = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
                 $partial.PasswordsStored | Should-Be 1
@@ -570,8 +570,8 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @() } }
                 $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -Confirm:$false
 
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
-                Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault*' }
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like '*Passwords Kept: none*' }
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { "$MessageData" -like '*Passwords Stored In Vault*' }
             }
         }
     }
