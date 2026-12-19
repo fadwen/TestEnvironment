@@ -24,6 +24,8 @@
         - Throttling appears per response as a 429, not as a failure of the batch. Those
           individual requests are retried in a fresh batch rather than the whole chunk being
           resent, so a single throttled request does not duplicate the nineteen that succeeded.
+          The pass before they go again waits at least as long as the longest Retry-After those
+          responses carry, so a pass is not spent before Graph will take the requests again.
         - A batch call that ended in a server error or a dropped connection may have run. A
           DELETE in it, or one whose own response was a server error, may already have worked,
           and its repeat is then answered 404. That 404 is taken as done once the attempts are
@@ -68,7 +70,8 @@
         response was throttled, a server error, or a failure -RetryOnNotFound or
         -RetryOnErrorMatch names as retryable, and those of a batch call that ended in a server
         error or a dropped connection. A batch call that Graph throttled is sent again inside
-        Invoke-EntraRequest, after the wait Graph asks for, and does not use a pass.
+        Invoke-EntraRequest, after the wait Graph asks for, and does not use a pass. The function
+        waits between passes only: what still fails after the last one is reported at once.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -155,6 +158,8 @@
     while ($pending.Count -gt 0 -and $attempt -lt $MaxRetry) {
         $attempt++
         $retryable = [System.Collections.Generic.List[object]]::new()
+        # The longest wait a throttled request of this pass asked for, in seconds.
+        $askedWait = 0
 
         for ($offset = 0; $offset -lt $pending.Count; $offset += $batchLimit) {
             $envelopes = @($pending[$offset..([Math]::Min($offset + $batchLimit - 1, $pending.Count - 1))])
@@ -292,6 +297,20 @@
                 }
 
                 if ($retryThis) {
+                    if ($status -eq 429) {
+                        # A request inside a batch is throttled on its own, and its answer carries
+                        # Graph's Retry-After in its own headers, whose name is matched in any case.
+                        $retryAfter = $null
+                        if ($item.PSObject.Properties['headers'] -and $item.headers) {
+                            foreach ($header in $item.headers.PSObject.Properties) {
+                                if ($header.Name -eq 'Retry-After') { $retryAfter = [string]$header.Value }
+                            }
+                        }
+                        if ($retryAfter) {
+                            $innerWait = Get-TestRetryDelay -RetryAfter $retryAfter -Attempt $attempt
+                            $askedWait = [Math]::Max($askedWait, $innerWait)
+                        }
+                    }
                     if ($status -ge 500) { $envelope.MayHaveRun = $true }
                     $retryable.Add($envelope)
                     continue
@@ -327,10 +346,12 @@
         }
 
         $pending = $retryable
-        if ($pending.Count -gt 0) {
+        # No wait after the last pass, which no pass follows: the survivors are reported below.
+        if ($pending.Count -gt 0 -and $attempt -lt $MaxRetry) {
             # Backoff between whole passes rather than per request. Graph throttles per
-            # resource, so retrying the survivors immediately just collects more 429s.
-            $wait = [Math]::Min(60, [Math]::Pow(2, $attempt))
+            # resource, so retrying the survivors immediately just collects more 429s. A pass
+            # waits at least as long as the longest Retry-After a throttled request asked for.
+            $wait = [Math]::Max($askedWait, (Get-TestRetryDelay -RetryAfter '' -Attempt $attempt))
             Write-Warning "$($pending.Count) batched request(s) were throttled or failed transiently. Retrying in $wait second(s) (pass $attempt of $MaxRetry)."
             Start-Sleep -Seconds $wait
         }

@@ -229,6 +229,66 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 }
             }
 
+            It 'waits for the longest Retry-After the throttled requests of a pass asked for' {
+                InModuleScope TestEnvironment {
+                    # Without it the passes wait 2, 4, 8 and 16 seconds whatever Graph asked for,
+                    # and spend themselves before Graph takes the requests again.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) {
+                            return [PSCustomObject]@{ responses = @(
+                                    [PSCustomObject]@{ id = '0'; status = 429; body = $null; headers = [PSCustomObject]@{ 'Retry-After' = '9' } }
+                                    [PSCustomObject]@{ id = '1'; status = 429; body = $null; headers = [PSCustomObject]@{ 'retry-after' = '23' } }
+                                )
+                            }
+                        }
+                        return [PSCustomObject]@{ responses = @(
+                                [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'a' } }
+                                [PSCustomObject]@{ id = '1'; status = 201; body = [PSCustomObject]@{ id = 'b' } }
+                            )
+                        }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'one'; Method = 'POST'; Url = '/users' }
+                            [PSCustomObject]@{ Reference = 'two'; Method = 'POST'; Url = '/users' }
+                        ))
+
+                    @($result | Where-Object Success) | Should-BeCollection -Count 2
+                    Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly
+                    Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter { $Seconds -eq 23 }
+                }
+            }
+
+            It 'waits the doubling pass delay when a throttled request asked for less or nothing' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) {
+                            return [PSCustomObject]@{ responses = @(
+                                    [PSCustomObject]@{ id = '0'; status = 429; body = $null; headers = [PSCustomObject]@{ 'Retry-After' = '1' } }
+                                    [PSCustomObject]@{ id = '1'; status = 503; body = $null }
+                                )
+                            }
+                        }
+                        return [PSCustomObject]@{ responses = @(
+                                [PSCustomObject]@{ id = '0'; status = 201; body = [PSCustomObject]@{ id = 'a' } }
+                                [PSCustomObject]@{ id = '1'; status = 201; body = [PSCustomObject]@{ id = 'b' } }
+                            )
+                        }
+                    }
+
+                    $null = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'one'; Method = 'PATCH'; Url = '/users/1' }
+                            [PSCustomObject]@{ Reference = 'two'; Method = 'PATCH'; Url = '/users/2' }
+                        ))
+
+                    Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter { $Seconds -eq 2 }
+                }
+            }
+
             It 'does not retry a 404 unless asked to' {
                 InModuleScope TestEnvironment {
                     $script:Pass = 0
@@ -456,7 +516,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                 }
             }
 
-            It 'gives up after MaxRetry passes and reports the survivors as failures' {
+            It 'gives up after MaxRetry passes and reports the survivors as failures, waiting only between passes' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-EntraRequest {
                         [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 429; body = $null }) }
@@ -468,6 +528,8 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $result.Count | Should-Be 1
                     $result[0].Success | Should-BeFalse
                     $result[0].Error | Should-MatchString 'Still failing'
+                    Should-Invoke Invoke-EntraRequest -Times 2 -Exactly
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
                 }
             }
 

@@ -11,6 +11,10 @@ function Get-TestRetryDelay {
     .PARAMETER ErrorRecord
         The error the request raised, as Invoke-TestWebRequest raises it.
 
+    .PARAMETER RetryAfter
+        The Retry-After value itself, for an answer that is not an error record: a request inside a
+        Graph batch reports its own headers in the batch's reply. Empty when it had none.
+
     .PARAMETER Attempt
         The number of attempts made so far.
 
@@ -27,17 +31,29 @@ function Get-TestRetryDelay {
         OUTPUT: 2 after the first attempt, 4 after the second, or what the service asked for
         USE CASE: The retry loop of a provider's Invoke-<Provider>Request
 
+    .EXAMPLE
+        Get-TestRetryDelay -RetryAfter $innerRetryAfter -Attempt $attempt
+
+        DESCRIPTION: The wait a throttled request inside a batch asked for
+        OUTPUT: The seconds asked for, at most 60, or the doubling wait when none were
+        USE CASE: Invoke-EntraBatch, between passes
+
     .NOTES
         Author: Jeffrey Stuhr
         Blog: https://www.techbyjeff.net
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'ErrorRecord')]
     [OutputType([int])]
     param(
-        [Parameter(Mandatory = $true)]
+        [Parameter(Mandatory = $true, ParameterSetName = 'ErrorRecord')]
         [System.Management.Automation.ErrorRecord]$ErrorRecord,
+
+        [Parameter(Mandatory = $true, ParameterSetName = 'RetryAfter')]
+        [AllowEmptyString()]
+        [AllowNull()]
+        [string]$RetryAfter,
 
         [Parameter(Mandatory = $true)]
         [ValidateRange(1, 100)]
@@ -45,16 +61,20 @@ function Get-TestRetryDelay {
     )
 
     $longest = 60
-    $response = $ErrorRecord.Exception.PSObject.Properties['Response']
-    if ($null -ne $response -and $null -ne $response.Value) {
-        $headers = $response.Value.PSObject.Properties['Headers']
-        if ($null -ne $headers -and $null -ne $headers.Value) {
-            $seconds = 0
-            $asked = [string](@($headers.Value['Retry-After'])[0])
-            if ([int]::TryParse($asked, [ref]$seconds) -and $seconds -gt 0) {
-                return [Math]::Min($longest, $seconds)
+    $asked = $RetryAfter
+    if ($PSCmdlet.ParameterSetName -eq 'ErrorRecord') {
+        $response = $ErrorRecord.Exception.PSObject.Properties['Response']
+        if ($null -ne $response -and $null -ne $response.Value) {
+            $headers = $response.Value.PSObject.Properties['Headers']
+            if ($null -ne $headers -and $null -ne $headers.Value) {
+                $asked = [string](@($headers.Value['Retry-After'])[0])
             }
         }
+    }
+
+    $seconds = 0
+    if ([int]::TryParse([string]$asked, [ref]$seconds) -and $seconds -gt 0) {
+        return [Math]::Min($longest, $seconds)
     }
 
     [int][Math]::Min($longest, [Math]::Pow(2, $Attempt))
