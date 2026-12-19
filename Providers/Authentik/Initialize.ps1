@@ -47,3 +47,8 @@ $script:AuthentikTeardownType = [ordered]@{
     Groups = 'groups'
     NotificationRules = 'notification rules and their transports'
 }
+
+# The connection, $null until Connect-AuthentikEnvironment sets it. Assigned when the module loads so that a
+# function asking whether there is one reads $null, rather than failing under strict mode on
+# a variable nothing has set. A disconnect sets it back to $null and never removes it.
+$script:AuthentikConnection = $null

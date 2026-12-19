@@ -52,5 +52,7 @@ function Clear-OneLoginConnection {
         }
     }
 
-    Remove-Variable -Name OneLoginConnection -Scope Script -ErrorAction SilentlyContinue
+    # Set to $null rather than removed: the module assigns it when it loads, and a function that
+    # asks whether there is a connection reads it under strict mode.
+    $script:OneLoginConnection = $null
 }

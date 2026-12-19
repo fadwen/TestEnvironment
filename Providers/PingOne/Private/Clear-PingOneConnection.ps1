@@ -49,5 +49,7 @@ function Clear-PingOneConnection {
         $connection.AccessToken = $null
     }
 
-    Remove-Variable -Name PingOneConnection -Scope Script -ErrorAction SilentlyContinue
+    # Set to $null rather than removed: the module assigns it when it loads, and a function that
+    # asks whether there is a connection reads it under strict mode.
+    $script:PingOneConnection = $null
 }

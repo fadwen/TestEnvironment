@@ -77,8 +77,11 @@ Describe 'Provider connection cleanup' -Tag 'Unit', 'Private', 'Safety' {
                 try { $secret.AppendChar('x') } catch { $failure = $_.Exception.GetBaseException() }
                 $failure | Should-HaveType ([System.ObjectDisposedException])
                 $null -eq $connection.AccessToken | Should-BeTrue
-                $left = Get-Variable -Name "${Provider}Connection" -Scope Script -ErrorAction SilentlyContinue
-                $null -eq $left | Should-BeTrue
+                # Left assigned and empty, not removed: under strict mode a read of a variable
+                # nothing has set fails, and every check for a connection reads it.
+                $left = @(Get-Variable -Name "${Provider}Connection" -Scope Script -ErrorAction SilentlyContinue)
+                $left | Should-BeCollection -Count 1
+                $null -eq $left[0].Value | Should-BeTrue
             }
         }
 

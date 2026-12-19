@@ -809,6 +809,46 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($orphaned -join ', ') | Should-Be ''
     }
 
+    It 'assigns every provider connection when it loads, so a check for one reads $null under strict mode' {
+        # A function asks whether its provider is connected by reading $script:<Provider>Connection.
+        # Under strict mode a read of a variable nothing has set is an error, so before any
+        # Connect-* the read has to find the variable there, holding $null. Each provider's
+        # Initialize.ps1 assigns it. Imported in a runspace of its own, so no other test's
+        # connection is in the way and this session's module is left alone.
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+        $names = @(Get-TestModuleConnectionName -ModuleRoot $script:ModuleRoot)
+        $names.Count | Should-BeGreaterThan 6
+
+        $shell = [powershell]::Create()
+        try {
+            $null = $shell.AddScript({
+                    param($Manifest, $Names)
+                    $module = Import-Module -Name $Manifest -PassThru -ErrorAction Stop
+                    & $module {
+                        param($Names)
+                        foreach ($name in $Names) {
+                            $variable = Get-Variable -Name $name -Scope Script -ErrorAction SilentlyContinue
+                            [PSCustomObject]@{
+                                Name = $name
+                                Assigned = ($null -ne $variable)
+                                Empty = ($null -eq $variable -or $null -eq $variable.Value)
+                            }
+                        }
+                    } $Names
+                }).AddArgument($script:Manifest).AddArgument($names)
+            $state = @($shell.Invoke())
+            @($shell.Streams.Error) | Should-BeCollection -Count 0
+        } finally {
+            $shell.Dispose()
+        }
+        $state | Should-BeCollection -Count $names.Count
+
+        $unassigned = @($state | Where-Object { -not $_.Assigned } | ForEach-Object { $_.Name })
+        ($unassigned -join ', ') | Should-Be ''
+        $held = @($state | Where-Object { -not $_.Empty } | ForEach-Object { $_.Name })
+        ($held -join ', ') | Should-Be ''
+    }
+
     It 'leaves no variable named like a parameter in module scope from a test file' {
         # A variable a test assigns inside InModuleScope with $script: stays in the module
         # after the test, and the suite shares one import across its files. A mock filter that

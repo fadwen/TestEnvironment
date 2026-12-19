@@ -63,3 +63,8 @@ $script:OktaTeardownType = [ordered]@{
     Schema = 'custom profile attributes'
     UserTypes = 'user types'
 }
+
+# The connection, $null until Connect-OktaEnvironment sets it. Assigned when the module loads so that a
+# function asking whether there is one reads $null, rather than failing under strict mode on
+# a variable nothing has set. A disconnect sets it back to $null and never removes it.
+$script:OktaConnection = $null
