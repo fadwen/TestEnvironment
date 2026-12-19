@@ -11,6 +11,10 @@ function Get-TestCredentialRoot {
         before anything lands in it: an ACL with inheritance broken and a single full-control
         entry on Windows, chmod 700 elsewhere.
 
+        Under -WhatIf, which reaches this function from the command that was called, a missing
+        folder is neither created nor restricted and the path is returned all the same. Nothing
+        is written into it under -WhatIf, and the first run without it creates the folder.
+
         $HOME rather than $env:USERPROFILE, because the latter does not exist off Windows and the
         module runs on both.
 
@@ -47,7 +51,9 @@ function Get-TestCredentialRoot {
     }
 
     $root = Join-Path -Path $profileFolder -ChildPath '.testenvironment'
-    if (-not (Test-Path -LiteralPath $root)) {
+    # -WhatIf changes nothing on disk. New-Item alone would obey it, and the restriction after it
+    # would then warn about a folder that was never created.
+    if (-not (Test-Path -LiteralPath $root) -and -not $WhatIfPreference) {
         $null = New-Item -Path $root -ItemType Directory -Force
         # A folder that exists with loose permissions and a loud warning is more useful than one
         # that could not be created at all.

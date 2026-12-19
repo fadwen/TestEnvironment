@@ -294,6 +294,8 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                         function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
                         function script:Remove-AuthentikManagedRole { [PSCustomObject]@{ Message = $null } }
                         function script:Export-AuthentikCredential { $script:Sent.Add('RECORD') }
+                        # The real folder may hold a person's records.
+                        function script:Get-TestCredentialRoot { 'no-such-profile/.testenvironment' }
                         function script:Invoke-AuthentikRequest {
                             # The other arguments of a call are not read, and land in the rest.
                             param($Method, $Path)

@@ -265,6 +265,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`-WhatIf` no longer warns about a credential folder that it did not create.** On a computer that has
+  never stored a credential record, `Remove-TestEnvironment -RemoveServiceAccount
+  -RemoveCredentialFile -WhatIf` on Authentik, and any other command that looks up a record under
+  `-WhatIf`, said that it had created `~/.testenvironment` and could not restrict it. The folder was
+  not there. Such a run now leaves the folder alone and says nothing about it. (#401)
+
 - **The Entra seed and teardown wait as long as Graph asks when a batched request is throttled.** A
   request inside a `$batch` that Graph answered 429 carries its own `Retry-After`, and the batch
   waited 2, 4, 8 and 16 seconds whatever it said, so on a busy tenant the passes were spent early and

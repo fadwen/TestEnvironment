@@ -52,6 +52,8 @@ BeforeAll {
                 $true
             }
             function script:Get-TestCredentialPath { 'record.json' }
+            # The other bootstraps build on this folder; the real one may hold a person's records.
+            function script:Get-TestCredentialRoot { 'no-such-profile/.testenvironment' }
             # The Entra record is written with Set-Content; this copy in the module scope is found
             # first, so nothing reaches the disk.
             function script:Set-Content {

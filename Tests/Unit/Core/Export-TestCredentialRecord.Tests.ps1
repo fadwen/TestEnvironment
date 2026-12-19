@@ -184,10 +184,24 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
 
 Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
 
+    # Every test starts from an empty profile under TestDrive, as a fresh CI runner has, and none
+    # reads or creates the folder of the person who runs the suite.
     Context 'Core Functionality' {
+
+        BeforeEach {
+            $script:SavedHome = $HOME
+            $script:EmptyProfile = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+            $null = New-Item -Path $script:EmptyProfile -ItemType Directory
+            Set-Variable -Name HOME -Value $script:EmptyProfile -Scope Global -Force
+        }
+
+        AfterEach {
+            Set-Variable -Name HOME -Value $script:SavedHome -Scope Global -Force
+        }
 
         It 'names the folder under the user profile, and every provider path helper builds on it' {
             InModuleScope TestEnvironment {
+                Mock Protect-TestFile { $true }
                 $root = Get-TestCredentialRoot
                 $root | Should-Be (Join-Path -Path $HOME -ChildPath '.testenvironment')
 
@@ -197,6 +211,51 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
                 Get-PingOneCredentialPath -EnvironmentId 'env-1' -Legacy |
                     Should-Be (Join-Path -Path $root -ChildPath 'env-1.pingone.secret')
                 Get-TestCredentialPath -TenantId 'tenant-1' | Should-Be (Join-Path -Path $root -ChildPath 'tenant-1.serviceapp.json')
+            }
+        }
+
+        It 'creates a missing folder and restricts it' {
+            InModuleScope TestEnvironment -Parameters @{ EmptyProfile = $script:EmptyProfile } {
+                param($EmptyProfile)
+                Mock Protect-TestFile { $true }
+                $expected = Join-Path -Path $EmptyProfile -ChildPath '.testenvironment'
+
+                Get-TestCredentialRoot | Should-Be $expected
+
+                Test-Path -LiteralPath $expected -PathType Container | Should-BeTrue
+                Should-Invoke Protect-TestFile -Times 1 -Exactly -ParameterFilter { $Path -eq $expected }
+            }
+        }
+
+        It 'leaves a folder that is already there as it is' {
+            InModuleScope TestEnvironment -Parameters @{ EmptyProfile = $script:EmptyProfile } {
+                param($EmptyProfile)
+                Mock Protect-TestFile { $true }
+                $null = New-Item -Path (Join-Path -Path $EmptyProfile -ChildPath '.testenvironment') -ItemType Directory
+
+                $null = Get-TestCredentialRoot
+
+                Should-NotInvoke Protect-TestFile
+            }
+        }
+
+        It 'returns the path under -WhatIf for a missing folder, and creates nothing and warns about nothing' {
+            InModuleScope TestEnvironment -Parameters @{ EmptyProfile = $script:EmptyProfile } {
+                param($EmptyProfile)
+                # A command with -WhatIf, as a teardown is, which asks for a path on the way.
+                function Invoke-ZzCredentialPathLookup {
+                    [CmdletBinding(SupportsShouldProcess)]
+                    param()
+                    if ($PSCmdlet.ShouldProcess('record', 'Delete')) { throw 'not under -WhatIf' }
+                    Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com'
+                }
+                $root = Join-Path -Path $EmptyProfile -ChildPath '.testenvironment'
+
+                $output = @(Invoke-ZzCredentialPathLookup -WhatIf 3>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-Be (Join-Path -Path $root -ChildPath 'auth.example.com.serviceaccount.json')
+                Test-Path -LiteralPath $root | Should-BeFalse
             }
         }
     }
