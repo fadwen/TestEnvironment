@@ -10,7 +10,7 @@ function Copy-ADTestSeedData {
     still there.
 
     The AD steps and the verifier write or read four or five DNS records and a computer for
-    each of the 688 seeded devices, and a mocked call costs about a millisecond, so a test that
+    every seeded device, and a mocked call costs about a millisecond, so a test that
     ran them over the whole data took seconds. A test that proves something about one device,
     or about the rules, gets the same answer from a few dozen. A test that has to prove a
     property of every device keeps the full data.
@@ -25,7 +25,7 @@ function Copy-ADTestSeedData {
     The folder to create, usually under TestDrive. It must not exist.
 
     .PARAMETER DeviceCount
-    How many device rows to keep. 1 to 688.
+    How many device rows to keep, at least 1. A count larger than the file keeps every row.
 
     .EXAMPLE
     $small = Copy-ADTestSeedData -SourcePath $dataPath -DestinationPath (Join-Path $TestDrive 'ADData')
@@ -47,7 +47,7 @@ function Copy-ADTestSeedData {
         [Parameter(Mandatory)]
         [string]$DestinationPath,
 
-        [ValidateRange(1, 688)]
+        [ValidateRange(1, [int]::MaxValue)]
         [int]$DeviceCount = 40
     )
 
