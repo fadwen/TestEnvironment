@@ -31,8 +31,8 @@ BeforeAll {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
     # The verifier and the directory below read a copy of the data with the first devices, among
-    # them every device of danj, because a run over all 688 took a second a test (#389). Every
-    # person, group and record is still in it.
+    # them every device of danj, because a run over every seeded device took a second a test
+    # (#389). Every person, group and record is still in it.
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ADSeedData.ps1')
     $smallDataParameters = @{
         SourcePath = Join-Path -Path $moduleRoot -ChildPath 'Providers\AD\Data'

@@ -44,7 +44,7 @@ function Clear-OneLoginConnection {
     [OutputType([void])]
     param()
 
-    $connection = Get-Variable -Name OneLoginConnection -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $connection = $script:OneLoginConnection
     if ($connection) {
         $connection.AccessToken = $null
         if ($connection.ClientSecret -is [System.Security.SecureString]) {

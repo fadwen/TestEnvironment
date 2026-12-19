@@ -128,12 +128,22 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'never names the domain zone, and writes only into the two it derives, over every seeded device' {
+        It 'writes a record for every seeded device, and only into the two zones it derives' {
             InModuleScope TestEnvironment -Parameters @{ DataPath = $script:FullADDataPath } {
                 param($DataPath)
                 $script:ADDataPath = $DataPath
-                $null = New-ADTestDnsZone -PassThru -Confirm:$false
-                @($script:Calls | Where-Object { $_.Method -eq 'A' }).Count | Should-BeGreaterThan 600
+                $r = New-ADTestDnsZone -PassThru -Confirm:$false
+
+                # The other tests run over a few devices; this one holds the every-device rule over
+                # the whole data, by the same count the 'every addressed device' test reads.
+                $devicePath = Join-Path -Path $DataPath -ChildPath 'ADDevices.csv'
+                $devices = @(Import-Csv -LiteralPath $devicePath -Encoding UTF8 | Where-Object IPAddress)
+                @($r.Errors) | Should-BeCollection -Count 0
+                $r.DeviceRecords | Should-Be $devices.Count
+                @($script:Calls | Where-Object { $_.Method -eq 'A' -and $_.Name -like 'zz-test-*' }) |
+                    Should-BeCollection -Count $devices.Count
+                @($script:Calls | Where-Object { $_.Method -eq 'PTR' }) |
+                    Should-BeCollection -Count ($devices.Count + 2)
                 $touched = @($script:Calls | Where-Object { $_.Zone } | ForEach-Object { $_.Zone } | Sort-Object -Unique)
                 $touched | Should-BeCollection @('214.10.in-addr.arpa', 'zz-test-lab.contoso.com')
                 $touched | Should-NotContainCollection @('contoso.com')

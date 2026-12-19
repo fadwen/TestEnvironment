@@ -877,6 +877,42 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($calls -join ', ') | Should-Be ''
     }
 
+    It 'never removes a provider connection, so a check for one after a disconnect reads $null' {
+        # The load test above proves every connection starts assigned. A Remove-Variable anywhere
+        # after that undoes it, and the next check under strict mode fails instead of answering
+        # that there is no connection. Clear-Variable and an assignment of $null both leave the
+        # variable there, so only a removal is refused. Every provider is read, present and future.
+        . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+        $names = @(Get-TestModuleConnectionName -ModuleRoot $script:ModuleRoot)
+        $names.Count | Should-BeGreaterThan 6
+
+        $shipped = @(
+            foreach ($folder in 'Core', 'Public', 'Providers') {
+                $folderPath = Join-Path -Path $script:ModuleRoot -ChildPath $folder
+                Get-ChildItem -LiteralPath $folderPath -Filter *.ps1 -Recurse -File
+            }
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
+        )
+        $shipped.Count | Should-BeGreaterThan 100
+
+        $removals = foreach ($file in $shipped) {
+            $tree = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+            $commands = $tree.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst]
+                }, $true)
+            foreach ($command in $commands) {
+                foreach ($write in @(Get-TestScriptScopeWrite -Node $command)) {
+                    if ($write.Kind -eq 'Remove' -and $names -contains $write.Name) {
+                        '{0}:{1} removes {2}' -f $file.Name, $command.Extent.StartLineNumber, $write.Name
+                    }
+                }
+            }
+        }
+
+        (@($removals) -join '; ') | Should-Be ''
+    }
+
     It 'leaves no variable named like a parameter in module scope from a test file' {
         # A variable a test assigns inside InModuleScope with $script: stays in the module
         # after the test, and the suite shares one import across its files. A mock filter that
