@@ -48,6 +48,13 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
             Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ DistinguishedName = 'OU=ServiceAccounts,OU=ZZ-TEST-TestData,DC=contoso,DC=com' } }
             Mock Get-ADUser { $null }
+            # A manager the data names is a seeded person under the seed root. Without this the
+            # default above answers the manager lookup too, so every account would warn that its
+            # manager is missing and the manager would never be set.
+            Mock Get-ADUser -ParameterFilter { $Filter -like 'Name -eq *' } {
+                $name = $Filter -replace "^Name -eq '(.*)'$", '$1'
+                [PSCustomObject]@{ Name = $name; DistinguishedName = "CN=$name,OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com" }
+            }
             Mock Get-ADGroup { $null }
             Mock Get-ADObject { @() }
             Mock Set-ADObject { }
@@ -61,6 +68,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                         Name = $Name
                         Sam = $SamAccountName
                         Spns = $ServicePrincipalNames
+                        Manager = $Manager
                     })
                 [PSCustomObject]@{ DistinguishedName = "CN=$Name,OU=ServiceAccounts,DC=contoso,DC=com"; SamAccountName = $SamAccountName }
             }
@@ -88,7 +96,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'returns one results object, not the results object behind a pile of password entries' {
             InModuleScope TestEnvironment {
-                $result = New-ADTestServiceAccount -PassThru -Confirm:$false
+                $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false
 
                 # The regression: the entry builder's output used to land here too.
                 @($result).Count | Should-Be 1
@@ -117,7 +125,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
             It 'gets it back, and no new password' {
                 InModuleScope TestEnvironment {
-                    $r = New-ADTestServiceAccount -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                    $r = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false
 
                     $r.OwnersUpdated | Should-Be 1
                     $r.SkippedAccounts | Should-Be 1
@@ -137,7 +145,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Set-ADObject { throw 'Access is denied' }
                     $received = [System.Collections.Generic.List[object]]::new()
                     $run = {
-                        New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction $Preference -WarningAction SilentlyContinue 2>&1 |
+                        New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
                             ForEach-Object { $received.Add($_) }
                     }
 
@@ -156,7 +164,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'holds each generated password as a SecureString in the result, never as text' {
             InModuleScope TestEnvironment {
-                $result = New-ADTestServiceAccount -PassThru -Confirm:$false
+                $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false
 
                 $passwords = @($result.PasswordData | ForEach-Object { $_.Password })
                 $passwords | Should-BeCollection -Count 25
@@ -200,7 +208,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'gives the password file every generated password when -ExportPasswordFile asks for it' {
             InModuleScope TestEnvironment {
-                $result = New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -ExportPasswordFile -PassThru -Confirm:$false
 
                 Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                     @($PasswordData).Count -eq 25
@@ -249,7 +257,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 25; Errors = @() } }
 
-                $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+                $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false
 
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab' }
             }
@@ -257,7 +265,12 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'registers a principal name on some accounts and not most, each against a seeded server' {
             InModuleScope TestEnvironment {
-                $null = New-ADTestServiceAccount -Confirm:$false
+                $null = New-ADTestServiceAccount -Confirm:$false -WarningVariable stepWarnings -WarningAction SilentlyContinue
+
+                # The one warning is the step's own: no vault or file was asked for. A missing
+                # organisational unit, a failed delegation or a missing manager would be another.
+                @($stepWarnings | Where-Object { "$_" -notlike '*generated service account passwords were not kept*' }) |
+                    Should-BeCollection -Count 0
 
                 $withSpn = @($script:TestCreated | Where-Object { $_.Spns })
                 $withSpn.Count | Should-Be 8
@@ -272,7 +285,12 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'delegates constrained where the data says so, and never unconstrained' {
             InModuleScope TestEnvironment {
-                $null = New-ADTestServiceAccount -Confirm:$false
+                $null = New-ADTestServiceAccount -Confirm:$false -WarningVariable stepWarnings -WarningAction SilentlyContinue
+
+                # The one warning is the step's own: no vault or file was asked for. A missing
+                # organisational unit, a failed delegation or a missing manager would be another.
+                @($stepWarnings | Where-Object { "$_" -notlike '*generated service account passwords were not kept*' }) |
+                    Should-BeCollection -Count 0
 
                 $script:Delegated.Count | Should-Be 1
                 @($script:Delegated[0].Targets) | Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
@@ -280,6 +298,18 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 Should-NotInvoke Set-ADUser -ParameterFilter { $TrustedForDelegation }
                 (Get-Command New-ADTestServiceAccount).Parameters.Keys |
                     Should-NotContainCollection @('TrustedForDelegation', 'Unconstrained')
+            }
+        }
+
+        It 'sets the manager the data names, found under the seed root, on each account' {
+            InModuleScope TestEnvironment {
+                $null = New-ADTestServiceAccount -Confirm:$false -WarningAction SilentlyContinue
+
+                $sql = $script:TestCreated | Where-Object { $_.Sam -eq 'svc-sqlengine' }
+                $sql.Manager | Should-Be 'CN=Christine Koch,OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                Should-Invoke Get-ADUser -ParameterFilter {
+                    $Filter -eq "Name -eq 'Christine Koch'" -and $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                }
             }
         }
 
@@ -297,7 +327,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { throw 'vault locked' }
 
-                $result = New-ADTestServiceAccount -UseSecretStore -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -PassThru -Confirm:$false
 
                 $result.PasswordFile | Should-BeNull
                 @($result.PasswordData).Count | Should-Be 25
@@ -309,7 +339,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @('denied') } }
 
-                $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -ExportPasswordFile -Confirm:$false -WarningAction SilentlyContinue
+                $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -ExportPasswordFile -Confirm:$false
 
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter {
                     "$Object" -like '*Password File (plain text): C:\out\ServiceAccountPW.txt'
@@ -405,7 +435,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     $received = [System.Collections.Generic.List[object]]::new()
 
                     {
-                        New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction Stop -WarningAction SilentlyContinue |
+                        New-ADTestServiceAccount -WarningAction SilentlyContinue -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction Stop |
                             ForEach-Object { $received.Add($_) }
                     } | Should-Throw -FullyQualifiedErrorId 'ADTestServiceAccountNotCreated,New-ADTestServiceAccount'
 
@@ -428,7 +458,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     $kept = $null
                     $caught = $null
                     try {
-                        $assigned = New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction Stop -OutVariable kept -WarningAction SilentlyContinue
+                        $assigned = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction Stop -OutVariable kept
                     } catch {
                         $caught = $_
                     }
@@ -443,7 +473,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
             It 'returns the result and then one error for the account under -ErrorAction Continue' {
                 InModuleScope TestEnvironment {
-                    $output = @(New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1)
+                    $output = @(New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
 
                     $output | Should-BeCollection -Count 2
                     $output[0] | Should-HaveType 'ADTestServiceAccountResult'
@@ -457,7 +487,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
             It 'removes the half-created account when it carries the seed tag, under -ErrorAction Stop as well' {
                 InModuleScope TestEnvironment {
-                    { New-ADTestServiceAccount -Confirm:$false -ErrorAction Stop -WarningAction SilentlyContinue } |
+                    { New-ADTestServiceAccount -WarningAction SilentlyContinue -Confirm:$false -ErrorAction Stop } |
                         Should-Throw -FullyQualifiedErrorId 'ADTestServiceAccountNotCreated,New-ADTestServiceAccount'
 
                     Should-Invoke Remove-ADUser -Times 1 -Exactly -ParameterFilter {
@@ -470,7 +500,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Remove-ADUser { throw 'Access is denied' }
 
-                    $result = New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+                    $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
                     @($result.Errors | Where-Object { $_ -like 'Could not remove the half-created account svc-sqlengine:*Access is denied*' }) |
                         Should-BeCollection -Count 1
@@ -482,7 +512,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     $caught = $null
                     try {
-                        New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>$null |
+                        New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction Continue 2>$null |
                             ForEach-Object { throw 'downstream broke' }
                     } catch {
                         $caught = $_
@@ -497,7 +527,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     $script:OrphanTag = 'somebody-elses'
 
-                    $result = New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+                    $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
                     Should-NotInvoke Remove-ADUser
                     $result.CreatedAccounts | Should-Be 24
@@ -510,7 +540,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                         if ($Properties) { throw 'Unable to contact the server' }
                     }
 
-                    $result = New-ADTestServiceAccount -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+                    $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
                     $result.CreatedAccounts | Should-Be 24
                     # The lookup failed, so no account was found: the line may not say one was.
@@ -527,18 +557,18 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
         It 'shows how many passwords the vault took when it took only some, and none kept when it took none' {
             InModuleScope TestEnvironment {
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 1; Errors = @() } }
-                $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+                $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -Confirm:$false
 
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault: Lab (1 of 25)' }
                 Should-NotInvoke Write-Host -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
 
-                $partial = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $partial = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -PassThru -Confirm:$false
                 $partial.PasswordsStored | Should-Be 1
                 $partial.PasswordsKept | Should-BeFalse
 
                 # No error and nothing stored: every entry was skipped.
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 0; Errors = @() } }
-                $null = New-ADTestServiceAccount -UseSecretStore -VaultName 'Lab' -Confirm:$false -WarningAction SilentlyContinue
+                $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -Confirm:$false
 
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Kept: none*' }
                 Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { "$Object" -like '*Passwords Stored In Vault*' }

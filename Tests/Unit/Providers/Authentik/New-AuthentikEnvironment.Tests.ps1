@@ -116,7 +116,7 @@ Describe 'New-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock New-AuthentikUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ CreatedUsers = 8; Errors = @('two users failed') } }
 
-                $r = New-AuthentikEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+                $r = New-AuthentikEnvironment -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
                 $r.Operations.Users.Success | Should-BeFalse
                 $r.Summary.FailedOperations | Should-Be 1
@@ -128,7 +128,7 @@ Describe 'New-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock New-AuthentikApplication { throw 'flows missing' }
 
-                $r = New-AuthentikEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+                $r = New-AuthentikEnvironment -WarningAction SilentlyContinue -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
                 $r.Operations.Applications.Results | Should-MatchString 'flows missing'
                 $script:StepOrder | Should-ContainCollection @('Policies', 'NotificationRules')

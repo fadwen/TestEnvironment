@@ -304,12 +304,12 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } {
                         [PSCustomObject]@{ id = 4008; username = 'zz-test-ofitzgerald'; status = 3; state = 1; locked_until = $script:Until.ToString('o') }
                     }
-                    $null = New-OneLoginUser -Username ofitzgerald -Confirm:$false
+                    $null = New-OneLoginUser -Username ofitzgerald -Confirm:$false -WarningAction SilentlyContinue
                     @($script:Sent | Where-Object Path -like '/api/1/users/*/lock_user') | Should-BeCollection -Count 0
 
                     $script:Sent.Clear()
                     $script:Until = $script:Now.AddDays(3)
-                    $null = New-OneLoginUser -Username ofitzgerald -Confirm:$false
+                    $null = New-OneLoginUser -Username ofitzgerald -Confirm:$false -WarningAction SilentlyContinue
                     @($script:Sent | Where-Object Path -eq '/api/1/users/4008/lock_user') | Should-BeCollection -Count 1
                 }
             }
@@ -331,7 +331,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                             [PSCustomObject]@{ id = 5001; username = 'zz-test-jnino'; status = 1; state = 3 }
                         }
                     }
-                    $result = New-OneLoginUser -Username jnino -PassThru -Confirm:$false
+                    $result = New-OneLoginUser -Username jnino -PassThru -Confirm:$false -WarningAction SilentlyContinue
                     @($result.Errors | Where-Object { $_ -like '1 person(s) the data approves were made Unlicensed*zz-test-jnino*' }) | Should-BeCollection -Count 1
                 }
             }

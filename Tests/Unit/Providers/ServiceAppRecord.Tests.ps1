@@ -93,7 +93,7 @@ Describe 'The credential record of another account' -Tag 'Unit', 'Public', 'Safe
                 $script:AppExists = $Replace
 
                 $bootstrap = "New-${Provider}ServiceApp"
-                $appArgs = @{ Force = $Replace; Confirm = $false }
+                $appArgs = @{ Force = $Replace; Confirm = $false; WarningAction = 'SilentlyContinue' }
                 { & $bootstrap @appArgs } |
                     Should-Throw -ExceptionMessage '*reached the change*'
 

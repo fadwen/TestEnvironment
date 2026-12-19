@@ -66,9 +66,10 @@ Describe 'Test-ADTestSecretStorePrerequisite' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'only reports a missing module under -SkipInstall' {
             InModuleScope TestEnvironment {
-                $result = Test-ADTestSecretStorePrerequisite -SkipInstall
+                $result = Test-ADTestSecretStorePrerequisite -SkipInstall -WarningVariable warnings -WarningAction SilentlyContinue
 
                 $result.AllModulesAvailable | Should-BeFalse
+                @($warnings | Where-Object { "$_" -eq 'Some SecretStore prerequisites are not satisfied' }) | Should-BeCollection -Count 1
                 @($result.ModulesInstalled) | Should-BeCollection -Count 0
                 @($result.ModulesImported) | Should-BeCollection -Count 0
                 Should-Invoke Install-TestRequiredModule -Times 0 -Exactly

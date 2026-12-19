@@ -196,7 +196,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes no users' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -WhatIf
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf
 
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -match '^/api/v1/users/'
@@ -208,7 +208,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 # The quieter half of the same bug. A deactivation that -WhatIf was meant to skip
                 # locks eight people out and reports that it did nothing.
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -WhatIf
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf
 
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $Method -eq 'POST' -and $Path -match '/lifecycle/deactivate$'
@@ -218,7 +218,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes no groups' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -WhatIf
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf
 
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -match '^/api/v1/groups/'
@@ -228,7 +228,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes no group rules' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -WhatIf
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf
 
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -match '^/api/v1/groups/rules/'
@@ -238,7 +238,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes no apps' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -WhatIf
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf
 
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -match '^/api/v1/apps/'
@@ -248,7 +248,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'reports nothing removed' {
                 InModuleScope TestEnvironment {
-                    $result = Remove-OktaEnvironment -Force -WhatIf -PassThru
+                    $result = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf -PassThru
                     @($result.Users.Removed).Count | Should-Be 0
                     @($result.Groups.Removed).Count | Should-Be 0
                 }
@@ -259,7 +259,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     Mock Remove-Item { }
                     Mock Test-Path { $true }
 
-                    $null = Remove-OktaEnvironment -Force -WhatIf -RemoveCredentialFile
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf -RemoveCredentialFile
 
                     Should-NotInvoke Remove-Item
                 }
@@ -275,7 +275,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 # a teardown that skips the deactivate leaves the user behind still holding a
                 # licence slot, and reports success.
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'POST' -and $Path -eq '/api/v1/users/u1/lifecycle/deactivate'
@@ -288,7 +288,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes the groups' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/groups/g1'
@@ -315,7 +315,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         $Method -eq 'GET' -and $Path -eq '/api/v1/users/u1' -and $IgnoreStatus -contains 404
                     }
 
-                    $result = Remove-OktaEnvironment -Force -PassThru -ErrorAction SilentlyContinue
+                    $result = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -PassThru -ErrorAction SilentlyContinue
 
                     Should-Invoke Invoke-OktaRequest -Times $Deleted -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
@@ -328,7 +328,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deactivates a group rule before deleting it' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'POST' -and $Path -eq '/api/v1/groups/rules/r1/lifecycle/deactivate'
@@ -341,7 +341,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'removes the custom schema attributes last' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
                     Should-Invoke New-OktaProfileAttribute -Times 1 -Exactly
                 }
             }
@@ -355,7 +355,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         }
                     }
 
-                    $result = Remove-OktaEnvironment -Force -PassThru
+                    $result = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -PassThru
                     $result | Should-HaveType 'OktaTeardownResult'
 
                     # The step's arrays are added to the tally's lists while the teardown runs, and
@@ -377,7 +377,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     Mock Remove-Item { }
                     Mock Test-Path { $true }
 
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-NotInvoke Remove-Item
                 }
@@ -400,7 +400,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         $script:CredentialFile
                     }
 
-                    $result = Remove-OktaEnvironment -Force -RemoveCredentialFile -PassThru
+                    $result = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -RemoveCredentialFile -PassThru
 
                     [System.IO.File]::Exists($script:CredentialFile) | Should-BeFalse
                     @($result.ServiceApp.Removed) | Should-ContainCollection $script:CredentialFile
@@ -481,6 +481,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         Force = $true
                         RemoveCredentialFile = $true
                         PassThru = $true
+                        WarningAction = 'SilentlyContinue'
                     }
                     $result = Remove-OktaEnvironment @teardownArgs
 
@@ -512,6 +513,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         Force = $true
                         RemoveCredentialFile = $true
                         PassThru = $true
+                        WarningAction = 'SilentlyContinue'
                     }
                     $result = Remove-OktaEnvironment @teardownArgs
 
@@ -546,7 +548,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         [PSCustomObject]@{ id = 'a2'; label = 'OKTALAB-Payroll'; status = 'ACTIVE' }
                     }
 
-                    $result = Remove-OktaEnvironment -Force -PassThru -ErrorAction $Preference
+                    $result = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -PassThru -ErrorAction $Preference
 
                     # One of each type the teardown deletes: the test would pass on a type it never reached.
                     foreach ($type in 'EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'GroupRules',
@@ -629,6 +631,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         Force = $true
                         RemoveCredentialFile = $true
                         VaultPassword = $script:OwnPassword
+                        WarningAction = 'SilentlyContinue'
                     }
                     $null = Remove-OktaEnvironment @removeArgs
 
@@ -737,7 +740,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes our event hook and leaves the production one' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/eventHooks/h1'
@@ -750,7 +753,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes our trusted origin and leaves the corporate one' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/trustedOrigins/o1'
@@ -765,7 +768,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 # The policy sweep queries per type, because there is no "all policies" listing.
                 # A sweep that forgot PASSWORD would leave that one behind and still report success.
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/policies/p1'
@@ -781,7 +784,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'deletes our network zone and leaves the unrelated one' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/zones/z1'
@@ -890,7 +893,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
             It 'deletes our user type and never the default one' {
                 # Deleting the default user type would take every user in the org with it.
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/meta/types/user/t1'
@@ -931,7 +934,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         return $null
                     }
 
-                    $null = Remove-OktaEnvironment -Force
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
 
                     $script:TestOrder.IndexOf('policy') | Should-BeLessThan $script:TestOrder.IndexOf('zone')
                 }
@@ -941,7 +944,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 # The -WhatIf guarantee has to hold for the sweeps added later, not just the
                 # original four.
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -WhatIf
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf
 
                     # Not $path: inside a ParameterFilter that name is the bound parameter, so the
                     # comparison would be against itself.
@@ -960,7 +963,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 InModuleScope TestEnvironment {
                     $keep = @('EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones',
                         'LinkedObjects', 'UserTypes')
-                    $null = Remove-OktaEnvironment -Force -Keep $keep
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -Keep $keep
 
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $isHookOrOrigin = $Path -like '/api/v1/eventHooks/*' -or $Path -like '/api/v1/trustedOrigins/*'
@@ -976,7 +979,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'leaves the service app alone when kept, so the next seed can still authenticate' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -Keep ServiceApp
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -Keep ServiceApp
 
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -match '^/api/v1/apps/'
@@ -986,14 +989,14 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
 
             It 'leaves the schema alone when kept' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -Keep Schema
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -Keep Schema
                     Should-NotInvoke New-OktaProfileAttribute
                 }
             }
 
             It 'still removes users when only the app is kept' {
                 InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -Force -Keep ServiceApp
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -Keep ServiceApp
 
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/users/u1'
@@ -1032,7 +1035,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 InModuleScope TestEnvironment {
                     Mock Confirm-TestTeardown { $true }
 
-                    $null = Remove-OktaEnvironment
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue
 
                     Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
@@ -1046,7 +1049,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 InModuleScope TestEnvironment {
                     Mock Confirm-TestTeardown { $false }
 
-                    $result = Remove-OktaEnvironment -PassThru
+                    $result = Remove-OktaEnvironment -WarningAction SilentlyContinue -PassThru
 
                     Should-Invoke Confirm-TestTeardown -Times 1 -Exactly
                     Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
@@ -1065,7 +1068,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     $types = $script:OktaTeardownType
                     $kept = @('ServiceApp', 'Apps')
 
-                    $null = Remove-OktaEnvironment -Keep $kept
+                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Keep $kept
 
                     $script:Asked | Should-BeCollection -Count 1
                     $wrong = @(foreach ($name in $types.Keys) {

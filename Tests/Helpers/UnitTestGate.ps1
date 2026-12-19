@@ -299,6 +299,131 @@ function Get-UnitTestDurationVerdict {
 }
 
 
+function Get-UnitTestWarningFailure {
+    <#
+    .SYNOPSIS
+    Fails a run in which a test wrote a warning that nobody asserted or silenced.
+
+    .DESCRIPTION
+    A warning a test writes and does not capture reaches the warning stream of Invoke-Pester, and
+    one in a log of hundreds is read by nobody. A test that expects a warning asserts it, with
+    -WarningVariable and -WarningAction SilentlyContinue, or silences it; any other warning fails
+    the run, so one that nobody expected stands out. Returns the failure message, naming the
+    first ten warnings and how many more there were, or $null when there were none.
+
+    .PARAMETER Warning
+    The warnings the run wrote: WarningRecord objects, or their messages.
+
+    .EXAMPLE
+    Get-UnitTestWarningFailure -Warning $runWarnings
+
+    Returns $null for an empty list, and a message naming the warnings otherwise.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [AllowNull()]
+        [object[]]$Warning
+    )
+
+    $messages = @($Warning | Where-Object { $null -ne $_ } | ForEach-Object {
+            if ($_ -is [System.Management.Automation.WarningRecord]) { $_.Message } else { "$_" }
+        })
+    if ($messages.Count -eq 0) {
+        return $null
+    }
+
+    $shown = $messages | Select-Object -First 10
+    $text = "Tests wrote $($messages.Count) warning(s) that nothing asserted or silenced: " +
+        ($shown -join ' | ')
+    if ($messages.Count -gt 10) {
+        $text += " | and $($messages.Count - 10) more"
+    }
+    $text + '. A test that expects a warning captures it with -WarningVariable and ' +
+        '-WarningAction SilentlyContinue together and asserts it; any other call that warns passes ' +
+        '-WarningAction SilentlyContinue.'
+}
+
+
+function Invoke-UnitTestRun {
+    <#
+    .SYNOPSIS
+    Runs the unit tests under Stop and collects the warnings that no test silenced.
+
+    .DESCRIPTION
+    Runs the script block through Invoke-UnitTestUnderStop with its warning stream merged into its
+    output, so that only a warning that reached the stream is collected: one a test silenced with
+    -WarningAction SilentlyContinue never gets there. -WarningVariable is not used for this,
+    because it also records the warnings a test silenced. Each warning is written again as it
+    arrives, so it is printed beside the test file that wrote it, and kept for
+    Get-UnitTestWarningFailure. The block runs with warnings on, whatever -WarningAction this
+    call is given; that parameter governs only the warnings written again. Everything else the
+    block writes is the result; the last object wins, as Invoke-Pester writes one.
+
+    .PARAMETER ScriptBlock
+    The work to run, usually the call to Invoke-Pester.
+
+    .EXAMPLE
+    $run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
+
+    Runs Pester; $run.Result is its result and $run.Warnings the warnings its tests let through.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.UnitTestRun. Result, and Warnings as WarningRecord objects.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.UnitTestRun')]
+    param(
+        [Parameter(Mandatory)]
+        [scriptblock]$ScriptBlock
+    )
+
+    # Taken into a variable of another name and closed over, because Invoke-UnitTestUnderStop has
+    # a parameter named ScriptBlock that the wrapper would otherwise find first.
+    $work = $ScriptBlock
+    $merged = { & $work 3>&1 }.GetNewClosure()
+
+    # The block finds its warning preference in this scope, where -WarningAction on this call has
+    # set it. It is turned on for the block, so a warning a test did not silence itself always
+    # reaches the stream to be judged, and the caller's value is kept for the warnings written again.
+    $writeAction = $WarningPreference
+    # Set-Variable, because the analyzer cannot see that the block reads this scope's value.
+    Set-Variable -Name 'WarningPreference' -Value 'Continue'
+
+    $warnings = [System.Collections.Generic.List[System.Management.Automation.WarningRecord]]::new()
+    # Streamed, so each warning is written as it arrives; anything else passes on to $output.
+    $output = @(Invoke-UnitTestUnderStop -ScriptBlock $merged | ForEach-Object {
+            if ($_ -is [System.Management.Automation.WarningRecord]) {
+                $warnings.Add($_)
+                Write-Warning -Message $_.Message -WarningAction $writeAction
+            } else {
+                $_
+            }
+        })
+    $result = $null
+    if ($output.Count -gt 0) {
+        $result = $output[-1]
+    }
+
+    [PSCustomObject]@{
+        PSTypeName = 'TestEnvironment.Tests.UnitTestRun'
+        Result = $result
+        Warnings = $warnings.ToArray()
+    }
+}
+
+
 function Get-UnitTestCoverageArea {
     <#
     .SYNOPSIS

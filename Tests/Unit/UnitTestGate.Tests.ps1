@@ -205,6 +205,71 @@ Describe 'Get-UnitTestDurationVerdict' -Tag 'Unit', 'Gate' {
     }
 }
 
+Describe 'Get-UnitTestWarningFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'lets a run with no warnings through' {
+            Get-UnitTestWarningFailure -Warning @() | Should-BeNull
+        }
+
+        It 'fails a run with one warning record, and names it' {
+            $record = [System.Management.Automation.WarningRecord]::new('Manager not found')
+
+            $failure = Get-UnitTestWarningFailure -Warning @($record)
+
+            $failure | Should-BeLikeString 'Tests wrote 1 warning(s) that nothing asserted or silenced: Manager not found. A test that expects a warning captures it with -WarningVariable and -WarningAction SilentlyContinue together*'
+        }
+
+        It 'names the first ten of more warnings and counts the rest' {
+            $warnings = @(1..12 | ForEach-Object { "warning $_" })
+
+            $failure = Get-UnitTestWarningFailure -Warning $warnings
+
+            $failure | Should-BeLikeString 'Tests wrote 12 warning(s)*warning 10 | and 2 more.*'
+            $failure | Should-NotBeLikeString '*warning 11*'
+        }
+    }
+}
+
+Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'keeps the warning that reached the stream, not the silenced one, and returns the result' {
+            $run = Invoke-UnitTestRun -WarningAction SilentlyContinue -ScriptBlock {
+                Write-Warning 'loose'
+                Write-Warning 'silenced' -WarningAction SilentlyContinue
+                [PSCustomObject]@{ Name = 'result' }
+            }
+
+            $run | Should-HaveType 'TestEnvironment.Tests.UnitTestRun'
+            $run.Result.Name | Should-Be 'result'
+            @($run.Warnings) | Should-BeCollection -Count 1
+            @($run.Warnings)[0].Message | Should-Be 'loose'
+        }
+
+        It 'writes each kept warning again, for the log' {
+            $null = Invoke-UnitTestRun -WarningVariable written -WarningAction SilentlyContinue -ScriptBlock {
+                Write-Warning 'loose'
+                1
+            }
+
+            @($written) | Should-BeCollection -Count 1
+            "$(@($written)[0])" | Should-Be 'loose'
+        }
+
+        It 'runs the block under Stop and reads the variables of its caller' {
+            $expected = 'from the caller'
+
+            $run = Invoke-UnitTestRun -ScriptBlock { "$global:ErrorActionPreference $expected" }
+
+            $run.Result | Should-Be 'Stop from the caller'
+            @($run.Warnings) | Should-BeCollection -Count 0
+        }
+    }
+}
+
 Describe 'Get-UnitTestCoverageArea' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {

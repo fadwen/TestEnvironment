@@ -321,7 +321,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
             $script:Answer = $Case.Answer
             $stepArgs = $Case.Arguments
 
-            $output = @(& $Case.Step @stepArgs -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+            $output = @(& $Case.Step @stepArgs -PassThru -Confirm:$false -WarningAction SilentlyContinue -ErrorAction Continue 2>&1)
 
             $script:Sent | Should-BeGreaterThan 0
             $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
@@ -348,7 +348,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
             $script:Answer = 'no such entry'
             $stepArgs = $Case.Arguments
 
-            { & $Case.Step @stepArgs -PassThru -Confirm:$false -ErrorAction Stop } |
+            { & $Case.Step @stepArgs -PassThru -Confirm:$false -WarningAction SilentlyContinue -ErrorAction Stop } |
                 Should-Throw -ExceptionMessage ($Case.Refused + $Case.Method + '*no such entry')
         }
     }
