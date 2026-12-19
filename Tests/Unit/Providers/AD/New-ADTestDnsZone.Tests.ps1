@@ -26,8 +26,9 @@ BeforeAll {
     $script:SavedModuleConnection = Save-TestModuleConnection
 
     # A run over every seeded device took seconds a test (#389), so the tests read a copy of the
-    # data with the first devices, among them the one at 10.214.10.11 they name. The one test that
-    # proves nothing reaches the domain's zone still runs over every device.
+    # data with the first devices, among them the one at 10.214.10.11 they name. One test still
+    # runs over every device: it proves every seeded device gets its records and that nothing
+    # reaches the domain's zone.
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ADSeedData.ps1')
     $script:FullADDataPath = InModuleScope TestEnvironment { Get-ADTestDataPath }
     $smallDataParameters = @{
