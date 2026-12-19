@@ -352,6 +352,7 @@ function Get-UnitTestWarningFailure {
         '-WarningAction SilentlyContinue.'
 }
 
+
 function Invoke-UnitTestRun {
     <#
     .SYNOPSIS
@@ -421,6 +422,7 @@ function Invoke-UnitTestRun {
         Warnings = $warnings.ToArray()
     }
 }
+
 
 function Get-UnitTestCoverageArea {
     <#
