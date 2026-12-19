@@ -299,6 +299,58 @@ function Get-UnitTestDurationVerdict {
 }
 
 
+function Get-UnitTestWarningFailure {
+    <#
+    .SYNOPSIS
+    Fails a run in which a test wrote a warning that nobody asserted or silenced.
+
+    .DESCRIPTION
+    A warning a test writes and does not capture reaches the warning stream of Invoke-Pester, and
+    one in a log of hundreds is read by nobody. A test that expects a warning asserts it, with
+    -WarningVariable and -WarningAction SilentlyContinue, or silences it; any other warning fails
+    the run, so one that nobody expected stands out. Returns the failure message, naming the
+    first ten warnings and how many more there were, or $null when there were none.
+
+    .PARAMETER Warning
+    The warnings the run wrote: WarningRecord objects, or their messages.
+
+    .EXAMPLE
+    Get-UnitTestWarningFailure -Warning $runWarnings
+
+    Returns $null for an empty list, and a message naming the warnings otherwise.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [AllowNull()]
+        [object[]]$Warning
+    )
+
+    $messages = @($Warning | Where-Object { $null -ne $_ } | ForEach-Object {
+            if ($_ -is [System.Management.Automation.WarningRecord]) { $_.Message } else { "$_" }
+        })
+    if ($messages.Count -eq 0) {
+        return $null
+    }
+
+    $shown = $messages | Select-Object -First 10
+    $text = "Tests wrote $($messages.Count) warning(s) that nothing asserted or silenced: " +
+        ($shown -join ' | ')
+    if ($messages.Count -gt 10) {
+        $text += " | and $($messages.Count - 10) more"
+    }
+    $text + '. A test that expects a warning asserts it with -WarningVariable, or passes ' +
+        '-WarningAction SilentlyContinue.'
+}
+
 function Get-UnitTestCoverageArea {
     <#
     .SYNOPSIS

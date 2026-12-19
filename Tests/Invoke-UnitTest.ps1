@@ -19,7 +19,9 @@ caused it, where under Continue it would be printed and the test could still pas
 a failure that is meant to be non-terminating passes -ErrorAction to say so.
 
 The run fails when Pester returns nothing, when it found no tests, and when its result is not
-Passed. The result is tested, not the count of failed tests, because a failed BeforeAll or a
+Passed. It also fails when a test wrote a warning that it neither asserted nor silenced: such a
+warning is printed among hundreds of lines and read by nobody, so a test that expects one
+captures it with -WarningVariable and -WarningAction SilentlyContinue. The result is tested, not the count of failed tests, because a failed BeforeAll or a
 file that failed discovery fails no test.
 
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
@@ -190,7 +192,21 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 # The global error preference is the one the module's functions see, and it differs between a
 # workflow step and a prompt. It is held at Stop for the run, the stricter value and the one a
 # workflow step has, and restored afterwards.
-$result = Invoke-UnitTestUnderStop -ScriptBlock { Invoke-Pester -Configuration $configuration }
+#
+# A warning a test writes and does not silence reaches Invoke-Pester's warning stream. It is
+# taken from there into the output, printed again, and collected so the run can fail on it.
+# -WarningVariable is not used: it also records the warnings a test silenced.
+$runWarnings = [System.Collections.Generic.List[object]]::new()
+$result = $null
+$runOutput = Invoke-UnitTestUnderStop -ScriptBlock { Invoke-Pester -Configuration $configuration 3>&1 }
+foreach ($item in $runOutput) {
+    if ($item -is [System.Management.Automation.WarningRecord]) {
+        $runWarnings.Add($item)
+        Write-Warning $item.Message
+    } else {
+        $result = $item
+    }
+}
 
 $runFailure = Get-UnitTestRunFailure -Result $result -TestPath $testPath -Seed $seed
 if ($runFailure) {
@@ -201,9 +217,14 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
         '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
-# Failures of the time budget and the coverage floor are collected and thrown together after
-# both are reported, so a run that fails one still prints every figure it measured.
+# Failures of the warnings, the time budget and the coverage floor are collected and thrown
+# together after all are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
+
+$warningFailure = Get-UnitTestWarningFailure -Warning $runWarnings.ToArray()
+if ($warningFailure) {
+    $failures.Add($warningFailure)
+}
 
 # The standards give a unit suite 30 seconds (TST-47). This suite has about 6,400 tests and runs
 # for minutes, so the budget is measured on CI instead. The figure is Pester's own duration, the

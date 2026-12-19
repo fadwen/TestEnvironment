@@ -205,6 +205,33 @@ Describe 'Get-UnitTestDurationVerdict' -Tag 'Unit', 'Gate' {
     }
 }
 
+Describe 'Get-UnitTestWarningFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'lets a run with no warnings through' {
+            Get-UnitTestWarningFailure -Warning @() | Should-BeNull
+        }
+
+        It 'fails a run with one warning record, and names it' {
+            $record = [System.Management.Automation.WarningRecord]::new('Manager not found')
+
+            $failure = Get-UnitTestWarningFailure -Warning @($record)
+
+            $failure | Should-BeLikeString 'Tests wrote 1 warning(s) that nothing asserted or silenced: Manager not found. A test*'
+        }
+
+        It 'names the first ten of more warnings and counts the rest' {
+            $warnings = @(1..12 | ForEach-Object { "warning $_" })
+
+            $failure = Get-UnitTestWarningFailure -Warning $warnings
+
+            $failure | Should-BeLikeString 'Tests wrote 12 warning(s)*warning 10 | and 2 more.*'
+            $failure | Should-NotBeLikeString '*warning 11*'
+        }
+    }
+}
+
 Describe 'Get-UnitTestCoverageArea' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
