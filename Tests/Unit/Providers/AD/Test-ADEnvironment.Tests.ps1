@@ -30,7 +30,15 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
-    $script:DataPath = Join-Path -Path $moduleRoot -ChildPath 'Providers\AD\Data'
+    # The verifier and the directory below read a copy of the data with the first devices, among
+    # them every device of danj, because a run over all 688 took a second a test (#389). Every
+    # person, group and record is still in it.
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ADSeedData.ps1')
+    $smallDataParameters = @{
+        SourcePath = Join-Path -Path $moduleRoot -ChildPath 'Providers\AD\Data'
+        DestinationPath = Join-Path -Path $TestDrive -ChildPath 'ADData'
+    }
+    $script:DataPath = Copy-ADTestSeedData @smallDataParameters
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
@@ -41,7 +49,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Asked', 'Computers', 'ExpectedPairs', 'GroupRows', 'Groups', 'MembersByDn', 'Policies',
+            'ADDataPath', 'Asked', 'Computers', 'ExpectedPairs', 'GroupRows', 'Groups', 'MembersByDn', 'Policies',
             'RuleMembers', 'RuleRows', 'ServerRecords', 'ServiceAccounts', 'UserRows', 'Users',
             'ZoneTag'
         )
@@ -55,6 +63,8 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment -Parameters @{ DataPath = $script:DataPath } {
             param($DataPath)
+            $script:ADDataPath = $DataPath
+            Mock Get-ADTestDataPath { $script:ADDataPath }
             $script:ADConnection = $null
             Mock Write-TestMessage { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com'; ForestDN = 'DC=contoso,DC=com' } }

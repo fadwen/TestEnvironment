@@ -24,6 +24,17 @@ BeforeAll {
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
+
+    # A run over every seeded device took seconds a test (#389), so the tests read a copy of the
+    # data with the first devices, among them the one at 10.214.10.11 they name. The one test that
+    # proves nothing reaches the domain's zone still runs over every device.
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ADSeedData.ps1')
+    $script:FullADDataPath = InModuleScope TestEnvironment { Get-ADTestDataPath }
+    $smallDataParameters = @{
+        SourcePath = $script:FullADDataPath
+        DestinationPath = Join-Path -Path $TestDrive -ChildPath 'ADData'
+    }
+    $script:SmallADDataPath = Copy-ADTestSeedData @smallDataParameters
 }
 
 AfterAll {
@@ -31,7 +42,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Asked', 'Calls', 'Held', 'ZoneExists', 'Zones'
+            'ADDataPath', 'Asked', 'Calls', 'Held', 'ZoneExists', 'Zones'
         )
     }
 
@@ -42,7 +53,10 @@ AfterAll {
 Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
-        InModuleScope TestEnvironment {
+        InModuleScope TestEnvironment -Parameters @{ DataPath = $script:SmallADDataPath } {
+            param($DataPath)
+            $script:ADDataPath = $DataPath
+            Mock Get-ADTestDataPath { $script:ADDataPath }
             $script:ADConnection = $null
             Mock Write-TestMessage { }
             Mock Write-TestProgress { }
@@ -114,9 +128,12 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'never names the domain zone, and writes only into the two it derives' {
-            InModuleScope TestEnvironment {
+        It 'never names the domain zone, and writes only into the two it derives, over every seeded device' {
+            InModuleScope TestEnvironment -Parameters @{ DataPath = $script:FullADDataPath } {
+                param($DataPath)
+                $script:ADDataPath = $DataPath
                 $null = New-ADTestDnsZone -PassThru -Confirm:$false
+                @($script:Calls | Where-Object { $_.Method -eq 'A' }).Count | Should-BeGreaterThan 600
                 $touched = @($script:Calls | Where-Object { $_.Zone } | ForEach-Object { $_.Zone } | Sort-Object -Unique)
                 $touched | Should-BeCollection @('214.10.in-addr.arpa', 'zz-test-lab.contoso.com')
                 $touched | Should-NotContainCollection @('contoso.com')
