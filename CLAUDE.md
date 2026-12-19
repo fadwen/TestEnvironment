@@ -43,13 +43,23 @@ and every call goes through `Invoke-WebRequest`.
 ### Providers are discovered, not listed, and load in a fixed order
 
 `Core` first, because providers call into it. Then, for every folder under `Providers/`, its
-`Private/`, then `Public/`, then an optional `Initialize.ps1` holding module-scope constants.
-Then the shared dispatchers in `Public/`. A provider appears by existing.
+`Private/`, then `Public/`, then its `Initialize.ps1`, which holds the provider's module-scope
+state. Then the shared dispatchers in `Public/`. A provider appears by existing.
 
 `Initialize.ps1` exists because the Okta seed domain once lived in that provider's old root
 module and was lost in the consolidation. Nothing failed at import; the `-replace` that used
 it matched an empty pattern and mangled an app URL while reporting success. A contract test
 now proves every `$script:` variable a provider reads is assigned somewhere.
+
+Every provider has one, because it also starts the connection: it assigns
+`$script:<Provider>Connection = $null`. The module sets strict mode, and under it a read of a
+variable nothing has assigned is an error, so a check for a connection made before any
+`Connect-*` fails instead of answering no. For the same reason a disconnect sets the variable
+back to `$null` and never removes it. Two contract tests in `Module.Contract.Tests.ps1` hold
+this for every provider, present and future: one imports the module in a runspace of its own
+and requires every connection name the source declares to be assigned and empty, and one
+refuses a `Remove-Variable` of a connection anywhere in the shipped code. Seven identical
+assignments look like something to tidy away; they are the rule.
 
 Every provider shares one session state, so two providers defining the same function name
 means the second silently wins. The contract test checks for that too.

@@ -125,19 +125,21 @@ Describe 'Provider connection cleanup' -Tag 'Unit', 'Private', 'Safety' {
     }
 
     Context 'Error Handling' {
-        It 'does nothing when there is no <Name>' -ForEach @(
+        It 'does nothing when <Name> holds no connection, and leaves it assigned' -ForEach @(
             @{ Name = 'ADConnection'; Command = 'Clear-ADTestConnection' }
             @{ Name = 'FreeIPAConnection'; Command = 'Clear-FreeIPAConnection' }
             @{ Name = 'PingOneConnection'; Command = 'Clear-PingOneConnection' }
             @{ Name = 'OneLoginConnection'; Command = 'Clear-OneLoginConnection' }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Name = $Name; Command = $Command } {
-                Remove-Variable -Name $Name -Scope Script -ErrorAction SilentlyContinue
+                # Not connected is the variable holding $null, as the module leaves it when it loads.
+                Set-Variable -Name $Name -Scope Script -Value $null
 
                 & $Command -ErrorAction Stop
 
-                $left = Get-Variable -Name $Name -Scope Script -ValueOnly -ErrorAction SilentlyContinue
-                $null -eq $left | Should-BeTrue
+                $left = @(Get-Variable -Name $Name -Scope Script -ErrorAction SilentlyContinue)
+                $left | Should-BeCollection -Count 1
+                $null -eq $left[0].Value | Should-BeTrue
             }
         }
     }

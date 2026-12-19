@@ -41,7 +41,7 @@ function Clear-PingOneConnection {
     [OutputType([void])]
     param()
 
-    $connection = Get-Variable -Name PingOneConnection -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $connection = $script:PingOneConnection
     if ($connection) {
         if ($connection.ClientSecret -is [System.Security.SecureString]) {
             $connection.ClientSecret.Dispose()

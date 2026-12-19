@@ -40,7 +40,7 @@ function Clear-FreeIPAConnection {
     [OutputType([void])]
     param()
 
-    $connection = Get-Variable -Name FreeIPAConnection -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $connection = $script:FreeIPAConnection
     $script:FreeIPAConnection = $null
     if ($connection -and $connection.Client) {
         try {
