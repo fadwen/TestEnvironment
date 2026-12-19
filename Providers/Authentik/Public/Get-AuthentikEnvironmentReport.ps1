@@ -58,8 +58,6 @@ function Get-AuthentikEnvironmentReport {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The console format exists to be read by a person at the console.')]
     [CmdletBinding()]
     [OutputType('AuthentikEnvironmentReport')]
     param(
@@ -394,10 +392,10 @@ function Get-AuthentikEnvironmentReport {
         'Console' {
             Write-TestMessage -Message "Authentik Test Environment Report ($($connection.BaseUrl))" -Type Header
             foreach ($section in $script:AuthentikReportSections) {
-                Write-Host "$section ($(@($report.$section).Count)):" -ForegroundColor Cyan
+                Write-TestInformation "$section ($(@($report.$section).Count)):" -ForegroundColor Cyan
                 if (@($report.$section).Count -gt 0) {
-                    $report.$section | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
-                } else { Write-Host '' }
+                    $report.$section | Format-Table -AutoSize | Out-String -Width 200 | Write-TestInformation
+                } else { Write-TestInformation '' }
             }
         }
         default {

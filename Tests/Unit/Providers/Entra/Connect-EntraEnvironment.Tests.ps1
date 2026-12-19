@@ -185,7 +185,7 @@ Describe 'Connect-EntraEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             # /organization and must stay usable. The banner is advice, not a gate.
             InModuleScope TestEnvironment {
                 Mock Get-EntraBootstrapState { throw 'unexpected' }
-                Mock Write-Host { }
+                Mock Write-TestInformation { }
                 Mock New-EntraDeviceCodeToken { @{ AccessToken = 't'; RefreshToken = 'r'; ExpiresOn = [DateTimeOffset]::UtcNow.AddHours(1) } }
                 Mock Get-EntraTokenRole { @() }
                 Mock Invoke-EntraRequest {

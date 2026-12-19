@@ -18,7 +18,7 @@ Describe 'New-ADTestOUStructure' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Get-ADTestDomain { @{ DNSName = 'lab.local'; DomainName = 'lab.local'; DomainDN = 'DC=lab,DC=local' } }
             Mock New-ADTestOU { [PSCustomObject]@{ Action = 'Created'; Message = '' } }
         }

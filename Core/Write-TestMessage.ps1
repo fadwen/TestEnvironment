@@ -13,9 +13,11 @@ function Write-TestMessage {
         related. That is the whole argument for Core in one function: neither copy was wrong,
         and keeping both would have meant changing a colour twice.
 
-        Write-Host is deliberate rather than an oversight. The output is a running commentary
-        for a human watching a five-minute operation, and it must not land in the pipeline where
-        a caller assigning the result would silently collect it.
+        The lines go to the information stream through Write-TestInformation, never to the
+        pipeline, where a caller assigning the result would silently collect them. The
+        -InformationAction value the called command was given decides whether they are shown,
+        and without one they are, so a person watching a five-minute operation sees the
+        commentary and an automated caller can silence it with SilentlyContinue or Ignore.
 
     .PARAMETER Message
         The text to write.
@@ -53,8 +55,6 @@ function Write-TestMessage {
     [OutputType([void])]
     # Console commentary is the entire purpose of this function. Write-Output would put it in the
     # pipeline, where a caller assigning a result would silently collect it.
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Console commentary is its purpose; Write-Output would land in a result.')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Message,
@@ -66,13 +66,13 @@ function Write-TestMessage {
 
     switch ($Type) {
         'Header' {
-            Write-Host "`n=========================================" -ForegroundColor Cyan
-            Write-Host "   $Message" -ForegroundColor Cyan
-            Write-Host "=========================================" -ForegroundColor Cyan
+            Write-TestInformation "`n=========================================" -ForegroundColor Cyan
+            Write-TestInformation "   $Message" -ForegroundColor Cyan
+            Write-TestInformation "=========================================" -ForegroundColor Cyan
         }
-        'Info' { Write-Host $Message -ForegroundColor Green }
-        'Warning' { Write-Host $Message -ForegroundColor Yellow }
-        'Error' { Write-Host $Message -ForegroundColor Red }
-        'Success' { Write-Host $Message -ForegroundColor Green }
+        'Info' { Write-TestInformation $Message -ForegroundColor Green }
+        'Warning' { Write-TestInformation $Message -ForegroundColor Yellow }
+        'Error' { Write-TestInformation $Message -ForegroundColor Red }
+        'Success' { Write-TestInformation $Message -ForegroundColor Green }
     }
 }

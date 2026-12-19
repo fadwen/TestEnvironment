@@ -422,6 +422,25 @@ service account's password as the user immediately, pushes its expiry ten years 
 seeded user whose row says `Current` gets a temporary password and then the real one through the
 change-password endpoint; `MustChange` is what an admin-set password already is.
 
+### Everything printed goes through `Write-TestInformation`, and only the module's own `-InformationAction` silences it
+
+The seed and teardown progress, the summaries, the console reports and the bootstrap instructions
+are written by `Core/Write-TestInformation.ps1` to the information stream, as a
+`HostInformationMessage` so the colour travels with the text. A contract test refuses `Write-Host`
+anywhere in the shipped code, because a caller cannot silence it.
+
+`Write-Information` is silent by default, and the lines are meant to be seen, so
+`Core/Get-TestInformationAction.ps1` reads the call stack: the line is shown unless a command of
+this module up the stack was given `-InformationAction`, and then the nearest one's value is passed
+to `Write-Information` as it was given. It is the one place that decides. The device-code sign-in
+asks it too, and refuses with `DeviceCodeSignInSilenced` before requesting a code when the answer
+is `SilentlyContinue` or `Ignore`, because a person has to read that code and the sign-in would
+otherwise wait out its fifteen minutes for nobody. Passing the value, rather than letting the preference variable it set be inherited, is what
+keeps `-InformationAction Ignore` working on Windows PowerShell 5.1, which refuses `Ignore` as a
+preference value. A preference set outside the module is not read, and cannot be: a module function
+sees only its module's scope and the global one. `ActionPreference.SilentlyContinue` is 0, so the
+chosen value is kept as the value and never tested for truth; a version that did showed every line.
+
 ### AD group membership rules are data, and every AD search is scoped to the seed OU
 
 `ADSecurityGroups.csv` carries each group's rule in `MemberFilter`, `MemberSource` and
@@ -835,9 +854,10 @@ records the ones a test silenced. `What if:` lines stay, about three thousand of
 them on either edition, so the only way to silence them would be to stop testing `-WhatIf`.
 
 The suite does not mock `Write-Verbose` and `Write-Information` at module level, which TST-20
-asks for. Both streams are silent unless a caller asks for them, so the mocks would hide nothing.
-And the commands that print move from `Write-Host` to the information stream under #109, where a
-module-level mock of `Write-Information` would hide what they print from the tests that read it.
+asks for. The verbose stream is silent unless a caller asks for it, so that mock would hide nothing,
+and a module-level mock of `Write-Information` would hide what the commands print from the tests
+that read it. A suite that only needs the console quiet mocks `Write-TestInformation`, the one
+function that prints.
 
 A new test that guards a rule - a contract test, or a test that a fix holds - is run once against
 the fault before it is trusted: take the guarded line out, or put the old one back, and watch the

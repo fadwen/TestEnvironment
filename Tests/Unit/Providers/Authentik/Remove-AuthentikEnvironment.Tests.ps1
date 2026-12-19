@@ -42,7 +42,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                 @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; AuthType = 'ApiToken'; Identity = 'akadmin'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; CredentialPath = $null }
             }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
 
             Mock Get-AuthentikSeededObject {
                 # Nothing to delete until the reset has run, so a missing reset fails a count

@@ -5,8 +5,6 @@
         Creates the awkward directory states that CSV-driven test data cannot express
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('ADTestEdgeCaseResult')]
     param(
@@ -808,21 +806,21 @@
             }
 
             Write-TestMessage -Message "Edge Case Creation Summary" -Type Success
-            Write-Host "  Root: $edgeOU" -ForegroundColor Cyan
+            Write-TestInformation "  Root: $edgeOU" -ForegroundColor Cyan
 
             foreach ($item in $script:Created) {
-                Write-Host "  [$($item.EdgeCase)] $($item.Detail)" -ForegroundColor Green
+                Write-TestInformation "  [$($item.EdgeCase)] $($item.Detail)" -ForegroundColor Green
             }
 
             if ($script:EdgeErrors.Count -gt 0) {
-                Write-Host "  Errors: $($script:EdgeErrors.Count)" -ForegroundColor Red
-                $script:EdgeErrors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+                Write-TestInformation "  Errors: $($script:EdgeErrors.Count)" -ForegroundColor Red
+                $script:EdgeErrors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
             }
 
-            Write-Host ''
+            Write-TestInformation ''
             $edgeNote = '  Remove-TestEnvironment removes OU=EdgeCases and everything in it,'
-            Write-Host $edgeNote -ForegroundColor Yellow
-            Write-Host '  including the access control entries written above.' -ForegroundColor Yellow
+            Write-TestInformation $edgeNote -ForegroundColor Yellow
+            Write-TestInformation '  including the access control entries written above.' -ForegroundColor Yellow
         } catch {
             Write-Error "Failed to create edge cases: $($_.Exception.Message)" -ErrorAction Stop
         }

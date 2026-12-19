@@ -47,7 +47,7 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                 }
                 $script:FailOnce = $fail
                 Mock Write-TestMessage { }
-                Mock Write-Host { }
+                Mock Write-TestInformation { }
                 Mock Write-Progress { }
                 Mock Start-Sleep { }
                 Mock Import-Module { }

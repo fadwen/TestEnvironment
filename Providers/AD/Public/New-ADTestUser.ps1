@@ -5,8 +5,6 @@
         Creates Active Directory test user accounts from CSV data
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseUsingScopeModifierInNewRunspaces', '',
         Justification = 'Job blocks take param() and bind by -ArgumentList; Using: does not apply.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
@@ -611,18 +609,18 @@
 
             # Display summary
             Write-TestMessage -Message "User Creation Summary (Batch Mode)" -Type Success
-            Write-Host "  User Creation Batches: $($results.BatchesProcessed)" -ForegroundColor Cyan
-            Write-Host "  Batch Size: $($results.BatchSize)" -ForegroundColor Cyan
-            Write-Host "  Users Created: $($results.CreatedUsers)" -ForegroundColor Green
-            Write-Host "  Users Skipped: $($results.SkippedUsers)" -ForegroundColor Yellow
+            Write-TestInformation "  User Creation Batches: $($results.BatchesProcessed)" -ForegroundColor Cyan
+            Write-TestInformation "  Batch Size: $($results.BatchSize)" -ForegroundColor Cyan
+            Write-TestInformation "  Users Created: $($results.CreatedUsers)" -ForegroundColor Green
+            Write-TestInformation "  Users Skipped: $($results.SkippedUsers)" -ForegroundColor Yellow
             if ($IncludePhotos) {
-                Write-Host "  Photos Added: $($results.PhotosAdded)" -ForegroundColor Green
+                Write-TestInformation "  Photos Added: $($results.PhotosAdded)" -ForegroundColor Green
             }
-            Write-Host "  Managers Set: $($results.ManagersSet)" -ForegroundColor Green
+            Write-TestInformation "  Managers Set: $($results.ManagersSet)" -ForegroundColor Green
 
             if ($results.Errors.Count -gt 0) {
-                Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red
-                $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+                Write-TestInformation "  Errors: $($results.Errors.Count)" -ForegroundColor Red
+                $results.Errors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
             }
 
         } catch {

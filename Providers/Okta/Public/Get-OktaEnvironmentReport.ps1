@@ -57,8 +57,6 @@
         New-OktaEnvironment
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Console rendering is one of the supported output formats.')]
     [CmdletBinding()]
     [OutputType('OktaEnvironmentReport')]
     param(
@@ -308,52 +306,52 @@
             Write-TestMessage -Message "Okta Test Environment - $($report.OrgUrl)" -Type Header
 
             $licenceColour = if ($headroom.Available -le 0) { 'Red' } else { 'Green' }
-            Write-Host ("Active users: $($headroom.InUse)/$($headroom.Limit) " +
+            Write-TestInformation ("Active users: $($headroom.InUse)/$($headroom.Limit) " +
                 "($($headroom.Available) free)") -ForegroundColor $licenceColour
 
-            Write-Host "`nSeeded users ($($userReport.Count)):" -ForegroundColor Cyan
+            Write-TestInformation "`nSeeded users ($($userReport.Count)):" -ForegroundColor Cyan
             $userReport | Format-Table Login, Status, Department, Clearance, Contractor -AutoSize |
-                Out-String | Write-Host
+                Out-String | Write-TestInformation
 
-            Write-Host "Groups ($($groupReport.Count)):" -ForegroundColor Cyan
-            $groupReport | Format-Table Name, MemberCount -AutoSize | Out-String | Write-Host
+            Write-TestInformation "Groups ($($groupReport.Count)):" -ForegroundColor Cyan
+            $groupReport | Format-Table Name, MemberCount -AutoSize | Out-String | Write-TestInformation
 
-            Write-Host "Group rules ($($ruleReport.Count)):" -ForegroundColor Cyan
-            $ruleReport | Format-Table Name, Status, Expression -AutoSize | Out-String | Write-Host
+            Write-TestInformation "Group rules ($($ruleReport.Count)):" -ForegroundColor Cyan
+            $ruleReport | Format-Table Name, Status, Expression -AutoSize | Out-String | Write-TestInformation
 
-            Write-Host "User types ($(@($report.UserTypes).Count) beyond the default):" -ForegroundColor Cyan
-            $report.UserTypes | Format-Table Name, DisplayName -AutoSize | Out-String | Write-Host
+            Write-TestInformation "User types ($(@($report.UserTypes).Count) beyond the default):" -ForegroundColor Cyan
+            $report.UserTypes | Format-Table Name, DisplayName -AutoSize | Out-String | Write-TestInformation
 
             $attrHeading = 'Custom attributes ({0} across all schemas):' -f $customAttributes.Count
-            Write-Host $attrHeading -ForegroundColor Cyan
-            $customAttributes | Format-Table UserType, Name, Type, Title -AutoSize | Out-String | Write-Host
+            Write-TestInformation $attrHeading -ForegroundColor Cyan
+            $customAttributes | Format-Table UserType, Name, Type, Title -AutoSize | Out-String | Write-TestInformation
 
-            Write-Host "Apps ($(@($report.Apps).Count)):" -ForegroundColor Cyan
+            Write-TestInformation "Apps ($(@($report.Apps).Count)):" -ForegroundColor Cyan
             $report.Apps | Format-Table Label, SignOnMode, GroupCount, UserCount -AutoSize |
-                Out-String | Write-Host
+                Out-String | Write-TestInformation
 
-            Write-Host "Network zones ($(@($report.NetworkZones).Count)):" -ForegroundColor Cyan
+            Write-TestInformation "Network zones ($(@($report.NetworkZones).Count)):" -ForegroundColor Cyan
             $gateways = @{ Name = 'Gateways'; Expression = { $_.Gateways -join ', ' } }
             $report.NetworkZones | Select-Object Name, Usage, Status, $gateways |
-                Format-Table -AutoSize | Out-String | Write-Host
+                Format-Table -AutoSize | Out-String | Write-TestInformation
 
-            Write-Host "Policies ($(@($report.Policies).Count)):" -ForegroundColor Cyan
+            Write-TestInformation "Policies ($(@($report.Policies).Count)):" -ForegroundColor Cyan
             $report.Policies | Format-Table Name, Type, Status, Priority -AutoSize |
-                Out-String | Write-Host
+                Out-String | Write-TestInformation
 
-            Write-Host "Trusted origins ($(@($report.TrustedOrigins).Count)):" -ForegroundColor Cyan
+            Write-TestInformation "Trusted origins ($(@($report.TrustedOrigins).Count)):" -ForegroundColor Cyan
             $scopes = @{ Name = 'Scopes'; Expression = { $_.Scopes -join ', ' } }
             $report.TrustedOrigins | Select-Object Name, Origin, $scopes |
-                Format-Table -AutoSize | Out-String | Write-Host
+                Format-Table -AutoSize | Out-String | Write-TestInformation
 
-            Write-Host "Event hooks ($(@($report.EventHooks).Count)):" -ForegroundColor Cyan
+            Write-TestInformation "Event hooks ($(@($report.EventHooks).Count)):" -ForegroundColor Cyan
             $eventCount = @{ Name = 'Events'; Expression = { @($_.Events).Count } }
             $report.EventHooks | Select-Object Name, Status, Uri, $eventCount |
-                Format-Table -AutoSize | Out-String | Write-Host
+                Format-Table -AutoSize | Out-String | Write-TestInformation
 
-            Write-Host "Linked objects ($(@($report.LinkedObjects).Count)):" -ForegroundColor Cyan
+            Write-TestInformation "Linked objects ($(@($report.LinkedObjects).Count)):" -ForegroundColor Cyan
             $report.LinkedObjects | Format-Table Primary, Associated -AutoSize |
-                Out-String | Write-Host
+                Out-String | Write-TestInformation
         }
 
         default {

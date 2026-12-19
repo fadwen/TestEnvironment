@@ -38,7 +38,7 @@ Describe 'New-AuthentikEnvironment' -Tag 'Unit', 'Public' {
                 @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; AuthType = 'ApiToken'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]' }
             }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Test-AuthentikPrerequisite { $true }
 
             $script:StepOrder = [System.Collections.Generic.List[string]]::new()

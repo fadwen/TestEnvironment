@@ -10,8 +10,8 @@
 
         Progress goes to Write-Progress, which the caller can suppress, and the same message
         goes to Write-Verbose so it lands in a transcript where a progress bar does not.
-        Neither is Write-Host: an automated caller running this in a pipeline needs the
-        output stream clean, and Write-Host cannot be redirected on Windows PowerShell 5.1.
+        Neither writes to the success stream: an automated caller running this in a pipeline
+        needs it clean.
 
     .PARAMETER Activity
         The step being performed, used as the progress bar title

@@ -49,7 +49,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
             # The console lines are not what these tests read, and they bury a failure in the log.
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Get-OktaConnection {
                 @{
                     OrgUrl = 'https://trial-1.okta.com'; Prefix = 'OKTALAB'
@@ -272,7 +272,7 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
             # printed "Groups ():", so this test fails there when a section is not an array.
             InModuleScope TestEnvironment {
                 $script:hostLines = [System.Collections.Generic.List[string]]::new()
-                Mock Write-Host { $script:hostLines.Add([string]$Object) }
+                Mock Write-TestInformation { $script:hostLines.Add([string]$MessageData) }
 
                 $null = Get-OktaEnvironmentReport -OutputFormat Console
                 $console = $script:hostLines -join "`n"

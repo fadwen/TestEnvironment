@@ -74,8 +74,6 @@ function New-FreeIPAServiceApp {
 
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'CredentialPath',
         Justification = 'A file path to a credential record, not a credential.')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The handover banner is an instruction to the person who just bootstrapped, naming the exact command to connect with from now on. It must survive a caller who is capturing the output.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('FreeIPAServiceApp')]
     param(
@@ -245,17 +243,17 @@ function New-FreeIPAServiceApp {
         if ($probeHttp) { $probeHttp.Client.Dispose() }
     }
 
-    Write-Host ''
-    Write-Host '  Bootstrap complete. From now on, connect as the service account:' -ForegroundColor Green
-    Write-Host ''
-    Write-Host "    Connect-TestEnvironment -Provider FreeIPA -BaseUrl $($connection.BaseUrl) -ServiceAccount" -ForegroundColor Cyan
-    Write-Host ''
+    Write-TestInformation ''
+    Write-TestInformation '  Bootstrap complete. From now on, connect as the service account:' -ForegroundColor Green
+    Write-TestInformation ''
+    Write-TestInformation "    Connect-TestEnvironment -Provider FreeIPA -BaseUrl $($connection.BaseUrl) -ServiceAccount" -ForegroundColor Cyan
+    Write-TestInformation ''
     if ($UseSecretStore) {
-        Write-Host "    (password in vault '$VaultName'; the account comes from the record at $recordPath)" -ForegroundColor DarkGray
+        Write-TestInformation "    (password in vault '$VaultName'; the account comes from the record at $recordPath)" -ForegroundColor DarkGray
     } else {
-        Write-Host "    (password $($stored.Protection)-protected in the record at $recordPath)" -ForegroundColor DarkGray
+        Write-TestInformation "    (password $($stored.Protection)-protected in the record at $recordPath)" -ForegroundColor DarkGray
     }
-    Write-Host ''
+    Write-TestInformation ''
 
     if ($PassThru) {
         return [PSCustomObject]@{

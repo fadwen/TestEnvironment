@@ -116,8 +116,6 @@
         - A locked store has to be opened first; one with a password of its own needs -VaultPassword
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('ADTeardownResult')]
     param(
@@ -986,7 +984,7 @@
             # Remove SecretStore vault if it exists. A kept service account keeps its password, and
             # with it the vault: a later seed skips an account that exists and stores nothing for it.
             if ('ServiceAccounts' -in $Keep) {
-                Write-Host ("  SecretStore vault '$VaultName' is left alone with the passwords of the kept " +
+                Write-TestInformation ("  SecretStore vault '$VaultName' is left alone with the passwords of the kept " +
                     'service accounts') -ForegroundColor Yellow
             } else {
                 try {
@@ -1019,7 +1017,7 @@
                         if ($null -ne $existingVault) {
                             'Remove the vault and the secrets this module stored in it'
                         } elseif (-not $vaultLookupFailed) {
-                            Write-Host "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
+                            Write-TestInformation "  SecretStore vault '$VaultName' was not found" -ForegroundColor Yellow
                         }
                         if ($ResetSecretStore) {
                             'Delete every secret in the SecretStore and reset it to no authentication'
@@ -1040,15 +1038,15 @@
                         $script:SecretsRemoved += $vaultResult.SecretsRemoved
                         if ($vaultResult.VaultRemoved) {
                             $script:VaultsRemoved++
-                            Write-Host "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
-                            Write-Host ("  Removed $($vaultResult.SecretsRemoved) stored " +
+                            Write-TestInformation "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
+                            Write-TestInformation ("  Removed $($vaultResult.SecretsRemoved) stored " +
                                 'secrets') -ForegroundColor Green
                         }
                         # Reported on its own: under -ResetSecretStore the store is reset whether or
                         # not there was a vault to remove. A vault that was not found has been
                         # reported above, before the question.
                         if ($vaultResult.SecretStoreReset) {
-                            Write-Host ('  Deleted every secret in the SecretStore and reset it to no ' +
+                            Write-TestInformation ('  Deleted every secret in the SecretStore and reset it to no ' +
                                 'authentication') -ForegroundColor Green
                         }
 
@@ -1095,39 +1093,39 @@
 
             # Display summary
             Write-TestMessage -Message "Test Environment Removal Summary" -Type Success
-            Write-Host "  Users Removed: $($results.UsersRemoved)" -ForegroundColor Green
+            Write-TestInformation "  Users Removed: $($results.UsersRemoved)" -ForegroundColor Green
             if ($results.ContactsRemoved -gt 0) {
-                Write-Host "  Contacts Removed: $($results.ContactsRemoved)" -ForegroundColor Green
+                Write-TestInformation "  Contacts Removed: $($results.ContactsRemoved)" -ForegroundColor Green
             }
-            Write-Host "  Devices Removed: $($results.DevicesRemoved)" -ForegroundColor Green
-            Write-Host "  Groups Removed: $($results.GroupsRemoved)" -ForegroundColor Green
+            Write-TestInformation "  Devices Removed: $($results.DevicesRemoved)" -ForegroundColor Green
+            Write-TestInformation "  Groups Removed: $($results.GroupsRemoved)" -ForegroundColor Green
             if ($RemoveOUs) {
-                Write-Host "  OUs Removed: $($results.OUsRemoved)" -ForegroundColor Green
+                Write-TestInformation "  OUs Removed: $($results.OUsRemoved)" -ForegroundColor Green
             }
             if ($results.PoliciesRemoved -gt 0) {
-                Write-Host ("  Password Settings Objects Removed: " +
+                Write-TestInformation ("  Password Settings Objects Removed: " +
                     "$($results.PoliciesRemoved)") -ForegroundColor Green
             }
             if ($results.DnsZonesRemoved -gt 0) {
-                Write-Host "  DNS Zones Removed: $($results.DnsZonesRemoved)" -ForegroundColor Green
+                Write-TestInformation "  DNS Zones Removed: $($results.DnsZonesRemoved)" -ForegroundColor Green
             }
             if ($results.GroupPoliciesRemoved -gt 0) {
-                Write-Host ("  Group Policy Objects Removed: " +
+                Write-TestInformation ("  Group Policy Objects Removed: " +
                     "$($results.GroupPoliciesRemoved)") -ForegroundColor Green
             }
             if ($results.VaultsRemoved -gt 0) {
-                Write-Host "  SecretStore Vaults Removed: $($results.VaultsRemoved)" -ForegroundColor Green
+                Write-TestInformation "  SecretStore Vaults Removed: $($results.VaultsRemoved)" -ForegroundColor Green
             }
             if ($results.SecretsRemoved -gt 0) {
-                Write-Host "  Secrets Removed: $($results.SecretsRemoved)" -ForegroundColor Green
+                Write-TestInformation "  Secrets Removed: $($results.SecretsRemoved)" -ForegroundColor Green
             }
-            Write-Host "  Total Objects Removed: $($results.TotalRemoved)" -ForegroundColor Cyan
+            Write-TestInformation "  Total Objects Removed: $($results.TotalRemoved)" -ForegroundColor Cyan
 
             if ($results.Errors.Count -gt 0) {
-                Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red
-                $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+                Write-TestInformation "  Errors: $($results.Errors.Count)" -ForegroundColor Red
+                $results.Errors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
             } else {
-                Write-Host "  No errors encountered!" -ForegroundColor Green
+                Write-TestInformation "  No errors encountered!" -ForegroundColor Green
             }
 
             # Return detailed results for programmatic access only

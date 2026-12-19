@@ -47,7 +47,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Test-ADTestPrerequisite { $true }
             Mock Test-ADTestDirectoryReachable { $true }
 
