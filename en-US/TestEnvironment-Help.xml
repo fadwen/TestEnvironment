@@ -9116,7 +9116,12 @@ hour.
 The work is done in four phases, and the ordering of the last three is forced:
 
 1.
-Create the users.
+Create the users that do not exist yet. A seeded user from an earlier run, found the way
+   teardown finds it, is reused, so the phases below still reach a user that a run which stopped
+   part way left untagged or outside its unit. A UPN held by anything the seed cannot prove is its
+   own, such as a deleted user still in the recycle bin, is reported as an error and that user is
+   not seeded. Every error is written once the step's work and its result are done, so under
+   -ErrorAction Stop the other users still go through all four phases.
 2.
 Write the seed tag.
 This cannot go in the create call - Graph rejects
@@ -9203,7 +9208,7 @@ seeding it.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the created users</maml:para>
+          <maml:para>Returns the seeded users, those created and those found already present</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -9273,7 +9278,7 @@ seeding it.</maml:para>
           <maml:name>EntraUser</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per user created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per user created or found already present, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -9306,7 +9311,7 @@ New-EntraUser
 New-EntraUser -Tier Core -PassThru
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: The created user objects</maml:para>
+          <maml:para>Output: The seeded user objects, created or found already present</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: A fast rebuild when the volume is not what you are testing</maml:para>
         </maml:introduction>
@@ -19427,7 +19432,7 @@ Every step is run under -ErrorAction Stop as it is under Continue, unless the do
         <maml:description>
           <maml:para>The Entra seed result, when -PassThru is mirrored through and supplied: TenantId, TenantName, Prefix, UpnSuffix, TotalCount, and Steps, where each step has Step, Status, Count, Items, Error, Errors and Reason. Nothing is written to the pipeline without -PassThru.
 
-The result has one entry per step, and a step's Count is the number of objects it wrote: most steps write the objects they found already present as well as those they created, while Users writes only what it created, so on a re-run Users reports 0.
+The result has one entry per step, and a step's Count is the number of objects it wrote: the objects it found already present as well as those it created, so a re-run over a seeded tenant reports the same counts as the first run.
 
 The result is written before the errors the steps passed on. Under -ErrorAction Stop the first of those errors ends the command, so a command further down the pipeline has received the result by then, while a variable assigned from the call is not assigned and keeps whatever it held before, which in a retry loop is the result of the previous run. To stop and still have the result, name a variable with -OutVariable, which is filled before the error ends the command, or pipe the call to the command that reads it. -ErrorAction Continue gives the result and the errors both and does not stop.</maml:para>
         </maml:description>

@@ -38,7 +38,12 @@ hour.
 The work is done in four phases, and the ordering of the last three is forced:
 
 1.
-Create the users.
+Create the users that do not exist yet. A seeded user from an earlier run, found the way
+   teardown finds it, is reused, so the phases below still reach a user that a run which stopped
+   part way left untagged or outside its unit. A UPN held by anything the seed cannot prove is its
+   own, such as a deleted user still in the recycle bin, is reported as an error and that user is
+   not seeded. Every error is written once the step's work and its result are done, so under
+   -ErrorAction Stop the other users still go through all four phases.
 2.
 Write the seed tag.
 This cannot go in the create call - Graph rejects
@@ -74,7 +79,7 @@ Use case: Called by New-TestEnvironment with Entra the connected provider
 New-EntraUser -Tier Core -PassThru
 ```
 
-Output: The created user objects
+Output: The seeded user objects, created or found already present
 
 Use case: A fast rebuild when the volume is not what you are testing
 
@@ -114,7 +119,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the created users
+Returns the seeded users, those created and those found already present
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -256,7 +261,7 @@ This command does not accept pipeline input.
 
 ### EntraUser
 
-One object per user created, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per user created or found already present, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 
