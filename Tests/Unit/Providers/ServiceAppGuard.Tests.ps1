@@ -20,9 +20,14 @@ BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
     $script:Shell = [powershell]::Create()
     $setup = {
-        param($ManifestPath)
+        param($ManifestPath, $StandInRoot)
         Import-Module -Name $ManifestPath
         & (Get-Module -Name TestEnvironment) {
+            param($StandInRoot)
+            # The real folder may hold a person's records. TestDrive is not a drive in this
+            # runspace, so its path comes in as text.
+            $script:StandInCredentialRoot = $StandInRoot
+            function script:Get-TestCredentialRoot { $script:StandInCredentialRoot }
             function script:Get-FreeIPAConnection {
                 @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; ApiVersion = '2.257' }
             }
@@ -52,8 +57,6 @@ BeforeAll {
                 $true
             }
             function script:Get-TestCredentialPath { 'record.json' }
-            # The other bootstraps build on this folder; the real one may hold a person's records.
-            function script:Get-TestCredentialRoot { 'no-such-profile/.testenvironment' }
             # The Entra record is written with Set-Content; this copy in the module scope is found
             # first, so nothing reaches the disk.
             function script:Set-Content {
@@ -88,10 +91,12 @@ BeforeAll {
                     return [PSCustomObject]@{ id = 'old1'; label = 'ZZ-TEST Test Environment Automation' }
                 }
             }
-        }
+        } $StandInRoot
     }
-    $null = $script:Shell.AddScript($setup.ToString()).AddArgument(
-        (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')).Invoke()
+    $standInRoot = Join-Path -Path $TestDrive -ChildPath '.testenvironment'
+    $manifestPath = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+    $null = $script:Shell.AddScript($setup.ToString()).AddArgument($manifestPath).AddArgument(
+        $standInRoot).Invoke()
 }
 
 AfterAll {

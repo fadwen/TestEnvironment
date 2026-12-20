@@ -27,7 +27,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Fields', 'OnWindows', 'TestRecord', 'TestVault'
+            'Fields', 'OnWindows', 'StandInProfile', 'TestRecord', 'TestVault'
         )
     }
 }
@@ -182,6 +182,18 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
     }
 }
 
+Describe 'Get-TestProfileFolder' -Tag 'Unit', 'Private', 'Safety' {
+
+    Context 'Core Functionality' {
+
+        It 'returns $HOME where it is set' {
+            InModuleScope TestEnvironment {
+                Get-TestProfileFolder | Should-Be $HOME
+            }
+        }
+    }
+}
+
 Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
 
     # Every test starts from an empty profile under TestDrive, as a fresh CI runner has, and none
@@ -189,21 +201,20 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
     Context 'Core Functionality' {
 
         BeforeEach {
-            $script:SavedHome = $HOME
             $script:EmptyProfile = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
             $null = New-Item -Path $script:EmptyProfile -ItemType Directory
-            Set-Variable -Name HOME -Value $script:EmptyProfile -Scope Global -Force
-        }
-
-        AfterEach {
-            Set-Variable -Name HOME -Value $script:SavedHome -Scope Global -Force
+            InModuleScope TestEnvironment -Parameters @{ EmptyProfile = $script:EmptyProfile } {
+                param($EmptyProfile)
+                $script:StandInProfile = $EmptyProfile
+                Mock Get-TestProfileFolder { $script:StandInProfile }
+                Mock Protect-TestFile { $true }
+            }
         }
 
         It 'names the folder under the user profile, and every provider path helper builds on it' {
             InModuleScope TestEnvironment {
-                Mock Protect-TestFile { $true }
                 $root = Get-TestCredentialRoot
-                $root | Should-Be (Join-Path -Path $HOME -ChildPath '.testenvironment')
+                $root | Should-Be (Join-Path -Path $script:StandInProfile -ChildPath '.testenvironment')
 
                 Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com' | Should-Be (Join-Path -Path $root -ChildPath 'auth.example.com.serviceaccount.json')
                 Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' | Should-Be (Join-Path -Path $root -ChildPath 'ipa.example.com.freeipa.json')
@@ -215,10 +226,8 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
         }
 
         It 'creates a missing folder and restricts it' {
-            InModuleScope TestEnvironment -Parameters @{ EmptyProfile = $script:EmptyProfile } {
-                param($EmptyProfile)
-                Mock Protect-TestFile { $true }
-                $expected = Join-Path -Path $EmptyProfile -ChildPath '.testenvironment'
+            InModuleScope TestEnvironment {
+                $expected = Join-Path -Path $script:StandInProfile -ChildPath '.testenvironment'
 
                 Get-TestCredentialRoot | Should-Be $expected
 
@@ -228,10 +237,8 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
         }
 
         It 'leaves a folder that is already there as it is' {
-            InModuleScope TestEnvironment -Parameters @{ EmptyProfile = $script:EmptyProfile } {
-                param($EmptyProfile)
-                Mock Protect-TestFile { $true }
-                $null = New-Item -Path (Join-Path -Path $EmptyProfile -ChildPath '.testenvironment') -ItemType Directory
+            InModuleScope TestEnvironment {
+                $null = New-Item -Path (Join-Path -Path $script:StandInProfile -ChildPath '.testenvironment') -ItemType Directory
 
                 $null = Get-TestCredentialRoot
 
@@ -240,8 +247,7 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
         }
 
         It 'returns the path under -WhatIf for a missing folder, and creates nothing and warns about nothing' {
-            InModuleScope TestEnvironment -Parameters @{ EmptyProfile = $script:EmptyProfile } {
-                param($EmptyProfile)
+            InModuleScope TestEnvironment {
                 # A command with -WhatIf, as a teardown is, which asks for a path on the way.
                 function Invoke-ZzCredentialPathLookup {
                     [CmdletBinding(SupportsShouldProcess)]
@@ -249,13 +255,70 @@ Describe 'Get-TestCredentialRoot' -Tag 'Unit', 'Private', 'Safety' {
                     if ($PSCmdlet.ShouldProcess('record', 'Delete')) { throw 'not under -WhatIf' }
                     Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com'
                 }
-                $root = Join-Path -Path $EmptyProfile -ChildPath '.testenvironment'
+                $root = Join-Path -Path $script:StandInProfile -ChildPath '.testenvironment'
 
                 $output = @(Invoke-ZzCredentialPathLookup -WhatIf 3>&1)
 
                 $output | Should-BeCollection -Count 1
                 $output[0] | Should-Be (Join-Path -Path $root -ChildPath 'auth.example.com.serviceaccount.json')
                 Test-Path -LiteralPath $root | Should-BeFalse
+                Should-NotInvoke Protect-TestFile
+            }
+        }
+
+        It 'creates a missing folder without asking when the calling command was given -Confirm' {
+            InModuleScope TestEnvironment {
+                # Without -Confirm:$false the creation asks, and a host that cannot answer fails the
+                # lookup; one that is answered No leaves no folder behind a claim that there is one.
+                Mock New-Item {
+                    if ($ConfirmPreference -ne 'None' -and -not $PSBoundParameters.ContainsKey('Confirm')) {
+                        throw 'New-Item would ask before creating the folder.'
+                    }
+                    [System.IO.Directory]::CreateDirectory($Path)
+                }
+                # What -Confirm on the calling command sets, and this function inherits.
+                $ConfirmPreference = 'Low'
+                $root = Join-Path -Path $script:StandInProfile -ChildPath '.testenvironment'
+
+                $output = @(Get-TestCredentialRoot -ErrorAction Stop 3>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-Be $root
+                Test-Path -LiteralPath $root -PathType Container | Should-BeTrue
+                Should-Invoke New-Item -Times 1 -Exactly -ParameterFilter { $Confirm -eq $false }
+            }
+        }
+
+        It 'ends with an error naming the folder when it cannot be created, and claims no creation' {
+            InModuleScope TestEnvironment {
+                # A file where the profile folder should be, so nothing can be created under it.
+                $script:StandInProfile = Join-Path -Path $script:StandInProfile -ChildPath 'not-a-folder'
+                $null = New-Item -Path $script:StandInProfile -ItemType File
+                $root = Join-Path -Path $script:StandInProfile -ChildPath '.testenvironment'
+
+                { Get-TestCredentialRoot -ErrorAction Stop -WarningVariable warnings -WarningAction SilentlyContinue } |
+                    Should-Throw -FullyQualifiedErrorId 'TestCredentialRootNotCreated,Get-TestCredentialRoot' -ExceptionMessage "*$root*"
+
+                Should-NotInvoke Protect-TestFile
+            }
+        }
+
+        It 'ends with an error naming the folder when it cannot be created, under Continue as well' {
+            InModuleScope TestEnvironment {
+                $script:StandInProfile = Join-Path -Path $script:StandInProfile -ChildPath 'not-a-folder'
+                $null = New-Item -Path $script:StandInProfile -ItemType File
+                $warnings = $null
+
+                $output = @(try {
+                        Get-TestCredentialRoot -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue
+                    } catch {
+                        $_.FullyQualifiedErrorId
+                    })
+
+                $output | Should-BeCollection -Count 1
+                $output[0] | Should-Be 'TestCredentialRootNotCreated,Get-TestCredentialRoot'
+                @($warnings) | Should-BeCollection -Count 0
+                Should-NotInvoke Protect-TestFile
             }
         }
     }
