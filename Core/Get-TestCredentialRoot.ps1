@@ -11,8 +11,15 @@ function Get-TestCredentialRoot {
         before anything lands in it: an ACL with inheritance broken and a single full-control
         entry on Windows, chmod 700 elsewhere.
 
-        $HOME rather than $env:USERPROFILE, because the latter does not exist off Windows and the
-        module runs on both.
+        The folder is created whatever -Confirm the calling command was given, because it is part
+        of the work that command was confirmed for, not a change of its own. Under -WhatIf, which
+        also reaches this function from the calling command, a missing folder is neither created
+        nor restricted and the path is returned all the same; nothing is written into it under
+        -WhatIf, and the first run without it creates the folder. A folder that cannot be created
+        ends the function with an error that names it, because every caller reads or writes
+        there next.
+
+        Get-TestProfileFolder says which profile folder it goes in.
 
     .INPUTS
         None.
@@ -37,18 +44,32 @@ function Get-TestCredentialRoot {
     [OutputType([string])]
     param()
 
-    $profileFolder = $HOME
-    if ([string]::IsNullOrWhiteSpace($profileFolder)) {
-        $profileFolder = [Environment]::GetFolderPath('UserProfile')
-    }
-    if ([string]::IsNullOrWhiteSpace($profileFolder)) { $profileFolder = $env:HOME }
-    if ([string]::IsNullOrWhiteSpace($profileFolder)) {
-        throw 'Could not determine the user profile folder. Pass -CredentialPath explicitly.'
-    }
+    $root = Join-Path -Path (Get-TestProfileFolder) -ChildPath '.testenvironment'
 
-    $root = Join-Path -Path $profileFolder -ChildPath '.testenvironment'
-    if (-not (Test-Path -LiteralPath $root)) {
-        $null = New-Item -Path $root -ItemType Directory -Force
+    # -WhatIf changes nothing on disk. New-Item alone would obey it, and the restriction after it
+    # would then warn about a folder that was never created.
+    if (-not (Test-Path -LiteralPath $root) -and -not $WhatIfPreference) {
+        $failure = $null
+        try {
+            $null = New-Item -Path $root -ItemType Directory -Force -Confirm:$false -ErrorAction Stop
+        } catch {
+            $failure = $_.Exception
+        }
+
+        # New-Item -Force under a file reports nothing and creates nothing, so the folder is
+        # looked for rather than taken from the absence of an error.
+        if ($failure -or -not (Test-Path -LiteralPath $root -PathType Container)) {
+            $message = "Could not create the credential folder $root."
+            if ($failure) {
+                $message = "$message $($failure.Message)"
+            }
+            $exception = [System.IO.IOException]::new($message, $failure)
+            $category = [System.Management.Automation.ErrorCategory]::WriteError
+            $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                $exception, 'TestCredentialRootNotCreated', $category, $root)
+            $PSCmdlet.ThrowTerminatingError($errorRecord)
+        }
+
         # A folder that exists with loose permissions and a loud warning is more useful than one
         # that could not be created at all.
         if (-not (Protect-TestFile -Path $root -Confirm:$false)) {
@@ -56,5 +77,5 @@ function Get-TestCredentialRoot {
         }
     }
 
-    return $root
+    $root
 }
