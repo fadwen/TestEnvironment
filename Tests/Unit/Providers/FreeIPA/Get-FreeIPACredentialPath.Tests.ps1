@@ -20,11 +20,13 @@ Describe 'Get-FreeIPACredentialPath' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'names the record by the server host under the user profile' {
+        It 'names the record by the server host in the shared credential folder' {
             InModuleScope TestEnvironment {
-                $path = Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com:9443/'
-                $path | Should-MatchString '\.testenvironment'
-                (Split-Path $path -Leaf) | Should-Be 'ipa.example.com.freeipa.json'
+                # Where that folder is belongs to Export-TestCredentialRecord.Tests.ps1.
+                Mock Get-TestCredentialRoot { 'TestDrive:/.testenvironment' }
+
+                Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com:9443/' |
+                    Should-Be (Join-Path -Path 'TestDrive:/.testenvironment' -ChildPath 'ipa.example.com.freeipa.json')
             }
         }
 

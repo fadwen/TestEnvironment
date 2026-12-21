@@ -142,6 +142,7 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
             It 'does not touch the service account or its record even when asked to' {
                 InModuleScope TestEnvironment {
                     Mock Remove-Item { }
+                    Mock Get-TestCredentialRoot { 'TestDrive:/.testenvironment' }
                     $null = Remove-AuthentikEnvironment -Force -WhatIf -RemoveServiceAccount -RemoveCredentialFile
 
                     Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'DELETE' -and $Path -eq '/core/users/99/' }

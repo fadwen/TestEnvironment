@@ -39,6 +39,7 @@ Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             $script:TestSecret = ConvertTo-TestSecureString -PlainText 'not-a-real-secret'
             Mock Invoke-OneLoginRequest { , @() }
             Mock Export-OneLoginCredential { }
+            Mock Get-TestCredentialRoot { 'TestDrive:/.testenvironment' }
         }
     }
 

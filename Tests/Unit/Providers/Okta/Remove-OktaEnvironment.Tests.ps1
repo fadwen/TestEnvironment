@@ -258,6 +258,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 InModuleScope TestEnvironment {
                     Mock Remove-Item { }
                     Mock Test-Path { $true }
+                    Mock Get-TestCredentialRoot { 'TestDrive:/.testenvironment' }
 
                     $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force -WhatIf -RemoveCredentialFile
 

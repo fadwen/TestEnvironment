@@ -20,11 +20,13 @@ Describe 'Get-AuthentikCredentialPath' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'names the record by the instance host under the user profile' {
+        It 'names the record by the instance host in the shared credential folder' {
             InModuleScope TestEnvironment {
-                $path = Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com:9443/'
-                $path | Should-MatchString '\.testenvironment'
-                (Split-Path $path -Leaf) | Should-Be 'auth.example.com.serviceaccount.json'
+                # Where that folder is belongs to Export-TestCredentialRecord.Tests.ps1.
+                Mock Get-TestCredentialRoot { 'TestDrive:/.testenvironment' }
+
+                Get-AuthentikCredentialPath -BaseUrl 'https://auth.example.com:9443/' |
+                    Should-Be (Join-Path -Path 'TestDrive:/.testenvironment' -ChildPath 'auth.example.com.serviceaccount.json')
             }
         }
 
