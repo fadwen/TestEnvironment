@@ -462,6 +462,7 @@ Describe 'The vault password' -Tag 'Unit', 'Private', 'Security' {
             InModuleScope TestEnvironment -Parameters @{ Command = $Command } {
                 param($Command)
                 Mock Initialize-TestSecretVault { throw 'The link was reached.' }
+                Mock Get-TestCredentialRoot { 'TestDrive:/.testenvironment' }
                 $connection = @{
                     BaseUrl = 'https://lab.example.com'
                     OrgUrl = 'https://lab.example.com'

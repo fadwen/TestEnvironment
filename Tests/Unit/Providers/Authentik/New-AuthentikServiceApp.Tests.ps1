@@ -282,9 +282,14 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             BeforeAll {
                 $script:Shell = [powershell]::Create()
                 $setup = {
-                    param($ManifestPath)
+                    param($ManifestPath, $StandInRoot)
                     Import-Module -Name $ManifestPath
                     & (Get-Module -Name TestEnvironment) {
+                        param($StandInRoot)
+                        # The real folder may hold a person's records. TestDrive is not a drive in this
+                        # runspace, so its path comes in as text.
+                        $script:StandInCredentialRoot = $StandInRoot
+                        function script:Get-TestCredentialRoot { $script:StandInCredentialRoot }
                         function script:Get-AuthentikConnection {
                             @{ BaseUrl = 'https://auth.example.com'; Identity = $script:User; Prefix = 'ZZ-TEST-'
                                 AuthorizationHeader = 'Bearer t'; EmailDomain = 'lab.example.com'
@@ -303,10 +308,12 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                             if ("$Method $Path" -eq $script:Empty) { return [PSCustomObject]@{ detail = 'ok' } }
                             if ($Path -eq '/core/users/service_account/') { return [PSCustomObject]@{ user_pk = 42 } }
                         }
-                    }
+                    } $StandInRoot
                 }
-                $null = $script:Shell.AddScript($setup.ToString()).AddArgument(
-                    (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')).Invoke()
+                $standInRoot = Join-Path -Path $TestDrive -ChildPath '.testenvironment'
+                $manifestPath = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+                $null = $script:Shell.AddScript($setup.ToString()).AddArgument($manifestPath).AddArgument(
+                    $standInRoot).Invoke()
             }
 
             AfterAll {
