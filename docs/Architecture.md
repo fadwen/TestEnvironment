@@ -18,7 +18,8 @@ TestEnvironment/
 │   ├── PingOne/          README.md Private/ Public/ Data/ Tools/ + Initialize.ps1
 │   └── OneLogin/         README.md Private/ Public/ Data/ Tools/ + Initialize.ps1
 ├── Public/               the provider-agnostic surface, which dispatches
-└── Tests/Unit/           Core/, Providers/<name>/, and the module-wide contract
+└── Tests/Unit/           Core/, Public/, Build/, Providers/<name>/, and the
+                          module-wide contract and gates
 ```
 
 ### Where each provider stamps the tag

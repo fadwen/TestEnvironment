@@ -3,8 +3,9 @@
 Part of [TestEnvironment](../README.md).
 
 Pester 6 unit tests live under `Unit\`, mirroring the module's own layout: shared concerns
-under `Core\`, provider-specific ones under `Providers\<name>\`, and the module-wide contract at
-the root. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
+under `Core\`, the shared dispatchers under `Public\`, the build scripts under `Build\`,
+provider-specific ones under `Providers\<name>\`, and the module-wide contract and gates at the
+root. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
 PingOne request and OneLogin request is mocked, so the suite reaches no tenant, no domain, no org, no realm and no
 environment, creates nothing, and is
 safe to run on a workstation. On a GitHub-hosted runner it takes several minutes; the
