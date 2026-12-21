@@ -44,7 +44,7 @@ function Clear-OneLoginConnection {
     [OutputType([void])]
     param()
 
-    $connection = Get-Variable -Name OneLoginConnection -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    $connection = $script:OneLoginConnection
     if ($connection) {
         $connection.AccessToken = $null
         if ($connection.ClientSecret -is [System.Security.SecureString]) {
@@ -52,5 +52,7 @@ function Clear-OneLoginConnection {
         }
     }
 
-    Remove-Variable -Name OneLoginConnection -Scope Script -ErrorAction SilentlyContinue
+    # Set to $null rather than removed: the module assigns it when it loads, and a function that
+    # asks whether there is a connection reads it under strict mode.
+    $script:OneLoginConnection = $null
 }

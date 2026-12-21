@@ -56,3 +56,8 @@ $script:ADRepairStep = @{
         After = @('Users', 'ServiceAccounts', 'Devices')
     }
 }
+
+# The connection, $null until Connect-ADEnvironment sets it. Assigned when the module loads so that a
+# function asking whether there is one reads $null, rather than failing under strict mode on
+# a variable nothing has set. A disconnect sets it back to $null and never removes it.
+$script:ADConnection = $null
