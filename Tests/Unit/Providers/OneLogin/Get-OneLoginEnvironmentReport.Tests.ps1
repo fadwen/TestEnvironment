@@ -29,7 +29,7 @@ Describe 'Get-OneLoginEnvironmentReport' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             # Never the real credential folder.
             Mock Get-OneLoginAppSecretRecord { }
             Mock Get-OneLoginConnection { @{ Subdomain = 'contoso'; AccountId = '123456'; Prefix = 'ZZ-TEST-' } }

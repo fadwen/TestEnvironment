@@ -5,8 +5,6 @@
         Creates Active Directory test service accounts from CSV data
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType('ADTestServiceAccountResult')]
     param(
@@ -312,7 +310,7 @@
                         $script:PasswordExports.Add($passwordExportEntry)
                         $script:ServiceAccountsCreated++
                     } else {
-                        Write-Host ("Would create service account: " +
+                        Write-TestInformation ("Would create service account: " +
                             "$($serviceAccount.SamAccountName)") -ForegroundColor Green
                     }
                 } catch {
@@ -416,34 +414,34 @@
             # this try.
             if (-not $PassThru) {
                 Write-TestMessage -Message "Service Account Creation Summary" -Type Success
-                Write-Host "  Accounts Created: $($results.CreatedAccounts)" -ForegroundColor Green
-                Write-Host "  Accounts Skipped: $($results.SkippedAccounts)" -ForegroundColor Yellow
+                Write-TestInformation "  Accounts Created: $($results.CreatedAccounts)" -ForegroundColor Green
+                Write-TestInformation "  Accounts Skipped: $($results.SkippedAccounts)" -ForegroundColor Yellow
                 if ($results.OwnersUpdated -gt 0) {
-                    Write-Host "  Managers Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+                    Write-TestInformation "  Managers Updated: $($results.OwnersUpdated)" -ForegroundColor Green
                 }
 
                 if ($results.PasswordData.Count -gt 0) {
-                    Write-Host "  Passwords Generated: $($results.PasswordData.Count)" -ForegroundColor Cyan
+                    Write-TestInformation "  Passwords Generated: $($results.PasswordData.Count)" -ForegroundColor Cyan
                     # Where they went, and nothing about a result object: this branch returns
                     # none. The warning from Save-ADTestServiceAccountPassword says what to do
                     # when they went nowhere.
                     if ($kept.Stored) {
-                        Write-Host "  Passwords Stored In Vault: $VaultName" -ForegroundColor Green
+                        Write-TestInformation "  Passwords Stored In Vault: $VaultName" -ForegroundColor Green
                     } elseif ($kept.StoredCount -gt 0) {
                         $partial = "$($kept.StoredCount) of $($results.PasswordData.Count)"
-                        Write-Host "  Passwords Stored In Vault: $VaultName ($partial)" -ForegroundColor Yellow
+                        Write-TestInformation "  Passwords Stored In Vault: $VaultName ($partial)" -ForegroundColor Yellow
                     }
                     if ($passwordFile) {
-                        Write-Host "  Password File (plain text): $passwordFile" -ForegroundColor Yellow
+                        Write-TestInformation "  Password File (plain text): $passwordFile" -ForegroundColor Yellow
                     }
                     if (-not $kept.Kept -and $kept.StoredCount -eq 0) {
-                        Write-Host '  Passwords Kept: none' -ForegroundColor Yellow
+                        Write-TestInformation '  Passwords Kept: none' -ForegroundColor Yellow
                     }
                 }
 
                 if ($results.Errors.Count -gt 0) {
-                    Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red
-                    $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+                    Write-TestInformation "  Errors: $($results.Errors.Count)" -ForegroundColor Red
+                    $results.Errors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
                 }
             }
 

@@ -5,8 +5,6 @@
         Creates Active Directory test device objects from CSV data
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseUsingScopeModifierInNewRunspaces', '',
         Justification = 'Job blocks take param() and bind by -ArgumentList; Using: does not apply.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
@@ -438,21 +436,21 @@
 
             # Display summary
             Write-TestMessage -Message "Device Creation Summary (Batch Mode)" -Type Success
-            Write-Host "  Total Batches: $($results.BatchesProcessed)" -ForegroundColor Cyan
-            Write-Host "  Batch Size: $($results.BatchSize)" -ForegroundColor Cyan
-            Write-Host "  Devices Created: $($results.CreatedDevices)" -ForegroundColor Green
-            Write-Host "  Devices Skipped: $($results.SkippedDevices)" -ForegroundColor Yellow
+            Write-TestInformation "  Total Batches: $($results.BatchesProcessed)" -ForegroundColor Cyan
+            Write-TestInformation "  Batch Size: $($results.BatchSize)" -ForegroundColor Cyan
+            Write-TestInformation "  Devices Created: $($results.CreatedDevices)" -ForegroundColor Green
+            Write-TestInformation "  Devices Skipped: $($results.SkippedDevices)" -ForegroundColor Yellow
             if ($results.OwnersUpdated -gt 0) {
-                Write-Host "  Owners Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+                Write-TestInformation "  Owners Updated: $($results.OwnersUpdated)" -ForegroundColor Green
             }
             if ($results.OwnersNotFound.Count -gt 0) {
-                Write-Host ("  Devices whose owner is not seeded: " +
+                Write-TestInformation ("  Devices whose owner is not seeded: " +
                     "$($results.OwnersNotFound.Count)") -ForegroundColor Yellow
             }
 
             if ($results.Errors.Count -gt 0) {
-                Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red
-                $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+                Write-TestInformation "  Errors: $($results.Errors.Count)" -ForegroundColor Red
+                $results.Errors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
             }
 
         } catch {

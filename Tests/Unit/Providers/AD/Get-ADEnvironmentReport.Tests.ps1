@@ -30,7 +30,7 @@ Describe 'Get-ADEnvironmentReport' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
             $root = 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
             Mock Get-ADOrganizationalUnit { @([PSCustomObject]@{ Name = 'Users'; DistinguishedName = "OU=Users,$root"; Description = 'x'; ProtectedFromAccidentalDeletion = $true }) }

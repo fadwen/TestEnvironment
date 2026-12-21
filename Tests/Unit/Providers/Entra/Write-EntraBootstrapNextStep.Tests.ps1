@@ -3,7 +3,9 @@
 <#
     The banner after an interactive sign-in is where a person reads what to run next. Pinned:
     that it prints the commands of the state it is given, under the names the module exports,
-    and the reason when the tenant could not be read.
+    and the reason when the tenant could not be read. The lines are read from the information
+    stream itself, with -InformationVariable and the output silenced, so this is also where the
+    stream a person's console shows is checked end to end.
 #>
 
 BeforeAll {
@@ -16,25 +18,9 @@ BeforeAll {
     }
 }
 
-AfterAll {
-    # The variables these tests write into the module's scope, which every test file shares,
-    # so that the file the shuffle runs next does not meet them.
-    InModuleScope TestEnvironment {
-        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'HostLines'
-        )
-    }
-}
 
 
 Describe 'Write-EntraBootstrapNextStep' -Tag 'Unit' {
-
-    BeforeEach {
-        InModuleScope TestEnvironment {
-            $script:HostLines = [System.Collections.Generic.List[string]]::new()
-            Mock Write-Host { $script:HostLines.Add([string]$Object) }
-        }
-    }
 
     Context 'Core Functionality' {
 
@@ -47,9 +33,11 @@ Describe 'Write-EntraBootstrapNextStep' -Tag 'Unit' {
                     Commands = @('Connect-TestEnvironment -Provider Entra -TenantId t -UseSecretStore', 'Get-TestServiceApp -TestCredential')
                 }
 
-                Write-EntraBootstrapNextStep -State $state
+                $records = $null
+                Write-EntraBootstrapNextStep -State $state -InformationAction SilentlyContinue -InformationVariable records
 
-                $joined = $script:HostLines -join "`n"
+                @($records).Count | Should-BeGreaterThan 3
+                $joined = @($records | ForEach-Object { "$($_.MessageData)" }) -join "`n"
                 $joined | Should-MatchString 'ZZ-TEST-ServiceApp'
                 $joined | Should-MatchString 'Connect-TestEnvironment -Provider Entra -TenantId t -UseSecretStore'
                 $joined | Should-MatchString 'Get-TestServiceApp -TestCredential'
@@ -66,9 +54,10 @@ Describe 'Write-EntraBootstrapNextStep' -Tag 'Unit' {
                     Commands = @('New-TestServiceApp', 'New-TestServiceApp -Force')
                 }
 
-                Write-EntraBootstrapNextStep -State $state
+                $records = $null
+                Write-EntraBootstrapNextStep -State $state -InformationAction SilentlyContinue -InformationVariable records
 
-                ($script:HostLines -join "`n") | Should-MatchString 'HTTP 403'
+                (@($records | ForEach-Object { "$($_.MessageData)" }) -join "`n") | Should-MatchString 'HTTP 403'
             }
         }
     }

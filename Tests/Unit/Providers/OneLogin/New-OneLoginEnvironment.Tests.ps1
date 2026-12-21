@@ -34,7 +34,7 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-OneLoginConnection { @{ Subdomain = 'contoso'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' } }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
 
             $script:StepOrder = [System.Collections.Generic.List[string]]::new()
             Mock New-OneLoginCustomAttribute { $script:StepOrder.Add('Attributes'); [PSCustomObject]@{ Errors = @() } }
@@ -207,7 +207,7 @@ Describe 'New-OneLoginEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' 
                 @{ Subdomain = 'contoso'; Prefix = 'ZZ-TEST-'; EmailDomain = 'onelogin-lab.example.com' }
             }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Start-Sleep { }
             $script:Held = @{}
             $script:Changed = [System.Collections.Generic.List[string]]::new()

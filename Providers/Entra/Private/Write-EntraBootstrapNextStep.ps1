@@ -46,8 +46,6 @@ function Write-EntraBootstrapNextStep {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'An instruction to the human who just signed in, naming the exact command to run next. It must survive a caller who is piping or suppressing the other streams, and the data is available as an object from Get-EntraBootstrapState.')]
     [CmdletBinding()]
     [OutputType([void])]
     param(
@@ -88,17 +86,17 @@ function Write-EntraBootstrapNextStep {
         'Unknown' { 'If the tenant already has a service app, connect with the record; otherwise create one:' }
     }
 
-    Write-Host ''
-    Write-Host "  $found" -ForegroundColor Green
-    Write-Host "  $instruction" -ForegroundColor Green
-    Write-Host ''
+    Write-TestInformation ''
+    Write-TestInformation "  $found" -ForegroundColor Green
+    Write-TestInformation "  $instruction" -ForegroundColor Green
+    Write-TestInformation ''
     foreach ($command in $State.Commands) {
-        Write-Host "    $command" -ForegroundColor Cyan
+        Write-TestInformation "    $command" -ForegroundColor Cyan
     }
-    Write-Host ''
+    Write-TestInformation ''
     if ($FullAccess) {
-        Write-Host '  Or stay connected as yourself: this session asked for every delegated scope the module' -ForegroundColor DarkGray
-        Write-Host '  needs, so New-TestEnvironment and Remove-TestEnvironment work here too, audited as you.' -ForegroundColor DarkGray
-        Write-Host ''
+        Write-TestInformation '  Or stay connected as yourself: this session asked for every delegated scope the module' -ForegroundColor DarkGray
+        Write-TestInformation '  needs, so New-TestEnvironment and Remove-TestEnvironment work here too, audited as you.' -ForegroundColor DarkGray
+        Write-TestInformation ''
     }
 }

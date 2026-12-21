@@ -5,8 +5,6 @@
         Creates Active Directory test security groups from CSV data
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '',
         Justification = 'Exported name; renaming it would break callers.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
@@ -212,7 +210,7 @@
                     } else {
                         $wouldCreate = 'Would create security group: ' +
                         "$($group.GroupName) in $ouPath"
-                        Write-Host $wouldCreate -ForegroundColor Green
+                        Write-TestInformation $wouldCreate -ForegroundColor Green
                     }
                 } catch {
                     $script:Errors.Add("Group creation error for $($group.GroupName): $($_.Exception.Message)")
@@ -402,19 +400,19 @@
 
             # Display summary
             Write-TestMessage -Message "Security Group Creation Summary" -Type Success
-            Write-Host "  Groups Created: $($results.CreatedGroups)" -ForegroundColor Green
-            Write-Host "  Groups Skipped: $($results.SkippedGroups)" -ForegroundColor Yellow
+            Write-TestInformation "  Groups Created: $($results.CreatedGroups)" -ForegroundColor Green
+            Write-TestInformation "  Groups Skipped: $($results.SkippedGroups)" -ForegroundColor Yellow
             if ($results.OwnersUpdated -gt 0) {
-                Write-Host "  Owners Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+                Write-TestInformation "  Owners Updated: $($results.OwnersUpdated)" -ForegroundColor Green
             }
             if (-not $SkipMemberAssignment) {
-                Write-Host "  Members Added: $($results.MembersAdded)" -ForegroundColor Green
-                Write-Host "  Groups Nested: $($results.GroupsNested)" -ForegroundColor Green
+                Write-TestInformation "  Members Added: $($results.MembersAdded)" -ForegroundColor Green
+                Write-TestInformation "  Groups Nested: $($results.GroupsNested)" -ForegroundColor Green
             }
 
             if ($results.Errors.Count -gt 0) {
-                Write-Host "  Errors: $($results.Errors.Count)" -ForegroundColor Red
-                $results.Errors | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+                Write-TestInformation "  Errors: $($results.Errors.Count)" -ForegroundColor Red
+                $results.Errors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
             }
 
         } catch {

@@ -102,8 +102,6 @@ function Remove-FreeIPAEnvironment {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The teardown summary is written for the person watching; the result object carries the same data.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'attribute',
         Justification = 'Read inside the name-of script block the sweep is handed, which the analyzer does not follow.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
@@ -502,7 +500,7 @@ function Remove-FreeIPAEnvironment {
     $errorCount = @($tracked | ForEach-Object { @($results.$_.Errors).Count } | Measure-Object -Sum).Sum
 
     Write-TestMessage -Message 'Teardown Summary' -Type Header
-    Write-Host "Objects removed: $removedCount" -ForegroundColor Green
+    Write-TestInformation "Objects removed: $removedCount" -ForegroundColor Green
     if ($errorCount -gt 0) {
         Write-Warning "Failures: $errorCount. Inspect the results object with -PassThru."
     }

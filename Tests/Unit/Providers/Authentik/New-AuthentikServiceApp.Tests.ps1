@@ -36,7 +36,7 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             Mock Get-AuthentikConnection {
                 @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; AuthType = 'ApiToken'; Identity = $script:SignedInAs; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]' }
             }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             $script:SignedInAs = 'akadmin'
             Mock Get-AuthentikCredentialPath { Join-Path -Path $TestDrive -ChildPath 'auth.example.com.serviceaccount.json' }
             Mock Export-AuthentikCredential { [PSCustomObject]@{ Path = $Path; Protection = 'DPAPI'; VaultName = $null; SecretName = $null } }

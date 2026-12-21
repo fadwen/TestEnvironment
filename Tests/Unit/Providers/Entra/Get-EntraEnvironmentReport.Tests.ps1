@@ -37,7 +37,7 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; TenantName = 'Contoso Lab'; UpnSuffix = 'lab.example.com' } }
             Mock Get-EntraSeedMarker { [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; UpnSuffix = 'lab.example.com' } }
             $script:Fixture = @{
@@ -205,7 +205,7 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                 InModuleScope TestEnvironment {
                     $script:DenyFirstRole = $true
                     $script:HostLines = [System.Collections.Generic.List[string]]::new()
-                    Mock Write-Host { $script:HostLines.Add([string]$Object) }
+                    Mock Write-TestInformation { $script:HostLines.Add([string]$MessageData) }
 
                     Get-EntraEnvironmentReport -WarningAction SilentlyContinue
 

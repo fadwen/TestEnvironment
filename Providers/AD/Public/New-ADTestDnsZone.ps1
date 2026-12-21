@@ -5,8 +5,6 @@ function New-ADTestDnsZone {
         Creates the seed's own DNS zones and records, so the seeded computers resolve
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'Colour-coded console progress is intentional; results are returned as objects.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType('ADTestDnsZoneResult')]
     param(

@@ -26,7 +26,7 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment {
             Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; AuthType = 'ServiceAccount' } }
             Mock Write-TestMessage { }
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Invoke-FreeIPARequest {
                 switch ($Method) {
                     'idview_show' { [PSCustomObject]@{ result = [PSCustomObject]@{ cn = @('zz-test-legacy-view'); appliedtohosts = @('zz-test-legacy01.zz-test-lab.ipa.example.com') } } }
@@ -211,7 +211,7 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
                 $null = Get-FreeIPAEnvironmentReport
                 @($script:FreeIPAReportSections).Count | Should-BeGreaterThan 0
                 foreach ($section in $script:FreeIPAReportSections) {
-                    Should-Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like "$section (*" }
+                    Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter { $MessageData -like "$section (*" }
                 }
                 $script:FreeIPAReportSections | Should-BeCollection @('Users', 'Groups', 'Hostgroups', 'Hosts', 'Netgroups', 'HbacRules', 'SudoRules', 'Roles', 'PasswordPolicies', 'Services', 'ServiceDelegation', 'IdViews', 'IdOverrides', 'OtpTokens', 'AutomemberRules', 'Automount', 'SelinuxUserMaps', 'CertMapRules', 'CaAcls', 'Certificates', 'DnsZones', 'DnsRecords', 'IdentityProviders')
             }

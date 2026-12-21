@@ -63,8 +63,6 @@ function New-AuthentikEnvironment {
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The step summary is for the person watching; the result carries it for scripts.')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
         Justification = 'Delegated to the step functions, which each call ShouldProcess per object.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
@@ -259,9 +257,9 @@ function New-AuthentikEnvironment {
         $results.Duration = $results.EndTime - $results.StartTime
 
         Write-TestMessage -Message 'Environment Creation Summary' -Type Header
-        Write-Host ("Operations completed: $($results.Summary.SuccessfulOperations)/" +
+        Write-TestInformation ("Operations completed: $($results.Summary.SuccessfulOperations)/" +
             "$($results.Summary.TotalOperations)") -ForegroundColor Green
-        Write-Host "Duration: $($results.Duration.ToString('hh\:mm\:ss'))" -ForegroundColor Green
+        Write-TestInformation "Duration: $($results.Duration.ToString('hh\:mm\:ss'))" -ForegroundColor Green
 
         if ($results.Summary.FailedOperations -gt 0) {
             Write-Warning "Failed operations: $($results.Summary.FailedOperations)"

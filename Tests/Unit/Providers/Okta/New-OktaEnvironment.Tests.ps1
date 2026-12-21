@@ -53,7 +53,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
             Mock Write-TestMessage { }
             # The console lines are not what these tests read, and they bury a failure in the log.
-            Mock Write-Host { }
+            Mock Write-TestInformation { }
             Mock Test-OktaPrerequisite { $true }
 
             # Recorded in a module-scoped list so the ordering can be asserted afterwards.

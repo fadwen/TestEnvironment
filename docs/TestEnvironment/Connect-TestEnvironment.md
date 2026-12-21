@@ -90,7 +90,9 @@ Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp
 ```
 
-Output: The device code to enter, then the connection
+Output: The device code to enter, then the connection. The code has to be seen, so with
+`-InformationAction SilentlyContinue` or `Ignore` the call fails with `DeviceCodeSignInSilenced`
+before any code is requested.
 
 Use case: First run against a new tenant
 

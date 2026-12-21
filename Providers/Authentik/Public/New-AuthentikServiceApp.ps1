@@ -82,8 +82,6 @@ function New-AuthentikServiceApp {
         Justification = 'A file path to a credential record, not a credential.')]
     # The handover banner is an instruction to the person who just bootstrapped, naming the exact
     # command to connect with from now on. It must survive a caller who is capturing the output.
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The handover banner tells the person how to connect; it must survive captured output.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('AuthentikServiceApp')]
     param(
@@ -337,20 +335,20 @@ function New-AuthentikServiceApp {
         Write-Warning $warnings[-1]
     }
 
-    Write-Host ''
-    Write-Host '  Bootstrap complete. From now on, connect as the service account:' -ForegroundColor Green
-    Write-Host ''
+    Write-TestInformation ''
+    Write-TestInformation '  Bootstrap complete. From now on, connect as the service account:' -ForegroundColor Green
+    Write-TestInformation ''
     $command = "    Connect-TestEnvironment -Provider Authentik -BaseUrl $($connection.BaseUrl) -ServiceAccount"
-    Write-Host $command -ForegroundColor Cyan
-    Write-Host ''
+    Write-TestInformation $command -ForegroundColor Cyan
+    Write-TestInformation ''
     if ($UseSecretStore) {
         $note = "    (token in vault '$VaultName'; the account comes from the record at $recordPath)"
-        Write-Host $note -ForegroundColor DarkGray
+        Write-TestInformation $note -ForegroundColor DarkGray
     } else {
         $note = "    (token $($stored.Protection)-protected in the record at $recordPath)"
-        Write-Host $note -ForegroundColor DarkGray
+        Write-TestInformation $note -ForegroundColor DarkGray
     }
-    Write-Host ''
+    Write-TestInformation ''
 
     if ($PassThru) {
         return [PSCustomObject]@{

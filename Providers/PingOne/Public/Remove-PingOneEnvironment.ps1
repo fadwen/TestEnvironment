@@ -71,8 +71,6 @@ function Remove-PingOneEnvironment {
         Get-PingOneEnvironmentReport
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The summary is for the person watching; the result carries it for scripts.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('PingOneTeardownResult')]
     param(
@@ -132,7 +130,7 @@ function Remove-PingOneEnvironment {
         }
 
         if (-not $confirmed) {
-            Write-Host 'Teardown cancelled. Nothing was removed. Pass -Force to remove without being asked.'
+            Write-TestInformation 'Teardown cancelled. Nothing was removed. Pass -Force to remove without being asked.'
             if ($PassThru) { return (& $buildResult $true) }
             return
         }
@@ -162,7 +160,7 @@ function Remove-PingOneEnvironment {
 
     # --- 1. Applications -------------------------------------------------------------------
     if ($Keep -notcontains 'Applications') {
-        Write-Host 'Removing applications'
+        Write-TestInformation 'Removing applications'
         foreach ($application in (Get-PingOneSeededObject -Type Applications -Connection $connection)) {
             & $delete 'Applications' "applications/$($application.id)" $application.name
         }
@@ -170,7 +168,7 @@ function Remove-PingOneEnvironment {
 
     # --- 2. Resources ----------------------------------------------------------------------
     if ($Keep -notcontains 'Resources') {
-        Write-Host 'Removing resources'
+        Write-TestInformation 'Removing resources'
         foreach ($resource in (Get-PingOneSeededObject -Type Resources -Connection $connection)) {
             & $delete 'Resources' "resources/$($resource.id)" $resource.name
         }
@@ -178,7 +176,7 @@ function Remove-PingOneEnvironment {
 
     # --- 3. Users --------------------------------------------------------------------------
     if ($Keep -notcontains 'Users') {
-        Write-Host 'Removing users'
+        Write-TestInformation 'Removing users'
         foreach ($user in (Get-PingOneSeededObject -Type Users -Connection $connection)) {
             & $delete 'Users' "users/$($user.id)" $user.username
         }
@@ -186,7 +184,7 @@ function Remove-PingOneEnvironment {
 
     # --- 4. Groups -------------------------------------------------------------------------
     if ($Keep -notcontains 'Groups') {
-        Write-Host 'Removing groups'
+        Write-TestInformation 'Removing groups'
         foreach ($group in (Get-PingOneSeededObject -Type Groups -Connection $connection)) {
             & $delete 'Groups' "groups/$($group.id)" $group.name
         }
@@ -200,7 +198,7 @@ function Remove-PingOneEnvironment {
             $errors.Add(('Populations were not removed: -Keep Users leaves them holding people, ' +
                     'and PingOne only deletes an empty population.'))
         } else {
-            Write-Host 'Removing populations'
+            Write-TestInformation 'Removing populations'
             foreach ($population in (Get-PingOneSeededObject -Type Populations -Connection $connection)) {
                 & $delete 'Populations' "populations/$($population.id)" $population.name
             }
@@ -213,7 +211,7 @@ function Remove-PingOneEnvironment {
         if ($Keep -contains 'Users') {
             $errors.Add('Custom attributes were not removed: -Keep Users leaves people holding values in them.')
         } else {
-            Write-Host 'Removing custom attributes'
+            Write-TestInformation 'Removing custom attributes'
             foreach ($attribute in (Get-PingOneSeededObject -Type Attributes -Connection $connection)) {
                 & $delete 'Attributes' "schemas/$($attribute.SchemaId)/attributes/$($attribute.id)" $attribute.name
             }
@@ -223,9 +221,9 @@ function Remove-PingOneEnvironment {
     $result = & $buildResult $false
 
     Write-TestMessage -Message 'Teardown Summary' -Type Header
-    Write-Host ("Objects removed: {0}" -f $result.TotalRemoved)
-    foreach ($type in $removed.Keys) { Write-Host ("  {0,-13} {1}" -f $type, $removed[$type]) }
-    foreach ($message in $errors) { Write-Host ("  ! {0}" -f $message) }
+    Write-TestInformation ("Objects removed: {0}" -f $result.TotalRemoved)
+    foreach ($type in $removed.Keys) { Write-TestInformation ("  {0,-13} {1}" -f $type, $removed[$type]) }
+    foreach ($message in $errors) { Write-TestInformation ("  ! {0}" -f $message) }
 
     if ($PassThru) { return $result }
 }

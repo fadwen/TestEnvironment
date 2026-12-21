@@ -849,6 +849,34 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ($held -join ', ') | Should-Be ''
     }
 
+    It 'prints for a person through Write-TestInformation and never calls Write-Host' {
+        # Write-Host cannot be silenced by the caller (ERR-31). Every line for a person goes through
+        # Write-TestInformation, which shows it unless the command was given -InformationAction.
+        # Read from the syntax tree, so a comment or a string that names the cmdlet is not a call.
+        $files = @(
+            Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Core') -Filter *.ps1 -File
+            Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Public') -Filter *.ps1 -File
+            Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Providers') -Filter *.ps1 -File -Recurse
+            Get-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')
+        )
+        $files.Count | Should-BeGreaterThan 50
+
+        $calls = @(
+            foreach ($file in $files) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $found = $ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -in 'Write-Host', 'Microsoft.PowerShell.Utility\Write-Host'
+                    }, $true)
+                foreach ($call in $found) {
+                    '{0}:{1}' -f $file.FullName.Substring($script:ModuleRoot.Length + 1), $call.Extent.StartLineNumber
+                }
+            }
+        )
+        ($calls -join ', ') | Should-Be ''
+    }
+
     It 'never removes a provider connection, so a check for one after a disconnect reads $null' {
         # The load test above proves every connection starts assigned. A Remove-Variable anywhere
         # after that undoes it, and the next check under strict mode fails instead of answering

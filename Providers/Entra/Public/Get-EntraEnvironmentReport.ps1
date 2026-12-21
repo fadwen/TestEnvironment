@@ -57,8 +57,6 @@
         LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
     #>
 
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The console format exists to be read by a person at the console.')]
     [CmdletBinding()]
     [OutputType('EntraEnvironmentReport')]
     param(
@@ -372,40 +370,40 @@
 
     if ($OutputFormat -eq 'Console') {
         Write-TestMessage -Message "Entra test environment in $($report.TenantName) ($($report.TenantId))" -Type Header
-        Write-Host "Prefix $($report.Prefix) on $($report.UpnSuffix)"
-        Write-Host ''
+        Write-TestInformation "Prefix $($report.Prefix) on $($report.UpnSuffix)"
+        Write-TestInformation ''
         foreach ($property in $report.Counts.PSObject.Properties) {
-            Write-Host ('  {0,-26} {1}' -f $property.Name, $property.Value)
+            Write-TestInformation ('  {0,-26} {1}' -f $property.Name, $property.Value)
         }
         foreach ($name in 'ServicePrincipals', 'GuestsByUserType', 'GuestsByExternalUpn', 'GuestsPendingAcceptance') {
-            Write-Host ('  {0,-26} {1}' -f $name, $report.$name)
+            Write-TestInformation ('  {0,-26} {1}' -f $name, $report.$name)
         }
         $assigned = if ($null -eq $report.RoleAssignments) { 'unknown' } else { $report.RoleAssignments }
-        Write-Host ('  {0,-26} {1}' -f 'RoleAssignments', $assigned)
+        Write-TestInformation ('  {0,-26} {1}' -f 'RoleAssignments', $assigned)
         $eligible = if ($null -eq $report.RoleEligibilityCount) { 'unknown' } else { $report.RoleEligibilityCount }
-        Write-Host ('  {0,-26} {1}' -f 'RoleEligibilities', $eligible)
-        Write-Host ''
-        Write-Host 'Users'
+        Write-TestInformation ('  {0,-26} {1}' -f 'RoleEligibilities', $eligible)
+        Write-TestInformation ''
+        Write-TestInformation 'Users'
         foreach ($u in $report.Users) {
-            Write-Host ('  {0,-40} enabled={1,-5} manager={2}' -f $u.DisplayName, $u.Enabled, $(if ($u.Manager) { $u.Manager } else { '(none)' }))
-            foreach ($licence in $u.Licenses) { Write-Host "      licence: $licence" }
+            Write-TestInformation ('  {0,-40} enabled={1,-5} manager={2}' -f $u.DisplayName, $u.Enabled, $(if ($u.Manager) { $u.Manager } else { '(none)' }))
+            foreach ($licence in $u.Licenses) { Write-TestInformation "      licence: $licence" }
         }
-        Write-Host ''
-        Write-Host 'Groups'
+        Write-TestInformation ''
+        Write-TestInformation 'Groups'
         foreach ($g in $report.Groups) {
-            Write-Host ('  {0,-40} {1,-9} direct={2,-3} transitive={3,-3}{4}' -f
+            Write-TestInformation ('  {0,-40} {1,-9} direct={2,-3} transitive={3,-3}{4}' -f
                 $g.DisplayName, $g.Membership, $g.DirectMembers, $g.TransitiveMembers,
                 $(if ($g.Licenses) { " licences=$($g.Licenses -join ',')" } else { '' }))
         }
-        Write-Host ''
-        Write-Host 'Applications'
+        Write-TestInformation ''
+        Write-TestInformation 'Applications'
         foreach ($a in $report.Applications) {
-            Write-Host ('  {0,-40} sp={1,-5} assignments={2}' -f $a.DisplayName, $a.HasServicePrincipal, $a.AssignmentCount)
+            Write-TestInformation ('  {0,-40} sp={1,-5} assignments={2}' -f $a.DisplayName, $a.HasServicePrincipal, $a.AssignmentCount)
         }
-        Write-Host ''
-        Write-Host 'Conditional Access policies'
+        Write-TestInformation ''
+        Write-TestInformation 'Conditional Access policies'
         foreach ($p in $report.Policies) {
-            Write-Host ('  {0,-46} {1}' -f $p.DisplayName, $p.State)
+            Write-TestInformation ('  {0,-46} {1}' -f $p.DisplayName, $p.State)
         }
     } else {
         $reportArgs = @{

@@ -106,8 +106,6 @@
 
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     [OutputType('EntraServiceApp')]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
-        Justification = 'The handover banner is an instruction to the human who just authorised the bootstrap, telling them the exact command to connect with from now on. It is deliberately not part of the output object, which -PassThru already carries, and it must survive a caller who is piping or suppressing the other streams.')]
     param(
         [Parameter()]
         [ValidateNotNullOrEmpty()]
@@ -600,19 +598,19 @@
             "takes a few minutes to publish a new credential. Try connecting with the thumbprint below shortly.")
     }
 
-    Write-Host ''
-    Write-Host '  Bootstrap complete. From now on, connect app-only:' -ForegroundColor Green
-    Write-Host ''
+    Write-TestInformation ''
+    Write-TestInformation '  Bootstrap complete. From now on, connect app-only:' -ForegroundColor Green
+    Write-TestInformation ''
     if ($keyProtection -eq 'SecretStore') {
-        Write-Host "    Connect-TestEnvironment -Provider Entra -TenantId $($connection.TenantId) -UseSecretStore" -ForegroundColor Cyan
-        Write-Host ''
-        Write-Host "    (private key in vault '$VaultName'; the client id and thumbprint come from the record)" -ForegroundColor DarkGray
+        Write-TestInformation "    Connect-TestEnvironment -Provider Entra -TenantId $($connection.TenantId) -UseSecretStore" -ForegroundColor Cyan
+        Write-TestInformation ''
+        Write-TestInformation "    (private key in vault '$VaultName'; the client id and thumbprint come from the record)" -ForegroundColor DarkGray
     } else {
-        Write-Host "    Connect-TestEnvironment -Provider Entra -TenantId $($connection.TenantId) ``" -ForegroundColor Cyan
-        Write-Host "        -ClientId $($application.appId) ``" -ForegroundColor Cyan
-        Write-Host "        -CertificateThumbprint $storedThumbprint" -ForegroundColor Cyan
+        Write-TestInformation "    Connect-TestEnvironment -Provider Entra -TenantId $($connection.TenantId) ``" -ForegroundColor Cyan
+        Write-TestInformation "        -ClientId $($application.appId) ``" -ForegroundColor Cyan
+        Write-TestInformation "        -CertificateThumbprint $storedThumbprint" -ForegroundColor Cyan
     }
-    Write-Host ''
+    Write-TestInformation ''
 
     if ($PassThru) {
         return [PSCustomObject]@{
