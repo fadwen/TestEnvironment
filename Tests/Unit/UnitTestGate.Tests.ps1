@@ -428,6 +428,7 @@ foreach ($item in $Leave) {
     Worker = $workerHome
     Module = $moduleHome
     Marker = $env:TESTENVIRONMENT_UNIT_PROFILE
+    Location = (Get-Location).ProviderPath
     Leave = @($Leave)
 } | Export-Clixml -LiteralPath $ReportPath
 'result from the probe'
@@ -458,6 +459,26 @@ if ($Fail) {
             $seen.Module | Should-Be $run.StandInProfile
             $seen.Marker | Should-Be $run.StandInProfile
             Test-Path -LiteralPath $run.StandInProfile | Should-BeFalse
+        }
+
+        It 'starts the process in the location of the caller, not in its working directory' {
+            # The process's own working directory stays where it was; only the location moves.
+            $location = Join-Path -Path $TestDrive -ChildPath 'here'
+            $null = New-Item -Path $location -ItemType Directory -Force
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-location.xml'
+
+            Push-Location -LiteralPath $location
+            try {
+                $run = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter @{
+                    ReportPath = $report
+                }
+            } finally {
+                Pop-Location
+            }
+            $seen = Import-Clixml -LiteralPath $report
+
+            $run.ExitCode | Should-Be 0
+            $seen.Location | Should-Be (Convert-Path -LiteralPath $location)
         }
 
         It 'changes neither $HOME nor the environment of the process that calls it' {

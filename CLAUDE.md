@@ -848,15 +848,15 @@ and process the tests start, an `Invoke-TestParallel` worker among them, so noth
 `$HOME`, which STY-13 forbids. The process that started the run fails it through
 `Get-UnitTestProfileFailure` when anything was written into that folder, apart from the folders
 PowerShell keeps its own startup, telemetry and module cache files in and the one PowerShellGet makes
-when it is loaded, or when the folder could not be removed. The parameters reach the new process serialized in its environment, because a command
-line given to `-File` cannot carry an array such as `-TagFilter`, and `-PassThru` returns a
-deserialized copy of the result. The module derives
+when it is loaded, or when the folder could not be removed. The new process starts in the caller's
+current location, so a relative `-Path` names the same tests in both. The parameters reach it
+serialized in its environment, because a command line given to `-File` cannot carry an array such
+as `-TagFilter`, and `-PassThru` returns a deserialized copy of the result. The module derives
 `~/.testenvironment`, and the legacy folders beside it, from `$HOME`, and the folder holds a
 person's credential records. Before the backstop each suite that reached a credential path stubbed
 `Get-TestCredentialRoot` itself, and one that forgot created the real folder on a fresh runner and
 read it on a workstation (#401). The stubs stay, because a suite run alone through `Invoke-Pester`
-has no backstop. `$HOME` is read-only, and `Set-Variable -Force` in the global scope is what changes
-it for the module's functions, on both editions.
+has no backstop.
 
 No test prints a `WARNING:` line, and `Invoke-UnitTest.ps1` fails a run in which one does, through
 `Get-UnitTestWarningFailure` in `Tests/Helpers/UnitTestGate.ps1`; the runner's own over-budget
