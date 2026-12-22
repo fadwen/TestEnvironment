@@ -530,14 +530,15 @@ function Invoke-UnitTestInStandInProfile {
     Runs a script in a new process whose profile is an empty folder of its own.
 
     .DESCRIPTION
-    Creates an empty folder under the temporary path and runs the script in a new process of the
-    running PowerShell, whose environment names that folder as the profile: USERPROFILE and HOME,
-    and HOMEDRIVE and HOMEPATH on Windows. PowerShell takes $HOME from those when it starts, and so
-    does every runspace, job and process the script starts in turn, an Invoke-TestParallel worker
-    among them, so nothing the script runs can reach the profile of the person who runs it. The
-    module derives ~/.testenvironment, which holds that person's credential records, from $HOME.
-    Nothing in this process changes: $HOME is not assigned, and the environment is changed for the
-    new process only.
+    Creates a folder under the temporary path and runs the script in a new process of the running
+    PowerShell, whose environment names that folder as the profile: USERPROFILE and HOME, and
+    HOMEDRIVE, HOMEPATH, LOCALAPPDATA and APPDATA on Windows. On Windows the folder holds the empty
+    AppData and Documents folders every profile has, and nothing else. PowerShell takes $HOME from
+    those when it starts, and so does every runspace, job and process the script starts in turn, an
+    Invoke-TestParallel worker among them, so nothing the script runs can reach the profile of the
+    person who runs it. The module derives ~/.testenvironment, which holds that person's credential
+    records, from $HOME. Nothing in this process changes: $HOME is not assigned, and the
+    environment is changed for the new process only.
 
     The parameters reach the script serialized, through the environment of the new process, because
     a command line passed to -File cannot carry an array. The new process also finds the folder in
@@ -591,6 +592,21 @@ function Invoke-UnitTestInStandInProfile {
     $profileName = 'TestEnvironment-profile-{0}' -f [guid]::NewGuid().ToString('N')
     $standInProfile = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath $profileName
     $null = New-Item -Path $standInProfile -ItemType Directory -WhatIf:$false
+    # Windows resolves a profile's known folders under USERPROFILE, and Windows PowerShell answers an
+    # empty path for one that does not exist: the SecretStore file path loses its root, and Start-Job
+    # fails to find its persistence path. A real profile always has these three.
+    $onWindows = $PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows
+    $knownFolder = @{}
+    if ($onWindows) {
+        $knownFolder = [ordered]@{
+            LOCALAPPDATA = Join-Path -Path $standInProfile -ChildPath 'AppData\Local'
+            APPDATA = Join-Path -Path $standInProfile -ChildPath 'AppData\Roaming'
+            Documents = Join-Path -Path $standInProfile -ChildPath 'Documents'
+        }
+        foreach ($folder in $knownFolder.Values) {
+            $null = New-Item -Path $folder -ItemType Directory -Force -WhatIf:$false
+        }
+    }
 
     # The script finds its parameters, its path and where to write its output in the environment, so
     # the command line holds no value that would need quoting for the edition that reads it, and the
@@ -620,6 +636,13 @@ function Invoke-UnitTestInStandInProfile {
     if ($profileRoot -match '^[A-Za-z]:\\$') {
         $variable['HOMEDRIVE'] = $profileRoot.TrimEnd('\')
         $variable['HOMEPATH'] = $standInProfile.Substring($profileRoot.Length - 1)
+    }
+    # The two that also have a variable of their own name the stand-in's folders too, so code that
+    # reads the variable rather than asking Windows finds the same place.
+    foreach ($name in 'LOCALAPPDATA', 'APPDATA') {
+        if ($knownFolder.Contains($name)) {
+            $variable[$name] = $knownFolder[$name]
+        }
     }
     $variable['TESTENVIRONMENT_UNIT_PROFILE'] = $standInProfile
     $variable['TESTENVIRONMENT_UNIT_SCRIPT'] = $ScriptPath

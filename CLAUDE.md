@@ -842,8 +842,11 @@ added without one.
 
 Nor does it reach the profile of the person who runs it. `Invoke-UnitTest.ps1` runs itself again
 in a new process of the same PowerShell, through `Invoke-UnitTestInStandInProfile`, with
-`USERPROFILE`, `HOME`, `HOMEDRIVE` and `HOMEPATH` of that process naming an empty folder under the
-temporary path. PowerShell takes `$HOME` from those when it starts, and so does every runspace, job
+`USERPROFILE`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `LOCALAPPDATA` and `APPDATA` of that process naming a
+folder under the temporary path. On Windows the folder holds the empty `AppData` and `Documents`
+folders every profile has, because Windows resolves those under `USERPROFILE` and Windows PowerShell
+answers an empty path for one that does not exist: the SecretStore file path lost its root and
+`Start-Job` found no persistence path. PowerShell takes `$HOME` from those when it starts, and so does every runspace, job
 and process the tests start, an `Invoke-TestParallel` worker among them, so nothing has to assign
 `$HOME`, which STY-13 forbids. The process that started the run fails it through
 `Get-UnitTestProfileFailure` when anything was written into that folder, apart from the folders
