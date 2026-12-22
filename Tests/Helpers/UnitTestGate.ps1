@@ -610,6 +610,9 @@ function Invoke-UnitTestInStandInProfile {
     $start.FileName = (Get-Process -Id $PID).Path
     $start.Arguments = "-NoProfile -Command `"$command`""
     $start.UseShellExecute = $false
+    # A process starts in its parent's working directory, which Set-Location does not change, so a
+    # relative path given to the script would otherwise name what is under another folder.
+    $start.WorkingDirectory = (Get-Location -PSProvider FileSystem).ProviderPath
     $variable = $start.EnvironmentVariables
     $variable['USERPROFILE'] = $standInProfile
     $variable['HOME'] = $standInProfile
