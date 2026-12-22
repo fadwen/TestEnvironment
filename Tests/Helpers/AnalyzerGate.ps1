@@ -248,16 +248,29 @@ function Invoke-RepositoryAnalysis {
     there, with no error even under -ErrorAction Stop. Each path is therefore escaped, or a file
     in such a folder would be left out of a run that then says clean.
 
+    With -LayoutSettings, the files outside the Tests folder of -Path are analyzed a second time
+    with that settings file, in the same attempt, so a layout finding fails the run as any other
+    does. The test suites are left out of that pass until they are laid out as well (#100).
+
     .PARAMETER Path
     The folder to analyze.
 
     .PARAMETER MaximumAttempts
     How many times to run the analyzer when it fails with an error of its own.
 
+    .PARAMETER LayoutSettings
+    The path of a PSScriptAnalyzer settings file with the layout rules, Tests/LayoutRules.psd1.
+    When it is omitted, only the default rules run.
+
     .EXAMPLE
     Invoke-RepositoryAnalysis -Path $repositoryRoot -MaximumAttempts 3
 
     Analyzes the repository's files, up to three times if the analyzer itself fails.
+
+    .EXAMPLE
+    Invoke-RepositoryAnalysis -Path $repositoryRoot -LayoutSettings $layoutPath
+
+    Analyzes every file with the default rules, and the module code with the layout rules too.
 
     .INPUTS
     None.
@@ -273,21 +286,42 @@ function Invoke-RepositoryAnalysis {
 
         [Parameter()]
         [ValidateRange(1, 10)]
-        [int]$MaximumAttempts = 3
+        [int]$MaximumAttempts = 3,
+
+        [Parameter()]
+        [string]$LayoutSettings
     )
 
     try {
-        $targets = @(Get-AnalyzerTarget -Path $Path -ErrorAction Stop |
-                ForEach-Object { [System.Management.Automation.WildcardPattern]::Escape($_) })
+        $files = @(Get-AnalyzerTarget -Path $Path -ErrorAction Stop)
+        $layoutFile = $null
+        if (-not [string]::IsNullOrWhiteSpace($LayoutSettings)) {
+            $layoutFile = Convert-Path -LiteralPath $LayoutSettings.Trim() -ErrorAction Stop
+        }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    $root = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+    $testsFolder = [System.IO.Path]::Combine($root, 'Tests') + [System.IO.Path]::DirectorySeparatorChar
+    $targets = @(foreach ($file in $files) { [System.Management.Automation.WildcardPattern]::Escape($file) })
+    $layoutTargets = @(
+        foreach ($file in $files) {
+            $inTests = $file.StartsWith($testsFolder, [System.StringComparison]::OrdinalIgnoreCase)
+            if ($null -ne $layoutFile -and -not $inTests) {
+                [System.Management.Automation.WildcardPattern]::Escape($file)
+            }
+        }
+    )
 
     $analyze = {
         # -ErrorAction Stop makes an error inside the analyzer throw, which is what tells the
         # gate to run it again rather than to take an incomplete list of findings as the answer.
         $severity = 'Error', 'Warning', 'ParseError'
         $targets | Invoke-ScriptAnalyzer -Severity $severity -ErrorAction Stop
+        if ($layoutTargets.Count -gt 0) {
+            $layoutTargets | Invoke-ScriptAnalyzer -Settings $layoutFile -Severity $severity -ErrorAction Stop
+        }
     }
     Invoke-AnalyzerWithRetry -Analyze $analyze -MaximumAttempts $MaximumAttempts
 }
