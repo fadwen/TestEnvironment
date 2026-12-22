@@ -248,6 +248,11 @@ All notable changes to this module are recorded here. Format follows
   makes the suite much slower rather than every slowdown. A run that fails the budget or the
   coverage floor reports every figure it measured before it fails. `-DurationBudget` sets another
   budget, and 0 turns the check off. (#76, #172, #246)
+- **The unit run fails on an error record that a test let through.** Seven test files printed the
+  errors they provoke on purpose, so a run that passed showed error lines that read as failures and
+  could hide a real one. They now capture those errors and assert them, and
+  `Tests/Invoke-UnitTest.ps1` fails a run in which an error record reaches the console, as it
+  already did for a warning, printing each one with the test file and line that wrote it. (#399)
 - **The analyzer step tells a finding from the analyzer failing.** PSScriptAnalyzer once ended a
   CI run with an error of its own and no finding. `Tests/Invoke-ScriptAnalysis.ps1`, which the
   workflow now calls, runs the analyzer again when that happens, three times at most, and never

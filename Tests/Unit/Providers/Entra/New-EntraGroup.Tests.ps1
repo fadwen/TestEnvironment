@@ -294,9 +294,14 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                             })
                     }
 
-                    New-EntraGroup -ErrorAction SilentlyContinue | Out-Null
+                    # The step writes its refusal with -ErrorAction Continue whatever the caller
+                    # asks, so the test takes it from the output, where it is not printed.
+                    $refusals = @(New-EntraGroup -ErrorAction SilentlyContinue 2>&1 |
+                            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 
                     $script:CreateBodies.Count | Should-Be 0
+                    $refusals | Should-BeCollection -Count 1
+                    "$($refusals[0])" | Should-BeLikeString "*'dyn-danger'*does not scope itself to the seed prefix*"
                 }
             }
         }
@@ -371,8 +376,11 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                             })
                     }
 
-                    New-EntraGroup -ErrorAction SilentlyContinue | Out-Null
+                    $refusals = @(New-EntraGroup -ErrorAction SilentlyContinue 2>&1 |
+                            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                     $script:CreateBodies.Count | Should-Be 0
+                    $refusals | Should-BeCollection -Count 1
+                    "$($refusals[0])" | Should-BeLikeString "Group 'dl' declares GroupKind 'Distribution'*"
                 }
             }
         }

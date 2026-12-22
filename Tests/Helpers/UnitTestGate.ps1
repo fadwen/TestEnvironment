@@ -299,6 +299,68 @@ function Get-UnitTestDurationVerdict {
 }
 
 
+function Format-UnitTestListFailure {
+    <#
+    .SYNOPSIS
+    Writes the failure message of a gate that lists what a run let through.
+
+    .DESCRIPTION
+    The gates that fail a run for stray output share one shape: a lead that counts the items, the
+    first ten of them joined with ' | ', how many more there were, and a sentence on what to do.
+    This is the one place that shape is written, so a change to the cap or the separator applies
+    to every gate. An item with no text, such as a warning written with an empty message, is named
+    as (no message), so that it is counted and seen. Returns $null when there are no items.
+
+    .PARAMETER Item
+    The items to name, as text. An empty string is allowed.
+
+    .PARAMETER Lead
+    The text before the list, with {0} where the count of items goes.
+
+    .PARAMETER Advice
+    The sentence after the list, saying what a test does instead.
+
+    .EXAMPLE
+    Format-UnitTestListFailure -Item 'a', 'b' -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+    Returns 'Tests wrote 2 thing(s): a | b. Do not.'
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [AllowEmptyString()]
+        [string[]]$Item,
+
+        [Parameter(Mandatory)]
+        [string]$Lead,
+
+        [Parameter(Mandatory)]
+        [string]$Advice
+    )
+
+    if ($Item.Count -eq 0) {
+        return $null
+    }
+
+    $shown = @($Item | Select-Object -First 10 | ForEach-Object {
+            if ([string]::IsNullOrEmpty($_)) { '(no message)' } else { $_ }
+        })
+    $text = ($Lead -f $Item.Count) + ': ' + ($shown -join ' | ')
+    if ($Item.Count -gt 10) {
+        $text += " | and $($Item.Count - 10) more"
+    }
+    $text + '. ' + $Advice
+}
+
+
 function Get-UnitTestWarningFailure {
     <#
     .SYNOPSIS
@@ -337,26 +399,69 @@ function Get-UnitTestWarningFailure {
     $messages = @($Warning | Where-Object { $null -ne $_ } | ForEach-Object {
             if ($_ -is [System.Management.Automation.WarningRecord]) { $_.Message } else { "$_" }
         })
-    if ($messages.Count -eq 0) {
-        return $null
+    $failureParameters = @{
+        Item = $messages
+        Lead = 'Tests wrote {0} warning(s) that nothing asserted or silenced'
+        Advice = 'A test that expects a warning captures it with -WarningVariable and ' +
+            '-WarningAction SilentlyContinue together and asserts it; any other call that warns ' +
+            'passes -WarningAction SilentlyContinue.'
     }
+    Format-UnitTestListFailure @failureParameters
+}
 
-    $shown = $messages | Select-Object -First 10
-    $text = "Tests wrote $($messages.Count) warning(s) that nothing asserted or silenced: " +
-        ($shown -join ' | ')
-    if ($messages.Count -gt 10) {
-        $text += " | and $($messages.Count - 10) more"
+
+function Get-UnitTestErrorFailure {
+    <#
+    .SYNOPSIS
+    Fails a run in which a test let an error record reach the console.
+
+    .DESCRIPTION
+    An error a test provokes on purpose and does not capture reaches the error stream of
+    Invoke-Pester and is printed in a run that passes, where it reads as a failure and hides a
+    stray error printed by another test. A test that expects an error captures it, by merging the
+    error stream into its output with 2>&1 or with -ErrorAction SilentlyContinue and
+    -ErrorVariable, and asserts it; any other error record fails the run. Returns the failure
+    message, naming the first ten errors and how many more there were, or $null when there were
+    none.
+
+    .PARAMETER ErrorRecord
+    The error records the run let through, or their messages.
+
+    .EXAMPLE
+    Get-UnitTestErrorFailure -ErrorRecord $run.Errors
+
+    Returns $null for an empty list, and a message naming the errors otherwise.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [AllowNull()]
+        [object[]]$ErrorRecord
+    )
+
+    $messages = @($ErrorRecord | Where-Object { $null -ne $_ } | ForEach-Object { "$_" })
+    $failureParameters = @{
+        Item = $messages
+        Lead = 'Tests let {0} error record(s) reach the console'
+        Advice = 'A test that provokes an error captures it, with 2>&1 or with -ErrorAction ' +
+            'SilentlyContinue and -ErrorVariable, and asserts it.'
     }
-    $text + '. A test that expects a warning captures it with -WarningVariable and ' +
-        '-WarningAction SilentlyContinue together and asserts it; any other call that warns passes ' +
-        '-WarningAction SilentlyContinue.'
+    Format-UnitTestListFailure @failureParameters
 }
 
 
 function Invoke-UnitTestRun {
     <#
     .SYNOPSIS
-    Runs the unit tests under Stop and collects the warnings that no test silenced.
+    Runs the unit tests under Stop and keeps the stray warnings and errors.
 
     .DESCRIPTION
     Runs the script block through Invoke-UnitTestUnderStop with its warning stream merged into its
@@ -364,9 +469,13 @@ function Invoke-UnitTestRun {
     -WarningAction SilentlyContinue never gets there. -WarningVariable is not used for this,
     because it also records the warnings a test silenced. Each warning is written again as it
     arrives, so it is printed beside the test file that wrote it, and kept for
-    Get-UnitTestWarningFailure. The block runs with warnings on, whatever -WarningAction this
-    call is given; that parameter governs only the warnings written again. Everything else the
-    block writes is the result; the last object wins, as Invoke-Pester writes one.
+    Get-UnitTestWarningFailure. The error stream is merged the same way: an error record that a
+    test did not capture is printed as an information line, with the test file and line that
+    wrote it, and kept for Get-UnitTestErrorFailure. It is not written again as an error, which
+    under the runner's preference of Stop would end the run at the first one. The block runs
+    with warnings on, whatever -WarningAction this call is given; that parameter governs only the
+    warnings written again. Everything else the block writes is the result; the last object
+    wins, as Invoke-Pester writes one.
 
     .PARAMETER ScriptBlock
     The work to run, usually the call to Invoke-Pester.
@@ -374,13 +483,15 @@ function Invoke-UnitTestRun {
     .EXAMPLE
     $run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
 
-    Runs Pester; $run.Result is its result and $run.Warnings the warnings its tests let through.
+    Runs Pester; $run.Result is its result, and $run.Warnings and $run.Errors the warnings and
+    errors its tests let through.
 
     .INPUTS
     None.
 
     .OUTPUTS
-    TestEnvironment.Tests.UnitTestRun. Result, and Warnings as WarningRecord objects.
+    TestEnvironment.Tests.UnitTestRun. Result, Warnings as WarningRecord objects, and Errors as
+    ErrorRecord objects.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.UnitTestRun')]
@@ -392,7 +503,7 @@ function Invoke-UnitTestRun {
     # Taken into a variable of another name and closed over, because Invoke-UnitTestUnderStop has
     # a parameter named ScriptBlock that the wrapper would otherwise find first.
     $work = $ScriptBlock
-    $merged = { & $work 3>&1 }.GetNewClosure()
+    $merged = { & $work 2>&1 3>&1 }.GetNewClosure()
 
     # The block finds its warning preference in this scope, where -WarningAction on this call has
     # set it. It is turned on for the block, so a warning a test did not silence itself always
@@ -402,11 +513,18 @@ function Invoke-UnitTestRun {
     Set-Variable -Name 'WarningPreference' -Value 'Continue'
 
     $warnings = [System.Collections.Generic.List[System.Management.Automation.WarningRecord]]::new()
-    # Streamed, so each warning is written as it arrives; anything else passes on to $output.
+    $errors = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+    # Streamed, so each record is written as it arrives; anything else passes on to $output.
     $output = @(Invoke-UnitTestUnderStop -ScriptBlock $merged | ForEach-Object {
             if ($_ -is [System.Management.Automation.WarningRecord]) {
                 $warnings.Add($_)
                 Write-Warning -Message $_.Message -WarningAction $writeAction
+            } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
+                $errors.Add($_)
+                $source = @("$($_.ScriptStackTrace)" -split '\r?\n' |
+                        Where-Object { $_ -like '*.Tests.ps1: line *' } | Select-Object -First 1)
+                $where = if ($source.Count -gt 0) { " ($($source[0] -replace '^at [^,]*, ', ''))" } else { '' }
+                Write-Information -MessageData "ERROR: $_$where"
             } else {
                 $_
             }
@@ -420,6 +538,7 @@ function Invoke-UnitTestRun {
         PSTypeName = 'TestEnvironment.Tests.UnitTestRun'
         Result = $result
         Warnings = $warnings.ToArray()
+        Errors = $errors.ToArray()
     }
 }
 

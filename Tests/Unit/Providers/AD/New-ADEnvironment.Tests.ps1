@@ -404,13 +404,17 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                             ErrorVariable = 'errorsSeen'
                             WarningAction = 'SilentlyContinue'
                         }
-                        New-ADEnvironment @seedArgs | ForEach-Object { $received.Add($_) }
+                        # The errors are merged into the output, so none of them reaches the console
+                        # of a run that passes. The step's own error arrives as the step writes it,
+                        # under Continue before the result, so only the result is read from it here.
+                        New-ADEnvironment @seedArgs 2>&1 | ForEach-Object { $received.Add($_) }
                     } catch {
                         $caught = $_
                     }
 
-                    $received | Should-BeCollection -Count 1
-                    $r = $received[0]
+                    $written = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                    $written | Should-BeCollection -Count 1
+                    $r = $written[0]
                     @($r.Operations.ServiceAccounts.Results.PasswordData) | Should-BeCollection -Count 1
                     $r.Operations.ServiceAccounts.Success | Should-BeFalse
                     Should-Invoke New-ADTestGroupPolicy -Times 1 -Exactly

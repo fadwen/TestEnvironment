@@ -421,7 +421,9 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                         ErrorAction = $Preference
                         ErrorVariable = 'errorsSeen'
                     }
-                    New-ADTestDnsZone @dnsArgs | ForEach-Object { $received.Add($_) }
+                    # The errors are merged into the output, so the order is read from what arrived
+                    # and none of them reaches the console of a run that passes.
+                    New-ADTestDnsZone @dnsArgs 2>&1 | ForEach-Object { $received.Add($_) }
                 } catch {
                     $caught = $_
                 }
@@ -429,7 +431,9 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
                 $cnameRows = @(Import-Csv -LiteralPath $recordPath -Encoding UTF8 |
                         Where-Object Type -EQ 'CNAME')
-                $received | Should-BeCollection -Count 1
+                $written = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $written | Should-BeCollection -Count 1
+                $received[0] | Should-Be $written[0]
                 @($received[0].Errors) | Should-BeCollection -Count $cnameRows.Count
                 @($script:Calls | Where-Object { $_.Method -eq 'TXT' }) | Should-BeCollection -Count 1
                 $ghost = $script:Calls | Where-Object { $_.Method -eq 'PTR' -and $_.Name -eq '251.0' }
@@ -444,6 +448,10 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 } else {
                     $caught | Should-BeNull
                     $expected = $cnameRows.Count
+                    # The same records arrived after the result, in the output.
+                    $merged = @($received | Select-Object -Skip 1 |
+                            Where-Object { $_.FullyQualifiedErrorId -like 'ADTestDnsRecordNotCreated*' })
+                    $merged | Should-BeCollection -Count $cnameRows.Count
                 }
                 $seen = @($seen | Where-Object { $_.FullyQualifiedErrorId -like 'ADTestDnsRecordNotCreated*' })
                 $seen | Should-BeCollection -Count $expected

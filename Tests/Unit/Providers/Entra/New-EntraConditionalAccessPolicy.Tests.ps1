@@ -274,9 +274,14 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                         })
                 } -ParameterFilter { $Name -eq 'EntraConditionalAccessPolicies' }
 
-                New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue | Out-Null
+                # The step writes its refusal with -ErrorAction Continue whatever the caller asks,
+                # so the test takes it from the output, where it is asserted and not printed.
+                $refusals = @(New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue 2>&1 |
+                        Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 
                 @($script:SentBodies | Where-Object { $_.state -eq 'enabled' }).Count | Should-Be 0
+                $refusals | Should-BeCollection -Count 1
+                "$($refusals[0])" | Should-BeLikeString "Policy 'ca-typo' asks for state 'enabled'*"
             }
         }
 
@@ -286,9 +291,19 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                 # resolves nothing must not be created rather than created broadly.
                 Mock Resolve-EntraSeededId { $null }
 
-                New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Out-Null
+                $quiet = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
+                $refusals = @(New-EntraConditionalAccessPolicy @quiet 2>&1 |
+                        Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 
+                # Nothing exists in this context, so every row of the data reaches the groups
+                # check and is refused there.
+                $dataFolder = $script:TestEnvironmentProvider['Entra'].DataPath
+                $dataPath = Join-Path -Path $dataFolder -ChildPath 'EntraConditionalAccessPolicies.csv'
+                $policyRows = @(Import-Csv -LiteralPath $dataPath -Encoding UTF8)
                 $script:SentBodies.Count | Should-Be 0
+                $policyRows.Count | Should-BeGreaterThan 0
+                $refusals | Should-BeCollection -Count $policyRows.Count
+                $refusals | Should-All { "$_" -like "Policy '*' resolved no groups to scope to*" }
             }
         }
     }

@@ -25,7 +25,10 @@ file that failed discovery fails no test.
 It also fails when a test wrote a warning that it neither asserted nor silenced: such a warning
 is printed among hundreds of lines and read by nobody, so a test that expects one captures it
 with -WarningVariable and -WarningAction SilentlyContinue together. Each warning is printed as
-it arrives, beside the test file that wrote it.
+it arrives, beside the test file that wrote it. An error record that reached the console fails
+the run the same way, because it reads as a failure in a run that passed and hides a stray one;
+a test that provokes an error captures it, with 2>&1 or with -ErrorAction SilentlyContinue and
+-ErrorVariable. Each is printed as an ERROR: line, with the test file and line that wrote it.
 
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
@@ -196,8 +199,8 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 # workflow step and a prompt. It is held at Stop for the run, the stricter value and the one a
 # workflow step has, and restored afterwards.
 #
-# Invoke-UnitTestRun also collects the warnings that reached Invoke-Pester's warning stream,
-# printing each as it arrives, so the run can fail on them below.
+# Invoke-UnitTestRun also collects the warnings and errors that reached Invoke-Pester's warning
+# and error streams, printing each as it arrives, so the run can fail on them below.
 $run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
 $result = $run.Result
 
@@ -210,13 +213,18 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
         '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
-# Failures of the warnings, the time budget and the coverage floor are collected and thrown
+# Failures of the warnings, the errors, the time budget and the coverage floor are collected and thrown
 # together after all are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
 $warningFailure = Get-UnitTestWarningFailure -Warning $run.Warnings
 if ($warningFailure) {
     $failures.Add($warningFailure)
+}
+
+$errorFailure = Get-UnitTestErrorFailure -ErrorRecord $run.Errors
+if ($errorFailure) {
+    $failures.Add($errorFailure)
 }
 
 # The standards give a unit suite 30 seconds (TST-47). This suite has about 6,400 tests and runs

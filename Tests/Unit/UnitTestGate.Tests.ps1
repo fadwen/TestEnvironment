@@ -205,12 +205,52 @@ Describe 'Get-UnitTestDurationVerdict' -Tag 'Unit', 'Gate' {
     }
 }
 
+Describe 'Format-UnitTestListFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'returns nothing when there are no items' {
+            Format-UnitTestListFailure -Item @() -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.' |
+                Should-BeNull
+        }
+
+        It 'counts the items in the lead, joins them and ends with the advice' {
+            $failure = Format-UnitTestListFailure -Item 'a', 'b' -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+            $failure | Should-Be 'Tests wrote 2 thing(s): a | b. Do not.'
+        }
+
+        It 'counts and names an item with no text' {
+            $failure = Format-UnitTestListFailure -Item '', 'b' -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+            $failure | Should-Be 'Tests wrote 2 thing(s): (no message) | b. Do not.'
+        }
+
+        It 'names the first ten and how many more there were' {
+            $items = 1..12 | ForEach-Object { "item $_" }
+
+            $failure = Format-UnitTestListFailure -Item $items -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+            $failure | Should-BeLikeString 'Tests wrote 12 thing(s): item 1 | *item 10 | and 2 more. Do not.'
+            $failure | Should-NotBeLikeString '*item 11*'
+        }
+    }
+}
+
 Describe 'Get-UnitTestWarningFailure' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
 
         It 'lets a run with no warnings through' {
             Get-UnitTestWarningFailure -Warning @() | Should-BeNull
+        }
+
+        It 'fails a run whose only warning has no message, rather than ending with an error' {
+            $record = [System.Management.Automation.WarningRecord]::new('')
+
+            $failure = Get-UnitTestWarningFailure -Warning @($record) -ErrorAction Stop
+
+            $failure | Should-BeLikeString 'Tests wrote 1 warning(s) that nothing asserted or silenced: (no message).*'
         }
 
         It 'fails a run with one warning record, and names it' {
@@ -228,6 +268,35 @@ Describe 'Get-UnitTestWarningFailure' -Tag 'Unit', 'Gate' {
 
             $failure | Should-BeLikeString 'Tests wrote 12 warning(s)*warning 10 | and 2 more.*'
             $failure | Should-NotBeLikeString '*warning 11*'
+        }
+    }
+}
+
+Describe 'Get-UnitTestErrorFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'lets a run with no error records through' {
+            Get-UnitTestErrorFailure -ErrorRecord @() | Should-BeNull
+        }
+
+        It 'fails a run with one error record, and names it' {
+            $exception = [System.InvalidOperationException]::new('record already exists')
+            $record = [System.Management.Automation.ErrorRecord]::new(
+                $exception, 'Probe', [System.Management.Automation.ErrorCategory]::InvalidOperation, $null)
+
+            $failure = Get-UnitTestErrorFailure -ErrorRecord @($record)
+
+            $failure | Should-BeLikeString 'Tests let 1 error record(s) reach the console: record already exists. A test that provokes an error captures it, with 2>&1 or with -ErrorAction SilentlyContinue and -ErrorVariable*'
+        }
+
+        It 'names the first ten of more errors and counts the rest' {
+            $records = @(1..12 | ForEach-Object { "error $_" })
+
+            $failure = Get-UnitTestErrorFailure -ErrorRecord $records
+
+            $failure | Should-BeLikeString 'Tests let 12 error record(s)*error 10 | and 2 more.*'
+            $failure | Should-NotBeLikeString '*error 11*'
         }
     }
 }
@@ -266,6 +335,30 @@ Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
 
             $run.Result | Should-Be 'Stop from the caller'
             @($run.Warnings) | Should-BeCollection -Count 0
+            @($run.Errors) | Should-BeCollection -Count 0
+        }
+
+        It 'keeps the error that reached the stream, not the silenced or captured one, and goes on' {
+            $run = Invoke-UnitTestRun -InformationAction SilentlyContinue -ScriptBlock {
+                Write-Error 'loose' -ErrorAction Continue
+                Write-Error 'silenced' -ErrorAction SilentlyContinue
+                $null = Write-Error 'captured' -ErrorAction Continue 2>&1
+                'result'
+            }
+
+            $run.Result | Should-Be 'result'
+            @($run.Errors) | Should-BeCollection -Count 1
+            "$(@($run.Errors)[0])" | Should-Be 'loose'
+        }
+
+        It 'prints each kept error as an information line naming the test file that wrote it' {
+            $null = Invoke-UnitTestRun -InformationVariable printed -InformationAction SilentlyContinue -ScriptBlock {
+                Write-Error 'loose' -ErrorAction Continue
+                1
+            }
+
+            @($printed) | Should-BeCollection -Count 1
+            "$(@($printed)[0])" | Should-BeLikeString 'ERROR: loose (*UnitTestGate.Tests.ps1: line *)'
         }
     }
 }
