@@ -30,6 +30,10 @@ the run the same way, because it reads as a failure in a run that passed and hid
 a test that provokes an error captures it, with 2>&1 or with -ErrorAction SilentlyContinue and
 -ErrorVariable. Each is printed as an ERROR: line, with the test file and line that wrote it.
 
+The tests run with $HOME pointed at an empty folder under the temporary path, so none of them
+can read or create the credential folder in the profile of the person who runs them, and the run
+fails when anything was written into that folder.
+
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
@@ -200,7 +204,8 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 # workflow step has, and restored afterwards.
 #
 # Invoke-UnitTestRun also collects the warnings and errors that reached Invoke-Pester's warning
-# and error streams, printing each as it arrives, so the run can fail on them below.
+# and error streams, printing each as it arrives, so the run can fail on them below. It runs the
+# tests with $HOME in a folder of their own and reports what they left there.
 $run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
 $result = $run.Result
 
@@ -213,7 +218,7 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
         '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
-# Failures of the warnings, the errors, the time budget and the coverage floor are collected and thrown
+# Failures of the warnings, the errors, the stand-in profile, the time budget and the coverage floor are collected and thrown
 # together after all are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
@@ -225,6 +230,11 @@ if ($warningFailure) {
 $errorFailure = Get-UnitTestErrorFailure -ErrorRecord $run.Errors
 if ($errorFailure) {
     $failures.Add($errorFailure)
+}
+
+$profileFailure = Get-UnitTestProfileFailure -Item $run.ProfileItems
+if ($profileFailure) {
+    $failures.Add($profileFailure)
 }
 
 # The standards give a unit suite 30 seconds (TST-47). This suite has about 6,400 tests and runs

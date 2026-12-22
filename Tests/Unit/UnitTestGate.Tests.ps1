@@ -261,6 +261,29 @@ Describe 'Get-UnitTestErrorFailure' -Tag 'Unit', 'Gate' {
     }
 }
 
+Describe 'Get-UnitTestProfileFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'lets a run that left the stand-in profile empty through' {
+            Get-UnitTestProfileFailure -Item @() | Should-BeNull
+        }
+
+        It 'fails a run that wrote into the stand-in profile, and names what it left' {
+            $failure = Get-UnitTestProfileFailure -Item '.testenvironment', '.testenvironment/x.json'
+
+            $failure | Should-BeLikeString 'Tests wrote 2 item(s) into the profile folder that stood in for $HOME: .testenvironment, .testenvironment/x.json. A suite that reaches the credential folder stubs Get-TestCredentialRoot*'
+        }
+
+        It 'names the first ten of more items and counts the rest' {
+            $failure = Get-UnitTestProfileFailure -Item @(1..12 | ForEach-Object { "item$_" })
+
+            $failure | Should-BeLikeString '*item10, and 2 more.*'
+            $failure | Should-NotBeLikeString '*item11*'
+        }
+    }
+}
+
 Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
@@ -309,6 +332,51 @@ Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
             $run.Result | Should-Be 'result'
             @($run.Errors) | Should-BeCollection -Count 1
             "$(@($run.Errors)[0])" | Should-Be 'loose'
+        }
+
+        It 'runs the block with $HOME in an empty folder of its own, and reports what it left there' {
+            $callerHome = $HOME
+
+            $run = Invoke-UnitTestRun -ScriptBlock {
+                $before = @(Get-ChildItem -LiteralPath $HOME -Force)
+                $null = New-Item -Path (Join-Path -Path $HOME -ChildPath '.testenvironment') -ItemType Directory
+                [PSCustomObject]@{ Home = $HOME; Before = $before.Count }
+            }
+
+            $run.Result.Home | Should-NotBe $callerHome
+            $run.Result.Before | Should-Be 0
+            @($run.ProfileItems) | Should-BeCollection -Count 1
+            @($run.ProfileItems)[0] | Should-Be '.testenvironment'
+            $HOME | Should-Be $callerHome
+            Test-Path -LiteralPath $run.Result.Home | Should-BeFalse
+        }
+
+        It 'gives the module the stand-in profile too' {
+            if (-not (Get-Module -Name TestEnvironment)) {
+                $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+                Import-Module -Name (Join-Path -Path $repositoryRoot -ChildPath 'TestEnvironment.psd1')
+            }
+
+            $run = Invoke-UnitTestRun -ScriptBlock {
+                [PSCustomObject]@{
+                    Home = $HOME
+                    Module = InModuleScope TestEnvironment { Get-TestProfileFolder }
+                }
+            }
+
+            $run.Result.Module | Should-Be $run.Result.Home
+        }
+
+        It 'puts $HOME back and removes the stand-in profile when the block throws' {
+            $callerHome = $HOME
+            $script:SeenHome = $null
+
+            { Invoke-UnitTestRun -ScriptBlock { $script:SeenHome = $HOME; throw 'the run failed' } } |
+                Should-Throw -ExceptionMessage 'the run failed'
+
+            $HOME | Should-Be $callerHome
+            $script:SeenHome | Should-NotBe $callerHome
+            Test-Path -LiteralPath $script:SeenHome | Should-BeFalse
         }
 
         It 'prints each kept error as an information line naming the test file that wrote it' {

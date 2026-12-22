@@ -405,6 +405,58 @@ function Get-UnitTestErrorFailure {
 }
 
 
+function Get-UnitTestProfileFailure {
+    <#
+    .SYNOPSIS
+    Fails a run in which a test wrote into the folder that stood in for $HOME.
+
+    .DESCRIPTION
+    Invoke-UnitTestRun points $HOME at an empty folder for the run, so a suite that reaches the
+    credential folder without stubbing Get-TestCredentialRoot creates it there and not in the
+    profile of the person who runs the tests. Anything in that folder after the run means a test
+    reached the profile, which on a workstation would have read or written that person's
+    credential records. Returns the failure message, naming what was left, or $null when the
+    folder stayed empty.
+
+    .PARAMETER Item
+    The paths the run left in the stand-in profile, relative to it.
+
+    .EXAMPLE
+    Get-UnitTestProfileFailure -Item $run.ProfileItems
+
+    Returns $null for an empty list, and a message naming the items otherwise.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [AllowNull()]
+        [string[]]$Item
+    )
+
+    $paths = @($Item | Where-Object { -not [string]::IsNullOrEmpty($_) })
+    if ($paths.Count -eq 0) {
+        return $null
+    }
+
+    $shown = $paths | Select-Object -First 10
+    $text = "Tests wrote $($paths.Count) item(s) into the profile folder that stood in for `$HOME: " +
+        ($shown -join ', ')
+    if ($paths.Count -gt 10) {
+        $text += ", and $($paths.Count - 10) more"
+    }
+    $text + '. A suite that reaches the credential folder stubs Get-TestCredentialRoot with a ' +
+        'folder under TestDrive, so no run reads or writes the credential records in a real profile.'
+}
+
+
 function Invoke-UnitTestRun {
     <#
     .SYNOPSIS
@@ -424,21 +476,28 @@ function Invoke-UnitTestRun {
     warnings written again. Everything else the block writes is the result; the last object
     wins, as Invoke-Pester writes one.
 
+    The block runs with $HOME pointed at an empty folder under the temporary path, so no test can
+    read or create the credential folder in the profile of the person who runs it: the module
+    derives ~/.testenvironment and the legacy folders beside it from $HOME, and a suite that
+    forgot to stub Get-TestCredentialRoot once created it on a fresh runner. $HOME is put back in
+    finally, whether the block returns or throws. Whatever the block left in that folder is
+    returned, for Get-UnitTestProfileFailure, and the folder is removed.
+
     .PARAMETER ScriptBlock
     The work to run, usually the call to Invoke-Pester.
 
     .EXAMPLE
     $run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
 
-    Runs Pester; $run.Result is its result, and $run.Warnings and $run.Errors the warnings and
-    errors its tests let through.
+    Runs Pester; $run.Result is its result, $run.Warnings and $run.Errors the warnings and errors
+    its tests let through, and $run.ProfileItems what they left in the stand-in profile.
 
     .INPUTS
     None.
 
     .OUTPUTS
-    TestEnvironment.Tests.UnitTestRun. Result, Warnings as WarningRecord objects, and Errors as
-    ErrorRecord objects.
+    TestEnvironment.Tests.UnitTestRun. Result, Warnings as WarningRecord objects, Errors as
+    ErrorRecord objects, and ProfileItems as paths relative to the stand-in profile.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.UnitTestRun')]
@@ -461,21 +520,40 @@ function Invoke-UnitTestRun {
 
     $warnings = [System.Collections.Generic.List[System.Management.Automation.WarningRecord]]::new()
     $errors = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
-    # Streamed, so each record is written as it arrives; anything else passes on to $output.
-    $output = @(Invoke-UnitTestUnderStop -ScriptBlock $merged | ForEach-Object {
-            if ($_ -is [System.Management.Automation.WarningRecord]) {
-                $warnings.Add($_)
-                Write-Warning -Message $_.Message -WarningAction $writeAction
-            } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
-                $errors.Add($_)
-                $source = @("$($_.ScriptStackTrace)" -split '\r?\n' |
-                        Where-Object { $_ -like '*.Tests.ps1: line *' } | Select-Object -First 1)
-                $where = if ($source.Count -gt 0) { " ($($source[0] -replace '^at [^,]*, ', ''))" } else { '' }
-                Write-Information -MessageData "ERROR: $_$where"
-            } else {
-                $_
-            }
-        })
+
+    $profileName = 'TestEnvironment-profile-{0}' -f [guid]::NewGuid().ToString('N')
+    $standInProfile = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath $profileName
+    $null = New-Item -Path $standInProfile -ItemType Directory -WhatIf:$false
+    $callerHome = $HOME
+    $output = @()
+    try {
+        # $HOME is read-only, and -Force is what lets a script give it another value. It is set
+        # in the global scope, where the module's functions read it.
+        Set-Variable -Name 'HOME' -Value $standInProfile -Scope Global -Force -WhatIf:$false
+        # Streamed, so each record is written as it arrives; anything else passes on to $output.
+        $output = @(Invoke-UnitTestUnderStop -ScriptBlock $merged | ForEach-Object {
+                if ($_ -is [System.Management.Automation.WarningRecord]) {
+                    $warnings.Add($_)
+                    Write-Warning -Message $_.Message -WarningAction $writeAction
+                } elseif ($_ -is [System.Management.Automation.ErrorRecord]) {
+                    $errors.Add($_)
+                    $source = @("$($_.ScriptStackTrace)" -split '\r?\n' |
+                            Where-Object { $_ -like '*.Tests.ps1: line *' } | Select-Object -First 1)
+                    $where = ''
+                    if ($source.Count -gt 0) {
+                        $where = " ($($source[0] -replace '^at [^,]*, ', ''))"
+                    }
+                    Write-Information -MessageData "ERROR: $_$where"
+                } else {
+                    $_
+                }
+            })
+    } finally {
+        Set-Variable -Name 'HOME' -Value $callerHome -Scope Global -Force -WhatIf:$false
+        $profileItems = @(Get-ChildItem -LiteralPath $standInProfile -Recurse -Force -Name |
+                ForEach-Object { $_ -replace '\\', '/' } | Sort-Object)
+        Remove-Item -LiteralPath $standInProfile -Recurse -Force -WhatIf:$false
+    }
     $result = $null
     if ($output.Count -gt 0) {
         $result = $output[-1]
@@ -486,6 +564,7 @@ function Invoke-UnitTestRun {
         Result = $result
         Warnings = $warnings.ToArray()
         Errors = $errors.ToArray()
+        ProfileItems = $profileItems
     }
 }
 

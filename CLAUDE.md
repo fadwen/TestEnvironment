@@ -840,6 +840,16 @@ The suite reaches no tenant, no domain, no org, no instance, no realm and no env
 mocks, because the Okta module's suite once made real network calls for a while after a step was
 added without one.
 
+Nor does it reach the profile of the person who runs it. `Invoke-UnitTestRun` points `$HOME` at an
+empty folder under the temporary path for the run, puts it back in `finally`, and the runner fails
+the run through `Get-UnitTestProfileFailure` when anything was written there. The module derives
+`~/.testenvironment`, and the legacy folders beside it, from `$HOME`, and the folder holds a
+person's credential records. Before the backstop each suite that reached a credential path stubbed
+`Get-TestCredentialRoot` itself, and one that forgot created the real folder on a fresh runner and
+read it on a workstation (#401). The stubs stay, because a suite run alone through `Invoke-Pester`
+has no backstop. `$HOME` is read-only, and `Set-Variable -Force` in the global scope is what changes
+it for the module's functions, on both editions.
+
 No test prints a `WARNING:` line, and `Invoke-UnitTest.ps1` fails a run in which one does, through
 `Get-UnitTestWarningFailure` in `Tests/Helpers/UnitTestGate.ps1`; the runner's own over-budget
 warning is not a test's and does not count. A test whose warning is the behaviour under test
