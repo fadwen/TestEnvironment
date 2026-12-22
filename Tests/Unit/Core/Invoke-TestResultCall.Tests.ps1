@@ -39,32 +39,55 @@ Describe 'Invoke-TestResultCall' -Tag 'Unit', 'Private' {
         }
     }
 
-    It 'keeps what a call gives that writes <Case>, under <Preference>' -ForEach @(
-        @{ Case = 'a result and then an error'; Preference = 'Stop'; Result = 'the result'; ErrorIn = 'Failure' }
-        @{ Case = 'a result and then an error'; Preference = 'Continue'; Result = 'the result'; ErrorIn = 'stream' }
-        @{ Case = 'an error and no result'; Preference = 'Stop'; Result = $null; ErrorIn = 'Failure' }
-        @{ Case = 'an error and no result'; Preference = 'Continue'; Result = $null; ErrorIn = 'stream' }
-        @{ Case = 'a result and then a throw'; Preference = 'Stop'; Result = 'the result'; ErrorIn = 'Failure' }
-        @{ Case = 'a result and then a throw'; Preference = 'Continue'; Result = 'the result'; ErrorIn = 'Failure' }
-        @{ Case = 'two results'; Preference = 'Stop'; Result = 'the result'; ErrorIn = 'nowhere' }
-        @{ Case = 'two results'; Preference = 'Continue'; Result = 'the result'; ErrorIn = 'nowhere' }
-    ) {
-        $caseArgs = @{ Case = $Case; Preference = $Preference; Result = $Result; ErrorIn = $ErrorIn }
-        InModuleScope TestEnvironment -Parameters $caseArgs {
-            param($Case, $Preference, $Result, $ErrorIn)
+    Context 'Core Functionality' {
 
-            $output = @(Invoke-TestResultCall -Call $script:Calls[$Case] -ErrorAction $Preference 2>&1)
+        It 'keeps what a call gives that writes <Case>, under <Preference>' -ForEach @(
+            @{
+                Case = 'a result and then an error'
+                Preference = 'Stop'
+                Result = 'the result'
+                ErrorIn = 'Failure'
+            }
+            @{
+                Case = 'a result and then an error'
+                Preference = 'Continue'
+                Result = 'the result'
+                ErrorIn = 'stream'
+            }
+            @{ Case = 'an error and no result'; Preference = 'Stop'; Result = $null; ErrorIn = 'Failure' }
+            @{ Case = 'an error and no result'; Preference = 'Continue'; Result = $null; ErrorIn = 'stream' }
+            @{
+                Case = 'a result and then a throw'
+                Preference = 'Stop'
+                Result = 'the result'
+                ErrorIn = 'Failure'
+            }
+            @{
+                Case = 'a result and then a throw'
+                Preference = 'Continue'
+                Result = 'the result'
+                ErrorIn = 'Failure'
+            }
+            @{ Case = 'two results'; Preference = 'Stop'; Result = 'the result'; ErrorIn = 'nowhere' }
+            @{ Case = 'two results'; Preference = 'Continue'; Result = 'the result'; ErrorIn = 'nowhere' }
+        ) {
+            $caseArgs = @{ Case = $Case; Preference = $Preference; Result = $Result; ErrorIn = $ErrorIn }
+            InModuleScope TestEnvironment -Parameters $caseArgs {
+                param($Case, $Preference, $Result, $ErrorIn)
 
-            $answer = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
-            $answer | Should-BeCollection -Count 1
-            $answer[0] | Should-HaveType 'TestResultCall'
-            $answer[0].Result | Should-Be $Result
-            $inStream = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-            $inStream | Should-BeCollection -Count ([int]($ErrorIn -eq 'stream'))
-            if ($ErrorIn -eq 'Failure') {
-                $answer[0].Failure.Exception.Message | Should-Be 'One object failed.'
-            } else {
-                $answer[0].Failure | Should-BeNull
+                $output = @(Invoke-TestResultCall -Call $script:Calls[$Case] -ErrorAction $Preference 2>&1)
+
+                $answer = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $answer | Should-BeCollection -Count 1
+                $answer[0] | Should-HaveType 'TestResultCall'
+                $answer[0].Result | Should-Be $Result
+                $inStream = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $inStream | Should-BeCollection -Count ([int]($ErrorIn -eq 'stream'))
+                if ($ErrorIn -eq 'Failure') {
+                    $answer[0].Failure.Exception.Message | Should-Be 'One object failed.'
+                } else {
+                    $answer[0].Failure | Should-BeNull
+                }
             }
         }
     }

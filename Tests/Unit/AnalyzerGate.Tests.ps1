@@ -346,48 +346,52 @@ Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
         & $script:plant 'Public/Get-Thing.ps1' '# clean'
     }
 
-    It 'stays clean when only a checkout nested in the folder has a finding' {
-        & $script:plant '.claude/worktrees/other/Public/Get-Thing.ps1'
-        & $script:plant '.claude/worktrees/other/.git' 'gitdir: elsewhere'
+    Context 'Core Functionality' {
 
-        $run = Invoke-RepositoryAnalysis -Path $script:root
+        It 'stays clean when only a checkout nested in the folder has a finding' {
+            & $script:plant '.claude/worktrees/other/Public/Get-Thing.ps1'
+            & $script:plant '.claude/worktrees/other/.git' 'gitdir: elsewhere'
 
-        $run.Completed | Should-BeTrue
-        @($run.Findings) | Should-BeCollection -Count 0
-        $script:analyzerCalls | Should-Be 1
-    }
+            $run = Invoke-RepositoryAnalysis -Path $script:root
 
-    It 'reports a finding in <Relative>' -ForEach @(
-        @{ Relative = 'Public/Get-Other.ps1' }
-        @{ Relative = 'sub/a[1]/Get-Other.ps1' }
-        @{ Relative = 'en-US/about_Root.help.txt' }
-    ) {
-        & $script:plant $Relative
+            $run.Completed | Should-BeTrue
+            @($run.Findings) | Should-BeCollection -Count 0
+            $script:analyzerCalls | Should-Be 1
+        }
 
-        $run = Invoke-RepositoryAnalysis -Path $script:root
+        It 'reports a finding in <Relative>' -ForEach @(
+            @{ Relative = 'Public/Get-Other.ps1' }
+            @{ Relative = 'sub/a[1]/Get-Other.ps1' }
+            @{ Relative = 'en-US/about_Root.help.txt' }
+        ) {
+            & $script:plant $Relative
 
-        @($run.Findings) | Should-BeCollection -Count 1
-        $reported = @($run.Findings)[0].ScriptPath.Replace('\', '/')
-        $reported.EndsWith("/$Relative") | Should-BeTrue
-        @($run.Findings)[0].Severity | Should-ContainCollection 'ParseError'
-    }
+            $run = Invoke-RepositoryAnalysis -Path $script:root
 
-    It 'does not run the analyzer, or try again, when there is nothing to analyze' {
-        $empty = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
-        $null = New-Item -Path $empty -ItemType Directory
+            @($run.Findings) | Should-BeCollection -Count 1
+            $reported = @($run.Findings)[0].ScriptPath.Replace('\', '/')
+            $reported.EndsWith("/$Relative") | Should-BeTrue
+            @($run.Findings)[0].Severity | Should-ContainCollection 'ParseError'
+        }
 
-        { Invoke-RepositoryAnalysis -Path $empty } | Should-Throw -FullyQualifiedErrorId 'AnalyzerTargetNotFound,*'
-        $script:analyzerCalls | Should-Be 0
-    }
+        It 'does not run the analyzer, or try again, when there is nothing to analyze' {
+            $empty = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+            $null = New-Item -Path $empty -ItemType Directory
 
-    It 'is the only way Invoke-ScriptAnalysis.ps1 reaches the analyzer' {
-        $testsRoot = Split-Path -Path $PSScriptRoot -Parent
-        $scriptPath = Join-Path -Path $testsRoot -ChildPath 'Invoke-ScriptAnalysis.ps1'
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$null)
-        $names = @($ast.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true) |
-                ForEach-Object { $_.GetCommandName() })
+            { Invoke-RepositoryAnalysis -Path $empty } |
+                Should-Throw -FullyQualifiedErrorId 'AnalyzerTargetNotFound,*'
+            $script:analyzerCalls | Should-Be 0
+        }
 
-        $names | Should-ContainCollection 'Invoke-RepositoryAnalysis'
-        $names | Should-NotContainCollection 'Invoke-ScriptAnalyzer'
+        It 'is the only way Invoke-ScriptAnalysis.ps1 reaches the analyzer' {
+            $testsRoot = Split-Path -Path $PSScriptRoot -Parent
+            $scriptPath = Join-Path -Path $testsRoot -ChildPath 'Invoke-ScriptAnalysis.ps1'
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$null)
+            $names = @($ast.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true) |
+                    ForEach-Object { $_.GetCommandName() })
+
+            $names | Should-ContainCollection 'Invoke-RepositoryAnalysis'
+            $names | Should-NotContainCollection 'Invoke-ScriptAnalyzer'
+        }
     }
 }

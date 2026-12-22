@@ -51,113 +51,141 @@ Describe 'Unlock-TestSecretStore' -Tag 'Unit', 'Safety' {
         }
     }
 
-    It 'stops at the default that opens the store' {
-        InModuleScope TestEnvironment {
-            $script:Opens = 'ADTestEnvironmentPassword'
+    Context 'Core Functionality' {
 
-            Unlock-TestSecretStore
+        It 'stops at the default that opens the store' {
+            InModuleScope TestEnvironment {
+                $script:Opens = 'ADTestEnvironmentPassword'
 
-            $script:Attempts | Should-BeCollection -Count 3
-            $script:Attempts[0] | Should-Be 'TestEnvironmentPassword'
-            $script:Attempts[1] | Should-Be 'OktaTestEnvironmentPassword'
-            $script:Attempts[2] | Should-Be 'ADTestEnvironmentPassword'
-        }
-    }
+                Unlock-TestSecretStore
 
-    It 'tries a password the caller named, and no default after it' {
-        InModuleScope TestEnvironment {
-            $password = ConvertTo-TestSecureString -PlainText 'mine'
-
-            { Unlock-TestSecretStore -VaultPassword $password } |
-                Should-Throw -FullyQualifiedErrorId 'TestSecretStoreNotOpened,*' -ExceptionMessage (
-                    '*with the password given as -VaultPassword: A valid password is required.')
-
-            $script:Attempts | Should-BeCollection -Count 1
-            $script:Attempts[0] | Should-Be 'mine'
-        }
-    }
-
-    It 'tries the defaults when the password it is passed is null, as a splat passes it' {
-        InModuleScope TestEnvironment {
-            $script:Opens = 'EntraTestEnvironmentPassword'
-
-            Unlock-TestSecretStore -VaultPassword $null
-
-            $script:Attempts | Should-BeCollection -Count 4
-        }
-    }
-
-    It 'names -VaultPassword and keeps the error of the store when nothing opens it' {
-        InModuleScope TestEnvironment {
-            $failure = { Unlock-TestSecretStore } |
-                Should-Throw -FullyQualifiedErrorId 'TestSecretStoreNotOpened,*' -ExceptionMessage (
-                    '*could not be opened: A valid password is required. *pass it with -VaultPassword.')
-
-            $failure.Exception.InnerException.Message | Should-Be 'A valid password is required.'
-            $script:Attempts | Should-BeCollection -Count 4
-        }
-    }
-
-    It 'offers no default to a store that is not locked, because a declined one would lock it' {
-        InModuleScope TestEnvironment {
-            Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Authentication = 'Password'; Locked = $false } }
-
-            Unlock-TestSecretStore
-            Unlock-TestSecretStore -VaultPassword $null
-
-            Should-NotInvoke Unlock-SecretStore
-        }
-    }
-
-    It 'offers nothing, and reports nothing, for a store that <Case>' -ForEach @(
-        @{ Case = 'was never set up, because that would create it'; Configured = $false; Authentication = $null }
-        @{ Case = 'has no password, because it declines every one'; Configured = $true; Authentication = 'None' }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Configured = $Configured; Authentication = $Authentication } {
-            param($Configured, $Authentication)
-            $script:StoreState = [PSCustomObject]@{
-                Configured = $Configured
-                Authentication = $Authentication
-                Locked = $false
+                $script:Attempts | Should-BeCollection -Count 3
+                $script:Attempts[0] | Should-Be 'TestEnvironmentPassword'
+                $script:Attempts[1] | Should-Be 'OktaTestEnvironmentPassword'
+                $script:Attempts[2] | Should-Be 'ADTestEnvironmentPassword'
             }
-            Mock Get-TestSecretStoreState { $script:StoreState }
+        }
 
-            Unlock-TestSecretStore -ErrorAction Stop
-            Unlock-TestSecretStore -VaultPassword (ConvertTo-TestSecureString -PlainText 'mine') -ErrorAction Stop
+        It 'tries a password the caller named, and no default after it' {
+            InModuleScope TestEnvironment {
+                $password = ConvertTo-TestSecureString -PlainText 'mine'
 
-            Should-NotInvoke Unlock-SecretStore
+                { Unlock-TestSecretStore -VaultPassword $password } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretStoreNotOpened,*' -ExceptionMessage (
+                        '*with the password given as -VaultPassword: A valid password is required.')
+
+                $script:Attempts | Should-BeCollection -Count 1
+                $script:Attempts[0] | Should-Be 'mine'
+            }
+        }
+
+        It 'tries the defaults when the password it is passed is null, as a splat passes it' {
+            InModuleScope TestEnvironment {
+                $script:Opens = 'EntraTestEnvironmentPassword'
+
+                Unlock-TestSecretStore -VaultPassword $null
+
+                $script:Attempts | Should-BeCollection -Count 4
+            }
+        }
+
+        It 'offers no default to a store that is not locked, because a declined one would lock it' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretStoreState {
+                    [PSCustomObject]@{
+                        Configured = $true
+                        Authentication = 'Password'
+                        Locked = $false
+                    }
+                }
+
+                Unlock-TestSecretStore
+                Unlock-TestSecretStore -VaultPassword $null
+
+                Should-NotInvoke Unlock-SecretStore
+            }
+        }
+
+        It 'offers nothing, and reports nothing, for a store that <Case>' -ForEach @(
+            @{
+                Case = 'was never set up, because that would create it'
+                Configured = $false
+                Authentication = $null
+            }
+            @{
+                Case = 'has no password, because it declines every one'
+                Configured = $true
+                Authentication = 'None'
+            }
+        ) {
+            $values = @{ Configured = $Configured; Authentication = $Authentication }
+            InModuleScope TestEnvironment -Parameters $values {
+                param($Configured, $Authentication)
+                $script:StoreState = [PSCustomObject]@{
+                    Configured = $Configured
+                    Authentication = $Authentication
+                    Locked = $false
+                }
+                Mock Get-TestSecretStoreState { $script:StoreState }
+
+                Unlock-TestSecretStore -ErrorAction Stop
+                $password = ConvertTo-TestSecureString -PlainText 'mine'
+                Unlock-TestSecretStore -VaultPassword $password -ErrorAction Stop
+
+                Should-NotInvoke Unlock-SecretStore
+            }
+        }
+
+        It 'offers the password the caller named to a store that is not locked' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretStoreState {
+                    [PSCustomObject]@{
+                        Configured = $true
+                        Authentication = 'Password'
+                        Locked = $false
+                    }
+                }
+                $script:Opens = 'mine'
+
+                Unlock-TestSecretStore -VaultPassword (ConvertTo-TestSecureString -PlainText 'mine')
+
+                $script:Attempts | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'does nothing where SecretStore is not installed' {
+            InModuleScope TestEnvironment {
+                Mock Get-Module -ParameterFilter { $ListAvailable } -MockWith { }
+
+                Unlock-TestSecretStore
+
+                Should-NotInvoke Unlock-SecretStore
+            }
         }
     }
 
-    It 'ends with the store''s error, and offers nothing, when its state could not be read' {
-        InModuleScope TestEnvironment {
-            Mock Get-TestSecretStoreState { throw 'The configuration file is damaged.' }
+    Context 'Error Handling' {
 
-            { Unlock-TestSecretStore -ErrorAction Continue } | Should-Throw -ExceptionMessage (
-                '*could not be opened: *is damaged. If it is locked*-VaultPassword.')
+        It 'names -VaultPassword and keeps the error of the store when nothing opens it' {
+            InModuleScope TestEnvironment {
+                $failure = { Unlock-TestSecretStore } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretStoreNotOpened,*' -ExceptionMessage (
+                        '*could not be opened: A valid password is required. *pass it with -VaultPassword.')
 
-            Should-NotInvoke Unlock-SecretStore
+                $failure.Exception.InnerException.Message | Should-Be 'A valid password is required.'
+                $script:Attempts | Should-BeCollection -Count 4
+            }
         }
-    }
 
-    It 'offers the password the caller named to a store that is not locked' {
-        InModuleScope TestEnvironment {
-            Mock Get-TestSecretStoreState { [PSCustomObject]@{ Configured = $true; Authentication = 'Password'; Locked = $false } }
-            $script:Opens = 'mine'
+        It 'ends with the store''s error, and offers nothing, when its state could not be read' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretStoreState { throw 'The configuration file is damaged.' }
 
-            Unlock-TestSecretStore -VaultPassword (ConvertTo-TestSecureString -PlainText 'mine')
+                { Unlock-TestSecretStore -ErrorAction Continue } | Should-Throw -ExceptionMessage (
+                    '*could not be opened: *is damaged. If it is locked*-VaultPassword.')
 
-            $script:Attempts | Should-BeCollection -Count 1
-        }
-    }
-
-    It 'does nothing where SecretStore is not installed' {
-        InModuleScope TestEnvironment {
-            Mock Get-Module -ParameterFilter { $ListAvailable } -MockWith { }
-
-            Unlock-TestSecretStore
-
-            Should-NotInvoke Unlock-SecretStore
+                Should-NotInvoke Unlock-SecretStore
+            }
         }
     }
 }

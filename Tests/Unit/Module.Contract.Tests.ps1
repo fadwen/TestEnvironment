@@ -3627,6 +3627,41 @@ Contoso.Files\Get-Content -Path $eleven
         @($suites | Where-Object { $_.Tags -notcontains 'Safety' } | ForEach-Object { $_.Name }) | Should-BeCollection @()
     }
 
+    It 'groups the tests of a function under the contexts TST-06 names' {
+        # TST-06, decision 9 in #72. A suite named after a function keeps its tests in Parameter
+        # Validation, Core Functionality, Error Handling and Performance Requirements; a context
+        # of another name sits inside one of them. A suite about something else, such as the seed
+        # data or this contract, is named for its subject and keeps the structure the subject needs.
+        $standard = 'Parameter Validation', 'Core Functionality', 'Error Handling', 'Performance Requirements'
+        $setup = 'BeforeAll', 'BeforeEach', 'AfterAll', 'AfterEach', 'BeforeDiscovery'
+        $isDescribe = {
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Describe'
+        }
+        $offPattern = foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
+            foreach ($describe in $source.Ast.FindAll($isDescribe, $true)) {
+                $name = $describe.CommandElements[1].SafeGetValue()
+                if ($name -notmatch '^[A-Z][a-z]+-[A-Za-z0-9]+$') {
+                    continue
+                }
+                $body = @($describe.CommandElements | Where-Object {
+                        $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })[-1]
+                foreach ($statement in $body.ScriptBlock.EndBlock.Statements) {
+                    $call = @($statement.PipelineElements)[0]
+                    $command = $call.GetCommandName()
+                    if ($setup -contains $command) {
+                        continue
+                    }
+                    $title = if ($command -eq 'Context') { $call.CommandElements[1].SafeGetValue() }
+                    if ($command -ne 'Context' -or $standard -notcontains $title) {
+                        '{0}:{1} {2} {3}' -f $source.Path, $call.Extent.StartLineNumber, $command, $title
+                    }
+                }
+            }
+        }
+        @($offPattern) | Should-BeCollection @()
+    }
+
     It 'requires Pester 6.2.0 in every test file' {
         # TST-01. An older Pester binds the Pester 6 assertions differently or not at all, and a
         # file without the line runs under whichever Pester the session loaded first.

@@ -100,18 +100,18 @@ Describe 'Get-TestVaultSecret' -Tag 'Unit', 'Safety' {
                 $script:Attempts | Should-BeCollection @('TestEnvironmentPassword')
             }
         }
-    }
 
-    Context 'A store that is already open' {
+        Context 'A store that is already open' {
 
-        It 'reads the secret and offers the store no password' {
-            InModuleScope TestEnvironment {
-                Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
+            It 'reads the secret and offers the store no password' {
+                InModuleScope TestEnvironment {
+                    Mock Get-TestSecretStoreConfiguration { [PSCustomObject]@{ Authentication = 'Password' } }
 
-                $result = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
+                    $result = Get-TestVaultSecret -VaultName 'EntraEnvironment' -SecretName 'key'
 
-                $result | Should-Be 'c2VjcmV0'
-                $script:Attempts | Should-BeCollection -Count 0
+                    $result | Should-Be 'c2VjcmV0'
+                    $script:Attempts | Should-BeCollection -Count 0
+                }
             }
         }
     }
