@@ -253,6 +253,11 @@ All notable changes to this module are recorded here. Format follows
   could hide a real one. They now capture those errors and assert them, and
   `Tests/Invoke-UnitTest.ps1` fails a run in which an error record reaches the console, as it
   already did for a warning, printing each one with the test file and line that wrote it. (#399)
+- **The unit run cannot reach the credential folder in a real profile.** `Tests/Invoke-UnitTest.ps1`
+  runs the tests in a new process whose profile is an empty folder of their own and fails the run
+  when anything was written there, so neither a suite that forgets to stub the credential folder nor
+  a runspace, job or process it starts can read or create `~/.testenvironment` on the computer that
+  runs it. With `-PassThru` the script now returns a deserialized copy of the Pester result. (#403)
 - **The analyzer step tells a finding from the analyzer failing.** PSScriptAnalyzer once ended a
   CI run with an error of its own and no finding. `Tests/Invoke-ScriptAnalysis.ps1`, which the
   workflow now calls, runs the analyzer again when that happens, three times at most, and never

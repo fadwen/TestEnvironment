@@ -458,6 +458,248 @@ function Get-UnitTestErrorFailure {
 }
 
 
+function Get-UnitTestProfileFailure {
+    <#
+    .SYNOPSIS
+    Fails a run in which a test wrote into the folder that stood in for $HOME.
+
+    .DESCRIPTION
+    Invoke-UnitTestInStandInProfile runs the suite in a process whose profile is an empty folder,
+    so a suite that reaches the credential folder without stubbing Get-TestCredentialRoot creates
+    it there and not in the profile of the person who runs the tests. Anything in that folder after
+    the run means a test reached the profile, which on a workstation would have read or written
+    that person's credential records. A folder that could not be removed afterwards is named too,
+    because it holds what a test left there and is not cleaned up by anything else. Returns the
+    failure message, or $null when the folder stayed empty and was removed.
+
+    .PARAMETER Item
+    The paths the run left in the stand-in profile, relative to it.
+
+    .PARAMETER LeftBehind
+    The path of the stand-in profile when it could not be removed, from the run's
+    ProfileLeftBehind. Empty when it was removed.
+
+    .EXAMPLE
+    Get-UnitTestProfileFailure -Item $run.ProfileItems
+
+    Returns $null for an empty list, and a message naming the items otherwise.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [AllowNull()]
+        [string[]]$Item,
+
+        [Parameter()]
+        [AllowEmptyString()]
+        [AllowNull()]
+        [string]$LeftBehind
+    )
+
+    $paths = @($Item | Where-Object { -not [string]::IsNullOrEmpty($_) })
+    $failureParameters = @{
+        Item = $paths
+        Lead = 'Tests wrote {0} item(s) into the profile folder that stood in for $HOME'
+        Advice = 'A suite that reaches the credential folder stubs Get-TestCredentialRoot with a ' +
+            'folder under TestDrive, so no run reads or writes the credential records in a real profile.'
+    }
+    $failure = Format-UnitTestListFailure @failureParameters
+    if ([string]::IsNullOrEmpty($LeftBehind)) {
+        return $failure
+    }
+
+    $notRemoved = "The folder that stood in for `$HOME could not be removed and is left at '$LeftBehind'."
+    if ($null -eq $failure) {
+        return $notRemoved
+    }
+    "$failure $notRemoved"
+}
+
+
+function Invoke-UnitTestInStandInProfile {
+    <#
+    .SYNOPSIS
+    Runs a script in a new process whose profile is an empty folder of its own.
+
+    .DESCRIPTION
+    Creates a folder under the temporary path and runs the script in a new process of the running
+    PowerShell, whose environment names that folder as the profile: USERPROFILE and HOME, and
+    HOMEDRIVE, HOMEPATH, LOCALAPPDATA and APPDATA on Windows. On Windows the folder holds the empty
+    AppData and Documents folders every profile has, and nothing else. PowerShell takes $HOME from
+    those when it starts, and so does every runspace, job and process the script starts in turn, an
+    Invoke-TestParallel worker among them, so nothing the script runs can reach the profile of the
+    person who runs it. The module derives ~/.testenvironment, which holds that person's credential
+    records, from $HOME. Nothing in this process changes: $HOME is not assigned, and the
+    environment is changed for the new process only.
+
+    The parameters reach the script serialized, through the environment of the new process, because
+    a command line passed to -File cannot carry an array. The new process also finds the folder in
+    TESTENVIRONMENT_UNIT_PROFILE, which is how the script tells that it runs in it. When ResultPath
+    is given, the new process writes the script's output there as CLIXML.
+
+    After the process ends, what it left in the folder is listed and the folder is removed. The
+    folders PowerShell keeps its own files in under a profile - its startup and telemetry data and
+    its module cache, under AppData on Windows and under .cache, .local/share and .config elsewhere,
+    and the folder PowerShellGet makes for installed scripts when it is loaded - are not listed, nor
+    the empty folders above them: PowerShell writes there whatever the tests do. Anything else, the
+    credential folder first among it, is. The folder's removal is cleanup: a folder that cannot be
+    removed is returned as ProfileLeftBehind rather than raised, so the exit code still comes
+    through.
+
+    .PARAMETER ScriptPath
+    The script to run.
+
+    .PARAMETER Parameter
+    The parameters to run it with, as a table. A switch is given as a boolean.
+
+    .PARAMETER ResultPath
+    A file, outside the stand-in profile, to write the script's output to. When omitted the output
+    is not kept.
+
+    .EXAMPLE
+    $run = Invoke-UnitTestInStandInProfile -ScriptPath ./Tests/Invoke-UnitTest.ps1 -Parameter @{ Coverage = $true }
+
+    Runs the unit suite with coverage in a new process; $run.ExitCode says whether it passed.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.StandInProfileRun. ExitCode, StandInProfile, ProfileItems as paths
+    relative to the folder, and ProfileLeftBehind, its path when it could not be removed.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.StandInProfileRun')]
+    param(
+        [Parameter(Mandatory)]
+        [string]$ScriptPath,
+
+        [Parameter()]
+        [hashtable]$Parameter = @{},
+
+        [Parameter()]
+        [string]$ResultPath
+    )
+
+    $profileName = 'TestEnvironment-profile-{0}' -f [guid]::NewGuid().ToString('N')
+    $standInProfile = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath $profileName
+    $null = New-Item -Path $standInProfile -ItemType Directory -WhatIf:$false
+    # Windows resolves a profile's known folders under USERPROFILE, and Windows PowerShell answers an
+    # empty path for one that does not exist: the SecretStore file path loses its root, and Start-Job
+    # fails to find its persistence path. A real profile always has these three.
+    $onWindows = $PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows
+    $knownFolder = @{}
+    if ($onWindows) {
+        $knownFolder = [ordered]@{
+            LOCALAPPDATA = Join-Path -Path $standInProfile -ChildPath 'AppData\Local'
+            APPDATA = Join-Path -Path $standInProfile -ChildPath 'AppData\Roaming'
+            Documents = Join-Path -Path $standInProfile -ChildPath 'Documents'
+        }
+        foreach ($folder in $knownFolder.Values) {
+            $null = New-Item -Path $folder -ItemType Directory -Force -WhatIf:$false
+        }
+    }
+
+    # The script finds its parameters, its path and where to write its output in the environment, so
+    # the command line holds no value that would need quoting for the edition that reads it, and the
+    # command holds no double quote. -Command and not -EncodedCommand: Windows PowerShell writes the
+    # progress and errors of an encoded command as CLIXML when its output is not a console, as it is
+    # not in a workflow step, whatever -OutputFormat says.
+    $command = @(
+        "`$ErrorActionPreference = 'Stop'"
+        '$parameters = [System.Management.Automation.PSSerializer]::Deserialize(' +
+        '$env:TESTENVIRONMENT_UNIT_PARAMETERS)'
+        '$output = & $env:TESTENVIRONMENT_UNIT_SCRIPT @parameters'
+        'if ($env:TESTENVIRONMENT_UNIT_RESULT) { $output | Export-Clixml -LiteralPath ' +
+        '$env:TESTENVIRONMENT_UNIT_RESULT -Depth 4 }'
+    ) -join '; '
+
+    $start = [System.Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = (Get-Process -Id $PID).Path
+    $start.Arguments = "-NoProfile -Command `"$command`""
+    $start.UseShellExecute = $false
+    # A process starts in its parent's working directory, which Set-Location does not change, so a
+    # relative path given to the script would otherwise name what is under another folder.
+    $start.WorkingDirectory = (Get-Location -PSProvider FileSystem).ProviderPath
+    $variable = $start.EnvironmentVariables
+    $variable['USERPROFILE'] = $standInProfile
+    $variable['HOME'] = $standInProfile
+    $profileRoot = [System.IO.Path]::GetPathRoot($standInProfile)
+    if ($profileRoot -match '^[A-Za-z]:\\$') {
+        $variable['HOMEDRIVE'] = $profileRoot.TrimEnd('\')
+        $variable['HOMEPATH'] = $standInProfile.Substring($profileRoot.Length - 1)
+    }
+    # The two that also have a variable of their own name the stand-in's folders too, so code that
+    # reads the variable rather than asking Windows finds the same place.
+    foreach ($name in 'LOCALAPPDATA', 'APPDATA') {
+        if ($knownFolder.Contains($name)) {
+            $variable[$name] = $knownFolder[$name]
+        }
+    }
+    $variable['TESTENVIRONMENT_UNIT_PROFILE'] = $standInProfile
+    $variable['TESTENVIRONMENT_UNIT_SCRIPT'] = $ScriptPath
+    $serialized = [System.Management.Automation.PSSerializer]::Serialize($Parameter)
+    $variable['TESTENVIRONMENT_UNIT_PARAMETERS'] = $serialized
+    $variable['TESTENVIRONMENT_UNIT_RESULT'] = $ResultPath
+
+    $process = $null
+    try {
+        $process = [System.Diagnostics.Process]::Start($start)
+        $process.WaitForExit()
+        $exitCode = $process.ExitCode
+    } finally {
+        if ($null -ne $process) {
+            $process.Dispose()
+        }
+        $hostFolder = @(
+            'AppData/Local/Microsoft/PowerShell'
+            'AppData/Local/Microsoft/Windows/PowerShell'
+            'AppData/Roaming/Microsoft/Windows/PowerShell'
+            # PowerShellGet creates its folder for installed scripts when it is loaded, which a mock
+            # of Install-Module does to read the command's parameters.
+            'Documents/PowerShell/Scripts/InstalledScriptInfos'
+            'Documents/WindowsPowerShell/Scripts/InstalledScriptInfos'
+            '.cache/powershell'
+            '.local/share/powershell'
+            '.config/powershell'
+        )
+        $profileItems = @(foreach ($item in @(Get-ChildItem -LiteralPath $standInProfile -Recurse -Force)) {
+                $relative = $item.FullName.Substring($standInProfile.Length + 1) -replace '\\', '/'
+                $isHostFile = @($hostFolder | Where-Object {
+                        $relative -eq $_ -or $relative.StartsWith("$_/") -or
+                        ($item.PSIsContainer -and $_.StartsWith("$relative/"))
+                    }).Count -gt 0
+                if (-not $isHostFile) {
+                    $relative
+                }
+            }) | Sort-Object
+        $profileItems = @($profileItems)
+        $profileLeftBehind = $null
+        try {
+            Remove-Item -LiteralPath $standInProfile -Recurse -Force -WhatIf:$false -ErrorAction Stop
+        } catch {
+            $profileLeftBehind = $standInProfile
+        }
+    }
+
+    [PSCustomObject]@{
+        PSTypeName = 'TestEnvironment.Tests.StandInProfileRun'
+        ExitCode = $exitCode
+        StandInProfile = $standInProfile
+        ProfileItems = $profileItems
+        ProfileLeftBehind = $profileLeftBehind
+    }
+}
+
+
 function Invoke-UnitTestRun {
     <#
     .SYNOPSIS

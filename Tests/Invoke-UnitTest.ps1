@@ -30,6 +30,14 @@ the run the same way, because it reads as a failure in a run that passed and hid
 a test that provokes an error captures it, with 2>&1 or with -ErrorAction SilentlyContinue and
 -ErrorVariable. Each is printed as an ERROR: line, with the test file and line that wrote it.
 
+The tests run in a new process of the same PowerShell, whose profile is an empty folder under the
+temporary path: the profile variables of its environment name that folder, so $HOME in it, and in
+every runspace, job and process the tests start, is that folder. None of them can read or create
+the credential folder in the profile of the person who runs them, and nothing in the session that
+runs this script changes. The run fails when anything was written into that folder, or when it
+could not be removed afterwards. With -PassThru, the result comes back from that process as a
+deserialized copy.
+
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
@@ -80,7 +88,8 @@ because the time for a test was measured on the whole suite.
 How much Pester writes while it runs: None, Normal, Detailed or Diagnostic.
 
 .PARAMETER PassThru
-Returns the Pester result object after the checks have passed.
+Returns the Pester result object after the checks have passed. The tests run in a process of
+their own, so this is a deserialized copy of it, four levels deep.
 
 .EXAMPLE
 ./Tests/Invoke-UnitTest.ps1
@@ -142,6 +151,58 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 # Status lines are for the person or the log that runs the script, and are not its output.
 $InformationPreference = 'Continue'
+
+# The tests run in a new process whose profile is an empty folder of their own, so nothing they run
+# can reach the credential folder in the profile of the person who runs them. This process starts
+# that one with the same parameters, waits for it, and judges the folder; the new process finds the
+# folder named in TESTENVIRONMENT_UNIT_PROFILE and runs the suite below.
+if (-not $env:TESTENVIRONMENT_UNIT_PROFILE) {
+    . (Join-Path -Path $PSScriptRoot -ChildPath 'Helpers/UnitTestGate.ps1')
+    $childParameter = @{}
+    foreach ($key in $PSBoundParameters.Keys) {
+        $value = $PSBoundParameters[$key]
+        if ($value -is [switch]) {
+            $value = $value.IsPresent
+        }
+        $childParameter[$key] = $value
+    }
+    $resultPath = ''
+    if ($PassThru) {
+        $resultName = 'TestEnvironment-result-{0}.xml' -f [guid]::NewGuid().ToString('N')
+        $resultPath = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath $resultName
+    }
+    $runParameters = @{
+        ScriptPath = $PSCommandPath
+        Parameter = $childParameter
+        ResultPath = $resultPath
+    }
+    $profileRun = Invoke-UnitTestInStandInProfile @runParameters
+
+    $parentFailure = [System.Collections.Generic.List[string]]::new()
+    if ($profileRun.ExitCode -ne 0) {
+        $parentFailure.Add("The unit run failed with exit code $($profileRun.ExitCode); its output is above.")
+    }
+    $profileFailure = Get-UnitTestProfileFailure -Item $profileRun.ProfileItems -LeftBehind (
+        $profileRun.ProfileLeftBehind)
+    if ($profileFailure) {
+        $parentFailure.Add($profileFailure)
+    }
+    $output = $null
+    if ($resultPath -and (Test-Path -LiteralPath $resultPath)) {
+        $output = Import-Clixml -LiteralPath $resultPath
+        Remove-Item -LiteralPath $resultPath
+    }
+    if ($parentFailure.Count -gt 0) {
+        throw ($parentFailure -join ' ')
+    }
+    $output
+    return
+}
+
+# A profile that did not reach this process would leave the tests reading the real one.
+if ($HOME -ne $env:TESTENVIRONMENT_UNIT_PROFILE) {
+    throw "The run was meant to have its profile in '$env:TESTENVIRONMENT_UNIT_PROFILE', and `$HOME is '$HOME'."
+}
 
 # Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
 # with -File, so the default is set here, where it has its value, and not in the param block.
@@ -213,8 +274,9 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
         '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
-# Failures of the warnings, the errors, the time budget and the coverage floor are collected and thrown
-# together after all are reported, so a run that fails one still prints every figure it measured.
+# Failures of the warnings, the errors, the time budget and the coverage floor are collected and
+# thrown together after all are reported, so a run that fails one still prints every figure it
+# measured. The stand-in profile is judged by the process that started this one.
 $failures = [System.Collections.Generic.List[string]]::new()
 
 $warningFailure = Get-UnitTestWarningFailure -Warning $run.Warnings

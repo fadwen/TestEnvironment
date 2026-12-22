@@ -840,6 +840,27 @@ The suite reaches no tenant, no domain, no org, no instance, no realm and no env
 mocks, because the Okta module's suite once made real network calls for a while after a step was
 added without one.
 
+Nor does it reach the profile of the person who runs it. `Invoke-UnitTest.ps1` runs itself again
+in a new process of the same PowerShell, through `Invoke-UnitTestInStandInProfile`, with
+`USERPROFILE`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `LOCALAPPDATA` and `APPDATA` of that process naming a
+folder under the temporary path. On Windows the folder holds the empty `AppData` and `Documents`
+folders every profile has, because Windows resolves those under `USERPROFILE` and Windows PowerShell
+answers an empty path for one that does not exist: the SecretStore file path lost its root and
+`Start-Job` found no persistence path. PowerShell takes `$HOME` from those when it starts, and so does every runspace, job
+and process the tests start, an `Invoke-TestParallel` worker among them, so nothing has to assign
+`$HOME`, which STY-13 forbids. The process that started the run fails it through
+`Get-UnitTestProfileFailure` when anything was written into that folder, apart from the folders
+PowerShell keeps its own startup, telemetry and module cache files in and the one PowerShellGet makes
+when it is loaded, or when the folder could not be removed. The new process starts in the caller's
+current location, so a relative `-Path` names the same tests in both. The parameters reach it
+serialized in its environment, because a command line given to `-File` cannot carry an array such
+as `-TagFilter`, and `-PassThru` returns a deserialized copy of the result. The module derives
+`~/.testenvironment`, and the legacy folders beside it, from `$HOME`, and the folder holds a
+person's credential records. Before the backstop each suite that reached a credential path stubbed
+`Get-TestCredentialRoot` itself, and one that forgot created the real folder on a fresh runner and
+read it on a workstation (#401). The stubs stay, because a suite run alone through `Invoke-Pester`
+has no backstop.
+
 No test prints a `WARNING:` line, and `Invoke-UnitTest.ps1` fails a run in which one does, through
 `Get-UnitTestWarningFailure` in `Tests/Helpers/UnitTestGate.ps1`; the runner's own over-budget
 warning is not a test's and does not count. A test whose warning is the behaviour under test

@@ -301,6 +301,43 @@ Describe 'Get-UnitTestErrorFailure' -Tag 'Unit', 'Gate' {
     }
 }
 
+Describe 'Get-UnitTestProfileFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'lets a run that left the stand-in profile empty through' {
+            Get-UnitTestProfileFailure -Item @() | Should-BeNull
+        }
+
+        It 'fails a run that wrote into the stand-in profile, and names what it left' {
+            $failure = Get-UnitTestProfileFailure -Item '.testenvironment', '.testenvironment/x.json'
+
+            $expected = 'Tests wrote 2 item(s) into the profile folder that stood in for $HOME: ' +
+                '.testenvironment | .testenvironment/x.json. A suite that reaches the credential folder ' +
+                'stubs Get-TestCredentialRoot*'
+            $failure | Should-BeLikeString $expected
+        }
+
+        It 'names the first ten of more items and counts the rest' {
+            $failure = Get-UnitTestProfileFailure -Item @(1..12 | ForEach-Object { "item$_" })
+
+            $failure | Should-BeLikeString '*item10 | and 2 more.*'
+            $failure | Should-NotBeLikeString '*item11*'
+        }
+
+        It 'names a stand-in profile that could not be removed, with or without items' {
+            $left = 'C:\Temp\TestEnvironment-profile-x'
+
+            $alone = Get-UnitTestProfileFailure -Item @() -LeftBehind $left
+            $withItems = Get-UnitTestProfileFailure -Item 'locked.txt' -LeftBehind $left
+
+            $alone | Should-Be "The folder that stood in for `$HOME could not be removed and is left at '$left'."
+            $withItems | Should-BeLikeString "Tests wrote 1 item(s)*: locked.txt. *could not be removed*"
+            $withItems | Should-BeLikeString "*is left at '$left'."
+        }
+    }
+}
+
 Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
@@ -359,6 +396,167 @@ Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
 
             @($printed) | Should-BeCollection -Count 1
             "$(@($printed)[0])" | Should-BeLikeString 'ERROR: loose (*UnitTestGate.Tests.ps1: line *)'
+        }
+    }
+}
+
+Describe 'Invoke-UnitTestInStandInProfile' -Tag 'Unit', 'Gate' {
+
+    BeforeAll {
+        # The script the new process runs. It reports what it sees as its profile, in itself, in a
+        # runspace it opens and in the module, into a file outside the stand-in, leaves what it is
+        # asked to in its profile, and fails when it is asked to.
+        $script:ProbeScript = Join-Path -Path $TestDrive -ChildPath 'Probe.ps1'
+        $probe = @'
+param([string]$ReportPath, [string[]]$Leave, [switch]$Fail, [string]$ManifestPath)
+$shell = [powershell]::Create()
+try {
+    $workerHome = @($shell.AddScript('$HOME').Invoke())[0]
+} finally {
+    $shell.Dispose()
+}
+$moduleHome = $null
+if ($ManifestPath) {
+    $module = Import-Module -Name $ManifestPath -PassThru
+    $moduleHome = & $module { Get-TestProfileFolder }
+}
+foreach ($item in $Leave) {
+    $null = New-Item -Path (Join-Path -Path $HOME -ChildPath $item) -ItemType Directory -Force
+}
+[PSCustomObject]@{
+    Home = $HOME
+    Worker = $workerHome
+    Module = $moduleHome
+    Marker = $env:TESTENVIRONMENT_UNIT_PROFILE
+    Location = (Get-Location).ProviderPath
+    LocalAppData = [System.Environment]::GetFolderPath('LocalApplicationData')
+    Leave = @($Leave)
+} | Export-Clixml -LiteralPath $ReportPath
+'result from the probe'
+if ($Fail) {
+    # Ends the process with a code of its own and without an error record to print.
+    [System.Environment]::Exit(4)
+}
+'@
+        Set-Content -LiteralPath $script:ProbeScript -Value $probe -Encoding ascii
+    }
+
+    Context 'Core Functionality' {
+
+        It 'gives the process, its runspaces and the module the stand-in as their profile' {
+            $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-home.xml'
+            $parameters = @{
+                ReportPath = $report
+                ManifestPath = Join-Path -Path $repositoryRoot -ChildPath 'TestEnvironment.psd1'
+            }
+
+            $run = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter $parameters
+            $seen = Import-Clixml -LiteralPath $report
+
+            $run.ExitCode | Should-Be 0
+            $seen.Home | Should-Be $run.StandInProfile
+            $seen.Worker | Should-Be $run.StandInProfile
+            $seen.Module | Should-Be $run.StandInProfile
+            $seen.Marker | Should-Be $run.StandInProfile
+            Test-Path -LiteralPath $run.StandInProfile | Should-BeFalse
+        }
+
+        It 'resolves the local application data folder inside the stand-in on Windows' -Skip:(
+            $PSVersionTable.PSVersion.Major -ge 6 -and -not $IsWindows) {
+            # Windows PowerShell answers an empty path for a known folder that does not exist, and
+            # a path built on it loses its root.
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-appdata.xml'
+
+            $run = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter @{
+                ReportPath = $report
+            }
+            $seen = Import-Clixml -LiteralPath $report
+
+            $run.ExitCode | Should-Be 0
+            $run.ProfileItems | Should-BeNull
+            $seen.LocalAppData | Should-Be (Join-Path -Path $run.StandInProfile -ChildPath 'AppData\Local')
+        }
+
+        It 'starts the process in the location of the caller, not in its working directory' {
+            # The process's own working directory stays where it was; only the location moves.
+            $location = Join-Path -Path $TestDrive -ChildPath 'here'
+            $null = New-Item -Path $location -ItemType Directory -Force
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-location.xml'
+
+            Push-Location -LiteralPath $location
+            try {
+                $run = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter @{
+                    ReportPath = $report
+                }
+            } finally {
+                Pop-Location
+            }
+            $seen = Import-Clixml -LiteralPath $report
+
+            $run.ExitCode | Should-Be 0
+            $seen.Location | Should-Be (Convert-Path -LiteralPath $location)
+        }
+
+        It 'changes neither $HOME nor the environment of the process that calls it' {
+            $names = @('USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'TESTENVIRONMENT_UNIT_PROFILE')
+            $before = @{}
+            foreach ($name in $names) {
+                $before[$name] = [System.Environment]::GetEnvironmentVariable($name)
+            }
+            $callerHome = $HOME
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-caller.xml'
+
+            $parameters = @{ ReportPath = $report }
+            $null = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter $parameters
+
+            $HOME | Should-Be $callerHome
+            foreach ($name in $names) {
+                [System.Environment]::GetEnvironmentVariable($name) | Should-Be $before[$name] -Because $name
+            }
+        }
+
+        It 'passes an array, and reports what the tests left in the profile and the output' {
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-left.xml'
+            $resultPath = Join-Path -Path $TestDrive -ChildPath 'result.xml'
+            # PowerShell writes its own files under AppData or .cache of the new profile; those are
+            # passed over, and a folder of the tests' own beside them is not.
+            $parameters = @{
+                ReportPath = $report
+                Leave = @('.testenvironment', 'AppData/Local/Left', 'other')
+            }
+
+            $runParameters = @{ ScriptPath = $script:ProbeScript; Parameter = $parameters; ResultPath = $resultPath }
+            $run = Invoke-UnitTestInStandInProfile @runParameters
+
+            $run.ExitCode | Should-Be 0
+            @($run.ProfileItems) | Should-BeCollection -Count 3
+            @($run.ProfileItems)[0] | Should-Be '.testenvironment'
+            @($run.ProfileItems)[1] | Should-Be 'AppData/Local/Left'
+            @($run.ProfileItems)[2] | Should-Be 'other'
+            $run.ProfileLeftBehind | Should-BeNull
+            Import-Clixml -LiteralPath $resultPath | Should-Be 'result from the probe'
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'returns a stand-in profile it could not remove, with the exit code' {
+            Mock Remove-Item { throw 'the folder is in use' } -ParameterFilter {
+                $LiteralPath -like '*TestEnvironment-profile-*'
+            }
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-locked.xml'
+
+            $parameters = @{ ReportPath = $report; Fail = $true }
+            $run = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter $parameters
+
+            try {
+                $run.ExitCode | Should-Be 4
+                $run.ProfileLeftBehind | Should-Be $run.StandInProfile
+                Test-Path -LiteralPath $run.ProfileLeftBehind | Should-BeTrue
+            } finally {
+                [System.IO.Directory]::Delete($run.StandInProfile, $true)
+            }
         }
     }
 }
