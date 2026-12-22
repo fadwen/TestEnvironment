@@ -429,6 +429,7 @@ foreach ($item in $Leave) {
     Module = $moduleHome
     Marker = $env:TESTENVIRONMENT_UNIT_PROFILE
     Location = (Get-Location).ProviderPath
+    LocalAppData = [System.Environment]::GetFolderPath('LocalApplicationData')
     Leave = @($Leave)
 } | Export-Clixml -LiteralPath $ReportPath
 'result from the probe'
@@ -459,6 +460,22 @@ if ($Fail) {
             $seen.Module | Should-Be $run.StandInProfile
             $seen.Marker | Should-Be $run.StandInProfile
             Test-Path -LiteralPath $run.StandInProfile | Should-BeFalse
+        }
+
+        It 'resolves the local application data folder inside the stand-in on Windows' -Skip:(
+            $PSVersionTable.PSVersion.Major -ge 6 -and -not $IsWindows) {
+            # Windows PowerShell answers an empty path for a known folder that does not exist, and
+            # a path built on it loses its root.
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-appdata.xml'
+
+            $run = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter @{
+                ReportPath = $report
+            }
+            $seen = Import-Clixml -LiteralPath $report
+
+            $run.ExitCode | Should-Be 0
+            $run.ProfileItems | Should-BeNull
+            $seen.LocalAppData | Should-Be (Join-Path -Path $run.StandInProfile -ChildPath 'AppData\Local')
         }
 
         It 'starts the process in the location of the caller, not in its working directory' {
