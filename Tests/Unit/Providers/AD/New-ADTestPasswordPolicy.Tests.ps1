@@ -283,13 +283,18 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                         ErrorAction = $Preference
                         ErrorVariable = 'errorsSeen'
                     }
-                    New-ADTestPasswordPolicy @policyArgs | ForEach-Object { $received.Add($_) }
+                    # The errors are merged into the output, so the order is read from what arrived
+                    # and none of them reaches the console of a run that passes.
+                    New-ADTestPasswordPolicy @policyArgs 2>&1 | ForEach-Object { $received.Add($_) }
                 } catch {
                     $caught = $_
                 }
 
                 $script:TestCreated | Should-BeCollection -Count 2
-                $received | Should-BeCollection -Count 1
+                $written = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $written | Should-BeCollection -Count 1
+                # The result came before any error.
+                $received[0] | Should-Be $written[0]
                 $received[0].CreatedPolicies | Should-Be 2
                 @($received[0].Errors) | Should-BeCollection -Count 1
                 # The variable also holds the exception the step caught from the cmdlet. Under

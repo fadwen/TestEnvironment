@@ -853,6 +853,16 @@ records the ones a test silenced. `What if:` lines stay, about three thousand of
 `ShouldProcess` writes them to the host itself, and no redirection, `*>&1` or `*> $null`, captures
 them on either edition, so the only way to silence them would be to stop testing `-WhatIf`.
 
+No test prints an error record either, and the runner fails a run in which one reaches the console,
+through `Get-UnitTestErrorFailure` beside the warning gate. An error a test provokes on purpose reads
+as a failure in a run that passed and hides a real stray one, so the test captures it and asserts
+it: with `2>&1` into the output it reads, which also shows whether the result came before the
+errors, or with `-ErrorAction SilentlyContinue` and `-ErrorVariable`. A test of the path under
+`Continue` uses `2>&1`, because `SilentlyContinue` would stop exercising it. `Invoke-UnitTestRun`
+merges the error stream with `2>&1` and prints each record it keeps as an `ERROR:` information line,
+with the test file and line that wrote it; it does not write the record again as an error, which
+under the runner's preference of `Stop` would end the run at the first one.
+
 The suite does not mock `Write-Verbose` and `Write-Information` at module level, which TST-20
 asks for. The verbose stream is silent unless a caller asks for it, so that mock would hide nothing,
 and a module-level mock of `Write-Information` would hide what the commands print from the tests

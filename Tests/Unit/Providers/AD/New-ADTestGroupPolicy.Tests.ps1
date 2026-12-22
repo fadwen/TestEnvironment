@@ -230,7 +230,9 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                             ErrorAction = $Preference
                             ErrorVariable = 'errorsSeen'
                         }
-                        New-ADTestGroupPolicy @policyArgs | ForEach-Object { $received.Add($_) }
+                        # The errors are merged into the output, so the order is read from what arrived
+                        # and none of them reaches the console of a run that passes.
+                        New-ADTestGroupPolicy @policyArgs 2>&1 | ForEach-Object { $received.Add($_) }
                     } catch {
                         $caught = $_
                     }
@@ -238,7 +240,10 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                     Should-NotInvoke New-GPO
                     Should-NotInvoke New-GPLink
                     Should-NotInvoke Set-ADTestPolicyUserRight
-                    $received | Should-BeCollection -Count 1
+                    $written = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                    $written | Should-BeCollection -Count 1
+                    # The result came before any error.
+                    $received[0] | Should-Be $written[0]
                     $received[0].Linked | Should-BeFalse
                     @($received[0].Errors) | Should-BeCollection -Count 1
                     $seen = if ($Preference -eq 'Stop') { @($caught) } else { @($errorsSeen) }
@@ -321,12 +326,17 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                             ErrorAction = $Preference
                             ErrorVariable = 'errorsSeen'
                         }
-                        New-ADTestGroupPolicy @policyArgs | ForEach-Object { $received.Add($_) }
+                        # The errors are merged into the output, so the order is read from what arrived
+                        # and none of them reaches the console of a run that passes.
+                        New-ADTestGroupPolicy @policyArgs 2>&1 | ForEach-Object { $received.Add($_) }
                     } catch {
                         $caught = $_
                     }
 
-                    $received | Should-BeCollection -Count 1
+                    $written = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                    $written | Should-BeCollection -Count 1
+                    # The result came before any error.
+                    $received[0] | Should-Be $written[0]
                     $received[0].Linked | Should-BeTrue
                     @($received[0].Errors) | Should-BeCollection -Count 1
                     # The variable also holds the exception the step caught. Under Stop the
