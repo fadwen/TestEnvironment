@@ -391,6 +391,146 @@ Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
     }
 }
 
+Describe 'ConvertTo-UnitTestStateText' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'writes a dictionary by its keys in ordinal order, whatever order they were added in' {
+            $first = [ordered]@{ b = 2; a = 1 }
+            $second = [ordered]@{ a = 1; b = 2 }
+
+            $text = ConvertTo-UnitTestStateText -Value $first
+
+            $text | Should-Be 'System.Collections.Specialized.OrderedDictionary{a=System.Int32:1;b=System.Int32:2}'
+            ConvertTo-UnitTestStateText -Value $second | Should-Be $text
+        }
+
+        It 'writes two tables with the same content alike, and tables that differ differently' {
+            $one = @{ Step = @('Users', 'Groups'); Run = { Invoke-Thing } }
+            $same = @{ Step = @('Users', 'Groups'); Run = { Invoke-Thing } }
+            $other = @{ Step = @('Users'); Run = { Invoke-Thing } }
+
+            ConvertTo-UnitTestStateText -Value $same | Should-Be (ConvertTo-UnitTestStateText -Value $one)
+            ConvertTo-UnitTestStateText -Value $other | Should-NotBe (ConvertTo-UnitTestStateText -Value $one)
+        }
+
+        It 'writes $null, an object and a value past the depth' {
+            ConvertTo-UnitTestStateText -Value $null | Should-Be 'null'
+            ConvertTo-UnitTestStateText -Value ([PSCustomObject]@{ Name = 'x' }) |
+                Should-Be 'System.Management.Automation.PSCustomObject{Name=System.String:x}'
+            ConvertTo-UnitTestStateText -Value @{ a = @{ b = 1 } } -Depth 1 |
+                Should-Be 'System.Collections.Hashtable{a=System.Collections.Hashtable}'
+        }
+    }
+}
+
+Describe 'Get-UnitTestModuleState' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'describes what the module added and PSDefaultParameterValues, not the scope it started with' {
+            $module = New-Module -Name 'UnitTestStateProbe' -ScriptBlock {
+                $script:TestEnvironmentInitialVariable = @((Get-Variable -Scope Script).Name) +
+                    'TestEnvironmentInitialVariable'
+                $script:Added = 3
+                $script:PSDefaultParameterValues['Get-Thing:Server'] = 'dc01'
+            }
+
+            $state = Get-UnitTestModuleState -Module $module
+
+            $state['Added'] | Should-Be 'System.Int32:3'
+            $state['PSDefaultParameterValues'] | Should-BeLikeString '*Get-Thing:Server=System.String:dc01*'
+            $state.ContainsKey('Error') | Should-BeFalse
+            $state.ContainsKey('MyInvocation') | Should-BeFalse
+        }
+    }
+}
+
+Describe 'Get-UnitTestModuleBaseline' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'describes a fresh import of the module, made in a runspace of its own' {
+            $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+            $manifestPath = Join-Path -Path $repositoryRoot -ChildPath 'TestEnvironment.psd1'
+
+            $baseline = Get-UnitTestModuleBaseline -ManifestPath $manifestPath
+
+            $baseline['OktaConnection'] | Should-Be 'null'
+            $baseline['TestEnvironmentModuleRoot'] | Should-Be "System.String:$repositoryRoot"
+            $baseline.ContainsKey('TestEnvironmentRuntime') | Should-BeTrue
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'fails when the module cannot be imported, and names the manifest' {
+            $missing = Join-Path -Path $TestDrive -ChildPath 'Missing.psd1'
+
+            { Get-UnitTestModuleBaseline -ManifestPath $missing -ErrorAction Stop } |
+                Should-Throw -FullyQualifiedErrorId 'UnitTestModuleBaselineFailed,*' -ExceptionMessage "*'$missing'*"
+        }
+    }
+}
+
+Describe 'Get-UnitTestModuleStateAllowance' -Tag 'Unit', 'Gate' {
+
+    BeforeDiscovery {
+        $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+        . (Join-Path -Path $repositoryRoot -ChildPath 'Tests/Helpers/UnitTestGate.ps1')
+        $allowance = Get-UnitTestModuleStateAllowance
+        $script:AllowanceCases = @(foreach ($name in $allowance.Keys) {
+                @{ Name = $name; Reason = $allowance[$name] }
+            })
+    }
+
+    Context 'Core Functionality' {
+
+        It 'allows <Name> for a reason that names the command that still assigns it' -ForEach $script:AllowanceCases {
+            $command = [regex]::Match($Reason, 'that (\S+) keeps').Groups[1].Value
+            $command | Should-NotBeEmptyString
+            $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+            $file = Join-Path -Path $repositoryRoot -ChildPath "Providers/AD/Public/$command.ps1"
+            $source = [System.IO.File]::ReadAllText($file)
+
+            $source | Should-MatchString ('\$script:' + $Name + '\s*=')
+            $Reason | Should-BeLikeString '*(#405)'
+        }
+    }
+}
+
+Describe 'Get-UnitTestModuleStateFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'lets a run that left the state as a fresh import leaves it through' {
+            $baseline = @{ OktaConnection = 'null'; Count = 'System.Int32:1' }
+
+            Get-UnitTestModuleStateFailure -Baseline $baseline -State $baseline.Clone() -Allowance @{} |
+                Should-BeNull
+        }
+
+        It 'names each variable the run added, changed or removed, with the type it holds now' {
+            $baseline = @{ OktaConnection = 'null'; Gone = 'System.Int32:1' }
+            $state = @{ OktaConnection = 'System.Collections.Hashtable{OrgUrl=System.String:x}'; Left = 'System.Int32:3' }
+
+            $failure = Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance @{}
+
+            $failure | Should-BeLikeString 'The run left 3 module variable(s) other than a fresh import leaves them: removed Gone, added Left (System.Int32), changed OktaConnection (System.Collections.Hashtable). A test that writes a module variable puts it back*'
+        }
+
+        It 'passes over a variable the allowance names' {
+            $baseline = @{ OktaConnection = 'null' }
+            $state = @{ OktaConnection = 'null'; UsersCreated = 'System.Int32:311' }
+
+            $allowance = @{ UsersCreated = 'a counter' }
+
+            Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance $allowance |
+                Should-BeNull
+        }
+    }
+}
+
 Describe 'Get-UnitTestCoverageArea' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {

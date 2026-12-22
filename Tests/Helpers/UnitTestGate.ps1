@@ -569,6 +569,342 @@ function Invoke-UnitTestRun {
 }
 
 
+function ConvertTo-UnitTestStateText {
+    <#
+    .SYNOPSIS
+    Writes a value of module state as text that two imports of the module agree on.
+
+    .DESCRIPTION
+    The run-time state check compares the module's variables after the run with those of a fresh
+    import. The contract suite imports the module again with -Force during the run, so every
+    table and list the module builds at load is a new object with the same content, and a
+    comparison by reference would call each one changed. This text holds the content instead: a
+    string or a value type as itself, a dictionary by its keys in ordinal order, a list by its
+    items, an object by its properties and a script block by its text, each with its type name.
+    It goes four levels deep, which is more than any of the module's tables need.
+
+    .PARAMETER Value
+    The value to describe. It may be $null.
+
+    .PARAMETER Depth
+    How many levels of a nested value are written out. Below that only the type name is written.
+
+    .EXAMPLE
+    ConvertTo-UnitTestStateText -Value @{ b = 2; a = 1 }
+
+    Returns 'System.Collections.Hashtable{a=System.Int32:1;b=System.Int32:2}'.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowNull()]
+        [object]$Value,
+
+        [Parameter()]
+        [int]$Depth = 4
+    )
+
+    if ($null -eq $Value) {
+        return 'null'
+    }
+
+    $typeName = $Value.GetType().FullName
+    if ($Value -is [string] -or $Value -is [System.ValueType]) {
+        return "${typeName}:$Value"
+    }
+    if ($Value -is [scriptblock]) {
+        return "${typeName}:$($Value.ToString().Trim())"
+    }
+    if ($Depth -le 0) {
+        return $typeName
+    }
+
+    $next = $Depth - 1
+    if ($Value -is [System.Collections.IDictionary]) {
+        $keys = [System.Collections.Generic.List[string]]::new()
+        foreach ($key in $Value.Keys) {
+            $keys.Add([string]$key)
+        }
+        $keys.Sort([System.StringComparer]::Ordinal)
+        $entries = foreach ($key in $keys) {
+            '{0}={1}' -f $key, (ConvertTo-UnitTestStateText -Value $Value[$key] -Depth $next)
+        }
+        return '{0}{{{1}}}' -f $typeName, ($entries -join ';')
+    }
+    if ($Value -is [System.Collections.IEnumerable]) {
+        $items = foreach ($item in $Value) {
+            ConvertTo-UnitTestStateText -Value $item -Depth $next
+        }
+        return '{0}[{1}]' -f $typeName, ($items -join ',')
+    }
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        $properties = foreach ($property in $Value.PSObject.Properties) {
+            '{0}={1}' -f $property.Name, (ConvertTo-UnitTestStateText -Value $property.Value -Depth $next)
+        }
+        return '{0}{{{1}}}' -f $typeName, ($properties -join ';')
+    }
+    "${typeName}:$Value"
+}
+
+
+function Get-UnitTestModuleState {
+    <#
+    .SYNOPSIS
+    Describes the variables a loaded module keeps in its own scope.
+
+    .DESCRIPTION
+    Returns a table of the module's script-scope variables, name to the text
+    ConvertTo-UnitTestStateText writes for the value. Only the variables the module added are
+    described: the module lists in TestEnvironmentInitialVariable what its scope held before it
+    assigned anything, and those are PowerShell's own, such as Error and MyInvocation, which
+    change on every call. PSDefaultParameterValues is the exception, because the Active Directory
+    provider pins its domain controller there.
+
+    .PARAMETER Module
+    The loaded module to describe.
+
+    .EXAMPLE
+    Get-UnitTestModuleState -Module (Get-Module -Name TestEnvironment)
+
+    Returns the names and values of the variables the loaded module keeps.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Collections.Hashtable. Variable name to the text of its value.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.PSModuleInfo]$Module
+    )
+
+    $variables = & $Module {
+        $initial = @($script:TestEnvironmentInitialVariable)
+        foreach ($variable in @(Get-Variable -Scope Script)) {
+            if ($variable.Name -ne 'PSDefaultParameterValues' -and $initial -contains $variable.Name) {
+                continue
+            }
+            [PSCustomObject]@{ Name = $variable.Name; Value = $variable.Value }
+        }
+    }
+
+    $state = @{}
+    foreach ($variable in $variables) {
+        $state[$variable.Name] = ConvertTo-UnitTestStateText -Value $variable.Value
+    }
+    $state
+}
+
+
+function Get-UnitTestModuleBaseline {
+    <#
+    .SYNOPSIS
+    Describes the module's variables as a fresh import leaves them.
+
+    .DESCRIPTION
+    Imports the module in a runspace of its own and returns Get-UnitTestModuleState for it, so the
+    state after a run is compared with what an import produces and not with a snapshot taken
+    before it: the contract suite imports the module again with -Force during the run, and the
+    module a run ends with may not be the one it began with. The runspace dot-sources this file,
+    which is where the description is made.
+
+    .PARAMETER ManifestPath
+    The path of the module manifest.
+
+    .EXAMPLE
+    Get-UnitTestModuleBaseline -ManifestPath ./TestEnvironment.psd1
+
+    Returns the state of a fresh import, name to text.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Collections.Hashtable. Variable name to the text of its value.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$ManifestPath
+    )
+
+    $shell = [powershell]::Create()
+    try {
+        $null = $shell.AddScript({
+                param($Helper, $Manifest)
+                . $Helper
+                $module = Import-Module -Name $Manifest -PassThru -ErrorAction Stop
+                Get-UnitTestModuleState -Module $module
+            }).AddArgument($PSCommandPath).AddArgument($ManifestPath)
+        $output = @()
+        $failure = $null
+        try {
+            $output = @($shell.Invoke())
+        } catch {
+            # The import ends the runspace's script with its error, which Invoke raises here.
+            $failure = $_.Exception
+            while ($null -ne $failure.InnerException) {
+                $failure = $failure.InnerException
+            }
+        }
+        if ($null -ne $failure -or $shell.HadErrors -or $output.Count -ne 1) {
+            $reasons = @($shell.Streams.Error | ForEach-Object { "$_" })
+            if ($null -ne $failure) {
+                $reasons += $failure.Message
+            }
+            $message = "A fresh import of '$ManifestPath' to compare the module's state with failed. " +
+                ($reasons -join ' ')
+            $exception = [System.InvalidOperationException]::new($message, $failure)
+            $category = [System.Management.Automation.ErrorCategory]::InvalidResult
+            $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                $exception, 'UnitTestModuleBaselineFailed', $category, $ManifestPath)
+            $PSCmdlet.ThrowTerminatingError($errorRecord)
+        }
+    } finally {
+        $shell.Dispose()
+    }
+    $output[0]
+}
+
+
+function Get-UnitTestModuleStateAllowance {
+    <#
+    .SYNOPSIS
+    Names the module variables a run may leave changed, each with its reason.
+
+    .DESCRIPTION
+    The variables listed here change during a run by design, and the state check passes over
+    them. Each entry carries the reason it is allowed; an entry without one is not, and an entry
+    whose reason has gone away is removed. The Active Directory steps keep the counters of one
+    call in module scope, which #405 moves into the functions; until then a run that calls those
+    steps unmocked leaves them behind, and the check cannot tell them from a test's leftovers.
+
+    .EXAMPLE
+    (Get-UnitTestModuleStateAllowance).Keys
+
+    Lists the names the check passes over.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Collections.Specialized.OrderedDictionary. Variable name to its reason.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param()
+
+    $counters = [ordered]@{
+        'New-ADTestUser' = 'Errors', 'ManagerJobs', 'ManagersSet', 'PhotosAdded', 'ProcessingJobs',
+        'UsersCreated', 'UsersSkipped'
+        'New-ADTestDevice' = 'DevicesCreated', 'DevicesSkipped', 'OwnersNotFound'
+        'New-ADTestSecurityGroups' = 'GroupsCreated', 'GroupsNested', 'GroupsSkipped', 'MembersAdded'
+        'New-ADTestServiceAccount' = 'PasswordExports', 'ServiceAccountsCreated', 'ServiceAccountsSkipped'
+        'New-ADTestEdgeCase' = 'Created', 'EdgeErrors'
+        'Remove-ADEnvironment' = 'ContactsRemoved', 'DevicesRemoved', 'DnsZonesRemoved',
+        'GroupPoliciesRemoved', 'GroupsRemoved', 'OUsRemoved', 'PoliciesRemoved', 'RemoveCancelled',
+        'SecretsRemoved', 'UsersRemoved', 'VaultsRemoved'
+    }
+    $allowance = [ordered]@{}
+    foreach ($command in $counters.Keys) {
+        foreach ($name in $counters[$command]) {
+            $allowance[$name] = "a counter of one call that $command keeps in module scope (#405)"
+        }
+    }
+    $allowance
+}
+
+
+function Get-UnitTestModuleStateFailure {
+    <#
+    .SYNOPSIS
+    Fails a run that left module variables other than a fresh import has them.
+
+    .DESCRIPTION
+    A test that writes a module variable and does not put it back changes what every test after
+    it sees, and under a shuffled order that is a failure in another file on another day. The
+    contract test that reads each test file's syntax tree catches the writes it can name; this
+    compares the result. Each variable the run added, changed or removed is named with the type
+    of its value now, apart from those Get-UnitTestModuleStateAllowance passes over. Returns the
+    failure message, or $null when the state matches.
+
+    .PARAMETER Baseline
+    The state of a fresh import, from Get-UnitTestModuleBaseline.
+
+    .PARAMETER State
+    The state after the run, from Get-UnitTestModuleState.
+
+    .PARAMETER Allowance
+    The names to pass over, from Get-UnitTestModuleStateAllowance.
+
+    .EXAMPLE
+    Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance $allowance
+
+    Returns $null when the two match outside the allowance, and a message naming each difference.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$Baseline,
+
+        [Parameter(Mandatory)]
+        [hashtable]$State,
+
+        [Parameter(Mandatory)]
+        [System.Collections.IDictionary]$Allowance
+    )
+
+    $names = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($name in @($Baseline.Keys) + @($State.Keys)) {
+        $null = $names.Add($name)
+    }
+
+    $differences = foreach ($name in $names) {
+        if ($Allowance.Contains($name)) {
+            continue
+        }
+        $type = ''
+        if ($State.ContainsKey($name)) {
+            $type = ($State[$name] -split '[:\[{]', 2)[0]
+        }
+        if (-not $Baseline.ContainsKey($name)) {
+            "added $name ($type)"
+        } elseif (-not $State.ContainsKey($name)) {
+            "removed $name"
+        } elseif (-not [string]::Equals($Baseline[$name], $State[$name], [System.StringComparison]::Ordinal)) {
+            "changed $name ($type)"
+        }
+    }
+    $differences = @($differences)
+    if ($differences.Count -eq 0) {
+        return $null
+    }
+
+    "The run left $($differences.Count) module variable(s) other than a fresh import leaves them: " +
+        ($differences -join ', ') + '. A test that writes a module variable puts it back, in AfterEach ' +
+        'or AfterAll; a variable that changes by design is added to Get-UnitTestModuleStateAllowance ' +
+        'with its reason.'
+}
+
+
 function Get-UnitTestCoverageArea {
     <#
     .SYNOPSIS

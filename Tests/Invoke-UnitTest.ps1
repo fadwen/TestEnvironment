@@ -34,6 +34,10 @@ The tests run with $HOME pointed at an empty folder under the temporary path, so
 can read or create the credential folder in the profile of the person who runs them, and the run
 fails when anything was written into that folder.
 
+After the tests, the variables the loaded module keeps are compared with those of a fresh import
+in a runspace of its own, and the run fails on any that a test added, changed or removed and did
+not put back, apart from those that change by design, each listed with its reason.
+
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
@@ -218,7 +222,7 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
         '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
-# Failures of the warnings, the errors, the stand-in profile, the time budget and the coverage floor are collected and thrown
+# Failures of the warnings, the errors, the stand-in profile, the module's state, the time budget and the coverage floor are collected and thrown
 # together after all are reported, so a run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
@@ -235,6 +239,23 @@ if ($errorFailure) {
 $profileFailure = Get-UnitTestProfileFailure -Item $run.ProfileItems
 if ($profileFailure) {
     $failures.Add($profileFailure)
+}
+
+# The module the run ends with is compared with a fresh import, not with a snapshot from before
+# the run: the contract suite imports it again with -Force, so the one the run began with may be
+# gone. A run of part of the suite that never imported it has no state to judge.
+$loadedModule = @(Get-Module -Name TestEnvironment)
+if ($loadedModule.Count -gt 0) {
+    $manifestPath = Join-Path -Path $repositoryRoot -ChildPath 'TestEnvironment.psd1'
+    $stateParameters = @{
+        Baseline = Get-UnitTestModuleBaseline -ManifestPath $manifestPath
+        State = Get-UnitTestModuleState -Module $loadedModule[0]
+        Allowance = Get-UnitTestModuleStateAllowance
+    }
+    $stateFailure = Get-UnitTestModuleStateFailure @stateParameters
+    if ($stateFailure) {
+        $failures.Add($stateFailure)
+    }
 }
 
 # The standards give a unit suite 30 seconds (TST-47). This suite has about 6,400 tests and runs
