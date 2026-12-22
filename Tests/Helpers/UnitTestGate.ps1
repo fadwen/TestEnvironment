@@ -464,11 +464,16 @@ function Get-UnitTestProfileFailure {
     credential folder without stubbing Get-TestCredentialRoot creates it there and not in the
     profile of the person who runs the tests. Anything in that folder after the run means a test
     reached the profile, which on a workstation would have read or written that person's
-    credential records. Returns the failure message, naming what was left, or $null when the
-    folder stayed empty.
+    credential records. A folder that could not be removed afterwards is named too, because it
+    holds what a test left there and is not cleaned up by anything else. Returns the failure
+    message, or $null when the folder stayed empty and was removed.
 
     .PARAMETER Item
     The paths the run left in the stand-in profile, relative to it.
+
+    .PARAMETER LeftBehind
+    The path of the stand-in profile when it could not be removed, from the run's
+    ProfileLeftBehind. Empty when it was removed.
 
     .EXAMPLE
     Get-UnitTestProfileFailure -Item $run.ProfileItems
@@ -487,22 +492,31 @@ function Get-UnitTestProfileFailure {
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]
         [AllowNull()]
-        [string[]]$Item
+        [string[]]$Item,
+
+        [Parameter()]
+        [AllowEmptyString()]
+        [AllowNull()]
+        [string]$LeftBehind
     )
 
     $paths = @($Item | Where-Object { -not [string]::IsNullOrEmpty($_) })
-    if ($paths.Count -eq 0) {
-        return $null
+    $failureParameters = @{
+        Item = $paths
+        Lead = 'Tests wrote {0} item(s) into the profile folder that stood in for $HOME'
+        Advice = 'A suite that reaches the credential folder stubs Get-TestCredentialRoot with a ' +
+            'folder under TestDrive, so no run reads or writes the credential records in a real profile.'
+    }
+    $failure = Format-UnitTestListFailure @failureParameters
+    if ([string]::IsNullOrEmpty($LeftBehind)) {
+        return $failure
     }
 
-    $shown = $paths | Select-Object -First 10
-    $text = "Tests wrote $($paths.Count) item(s) into the profile folder that stood in for `$HOME: " +
-        ($shown -join ', ')
-    if ($paths.Count -gt 10) {
-        $text += ", and $($paths.Count - 10) more"
+    $notRemoved = "The folder that stood in for `$HOME could not be removed and is left at '$LeftBehind'."
+    if ($null -eq $failure) {
+        return $notRemoved
     }
-    $text + '. A suite that reaches the credential folder stubs Get-TestCredentialRoot with a ' +
-        'folder under TestDrive, so no run reads or writes the credential records in a real profile.'
+    "$failure $notRemoved"
 }
 
 
@@ -528,9 +542,15 @@ function Invoke-UnitTestRun {
     The block runs with $HOME pointed at an empty folder under the temporary path, so no test can
     read or create the credential folder in the profile of the person who runs it: the module
     derives ~/.testenvironment and the legacy folders beside it from $HOME, and a suite that
-    forgot to stub Get-TestCredentialRoot once created it on a fresh runner. $HOME is put back in
-    finally, whether the block returns or throws. Whatever the block left in that folder is
-    returned, for Get-UnitTestProfileFailure, and the folder is removed.
+    forgot to stub Get-TestCredentialRoot once created it on a fresh runner. The profile variables
+    of the environment - USERPROFILE and HOME, and HOMEDRIVE and HOMEPATH on Windows - point
+    there too, because a new runspace, a job or a child process takes its profile from them and
+    not from this session's $HOME; an Invoke-TestParallel worker is such a runspace. All of it is
+    put back in finally, whether the block returns or throws, and a variable that was not set
+    before is removed again. Whatever the block left in that folder is returned, for
+    Get-UnitTestProfileFailure, and the folder is removed; a folder that cannot be removed is
+    returned as ProfileLeftBehind rather than raised, so the run's own result or error still
+    comes through.
 
     .PARAMETER ScriptBlock
     The work to run, usually the call to Invoke-Pester.
@@ -546,7 +566,8 @@ function Invoke-UnitTestRun {
 
     .OUTPUTS
     TestEnvironment.Tests.UnitTestRun. Result, Warnings as WarningRecord objects, Errors as
-    ErrorRecord objects, and ProfileItems as paths relative to the stand-in profile.
+    ErrorRecord objects, ProfileItems as paths relative to the stand-in profile, and
+    ProfileLeftBehind, the path of that folder when it could not be removed.
     #>
     [CmdletBinding()]
     [OutputType('TestEnvironment.Tests.UnitTestRun')]
@@ -574,11 +595,26 @@ function Invoke-UnitTestRun {
     $standInProfile = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath $profileName
     $null = New-Item -Path $standInProfile -ItemType Directory -WhatIf:$false
     $callerHome = $HOME
+    # A new runspace, a job or a child process reads its profile from these and not from $HOME.
+    $profileVariable = [ordered]@{ USERPROFILE = $standInProfile; HOME = $standInProfile }
+    $profileRoot = [System.IO.Path]::GetPathRoot($standInProfile)
+    if ($profileRoot -match '^[A-Za-z]:\\$') {
+        $profileVariable['HOMEDRIVE'] = $profileRoot.TrimEnd('\')
+        $profileVariable['HOMEPATH'] = $standInProfile.Substring($profileRoot.Length - 1)
+    }
+    $callerVariable = @{}
+    foreach ($name in $profileVariable.Keys) {
+        # $null when it is not set, and setting $null removes it again.
+        $callerVariable[$name] = [System.Environment]::GetEnvironmentVariable($name)
+    }
     $output = @()
     try {
         # $HOME is read-only, and -Force is what lets a script give it another value. It is set
         # in the global scope, where the module's functions read it.
         Set-Variable -Name 'HOME' -Value $standInProfile -Scope Global -Force -WhatIf:$false
+        foreach ($name in $profileVariable.Keys) {
+            [System.Environment]::SetEnvironmentVariable($name, $profileVariable[$name])
+        }
         # Streamed, so each record is written as it arrives; anything else passes on to $output.
         $output = @(Invoke-UnitTestUnderStop -ScriptBlock $merged | ForEach-Object {
                 if ($_ -is [System.Management.Automation.WarningRecord]) {
@@ -599,9 +635,19 @@ function Invoke-UnitTestRun {
             })
     } finally {
         Set-Variable -Name 'HOME' -Value $callerHome -Scope Global -Force -WhatIf:$false
+        foreach ($name in $callerVariable.Keys) {
+            [System.Environment]::SetEnvironmentVariable($name, $callerVariable[$name])
+        }
         $profileItems = @(Get-ChildItem -LiteralPath $standInProfile -Recurse -Force -Name |
                 ForEach-Object { $_ -replace '\\', '/' } | Sort-Object)
-        Remove-Item -LiteralPath $standInProfile -Recurse -Force -WhatIf:$false
+        # The folder's removal is cleanup: an error from it here would replace the block's own
+        # error or result, so it is reported as a folder left behind instead.
+        $profileLeftBehind = $null
+        try {
+            Remove-Item -LiteralPath $standInProfile -Recurse -Force -WhatIf:$false -ErrorAction Stop
+        } catch {
+            $profileLeftBehind = $standInProfile
+        }
     }
     $result = $null
     if ($output.Count -gt 0) {
@@ -614,6 +660,7 @@ function Invoke-UnitTestRun {
         Warnings = $warnings.ToArray()
         Errors = $errors.ToArray()
         ProfileItems = $profileItems
+        ProfileLeftBehind = $profileLeftBehind
     }
 }
 

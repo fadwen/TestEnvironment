@@ -841,8 +841,11 @@ mocks, because the Okta module's suite once made real network calls for a while 
 added without one.
 
 Nor does it reach the profile of the person who runs it. `Invoke-UnitTestRun` points `$HOME` at an
-empty folder under the temporary path for the run, puts it back in `finally`, and the runner fails
-the run through `Get-UnitTestProfileFailure` when anything was written there. The module derives
+empty folder under the temporary path for the run, and `USERPROFILE`, `HOME`, `HOMEDRIVE` and
+`HOMEPATH` in the environment with it, because a new runspace, a job or a child process takes its
+profile from those and not from the session's `$HOME`: an `Invoke-TestParallel` worker is such a
+runspace. It puts all of them back in `finally`, and the runner fails the run through
+`Get-UnitTestProfileFailure` when anything was written there or the folder could not be removed. The module derives
 `~/.testenvironment`, and the legacy folders beside it, from `$HOME`, and the folder holds a
 person's credential records. Before the backstop each suite that reached a credential path stubbed
 `Get-TestCredentialRoot` itself, and one that forgot created the real folder on a fresh runner and

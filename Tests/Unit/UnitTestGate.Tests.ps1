@@ -298,14 +298,28 @@ Describe 'Get-UnitTestProfileFailure' -Tag 'Unit', 'Gate' {
         It 'fails a run that wrote into the stand-in profile, and names what it left' {
             $failure = Get-UnitTestProfileFailure -Item '.testenvironment', '.testenvironment/x.json'
 
-            $failure | Should-BeLikeString 'Tests wrote 2 item(s) into the profile folder that stood in for $HOME: .testenvironment, .testenvironment/x.json. A suite that reaches the credential folder stubs Get-TestCredentialRoot*'
+            $expected = 'Tests wrote 2 item(s) into the profile folder that stood in for $HOME: ' +
+                '.testenvironment | .testenvironment/x.json. A suite that reaches the credential folder ' +
+                'stubs Get-TestCredentialRoot*'
+            $failure | Should-BeLikeString $expected
         }
 
         It 'names the first ten of more items and counts the rest' {
             $failure = Get-UnitTestProfileFailure -Item @(1..12 | ForEach-Object { "item$_" })
 
-            $failure | Should-BeLikeString '*item10, and 2 more.*'
+            $failure | Should-BeLikeString '*item10 | and 2 more.*'
             $failure | Should-NotBeLikeString '*item11*'
+        }
+
+        It 'names a stand-in profile that could not be removed, with or without items' {
+            $left = 'C:\Temp\TestEnvironment-profile-x'
+
+            $alone = Get-UnitTestProfileFailure -Item @() -LeftBehind $left
+            $withItems = Get-UnitTestProfileFailure -Item 'locked.txt' -LeftBehind $left
+
+            $alone | Should-Be "The folder that stood in for `$HOME could not be removed and is left at '$left'."
+            $withItems | Should-BeLikeString "Tests wrote 1 item(s)*: locked.txt. *could not be removed*"
+            $withItems | Should-BeLikeString "*is left at '$left'."
         }
     }
 }
@@ -391,6 +405,61 @@ Describe 'Invoke-UnitTestRun' -Tag 'Unit', 'Gate' {
             }
 
             $run.Result.Module | Should-Be $run.Result.Home
+        }
+
+        It 'points the profile of a new runspace at the stand-in, and puts the environment back' {
+            $names = @('USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH')
+            $before = @{}
+            foreach ($name in $names) {
+                $before[$name] = [System.Environment]::GetEnvironmentVariable($name)
+            }
+
+            $run = Invoke-UnitTestRun -ScriptBlock {
+                # A new runspace has none of this session's variables, so its $HOME comes from the
+                # environment, as an Invoke-TestParallel worker's or a job's does.
+                $shell = [powershell]::Create()
+                try {
+                    $workerHome = @($shell.AddScript('$HOME').Invoke())[0]
+                } finally {
+                    $shell.Dispose()
+                }
+                [PSCustomObject]@{ Home = $HOME; Worker = $workerHome }
+            }
+
+            $run.Result.Worker | Should-Be $run.Result.Home
+            foreach ($name in $names) {
+                [System.Environment]::GetEnvironmentVariable($name) | Should-Be $before[$name] -Because $name
+            }
+        }
+
+        It 'reports a stand-in profile it could not remove and still returns the result' {
+            Mock Remove-Item { throw 'the folder is in use' } -ParameterFilter {
+                $LiteralPath -like '*TestEnvironment-profile-*'
+            }
+
+            $run = Invoke-UnitTestRun -ScriptBlock { 'the result' }
+
+            try {
+                $run.Result | Should-Be 'the result'
+                $run.ProfileLeftBehind | Should-BeLikeString '*TestEnvironment-profile-*'
+                Test-Path -LiteralPath $run.ProfileLeftBehind | Should-BeTrue
+            } finally {
+                [System.IO.Directory]::Delete($run.ProfileLeftBehind, $true)
+            }
+        }
+
+        It 'raises the error of the block, not that of a stand-in profile it could not remove' {
+            Mock Remove-Item { throw 'the folder is in use' } -ParameterFilter {
+                $LiteralPath -like '*TestEnvironment-profile-*'
+            }
+            $script:SeenHome = $null
+
+            try {
+                { Invoke-UnitTestRun -ScriptBlock { $script:SeenHome = $HOME; throw 'the run failed' } } |
+                    Should-Throw -ExceptionMessage 'the run failed'
+            } finally {
+                [System.IO.Directory]::Delete($script:SeenHome, $true)
+            }
         }
 
         It 'puts $HOME back and removes the stand-in profile when the block throws' {
