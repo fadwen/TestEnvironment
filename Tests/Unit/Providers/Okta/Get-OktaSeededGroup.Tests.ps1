@@ -53,9 +53,12 @@ Describe 'Get-OktaSeededGroup' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
                 Claimed = $Claimed
                 Group = [PSCustomObject]@{
                     id = 'g1'
-                    type = if ($Type) { $Type } else { 'OKTA_GROUP' }
+                    # Each case gives only the keys it changes. A missing key is tested with
+                    # ContainsKey, not by reading its variable, which would find a $Name or $Type
+                    # of a scope further out, such as the script that started the run.
+                    type = if ($_.ContainsKey('Type')) { $Type } else { 'OKTA_GROUP' }
                     profile = [PSCustomObject]@{
-                        name = if ($Name) { $Name } else { 'ZZ-TEST-Engineering' }
+                        name = if ($_.ContainsKey('Name')) { $Name } else { 'ZZ-TEST-Engineering' }
                         description = if ($_.ContainsKey('Description')) { $Description } else {
                             'Engineering [ZZ-TEST-seed]'
                         }
