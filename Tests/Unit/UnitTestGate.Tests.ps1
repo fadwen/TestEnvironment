@@ -205,6 +205,32 @@ Describe 'Get-UnitTestDurationVerdict' -Tag 'Unit', 'Gate' {
     }
 }
 
+Describe 'Format-UnitTestListFailure' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'returns nothing when there are no items' {
+            Format-UnitTestListFailure -Item @() -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.' |
+                Should-BeNull
+        }
+
+        It 'counts the items in the lead, joins them and ends with the advice' {
+            $failure = Format-UnitTestListFailure -Item 'a', 'b' -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+            $failure | Should-Be 'Tests wrote 2 thing(s): a | b. Do not.'
+        }
+
+        It 'names the first ten and how many more there were' {
+            $items = 1..12 | ForEach-Object { "item $_" }
+
+            $failure = Format-UnitTestListFailure -Item $items -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+            $failure | Should-BeLikeString 'Tests wrote 12 thing(s): item 1 | *item 10 | and 2 more. Do not.'
+            $failure | Should-NotBeLikeString '*item 11*'
+        }
+    }
+}
+
 Describe 'Get-UnitTestWarningFailure' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {

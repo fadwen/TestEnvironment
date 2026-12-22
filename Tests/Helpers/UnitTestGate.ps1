@@ -299,6 +299,64 @@ function Get-UnitTestDurationVerdict {
 }
 
 
+function Format-UnitTestListFailure {
+    <#
+    .SYNOPSIS
+    Writes the failure message of a gate that lists what a run let through.
+
+    .DESCRIPTION
+    The gates that fail a run for stray output share one shape: a lead that counts the items, the
+    first ten of them joined with ' | ', how many more there were, and a sentence on what to do.
+    This is the one place that shape is written, so a change to the cap or the separator applies
+    to every gate. Returns $null when there are no items.
+
+    .PARAMETER Item
+    The items to name, as text.
+
+    .PARAMETER Lead
+    The text before the list, with {0} where the count of items goes.
+
+    .PARAMETER Advice
+    The sentence after the list, saying what a test does instead.
+
+    .EXAMPLE
+    Format-UnitTestListFailure -Item 'a', 'b' -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+    Returns 'Tests wrote 2 thing(s): a | b. Do not.'
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Item,
+
+        [Parameter(Mandatory)]
+        [string]$Lead,
+
+        [Parameter(Mandatory)]
+        [string]$Advice
+    )
+
+    if ($Item.Count -eq 0) {
+        return $null
+    }
+
+    $shown = @($Item | Select-Object -First 10)
+    $text = ($Lead -f $Item.Count) + ': ' + ($shown -join ' | ')
+    if ($Item.Count -gt 10) {
+        $text += " | and $($Item.Count - 10) more"
+    }
+    $text + '. ' + $Advice
+}
+
+
 function Get-UnitTestWarningFailure {
     <#
     .SYNOPSIS
@@ -337,19 +395,14 @@ function Get-UnitTestWarningFailure {
     $messages = @($Warning | Where-Object { $null -ne $_ } | ForEach-Object {
             if ($_ -is [System.Management.Automation.WarningRecord]) { $_.Message } else { "$_" }
         })
-    if ($messages.Count -eq 0) {
-        return $null
+    $failureParameters = @{
+        Item = $messages
+        Lead = 'Tests wrote {0} warning(s) that nothing asserted or silenced'
+        Advice = 'A test that expects a warning captures it with -WarningVariable and ' +
+            '-WarningAction SilentlyContinue together and asserts it; any other call that warns ' +
+            'passes -WarningAction SilentlyContinue.'
     }
-
-    $shown = $messages | Select-Object -First 10
-    $text = "Tests wrote $($messages.Count) warning(s) that nothing asserted or silenced: " +
-        ($shown -join ' | ')
-    if ($messages.Count -gt 10) {
-        $text += " | and $($messages.Count - 10) more"
-    }
-    $text + '. A test that expects a warning captures it with -WarningVariable and ' +
-        '-WarningAction SilentlyContinue together and asserts it; any other call that warns passes ' +
-        '-WarningAction SilentlyContinue.'
+    Format-UnitTestListFailure @failureParameters
 }
 
 
@@ -391,17 +444,13 @@ function Get-UnitTestErrorFailure {
     )
 
     $messages = @($ErrorRecord | Where-Object { $null -ne $_ } | ForEach-Object { "$_" })
-    if ($messages.Count -eq 0) {
-        return $null
+    $failureParameters = @{
+        Item = $messages
+        Lead = 'Tests let {0} error record(s) reach the console'
+        Advice = 'A test that provokes an error captures it, with 2>&1 or with -ErrorAction ' +
+            'SilentlyContinue and -ErrorVariable, and asserts it.'
     }
-
-    $shown = $messages | Select-Object -First 10
-    $text = "Tests let $($messages.Count) error record(s) reach the console: " + ($shown -join ' | ')
-    if ($messages.Count -gt 10) {
-        $text += " | and $($messages.Count - 10) more"
-    }
-    $text + '. A test that provokes an error captures it, with 2>&1 or with -ErrorAction ' +
-        'SilentlyContinue and -ErrorVariable, and asserts it.'
+    Format-UnitTestListFailure @failureParameters
 }
 
 
