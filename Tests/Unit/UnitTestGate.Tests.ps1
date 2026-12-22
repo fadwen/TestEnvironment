@@ -220,6 +220,12 @@ Describe 'Format-UnitTestListFailure' -Tag 'Unit', 'Gate' {
             $failure | Should-Be 'Tests wrote 2 thing(s): a | b. Do not.'
         }
 
+        It 'counts and names an item with no text' {
+            $failure = Format-UnitTestListFailure -Item '', 'b' -Lead 'Tests wrote {0} thing(s)' -Advice 'Do not.'
+
+            $failure | Should-Be 'Tests wrote 2 thing(s): (no message) | b. Do not.'
+        }
+
         It 'names the first ten and how many more there were' {
             $items = 1..12 | ForEach-Object { "item $_" }
 
@@ -237,6 +243,14 @@ Describe 'Get-UnitTestWarningFailure' -Tag 'Unit', 'Gate' {
 
         It 'lets a run with no warnings through' {
             Get-UnitTestWarningFailure -Warning @() | Should-BeNull
+        }
+
+        It 'fails a run whose only warning has no message, rather than ending with an error' {
+            $record = [System.Management.Automation.WarningRecord]::new('')
+
+            $failure = Get-UnitTestWarningFailure -Warning @($record) -ErrorAction Stop
+
+            $failure | Should-BeLikeString 'Tests wrote 1 warning(s) that nothing asserted or silenced: (no message).*'
         }
 
         It 'fails a run with one warning record, and names it' {
