@@ -840,12 +840,17 @@ The suite reaches no tenant, no domain, no org, no instance, no realm and no env
 mocks, because the Okta module's suite once made real network calls for a while after a step was
 added without one.
 
-Nor does it reach the profile of the person who runs it. `Invoke-UnitTestRun` points `$HOME` at an
-empty folder under the temporary path for the run, and `USERPROFILE`, `HOME`, `HOMEDRIVE` and
-`HOMEPATH` in the environment with it, because a new runspace, a job or a child process takes its
-profile from those and not from the session's `$HOME`: an `Invoke-TestParallel` worker is such a
-runspace. It puts all of them back in `finally`, and the runner fails the run through
-`Get-UnitTestProfileFailure` when anything was written there or the folder could not be removed. The module derives
+Nor does it reach the profile of the person who runs it. `Invoke-UnitTest.ps1` runs itself again
+in a new process of the same PowerShell, through `Invoke-UnitTestInStandInProfile`, with
+`USERPROFILE`, `HOME`, `HOMEDRIVE` and `HOMEPATH` of that process naming an empty folder under the
+temporary path. PowerShell takes `$HOME` from those when it starts, and so does every runspace, job
+and process the tests start, an `Invoke-TestParallel` worker among them, so nothing has to assign
+`$HOME`, which STY-13 forbids. The process that started the run fails it through
+`Get-UnitTestProfileFailure` when anything was written into that folder, apart from the folders
+PowerShell keeps its own startup, telemetry and module cache files in and the one PowerShellGet makes
+when it is loaded, or when the folder could not be removed. The parameters reach the new process serialized in its environment, because a command
+line given to `-File` cannot carry an array such as `-TagFilter`, and `-PassThru` returns a
+deserialized copy of the result. The module derives
 `~/.testenvironment`, and the legacy folders beside it, from `$HOME`, and the folder holds a
 person's credential records. Before the backstop each suite that reached a credential path stubbed
 `Get-TestCredentialRoot` itself, and one that forgot created the real folder on a fresh runner and
