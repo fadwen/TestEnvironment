@@ -308,10 +308,11 @@ function Format-UnitTestListFailure {
     The gates that fail a run for stray output share one shape: a lead that counts the items, the
     first ten of them joined with ' | ', how many more there were, and a sentence on what to do.
     This is the one place that shape is written, so a change to the cap or the separator applies
-    to every gate. Returns $null when there are no items.
+    to every gate. An item with no text, such as a warning written with an empty message, is named
+    as (no message), so that it is counted and seen. Returns $null when there are no items.
 
     .PARAMETER Item
-    The items to name, as text.
+    The items to name, as text. An empty string is allowed.
 
     .PARAMETER Lead
     The text before the list, with {0} where the count of items goes.
@@ -335,6 +336,7 @@ function Format-UnitTestListFailure {
     param(
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]
+        [AllowEmptyString()]
         [string[]]$Item,
 
         [Parameter(Mandatory)]
@@ -348,7 +350,9 @@ function Format-UnitTestListFailure {
         return $null
     }
 
-    $shown = @($Item | Select-Object -First 10)
+    $shown = @($Item | Select-Object -First 10 | ForEach-Object {
+            if ([string]::IsNullOrEmpty($_)) { '(no message)' } else { $_ }
+        })
     $text = ($Lead -f $Item.Count) + ': ' + ($shown -join ' | ')
     if ($Item.Count -gt 10) {
         $text += " | and $($Item.Count - 10) more"
