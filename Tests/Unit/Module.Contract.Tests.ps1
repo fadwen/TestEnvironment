@@ -3627,6 +3627,71 @@ Contoso.Files\Get-Content -Path $eleven
         @($suites | Where-Object { $_.Tags -notcontains 'Safety' } | ForEach-Object { $_.Name }) | Should-BeCollection @()
     }
 
+    It 'requires Pester 6.2.0 in every test file' {
+        # TST-01. An older Pester binds the Pester 6 assertions differently or not at all, and a
+        # file without the line runs under whichever Pester the session loaded first.
+        $testFiles = @($script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' })
+        $testFiles.Count | Should-BeGreaterThan 100
+        $unpinned = foreach ($source in $testFiles) {
+            $required = @(if ($source.Ast.ScriptRequirements) { $source.Ast.ScriptRequirements.RequiredModules })
+            $pester = @($required | Where-Object { $_.Name -eq 'Pester' -and "$($_.Version)" -eq '6.2.0' })
+            if ($pester.Count -eq 0) {
+                $source.Path
+            }
+        }
+        @($unpinned) | Should-BeCollection @()
+    }
+
+    It 'names the failure every Should-Throw expects' {
+        # TST-15. A bare Should-Throw passes for any error at all, the mistyped parameter and the
+        # mock that was never set up among them, so it says nothing about the failure it is there
+        # to prove. One of the type, the error ID or the message is named.
+        $named = 'ExceptionType', 'FullyQualifiedErrorId', 'ExceptionMessage', 'ErrorId'
+        $isThrow = {
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'Should-Throw'
+        }
+        $calls = @(foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
+                foreach ($call in $source.Ast.FindAll($isThrow, $true)) {
+                    $elements = @($call.CommandElements | Select-Object -Skip 1)
+                    $parameters = @($elements | Where-Object {
+                            $_ -is [System.Management.Automation.Language.CommandParameterAst] })
+                    [PSCustomObject]@{
+                        Where = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
+                        # A value given by position is the type, which is named too.
+                        IsNamed = ($elements.Count -gt $parameters.Count) -or
+                        @($parameters | Where-Object { $named -contains $_.ParameterName }).Count -gt 0
+                    }
+                }
+            })
+        $calls.Count | Should-BeGreaterThan 200
+        @($calls | Where-Object { -not $_.IsNamed } | ForEach-Object { $_.Where }) | Should-BeCollection @()
+    }
+
+    It 'counts every Should-Invoke exactly' {
+        # TST-22. Without -Exactly, -Times is a minimum: a call made twice where once was meant,
+        # such as a removal sent again, passes a test that asks for one.
+        $isInvoke = {
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'Should-Invoke'
+        }
+        $calls = @(foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
+                foreach ($call in $source.Ast.FindAll($isInvoke, $true)) {
+                    $parameters = @($call.CommandElements | Where-Object {
+                            $_ -is [System.Management.Automation.Language.CommandParameterAst] } |
+                        ForEach-Object { $_.ParameterName })
+                    [PSCustomObject]@{
+                        Where = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
+                        IsExact = $parameters -contains 'Exactly'
+                    }
+                }
+            })
+        $calls.Count | Should-BeGreaterThan 500
+        @($calls | Where-Object { -not $_.IsExact } | ForEach-Object { $_.Where }) | Should-BeCollection @()
+    }
+
     It 'constructs .NET objects with ::new(), never New-Object' {
         # STY-50. New-Object binds a parenthesised argument list as one array and can call
         # another constructor than the one written: an exception built from a concatenated

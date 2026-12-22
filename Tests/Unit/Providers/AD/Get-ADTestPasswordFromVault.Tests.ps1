@@ -214,7 +214,8 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 Mock Get-SecretVault { [PSCustomObject]@{ Name = 'Lab' } }
                 Mock Get-SecretInfo { throw 'A valid password is required to access the vault.' }
 
-                $failure = { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' } | Should-Throw
+                $failure = { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' } |
+                    Should-Throw -ExceptionMessage '*could not be opened*'
 
                 Should-Invoke Unlock-SecretStore -Times $Offered -Exactly
                 $reason = if ($StateError) { 'The file is in use' } else { 'The password is declined' }
@@ -261,7 +262,8 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
 
                 Mock Get-SecretVault { }
 
-                $failure = { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' } | Should-Throw
+                $failure = { Get-ADTestPasswordFromVault -ListSecrets -VaultName 'Lab' } |
+                    Should-Throw -ExceptionMessage '*New-ADTestServiceAccount*'
 
                 # A command, then the parameters the message gives it. AD is the one value.
                 $pattern = '\b(?<command>[A-Z][a-z]+-[A-Za-z]+)\b(?<rest>(?: -[A-Za-z]+| AD\b)*)'

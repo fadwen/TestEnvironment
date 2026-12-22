@@ -607,7 +607,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                         Connection = $script:TestConnection
                         WarningAction = 'SilentlyContinue'
                     }
-                    { Invoke-EntraRequest @requestArgs } | Should-Throw
+                    { Invoke-EntraRequest @requestArgs } | Should-Throw -ExceptionMessage '*v1.0/$batch failed*'
                     $script:TestCalls | Should-Be $Times
                 }
             }
