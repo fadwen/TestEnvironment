@@ -3,9 +3,10 @@
 Part of [TestEnvironment](../README.md).
 
 Pester 6 unit tests live under `Unit\`, mirroring the module's own layout: shared concerns
-under `Core\`, the shared dispatchers under `Public\`, the build scripts under `Build\`,
-provider-specific ones under `Providers\<name>\`, and the module-wide contract and gates at the
-root. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
+under `Core\`, the shared dispatchers under `Public\`, provider-specific ones under
+`Providers\<name>\`, and the module-wide contract and gates at the root. `Build\` holds the suite
+of `Build\Measure-CommandStyle.ps1`, the one build script with tests of its own; the help build and
+the release rehearsal are checked by the jobs that run them. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
 PingOne request and OneLogin request is mocked, so the suite reaches no tenant, no domain, no org, no realm and no
 environment, creates nothing, and is
 safe to run on a workstation. On a GitHub-hosted runner it takes several minutes; the
@@ -52,6 +53,16 @@ recovered as an annotation GitHub Actions shows. It also lists the files the ste
 the walk in `RepositoryFile.ps1` that the contract tests use, so a worktree or clone checked out
 below the repository folder is not analyzed as if it were this repository's code.
 `Unit\AnalyzerGate.Tests.ps1` proves each.
+`ModuleScopeWrite.ps1` is the one reading of a `$script:` write: `Get-TestScriptScopeWrite` names
+the script-scope variables a node of a syntax tree assigns, steps, or sets, creates, removes or
+clears through the `*-Variable` commands, so that the contract on what a test file leaves in the
+module and the contract on provider connections agree on what a write is; the contract suite and
+`ModuleConnection.ps1` dot-source it. `ADSeedData.ps1` holds `Copy-ADTestSeedData`, which copies
+the AD provider's data into a new folder with only the first rows of `ADDevices.csv`, because the
+AD steps and the verifier write or read several DNS records and a computer for every device and a
+test that proves something about one device gets the same answer from a few dozen;
+`Providers\AD\New-ADTestDnsZone.Tests.ps1` and `Providers\AD\Test-ADEnvironment.Tests.ps1`
+dot-source it.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that

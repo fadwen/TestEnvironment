@@ -30,9 +30,11 @@ the run the same way, because it reads as a failure in a run that passed and hid
 a test that provokes an error captures it, with 2>&1 or with -ErrorAction SilentlyContinue and
 -ErrorVariable. Each is printed as an ERROR: line, with the test file and line that wrote it.
 
-The tests run with $HOME pointed at an empty folder under the temporary path, so none of them
-can read or create the credential folder in the profile of the person who runs them, and the run
-fails when anything was written into that folder.
+The tests run with $HOME pointed at an empty folder under the temporary path, and with the
+profile variables of the environment pointed there too, so neither the tests nor the runspaces,
+jobs and processes they start can read or create the credential folder in the profile of the
+person who runs them. The run fails when anything was written into that folder, or when the
+folder could not be removed afterwards.
 
 After the tests, the variables the loaded module keeps are compared with those of a fresh import
 in a runspace of its own, and the run fails on any that a test added, changed or removed and did
@@ -222,8 +224,9 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
         '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
-# Failures of the warnings, the errors, the stand-in profile, the module's state, the time budget and the coverage floor are collected and thrown
-# together after all are reported, so a run that fails one still prints every figure it measured.
+# Failures of the warnings, the errors, the stand-in profile, the module's state, the time
+# budget and the coverage floor are collected and thrown together after all are reported, so a
+# run that fails one still prints every figure it measured.
 $failures = [System.Collections.Generic.List[string]]::new()
 
 $warningFailure = Get-UnitTestWarningFailure -Warning $run.Warnings
@@ -236,7 +239,7 @@ if ($errorFailure) {
     $failures.Add($errorFailure)
 }
 
-$profileFailure = Get-UnitTestProfileFailure -Item $run.ProfileItems
+$profileFailure = Get-UnitTestProfileFailure -Item $run.ProfileItems -LeftBehind $run.ProfileLeftBehind
 if ($profileFailure) {
     $failures.Add($profileFailure)
 }

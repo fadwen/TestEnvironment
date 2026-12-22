@@ -295,7 +295,14 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                 $refusals = @(New-EntraConditionalAccessPolicy @quiet 2>&1 |
                         Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 
+                # Nothing exists in this context, so every row of the data reaches the groups
+                # check and is refused there.
+                $dataFolder = $script:TestEnvironmentProvider['Entra'].DataPath
+                $dataPath = Join-Path -Path $dataFolder -ChildPath 'EntraConditionalAccessPolicies.csv'
+                $policyRows = @(Import-Csv -LiteralPath $dataPath -Encoding UTF8)
                 $script:SentBodies.Count | Should-Be 0
+                $policyRows.Count | Should-BeGreaterThan 0
+                $refusals | Should-BeCollection -Count $policyRows.Count
                 $refusals | Should-All { "$_" -like "Policy '*' resolved no groups to scope to*" }
             }
         }
