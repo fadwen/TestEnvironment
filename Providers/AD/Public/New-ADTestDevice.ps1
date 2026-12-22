@@ -329,8 +329,8 @@
                                                 $batchResults.OwnersNotFound.Add($device.DeviceName)
                                             }
                                         } catch {
-                                            $ownerError = "Managed by error for $($device.DeviceName): " +
-                                                "$($_.Exception.Message)"
+                                            $ownerError = ("Managed by error for $($device.DeviceName): " +
+                                                "$($_.Exception.Message)")
                                             $batchResults.Errors.Add($ownerError)
                                         }
                                     }

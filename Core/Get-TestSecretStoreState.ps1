@@ -75,9 +75,10 @@
         # the one of a runspace, and from a session started with -NonInteractive. SecretStore
         # raises the first type itself when it cannot read the file of a store without a password.
         # The assembly that raised it tells them apart: read as locked, that store would be reset.
+        $fromSecretStore = $_.Exception.Source -eq 'Microsoft.PowerShell.SecretStore'
+        $invalidOperation = $_.Exception -is [System.Management.Automation.PSInvalidOperationException]
         $couldNotPrompt = ($_.Exception -is [System.Management.Automation.Host.HostException] -or
-            ($_.Exception -is [System.Management.Automation.PSInvalidOperationException] -and
-                $_.Exception.Source -ne 'Microsoft.PowerShell.SecretStore'))
+            ($invalidOperation -and -not $fromSecretStore))
         $locked = $_.Exception.Message -match 'valid password is required'
         if (-not $locked -and -not $couldNotPrompt) {
             $PSCmdlet.ThrowTerminatingError($_)

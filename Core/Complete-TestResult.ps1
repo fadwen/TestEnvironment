@@ -41,8 +41,8 @@ function Complete-TestResult {
         if ($null -eq $value) { continue }
 
         $type = $value.GetType()
-        $isList = $value -is [System.Collections.ArrayList] -or
-            ($type.IsGenericType -and $type.GetGenericTypeDefinition() -eq $listDefinition)
+        $isList = ($value -is [System.Collections.ArrayList] -or
+            ($type.IsGenericType -and $type.GetGenericTypeDefinition() -eq $listDefinition))
         if ($isList) {
             $completed = $value.ToArray()
         } elseif ($value -is [System.Collections.IDictionary]) {

@@ -69,8 +69,8 @@ function Select-ADTestServer {
     # sent to Get-ADDomain, which would report it as a domain controller that did not answer.
     $requestedServer = $Server.Trim()
     if ($Server -and -not $requestedServer) {
-        $message = '-Server is only whitespace. Name a domain controller, or omit -Server to let ' +
-            'the provider choose one.'
+        $message = ('-Server is only whitespace. Name a domain controller, or omit -Server to let ' +
+            'the provider choose one.')
         $exception = [System.ArgumentException]::new($message)
         $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
         $PSCmdlet.ThrowTerminatingError(

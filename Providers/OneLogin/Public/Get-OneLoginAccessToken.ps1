@@ -77,8 +77,8 @@ function Get-OneLoginAccessToken {
         $basic = $null
         $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($activeConnection.ClientSecret)
         try {
-            $pair = '{0}:{1}' -f $activeConnection.ClientId,
-                [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+            $pair = ('{0}:{1}' -f $activeConnection.ClientId,
+                [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr))
             $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pair))
             $pair = $null
         } finally {

@@ -81,8 +81,8 @@ function Select-OktaSeededObject {
     }
 
     if ($sameName.Count -gt 0) {
-        $message = 'an object of that name already exists and was not created by the seed. ' +
-            'It was left as it is.'
+        $message = ('an object of that name already exists and was not created by the seed. ' +
+            'It was left as it is.')
         $exception = [System.InvalidOperationException]::new($message)
         $category = [System.Management.Automation.ErrorCategory]::ResourceExists
         $errorRecord = [System.Management.Automation.ErrorRecord]::new(

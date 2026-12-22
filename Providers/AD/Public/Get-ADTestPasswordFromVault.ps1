@@ -199,9 +199,9 @@
             } catch {
                 # SecretStore asks for a password for a secret it cannot decrypt as well, such as one
                 # kept from before the store was set up again, so the message names the secret.
-                throw ([System.InvalidOperationException]::new(
-                        ("Could not read secret '$nameToRead' from vault '$VaultName': " +
-                            $_.Exception.Message), $_.Exception))
+                $message = ("Could not read secret '$nameToRead' from vault '$VaultName': " +
+                    $_.Exception.Message)
+                throw ([System.InvalidOperationException]::new($message, $_.Exception))
             }
 
             if ($AsPlainText) {

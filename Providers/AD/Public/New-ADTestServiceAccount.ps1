@@ -317,8 +317,9 @@
                     # Recorded and cleaned up first, reported last: nothing below may depend on
                     # what the caller wants done with an error.
                     $failure = $_
-                    $script:Errors.Add(("Service account creation error for $($serviceAccount.SamAccountName): " +
-                        "$($failure.Exception.Message)"))
+                    $accountError = ("Service account creation error for $($serviceAccount.SamAccountName): " +
+                        "$($failure.Exception.Message)")
+                    $script:Errors.Add($accountError)
                     $notCreated = [System.InvalidOperationException]::new(
                         ("Failed to create service account $($serviceAccount.SamAccountName): " +
                         "$($failure.Exception.Message)"), $failure.Exception)
@@ -367,8 +368,9 @@
                         } else {
                             'Could not check whether a half-created account was left behind for'
                         }
-                        $script:Errors.Add(("$cleanupFailure $($serviceAccount.SamAccountName): " +
-                            "$($_.Exception.Message)"))
+                        $accountError = ("$cleanupFailure $($serviceAccount.SamAccountName): " +
+                            "$($_.Exception.Message)")
+                        $script:Errors.Add($accountError)
                     }
                 }
             }

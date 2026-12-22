@@ -275,8 +275,9 @@
                             $parent = Get-ADGroup @adGroupArgs
 
                             if (-not $parent) {
-                                $script:Errors.Add("Nesting skipped: parent '$parentName' " +
-                                "not found for '$($row.GroupName)'")
+                                $nestingError = ("Nesting skipped: parent '$parentName' " +
+                                    "not found for '$($row.GroupName)'")
+                                $script:Errors.Add($nestingError)
                                 continue
                             }
 
@@ -290,8 +291,9 @@
                                 $script:GroupsNested++
                             } catch {
                                 if ($_.Exception.Message -notlike '*already a member*') {
-                                    $script:Errors.Add("Nesting error: '$($row.GroupName)' " +
-                                    "into '$parentName': $($_.Exception.Message)")
+                                    $nestingError = ("Nesting error: '$($row.GroupName)' " +
+                                        "into '$parentName': $($_.Exception.Message)")
+                                    $script:Errors.Add($nestingError)
                                 }
                             }
                         }

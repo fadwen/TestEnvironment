@@ -65,8 +65,8 @@ function Test-OktaSeededLinkedObject {
     foreach ($halfName in 'primary', 'associated') {
         $name = [string](Get-OktaObjectProperty -InputObject $Definition -Path "$halfName.name")
         $description = [string](Get-OktaObjectProperty -InputObject $Definition -Path "$halfName.description")
-        $hasPrefix = $name.StartsWith($namePrefix, [System.StringComparison]::Ordinal) -and
-            $name.Length -gt $namePrefix.Length
+        $hasPrefix = ($name.StartsWith($namePrefix, [System.StringComparison]::Ordinal) -and
+            $name.Length -gt $namePrefix.Length)
         $hasMarker = $description.EndsWith($SeedMarker, [System.StringComparison]::OrdinalIgnoreCase)
         if (-not ($hasPrefix -and $hasMarker)) {
             return $false

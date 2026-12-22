@@ -84,8 +84,8 @@ function Test-OktaSeededObject {
     }
 
     $description = [string](Get-OktaObjectProperty -InputObject $InputObject -Path 'description')
-    $hasMarker = -not [string]::IsNullOrEmpty($Connection.SeedMarker) -and
-        $description.EndsWith($Connection.SeedMarker, [System.StringComparison]::OrdinalIgnoreCase)
+    $hasMarker = (-not [string]::IsNullOrEmpty($Connection.SeedMarker) -and
+        $description.EndsWith($Connection.SeedMarker, [System.StringComparison]::OrdinalIgnoreCase))
     if ($Type -eq 'Policies') {
         return $hasMarker
     }

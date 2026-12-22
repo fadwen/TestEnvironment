@@ -140,12 +140,13 @@ function New-ADTestPasswordPolicy {
                         'ADTestPasswordPolicyNotApplied', $_.CategoryInfo.Category, $name))
             }
 
-            $result.Policies.Add([PSCustomObject]@{
+            $policyRecord = [PSCustomObject]@{
                 Key = $row.Name
                 Name = $name
                 Precedence = [int]$row.Precedence
                 AppliesTo = $groupName
-            })
+            }
+            $result.Policies.Add($policyRecord)
         } catch {
             $message = "Failed to create password policy '$name': $($_.Exception.Message)"
             $result.Errors.Add($message)

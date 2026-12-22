@@ -201,14 +201,15 @@
 
                         # Create individual member records for the GroupMembers collection
                         foreach ($member in $members) {
-                            $groupMembers.Add([PSCustomObject]@{
+                            $memberRecord = [PSCustomObject]@{
                                 GroupName = $group.Name
                                 GroupDistinguishedName = $group.DistinguishedName
                                 MemberName = $member.Name
                                 MemberType = $member.objectClass
                                 MemberDistinguishedName = $member.DistinguishedName
                                 MemberSamAccountName = $member.SamAccountName
-                            })
+                            }
+                            $groupMembers.Add($memberRecord)
                         }
                     } catch {
                         $group | Add-Member -MemberType NoteProperty -Name 'MemberCount' -Value 0 -Force
