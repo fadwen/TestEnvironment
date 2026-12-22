@@ -1001,6 +1001,62 @@ function Get-UnitTestModuleStateFailure {
 }
 
 
+function Get-UnitTestModuleStateCheck {
+    <#
+    .SYNOPSIS
+    Judges the module's variables against a fresh import, as one failure message.
+
+    .DESCRIPTION
+    Runs the whole state check: a fresh import in a runspace of its own as the baseline, the
+    state of the loaded module, and the comparison outside Get-UnitTestModuleStateAllowance.
+    Returns the failure message, or $null when the state matches. A baseline that cannot be made
+    is a failure message too, naming the reason, and not an error, so the runner that calls this
+    still reports the time budget and the coverage it measured. Two places call it: the runner
+    after the tests, and the contract suite just before its forced import, which replaces the
+    module and would otherwise discard what the files that ran before it left.
+
+    .PARAMETER ManifestPath
+    The path of the module manifest to import for the baseline.
+
+    .PARAMETER Module
+    The loaded module to judge.
+
+    .EXAMPLE
+    Get-UnitTestModuleStateCheck -ManifestPath $manifestPath -Module (Get-Module -Name TestEnvironment)
+
+    Returns $null when the loaded module matches a fresh import, and a message otherwise.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The failure message, or nothing.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$ManifestPath,
+
+        [Parameter(Mandatory)]
+        [System.Management.Automation.PSModuleInfo]$Module
+    )
+
+    try {
+        $baseline = Get-UnitTestModuleBaseline -ManifestPath $ManifestPath -ErrorAction Stop
+    } catch {
+        return "The module's state could not be judged. $($_.Exception.Message)"
+    }
+
+    $stateParameters = @{
+        Baseline = $baseline
+        State = Get-UnitTestModuleState -Module $Module
+        Allowance = Get-UnitTestModuleStateAllowance
+    }
+    Get-UnitTestModuleStateFailure @stateParameters
+}
+
+
 function Get-UnitTestCoverageArea {
     <#
     .SYNOPSIS

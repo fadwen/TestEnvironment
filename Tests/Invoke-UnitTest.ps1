@@ -38,7 +38,9 @@ folder could not be removed afterwards.
 
 After the tests, the variables the loaded module keeps are compared with those of a fresh import
 in a runspace of its own, and the run fails on any that a test added, changed or removed and did
-not put back, apart from those that change by design, each listed with its reason.
+not put back, apart from those that change by design, each listed with its reason. The contract
+suite makes the same comparison before its forced import, which would otherwise discard what the
+files before it left.
 
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
@@ -246,16 +248,13 @@ if ($profileFailure) {
 
 # The module the run ends with is compared with a fresh import, not with a snapshot from before
 # the run: the contract suite imports it again with -Force, so the one the run began with may be
-# gone. A run of part of the suite that never imported it has no state to judge.
+# gone. That import would also discard what the files before it left, so the contract suite runs
+# the same check just before it, and the two together judge every file whatever the order. A run
+# of part of the suite that never imported the module has no state to judge.
 $loadedModule = @(Get-Module -Name TestEnvironment)
 if ($loadedModule.Count -gt 0) {
     $manifestPath = Join-Path -Path $repositoryRoot -ChildPath 'TestEnvironment.psd1'
-    $stateParameters = @{
-        Baseline = Get-UnitTestModuleBaseline -ManifestPath $manifestPath
-        State = Get-UnitTestModuleState -Module $loadedModule[0]
-        Allowance = Get-UnitTestModuleStateAllowance
-    }
-    $stateFailure = Get-UnitTestModuleStateFailure @stateParameters
+    $stateFailure = Get-UnitTestModuleStateCheck -ManifestPath $manifestPath -Module $loadedModule[0]
     if ($stateFailure) {
         $failures.Add($stateFailure)
     }

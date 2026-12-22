@@ -563,7 +563,8 @@ Describe 'Get-UnitTestModuleBaseline' -Tag 'Unit', 'Gate' {
             $missing = Join-Path -Path $TestDrive -ChildPath 'Missing.psd1'
 
             { Get-UnitTestModuleBaseline -ManifestPath $missing -ErrorAction Stop } |
-                Should-Throw -FullyQualifiedErrorId 'UnitTestModuleBaselineFailed,*' -ExceptionMessage "*'$missing'*"
+                Should-Throw -FullyQualifiedErrorId 'UnitTestModuleBaselineFailed,*' -ExceptionMessage (
+                    "*'$missing'*")
         }
     }
 }
@@ -581,7 +582,7 @@ Describe 'Get-UnitTestModuleStateAllowance' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
 
-        It 'allows <Name> for a reason that names the command that still assigns it' -ForEach $script:AllowanceCases {
+        It 'allows <Name> for a reason naming the command that still assigns it' -ForEach $script:AllowanceCases {
             $command = [regex]::Match($Reason, 'that (\S+) keeps').Groups[1].Value
             $command | Should-NotBeEmptyString
             $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
@@ -607,11 +608,17 @@ Describe 'Get-UnitTestModuleStateFailure' -Tag 'Unit', 'Gate' {
 
         It 'names each variable the run added, changed or removed, with the type it holds now' {
             $baseline = @{ OktaConnection = 'null'; Gone = 'System.Int32:1' }
-            $state = @{ OktaConnection = 'System.Collections.Hashtable{OrgUrl=System.String:x}'; Left = 'System.Int32:3' }
+            $state = @{
+                OktaConnection = 'System.Collections.Hashtable{OrgUrl=System.String:x}'
+                Left = 'System.Int32:3'
+            }
 
             $failure = Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance @{}
 
-            $failure | Should-BeLikeString 'The run left 3 module variable(s) other than a fresh import leaves them: removed Gone, added Left (System.Int32), changed OktaConnection (System.Collections.Hashtable). A test that writes a module variable puts it back*'
+            $expected = 'The run left 3 module variable(s) other than a fresh import leaves them: ' +
+                'removed Gone, added Left (System.Int32), changed OktaConnection ' +
+                '(System.Collections.Hashtable). A test that writes a module variable puts it back*'
+            $failure | Should-BeLikeString $expected
         }
 
         It 'passes over a variable the allowance names' {
@@ -622,6 +629,52 @@ Describe 'Get-UnitTestModuleStateFailure' -Tag 'Unit', 'Gate' {
 
             Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance $allowance |
                 Should-BeNull
+        }
+    }
+}
+
+Describe 'Get-UnitTestModuleStateCheck' -Tag 'Unit', 'Gate' {
+
+    Context 'Core Functionality' {
+
+        It 'lets a module that matches a fresh import through, and names a variable left behind' {
+            $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+            $manifestPath = Join-Path -Path $repositoryRoot -ChildPath 'TestEnvironment.psd1'
+            $helperPath = Join-Path -Path $repositoryRoot -ChildPath 'Tests/Helpers/UnitTestGate.ps1'
+            # A runspace of its own, so the module this test changes is not the one the run judges.
+            $shell = [powershell]::Create()
+            try {
+                $null = $shell.AddScript({
+                        param($Helper, $Manifest)
+                        . $Helper
+                        $module = Import-Module -Name $Manifest -PassThru -ErrorAction Stop
+                        $clean = Get-UnitTestModuleStateCheck -ManifestPath $Manifest -Module $module
+                        & $module { $script:LeftByATest = 1 }
+                        $left = Get-UnitTestModuleStateCheck -ManifestPath $Manifest -Module $module
+                        [PSCustomObject]@{ Clean = $clean; Left = $left }
+                    }).AddArgument($helperPath).AddArgument($manifestPath)
+                $result = @($shell.Invoke())
+            } finally {
+                $shell.Dispose()
+            }
+
+            $result | Should-BeCollection -Count 1
+            $result[0].Clean | Should-BeNull
+            $result[0].Left | Should-BeLikeString '*added LeftByATest (System.Int32)*'
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'returns a failure naming the manifest when no baseline can be made, rather than ending' {
+            $missing = Join-Path -Path $TestDrive -ChildPath 'Missing.psd1'
+            $module = New-Module -Name 'UnitTestStateCheckProbe' -ScriptBlock {
+                $script:TestEnvironmentInitialVariable = @((Get-Variable -Scope Script).Name)
+            }
+
+            $failure = Get-UnitTestModuleStateCheck -ManifestPath $missing -Module $module -ErrorAction Stop
+
+            $failure | Should-BeLikeString "The module's state could not be judged. *'$missing'*"
         }
     }
 }
