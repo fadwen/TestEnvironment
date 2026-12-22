@@ -47,6 +47,26 @@ Describe 'The shared command surface' -Tag 'Unit', 'Contract' {
         }
     }
 
+    It 'the <Name> report refuses an output path of only spaces before it reads anything' -ForEach (
+        $script:Provider) {
+        # FUN-27. A path of spaces passes a test for truth, so a report that tested it that way read
+        # the whole directory first and failed only when it wrote the file.
+        InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
+            param($Provider)
+            # The first read of each report: the connection, or the domain for Active Directory.
+            $firstRead = 'Get-{0}Connection' -f $Provider
+            if ($Provider -eq 'AD') {
+                $firstRead = 'Get-ADTestDomain'
+            }
+            Mock $firstRead { throw 'The report read before it checked its path.' }
+            $report = 'Get-{0}EnvironmentReport' -f $Provider
+
+            { & $report -OutputFormat JSON -OutputPath '   ' } |
+                Should-Throw -FullyQualifiedErrorId 'ReportOutputPathMissing,*'
+            Should-Invoke $firstRead -Times 0 -Exactly
+        }
+    }
+
     It 'the <Name> connect answers to -UseStoredCredential when it stores a credential at all' -ForEach $script:Provider {
         InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
             param($Provider)

@@ -72,11 +72,14 @@ function Get-AuthentikEnvironmentReport {
         [switch]$PassThru
     )
 
-    $connection = Get-AuthentikConnection
-
-    if ($OutputFormat -ne 'Console' -and [string]::IsNullOrWhiteSpace($OutputPath)) {
-        throw "-OutputPath is required for the $OutputFormat format."
+    # Before anything is read, so a report that cannot be written asks nothing of the service.
+    try {
+        $reportPath = Resolve-TestReportOutputPath -OutputFormat $OutputFormat -OutputPath $OutputPath
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    $connection = Get-AuthentikConnection
 
     $groups = @(Get-AuthentikSeededObject -Type Groups -Connection $connection)
     $groupNameByPk = @{}
@@ -402,7 +405,7 @@ function Get-AuthentikEnvironmentReport {
             $reportArgs = @{
                 Report = $report
                 OutputFormat = $OutputFormat
-                OutputPath = $OutputPath
+                OutputPath = $reportPath
                 FilePrefix = 'AuthentikLab'
                 Title = 'Authentik Test Environment Report'
             }

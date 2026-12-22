@@ -291,6 +291,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A report refuses an output path of only spaces before it reads anything.** `Get-TestEnvironmentReport`
+  with `-OutputFormat` JSON, HTML or CSV tested `-OutputPath` for truth on five providers, which a
+  path of spaces passes, so it read the whole directory and failed only when it wrote the file. Every
+  provider now refuses a missing, empty or blank path with the error `ReportOutputPathMissing` before
+  it reads the connection or the domain, and passes the path on without the white space around it.
+  So do the credential paths that `-CredentialPath` gives the Authentik, FreeIPA and Okta connect. (#82)
+
 - **No command claims a credential folder that it did not create.** On a computer that has never
   stored a credential record, `Remove-TestEnvironment -RemoveServiceAccount -RemoveCredentialFile
   -WhatIf` on Authentik, and any other command that looks up a record under `-WhatIf`, said that it

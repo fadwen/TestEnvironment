@@ -13,9 +13,10 @@ Describe 'Get-OktaCredentialPath' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'returns a caller-supplied path unchanged' {
+        It 'returns a caller-supplied path without the white space around it' {
             InModuleScope TestEnvironment {
-                Get-OktaCredentialPath -OrgUrl 'https://trial-1.okta.com' -Path 'C:\elsewhere\x.json' | Should-Be 'C:\elsewhere\x.json'
+                Get-OktaCredentialPath -OrgUrl 'https://trial-1.okta.com' -Path ' C:\elsewhere\x.json ' |
+                    Should-Be 'C:\elsewhere\x.json'
             }
         }
     }

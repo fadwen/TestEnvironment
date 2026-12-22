@@ -76,10 +76,14 @@ function Get-OneLoginEnvironmentReport {
         [switch]$PassThru
     )
 
-    $connection = Get-OneLoginConnection
-    if ($OutputFormat -ne 'Console' -and -not $OutputPath) {
-        throw "-OutputPath is required for the $OutputFormat format."
+    # Before anything is read, so a report that cannot be written asks nothing of the service.
+    try {
+        $reportPath = Resolve-TestReportOutputPath -OutputFormat $OutputFormat -OutputPath $OutputPath
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    $connection = Get-OneLoginConnection
 
     $attributes = @(Get-OneLoginSeededObject -Type Attributes -Connection $connection)
     $users = @(Get-OneLoginSeededObject -Type Users -Connection $connection)
@@ -247,7 +251,7 @@ function Get-OneLoginEnvironmentReport {
         $reportArgs = @{
             Report = $report
             OutputFormat = $OutputFormat
-            OutputPath = $OutputPath
+            OutputPath = $reportPath
             FilePrefix = 'OneLoginLab'
             Title = 'OneLogin Test Environment Report'
             Note = @("Account $($connection.Subdomain).onelogin.com")

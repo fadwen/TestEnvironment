@@ -45,7 +45,7 @@ function Get-FreeIPACredentialPath {
         [string]$Path
     )
 
-    if (-not [string]::IsNullOrWhiteSpace($Path)) { return $Path }
+    if (-not [string]::IsNullOrWhiteSpace($Path)) { return $Path.Trim() }
 
     $recordHost = ([uri]$BaseUrl).Host
     if ([string]::IsNullOrWhiteSpace($recordHost)) {

@@ -72,10 +72,14 @@ function Get-PingOneEnvironmentReport {
         [switch]$PassThru
     )
 
-    $connection = Get-PingOneConnection
-    if ($OutputFormat -ne 'Console' -and -not $OutputPath) {
-        throw "-OutputPath is required for the $OutputFormat format."
+    # Before anything is read, so a report that cannot be written asks nothing of the service.
+    try {
+        $reportPath = Resolve-TestReportOutputPath -OutputFormat $OutputFormat -OutputPath $OutputPath
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    $connection = Get-PingOneConnection
 
     $attributes = @(Get-PingOneSeededObject -Type Attributes -Connection $connection)
     $populations = @(Get-PingOneSeededObject -Type Populations -Connection $connection)
@@ -202,7 +206,7 @@ function Get-PingOneEnvironmentReport {
         $reportArgs = @{
             Report = $report
             OutputFormat = $OutputFormat
-            OutputPath = $OutputPath
+            OutputPath = $reportPath
             FilePrefix = 'PingOneLab'
             Title = 'PingOne Test Environment Report'
             Note = @("Environment $($connection.EnvironmentName) ($($connection.EnvironmentId))")

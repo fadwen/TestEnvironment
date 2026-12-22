@@ -45,7 +45,7 @@
         [string]$Path
     )
 
-    if (-not [string]::IsNullOrWhiteSpace($Path)) { return $Path }
+    if (-not [string]::IsNullOrWhiteSpace($Path)) { return $Path.Trim() }
 
     $recordHost = ([uri]$OrgUrl).Host
     if ([string]::IsNullOrWhiteSpace($recordHost)) {

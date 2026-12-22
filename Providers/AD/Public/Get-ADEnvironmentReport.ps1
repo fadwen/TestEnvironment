@@ -67,12 +67,15 @@
         $correlationId = [System.Guid]::NewGuid()
         Write-Verbose "Starting Get-ADEnvironmentReport - CorrelationId: $correlationId"
 
+        # Before the domain is read, so a report that cannot be written asks nothing of it.
+        try {
+            $reportPath = Resolve-TestReportOutputPath -OutputFormat $OutputFormat -OutputPath $OutputPath
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+
         # Get domain information
         $domain = Get-ADTestDomain
-
-        if ($OutputFormat -ne 'Console' -and -not $OutputPath) {
-            throw "-OutputPath is required for the $OutputFormat format."
-        }
     }
 
     process {
@@ -323,7 +326,7 @@
                 $reportArgs = @{
                     Report = $report
                     OutputFormat = $OutputFormat
-                    OutputPath = $OutputPath
+                    OutputPath = $reportPath
                     FilePrefix = 'ADLab'
                     Title = 'Active Directory Test Environment Report'
                     Note = @("Domain $($domain.DNSName)")
