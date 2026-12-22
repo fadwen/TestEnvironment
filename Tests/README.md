@@ -43,8 +43,9 @@ left in module scope is not touched; `Get-TestModuleConnectionGraph` and
 them, the dispatchers included, and `Get-TestConnectionChange` reads a test file against that with
 the file's own mocks taken out.
 `UnitTestGate.ps1` holds every decision `Invoke-UnitTest.ps1` makes about a run - whether it passed,
-the coverage paths and floor, the time budget, the error preference it runs under - as one function
-each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run
+the coverage paths and floor, the time budget, the error preference it runs under, the warnings and
+errors no test captured, the process with a stand-in profile, and the module state the run left -
+as one function each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run
 it should fail. `AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
 of the quality gate: it runs PSScriptAnalyzer again when the analyzer itself ends with an error,
 never for a finding, says which of the two failed the step, and writes the warning of a run that
@@ -69,6 +70,21 @@ state one file leaves in the module is visible to the next, which is what the sh
 to catch: a test that only passes after a fresh import, or only before another file connected, fails
 there with a seed to replay. `Module.Contract.Tests.ps1` still forces a fresh import, because it
 asserts what a freshly imported module looks like.
+
+A shuffled run catches such a leftover only when another file happens to trip over it, so the runner
+also looks for them directly. After the tests it compares the variables the loaded module keeps with
+those of a fresh import made in a runspace of its own, by content rather than by object, because the
+contract suite's forced import replaces every table the module builds at load. That import would
+also discard what the files before it left, so the contract suite runs the same check,
+`Get-UnitTestModuleStateCheck`, just before it, and the two together judge every file whatever the
+order. A variable a test added, changed or removed and did not put back fails the run, named with
+the type it holds; a fresh import that cannot be made fails it too, without ending it before the
+time budget and the coverage are reported.
+`Get-UnitTestModuleStateAllowance` lists the variables that change by design, each with its reason:
+today only the counters the Active Directory steps keep in module scope, which #405 moves into the
+functions. This complements the contract test that reads each test file's syntax tree: that one names
+the line, and this one catches the writes a syntax tree cannot see, such as a module function called
+unmocked or a name built at run time.
 
 ```powershell
 .\Tests\Invoke-UnitTest.ps1

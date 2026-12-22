@@ -258,6 +258,12 @@ All notable changes to this module are recorded here. Format follows
   when anything was written there, so neither a suite that forgets to stub the credential folder nor
   a runspace, job or process it starts can read or create `~/.testenvironment` on the computer that
   runs it. With `-PassThru` the script now returns a deserialized copy of the Pester result. (#403)
+- **The unit run fails when a test leaves module state behind.** After the tests,
+  `Tests/Invoke-UnitTest.ps1` compares the variables the loaded module keeps with those of a fresh
+  import, by content, and fails the run on any that a test added, changed or removed and did not put
+  back, naming each. The contract suite makes the same comparison before its forced import, so a
+  leftover is found whatever the order of the run. Variables that change by design are listed with
+  their reason; today these are the per-call counters of the Active Directory steps (#405). (#386)
 - **The analyzer step tells a finding from the analyzer failing.** PSScriptAnalyzer once ended a
   CI run with an error of its own and no finding. `Tests/Invoke-ScriptAnalysis.ps1`, which the
   workflow now calls, runs the analyzer again when that happens, three times at most, and never

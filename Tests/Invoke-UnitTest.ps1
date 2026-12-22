@@ -38,6 +38,12 @@ runs this script changes. The run fails when anything was written into that fold
 could not be removed afterwards. With -PassThru, the result comes back from that process as a
 deserialized copy.
 
+After the tests, the variables the loaded module keeps are compared with those of a fresh import
+in a runspace of its own, and the run fails on any that a test added, changed or removed and did
+not put back, apart from those that change by design, each listed with its reason. The contract
+suite makes the same comparison before its forced import, which would otherwise discard what the
+files before it left.
+
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
@@ -274,9 +280,9 @@ Write-Information ([string]::Format([System.Globalization.CultureInfo]::Invarian
         '{0} passed, {1} skipped, in {2:n0} seconds.',
         $result.PassedCount, $result.SkippedCount, $result.Duration.TotalSeconds))
 
-# Failures of the warnings, the errors, the time budget and the coverage floor are collected and
-# thrown together after all are reported, so a run that fails one still prints every figure it
-# measured. The stand-in profile is judged by the process that started this one.
+# Failures of the warnings, the errors, the module's state, the time budget and the coverage floor
+# are collected and thrown together after all are reported, so a run that fails one still prints
+# every figure it measured. The stand-in profile is judged by the process that started this one.
 $failures = [System.Collections.Generic.List[string]]::new()
 
 $warningFailure = Get-UnitTestWarningFailure -Warning $run.Warnings
@@ -287,6 +293,20 @@ if ($warningFailure) {
 $errorFailure = Get-UnitTestErrorFailure -ErrorRecord $run.Errors
 if ($errorFailure) {
     $failures.Add($errorFailure)
+}
+
+# The module the run ends with is compared with a fresh import, not with a snapshot from before
+# the run: the contract suite imports it again with -Force, so the one the run began with may be
+# gone. That import would also discard what the files before it left, so the contract suite runs
+# the same check just before it, and the two together judge every file whatever the order. A run
+# of part of the suite that never imported the module has no state to judge.
+$loadedModule = @(Get-Module -Name TestEnvironment)
+if ($loadedModule.Count -gt 0) {
+    $manifestPath = Join-Path -Path $repositoryRoot -ChildPath 'TestEnvironment.psd1'
+    $stateFailure = Get-UnitTestModuleStateCheck -ManifestPath $manifestPath -Module $loadedModule[0]
+    if ($stateFailure) {
+        $failures.Add($stateFailure)
+    }
 }
 
 # The standards give a unit suite 30 seconds (TST-47). This suite has about 6,400 tests and runs

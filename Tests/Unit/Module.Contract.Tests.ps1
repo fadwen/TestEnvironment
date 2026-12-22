@@ -52,6 +52,17 @@ BeforeAll {
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
     $script:Manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
 
+    # The forced import below replaces the module, and with it whatever the files that ran before
+    # this one left in its scope. They are judged here first, as Invoke-UnitTest.ps1 judges the
+    # files that run after it, so a leftover is found whatever the order of the run.
+    . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/UnitTestGate.ps1')
+    $script:StateBeforeImport = $null
+    $loadedModule = @(Get-Module -Name TestEnvironment)
+    if ($loadedModule.Count -gt 0) {
+        $script:StateBeforeImport = Get-UnitTestModuleStateCheck -ManifestPath $script:Manifest -Module (
+            $loadedModule[0])
+    }
+
     Import-Module $script:Manifest -Force
 
     . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/CommandAst.ps1')
@@ -258,6 +269,14 @@ AfterAll {
 
 # Exception to TST-01: this suite tests the module as a whole - the manifest, the exports, provider
 # discovery, the layout and the compiled help - not one file.
+Describe 'Module state before the forced import' -Tag 'Unit', 'Contract' {
+    It 'found the module the earlier files left as a fresh import leaves it' {
+        # Judged in the file's BeforeAll, before the import that replaces the module; null when
+        # the module was not loaded yet, which is when this file ran first.
+        $script:StateBeforeImport | Should-BeNull
+    }
+}
+
 Describe 'Module manifest' -Tag 'Unit', 'Contract' {
 
     It 'is a valid manifest' {
@@ -3883,7 +3902,6 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
 
     BeforeAll {
         $script:ModuleRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-        Import-Module -Name (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1') -Force
 
         $script:HelpFile = 'TestEnvironment-Help.xml'
         $script:Exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
