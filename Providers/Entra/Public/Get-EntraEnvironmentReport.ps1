@@ -74,10 +74,14 @@
         [switch]$PassThru
     )
 
-    $connection = Get-EntraConnection
-    if ($OutputFormat -ne 'Console' -and -not $OutputPath) {
-        throw "-OutputPath is required for the $OutputFormat format."
+    # Before anything is read, so a report that cannot be written asks nothing of the service.
+    try {
+        $reportPath = Resolve-TestReportOutputPath -OutputFormat $OutputFormat -OutputPath $OutputPath
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
 
     Write-Verbose "Reading the seeded environment under '$($marker.Prefix)'"
@@ -409,7 +413,7 @@
         $reportArgs = @{
             Report = $report
             OutputFormat = $OutputFormat
-            OutputPath = $OutputPath
+            OutputPath = $reportPath
             FilePrefix = 'EntraLab'
             Title = 'Entra Test Environment Report'
             Note = @("Tenant $($report.TenantName) ($($report.TenantId))", "Prefix $($report.Prefix) on $($report.UpnSuffix)")

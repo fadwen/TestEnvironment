@@ -71,11 +71,14 @@
         [switch]$PassThru
     )
 
-    $connection = Get-OktaConnection
-
-    if ($OutputFormat -ne 'Console' -and -not $OutputPath) {
-        throw "-OutputPath is required for the $OutputFormat format."
+    # Before anything is read, so a report that cannot be written asks nothing of the service.
+    try {
+        $reportPath = Resolve-TestReportOutputPath -OutputFormat $OutputFormat -OutputPath $OutputPath
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    $connection = Get-OktaConnection
 
     $headroom = Get-OktaUserHeadroom -ActiveUserLimit $connection.ActiveUserLimit
     $users = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
@@ -359,7 +362,7 @@
             # licence is marked rather than stated in the same voice as everything else.
             $licenceLine = "Active users: $($headroom.InUse) of $($headroom.Limit), $($headroom.Available) free"
             $export = @{
-                Report = $report; OutputFormat = $OutputFormat; OutputPath = $OutputPath
+                Report = $report; OutputFormat = $OutputFormat; OutputPath = $reportPath
                 FilePrefix = 'OktaLab'; Title = 'Okta Test Environment'
             }
             if ($headroom.Available -le 0) {

@@ -30,9 +30,10 @@ Describe 'Get-FreeIPACredentialPath' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'returns the path it was given' {
+        It 'returns a caller-supplied path without the white space around it' {
             InModuleScope TestEnvironment {
-                Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' -Path 'C:\elsewhere\x.json' | Should-Be 'C:\elsewhere\x.json'
+                Get-FreeIPACredentialPath -BaseUrl 'https://ipa.example.com' -Path ' C:\elsewhere\x.json ' |
+                    Should-Be 'C:\elsewhere\x.json'
             }
         }
     }

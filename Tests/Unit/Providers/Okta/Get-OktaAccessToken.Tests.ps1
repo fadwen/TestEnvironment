@@ -55,6 +55,32 @@ Describe 'Get-OktaAccessToken' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 
+        It 'locates the record from the connected org when -CredentialPath is only white space' {
+            # A path of spaces is not a path: it once went to the import as it was given.
+            InModuleScope TestEnvironment {
+                Mock Get-OktaConnection { @{ OrgUrl = 'https://trial-9.okta.com' } }
+
+                $null = Get-OktaAccessToken -CredentialPath '   '
+
+                Should-Invoke Get-OktaCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $OrgUrl -eq 'https://trial-9.okta.com'
+                }
+            }
+        }
+
+        It 'lets the path helper decide a padded -CredentialPath, and reads the path it returns' {
+            InModuleScope TestEnvironment {
+                $null = Get-OktaAccessToken -CredentialPath '  C:\elsewhere\x.json  '
+
+                Should-Invoke Get-OktaCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '  C:\elsewhere\x.json  '
+                }
+                Should-Invoke Import-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '/tmp/fake.serviceapp.json'
+                }
+            }
+        }
+
         It 'posts to the org authorisation server, not the default one' {
             # /oauth2/default/v1/token issues a token that every management call then rejects.
             InModuleScope TestEnvironment {

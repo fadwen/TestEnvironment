@@ -73,12 +73,15 @@ function Get-FreeIPAEnvironmentReport {
         [switch]$PassThru
     )
 
+    # Before anything is read, so a report that cannot be written asks nothing of the service.
+    try {
+        $reportPath = Resolve-TestReportOutputPath -OutputFormat $OutputFormat -OutputPath $OutputPath
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+
     $connection = Get-FreeIPAConnection
     $marker = Get-FreeIPASeedMarker -Connection $connection
-
-    if ($OutputFormat -ne 'Console' -and [string]::IsNullOrWhiteSpace($OutputPath)) {
-        throw "-OutputPath is required for the $OutputFormat format."
-    }
 
     $first = { param($value) if ($value -is [array]) { if ($value.Count -gt 0) { [string]$value[0] } else { '' } } else { if ($null -eq $value) { '' } else { [string]$value } } }
     $list = { param($value) if ($null -eq $value) { @() } else { @($value | ForEach-Object { [string]$_ }) } }
@@ -457,7 +460,7 @@ function Get-FreeIPAEnvironmentReport {
             $reportArgs = @{
                 Report = $report
                 OutputFormat = $OutputFormat
-                OutputPath = $OutputPath
+                OutputPath = $reportPath
                 FilePrefix = 'FreeIPALab'
                 Title = 'FreeIPA Test Environment Report'
             }

@@ -10,11 +10,14 @@
         anything the org reports, because the record has to be found from the URL alone.
 
     .PARAMETER OrgUrl
-        The org URL the record belongs to.
+        The org URL the record belongs to. Needed only when -Path has no value, because the record
+        path is then derived from its host; a caller with a path of its own need not resolve one.
 
     .PARAMETER Path
-        An explicit path, returned unchanged, so a caller can pass a user-supplied -CredentialPath
-        straight through.
+        A caller's -CredentialPath, passed straight through. One with a value comes back without
+        the white space around it; one that is missing, empty or only white space counts as not
+        given, and the record path is derived instead. Every command that takes -CredentialPath
+        lets this decide, so the parameter means the same thing wherever it is passed.
 
     .INPUTS
         None.
@@ -38,16 +41,19 @@
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory = $true)]
+        [Parameter()]
+        [AllowEmptyString()]
+        [AllowNull()]
         [string]$OrgUrl,
 
         [Parameter()]
         [string]$Path
     )
 
-    if (-not [string]::IsNullOrWhiteSpace($Path)) { return $Path }
+    if (-not [string]::IsNullOrWhiteSpace($Path)) { return $Path.Trim() }
 
-    $recordHost = ([uri]$OrgUrl).Host
+    $recordHost = $null
+    if (-not [string]::IsNullOrWhiteSpace($OrgUrl)) { $recordHost = ([uri]$OrgUrl).Host }
     if ([string]::IsNullOrWhiteSpace($recordHost)) {
         throw "'$OrgUrl' is not a usable URL; it has no host component."
     }
