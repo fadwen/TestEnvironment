@@ -59,6 +59,29 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 
+        It 'keeps the record path the connection was made with when -CredentialPath is only white space' {
+            # A blank path once won over the connection's and the path was derived from the URL.
+            InModuleScope TestEnvironment {
+                $script:FreeIPAConnection.CredentialPath = 'C:\custom.json'
+
+                $null = Get-FreeIPAServiceApp -CredentialPath '   '
+
+                Should-Invoke Get-FreeIPACredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq 'C:\custom.json'
+                }
+            }
+        }
+
+        It 'lets the path helper decide a padded -CredentialPath' {
+            InModuleScope TestEnvironment {
+                $null = Get-FreeIPAServiceApp -CredentialPath '  C:\x.json  '
+
+                Should-Invoke Get-FreeIPACredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '  C:\x.json  '
+                }
+            }
+        }
+
         It 'reports the record and whether the account exists, and never the password' {
             InModuleScope TestEnvironment {
                 $s = Get-FreeIPAServiceApp

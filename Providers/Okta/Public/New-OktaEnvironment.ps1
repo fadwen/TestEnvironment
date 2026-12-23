@@ -352,7 +352,9 @@
                     $appArgs = @{ PassThru = $true; Confirm = $false }
                     if ($ServiceAppLabel) { $appArgs.Label = $ServiceAppLabel }
                     if ($ServiceAppScope) { $appArgs.Scope = $ServiceAppScope }
-                    if ($CredentialPath) { $appArgs.CredentialPath = $CredentialPath }
+                    if (-not [string]::IsNullOrWhiteSpace($CredentialPath)) {
+                        $appArgs.CredentialPath = $CredentialPath
+                    }
                     if ($Force) { $appArgs.Force = $true }
                     if ($RevokeApiToken) { $appArgs.RevokeApiToken = $RevokeApiToken }
                     if ($UseSecretStore) {

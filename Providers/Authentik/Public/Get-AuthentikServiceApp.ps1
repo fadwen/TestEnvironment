@@ -64,11 +64,13 @@ function Get-AuthentikServiceApp {
 
     $connection = Get-AuthentikConnection -AllowNone
     $resolvedUrl = if ($BaseUrl) { $BaseUrl } elseif ($connection) { $connection.BaseUrl } else { $null }
-    if (-not $resolvedUrl -and -not $CredentialPath) {
+    # A -CredentialPath of only white space counts as not given, as it does in the path helper.
+    $hasCredentialPath = -not [string]::IsNullOrWhiteSpace($CredentialPath)
+    if (-not $resolvedUrl -and -not $hasCredentialPath) {
         throw 'Not connected. Pass -BaseUrl, or -CredentialPath, or connect first.'
     }
 
-    $existingPath = if ($CredentialPath) {
+    $existingPath = if ($hasCredentialPath) {
         $CredentialPath
     } elseif ($connection) {
         $connection.CredentialPath
