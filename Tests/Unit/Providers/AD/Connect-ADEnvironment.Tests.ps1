@@ -85,7 +85,8 @@ Describe 'Connect-ADEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'leaves the existing connection in place when it refuses a -Server of only whitespace' {
             InModuleScope TestEnvironment {
-                { Connect-ADEnvironment -Server "`t " } | Should-Throw
+                { Connect-ADEnvironment -Server "`t " } |
+                    Should-Throw -FullyQualifiedErrorId 'ServerIsWhitespace,Connect-ADEnvironment'
 
                 $script:ADConnection | Should-BeSame $script:TestExistingConnection
             }

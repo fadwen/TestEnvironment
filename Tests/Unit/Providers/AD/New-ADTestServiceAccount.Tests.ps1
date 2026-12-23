@@ -307,7 +307,13 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
                 $sql = $script:TestCreated | Where-Object { $_.Sam -eq 'svc-sqlengine' }
                 $sql.Manager | Should-Be 'CN=Christine Koch,OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
-                Should-Invoke Get-ADUser -ParameterFilter {
+                # The manager is looked up once for each account that names her.
+                $dataFolder = $script:TestEnvironmentProvider['AD'].DataPath
+                $dataPath = Join-Path -Path $dataFolder -ChildPath 'ADServiceAccounts.csv'
+                $managed = @(Import-Csv -LiteralPath $dataPath |
+                        Where-Object { $_.Manager -eq 'CN=Christine Koch' })
+                $managed.Count | Should-BeGreaterThan 0
+                Should-Invoke Get-ADUser -Times $managed.Count -Exactly -ParameterFilter {
                     $Filter -eq "Name -eq 'Christine Koch'" -and $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                 }
             }

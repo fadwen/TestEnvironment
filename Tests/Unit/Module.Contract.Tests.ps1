@@ -67,6 +67,25 @@ BeforeAll {
 
     . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/CommandAst.ps1')
 
+    # The parameters a command call binds, resolved against the loaded command the way
+    # PowerShell would bind them: by position, by abbreviation and as -Name:value. Parameters
+    # maps each bound name to its binding, whose ConstantValue holds a literal argument.
+    # IsSplatted says the call passes a table whose keys cannot be read from the call.
+    $script:BindCall = {
+        param([System.Management.Automation.Language.CommandAst]$Call)
+        $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($Call, $true)
+        $splats = @($Call.CommandElements | Where-Object {
+                $_ -is [System.Management.Automation.Language.VariableExpressionAst] -and $_.Splatted })
+        $parameters = @{}
+        foreach ($entry in $binding.BoundParameters.GetEnumerator()) {
+            $parameters[$entry.Key] = $entry.Value
+        }
+        [PSCustomObject]@{
+            Parameters = $parameters
+            IsSplatted = $splats.Count -gt 0
+        }
+    }
+
     # One parsed script, in the one shape every list of source below holds. File is the name,
     # which the tests that allow a named file compare with; Path is the path from the repository
     # root, which tells apart the files that share a name, such as each provider's Initialize.ps1.
@@ -3625,6 +3644,76 @@ Contoso.Files\Get-Content -Path $eleven
         @($teardowns | Where-Object { $suites.Name -notcontains $_ }) | Should-BeCollection @()
         $suites.Count | Should-BeGreaterThan 40
         @($suites | Where-Object { $_.Tags -notcontains 'Safety' } | ForEach-Object { $_.Name }) | Should-BeCollection @()
+    }
+
+    It 'requires Pester 6.2.0 in every test file' {
+        # TST-01. An older Pester binds the Pester 6 assertions differently or not at all, and a
+        # file without the line runs under whichever Pester the session loaded first.
+        $testFiles = @($script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' })
+        $testFiles.Count | Should-BeGreaterThan 100
+        $unpinned = foreach ($source in $testFiles) {
+            $required = @(if ($source.Ast.ScriptRequirements) { $source.Ast.ScriptRequirements.RequiredModules })
+            $pester = @($required | Where-Object { $_.Name -eq 'Pester' -and "$($_.Version)" -eq '6.2.0' })
+            if ($pester.Count -eq 0) {
+                $source.Path
+            }
+        }
+        @($unpinned) | Should-BeCollection @()
+    }
+
+    It 'names the failure every Should-Throw expects' {
+        # TST-15. A bare Should-Throw passes for any error at all, the mistyped parameter and the
+        # mock that was never set up among them, so it says nothing about the failure it is there
+        # to prove. One of the type, the error ID or the message is named. The call is bound
+        # against the loaded Pester rather than read element by element, so a value given by
+        # position (the message comes first), an abbreviation such as -FullyQ and -Name:value
+        # all count, and -Because or -AllowNonTerminatingError alone does not. A splatted
+        # argument cannot be read here, so it is accepted; the one splat today names both.
+        $named = 'ExceptionType', 'FullyQualifiedErrorId', 'ExceptionMessage'
+        $isThrow = {
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'Should-Throw'
+        }
+        $calls = @(foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
+                foreach ($call in $source.Ast.FindAll($isThrow, $true)) {
+                    $bound = & $script:BindCall $call
+                    [PSCustomObject]@{
+                        Where = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
+                        IsNamed = $bound.IsSplatted -or
+                        @($named | Where-Object { $bound.Parameters.ContainsKey($_) }).Count -gt 0
+                    }
+                }
+            })
+        $calls.Count | Should-BeGreaterThan 200
+        @($calls | Where-Object { -not $_.IsNamed } | ForEach-Object { $_.Where }) | Should-BeCollection @()
+    }
+
+    It 'counts every Should-Invoke exactly' {
+        # TST-22. Without -Exactly, -Times is a minimum: a call made twice where once was meant,
+        # such as a removal sent again, passes a test that asks for one. -Exactly:$false is a
+        # minimum as well, and a splatted call is accepted because its table cannot be read here.
+        $isInvoke = {
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'Should-Invoke'
+        }
+        $calls = @(foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
+                foreach ($call in $source.Ast.FindAll($isInvoke, $true)) {
+                    $bound = & $script:BindCall $call
+                    $isExact = $false
+                    if ($bound.Parameters.ContainsKey('Exactly')) {
+                        $value = $bound.Parameters['Exactly'].ConstantValue
+                        $isExact = -not ($value -is [bool] -and -not $value)
+                    }
+                    [PSCustomObject]@{
+                        Where = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
+                        IsExact = $bound.IsSplatted -or $isExact
+                    }
+                }
+            })
+        $calls.Count | Should-BeGreaterThan 500
+        @($calls | Where-Object { -not $_.IsExact } | ForEach-Object { $_.Where }) | Should-BeCollection @()
     }
 
     It 'constructs .NET objects with ::new(), never New-Object' {

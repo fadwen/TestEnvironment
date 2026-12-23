@@ -485,7 +485,7 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 InModuleScope TestEnvironment {
                     $null = Remove-ADEnvironment -Force
                     Should-NotInvoke Confirm-TestTeardown
-                    Should-Invoke Remove-ADUser
+                    Should-Invoke Remove-ADUser -Times 1 -Exactly
                 }
             }
 
@@ -1537,36 +1537,37 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
                 }
             }
 
+            # Remove-ADUser removes the user u1 and the service account svc1 alike, so it is asked twice.
             It 'reports <Kind> it could not remove and does not count it' -ForEach @(
-                @{ Kind = 'a user'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'
+                @{ Kind = 'a user'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'; Times = 2
                     Message = 'User removal error: u1'
                 }
-                @{ Kind = 'a device'; Command = 'Remove-ADComputer'; Counter = 'DevicesRemoved'
+                @{ Kind = 'a device'; Command = 'Remove-ADComputer'; Counter = 'DevicesRemoved'; Times = 1
                     Message = 'Device removal error: c1'
                 }
-                @{ Kind = 'a service account'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'
+                @{ Kind = 'a service account'; Command = 'Remove-ADUser'; Counter = 'UsersRemoved'; Times = 2
                     Message = 'Service account removal error: svc1'
                 }
-                @{ Kind = 'a group'; Command = 'Remove-ADGroup'; Counter = 'GroupsRemoved'
+                @{ Kind = 'a group'; Command = 'Remove-ADGroup'; Counter = 'GroupsRemoved'; Times = 1
                     Message = 'Group removal error: g1'
                 }
-                @{ Kind = 'a contact'; Command = 'Remove-ADObject'; Counter = 'ContactsRemoved'
+                @{ Kind = 'a contact'; Command = 'Remove-ADObject'; Counter = 'ContactsRemoved'; Times = 1
                     Message = 'Contact removal error: x1'
                 }
-                @{ Kind = 'a password policy'; Command = 'Remove-ADFineGrainedPasswordPolicy'
+                @{ Kind = 'a password policy'; Command = 'Remove-ADFineGrainedPasswordPolicy'; Times = 1
                     Counter = 'PoliciesRemoved'; Message = 'Password policy removal error: p1'
                 }
-                @{ Kind = 'an organisational unit'; Command = 'Remove-ADOrganizationalUnit'
+                @{ Kind = 'an organisational unit'; Command = 'Remove-ADOrganizationalUnit'; Times = 1
                     Counter = 'OUsRemoved'; Message = 'OU removal error: OU=*'
                 }
             ) {
-                $values = @{ Command = $Command; Counter = $Counter; Message = $Message }
+                $values = @{ Command = $Command; Counter = $Counter; Message = $Message; Times = $Times }
                 InModuleScope TestEnvironment -Parameters $values {
-                    param($Command, $Counter, $Message)
+                    param($Command, $Counter, $Message, $Times)
 
                     $result = Remove-ADEnvironment -RemoveOUs -Force -PassThru -WarningAction SilentlyContinue
 
-                    Should-Invoke $Command
+                    Should-Invoke $Command -Times $Times -Exactly
                     $result.PSObject.Properties[$Counter] | Should-NotBeNull
                     $result.$Counter | Should-Be 0
                     $result.TotalRemoved | Should-Be 0
