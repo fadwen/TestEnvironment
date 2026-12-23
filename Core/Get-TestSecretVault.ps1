@@ -60,8 +60,8 @@ function Get-TestSecretVault {
     try {
         $vault = Get-SecretVault -Name $VaultName -ErrorAction Stop
     } catch {
-        $notRegistered = $_.FullyQualifiedErrorId -like 'GetSecretVaultNotFound*' -or
-            $_.Exception -is [System.Management.Automation.ItemNotFoundException]
+        $notRegistered = ($_.FullyQualifiedErrorId -like 'GetSecretVaultNotFound*' -or
+            $_.Exception -is [System.Management.Automation.ItemNotFoundException])
         if (-not $notRegistered) {
             $PSCmdlet.ThrowTerminatingError($_)
         }

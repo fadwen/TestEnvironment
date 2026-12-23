@@ -186,8 +186,8 @@
                 $question += ' -RemoveOUs also deletes the whole test OU structure.'
             }
             if ($ResetSecretStore) {
-                $question += ' -ResetSecretStore also deletes every secret in your SecretStore, ' +
-                    'including those of other modules and tools.'
+                $question += (' -ResetSecretStore also deletes every secret in your SecretStore, ' +
+                    'including those of other modules and tools.')
             }
 
             $caption = 'Remove Active Directory test environment'

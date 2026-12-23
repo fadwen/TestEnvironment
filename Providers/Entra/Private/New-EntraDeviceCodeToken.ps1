@@ -123,8 +123,8 @@
         }
         if ($requested -notcontains 'offline_access') { $requested = @($requested) + 'offline_access' }
         $scopeText = ($requested -join ' ')
-        $body = 'client_id={0}&scope={1}' -f [uri]::EscapeDataString($ClientId),
-            [uri]::EscapeDataString($scopeText)
+        $body = ('client_id={0}&scope={1}' -f [uri]::EscapeDataString($ClientId),
+            [uri]::EscapeDataString($scopeText))
 
         $failure = $null
         try {

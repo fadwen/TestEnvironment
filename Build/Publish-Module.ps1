@@ -194,8 +194,8 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
                 $stored = Get-Secret -Name $SecretName -Vault $vault -ErrorAction Stop
             }
         } catch {
-            $secretNotFound = $_.Exception -is [System.Management.Automation.ItemNotFoundException] -or
-                $_.FullyQualifiedErrorId -like 'GetSecretNotFound*'
+            $secretNotFound = ($_.Exception -is [System.Management.Automation.ItemNotFoundException] -or
+                $_.FullyQualifiedErrorId -like 'GetSecretNotFound*')
             # A vault name that is not registered, which is what a mistyped -VaultName gives.
             # There is no such vault to unlock.
             $vaultNotRegistered = $_.FullyQualifiedErrorId -like 'GetSecretVaultNotFound*'
@@ -203,8 +203,8 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
             if ($vaultNotRegistered) {
                 $vaultError = "No vault named '$vault' is registered. Get-SecretVault lists the registered vaults."
             } elseif ($vault) {
-                $vaultError = "The secret '$SecretName' could not be read from vault '$vault': " +
-                    $_.Exception.Message
+                $vaultError = ("The secret '$SecretName' could not be read from vault '$vault': " +
+                    $_.Exception.Message)
             } else {
                 $vaultError = "The registered vaults could not be listed: $($_.Exception.Message)"
             }
@@ -212,11 +212,11 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
 
         if (-not $vaultError) {
             if (-not $vault) {
-                $vaultError = 'No vault is registered as the default. Pass -VaultName <vault> to name the one ' +
-                    'that holds the key.'
+                $vaultError = ('No vault is registered as the default. Pass -VaultName <vault> to name the one ' +
+                    'that holds the key.')
             } elseif ($stored -isnot [System.Security.SecureString]) {
-                $vaultError = "The secret '$SecretName' in vault '$vault' is not a string secret, so it is " +
-                    'not an API key.'
+                $vaultError = ("The secret '$SecretName' in vault '$vault' is not a string secret, so it is " +
+                    'not an API key.')
             } elseif ($stored.Length -eq 0) {
                 # An empty SecureString is an object, so it would count as a key, pass every
                 # check below and fail only at the publish call.
@@ -241,8 +241,8 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
                 $lines += 'If the key is already stored there, run Unlock-SecretStore and try again.'
             }
             if ($secretNotFound -and -not $VaultName) {
-                $lines += 'Only the default vault was read. If the key is in another vault, pass ' +
-                    '-VaultName <vault>.'
+                $lines += ('Only the default vault was read. If the key is in another vault, pass ' +
+                    '-VaultName <vault>.')
             }
             $lines += ''
         }

@@ -118,9 +118,9 @@
         try {
             $vault = Get-TestSecretVault -VaultName $VaultName
         } catch {
-            throw ([System.InvalidOperationException]::new(
-                    ("Could not look up SecretStore vault '$VaultName', so no password was stored: " +
-                        $_.Exception.Message), $_.Exception))
+            $message = ("Could not look up SecretStore vault '$VaultName', so no password was stored: " +
+                $_.Exception.Message)
+            throw ([System.InvalidOperationException]::new($message, $_.Exception))
         }
         if (-not $vault) {
             # The orchestration runs the step that creates the vault before it calls this
@@ -168,8 +168,8 @@
                         # One wording for an absent password, an empty one and one that is text,
                         # the same as Export-ADTestPasswordDocumentation gives: a caller that
                         # still passes text should not be sent looking for a missing value.
-                        $skipMessage = 'Skipping entry whose Password is not a non-empty SecureString ' +
-                            "for account: $($entry.ServiceAccountName)"
+                        $skipMessage = ('Skipping entry whose Password is not a non-empty SecureString ' +
+                            "for account: $($entry.ServiceAccountName)")
                         $secretResult.SkipReason = 'Password is not a non-empty SecureString'
                         $secretResult.Skipped = $true
                         $result.SkippedSecrets.Add([PSCustomObject]$secretResult)
@@ -253,12 +253,13 @@
                     }
 
                     $secretResult.Success = $true
-                    $result.StoredSecrets.Add([PSCustomObject]@{
+                    $storedSecret = [PSCustomObject]@{
                         SecretName = $secretName
                         ServiceAccount = $entry.ServiceAccountName
                         StoredDate = Get-Date
                         Metadata = $metadata
-                    })
+                    }
+                    $result.StoredSecrets.Add($storedSecret)
 
                     Write-Verbose "Successfully stored secret for: $($entry.ServiceAccountName)"
 

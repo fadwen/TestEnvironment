@@ -390,8 +390,8 @@
                             $stored = 0
                             $storedProperty = $serviceAccountResults.PSObject.Properties['PasswordsStored']
                             if ($null -ne $storedProperty) { $stored = [int]$storedProperty.Value }
-                            $where = 'With -PassThru they are in ' +
-                                'Operations.ServiceAccounts.Results.PasswordData of the result.'
+                            $where = ('With -PassThru they are in ' +
+                                'Operations.ServiceAccounts.Results.PasswordData of the result.')
                             if ($stored -gt 0) {
                                 Write-Warning ('This run was not given -PassThru, so its result was not ' +
                                     "returned. The vault took $stored of the $generated service account " +

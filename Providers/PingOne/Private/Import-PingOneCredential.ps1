@@ -88,8 +88,8 @@ function Import-PingOneCredential {
         SecretLabel = 'client secret'
         MissingRecordMessage = 'Connect once with -ClientSecret and -SaveSecret first.'
         # The connect writes this record. No service app does.
-        RewriteHint = 'Connect again with Connect-TestEnvironment -Provider PingOne, giving ' +
-            '-ClientSecret and -SaveSecret.'
+        RewriteHint = ('Connect again with Connect-TestEnvironment -Provider PingOne, giving ' +
+            '-ClientSecret and -SaveSecret.')
         VaultPassword = $VaultPassword
     }
     $read = Import-TestCredentialRecord @recordArgs

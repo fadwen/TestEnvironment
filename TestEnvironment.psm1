@@ -144,8 +144,8 @@ foreach ($function in $loadFiles) {
 # reading as $null. Every name here exists after an import, so a name that does not is an
 # error. A contract test imports the module and finds every variable this file assigns
 # without $script: gone, so a loader variable added above and left off this list fails it.
-$loaderVariable = 'ModuleRoot', 'loadFolder', 'loadFiles', 'function', 'providerFolders',
-    'providerFolder', 'providerName', 'subFolder', 'providerInit'
+$loaderVariable = @('ModuleRoot', 'loadFolder', 'loadFiles', 'function', 'providerFolders',
+    'providerFolder', 'providerName', 'subFolder', 'providerInit')
 Remove-Variable -Name $loaderVariable -Scope Script
 Remove-Variable -Name loaderVariable -Scope Script
 

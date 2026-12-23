@@ -6,8 +6,10 @@ Runs PSScriptAnalyzer over the repository as the quality gate does.
 
 .DESCRIPTION
 Analyzes every script and help topic under -Path for findings of severity Error, Warning and
-ParseError, prints them, and fails when there is one. A git worktree or clone checked out below -Path is left out,
-and so are the .git and out folders directly under it, as the contract tests leave them out:
+ParseError, prints them, and fails when there is one. The module's own code, everything outside
+Tests, is also held to the layout rules in Tests/LayoutRules.psd1. A git worktree or clone checked
+out below -Path is left out, and so are the .git and out folders directly under it, as the
+contract tests leave them out:
 Get-AnalyzerTarget lists the files. ParseError is named because PSScriptAnalyzer reports a file
 that does not parse under that severity alone, and a script that no suite loads would otherwise
 pass as clean.
@@ -84,7 +86,13 @@ $analysisPath = Convert-Path -LiteralPath $Path
 # and running it three times would report it as one.
 Import-Module -Name PSScriptAnalyzer -RequiredVersion $AnalyzerVersion -ErrorAction Stop
 
-$run = Invoke-RepositoryAnalysis -Path $analysisPath -MaximumAttempts $MaximumAttempts
+$analysisArgs = @{
+    Path = $analysisPath
+    MaximumAttempts = $MaximumAttempts
+    # The layout rules for the module's own code; the file says why they are not at the root.
+    LayoutSettings = Join-Path -Path $PSScriptRoot -ChildPath 'LayoutRules.psd1'
+}
+$run = Invoke-RepositoryAnalysis @analysisArgs
 $verdict = Get-AnalyzerRunVerdict -Run $run
 
 if ($run.Findings) {

@@ -170,16 +170,16 @@ function Save-ADTestServiceAccountPassword {
             # passwords and must not be told they can still be picked up. Both end with the way
             # out, since the obvious one, running again with a switch, skips every account
             # that now exists and generates nothing.
-            $where = 'They were not returned either, because -PassThru was not given, so they cannot ' +
-                'be recovered. '
+            $where = ('They were not returned either, because -PassThru was not given, so they cannot ' +
+                'be recovered. ')
             if ($ResultReturned) {
-                $where = 'They are in the PasswordData of the result this command returned, and nowhere ' +
-                    'else; if that result was not kept in a variable they cannot be recovered. '
+                $where = ('They are in the PasswordData of the result this command returned, and nowhere ' +
+                    'else; if that result was not kept in a variable they cannot be recovered. ')
             }
             $howMany = "The $($PasswordData.Count) generated service account passwords were"
             if ($storedCount -gt 0) {
-                $howMany = "$($PasswordData.Count - $storedCount) of the $($PasswordData.Count) generated " +
-                    'service account passwords were'
+                $howMany = ("$($PasswordData.Count - $storedCount) of the $($PasswordData.Count) generated " +
+                    'service account passwords were')
             }
             Write-Warning ("$howMany not kept " +
                 "in a vault or a file. $where" +

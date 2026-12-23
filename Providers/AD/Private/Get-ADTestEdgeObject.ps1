@@ -31,8 +31,8 @@ function Get-ADTestEdgeObject {
     )
 
     try {
-        $edgeRoot = 'OU={0},OU={1},{2}' -f $script:ADTestEdgeCaseOUName, $script:ADTestRootName,
-            (Get-ADTestDomain).DomainDN
+        $edgeRoot = ('OU={0},OU={1},{2}' -f $script:ADTestEdgeCaseOUName, $script:ADTestRootName,
+            (Get-ADTestDomain).DomainDN)
         $found = Get-ADObject -Filter "SamAccountName -eq '$SamAccountName'" -ErrorAction Stop
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)

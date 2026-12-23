@@ -813,6 +813,13 @@ that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fi
 ./Build/Measure-CommandStyle.ps1        # counts aliases and positional arguments (STY-14), changes nothing
 ```
 
+The analyzer run also holds every file outside `Tests/` to the layout rules in
+`Tests/LayoutRules.psd1`: braces, indentation and white space as the standards set them. The test
+suites are left out until #100 lays them out. `Invoke-Formatter -Settings ./Tests/LayoutRules.psd1`
+fixes most findings, but not a statement continued on the next line: the formatter moves that line
+to the column the rule reads, which can make it look like an argument of the call above. Rewrite such
+a statement by hand, in parentheses or with a variable first, as STY-03 asks.
+
 The unit suite has a time budget in place of TST-47's 30 seconds, which a suite of about 6,400
 tests cannot meet: 0.18 seconds for each test that ran on PowerShell 7 and 0.20 on Windows
 PowerShell, which is 1,152 and 1,280 seconds for 6,400 tests. That is the slowest of the CI jobs

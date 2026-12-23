@@ -312,20 +312,35 @@ Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
 
                 [string[]]$Severity,
 
+                [string]$Settings,
+
                 [switch]$Recurse
             )
             process {
                 $script:analyzerCalls++
+                if ($Settings) {
+                    $script:layoutCalls++
+                }
                 # Resolve-Path and not Get-ChildItem -Path, which finds nothing for an escaped
                 # bracket on Windows PowerShell 5.1, where the analyzer itself does.
                 $items = @(Resolve-Path -Path $Path -ErrorAction SilentlyContinue |
                         ForEach-Object { Get-ChildItem -LiteralPath $_.ProviderPath -File -Recurse:$Recurse })
                 foreach ($item in $items) {
-                    if ((Get-Content -LiteralPath $item.FullName -Raw) -like '*planted finding*') {
+                    $content = Get-Content -LiteralPath $item.FullName -Raw
+                    if ($content -like '*planted finding*') {
                         [PSCustomObject]@{
                             RuleName = 'Planted'
                             ScriptPath = $item.FullName
                             Severity = $Severity
+                        }
+                    }
+                    # Only the layout settings report a layout finding, as only they enable the rules.
+                    if ($Settings -and $content -like '*planted layout*') {
+                        [PSCustomObject]@{
+                            RuleName = 'PlantedLayout'
+                            ScriptPath = $item.FullName
+                            Severity = $Severity
+                            Settings = $Settings
                         }
                     }
                 }
@@ -342,6 +357,7 @@ Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
 
     BeforeEach {
         $script:analyzerCalls = 0
+        $script:layoutCalls = 0
         $script:root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
         & $script:plant 'Public/Get-Thing.ps1' '# clean'
     }
@@ -374,6 +390,58 @@ Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
             @($run.Findings)[0].Severity | Should-ContainCollection 'ParseError'
         }
 
+        It 'holds the module code to the layout rules of the settings file' {
+            & $script:plant 'Public/Get-Other.ps1' '# planted layout'
+            & $script:plant 'LayoutRules.psd1' '@{}'
+            $layoutPath = Join-Path -Path $script:root -ChildPath 'LayoutRules.psd1'
+
+            $run = Invoke-RepositoryAnalysis -Path $script:root -LayoutSettings $layoutPath
+
+            @($run.Findings) | Should-BeCollection -Count 1
+            @($run.Findings)[0].RuleName | Should-Be 'PlantedLayout'
+            @($run.Findings)[0].Settings | Should-Be $layoutPath
+            @($run.Findings)[0].Severity | Should-ContainCollection 'ParseError'
+        }
+
+        It 'leaves the test suites out of the layout pass' {
+            & $script:plant 'Tests/Unit/Get-Thing.Tests.ps1' '# planted layout'
+            & $script:plant 'Public/Get-Other.ps1' '# clean'
+            & $script:plant 'LayoutRules.psd1' '@{}'
+            $layoutPath = Join-Path -Path $script:root -ChildPath 'LayoutRules.psd1'
+
+            $run = Invoke-RepositoryAnalysis -Path $script:root -LayoutSettings $layoutPath
+
+            @($run.Findings) | Should-BeCollection -Count 0
+            $script:layoutCalls | Should-Be 3
+        }
+
+        It 'leaves the test suites out when the folder is given as a relative path' {
+            # The root was once resolved against the process directory, which Set-Location does
+            # not move, so a relative path missed the Tests folder and held the suites to layout.
+            & $script:plant 'Tests/Unit/Get-Thing.Tests.ps1' '# planted layout'
+            & $script:plant 'Public/Get-Other.ps1' '# clean'
+            & $script:plant 'LayoutRules.psd1' '@{}'
+
+            Push-Location -LiteralPath $script:root
+            try {
+                $run = Invoke-RepositoryAnalysis -Path '.' -LayoutSettings './LayoutRules.psd1'
+            } finally {
+                Pop-Location
+            }
+
+            @($run.Findings) | Should-BeCollection -Count 0
+            $script:layoutCalls | Should-Be 3
+        }
+
+        It 'runs no layout pass without -LayoutSettings' {
+            & $script:plant 'Public/Get-Other.ps1' '# planted layout'
+
+            $run = Invoke-RepositoryAnalysis -Path $script:root
+
+            @($run.Findings) | Should-BeCollection -Count 0
+            $script:layoutCalls | Should-Be 0
+        }
+
         It 'does not run the analyzer, or try again, when there is nothing to analyze' {
             $empty = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
             $null = New-Item -Path $empty -ItemType Directory
@@ -381,6 +449,33 @@ Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
             { Invoke-RepositoryAnalysis -Path $empty } |
                 Should-Throw -FullyQualifiedErrorId 'AnalyzerTargetNotFound,*'
             $script:analyzerCalls | Should-Be 0
+        }
+
+        It 'ends before the analyzer when the layout settings file does not exist' {
+            $missing = Join-Path -Path $script:root -ChildPath 'absent.psd1'
+
+            { Invoke-RepositoryAnalysis -Path $script:root -LayoutSettings $missing } |
+                Should-Throw -FullyQualifiedErrorId 'PathNotFound,*'
+            $script:analyzerCalls | Should-Be 0
+        }
+
+        It 'refuses a layout settings path of only white space before the analyzer' {
+            & $script:plant 'Public/Get-Other.ps1' '# planted layout'
+
+            { Invoke-RepositoryAnalysis -Path $script:root -LayoutSettings '  ' } |
+                Should-Throw -FullyQualifiedErrorId 'LayoutSettingsEmpty,*'
+            $script:analyzerCalls | Should-Be 0
+        }
+
+        It 'gives Invoke-ScriptAnalysis.ps1 the layout settings beside it' {
+            $testsRoot = Split-Path -Path $PSScriptRoot -Parent
+            $scriptPath = Join-Path -Path $testsRoot -ChildPath 'Invoke-ScriptAnalysis.ps1'
+            $scriptText = [System.IO.File]::ReadAllText($scriptPath)
+            $call = [regex]::Escape(
+                "LayoutSettings = Join-Path -Path `$PSScriptRoot -ChildPath 'LayoutRules.psd1'")
+
+            $scriptText | Should-MatchString $call
+            Test-Path -LiteralPath (Join-Path -Path $testsRoot -ChildPath 'LayoutRules.psd1') | Should-BeTrue
         }
 
         It 'is the only way Invoke-ScriptAnalysis.ps1 reaches the analyzer' {

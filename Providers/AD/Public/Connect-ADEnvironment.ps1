@@ -103,9 +103,9 @@
     # string; a value of only whitespace is refused here, and only the trimmed value is passed on.
     $requestedServer = $Server.Trim()
     if ($Server -and -not $requestedServer) {
-        $exception = [System.ArgumentException]::new(
-            ('-Server is only whitespace. Name a domain controller, or omit -Server to let the provider ' +
-                'choose one.'))
+        $message = ('-Server is only whitespace. Name a domain controller, or omit -Server to let the ' +
+            'provider choose one.')
+        $exception = [System.ArgumentException]::new($message)
         $category = [System.Management.Automation.ErrorCategory]::InvalidArgument
         $errorRecord = [System.Management.Automation.ErrorRecord]::new(
             $exception, 'ServerIsWhitespace', $category, $null)

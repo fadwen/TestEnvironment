@@ -103,8 +103,8 @@
             # displays them uppercase; accept whatever was pasted.
             $wanted = ($Thumbprint -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
             if ($wanted.Length -ne 40) {
-                $message = "A SHA-1 thumbprint is 40 hex characters; got $($wanted.Length) after stripping " +
-                    'separators.'
+                $message = ("A SHA-1 thumbprint is 40 hex characters; got $($wanted.Length) after stripping " +
+                    'separators.')
                 Write-Error $message -ErrorAction Stop
                 return
             }
