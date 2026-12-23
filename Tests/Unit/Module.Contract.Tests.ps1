@@ -3651,29 +3651,56 @@ Contoso.Files\Get-Content -Path $eleven
         # Validation, Core Functionality, Error Handling and Performance Requirements; a context
         # of another name sits inside one of them. A suite about something else, such as the seed
         # data or this contract, is named for its subject and keeps the structure the subject needs.
+        # A suite is about a function when its title starts with the function's name, so a title
+        # such as 'New-PingOneEnvironment as a preview' is held to the contexts as well. Each block
+        # is bound like a call, so its title is read whether it is given by position or by -Name,
+        # and a top-level statement that is not a command is reported rather than ending the test.
         $standard = 'Parameter Validation', 'Core Functionality', 'Error Handling', 'Performance Requirements'
         $setup = 'BeforeAll', 'BeforeEach', 'AfterAll', 'AfterEach', 'BeforeDiscovery'
         $isDescribe = {
             param($node)
             $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Describe'
         }
+        $boundValue = {
+            param($Bound, [string]$Name, [switch]$Ast)
+            if (-not $Bound.Parameters.ContainsKey($Name)) {
+                return $null
+            }
+            if ($Ast) {
+                return $Bound.Parameters[$Name].Value
+            }
+            $Bound.Parameters[$Name].ConstantValue
+        }
         $offPattern = foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
             foreach ($describe in $source.Ast.FindAll($isDescribe, $true)) {
-                $name = $describe.CommandElements[1].SafeGetValue()
-                if ($name -notmatch '^[A-Z][a-z]+-[A-Za-z0-9]+$') {
+                $where = '{0}:{1}' -f $source.Path, $describe.Extent.StartLineNumber
+                $bound = & $script:BindCall $describe
+                $name = & $boundValue $bound 'Name'
+                if ($name -notmatch '^[A-Z][a-z]+-[A-Za-z0-9]+(\s|$)') {
                     continue
                 }
-                $body = @($describe.CommandElements | Where-Object {
-                        $_ -is [System.Management.Automation.Language.ScriptBlockExpressionAst] })[-1]
+                $body = & $boundValue $bound 'Fixture' -Ast
+                if ($body -isnot [System.Management.Automation.Language.ScriptBlockExpressionAst]) {
+                    '{0} Describe with no script block that can be read' -f $where
+                    continue
+                }
                 foreach ($statement in $body.ScriptBlock.EndBlock.Statements) {
-                    $call = @($statement.PipelineElements)[0]
+                    $line = '{0}:{1}' -f $source.Path, $statement.Extent.StartLineNumber
+                    $call = $null
+                    if ($statement -is [System.Management.Automation.Language.PipelineAst]) {
+                        $call = @($statement.PipelineElements)[0]
+                    }
+                    if ($call -isnot [System.Management.Automation.Language.CommandAst]) {
+                        '{0} {1}' -f $line, $statement.GetType().Name
+                        continue
+                    }
                     $command = $call.GetCommandName()
                     if ($setup -contains $command) {
                         continue
                     }
-                    $title = if ($command -eq 'Context') { $call.CommandElements[1].SafeGetValue() }
+                    $title = if ($command -eq 'Context') { & $boundValue (& $script:BindCall $call) 'Name' }
                     if ($command -ne 'Context' -or $standard -notcontains $title) {
-                        '{0}:{1} {2} {3}' -f $source.Path, $call.Extent.StartLineNumber, $command, $title
+                        '{0} {1} {2}' -f $line, $command, $title
                     }
                 }
             }
