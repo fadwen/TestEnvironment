@@ -65,11 +65,19 @@ function Get-FreeIPAServiceApp {
 
     $connection = Get-FreeIPAConnection -AllowNone
     $resolvedUrl = if ($BaseUrl) { $BaseUrl } elseif ($connection) { $connection.BaseUrl } else { $null }
-    if (-not $resolvedUrl -and -not $CredentialPath) {
+    # A -CredentialPath of only white space counts as not given, as it does in the path helper.
+    $hasCredentialPath = -not [string]::IsNullOrWhiteSpace($CredentialPath)
+    if (-not $resolvedUrl -and -not $hasCredentialPath) {
         throw 'Not connected. Pass -BaseUrl, or -CredentialPath, or connect first.'
     }
 
-    $existingPath = if ($CredentialPath) { $CredentialPath } elseif ($connection) { $connection.CredentialPath } else { $null }
+    $existingPath = if ($hasCredentialPath) {
+        $CredentialPath
+    } elseif ($connection) {
+        $connection.CredentialPath
+    } else {
+        $null
+    }
     $recordPath = Get-FreeIPACredentialPath -BaseUrl $(if ($resolvedUrl) { $resolvedUrl } else { 'https://unknown' }) -Path $existingPath
 
     if (-not (Test-Path -LiteralPath $recordPath)) {

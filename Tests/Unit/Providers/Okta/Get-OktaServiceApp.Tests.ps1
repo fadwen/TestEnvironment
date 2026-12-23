@@ -32,6 +32,35 @@ Describe 'Get-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 
+        It 'locates the record from the connected org when -CredentialPath is only white space' {
+            # A path of spaces is not a path: it once went to the import as it was given.
+            InModuleScope TestEnvironment {
+                Mock Get-OktaConnection { @{ OrgUrl = 'https://trial-9.okta.com' } }
+                Mock Get-OktaCredentialPath { 'C:\from-helper.json' }
+
+                $null = Get-OktaServiceApp -CredentialPath '   '
+
+                Should-Invoke Get-OktaCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $OrgUrl -eq 'https://trial-9.okta.com'
+                }
+                Should-Invoke Import-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq 'C:\from-helper.json'
+                }
+            }
+        }
+
+        It 'lets the path helper decide a padded -CredentialPath' {
+            InModuleScope TestEnvironment {
+                Mock Get-OktaCredentialPath { 'C:\from-helper.json' }
+
+                $null = Get-OktaServiceApp -CredentialPath '  C:\elsewhere\x.json  '
+
+                Should-Invoke Get-OktaCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '  C:\elsewhere\x.json  '
+                }
+            }
+        }
+
         It 'does not return the private key by default' {
             # Nothing in normal use needs the key in a variable, and a function that returns one by
             # default puts one in transcripts.

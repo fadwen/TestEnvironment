@@ -19,5 +19,31 @@ Describe 'Get-OktaCredentialPath' -Tag 'Unit', 'Private', 'Safety' {
                     Should-Be 'C:\elsewhere\x.json'
             }
         }
+
+        It 'needs no org when the caller has a path of its own' {
+            InModuleScope TestEnvironment {
+                Get-OktaCredentialPath -Path ' C:\elsewhere\x.json ' | Should-Be 'C:\elsewhere\x.json'
+            }
+        }
+
+        It 'derives the record path from the org host when the path is only white space' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestCredentialRoot { 'C:\root' }
+                Mock Test-Path { $false }
+
+                $resolved = Get-OktaCredentialPath -OrgUrl 'https://trial-1.okta.com' -Path '   '
+
+                $resolved | Should-BeLikeString '*trial-1.okta.com.serviceapp.json'
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'refuses to derive a path with no org and no path' {
+            InModuleScope TestEnvironment {
+                { Get-OktaCredentialPath -Path '  ' } | Should-Throw -ExceptionMessage '*no host component*'
+            }
+        }
     }
 }
