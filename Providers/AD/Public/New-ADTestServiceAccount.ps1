@@ -320,9 +320,9 @@
                     $accountError = ("Service account creation error for $($serviceAccount.SamAccountName): " +
                         "$($failure.Exception.Message)")
                     $script:Errors.Add($accountError)
-                    $notCreated = [System.InvalidOperationException]::new(
-                        ("Failed to create service account $($serviceAccount.SamAccountName): " +
-                        "$($failure.Exception.Message)"), $failure.Exception)
+                    $notCreatedMessage = ("Failed to create service account $($serviceAccount.SamAccountName): " +
+                        "$($failure.Exception.Message)")
+                    $notCreated = [System.InvalidOperationException]::new($notCreatedMessage, $failure.Exception)
                     $passOn.Add([System.Management.Automation.ErrorRecord]::new(
                             $notCreated, 'ADTestServiceAccountNotCreated',
                             $failure.CategoryInfo.Category, $serviceAccount.SamAccountName))

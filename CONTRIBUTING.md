@@ -43,6 +43,12 @@ on CI. A run of part of the suite, by `-Path` or `-TagFilter`, has no budget. On
 workstation slower than the runners, pass `-DurationBudget 0`. `CLAUDE.md` under Checks records
 how the budget was measured.
 
+The analyzer run also holds the module code, every file outside `Tests/`, to the layout rules in
+`Tests/LayoutRules.psd1`. `Invoke-Formatter -Settings ./Tests/LayoutRules.psd1` fixes most of what
+it reports. A statement continued on the next line is the exception: rewrite it by hand, in
+parentheses or with a variable first, because the formatter's fix puts the continued line where it
+reads as the next argument. `CLAUDE.md` under Checks says more.
+
 The unit suite reaches no tenant, domain, org, instance or realm; every provider's seed suite
 carries a backstop that fails if a call escapes the mocks. A change to a provider's behaviour
 should also be run against a real one you own, and the pull request should say what you ran and

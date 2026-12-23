@@ -21,6 +21,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The analyzer gate holds the module code to the layout rules.** `Tests/Invoke-ScriptAnalysis.ps1`,
+  which CI runs, now also analyzes every file outside `Tests/` with `Tests/LayoutRules.psd1`:
+  `PSPlaceOpenBrace`, `PSPlaceCloseBrace`, `PSUseConsistentIndentation` and
+  `PSUseConsistentWhitespace`, with the settings the standards give. A misindented or misbraced line
+  in the module code now fails the run. The test suites are left out until they are laid out too
+  (#100). Fifty-four continued lines in 29 module files were reshaped to meet the indentation rule.
+  (#78)
 - **Everything the module prints goes to the information stream and can be silenced.** The seed and
   teardown progress, the summaries, the console reports and the bootstrap instructions were written
   with `Write-Host`, which a caller could not turn off. They are still shown by default, and now
@@ -296,7 +303,12 @@ All notable changes to this module are recorded here. Format follows
   path of spaces passes, so it read the whole directory and failed only when it wrote the file. Every
   provider now refuses a missing, empty or blank path with the error `ReportOutputPathMissing` before
   it reads the connection or the domain, and passes the path on without the white space around it.
-  So do the credential paths that `-CredentialPath` gives the Authentik, FreeIPA and Okta connect. (#82)
+- **`-CredentialPath` means the same in every Authentik, FreeIPA and Okta command.** A path with
+  white space around it is used without it, and a path of only white space counts as not given. Before,
+  `Get-OktaAccessToken` and `Get-OktaServiceApp` sent a path of spaces to the import as it was given,
+  and `Get-AuthentikAccessToken`, `Get-AuthentikServiceApp` and `Get-FreeIPAServiceApp` let it win over
+  the path the connection was made with and then derived the default path from the URL. Each provider's
+  credential path helper now makes that decision for every command. (#82)
 
 - **No command claims a credential folder that it did not create.** On a computer that has never
   stored a credential record, `Remove-TestEnvironment -RemoveServiceAccount -RemoveCredentialFile

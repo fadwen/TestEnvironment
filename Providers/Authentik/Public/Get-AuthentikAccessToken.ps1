@@ -73,10 +73,14 @@ function Get-AuthentikAccessToken {
     $resolvedPath = $null
     $resolvedUrl = $BaseUrl
 
-    if ($CredentialPath -or ($connection -and $connection.AuthType -eq 'ServiceAccount') -or (-not $connection)) {
+    # A -CredentialPath of only white space counts as not given, here and in the path helper, so
+    # it neither forces the record path nor wins over the one the connection was made with.
+    $hasCredentialPath = -not [string]::IsNullOrWhiteSpace($CredentialPath)
+    $isServiceAccount = $connection -and $connection.AuthType -eq 'ServiceAccount'
+    if ($hasCredentialPath -or $isServiceAccount -or (-not $connection)) {
         if (-not $resolvedUrl -and $connection) { $resolvedUrl = $connection.BaseUrl }
         if (-not $resolvedUrl) { throw 'Not connected. Pass -BaseUrl, or -CredentialPath, or connect first.' }
-        $existingPath = if ($CredentialPath) {
+        $existingPath = if ($hasCredentialPath) {
             $CredentialPath
         } elseif ($connection) {
             $connection.CredentialPath

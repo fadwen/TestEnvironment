@@ -260,7 +260,9 @@ function Invoke-RepositoryAnalysis {
 
     .PARAMETER LayoutSettings
     The path of a PSScriptAnalyzer settings file with the layout rules, Tests/LayoutRules.psd1.
-    When it is omitted, only the default rules run.
+    When it is omitted, only the default rules run. A path that is given but empty or only white
+    space is refused with the error LayoutSettingsEmpty before the analyzer runs, because a gate
+    asked for a layout pass that silently skipped it would report clean having checked nothing.
 
     .EXAMPLE
     Invoke-RepositoryAnalysis -Path $repositoryRoot -MaximumAttempts 3
@@ -292,17 +294,27 @@ function Invoke-RepositoryAnalysis {
         [string]$LayoutSettings
     )
 
+    if ($PSBoundParameters.ContainsKey('LayoutSettings') -and [string]::IsNullOrWhiteSpace($LayoutSettings)) {
+        $exception = [System.ArgumentException]::new(
+            'The layout settings path is empty. Name the settings file, or leave -LayoutSettings out.')
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                $exception, 'LayoutSettingsEmpty',
+                [System.Management.Automation.ErrorCategory]::InvalidArgument, $LayoutSettings))
+    }
+
     try {
         $files = @(Get-AnalyzerTarget -Path $Path -ErrorAction Stop)
+        # Resolved the way the listed files are, against the PowerShell location, so a relative
+        # -Path names the same Tests folder as the paths it is compared with.
+        $root = (Convert-Path -LiteralPath $Path -ErrorAction Stop).TrimEnd('\', '/')
         $layoutFile = $null
-        if (-not [string]::IsNullOrWhiteSpace($LayoutSettings)) {
+        if ($PSBoundParameters.ContainsKey('LayoutSettings')) {
             $layoutFile = Convert-Path -LiteralPath $LayoutSettings.Trim() -ErrorAction Stop
         }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
 
-    $root = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
     $testsFolder = [System.IO.Path]::Combine($root, 'Tests') + [System.IO.Path]::DirectorySeparatorChar
     $targets = @(foreach ($file in $files) { [System.Management.Automation.WildcardPattern]::Escape($file) })
     $layoutTargets = @(

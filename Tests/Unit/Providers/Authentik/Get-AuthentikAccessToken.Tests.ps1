@@ -30,6 +30,40 @@ Describe 'Get-AuthentikAccessToken' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 
+        It 'takes a -CredentialPath of only white space as not given, and returns the session token' {
+            # A blank path once forced the record to be read, from the path derived from the URL.
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer SESSION-TOKEN'; AuthType = 'ApiToken'; Identity = 'akadmin'; CredentialPath = $null } }
+
+                Get-AuthentikAccessToken -CredentialPath '   ' -AsPlainText | Should-Be 'SESSION-TOKEN'
+                Should-NotInvoke Import-AuthentikCredential
+            }
+        }
+
+        It 'keeps the record path the connection was made with when -CredentialPath is only white space' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer SESSION-TOKEN'; AuthType = 'ServiceAccount'; Identity = 'zz-test-automation'; CredentialPath = 'C:\custom.json' } }
+
+                $null = Get-AuthentikAccessToken -CredentialPath '   '
+
+                Should-Invoke Get-AuthentikCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq 'C:\custom.json'
+                }
+            }
+        }
+
+        It 'lets the path helper decide a padded -CredentialPath' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikConnection { $null }
+
+                $null = Get-AuthentikAccessToken -BaseUrl 'https://auth.example.com' -CredentialPath '  C:\x.json  '
+
+                Should-Invoke Get-AuthentikCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '  C:\x.json  '
+                }
+            }
+        }
+
         It 'returns the session token as a SecureString, and as text only when asked by name' {
             InModuleScope TestEnvironment {
                 Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer SESSION-TOKEN'; AuthType = 'ApiToken'; Identity = 'akadmin'; CredentialPath = $null } }
