@@ -91,12 +91,15 @@ BeforeAll {
     # root, which tells apart the files that share a name, such as each provider's Initialize.ps1.
     $script:ReadSource = {
         param($File)
+        $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+            $File.FullName, [ref]$null, [ref]$parseErrors)
         [PSCustomObject]@{
             File = $File.Name
             Path = $File.FullName.Substring($script:ModuleRoot.Length + 1)
             FullName = $File.FullName
-            Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                $File.FullName, [ref]$null, [ref]$null)
+            Ast = $ast
+            Errors = @($parseErrors)
         }
     }
 
@@ -132,6 +135,31 @@ BeforeAll {
             & $script:ReadSource $file
         }
     )
+
+    # Every file parsed above, by its full path. A test that walks files of its own asks
+    # GetParsed for each, and reads the tree parsed here instead of parsing the file again: the
+    # suite's time grows with the size of the source it reads, so each parse a test repeats is
+    # paid once for every shipped file (#389). A file outside the lists, such as a stub module,
+    # is parsed on its first request and kept. The trees are only read, never changed.
+    $script:ParsedSource = [System.Collections.Generic.Dictionary[string, object]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($source in @($script:ModuleSource) + @($script:ScriptSource) + @($script:TestSource)) {
+        $script:ParsedSource[$source.FullName] = $source
+    }
+    $script:GetParsed = {
+        param([string]$FullName)
+        if (-not $script:ParsedSource.ContainsKey($FullName)) {
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $FullName, [ref]$null, [ref]$parseErrors)
+            $script:ParsedSource[$FullName] = [PSCustomObject]@{
+                FullName = $FullName
+                Ast = $ast
+                Errors = @($parseErrors)
+            }
+        }
+        $script:ParsedSource[$FullName]
+    }
 
     # Every function the module's source defines whose name matches, with its provider.
     $script:GetModuleFunction = {
@@ -335,7 +363,7 @@ Describe 'Module manifest' -Tag 'Unit', 'Contract' {
         $fromManifest = @((Import-PowerShellDataFile -Path $script:Manifest).FunctionsToExport) | Sort-Object
 
         $rootModulePath = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1'
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($rootModulePath, [ref]$null, [ref]$null)
+        $ast = (& $script:GetParsed $rootModulePath).Ast
         $exportCall = @($ast.FindAll({
                     param($node)
                     $node -is [System.Management.Automation.Language.CommandAst] -and
@@ -440,8 +468,7 @@ Import-Module -Name $Manifest
         # loader variables are read from the root module itself, every variable it assigns or
         # loops over outside a function or script block without $script:, so one added to the
         # loader and left off its removal list fails here whatever its name.
-        $rootModule = [System.Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1'), [ref]$null, [ref]$null)
+        $rootModule = (& $script:GetParsed (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psm1')).Ast
         $loaderNodes = $rootModule.FindAll({
                 param($node)
                 ($node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
@@ -675,7 +702,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name> defines exactly one function' -ForEach $script:FunctionFile {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$null)
+        $ast = (& $script:GetParsed $FullName).Ast
         $functions = @($ast.FindAll(
                 { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
 
@@ -683,7 +710,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name> defines a function matching its file name' -ForEach $script:FunctionFile {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$null)
+        $ast = (& $script:GetParsed $FullName).Ast
         $functions = @($ast.FindAll(
                 { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
 
@@ -691,8 +718,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name> parses without error' -ForEach $script:FunctionFile {
-        $errors = $null
-        $null = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$errors)
+        $errors = @((& $script:GetParsed $FullName).Errors)
         @($errors).Count | Should-Be 0
     }
 
@@ -700,7 +726,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # In .Add('{0}: {1}' -f $a, $b) the commas end the argument, so -f is given $a alone and
         # throws on {1}, the first time the line runs. That is usually an error path no test
         # reached, so the step fails at the moment it should be reporting a failure.
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($FullName, [ref]$null, [ref]$null)
+        $ast = (& $script:GetParsed $FullName).Ast
         $lines = @(foreach ($call in @(Get-TestCutShortFormat -Ast $ast)) { $call.Line })
 
         $lines | Should-BeCollection -Count 0 -Because "wrap the -f in parentheses of its own on line(s) $($lines -join ', ')"
@@ -812,7 +838,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $assigned = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 
         foreach ($file in $files) {
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+            $ast = (& $script:GetParsed $file.FullName).Ast
 
             foreach ($variable in $ast.FindAll({
                         param($node)
@@ -901,7 +927,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $calls = @(
             foreach ($file in $files) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $ast = (& $script:GetParsed $file.FullName).Ast
                 $found = $ast.FindAll({
                         param($node)
                         $node -is [System.Management.Automation.Language.CommandAst] -and
@@ -934,7 +960,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $shipped.Count | Should-BeGreaterThan 100
 
         $removals = foreach ($file in $shipped) {
-            $tree = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+            $tree = (& $script:GetParsed $file.FullName).Ast
             $commands = $tree.FindAll({
                     param($node)
                     $node -is [System.Management.Automation.Language.CommandAst]
@@ -966,8 +992,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
                 [PSCustomObject]@{
                     Path = $file.FullName.Substring($script:ModuleRoot.Length + 1)
-                    Ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                        $file.FullName, [ref]$null, [ref]$null)
+                    Ast = (& $script:GetParsed $file.FullName).Ast
                 }
             }
         )
@@ -1144,8 +1169,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $writing = 0
         $left = @(
             foreach ($file in Get-ChildItem -LiteralPath $testRoot -Filter '*.Tests.ps1' -Recurse -File) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                    $file.FullName, [ref]$null, [ref]$null)
+                $ast = (& $script:GetParsed $file.FullName).Ast
                 $written = @(Get-TestModuleScopeWrite -Ast $ast | ForEach-Object { $_.Name } |
                         Where-Object { -not $owned.Contains($_) } | Sort-Object -Unique)
                 if ($written.Count -eq 0) { continue }
@@ -2032,7 +2056,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending = @(
             foreach ($file in $files) {
                 if ($file.Name -eq 'Get-TestRuntime.ps1') { continue }
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $ast = (& $script:GetParsed $file.FullName).Ast
                 foreach ($read in $ast.FindAll({
                             param($node)
                             $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
@@ -3472,8 +3496,7 @@ function Set-Other($OtherSecret, $Other) { }
         $stubRoot = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests') -ChildPath 'Stubs'
         $stubbed = @(
             foreach ($file in Get-ChildItem -LiteralPath $stubRoot -Filter *.psm1 -Recurse) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                    $file.FullName, [ref]$null, [ref]$null)
+                $ast = (& $script:GetParsed $file.FullName).Ast
                 foreach ($function in $ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $false)) {
                     $function.Name
                 }
@@ -3486,8 +3509,7 @@ function Set-Other($OtherSecret, $Other) { }
         $testFiles.Count | Should-BeGreaterThan 150
         $offending = @(
             foreach ($file in $testFiles) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                    $file.FullName, [ref]$null, [ref]$null)
+                $ast = (& $script:GetParsed $file.FullName).Ast
                 $mocked = @(Get-TestStubbedMock -Ast $ast -StubbedName $stubbed)
                 if ($mocked.Count -eq 0) { continue }
 
@@ -3852,7 +3874,7 @@ Contoso.Files\Get-Content -Path $eleven
         # the split has quietly stopped meaning anything.
         $offending = @(
             foreach ($file in (Get-ChildItem -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Core') -Filter *.ps1)) {
-                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+                $ast = (& $script:GetParsed $file.FullName).Ast
 
                 # Invocations only. A provider named in help or a comment is documentation, not
                 # a dependency - Get-TestProviderParameter's own example legitimately shows
@@ -4091,8 +4113,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $functionHelp = [System.Collections.Generic.List[hashtable]]::new()
         $scriptHelp = [System.Collections.Generic.List[hashtable]]::new()
         foreach ($file in $helpFiles) {
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-                $file.FullName, [ref]$null, [ref]$null)
+            $ast = (& $script:GetParsed $file.FullName).Ast
             if ($ast.ParamBlock) {
                 $scriptHelp.Add(@{
                         Where = 'the script {0}' -f $file.Name
@@ -4162,8 +4183,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         # autogenerated stub. Five dispatchers shipped exactly this shape.
         $offending = @(
             foreach ($file in $script:ExportedFile) {
-                if ((Get-Content -LiteralPath $file -Raw) -match '#>[ 	]*?
-[ 	]*#') { Split-Path -Path $file -Leaf }
+                if ((Get-Content -LiteralPath $file -Raw) -match '#>[ \t]*\r?\n[ \t]*#') { Split-Path -Path $file -Leaf }
             }
         )
         $offending | Should-BeCollection @()
@@ -4359,7 +4379,7 @@ Describe 'Scripts that run on Windows PowerShell' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name> sets no parameter default from its own location' -ForEach $script:DesktopScript {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($LiteralPath, [ref]$null, [ref]$null)
+        $ast = (& $script:GetParsed $LiteralPath).Ast
 
         $found = @(& $script:FindLocationDefault -Ast $ast)
         $found | Should-BeCollection @()
@@ -4445,8 +4465,7 @@ Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name> sets strict mode and stops on errors as its first two statements' -ForEach $script:DirectScript {
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile(
-            $LiteralPath, [ref]$null, [ref]$null)
+        $ast = (& $script:GetParsed $LiteralPath).Ast
         $first = @($ast.EndBlock.Statements | Select-Object -First 2 | ForEach-Object { $_.Extent.Text })
 
         # ERR-01 asks for both, directly after the param block where there is one, in either
