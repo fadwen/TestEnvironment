@@ -21,6 +21,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The analyzer gate holds the module code to the layout rules.** `Tests/Invoke-ScriptAnalysis.ps1`,
+  which CI runs, now also analyzes every file outside `Tests/` with `Tests/LayoutRules.psd1`:
+  `PSPlaceOpenBrace`, `PSPlaceCloseBrace`, `PSUseConsistentIndentation` and
+  `PSUseConsistentWhitespace`, with the settings the standards give. A misindented or misbraced line
+  in the module code now fails the run. The test suites are left out until they are laid out too
+  (#100). Fifty-four continued lines in 29 module files were reshaped to meet the indentation rule.
+  (#78)
 - **Everything the module prints goes to the information stream and can be silenced.** The seed and
   teardown progress, the summaries, the console reports and the bootstrap instructions were written
   with `Write-Host`, which a caller could not turn off. They are still shown by default, and now

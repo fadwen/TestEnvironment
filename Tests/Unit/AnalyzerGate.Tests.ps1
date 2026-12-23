@@ -415,6 +415,24 @@ Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
             $script:layoutCalls | Should-Be 3
         }
 
+        It 'leaves the test suites out when the folder is given as a relative path' {
+            # The root was once resolved against the process directory, which Set-Location does
+            # not move, so a relative path missed the Tests folder and held the suites to layout.
+            & $script:plant 'Tests/Unit/Get-Thing.Tests.ps1' '# planted layout'
+            & $script:plant 'Public/Get-Other.ps1' '# clean'
+            & $script:plant 'LayoutRules.psd1' '@{}'
+
+            Push-Location -LiteralPath $script:root
+            try {
+                $run = Invoke-RepositoryAnalysis -Path '.' -LayoutSettings './LayoutRules.psd1'
+            } finally {
+                Pop-Location
+            }
+
+            @($run.Findings) | Should-BeCollection -Count 0
+            $script:layoutCalls | Should-Be 3
+        }
+
         It 'runs no layout pass without -LayoutSettings' {
             & $script:plant 'Public/Get-Other.ps1' '# planted layout'
 
@@ -438,6 +456,14 @@ Describe 'Invoke-RepositoryAnalysis' -Tag 'Unit', 'Gate' {
 
             { Invoke-RepositoryAnalysis -Path $script:root -LayoutSettings $missing } |
                 Should-Throw -FullyQualifiedErrorId 'PathNotFound,*'
+            $script:analyzerCalls | Should-Be 0
+        }
+
+        It 'refuses a layout settings path of only white space before the analyzer' {
+            & $script:plant 'Public/Get-Other.ps1' '# planted layout'
+
+            { Invoke-RepositoryAnalysis -Path $script:root -LayoutSettings '  ' } |
+                Should-Throw -FullyQualifiedErrorId 'LayoutSettingsEmpty,*'
             $script:analyzerCalls | Should-Be 0
         }
 
