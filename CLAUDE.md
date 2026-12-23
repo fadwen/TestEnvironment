@@ -822,8 +822,10 @@ slowest came on 2026-12-17, when every test file of a run took about twice as lo
 runner the same day. The figures before, 0.12 and 0.15 from 2026-12-08 to 2026-12-12, failed 12 and
 13 of those jobs with every test passing. The suite itself also got slower over those days: the
 fastest run went from 0.060 to 0.068 seconds a test, mostly from the contract tests and a few AD
-test files, which #389 tracks. `Invoke-UnitTest.ps1` warns over the budget and fails a quarter over
-it; `-DurationBudget 0` turns that off on a slower workstation, and a run of part of the suite, by
+test files (#389). The AD files have since been given small data. The contract suite parses each
+file once and shares the trees, and the rest of its time is spent walking every shipped file, so it
+grows with the source rather than with its own tests. `Invoke-UnitTest.ps1` warns over the budget
+and fails a quarter over it; `-DurationBudget 0` turns that off on a slower workstation, and a run of part of the suite, by
 `-Path` or `-TagFilter`, has no budget unless one is passed. A time for each test grows with the
 suite, so adding tests needs no new figure. The time a job takes varies by more than two to one
 with the runner it lands on, so the budget is set at about the slowest run and catches a large
