@@ -33,22 +33,25 @@ Describe 'Test-TestSecretStoreFile' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    It 'answers <Expected> when the file <State>' -ForEach @(
-        @{ State = 'exists'; Expected = $true }
-        @{ State = 'does not exist'; Expected = $false }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Expected = $Expected } {
-            param($Expected)
-            if ($Expected) {
-                Set-Content -LiteralPath $script:StoreFile -Value 'x' -Encoding ascii
-            } elseif (Test-Path -LiteralPath $script:StoreFile) {
-                Remove-Item -LiteralPath $script:StoreFile
+    Context 'Core Functionality' {
+
+        It 'answers <Expected> when the file <State>' -ForEach @(
+            @{ State = 'exists'; Expected = $true }
+            @{ State = 'does not exist'; Expected = $false }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Expected = $Expected } {
+                param($Expected)
+                if ($Expected) {
+                    Set-Content -LiteralPath $script:StoreFile -Value 'x' -Encoding ascii
+                } elseif (Test-Path -LiteralPath $script:StoreFile) {
+                    Remove-Item -LiteralPath $script:StoreFile
+                }
+
+                $answer = @(Test-TestSecretStoreFile)
+
+                $answer | Should-BeCollection -Count 1
+                $answer[0] | Should-Be $Expected
             }
-
-            $answer = @(Test-TestSecretStoreFile)
-
-            $answer | Should-BeCollection -Count 1
-            $answer[0] | Should-Be $Expected
         }
     }
 }

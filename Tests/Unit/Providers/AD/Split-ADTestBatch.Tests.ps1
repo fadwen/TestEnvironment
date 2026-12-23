@@ -61,6 +61,23 @@ Describe 'Split-ADTestBatch' -Tag 'Unit', 'Private' {
                 $batches | Should-BeCollection -Count 0
             }
         }
+
+        Context 'Callers' {
+            It 'is how <Name> builds its <Expected> batch lists, and no step splits with a loop of its own' -ForEach @(
+                @{ Name = 'New-ADTestUser'; Expected = 2 }
+                @{ Name = 'New-ADTestDevice'; Expected = 1 }
+            ) {
+                $path = Join-Path -Path $script:ModuleRoot -ChildPath "Providers\AD\Public\$Name.ps1"
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+                $calls = @($ast.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.CommandAst] -and
+                            $node.GetCommandName() -eq 'Split-ADTestBatch'
+                        }, $true))
+                $calls | Should-BeCollection -Count $Expected
+                ([System.IO.File]::ReadAllText($path)) | Should-NotMatchString '\$batchEnd'
+            }
+        }
     }
 
     Context 'Parameter Validation' {
@@ -71,23 +88,6 @@ Describe 'Split-ADTestBatch' -Tag 'Unit', 'Private' {
                 { Split-ADTestBatch @call } |
                     Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Split-ADTestBatch'
             }
-        }
-    }
-
-    Context 'Callers' {
-        It 'is how <Name> builds its <Expected> batch lists, and no step splits with a loop of its own' -ForEach @(
-            @{ Name = 'New-ADTestUser'; Expected = 2 }
-            @{ Name = 'New-ADTestDevice'; Expected = 1 }
-        ) {
-            $path = Join-Path -Path $script:ModuleRoot -ChildPath "Providers\AD\Public\$Name.ps1"
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
-            $calls = @($ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -eq 'Split-ADTestBatch'
-                    }, $true))
-            $calls | Should-BeCollection -Count $Expected
-            ([System.IO.File]::ReadAllText($path)) | Should-NotMatchString '\$batchEnd'
         }
     }
 }

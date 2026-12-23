@@ -114,100 +114,112 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                 Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
             }
         }
-    }
 
-    Context 'A re-run over a seeded tenant' {
+        Context 'A re-run over a seeded tenant' {
 
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                Mock Get-EntraSeedData {
-                    foreach ($row in @(@('zmueller', ''), @('hkobayashi', 'zmueller'))) {
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock Get-EntraSeedData {
+                        foreach ($row in @(@('zmueller', ''), @('hkobayashi', 'zmueller'))) {
+                            [PSCustomObject]@{
+                                Key = $row[0]; DisplayName = $row[0]; GivenName = ''; Surname = ''; Department = ''
+                                JobTitle = ''; EmployeeId = ''; EmployeeType = ''; UsageLocation = 'US'
+                                AccountEnabled = 'TRUE'; Manager = $row[1]; Tier = 'Core'
+                            }
+                        }
+                    }
+                    # The UPN comes back in another case than the seed writes it, as Entra may store it.
+                    $script:ExistingUsers = @(
                         [PSCustomObject]@{
-                            Key = $row[0]; DisplayName = $row[0]; GivenName = ''; Surname = ''; Department = ''
-                            JobTitle = ''; EmployeeId = ''; EmployeeType = ''; UsageLocation = 'US'
-                            AccountEnabled = 'TRUE'; Manager = $row[1]; Tier = 'Core'
+                            id = 'old-zmueller'
+                            userPrincipalName = 'zz-test-ZMUELLER@LAB.example.com'
+                        }
+                    )
+                    $script:Sent = [System.Collections.Generic.List[object]]::new()
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in $Request) {
+                            $script:Sent.Add($item)
+                            [PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $item.Reference
+                                Success = $true
+                                Status = 201
+                                Body = [PSCustomObject]@{ id = "id-$($item.Reference)" }
+                                Error = $null
+                            }
                         }
                     }
                 }
-                # The UPN comes back in another case than the seed writes it, as Entra may store it.
-                $script:ExistingUsers = @(
-                    [PSCustomObject]@{ id = 'old-zmueller'; userPrincipalName = 'zz-test-ZMUELLER@LAB.example.com' }
-                )
-                $script:Sent = [System.Collections.Generic.List[object]]::new()
-                Mock Invoke-EntraBatch {
-                    foreach ($item in $Request) {
-                        $script:Sent.Add($item)
-                        [PSCustomObject]@{
-                            PSTypeName = 'EntraBatchResult'
-                            Reference = $item.Reference
-                            Success = $true
-                            Status = 201
-                            Body = [PSCustomObject]@{ id = "id-$($item.Reference)" }
-                            Error = $null
-                        }
+            }
+
+            It 'sends no create for a user that exists, and still tags it, sets its manager and contains it' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Stop)
+
+                    $creates = @($script:Sent | Where-Object { $_.Method -eq 'POST' -and $_.Url -eq '/users' })
+                    $creates | Should-BeCollection -Count 1
+                    $creates[0].Reference | Should-Be 'hkobayashi'
+                    @($script:Sent |
+                            Where-Object { $_.Method -eq 'PATCH' -and $_.Url -eq '/users/old-zmueller' }) |
+                        Should-BeCollection -Count 1
+                    $manager = @($script:Sent | Where-Object { $_.Method -eq 'PUT' })
+                    $manager | Should-BeCollection -Count 1
+                    $manager[0].Url | Should-Be '/users/id-hkobayashi/manager/$ref'
+                    $manager[0].Body['@odata.id'] | Should-Be 'https://graph.microsoft.com/v1.0/users/old-zmueller'
+                    Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                        @($ObjectId) -contains 'old-zmueller' -and @($ObjectId) -contains 'id-hkobayashi'
                     }
+                    @($output | ForEach-Object { $_.Id } | Sort-Object) | Should-BeCollection -Count 2
+                    ($output | Where-Object { $_.Key -eq 'zmueller' }).Id | Should-Be 'old-zmueller'
                 }
             }
-        }
 
-        It 'sends no create for a user that exists, and still tags it, sets its manager and contains it' {
-            InModuleScope TestEnvironment {
-                $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Stop)
+            It 'sets the manager of a user from a manager outside -UserKey that exists' {
+                InModuleScope TestEnvironment {
+                    New-EntraUser -UserKey 'hkobayashi' -Confirm:$false -ErrorAction Stop
 
-                $creates = @($script:Sent | Where-Object { $_.Method -eq 'POST' -and $_.Url -eq '/users' })
-                $creates | Should-BeCollection -Count 1
-                $creates[0].Reference | Should-Be 'hkobayashi'
-                @($script:Sent | Where-Object { $_.Method -eq 'PATCH' -and $_.Url -eq '/users/old-zmueller' }) |
-                    Should-BeCollection -Count 1
-                $manager = @($script:Sent | Where-Object { $_.Method -eq 'PUT' })
-                $manager | Should-BeCollection -Count 1
-                $manager[0].Url | Should-Be '/users/id-hkobayashi/manager/$ref'
-                $manager[0].Body['@odata.id'] | Should-Be 'https://graph.microsoft.com/v1.0/users/old-zmueller'
-                Should-Invoke -CommandName Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
-                    @($ObjectId) -contains 'old-zmueller' -and @($ObjectId) -contains 'id-hkobayashi'
+                    $manager = @($script:Sent | Where-Object { $_.Method -eq 'PUT' })
+                    $manager | Should-BeCollection -Count 1
+                    $manager[0].Body['@odata.id'] | Should-Be 'https://graph.microsoft.com/v1.0/users/old-zmueller'
                 }
-                @($output | ForEach-Object { $_.Id } | Sort-Object) | Should-BeCollection -Count 2
-                ($output | Where-Object { $_.Key -eq 'zmueller' }).Id | Should-Be 'old-zmueller'
             }
-        }
 
-        It 'sets the manager of a user from a manager outside -UserKey that exists' {
-            InModuleScope TestEnvironment {
-                New-EntraUser -UserKey 'hkobayashi' -Confirm:$false -ErrorAction Stop
+            It 'sends nothing for an existing user under -WhatIf' {
+                InModuleScope TestEnvironment {
+                    $script:ExistingUsers = @(
+                        [PSCustomObject]@{
+                            id = 'old-zmueller'
+                            userPrincipalName = 'ZZ-TEST-zmueller@lab.example.com'
+                        }
+                        [PSCustomObject]@{
+                            id = 'old-hkobayashi'
+                            userPrincipalName = 'ZZ-TEST-hkobayashi@lab.example.com'
+                        }
+                    )
 
-                $manager = @($script:Sent | Where-Object { $_.Method -eq 'PUT' })
-                $manager | Should-BeCollection -Count 1
-                $manager[0].Body['@odata.id'] | Should-Be 'https://graph.microsoft.com/v1.0/users/old-zmueller'
+                    New-EntraUser -WhatIf 6>$null
+
+                    $script:Sent | Should-BeCollection -Count 0
+                    Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
+                }
             }
-        }
 
-        It 'sends nothing for an existing user under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $script:ExistingUsers = @(
-                    [PSCustomObject]@{ id = 'old-zmueller'; userPrincipalName = 'ZZ-TEST-zmueller@lab.example.com' }
-                    [PSCustomObject]@{ id = 'old-hkobayashi'; userPrincipalName = 'ZZ-TEST-hkobayashi@lab.example.com' }
-                )
+            It 'ends before any change when the seeded users cannot be listed, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Get-EntraSeededObject {
+                        if ($Type -eq 'Users') { throw 'Graph GET failed with HTTP 503' }
+                    }
 
-                New-EntraUser -WhatIf 6>$null
+                    $thrown = $null
+                    try { New-EntraUser -Confirm:$false -ErrorAction $Preference } catch { $thrown = $_ }
 
-                $script:Sent | Should-BeCollection -Count 0
-                Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
-            }
-        }
-
-        It 'ends before any change when the seeded users cannot be listed, under <Preference>' -ForEach @(
-            @{ Preference = 'Stop' }
-            @{ Preference = 'Continue' }
-        ) {
-            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
-                param($Preference)
-                Mock Get-EntraSeededObject { if ($Type -eq 'Users') { throw 'Graph GET failed with HTTP 503' } }
-
-                $thrown = $null
-                try { New-EntraUser -Confirm:$false -ErrorAction $Preference } catch { $thrown = $_ }
-
-                $thrown.Exception.Message | Should-BeLikeString '*HTTP 503*'
-                $script:Sent | Should-BeCollection -Count 0
+                    $thrown.Exception.Message | Should-BeLikeString '*HTTP 503*'
+                    $script:Sent | Should-BeCollection -Count 0
+                }
             }
         }
     }

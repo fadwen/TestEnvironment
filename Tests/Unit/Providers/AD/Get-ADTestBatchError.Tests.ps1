@@ -102,27 +102,27 @@ Describe 'Get-ADTestBatchError' -Tag 'Unit', 'Private' {
                 $messages[0] | Should-Be 'from the job'
             }
         }
-    }
 
-    Context 'Callers' {
-        It 'is how <Name> reads all <Expected> places that receive a batch job' -ForEach @(
-            @{ Name = 'New-ADTestUser'; Expected = 4 }
-            @{ Name = 'New-ADTestDevice'; Expected = 2 }
-        ) {
-            $path = Join-Path -Path $script:ModuleRoot -ChildPath "Providers\AD\Public\$Name.ps1"
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
-            $commandNames = @(foreach ($command in $ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.CommandAst]
-                        }, $true)) {
-                    $command.GetCommandName()
-                })
-            $helperCalls = @($commandNames | Where-Object { $_ -eq 'Get-ADTestBatchError' })
-            $receives = @($commandNames | Where-Object { $_ -eq 'Receive-Job' })
+        Context 'Callers' {
+            It 'is how <Name> reads all <Expected> places that receive a batch job' -ForEach @(
+                @{ Name = 'New-ADTestUser'; Expected = 4 }
+                @{ Name = 'New-ADTestDevice'; Expected = 2 }
+            ) {
+                $path = Join-Path -Path $script:ModuleRoot -ChildPath "Providers\AD\Public\$Name.ps1"
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+                $commandNames = @(foreach ($command in $ast.FindAll({
+                                param($node)
+                                $node -is [System.Management.Automation.Language.CommandAst]
+                            }, $true)) {
+                        $command.GetCommandName()
+                    })
+                $helperCalls = @($commandNames | Where-Object { $_ -eq 'Get-ADTestBatchError' })
+                $receives = @($commandNames | Where-Object { $_ -eq 'Receive-Job' })
 
-            $receives | Should-BeCollection -Count $Expected
-            $helperCalls | Should-BeCollection -Count $Expected
-            ([System.IO.File]::ReadAllText($path)) | Should-NotMatchString '\$result\.Errors'
+                $receives | Should-BeCollection -Count $Expected
+                $helperCalls | Should-BeCollection -Count $Expected
+                ([System.IO.File]::ReadAllText($path)) | Should-NotMatchString '\$result\.Errors'
+            }
         }
     }
 }

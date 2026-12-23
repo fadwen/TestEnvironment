@@ -25,23 +25,26 @@ AfterAll {
 
 Describe 'Get-TestSecretStoreFilePath' -Tag 'Unit', 'Private', 'Safety' {
 
-    It 'gives the folder SecretStore uses on <Platform>' -ForEach @(
-        @{ Platform = 'Windows'; Folder = 'Microsoft/PowerShell/secretmanagement/localstore' }
-        @{ Platform = 'Unix'; Folder = '.secretmanagement/localstore' }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Platform = $Platform; Folder = $Folder } {
-            param($Platform, $Folder)
-            $script:RuntimePlatform = $Platform
-            Mock Get-TestRuntime { [PSCustomObject]@{ Platform = $script:RuntimePlatform } }
-            $root = if ($Platform -eq 'Windows') {
-                [System.Environment]::GetFolderPath('LocalApplicationData')
-            } else {
-                $HOME
+    Context 'Core Functionality' {
+
+        It 'gives the folder SecretStore uses on <Platform>' -ForEach @(
+            @{ Platform = 'Windows'; Folder = 'Microsoft/PowerShell/secretmanagement/localstore' }
+            @{ Platform = 'Unix'; Folder = '.secretmanagement/localstore' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Platform = $Platform; Folder = $Folder } {
+                param($Platform, $Folder)
+                $script:RuntimePlatform = $Platform
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = $script:RuntimePlatform } }
+                $root = if ($Platform -eq 'Windows') {
+                    [System.Environment]::GetFolderPath('LocalApplicationData')
+                } else {
+                    $HOME
+                }
+
+                $path = Get-TestSecretStoreFilePath
+
+                $path.Replace('\', '/') | Should-Be "$($root.Replace('\', '/'))/$Folder/storefile"
             }
-
-            $path = Get-TestSecretStoreFilePath
-
-            $path.Replace('\', '/') | Should-Be "$($root.Replace('\', '/'))/$Folder/storefile"
         }
     }
 }
