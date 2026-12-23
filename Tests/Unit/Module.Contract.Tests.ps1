@@ -67,6 +67,25 @@ BeforeAll {
 
     . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/CommandAst.ps1')
 
+    # The parameters a command call binds, resolved against the loaded command the way
+    # PowerShell would bind them: by position, by abbreviation and as -Name:value. Parameters
+    # maps each bound name to its binding, whose ConstantValue holds a literal argument.
+    # IsSplatted says the call passes a table whose keys cannot be read from the call.
+    $script:BindCall = {
+        param([System.Management.Automation.Language.CommandAst]$Call)
+        $binding = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($Call, $true)
+        $splats = @($Call.CommandElements | Where-Object {
+                $_ -is [System.Management.Automation.Language.VariableExpressionAst] -and $_.Splatted })
+        $parameters = @{}
+        foreach ($entry in $binding.BoundParameters.GetEnumerator()) {
+            $parameters[$entry.Key] = $entry.Value
+        }
+        [PSCustomObject]@{
+            Parameters = $parameters
+            IsSplatted = $splats.Count -gt 0
+        }
+    }
+
     # One parsed script, in the one shape every list of source below holds. File is the name,
     # which the tests that allow a named file compare with; Path is the path from the repository
     # root, which tells apart the files that share a name, such as each provider's Initialize.ps1.
@@ -3680,8 +3699,12 @@ Contoso.Files\Get-Content -Path $eleven
     It 'names the failure every Should-Throw expects' {
         # TST-15. A bare Should-Throw passes for any error at all, the mistyped parameter and the
         # mock that was never set up among them, so it says nothing about the failure it is there
-        # to prove. One of the type, the error ID or the message is named.
-        $named = 'ExceptionType', 'FullyQualifiedErrorId', 'ExceptionMessage', 'ErrorId'
+        # to prove. One of the type, the error ID or the message is named. The call is bound
+        # against the loaded Pester rather than read element by element, so a value given by
+        # position (the message comes first), an abbreviation such as -FullyQ and -Name:value
+        # all count, and -Because or -AllowNonTerminatingError alone does not. A splatted
+        # argument cannot be read here, so it is accepted; the one splat today names both.
+        $named = 'ExceptionType', 'FullyQualifiedErrorId', 'ExceptionMessage'
         $isThrow = {
             param($node)
             $node -is [System.Management.Automation.Language.CommandAst] -and
@@ -3689,14 +3712,11 @@ Contoso.Files\Get-Content -Path $eleven
         }
         $calls = @(foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
                 foreach ($call in $source.Ast.FindAll($isThrow, $true)) {
-                    $elements = @($call.CommandElements | Select-Object -Skip 1)
-                    $parameters = @($elements | Where-Object {
-                            $_ -is [System.Management.Automation.Language.CommandParameterAst] })
+                    $bound = & $script:BindCall $call
                     [PSCustomObject]@{
                         Where = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
-                        # A value given by position is the type, which is named too.
-                        IsNamed = ($elements.Count -gt $parameters.Count) -or
-                        @($parameters | Where-Object { $named -contains $_.ParameterName }).Count -gt 0
+                        IsNamed = $bound.IsSplatted -or
+                        @($named | Where-Object { $bound.Parameters.ContainsKey($_) }).Count -gt 0
                     }
                 }
             })
@@ -3706,7 +3726,8 @@ Contoso.Files\Get-Content -Path $eleven
 
     It 'counts every Should-Invoke exactly' {
         # TST-22. Without -Exactly, -Times is a minimum: a call made twice where once was meant,
-        # such as a removal sent again, passes a test that asks for one.
+        # such as a removal sent again, passes a test that asks for one. -Exactly:$false is a
+        # minimum as well, and a splatted call is accepted because its table cannot be read here.
         $isInvoke = {
             param($node)
             $node -is [System.Management.Automation.Language.CommandAst] -and
@@ -3714,12 +3735,15 @@ Contoso.Files\Get-Content -Path $eleven
         }
         $calls = @(foreach ($source in $script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' }) {
                 foreach ($call in $source.Ast.FindAll($isInvoke, $true)) {
-                    $parameters = @($call.CommandElements | Where-Object {
-                            $_ -is [System.Management.Automation.Language.CommandParameterAst] } |
-                        ForEach-Object { $_.ParameterName })
+                    $bound = & $script:BindCall $call
+                    $isExact = $false
+                    if ($bound.Parameters.ContainsKey('Exactly')) {
+                        $value = $bound.Parameters['Exactly'].ConstantValue
+                        $isExact = -not ($value -is [bool] -and -not $value)
+                    }
                     [PSCustomObject]@{
                         Where = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
-                        IsExact = $parameters -contains 'Exactly'
+                        IsExact = $bound.IsSplatted -or $isExact
                     }
                 }
             })

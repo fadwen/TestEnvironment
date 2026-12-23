@@ -46,6 +46,29 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Core Functionality' {
 
+        It 'keeps the record path the connection was made with when -CredentialPath is only white space' {
+            # A blank path once won over the connection's and the path was derived from the URL.
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer SESSION-TOKEN'; AuthType = 'ServiceAccount'; Identity = 'zz-test-automation'; CredentialPath = 'C:\custom.json' } }
+
+                $null = Get-AuthentikServiceApp -CredentialPath '   '
+
+                Should-Invoke Get-AuthentikCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq 'C:\custom.json'
+                }
+            }
+        }
+
+        It 'lets the path helper decide a padded -CredentialPath' {
+            InModuleScope TestEnvironment {
+                $null = Get-AuthentikServiceApp -CredentialPath '  C:\x.json  '
+
+                Should-Invoke Get-AuthentikCredentialPath -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '  C:\x.json  '
+                }
+            }
+        }
+
         It 'reports the record and whether the account exists, and never the token' {
             InModuleScope TestEnvironment {
                 $s = Get-AuthentikServiceApp

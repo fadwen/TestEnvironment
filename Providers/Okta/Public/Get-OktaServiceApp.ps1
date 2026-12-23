@@ -77,8 +77,10 @@
         [switch]$IncludePrivateKey
     )
 
-    $credentialFile = $CredentialPath
-    if (-not $credentialFile) {
+    # The org is needed only to derive the record path; a path of the caller's own is taken as
+    # given, without the white space around it, and one of only white space counts as not given.
+    $resolvedOrg = $null
+    if ([string]::IsNullOrWhiteSpace($CredentialPath)) {
         $connection = Get-OktaConnection -AllowNone
         $resolvedOrg = if ($OrgUrl) { $OrgUrl } elseif ($connection) { $connection.OrgUrl } else { $null }
 
@@ -86,8 +88,8 @@
             throw ('Specify -CredentialPath or -OrgUrl, or connect first, so the credential ' +
                 'file can be located.')
         }
-        $credentialFile = Get-OktaCredentialPath -OrgUrl $resolvedOrg
     }
+    $credentialFile = Get-OktaCredentialPath -OrgUrl $resolvedOrg -Path $CredentialPath
 
     $importArgs = @{ Path = $credentialFile }
     if ($VaultPassword) { $importArgs.VaultPassword = $VaultPassword }
