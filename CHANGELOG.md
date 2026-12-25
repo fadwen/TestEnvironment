@@ -31,14 +31,19 @@ All notable changes to this module are recorded here. Format follows
   encrypted with DPAPI, which only Windows has, and elsewhere the secret was written unencrypted with a
   warning. `New-TestServiceApp` on Okta, Authentik and FreeIPA, `Connect-TestEnvironment -SaveSecret` on
   OneLogin and PingOne, and `-SaveAppSecret` on OneLogin now end with an error there before they create or
-  change anything, unless `-UseSecretStore` is given. A FreeIPA service account whose password has
-  expired is not rotated from an unencrypted record. A record that an earlier version wrote is still read,
-  with its warning. Entra keeps its key in a certificate store and is unchanged. (#83)
+  change anything, unless `-UseSecretStore` is given. They do the same on Windows in a session where
+  DPAPI does not work, which until now saved the secret unencrypted too. A record that an earlier version
+  wrote is still read, with its warning. A FreeIPA connect that finds the service account's password
+  expired and only an unencrypted record to save a new one in now fails and leaves the password as it
+  was: connect with an administrator's `-Credential` and run
+  `New-TestServiceApp -Force -UseSecretStore`. Entra keeps its key in a certificate store and is
+  unchanged. (#83)
 
 - **The path commands and `Where-Object` are called with named parameters throughout.** A contract
   test refuses a positional argument to `Join-Path`, `Split-Path` or `Where-Object` in the module, its
-  scripts and its tests, apart from one script block given to `Where-Object`. Nothing a caller sees
-  changes. (#184)
+  scripts and its tests, and another in every documented example, apart from one script block given to
+  `Where-Object`. An example in the help of `Get-TestEnvironmentProvider` changes with it. Nothing else
+  a caller sees does. (#184)
 
 - **The analyzer gate holds the module code to the layout rules.** `Tests/Invoke-ScriptAnalysis.ps1`,
   which CI runs, now also analyzes every file outside `Tests/` with `Tests/LayoutRules.psd1`:

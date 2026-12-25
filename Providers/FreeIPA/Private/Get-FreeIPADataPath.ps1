@@ -17,7 +17,8 @@ function Get-FreeIPADataPath {
         System.String. The full path of the Data folder.
 
     .EXAMPLE
-        Import-Csv -LiteralPath (Join-Path (Get-FreeIPADataPath) 'FreeIPAUsers.csv') -Encoding UTF8
+        $usersPath = Join-Path -Path (Get-FreeIPADataPath) -ChildPath 'FreeIPAUsers.csv'
+        Import-Csv -LiteralPath $usersPath -Encoding UTF8
 
         DESCRIPTION: Reads a seed file
         OUTPUT: The rows of the CSV

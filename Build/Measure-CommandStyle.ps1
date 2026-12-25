@@ -6,9 +6,10 @@ Counts the aliases and positional arguments in command calls, for STY-14.
 
 .DESCRIPTION
 STY-14 asks for commands to be called by their full name with named parameters, and allows one
-leading positional argument where it cannot be misread. Join-Path is already held to that by a
-contract test. This script measures the rest of the rule across the repository, so that whether to
-sweep it, and how far, can be decided from the numbers.
+leading positional argument where it cannot be misread. Contract tests hold Join-Path, Split-Path
+and Where-Object to that, in the source and in the documented examples. This script finds the calls
+of every other command that break the rule, and the aliases. It is run by hand and is not a test,
+because it resolves every command that the repository calls, which takes about 25 seconds.
 
 The files measured are the .ps1 and .psm1 files that git tracks under -Path, apart from the
 generated stubs under Tests/Stubs, so that the result does not depend on what else is in the working

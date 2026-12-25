@@ -17,10 +17,14 @@ every week and opens a pull request when they change:
 - `.github/instructions/pester-supporting-docs/`
 - `.claude/rules/powershell-standards/`
 - the `powershell-*` skills under `.github/skills/`, `.claude/skills/` and `.agents/skills/`
+- `.github/scripts/Invoke-CredentialScan.ps1`
 
 **The next sync overwrites those files.** A local edit there is silently reverted, and a file
 the standards stop producing is deleted. Changes belong upstream in the standards repository.
-`AGENTS.md` is this repository's own, and the installer leaves it alone.
+`AGENTS.md` is this repository's own, and the installer leaves it alone. So are the other parts of
+the credential scan: `.gitleaks.toml`, `.gitleaksignore` and the `credentials` job in
+`quality-gates.yml`. The job names the scanner's version and the hash of its archive, and a sync that
+brings a new script does not move them: they are changed here, by hand and together.
 
 This file is not one of them, so it is the right place for anything specific to this
 module. What follows is *not* general convention - it is the set of local invariants that
@@ -418,7 +422,8 @@ discovery finds nothing.
 
 FreeIPA expires every password an administrator sets on the spot. The bootstrap changes the
 service account's password as the user immediately, pushes its expiry ten years out, and
-`Connect-FreeIPAEnvironment` rotates it and rewrites the record if a realm expires it anyway. A
+`Connect-FreeIPAEnvironment` rotates it and rewrites the record if a realm expires it anyway, unless
+the new password could not be encrypted there: then it fails before it changes the password. A
 seeded user whose row says `Current` gets a temporary password and then the real one through the
 change-password endpoint; `MustChange` is what an admin-set password already is.
 
@@ -693,12 +698,16 @@ removing and the two functions that set a vault up try, and it tries them on a l
 SecretStore keeps a password it has declined, so offering one to a store its user had already opened
 locks it, and one offered to a store that was never set up creates it.
 
-A record holds a secret only where DPAPI can encrypt it, which is Windows. Elsewhere a command that saves
-one is refused without `-UseSecretStore`, by `Core/Assert-TestSecretProtection.ps1`, and
-`Protect-TestSecret` refuses as well, so a caller that forgot the guard writes nothing. A command calls
-the guard before it creates or rotates anything: a secret that cannot be saved is lost, and the account
-that it belongs to is left behind. A record that an earlier version wrote unprotected is still read, with
-a warning. The guard ends the command only where a `try` is up the stack, so a caller without one wraps
+A record holds a secret only where DPAPI can encrypt it, which is Windows, and not every session there:
+one without a loaded user profile cannot. `Protect-TestSecret` is the one place that decides, by
+encrypting. `Core/Assert-TestSecretProtection.ps1` is the guard in front of a change, and it asks
+`Protect-TestSecret` with a throwaway value unless `-UseSecretStore` was given. It once compared the
+platform's name instead, and a Windows session that could not encrypt then deleted the old account,
+made the new one and lost its credential. A command calls the guard before it creates or rotates
+anything: a secret that cannot be saved is lost, and the account that it belongs to is left behind. A
+record that an earlier version wrote unprotected is still read, with a warning. A message that tells a
+person to save a credential again ends with `Get-TestSecretStoreHint`, which names the switch where the
+command is refused without it. The guard ends the command only where a `try` is up the stack, so a caller without one wraps
 the call and raises the error again; the tests of it run in a runspace without a `try` for that reason.
 
 ### Help is compiled, and stale help beats correct help
@@ -819,7 +828,11 @@ that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fi
 ./Build/Build-Help.ps1                  # rebuild MAML after editing docs/
 ./Build/Publish-Module.ps1 -WhatIf      # full release rehearsal, publishes nothing
 ./Build/Measure-CommandStyle.ps1        # counts aliases and positional arguments (STY-14), changes nothing
+./.github/scripts/Invoke-CredentialScan.ps1 -Scanner gitleaks   # the credential scan; downloads gitleaks
 ```
+
+The credential scan reads every branch and tag, so it refuses a shallow clone. `CONTRIBUTING.md` under
+Pull requests says what to do with a finding.
 
 The analyzer run also holds every file outside `Tests/` to the layout rules in
 `Tests/LayoutRules.psd1`: braces, indentation and white space as the standards set them. The test

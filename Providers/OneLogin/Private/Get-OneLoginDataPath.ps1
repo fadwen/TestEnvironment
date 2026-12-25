@@ -18,7 +18,8 @@ function Get-OneLoginDataPath {
         System.String, the full path to the Data folder.
 
     .EXAMPLE
-        Import-Csv -LiteralPath (Join-Path (Get-OneLoginDataPath) 'OneLoginUsers.csv') -Encoding UTF8
+        $usersPath = Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginUsers.csv'
+        Import-Csv -LiteralPath $usersPath -Encoding UTF8
 
         DESCRIPTION: Reads the seeded people
         OUTPUT: The rows

@@ -87,7 +87,8 @@ $mamlRoot = Join-Path -Path $ModuleRoot -ChildPath 'maml'
 $cultureDir = Join-Path -Path $ModuleRoot -ChildPath 'en-US'
 
 if (-not (Test-Path -LiteralPath $docsPath)) {
-    throw "Help Markdown not found at '$docsPath'. Generate it with New-MarkdownCommandHelp -ModuleInfo (Get-Module $moduleName) -OutputFolder (Split-Path -Parent '$docsPath')."
+    throw ("Help Markdown not found at '$docsPath'. Generate it with New-MarkdownCommandHelp " +
+        "-ModuleInfo (Get-Module $moduleName) -OutputFolder (Split-Path -Path '$docsPath' -Parent).")
 }
 
 Import-Module $manifest -Force

@@ -112,8 +112,8 @@
 
     if ($credential.protection -eq 'None') {
         Write-Warning ("The private key for $($credential.clientId) is stored UNENCRYPTED at " +
-            "'$credentialFile'. Re-run New-TestServiceApp -Force to replace it, adding " +
-            '-UseSecretStore if this platform has no DPAPI.')
+            "'$credentialFile'. Re-run New-TestServiceApp -Force to replace it." +
+            (Get-TestSecretStoreHint))
     }
 
     if ($IncludePrivateKey) {
