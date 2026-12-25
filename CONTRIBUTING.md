@@ -35,7 +35,11 @@ Everything specific to this module is in `CLAUDE.md`. The ones most often trippe
 ./Tests/Invoke-ScriptAnalysis.ps1                           # the analyzer as CI runs it
 ./Build/Build-Help.ps1                                      # after editing docs/
 ./Build/Publish-Module.ps1 -WhatIf                          # the full release rehearsal
+./.github/scripts/Invoke-CredentialScan.ps1 -Scanner gitleaks   # the credential scan as CI runs it
 ```
+
+The credential scan downloads gitleaks, checks the archive against a hash and runs it. It reads the
+history of every branch and tag, so it needs a clone that is not shallow.
 
 The unit run fails when it takes more than a quarter longer than its time budget, 0.18 seconds for
 each test that ran on PowerShell 7 and 0.20 on Windows PowerShell, about the slowest runs measured
@@ -60,7 +64,23 @@ what it did - the provider READMEs record the timings and the shapes to expect.
 - Add or update the tests that pin the behaviour, and a line in `CHANGELOG.md` under
   `[Unreleased]`.
 - The quality gates run on every pull request on Windows, Windows PowerShell 5.1 and Linux.
-- One of them scans the whole history for credentials with gitleaks. When it reports a real one,
-  revoke it first: removing it from the file leaves it in the history. A value that was read and is
-  not a credential goes into `.gitleaksignore` by its fingerprint, under a comment that says what
-  it is. A `gitleaks:allow` comment on the line has no effect here.
+- One of them scans for credentials with gitleaks. It reads the history of every branch, so what it
+  reports can be on a branch other than yours; the log names the commit and the file.
+
+### When the credential scan reports something
+
+A real credential is revoked first, at the service that issued it. Removing it from the file leaves
+it in the history, where everyone who can read the repository can read it.
+
+A value that is not a credential:
+
+1. If it is not merged yet, change it: build it at run time, or use a form that the scanner does not
+   report. Then take the commit that added it out of the branch, because the scan reads that too.
+2. If it has to stay, read it, and add its fingerprints to `.gitleaksignore` under a comment that
+   says what the value is. It needs two. The one from the history names the commit, so it can only be
+   added in a later commit. The one from the files names the line, and changes when the line moves.
+3. Merge a pull request that adds a value and its fingerprints with a merge commit. A squash or a
+   rebase gives the commit another hash, and the scan then fails on `main`, on every pull request and
+   on the release until the new fingerprint is added.
+
+A `gitleaks:allow` comment on the line has no effect here.

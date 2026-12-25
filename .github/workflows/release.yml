@@ -38,7 +38,8 @@ permissions:
 
 jobs:
   # The same gates a pull request runs: Pester and PSScriptAnalyzer on Windows, the suite
-  # under 5.1, the release rehearsal, the Linux import, and the command help gate.
+  # under 5.1, the release rehearsal, the Linux import, the command help gate, and the scan of
+  # the history and the files for credentials.
   gates:
     name: 'Quality gates'
     uses: ./.github/workflows/quality-gates.yml
