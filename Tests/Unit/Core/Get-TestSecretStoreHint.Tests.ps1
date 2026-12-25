@@ -47,7 +47,7 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
         }
     }
 
-    Context 'Error Handling, the messages that name a command which saves a secret' {
+    Context 'Error Handling' {
 
         BeforeAll {
             # Runs the reader and returns the one message it gives, as an error or as a warning.
@@ -70,7 +70,7 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'name the switch off Windows and not on it: <Case>' -ForEach @(
+        It 'has the message for <Case> name the switch off Windows and not on it' -ForEach @(
             @{
                 Case = 'a PingOne secret file that cannot be read'
                 Call = {
