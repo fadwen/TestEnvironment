@@ -1,4 +1,4 @@
-﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
     The seed data is the specification of what the provider builds, and the shapes in it are
@@ -896,7 +896,7 @@ Describe 'FreeIPA seed data' -Tag 'Unit', 'Contract' {
             $targets = @($script:DnsRecords | Where-Object { $_.Type -in 'CNAME', 'MX', 'SRV', 'PTR' } | ForEach-Object { & $script:Split $_.Data } | ForEach-Object { ($_ -split ' ')[-1] })
             $hostOf = { param($target) if ($target -match '^\{prefix\}([a-z0-9-]+)\.\{zone\}\.$') { $Matches[1] } else { $target } }
             $named = @($targets | ForEach-Object { & $hostOf $_ })
-            @($named | Where-Object { $script:Hosts.Name -notcontains $_ } | Sort-Object -Unique) | Should-BeCollection @('ghost01.{zone}.', 'oldweb01', 'decommissioned01')
+            @($named | Where-Object { $script:Hosts.Name -notcontains $_ } | Sort-Object -Unique) | Should-BeCollection @('decommissioned01', 'ghost01.{zone}.', 'oldweb01')
             @($script:DnsRecords | Where-Object { $_.Type -eq 'A' -and $_.Name -eq 'lb' } | ForEach-Object { & $script:Split $_.Data }).Count | Should-Be 2
             @($script:DnsRecords | Where-Object { $_.Name -eq '@' }).Type | Should-BeCollection @('MX', 'TXT')
         }

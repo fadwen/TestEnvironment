@@ -1,4 +1,4 @@
-﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
     The membership shapes in OktaGroups.csv are deliberate, so the tests assert the shapes

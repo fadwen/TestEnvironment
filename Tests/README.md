@@ -104,7 +104,7 @@ The contract suite requires a tagged suite for every function that proves owners
 teardown, and for every suite whose function name says that it opens or closes a session or handles
 a secret. A single test in another suite is not checked.
 
-`Invoke-UnitTest.ps1` is what both test jobs in CI run. It imports Pester 6.2.0, shuffles, and
+`Invoke-UnitTest.ps1` is what both test jobs in CI run. It imports Pester 6.3.0, shuffles, and
 fails unless Pester's result is `Passed` and at least one test ran: a failed `BeforeAll` or a file
 that failed discovery fails no test, so a count of failed tests would let both through. Each of
 these checks has a test in `Unit\UnitTestGate.Tests.ps1`, because a check that broke would let CI

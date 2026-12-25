@@ -1,4 +1,4 @@
-#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
+#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
     Contract tests for the module itself - manifest, exports and layout.
@@ -3730,14 +3730,14 @@ Contoso.Files\Get-Content -Path $eleven
         @($offPattern) | Should-BeCollection @()
     }
 
-    It 'requires Pester 6.2.0 in every test file' {
+    It 'requires Pester 6.3.0 in every test file' {
         # TST-01. An older Pester binds the Pester 6 assertions differently or not at all, and a
         # file without the line runs under whichever Pester the session loaded first.
         $testFiles = @($script:TestSource | Where-Object { $_.File -like '*.Tests.ps1' })
         $testFiles.Count | Should-BeGreaterThan 100
         $unpinned = foreach ($source in $testFiles) {
             $required = @(if ($source.Ast.ScriptRequirements) { $source.Ast.ScriptRequirements.RequiredModules })
-            $pester = @($required | Where-Object { $_.Name -eq 'Pester' -and "$($_.Version)" -eq '6.2.0' })
+            $pester = @($required | Where-Object { $_.Name -eq 'Pester' -and "$($_.Version)" -eq '6.3.0' })
             if ($pester.Count -eq 0) {
                 $source.Path
             }

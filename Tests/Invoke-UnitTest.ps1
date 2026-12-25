@@ -125,7 +125,7 @@ param(
     [string]$Path,
 
     [Parameter()]
-    [version]$PesterVersion = '6.2.0',
+    [version]$PesterVersion = '6.3.0',
 
     [Parameter()]
     [ValidateRange(1, 2147483647)]
@@ -139,7 +139,7 @@ param(
 
     [Parameter()]
     [ValidateRange(0, 100)]
-    [double]$MinimumCoverage = 72,
+    [double]$MinimumCoverage = 80,
 
     [Parameter()]
     [ValidateRange(0, 86400)]

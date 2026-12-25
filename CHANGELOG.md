@@ -241,8 +241,8 @@ All notable changes to this module are recorded here. Format follows
   before the token is sent to it. (#75)
 - **One script runs the unit suite, for a developer and for CI.** `Tests/Invoke-UnitTest.ps1`
   shuffles every run, fails unless Pester's result is `Passed` and a test ran, and with `-Coverage`
-  measures the shipped code and fails below a floor of 72 percent of commands, the figure measured
-  when the gate was added (72.86). Both test jobs call it, Pester is pinned to 6.2.0 and
+  measures the shipped code and fails below a floor of 80 percent of commands, the figure TST-40
+  asks for. Both test jobs call it, Pester is pinned to 6.3.0, which compares collections in order, and
   PSScriptAnalyzer to 1.25.0 in every job, and a pull request now rehearses the release with
   `./Build/Publish-Module.ps1 -WhatIf`. (#76)
 - **The unit run has a time budget.** `Tests/Invoke-UnitTest.ps1` warns when the tests take longer

@@ -65,8 +65,8 @@ jobs:
         run: |
           # Runners ship Pester 5.x, so Pester 6 is installed explicitly. Everything this step
           # installs is at an exact version: an unpinned install can change what a passing
-          # build means. The suites carry #Requires 6.2.0.
-          Install-PSResource -Name Pester -Version '6.2.0' -Scope CurrentUser -TrustRepository
+          # build means. The suites carry #Requires 6.3.0.
+          Install-PSResource -Name Pester -Version '6.3.0' -Scope CurrentUser -TrustRepository
           # Tests/Invoke-ScriptAnalysis.ps1 imports this version by number: change the two together.
           Install-PSResource -Name PSScriptAnalyzer -Version '1.25.0' -Scope CurrentUser -TrustRepository
 
@@ -144,8 +144,8 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          Install-Module -Name Pester -RequiredVersion 6.2.0 -Scope CurrentUser -Force -SkipPublisherCheck -AllowClobber
-          Import-Module Pester -RequiredVersion 6.2.0
+          Install-Module -Name Pester -RequiredVersion 6.3.0 -Scope CurrentUser -Force -SkipPublisherCheck -AllowClobber
+          Import-Module Pester -RequiredVersion 6.3.0
           "Pester $((Get-Module Pester).Version) on PowerShell $($PSVersionTable.PSVersion)" | Write-Host
 
       - name: Pester under Windows PowerShell 5.1
