@@ -81,6 +81,9 @@
         $errors = [System.Collections.Generic.List[string]]::new()
         # Untyped, so a suite can stand a recorded object in for a job.
         $processingJobs = [System.Collections.Generic.List[object]]::new()
+        # Assigned here and not where the manager pass starts: the catch in process reads both
+        # lists, and a name that nothing has assigned yet is looked up in the caller's scopes.
+        $managerJobs = [System.Collections.Generic.List[object]]::new()
 
         Write-Verbose "Batch processing configuration: BatchSize=$BatchSize, ThrottleLimit=$ThrottleLimit"
     }
@@ -415,7 +418,6 @@
                         "$managerBatchSize")
 
                     # Process manager batches with throttling
-                    $managerJobs = [System.Collections.Generic.List[object]]::new()
                     $managerBatchNumber = 0
                     $completedManagerBatches = 0
 
@@ -635,17 +637,7 @@
                 $processingJobs.Clear()
             }
 
-            # Cleanup manager assignment jobs if they exist.
-            #
-            # Guarded on the variable itself. This used to read
-            #   if (Get-Variable -Name 'script:ManagerJobs' -ErrorAction SilentlyContinue
-            #       -and $managerJobs.Count -gt 0)
-            # where -and binds as a PARAMETER to Get-Variable rather than as an operator.
-            # Get-Variable has no -and, so this line threw "A parameter cannot be found that
-            # matches parameter name 'and'" every time the handler ran - replacing the real
-            # failure with a confusing one and leaking the jobs it exists to stop. The
-            # scope-qualified name would not have resolved through -Name either.
-            if ($managerJobs -and $managerJobs.Count -gt 0) {
+            if ($managerJobs.Count -gt 0) {
                 Write-Verbose ("Cleaning up $($managerJobs.Count) manager assignment background jobs due " +
                     "to error")
                 foreach ($job in $managerJobs) {

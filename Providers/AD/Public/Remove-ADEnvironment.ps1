@@ -151,8 +151,8 @@
             Write-Warning $script:ADTestGlobalVaultWarning
         }
 
-        # Module scope outlives the call, so a run that was cancelled would otherwise leave
-        # this set and silently cancel the next one.
+        # process reads this on every run and sets it only on a refusal. Unassigned, the name would
+        # be looked up in the caller's scopes, and a value there would cancel this run.
         $removeCancelled = $false
 
         # Refused before anything is read or deleted. One asks to keep the accounts and the other

@@ -40,9 +40,8 @@ deserialized copy.
 
 After the tests, the variables the loaded module keeps are compared with those of a fresh import
 in a runspace of its own, and the run fails on any that a test added, changed or removed and did
-not put back, apart from those that change by design, each listed with its reason. The contract
-suite makes the same comparison before its forced import, which would otherwise discard what the
-files before it left.
+not put back. The contract suite makes the same comparison before its forced import, which would
+otherwise discard what the files before it left.
 
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.

@@ -509,7 +509,8 @@ Describe 'Remove-ADEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety' {
             }
 
             It 'does not carry a cancellation over into the next run in the same session' {
-                # The flag lives in module scope, which outlives the call.
+                # The flag belongs to one call. Kept anywhere that outlives it, a refusal would cancel
+                # every later run too.
                 InModuleScope TestEnvironment {
                     $null = Remove-ADEnvironment
                     $second = Remove-ADEnvironment -Force -PassThru
