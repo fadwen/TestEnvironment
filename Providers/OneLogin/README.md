@@ -99,8 +99,8 @@ token and the API whichever region the account lives in, so there is no region t
 
 `-SaveSecret` writes the client id and secret to `~/.testenvironment/<subdomain>.onelogin.json` once
 the connection has been proved, with the secret protected by DPAPI on Windows, or in a SecretStore
-vault with `-UseSecretStore`, which is required on Linux and macOS. `-UseStoredCredential` reads it back on later runs.
-`Disconnect-TestEnvironment` revokes the token, which otherwise lives ten hours.
+vault with `-UseSecretStore`, which is required on Linux and macOS. `-UseStoredCredential` reads it
+back on later runs. `Disconnect-TestEnvironment` revokes the token, which otherwise lives ten hours.
 
 ## 🛡️ Ownership
 

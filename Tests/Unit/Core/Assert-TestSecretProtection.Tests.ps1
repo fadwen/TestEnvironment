@@ -34,6 +34,17 @@ Describe 'Assert-TestSecretProtection' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'ends with the refusal of Protect-TestSecret when Windows cannot encrypt' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Windows' } }
+                Mock ConvertFrom-SecureString { throw 'The system cannot find the file specified.' }
+
+                { Assert-TestSecretProtection } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretEncryptionFailed,*' -ExceptionMessage '*-UseSecretStore*'
+                Assert-TestSecretProtection -UseSecretStore -ErrorAction Stop | Should-BeNull
+            }
+        }
+
         It 'ends with an error that names -UseSecretStore on <Platform>' -ForEach @(
             @{ Platform = 'Linux' }
             @{ Platform = 'macOS' }

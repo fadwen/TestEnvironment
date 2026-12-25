@@ -61,7 +61,8 @@ function Import-PingOneCredential {
         } catch {
             throw [System.InvalidOperationException]::new(
                 "The stored secret at $LegacyPath could not be read by this user on this machine: " +
-                "$($_.Exception.Message) Connect once with -ClientSecret and -SaveSecret to store it again.",
+                "$($_.Exception.Message) Connect once with -ClientSecret and -SaveSecret to store it again." +
+                (Get-TestSecretStoreHint),
                 $_.Exception)
         }
 
@@ -69,7 +70,7 @@ function Import-PingOneCredential {
         Write-Warning ("The worker secret was read from $LegacyPath, a file an earlier version wrote. " +
             'It is not restricted to the current user, and off Windows it holds the secret encoded, ' +
             'not encrypted. Connect once with -ClientSecret and -SaveSecret to replace it with the ' +
-            'credential record; that removes this file.')
+            'credential record; that removes this file.' + (Get-TestSecretStoreHint))
 
         return [PSCustomObject]@{
             PSTypeName = 'PingOneCredential'

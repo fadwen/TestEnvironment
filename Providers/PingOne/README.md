@@ -93,8 +93,8 @@ restricted to the current user and holds the secret protected with DPAPI on Wind
 `-UseSecretStore` to keep the secret in a SecretStore vault, which is required off
 Windows. A `<environment>.pingone.secret` file written by an earlier version is still read
 when there is no record, with a warning: that file is not restricted to the current user, and off
-Windows it holds the secret only encoded. Connecting once with `-ClientSecret -SaveSecret` writes
-the record and removes the older file.
+Windows it holds the secret only encoded. Connecting once with `-ClientSecret -SaveSecret`, and with
+`-UseSecretStore` off Windows, writes the record and removes the older file.
 
 ## 🛡️ Ownership
 

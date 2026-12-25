@@ -81,7 +81,8 @@ function Get-FreeIPAServiceApp {
     $recordPath = Get-FreeIPACredentialPath -BaseUrl $(if ($resolvedUrl) { $resolvedUrl } else { 'https://unknown' }) -Path $existingPath
 
     if (-not (Test-Path -LiteralPath $recordPath)) {
-        Write-Warning "No credential record at $recordPath. Run New-TestServiceApp after connecting with a credential."
+        Write-Warning ("No credential record at $recordPath. Run New-TestServiceApp after connecting with a " +
+            'credential.' + (Get-TestSecretStoreHint))
         return
     }
 

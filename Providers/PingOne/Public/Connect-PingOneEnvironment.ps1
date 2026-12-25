@@ -196,7 +196,7 @@ function Connect-PingOneEnvironment {
         if ($stored.ClientId -and $stored.ClientId -ne $ClientId) {
             throw ("The stored secret for environment $EnvironmentId at $($stored.Path) belongs to " +
                 "client $($stored.ClientId), not $ClientId. Connect once with -ClientSecret and " +
-                '-SaveSecret to store the secret of this client.')
+                '-SaveSecret to store the secret of this client.' + (Get-TestSecretStoreHint))
         }
         $secret = $stored.ClientSecret
     }

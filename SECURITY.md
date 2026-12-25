@@ -21,8 +21,12 @@ create, that is a vulnerability: report it as one.
 ## Credentials
 
 Credential records live under `~/.testenvironment`. On Windows a stored password or token is
-DPAPI-protected; with `-UseSecretStore` it goes to the SecretManagement vault instead. A private
-key is never written to the working tree: an Entra certificate lives in the certificate store,
+DPAPI-protected; with `-UseSecretStore` it goes to the SecretManagement vault instead. Linux and
+macOS have no DPAPI, so there a command that saves a password, a token or a client secret is refused
+without `-UseSecretStore`, before it changes anything. The same holds on Windows when DPAPI does not
+work in the session. A record that an earlier version wrote unencrypted is still read, with a warning
+that says how to replace it. A private key is never written to the working tree: an Entra certificate
+lives in the certificate store,
 and the keys behind the certificates the FreeIPA provider has a realm issue are discarded the
 moment the request is signed. The secrets it generates for OTP tokens, RADIUS proxies and
 identity providers are sent once and never kept or returned.

@@ -9,7 +9,9 @@ function Protect-TestSecret {
         ConvertFrom-SecureString, which ties it to the user and machine that wrote it. Anywhere
         else ConvertFrom-SecureString returns a hex encoding of the plaintext rather than
         anything encrypted, so this ends with an error there that names -UseSecretStore, which
-        is the portable path. No secret is returned that is not encrypted.
+        is the portable path. Windows can fail to encrypt too, for example in a session whose user
+        profile is not loaded, and that ends with an error of the same kind. No secret is returned
+        that is not encrypted.
 
         The result is checked rather than trusted. The protected value must differ from the
         input and from the plaintext's UTF-16 bytes written as hex, because that is exactly what
@@ -50,30 +52,47 @@ function Protect-TestSecret {
         [System.Security.SecureString]$Secret
     )
 
+    if ((Get-TestRuntime).Platform -ne 'Windows') {
+        $message = ('A secret can be encrypted in a credential record on Windows only, so this one was not saved. ' +
+            'Pass -UseSecretStore to keep it in a SecretStore vault, which works on every platform.')
+        $errorArgs = @{ ErrorId = 'TestSecretNotEncryptable'; Category = 'NotImplemented' }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+    }
+
     try {
-        Assert-TestSecretProtection
-
         $protected = ConvertFrom-SecureString -SecureString $Secret -ErrorAction Stop
-        $plainText = ConvertFrom-TestSecureString -SecureString $Secret
-
-        # Without DPAPI the cmdlet returns the UTF-16 bytes of the plaintext as hex and nothing
-        # else, so that is what is compared, exactly. Asking whether the decoded value merely
-        # contains the plaintext also matched a real DPAPI blob, at random: a 230-byte blob read
-        # as UTF-16 held a given character about once in a thousand.
-        $unencrypted = [System.BitConverter]::ToString(
-            [System.Text.Encoding]::Unicode.GetBytes($plainText)).Replace('-', '')
-        $ignoreCase = [System.StringComparison]::OrdinalIgnoreCase
-        $isPlain = ([string]::IsNullOrWhiteSpace($protected) -or
-            [string]::Equals($protected, $plainText, [System.StringComparison]::Ordinal) -or
-            [string]::Equals($protected, $unencrypted, $ignoreCase))
-        if ($isPlain) {
-            $message = ('ConvertFrom-SecureString did not encrypt the secret, so it was not saved. ' +
-                'Pass -UseSecretStore to keep it in a SecretStore vault.')
-            $errorArgs = @{ ErrorId = 'TestSecretNotEncrypted'; Category = 'SecurityError' }
-            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+    } catch {
+        $message = ("Windows could not encrypt the secret, so it was not saved: $($_.Exception.Message) " +
+            'Pass -UseSecretStore to keep it in a SecretStore vault.')
+        $errorArgs = @{
+            ErrorId = 'TestSecretEncryptionFailed'
+            Category = 'SecurityError'
+            InnerException = $_.Exception
         }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+    }
+
+    try {
+        $plainText = ConvertFrom-TestSecureString -SecureString $Secret
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
+    }
+
+    # Without DPAPI the cmdlet returns the UTF-16 bytes of the plaintext as hex and nothing
+    # else, so that is what is compared, exactly. Asking whether the decoded value merely
+    # contains the plaintext also matched a real DPAPI blob, at random: a 230-byte blob read
+    # as UTF-16 held a given character about once in a thousand.
+    $unencrypted = [System.BitConverter]::ToString(
+        [System.Text.Encoding]::Unicode.GetBytes($plainText)).Replace('-', '')
+    $ignoreCase = [System.StringComparison]::OrdinalIgnoreCase
+    $isPlain = ([string]::IsNullOrWhiteSpace($protected) -or
+        [string]::Equals($protected, $plainText, [System.StringComparison]::Ordinal) -or
+        [string]::Equals($protected, $unencrypted, $ignoreCase))
+    if ($isPlain) {
+        $message = ('ConvertFrom-SecureString did not encrypt the secret, so it was not saved. ' +
+            'Pass -UseSecretStore to keep it in a SecretStore vault.')
+        $errorArgs = @{ ErrorId = 'TestSecretNotEncrypted'; Category = 'SecurityError' }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
     }
 
     [PSCustomObject]@{ PSTypeName = 'TestProtectedSecret'; Method = 'DPAPI'; Value = $protected }

@@ -152,6 +152,21 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'names the vault and keeps the cause when Windows cannot encrypt' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Windows' } }
+                $cause = [System.Security.Cryptography.CryptographicException]::new('The profile is not loaded.')
+                Mock ConvertFrom-SecureString { throw $cause }
+
+                $thrown = { Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'tok-42') } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretEncryptionFailed,*' -ExceptionMessage '*profile is not loaded*-UseSecretStore*'
+
+                $thrown.Exception.InnerException |
+                    Should-HaveType ([System.Security.Cryptography.CryptographicException])
+                $thrown.Exception.Message | Should-NotBeLikeString '*tok-42*'
+            }
+        }
+
         It 'refuses a result that is the plaintext as hex, in either case (<Case>)' -ForEach @(
             @{ Case = 'upper' }
             @{ Case = 'lower' }

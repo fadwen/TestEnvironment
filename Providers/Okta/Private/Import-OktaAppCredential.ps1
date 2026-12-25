@@ -52,7 +52,7 @@
 
     if (-not (Test-Path -LiteralPath $Path)) {
         throw ("No service app credential at '$Path'. Run New-TestServiceApp while " +
-            'connected with an SSWS token to create one.')
+            'connected with an SSWS token to create one.' + (Get-TestSecretStoreHint))
     }
 
     # A version 1 record carries the key as a JSON object under privateJwk and no protection
@@ -69,7 +69,8 @@
             }
         }
         Write-Warning ("'$Path' stores the private key unencrypted, in the format used before this module " +
-            'encrypted credentials at rest. Re-run New-TestServiceApp -Force with an SSWS token to replace it.')
+            'encrypted credentials at rest. Re-run New-TestServiceApp -Force with an SSWS token to replace it.' +
+            (Get-TestSecretStoreHint))
         $record = $peek
         $privateJwk = $peek.privateJwk
         $protection = 'None'
