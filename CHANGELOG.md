@@ -473,10 +473,6 @@ All notable changes to this module are recorded here. Format follows
   stepped over it, and could replace an existing account without `-Force`, or delete the old account with
   a vault that could not be used. (#357)
 
-- **`Connect-TestEnvironment -Provider FreeIPA` keeps no connection that the realm refused.** Under
-  `-ErrorAction SilentlyContinue` it stepped over the refused login and stored the connection, so every
-  later command ran on a session that was not signed in. (#83)
-
 - **The Authentik teardown knows its own account in a session that uses the account's token as an API
   token.** With `-RemoveServiceAccount` it deleted the account first and could then not remove the
   account's hidden role. (#357)
