@@ -543,7 +543,8 @@ function Invoke-UnitTestInStandInProfile {
     The parameters reach the script serialized, through the environment of the new process, because
     a command line passed to -File cannot carry an array. The new process also finds the folder in
     TESTENVIRONMENT_UNIT_PROFILE, which is how the script tells that it runs in it. When ResultPath
-    is given, the new process writes the script's output there as CLIXML.
+    is given, the new process writes the script's output there as CLIXML. PowerShell's telemetry is
+    off in the new process, so that several runs at once do not wait for each other.
 
     After the process ends, what it left in the folder is listed and the folder is removed. The
     folders PowerShell keeps its own files in under a profile - its startup and telemetry data and
@@ -644,6 +645,10 @@ function Invoke-UnitTestInStandInProfile {
             $variable[$name] = $knownFolder[$name]
         }
     }
+    # PowerShell 7 makes a telemetry ID in a profile that has none, under a mutex that every process
+    # of the user shares. The stand-in never has one, so runs side by side waited for each other, and
+    # one that never ended kept every later run from starting. With telemetry off no ID is made.
+    $variable['POWERSHELL_TELEMETRY_OPTOUT'] = '1'
     $variable['TESTENVIRONMENT_UNIT_PROFILE'] = $standInProfile
     $variable['TESTENVIRONMENT_UNIT_SCRIPT'] = $ScriptPath
     $serialized = [System.Management.Automation.PSSerializer]::Serialize($Parameter)

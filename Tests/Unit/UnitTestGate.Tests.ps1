@@ -428,6 +428,7 @@ foreach ($item in $Leave) {
     Worker = $workerHome
     Module = $moduleHome
     Marker = $env:TESTENVIRONMENT_UNIT_PROFILE
+    TelemetryOptOut = $env:POWERSHELL_TELEMETRY_OPTOUT
     Location = (Get-Location).ProviderPath
     LocalAppData = [System.Environment]::GetFolderPath('LocalApplicationData')
     Leave = @($Leave)
@@ -460,6 +461,19 @@ if ($Fail) {
             $seen.Module | Should-Be $run.StandInProfile
             $seen.Marker | Should-Be $run.StandInProfile
             Test-Path -LiteralPath $run.StandInProfile | Should-BeFalse
+        }
+
+        It 'turns telemetry off, so that a run does not wait for another one to start' {
+            # Asserted on the variable: a run that waits for the mutex would never end this test.
+            $report = Join-Path -Path $TestDrive -ChildPath 'report-telemetry.xml'
+
+            $run = Invoke-UnitTestInStandInProfile -ScriptPath $script:ProbeScript -Parameter @{
+                ReportPath = $report
+            }
+            $seen = Import-Clixml -LiteralPath $report
+
+            $run.ExitCode | Should-Be 0
+            $seen.TelemetryOptOut | Should-Be '1'
         }
 
         It 'resolves the local application data folder inside the stand-in on Windows' -Skip:(
@@ -499,7 +513,10 @@ if ($Fail) {
         }
 
         It 'changes neither $HOME nor the environment of the process that calls it' {
-            $names = @('USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'TESTENVIRONMENT_UNIT_PROFILE')
+            $names = @(
+                'USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH'
+                'POWERSHELL_TELEMETRY_OPTOUT', 'TESTENVIRONMENT_UNIT_PROFILE'
+            )
             $before = @{}
             foreach ($name in $names) {
                 $before[$name] = [System.Environment]::GetEnvironmentVariable($name)
