@@ -26,7 +26,7 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:DataPath = Join-Path -Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))) -ChildPath 'Providers\Authentik\Data'
+    $script:DataPath = Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent) -ChildPath 'Providers\Authentik\Data'
     $script:Groups = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikGroups.csv') -Encoding UTF8)
     $script:Users = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikUsers.csv') -Encoding UTF8)
     $script:Applications = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikApplications.csv') -Encoding UTF8)
@@ -57,8 +57,8 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Counts' {
         It 'holds the designed number of core rows per file' {
-            @($script:Groups | Where-Object Tier -eq 'Core').Count | Should-Be 9
-            @($script:Users | Where-Object Tier -eq 'Core').Count | Should-Be 19
+            @($script:Groups | Where-Object -Property Tier -EQ -Value 'Core').Count | Should-Be 9
+            @($script:Users | Where-Object -Property Tier -EQ -Value 'Core').Count | Should-Be 19
             $script:Applications.Count | Should-Be 9
             $script:Outposts.Count | Should-Be 3
             $script:Flows.Count | Should-Be 3
@@ -79,8 +79,8 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
             # names are unique.
             # 311 AD people, less the eleven shared people the AD data logs in under logins of its
             # own, who are core rows here already and exist once.
-            @($script:Users | Where-Object Tier -eq 'Bulk').Count | Should-Be 300
-            @($script:Groups | Where-Object Tier -eq 'Bulk').Count | Should-Be 89
+            @($script:Users | Where-Object -Property Tier -EQ -Value 'Bulk').Count | Should-Be 300
+            @($script:Groups | Where-Object -Property Tier -EQ -Value 'Bulk').Count | Should-Be 89
         }
 
         It 'puts every user and group in exactly one tier' {
@@ -157,7 +157,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'places every contractor outside the staff chain' {
-            $contractors = @($script:Users | Where-Object LabIsContractor -eq 'TRUE')
+            $contractors = @($script:Users | Where-Object -Property LabIsContractor -EQ -Value 'TRUE')
             $contractors.Count | Should-BeGreaterThan 2
             @($contractors | Where-Object { ($_.Groups -split ';') -contains 'All-Staff' }) | Should-BeCollection -Count 0
             @($contractors | Where-Object { ($_.Groups -split ';') -notcontains 'Contractors' }) | Should-BeCollection -Count 0
@@ -187,7 +187,8 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'has exactly one service account among the humans' {
-            @($script:Users | Where-Object Type -eq 'service_account') | Should-BeCollection -Count 1
+            @($script:Users | Where-Object -Property Type -EQ -Value 'service_account') |
+                Should-BeCollection -Count 1
         }
 
         It 'has a disabled user who still holds memberships' {
@@ -229,8 +230,8 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
             # The check is on the codepoint rather than on -eq, and that is the point of the row:
             # PowerShell compares strings linguistically, so -eq calls these two equal while an
             # ordinal comparison, a Length, and every directory that stores them do not.
-            $decomposed = ($script:Users | Where-Object Username -eq 'jmarchetti').Name
-            $precomposed = ($script:Users | Where-Object Username -eq 'jnino').Name
+            $decomposed = ($script:Users | Where-Object -Property Username -EQ -Value 'jmarchetti').Name
+            $precomposed = ($script:Users | Where-Object -Property Username -EQ -Value 'jnino').Name
 
             $decomposed.IndexOf([char]0x0301) | Should-BeGreaterThan 0
             $precomposed.IndexOf([char]0x0301) | Should-Be (-1)
@@ -255,7 +256,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         It 'separates the Han name with an ideographic space, which a split on a space does not find' {
             # U+3000 reads as a space and is not one, so a display name split on U+0020 comes
             # back as a single token and the given and family names are never separated.
-            $han = [string]($script:Users | Where-Object Username -eq 'jjiang').Name
+            $han = [string]($script:Users | Where-Object -Property Username -EQ -Value 'jjiang').Name
 
             $han | Should-MatchString ([string][char]0x3000)
             @($han.Split(' ')).Count | Should-Be 1
@@ -275,7 +276,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'gives the SAML provider an assertion consumer URL on the seed domain, and never a secret to any provider' {
-            $saml = $script:Applications | Where-Object ProviderType -eq 'SAML'
+            $saml = $script:Applications | Where-Object -Property ProviderType -EQ -Value 'SAML'
             $saml.Settings | Should-MatchString 'acs_url=https://[a-z.]+authentiklab\.example\.com'
             @($script:Applications).Count | Should-BeGreaterThan 0
             foreach ($a in $script:Applications) { $a.Settings | Should-NotMatchString 'secret|password|signing_kp' }
@@ -291,7 +292,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'gives every OAuth2 client a type and a redirect' {
-            $oauthApps = @($script:Applications | Where-Object ProviderType -eq 'OAuth2')
+            $oauthApps = @($script:Applications | Where-Object -Property ProviderType -EQ -Value 'OAuth2')
             $oauthApps.Count | Should-BeGreaterThan 0
             foreach ($a in $oauthApps) {
                 $a.ClientType | Should-MatchString '^(confidential|public)$'
@@ -302,7 +303,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         It 'gives every proxy an external host and an internal one' {
             # Authentik refuses a proxy provider with no internal host unless forward auth is
             # on, so a row without one is created fine in a mock and fails against an instance.
-            $proxyApps = @($script:Applications | Where-Object ProviderType -eq 'Proxy')
+            $proxyApps = @($script:Applications | Where-Object -Property ProviderType -EQ -Value 'Proxy')
             $proxyApps.Count | Should-BeGreaterThan 0
             foreach ($a in $proxyApps) {
                 $a.ExternalHost | Should-MatchString '^https://'
@@ -316,8 +317,9 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'has one application with no provider, and hides the utility and the two outpost-served ones' {
-            @($script:Applications | Where-Object ProviderType -eq 'None') | Should-BeCollection -Count 1
-            @($script:Applications | Where-Object Hidden -eq 'TRUE').Slug | Should-BeCollection @('hidden-utility', 'directory', 'network')
+            @($script:Applications | Where-Object -Property ProviderType -EQ -Value 'None') |
+                Should-BeCollection -Count 1
+            @($script:Applications | Where-Object -Property Hidden -EQ -Value 'TRUE').Slug | Should-BeCollection @('hidden-utility', 'directory', 'network')
         }
 
         It 'has unique slugs' {
@@ -332,7 +334,8 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
             foreach ($o in $script:Outposts) {
                 $kind.ContainsKey($o.Type) | Should-BeTrue
                 foreach ($slug in @($o.Applications -split ';' | Where-Object { $_ })) {
-                    ($script:Applications | Where-Object Slug -eq $slug).ProviderType | Should-Be $kind[$o.Type]
+                    ($script:Applications | Where-Object -Property Slug -EQ -Value $slug).ProviderType |
+                        Should-Be $kind[$o.Type]
                 }
             }
         }
@@ -358,16 +361,17 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'has a sign-in flow whose second factor is skipped when the user has none, and an enrolment flow that only refuses' {
-            $mfa = $script:Stages | Where-Object Type -eq 'AuthenticatorValidate'
+            $mfa = $script:Stages | Where-Object -Property Type -EQ -Value 'AuthenticatorValidate'
             $mfa.Settings | Should-MatchString 'not_configured_action=skip'
-            $enrol = $script:Flows | Where-Object Designation -eq 'enrollment'
+            $enrol = $script:Flows | Where-Object -Property Designation -EQ -Value 'enrollment'
             $enrol.Stages | Should-Be 'Refuse'
-            ($script:Stages | Where-Object Name -eq 'Refuse').Type | Should-Be 'Deny'
+            ($script:Stages | Where-Object -Property Name -EQ -Value 'Refuse').Type | Should-Be 'Deny'
         }
 
         It 'ties an invitation only to a seeded flow that exists, and the reusable one to the flow that refuses' {
             @($script:Invitations | Where-Object { $_.Flow -and ($script:Flows.Name -notcontains $_.Flow) }) | Should-BeCollection -Count 0
-            ($script:Invitations | Where-Object SingleUse -eq 'FALSE').Flow | Should-Be 'Contractor-Enrolment'
+            ($script:Invitations | Where-Object -Property SingleUse -EQ -Value 'FALSE').Flow |
+                Should-Be 'Contractor-Enrolment'
         }
     }
 
@@ -387,8 +391,8 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'leaves the password policy unbound and binds the event matcher to a rule, not an application' {
-            ($script:Policies | Where-Object Name -eq 'Strong Password').Target | Should-Be ''
-            ($script:Policies | Where-Object Name -eq 'Login Failures').Target | Should-Be ''
+            ($script:Policies | Where-Object -Property Name -EQ -Value 'Strong Password').Target | Should-Be ''
+            ($script:Policies | Where-Object -Property Name -EQ -Value 'Login Failures').Target | Should-Be ''
             @($script:Bindings | Where-Object { $_.Subject -eq 'policy:Login Failures' -and $_.Target -like 'rule:*' }) | Should-BeCollection -Count 1
         }
 
@@ -398,7 +402,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'has one disabled binding' {
-            @($script:Policies | Where-Object Enabled -eq 'FALSE') | Should-BeCollection -Count 1
+            @($script:Policies | Where-Object -Property Enabled -EQ -Value 'FALSE') | Should-BeCollection -Count 1
         }
     }
 
@@ -456,7 +460,8 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
 
     Context 'Scope mappings' {
         It 'names only applications that exist and have an OAuth2 provider' {
-            $oauth = @($script:Applications | Where-Object ProviderType -eq 'OAuth2' | ForEach-Object { $_.Slug })
+            $oauth = @($script:Applications | Where-Object -Property ProviderType -EQ -Value 'OAuth2' |
+                    ForEach-Object { $_.Slug })
             $unknown = @($script:Mappings | ForEach-Object { $_.Applications -split ';' } | Where-Object { $_ -and ($oauth -notcontains $_) })
             $unknown | Should-BeCollection -Count 0
         }
@@ -497,7 +502,7 @@ Describe 'Authentik seed data' -Tag 'Unit', 'Contract' {
 
         It 'puts the expired token on the disabled account' {
             $stale = $script:Tokens | Where-Object { $_.ExpiresInMinutes -match '^-' }
-            ($script:Users | Where-Object Username -eq $stale.User).IsActive | Should-Be 'FALSE'
+            ($script:Users | Where-Object -Property Username -EQ -Value $stale.User).IsActive | Should-Be 'FALSE'
         }
 
         It 'uses slug-safe names for tokens and invitations, which the API validates' {

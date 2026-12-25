@@ -11,7 +11,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -104,9 +105,11 @@ Describe 'New-FreeIPACertificate' -Tag 'Unit', 'Public', 'Safety' {
                 $issued = @($r.Certificates.Serial)
                 foreach ($revocation in $revocations) { $issued | Should-ContainCollection $revocation.Arguments[0] }
 
-                ($r.Certificates | Where-Object Key -eq 'zmueller-compromised').State | Should-Be 'Revoked'
-                ($r.Certificates | Where-Object Key -eq 'zmueller-current').State | Should-Be 'Valid'
-                ($r.Certificates | Where-Object Key -eq 'zmueller-current').NotAfter | Should-Be ([DateTime]::new(2028, 9, 11, 22, 16, 42, [DateTimeKind]::Utc))
+                ($r.Certificates | Where-Object -Property Key -EQ -Value 'zmueller-compromised').State |
+                    Should-Be 'Revoked'
+                ($r.Certificates | Where-Object -Property Key -EQ -Value 'zmueller-current').State |
+                    Should-Be 'Valid'
+                ($r.Certificates | Where-Object -Property Key -EQ -Value 'zmueller-current').NotAfter | Should-Be ([DateTime]::new(2028, 9, 11, 22, 16, 42, [DateTimeKind]::Utc))
                 @($r.Certificates | Get-Member -MemberType NoteProperty).Name | Should-NotContainCollection @('PrivateKey', 'Key', 'Csr')
             }
         }
@@ -124,8 +127,9 @@ Describe 'New-FreeIPACertificate' -Tag 'Unit', 'Public', 'Safety' {
                 $r.Issued | Should-Be 1
                 Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'cert_request' }
                 Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'cert_revoke' }
-                ($r.Certificates | Where-Object Key -eq 'zmueller-compromised').Serial | Should-Be '7'
-                ($r.Certificates | Where-Object Key -eq 'zmueller-current').Serial | Should-Be '8'
+                ($r.Certificates | Where-Object -Property Key -EQ -Value 'zmueller-compromised').Serial |
+                    Should-Be '7'
+                ($r.Certificates | Where-Object -Property Key -EQ -Value 'zmueller-current').Serial | Should-Be '8'
             }
         }
 

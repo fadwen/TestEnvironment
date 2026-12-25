@@ -129,7 +129,7 @@
             if ($failed.Count -gt 0) {
                 Write-Error "$($failed.Count) device owner(s) could not be set. First error: $($failed[0].Error)"
             }
-            Write-Verbose "Set $(@($ownerResults | Where-Object Success).Count) device owner(s)"
+            Write-Verbose "Set $(@($ownerResults | Where-Object -Property Success).Count) device owner(s)"
         }
     }
 

@@ -175,10 +175,10 @@ Describe 'Import-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
             param($Drive)
             # Every test starts from a profile with no record folder, whichever ran before it.
             $script:TestRecord = Join-Path -Path (Join-Path -Path $Drive -ChildPath 'creds') -ChildPath 'example.record.json'
-            Remove-Item -LiteralPath (Split-Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Split-Path -Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:WriteRecord = {
                 param([string]$Json)
-                $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
+                $null = New-Item -ItemType Directory -Path (Split-Path -Path $script:TestRecord -Parent) -Force
                 [System.IO.File]::WriteAllText($script:TestRecord, $Json)
             }
 

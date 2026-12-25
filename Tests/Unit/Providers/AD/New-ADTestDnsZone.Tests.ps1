@@ -10,7 +10,8 @@
 #>
 
 BeforeAll {
-    $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $moduleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # RSAT and the DNS server cmdlets are absent on the CI runner, which leaves Pester with
     # no command to mock. See Tests/Stubs/README.md.
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
@@ -138,7 +139,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 # The other tests run over a few devices; this one holds the every-device rule over
                 # the whole data, by the same count the 'every addressed device' test reads.
                 $devicePath = Join-Path -Path $DataPath -ChildPath 'ADDevices.csv'
-                $devices = @(Import-Csv -LiteralPath $devicePath -Encoding UTF8 | Where-Object IPAddress)
+                $devices = @(Import-Csv -LiteralPath $devicePath -Encoding UTF8 | Where-Object -Property IPAddress)
                 @($r.Errors) | Should-BeCollection -Count 0
                 $r.DeviceRecords | Should-Be $devices.Count
                 @($script:Calls | Where-Object { $_.Method -eq 'A' -and $_.Name -like 'zz-test-*' }) |
@@ -157,7 +158,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 $r = New-ADTestDnsZone -PassThru -Confirm:$false
 
                 # Every device in the seed carries an address, so every one gets a record.
-                $devices = @(Import-Csv (Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDevices.csv') -Encoding UTF8 | Where-Object IPAddress)
+                $devices = @(Import-Csv (Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDevices.csv') -Encoding UTF8 | Where-Object -Property IPAddress)
                 $r.DeviceRecords | Should-Be $devices.Count
                 $a = @($script:Calls | Where-Object { $_.Method -eq 'A' -and $_.Name -like 'zz-test-*' })
                 $a.Count | Should-Be $devices.Count
@@ -430,7 +431,7 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
 
                 $recordPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADDnsRecords.csv'
                 $cnameRows = @(Import-Csv -LiteralPath $recordPath -Encoding UTF8 |
-                        Where-Object Type -EQ 'CNAME')
+                        Where-Object -Property Type -EQ -Value 'CNAME')
                 $written = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
                 $written | Should-BeCollection -Count 1
                 $received[0] | Should-Be $written[0]

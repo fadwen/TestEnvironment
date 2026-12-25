@@ -19,7 +19,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
@@ -115,7 +116,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 $data = Get-OneLoginDataPath
                 $roleNames = @{}; foreach ($row in (Import-Csv (Join-Path -Path $data -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)) { $roleNames[$row.Key] = $row.Name }
                 $groupNames = @{}; foreach ($row in (Import-Csv (Join-Path -Path $data -ChildPath 'OneLoginGroups.csv') -Encoding UTF8)) { $groupNames[$row.Key] = $row.Name }
-                $adaRow = Import-Csv (Join-Path -Path $data -ChildPath 'OneLoginUsers.csv') -Encoding UTF8 | Where-Object Key -eq 'awhitfield'
+                $adaRow = Import-Csv (Join-Path -Path $data -ChildPath 'OneLoginUsers.csv') -Encoding UTF8 | Where-Object -Property Key -EQ -Value 'awhitfield'
                 $identityArgs = @{
                     Row = $adaRow
                     RoleNameByKey = $roleNames
@@ -153,7 +154,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 # The read-back after granting: by default OneLogin shows every grant already sent.
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'roles' } {
                     foreach ($roleId in 31, 32, 33, 34) {
-                        $ids = foreach ($grant in @($script:Sent | Where-Object Path -eq "roles/$roleId/users")) { $parsed = $grant.Body | ConvertFrom-Json; @($parsed) }
+                        $ids = foreach ($grant in @($script:Sent | Where-Object -Property Path -EQ -Value "roles/$roleId/users")) { $parsed = $grant.Body | ConvertFrom-Json; @($parsed) }
                         [PSCustomObject]@{ id = $roleId; users = @($ids) }
                     }
                 }
@@ -170,7 +171,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                         $script:Reads++
                         if ($script:Reads -lt 3) { return }
                         foreach ($roleId in 31, 32, 33, 34) {
-                            $ids = foreach ($grant in @($script:Sent | Where-Object Path -eq "roles/$roleId/users")) { $parsed = $grant.Body | ConvertFrom-Json; @($parsed) }
+                            $ids = foreach ($grant in @($script:Sent | Where-Object -Property Path -EQ -Value "roles/$roleId/users")) { $parsed = $grant.Body | ConvertFrom-Json; @($parsed) }
                             [PSCustomObject]@{ id = $roleId; users = @($ids) }
                         }
                     }
@@ -194,7 +195,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'roles' } {
                         foreach ($roleId in 31, 32, 33, 34) {
-                            $sends = @($script:Sent | Where-Object Path -eq "roles/$roleId/users")
+                            $sends = @($script:Sent | Where-Object -Property Path -EQ -Value "roles/$roleId/users")
                             $ids = foreach ($grant in @($sends | Select-Object -Skip 1)) { $parsed = $grant.Body | ConvertFrom-Json; @($parsed) }
                             [PSCustomObject]@{ id = $roleId; users = @($ids) }
                         }
@@ -202,7 +203,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     $result = New-OneLoginUser -Tier Core -PassThru -Confirm:$false -WarningAction SilentlyContinue
                     $result.GrantsNotYetShown | Should-Be 0
                     foreach ($roleId in 31, 32, 33, 34) {
-                        @($script:Sent | Where-Object Path -eq "roles/$roleId/users").Count | Should-Be 2
+                        @($script:Sent | Where-Object -Property Path -EQ -Value "roles/$roleId/users").Count |
+                            Should-Be 2
                     }
                     Should-Invoke Start-Sleep -Times 6 -Exactly
                 }
@@ -212,9 +214,9 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     $null = New-OneLoginUser -Tier Core -Confirm:$false
                     $known = @(4001) + @(5001..($script:NextId))
-                    $created = @($script:Sent | Where-Object Path -eq 'users')
+                    $created = @($script:Sent | Where-Object -Property Path -EQ -Value 'users')
                     @($created | Where-Object { $_.Body.manager_user_id -and $known -notcontains [int]$_.Body.manager_user_id }) | Should-BeCollection -Count 0
-                    $grantItems = @($script:Sent | Where-Object Path -like 'roles/*/users')
+                    $grantItems = @($script:Sent | Where-Object -Property Path -Like -Value 'roles/*/users')
                     $grantItems.Count | Should-BeGreaterThan 0
                     foreach ($grant in $grantItems) {
                         # Assigned before it is wrapped: Windows PowerShell's ConvertFrom-Json emits a
@@ -229,11 +231,13 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
             It 'sends role grants as a JSON array, one request per role, and never re-adds a member' {
                 InModuleScope TestEnvironment {
                     $null = New-OneLoginUser -Tier Core -Confirm:$false
-                    $grants = @($script:Sent | Where-Object Path -like 'roles/*/users')
+                    $grants = @($script:Sent | Where-Object -Property Path -Like -Value 'roles/*/users')
                     ($grants.Path | Sort-Object) | Should-BeCollection @('roles/31/users', 'roles/32/users', 'roles/33/users', 'roles/34/users')
                     foreach ($grant in $grants) { $grant.Body | Should-MatchString '^\[\d+(,\d+)*\]$' }
-                    ($grants | Where-Object Path -eq 'roles/31/users').Body | Should-NotMatchString '4001'
-                    ($grants | Where-Object Path -eq 'roles/33/users').Body | Should-MatchString '^\[\d+\]$'
+                    ($grants | Where-Object -Property Path -EQ -Value 'roles/31/users').Body |
+                        Should-NotMatchString '4001'
+                    ($grants | Where-Object -Property Path -EQ -Value 'roles/33/users').Body |
+                        Should-MatchString '^\[\d+\]$'
                 }
             }
 
@@ -241,7 +245,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     $result = New-OneLoginUser -Username awhitfield, jnino, mbell -PassThru -Confirm:$false
                     $result.ReusedUsers | Should-Be 1
-                    $created = @($script:Sent | Where-Object Path -eq 'users')
+                    $created = @($script:Sent | Where-Object -Property Path -EQ -Value 'users')
                     $created.Count | Should-Be 2
                     foreach ($request in $created) { $request.Body.custom_attributes.zztest_seed_tag | Should-Be 'ZZ-TEST-seed' }
                     $mbell = ($created | Where-Object { $_.Body.username -eq 'zz-test-mbell' }).Body
@@ -257,7 +261,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } { & $script:NewAda 2 }
                     $result = New-OneLoginUser -Username awhitfield -PassThru -Confirm:$false
                     $result.UpdatedUsers | Should-Be 1
-                    $update = @($script:Sent | Where-Object Path -eq 'users/4001')
+                    $update = @($script:Sent | Where-Object -Property Path -EQ -Value 'users/4001')
                     $update.Count | Should-Be 1
                     @($update[0].Body.Keys) | Should-BeCollection @('status')
                     $update[0].Body.status | Should-Be 1
@@ -267,7 +271,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
             It 'builds every directory identifier inside the seed''s namespace, so none can match a real account' {
                 InModuleScope TestEnvironment {
                     $null = New-OneLoginUser -Tier Core -Confirm:$false
-                    $created = @($script:Sent | Where-Object Path -eq 'users' | ForEach-Object Body)
+                    $created = @($script:Sent | Where-Object -Property Path -EQ -Value 'users' |
+                            ForEach-Object Body)
                     $created.Count | Should-BeGreaterThan 0
                     foreach ($body in $created) {
                         $body.samaccountname | Should-MatchString '^zz-test-'
@@ -279,7 +284,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                         $body.comment | Should-MatchString '\[ZZ-TEST-seed\]'
                     }
                     # The display name is the common name, escaped: the ideographic space survives.
-                    ($created | Where-Object username -eq 'zz-test-jjiang').distinguished_name.IndexOf([char]0x3000) | Should-BeGreaterThan 0
+                    ($created | Where-Object -Property username -EQ -Value 'zz-test-jjiang').distinguished_name.IndexOf([char]0x3000) | Should-BeGreaterThan 0
                 }
             }
 
@@ -289,7 +294,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     $ofitz = ($script:Sent | Where-Object { $_.Path -eq 'users' -and $_.Body.username -eq 'zz-test-ofitzgerald' }).Body
                     $ofitz.status | Should-Be 1
                     @($script:Sent | Where-Object { $_.Body.status -eq 3 }) | Should-BeCollection -Count 0
-                    $lock = @($script:Sent | Where-Object Path -like '/api/1/users/*/lock_user')
+                    $lock = @($script:Sent | Where-Object -Property Path -Like -Value '/api/1/users/*/lock_user')
                     $lock.Count | Should-Be 1
                     $lock[0].Body.locked_until | Should-Be 525600
                 }
@@ -305,12 +310,12 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                         [PSCustomObject]@{ id = 4008; username = 'zz-test-ofitzgerald'; status = 3; state = 1; locked_until = $script:Until.ToString('o') }
                     }
                     $null = New-OneLoginUser -Username ofitzgerald -Confirm:$false -WarningAction SilentlyContinue
-                    @($script:Sent | Where-Object Path -like '/api/1/users/*/lock_user') | Should-BeCollection -Count 0
+                    @($script:Sent | Where-Object -Property Path -Like -Value '/api/1/users/*/lock_user') | Should-BeCollection -Count 0
 
                     $script:Sent.Clear()
                     $script:Until = $script:Now.AddDays(3)
                     $null = New-OneLoginUser -Username ofitzgerald -Confirm:$false -WarningAction SilentlyContinue
-                    @($script:Sent | Where-Object Path -eq '/api/1/users/4008/lock_user') | Should-BeCollection -Count 1
+                    @($script:Sent | Where-Object -Property Path -EQ -Value '/api/1/users/4008/lock_user') | Should-BeCollection -Count 1
                 }
             }
 
@@ -378,11 +383,12 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'policies' } { , @([PSCustomObject]@{ id = 1; name = 'Default policy'; is_default = $true }) }
                     $result = New-OneLoginPolicy -Key strict-office -PassThru -Confirm:$false
                     $result | Should-HaveType 'OneLoginPolicyResult'
-                    $created = @($script:Sent | Where-Object Path -eq 'policies')
+                    $created = @($script:Sent | Where-Object -Property Path -EQ -Value 'policies')
                     $created.Count | Should-Be 1
                     $created[0].Body.Keys | Should-NotContainCollection 'is_default'
                     $created[0].Body.minimum_password_length | Should-Be 14
-                    @($script:Sent | Where-Object Path -like 'groups/*').Path | Should-BeCollection @('groups/610')
+                    @($script:Sent | Where-Object -Property Path -Like -Value 'groups/*').Path |
+                        Should-BeCollection @('groups/610')
                     @($result.Errors | Where-Object { $_ -like '*New York*' -or $_ -like "*new-york*" }) | Should-BeCollection -Count 1
                 }
             }
@@ -395,7 +401,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     }
                     $result = New-OneLoginApiAuthorization -PassThru -Confirm:$false
                     $result | Should-HaveType 'OneLoginApiAuthorizationResult'
-                    $servers = @($script:Sent | Where-Object Path -eq 'api_authorizations')
+                    $servers = @($script:Sent | Where-Object -Property Path -EQ -Value 'api_authorizations')
                     $servers.Count | Should-BeGreaterThan 0
                     $result.CreatedApiAuthorizations | Should-Be $servers.Count
                     foreach ($server in $servers) {
@@ -403,7 +409,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                         $server.Body.configuration.resource_identifier | Should-MatchString '^https://api\.onelogin-lab\.example\.com/'
                     }
                     $appIds = foreach ($name in 'Expenses Web', 'Payroll Console', 'Contractor Portal SPA', 'Field App', 'Wiki SAML') { 700 + $name.Length }
-                    $clients = @($script:Sent | Where-Object Path -like 'api_authorizations/*/clients')
+                    $clients = @($script:Sent |
+                            Where-Object -Property Path -Like -Value 'api_authorizations/*/clients')
                     $clients.Count | Should-Be 3
                     @($clients | Where-Object { $appIds -notcontains [int]$_.Body.app_id }) | Should-BeCollection -Count 0
                 }
@@ -414,7 +421,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' } { }
                     $result = New-OneLoginAppRule -PassThru -Confirm:$false
                     $result | Should-HaveType 'OneLoginAppRuleResult'
-                    $rules = @($script:Sent | Where-Object Path -like 'apps/*/rules')
+                    $rules = @($script:Sent | Where-Object -Property Path -Like -Value 'apps/*/rules')
                     $rules.Count | Should-Be 2
                     $result.CreatedAppRules | Should-Be 2
                     foreach ($rule in $rules) {
@@ -429,7 +436,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Hooks' } { }
                     $null = New-OneLoginSmartHook -Confirm:$false
-                    $hook = @($script:Sent | Where-Object Path -eq 'hooks')
+                    $hook = @($script:Sent | Where-Object -Property Path -EQ -Value 'hooks')
                     $hook.Count | Should-Be 1
                     $hook[0].Body.disabled | Should-BeTrue
                     @($hook[0].Body.conditions) | Should-BeCollection -Count 1
@@ -445,8 +452,9 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     $result = New-OneLoginSmartHook -PassThru -Confirm:$false
                     $result | Should-HaveType 'OneLoginSmartHookResult'
                     $result.DisabledAgain | Should-Be 1
-                    ($script:Sent | Where-Object Path -eq 'hooks/h1').Body.disabled | Should-BeTrue
-                    @($script:Sent | Where-Object Path -eq 'hooks') | Should-BeCollection -Count 0
+                    ($script:Sent | Where-Object -Property Path -EQ -Value 'hooks/h1').Body.disabled |
+                        Should-BeTrue
+                    @($script:Sent | Where-Object -Property Path -EQ -Value 'hooks') | Should-BeCollection -Count 0
                 }
             }
 
@@ -455,7 +463,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'self_registration_profiles' } { [PSCustomObject]@{ self_registration_profiles = @() } }
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'SelfRegistration' } { }
                     $null = New-OneLoginSelfRegistration -Confirm:$false
-                    $profileBody = ($script:Sent | Where-Object Path -eq 'self_registration_profiles').Body.self_registration_profile
+                    $profileBody = ($script:Sent | Where-Object -Property Path -EQ -Value 'self_registration_profiles').Body.self_registration_profile
                     $profileBody.enabled | Should-BeFalse
                     $profileBody.moderated | Should-BeTrue
                     $profileBody.domain_whitelist | Should-Be 'onelogin-lab.example.com'
@@ -468,7 +476,7 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     $restored = New-OneLoginSelfRegistration -PassThru -Confirm:$false
                     $restored | Should-HaveType 'OneLoginSelfRegistrationResult'
                     $restored.Restored | Should-Be 1
-                    ($script:Sent | Where-Object Path -eq 'self_registration_profiles/8').Body.self_registration_profile.enabled | Should-BeFalse
+                    ($script:Sent | Where-Object -Property Path -EQ -Value 'self_registration_profiles/8').Body.self_registration_profile.enabled | Should-BeFalse
                 }
             }
 
@@ -488,7 +496,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -like 'mfa/users/*/factors' } { , @([PSCustomObject]@{ factor_id = 77; name = 'Email'; auth_factor_name = 'OneLogin Email' }) }
                     $enrolled = New-OneLoginMfaFactor -PassThru -Confirm:$false
                     $enrolled.EnrolledFactors | Should-Be 3
-                    $registrations = @($script:Sent | Where-Object Path -like 'mfa/users/*/registrations')
+                    $registrations = @($script:Sent |
+                            Where-Object -Property Path -Like -Value 'mfa/users/*/registrations')
                     $registrations.Count | Should-BeGreaterThan 0
                     foreach ($request in $registrations) {
                         $request.Body.verified | Should-BeTrue
@@ -571,14 +580,14 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     $result | Should-HaveType 'OneLoginAppResult'
                     ($result | ConvertTo-Json -Depth 6) | Should-NotMatchString 'do-not-keep-me'
 
-                    $apps = @($script:Sent | Where-Object Path -eq 'apps' | ForEach-Object Body)
+                    $apps = @($script:Sent | Where-Object -Property Path -EQ -Value 'apps' | ForEach-Object Body)
                     @($apps).Count | Should-BeGreaterThan 0
                     foreach ($app in $apps) { $app.description | Should-MatchString '\[ZZ-TEST-seed\]' }
                     @($apps | Where-Object { $_.connector_id -eq 108419 -and $_.configuration.token_endpoint_auth_method -eq 2 }).Count | Should-BeGreaterThan 0
                     @($apps | ForEach-Object { $_.configuration.redirect_uri; $_.configuration.consumer_url } | Where-Object { $_ -like 'http*' -and $_ -notlike '*onelogin-lab.example.com*' }) |
                         Should-BeCollection -Count 0
 
-                    $grants = @($script:Sent | Where-Object Path -like 'roles/*/apps')
+                    $grants = @($script:Sent | Where-Object -Property Path -Like -Value 'roles/*/apps')
                     ($grants.Path | Sort-Object) | Should-BeCollection @('roles/31/apps', 'roles/33/apps', 'roles/34/apps')
                     foreach ($grant in $grants) { $grant.Body | Should-MatchString '^\[\d+(,\d+)*\]$' }
                 }

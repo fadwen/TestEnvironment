@@ -95,11 +95,11 @@ function New-FreeIPAAutomemberRule {
     # without a list would walk every user or host in the realm.
     if (-not $SkipRebuild -and $rules.Count -gt 0) {
         $rebuilds = @()
-        if (@($rules | Where-Object Type -eq 'group').Count -gt 0) {
+        if (@($rules | Where-Object -Property Type -EQ -Value 'group').Count -gt 0) {
             $logins = @(Get-FreeIPASeededObject -Type Users -Connection $connection | ForEach-Object { & $first $_.uid })
             $rebuilds += @{ Type = 'group'; Option = 'users'; Names = $logins }
         }
-        if (@($rules | Where-Object Type -eq 'hostgroup').Count -gt 0) {
+        if (@($rules | Where-Object -Property Type -EQ -Value 'hostgroup').Count -gt 0) {
             $fqdns = @(Get-FreeIPASeededObject -Type Hosts -Connection $connection | ForEach-Object { & $first $_.fqdn })
             $rebuilds += @{ Type = 'hostgroup'; Option = 'hosts'; Names = $fqdns }
         }

@@ -129,7 +129,7 @@ function New-PingOneGroup {
         if (-not $parentId) {
             $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv'
             $parentRow = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8 |
-                    Where-Object Key -eq $row.Parent)
+                    Where-Object -Property Key -EQ -Value $row.Parent)
             if ($parentRow) {
                 $parentKey = $parentRow[0].Name
                 $parentName = Resolve-PingOneSeedName -Key $parentKey -Kind DisplayName -Connection $connection

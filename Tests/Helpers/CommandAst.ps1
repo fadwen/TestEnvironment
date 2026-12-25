@@ -1405,21 +1405,25 @@ function Get-TestSecretParameter {
     }
 }
 
-function Get-TestPositionalJoinPath {
+function Get-TestPositionalArgument {
     <#
     .SYNOPSIS
-    Finds calls of Join-Path that pass a path by position.
+    Finds calls of the path commands and Where-Object that pass a value by position.
 
     .DESCRIPTION
     STY-14 asks for named parameters, and allows one leading positional argument only where it
-    cannot be misread. Join-Path takes two paths, so a call that leaves either unnamed has to be
-    read against the order of its parameters, and the module once wrote the same call both ways.
+    cannot be misread. Join-Path and Split-Path take a path beside other arguments, and the
+    comparison form of Where-Object takes a property and a value, so a call that leaves one unnamed
+    has to be read against the order of the parameters. The module once wrote each both ways.
 
-    This reads every call of Join-Path in the source and emits each one in which an argument is
-    given without its parameter name, also when the call is written with its module's name, as
-    Microsoft.PowerShell.Management\Join-Path. The value of a parameter is skipped as the value
-    it is, also when the name is abbreviated or is an alias: the parameters that take one are read
-    from the command itself, the common ones among them, and every one that is not a switch does.
+    This reads every call of Join-Path, Split-Path and Where-Object in the source and emits each
+    one in which an argument is given without its parameter name, also when the call is written
+    with its module's name, as Microsoft.PowerShell.Management\Join-Path. One script block given to
+    Where-Object by position is not reported: it is the leading argument the rule allows. The
+    value of a parameter is skipped as the value it is, also when the name is abbreviated or is an
+    alias: the parameters that take one are read from the command itself, the common ones among
+    them, and every one that is not a switch does. A name that is written in full is taken for that
+    parameter before any that it abbreviates, because -In is a parameter and begins -InputObject.
     -AdditionalChildPath is added by name, because Windows PowerShell 5.1 has no such parameter
     and reads the build scripts, which run on PowerShell 7 alone and use it. An argument that is
     splatted is not a positional one.
@@ -1428,60 +1432,76 @@ function Get-TestPositionalJoinPath {
     The parsed source to read.
 
     .EXAMPLE
-    Get-TestPositionalJoinPath -Ast $ast
+    Get-TestPositionalArgument -Ast $ast
 
-    Emits one object for each call of Join-Path in $ast that has a positional argument.
+    Emits one object for each call of the three commands in $ast that has a positional argument.
 
     .INPUTS
     None.
 
     .OUTPUTS
-    TestEnvironment.Tests.PositionalJoinPath. Line, the line of the call, and Text, the call.
+    TestEnvironment.Tests.PositionalArgument. Line, the line of the call, and Text, the call.
     #>
     [CmdletBinding()]
-    [OutputType('TestEnvironment.Tests.PositionalJoinPath')]
+    [OutputType('TestEnvironment.Tests.PositionalArgument')]
     param(
         [Parameter(Mandatory)]
         [System.Management.Automation.Language.Ast]$Ast
     )
 
     $language = 'System.Management.Automation.Language'
-    $valueParameters = @(
-        'AdditionalChildPath'
-        foreach ($parameter in (Get-Command -Name Join-Path -CommandType Cmdlet).Parameters.Values) {
-            if ($parameter.ParameterType -ne [switch]) {
-                $parameter.Name
-                $parameter.Aliases
+    $commandNames = 'Join-Path', 'Split-Path', 'Where-Object'
+    $calls = @($Ast.FindAll({
+                param($node)
+                if ($node -isnot "$language.CommandAst") { return $false }
+                # A call through a variable has no name. A module-qualified name ends in the command's.
+                $name = $node.GetCommandName()
+                $null -ne $name -and ($name -split '\\')[-1] -in $commandNames
+            }, $true))
+    if ($calls.Count -eq 0) { return }
+
+    # The names and aliases of each command's parameters, and whether each takes a value.
+    $takesValueByCommand = @{}
+    foreach ($commandName in $commandNames) {
+        $takesValueByName = @{}
+        foreach ($parameter in (Get-Command -Name $commandName -CommandType Cmdlet).Parameters.Values) {
+            foreach ($parameterName in @($parameter.Name) + @($parameter.Aliases)) {
+                $takesValueByName[$parameterName] = $parameter.ParameterType -ne [switch]
             }
         }
-    )
-    $calls = $Ast.FindAll({
-            param($node)
-            if ($node -isnot "$language.CommandAst") { return $false }
-            # A call through a variable has no name. A module-qualified name ends in the command's.
-            $name = $node.GetCommandName()
-            $null -ne $name -and ($name -split '\\')[-1] -eq 'Join-Path'
-        }, $true)
+        $takesValueByCommand[$commandName] = $takesValueByName
+    }
+    $takesValueByCommand['Join-Path']['AdditionalChildPath'] = $true
 
     foreach ($call in $calls) {
-        $positionalCount = 0
+        $commandName = ($call.GetCommandName() -split '\\')[-1]
+        $takesValueByName = $takesValueByCommand[$commandName]
+        $positional = [System.Collections.Generic.List[object]]::new()
         $expectsValue = $false
         foreach ($element in @($call.CommandElements | Select-Object -Skip 1)) {
             if ($element -is "$language.CommandParameterAst") {
+                $written = $element.ParameterName
+                $takesValue = if ($takesValueByName.ContainsKey($written)) {
+                    $takesValueByName[$written]
+                } else {
+                    @($takesValueByName.Keys | Where-Object {
+                            $_ -like "$written*" -and $takesValueByName[$_]
+                        }).Count -gt 0
+                }
                 # A parameter written -Name:value carries its value in Argument.
-                $written = "$($element.ParameterName)*"
-                $takesValue = @($valueParameters | Where-Object { $_ -like $written }).Count -gt 0
                 $expectsValue = $takesValue -and $null -eq $element.Argument
             } elseif ($expectsValue) {
                 $expectsValue = $false
             } elseif (-not ($element -is "$language.VariableExpressionAst" -and $element.Splatted)) {
-                $positionalCount++
+                $positional.Add($element)
             }
         }
 
-        if ($positionalCount -gt 0) {
+        $isFilterBlock = ($commandName -eq 'Where-Object' -and $positional.Count -eq 1 -and
+            $positional[0] -is "$language.ScriptBlockExpressionAst")
+        if ($positional.Count -gt 0 -and -not $isFilterBlock) {
             [PSCustomObject]@{
-                PSTypeName = 'TestEnvironment.Tests.PositionalJoinPath'
+                PSTypeName = 'TestEnvironment.Tests.PositionalArgument'
                 Line = $call.Extent.StartLineNumber
                 Text = $call.Extent.Text
             }

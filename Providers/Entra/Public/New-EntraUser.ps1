@@ -250,7 +250,8 @@
                 }
                 $passOn.Add((New-TestErrorRecord @errorArgs))
             }
-            Write-Verbose "Set $(@($managerResults | Where-Object Success).Count) manager relationship(s)"
+            $setCount = @($managerResults | Where-Object -Property Success).Count
+            Write-Verbose "Set $setCount manager relationship(s)"
         }
     }
 

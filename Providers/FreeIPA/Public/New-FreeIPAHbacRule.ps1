@@ -54,7 +54,7 @@ function New-FreeIPAHbacRule {
     foreach ($entry in (Get-FreeIPASeededObject -Type HbacRules -Connection $connection)) { $existingRules[[string](@($entry.cn)[0])] = $entry }
 
     # --- Services, then service groups and their members ------------------------------------
-    foreach ($row in ($serviceRows | Where-Object Kind -eq 'Service')) {
+    foreach ($row in ($serviceRows | Where-Object -Property Kind -EQ -Value 'Service')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA HBAC service')) { continue }
         try {
@@ -68,7 +68,7 @@ function New-FreeIPAHbacRule {
         } catch { & $record "Failed to create HBAC service '$name': $($_.Exception.Message)" }
     }
 
-    foreach ($row in ($serviceRows | Where-Object Kind -eq 'Group')) {
+    foreach ($row in ($serviceRows | Where-Object -Property Kind -EQ -Value 'Group')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA HBAC service group')) { continue }
         try {

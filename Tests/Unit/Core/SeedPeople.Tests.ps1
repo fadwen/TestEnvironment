@@ -13,7 +13,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+    $unitRoot = Split-Path -Path $PSScriptRoot -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     $script:People = @(Import-Csv -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath 'Core\Data\SeedPeople.csv') -Encoding UTF8)
     $script:ByKey = @{}
     foreach ($person in $script:People) { $script:ByKey[$person.Key] = $person }

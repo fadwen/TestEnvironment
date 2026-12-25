@@ -13,7 +13,7 @@
 #>
 
 BeforeDiscovery {
-    $moduleRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
     $script:Generator = @(
         foreach ($file in (Get-ChildItem -LiteralPath (Join-Path -Path $moduleRoot -ChildPath 'Providers') -Filter 'New-*TestSeedData.ps1' -Recurse -File)) {
             @{ Name = $file.Name; LiteralPath = $file.FullName }
@@ -22,7 +22,8 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:ModuleRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+    $unitRoot = Split-Path -Path $PSScriptRoot -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     . (Join-Path -Path $script:ModuleRoot -ChildPath 'Core\Tools\SeedGeneratorHelper.ps1')
 }
 
@@ -235,7 +236,8 @@ Describe 'Seed generator <Name>' -Tag 'Unit', 'Contract' -ForEach $script:Genera
         # Regenerating into a temporary folder catches both a hand edit and a tool change that was
         # not committed with its output, and, run on both editions, a file one of them writes
         # differently.
-        $dataPath = Join-Path -Path (Split-Path -Parent (Split-Path -Parent $LiteralPath)) -ChildPath 'Data'
+        $providerRoot = Split-Path -Path (Split-Path -Path $LiteralPath -Parent) -Parent
+        $dataPath = Join-Path -Path $providerRoot -ChildPath 'Data'
         $temp = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $temp
         $null = & $LiteralPath -OutputPath $temp

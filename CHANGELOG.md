@@ -27,6 +27,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **The path commands and `Where-Object` are called with named parameters throughout.** A contract
+  test refuses a positional argument to `Join-Path`, `Split-Path` or `Where-Object` in the module, its
+  scripts and its tests, apart from one script block given to `Where-Object`. Nothing a caller sees
+  changes. (#184)
+
 - **The analyzer gate holds the module code to the layout rules.** `Tests/Invoke-ScriptAnalysis.ps1`,
   which CI runs, now also analyzes every file outside `Tests/` with `Tests/LayoutRules.psd1`:
   `PSPlaceOpenBrace`, `PSPlaceCloseBrace`, `PSUseConsistentIndentation` and

@@ -12,7 +12,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
@@ -185,9 +186,11 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
                 $quiet = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
                 $r = New-OneLoginEnvironment -PassThru -Confirm:$false @quiet
 
-                @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
-                @($r.Steps | Where-Object Name -eq 'Groups')[0] | Should-HaveType 'OneLoginEnvironmentStep'
-                @($r.Steps | Where-Object Name -eq 'Groups')[0].Errors[0] | Should-MatchString 'plan limit'
+                @($r.Steps | Where-Object -Property Name -EQ -Value 'Users').Success | Should-BeFalse
+                @($r.Steps | Where-Object -Property Name -EQ -Value 'Groups')[0] |
+                    Should-HaveType 'OneLoginEnvironmentStep'
+                @($r.Steps | Where-Object -Property Name -EQ -Value 'Groups')[0].Errors[0] |
+                    Should-MatchString 'plan limit'
                 $script:StepOrder | Should-ContainCollection @('Apps', 'Mappings', 'Users')
                 $r.Summary.FailedSteps | Should-Be 2
                 $r.Summary.SuccessfulSteps | Should-Be 10

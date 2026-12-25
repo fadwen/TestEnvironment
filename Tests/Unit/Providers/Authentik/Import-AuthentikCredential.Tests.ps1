@@ -11,7 +11,8 @@
 $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -38,7 +39,7 @@ Describe 'Import-AuthentikCredential' -Tag 'Unit', 'Private', 'Safety' {
             $script:TestRecord = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'auth.example.com.serviceaccount.json'
             $script:WriteRecord = {
                 param([string]$Json)
-                $null = New-Item -ItemType Directory -Path (Split-Path $script:TestRecord -Parent) -Force
+                $null = New-Item -ItemType Directory -Path (Split-Path -Path $script:TestRecord -Parent) -Force
                 [System.IO.File]::WriteAllText($script:TestRecord, $Json)
             }
         }

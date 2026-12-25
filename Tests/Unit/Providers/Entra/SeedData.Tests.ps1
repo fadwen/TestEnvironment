@@ -42,7 +42,8 @@ BeforeAll {
     # Tests/Unit/Providers/Entra -> the module root is four folders up. The data then sits
     # beside the provider's code rather than at the module root, which is the whole point of
     # the provider folders: an Entra CSV is not shared with anything.
-    $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     $script:DataRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Entra\Data'
 }
 
@@ -93,9 +94,10 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         # anything, so the module states the encoding and this proves it survived.
         $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'EntraUsers.csv') -Encoding UTF8)
 
-        ($users | Where-Object Key -eq 'zmueller').Surname | Should-Be ('M' + [char]0x00FC + 'ller')
-        ($users | Where-Object Key -eq 'jnino').Surname | Should-Be ('Ni' + [char]0x00F1 + 'o')
-        ($users | Where-Object Key -eq 'talvarez').Surname | Should-Be ([char]0x00C1 + 'lvarez')
+        ($users | Where-Object -Property Key -EQ -Value 'zmueller').Surname |
+            Should-Be ('M' + [char]0x00FC + 'ller')
+        ($users | Where-Object -Property Key -EQ -Value 'jnino').Surname | Should-Be ('Ni' + [char]0x00F1 + 'o')
+        ($users | Where-Object -Property Key -EQ -Value 'talvarez').Surname | Should-Be ([char]0x00C1 + 'lvarez')
     }
 
     It 'covers writing systems beyond Latin, because a directory of only accented Latin finds only Latin bugs' {
@@ -125,8 +127,8 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         # PowerShell compares strings linguistically, so -eq calls these two equal while an
         # ordinal comparison, a Length, and every directory that stores them do not.
         $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'EntraUsers.csv') -Encoding UTF8)
-        $decomposed = ($users | Where-Object Key -eq 'jmarchetti').DisplayName
-        $precomposed = ($users | Where-Object Key -eq 'jnino').DisplayName
+        $decomposed = ($users | Where-Object -Property Key -EQ -Value 'jmarchetti').DisplayName
+        $precomposed = ($users | Where-Object -Property Key -EQ -Value 'jnino').DisplayName
 
         $decomposed.IndexOf([char]0x0301) | Should-BeGreaterThan 0
         $precomposed.IndexOf([char]0x0301) | Should-Be (-1)
@@ -153,7 +155,7 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         # U+3000 reads as a space and is not one, so a display name split on U+0020 comes
         # back as a single token and the given and family names are never separated.
         $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'EntraUsers.csv') -Encoding UTF8)
-        $han = [string]($users | Where-Object Key -eq 'jjiang').DisplayName
+        $han = [string]($users | Where-Object -Property Key -EQ -Value 'jjiang').DisplayName
 
         $han | Should-MatchString ([string][char]0x3000)
         @($han.Split(' ')).Count | Should-Be 1

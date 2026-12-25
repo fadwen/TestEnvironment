@@ -40,7 +40,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
             param($Drive)
             # Every test starts from a profile with no record folder, whichever ran before it.
             $script:TestRecord = Join-Path -Path (Join-Path -Path $Drive -ChildPath 'creds') -ChildPath 'example.record.json'
-            Remove-Item -LiteralPath (Split-Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Split-Path -Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:Fields = [ordered]@{ schemaVersion = 1; baseUrl = 'https://x.example.com'; username = 'svc' }
             $script:TestVault = @{}
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
@@ -157,7 +157,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                 $null = Export-TestCredentialRecord -Path $script:TestRecord -Record $script:Fields -Secret (ConvertTo-TestSecureString -PlainText 'tok') -SecretField tokenProtected -SecretName 'Lab-x' -Confirm:$false
 
                 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-                foreach ($target in $script:TestRecord, (Split-Path $script:TestRecord -Parent)) {
+                foreach ($target in $script:TestRecord, (Split-Path -Path $script:TestRecord -Parent)) {
                     $acl = Get-Acl -LiteralPath $target
                     $acl.AreAccessRulesProtected | Should-BeTrue
                     $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))

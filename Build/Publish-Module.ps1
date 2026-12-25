@@ -117,7 +117,7 @@ param(
 
     [Parameter()]
     [ValidateNotNullOrEmpty()]
-    [string]$ModuleRoot = (Split-Path -Parent $PSScriptRoot),
+    [string]$ModuleRoot = (Split-Path -Path $PSScriptRoot -Parent),
 
     [Parameter()]
     [switch]$SkipHelpBuild
@@ -171,8 +171,8 @@ if (-not $WhatIfPreference -and -not $ApiKey) {
     if ($env:PSGALLERY_API_KEY) {
         $ApiKey = $env:PSGALLERY_API_KEY
         Write-Information 'API key: $env:PSGALLERY_API_KEY.' -InformationAction Continue
-    } elseif (Get-Module -ListAvailable Microsoft.PowerShell.SecretManagement) {
-        Import-Module Microsoft.PowerShell.SecretManagement
+    } elseif (Get-Module -ListAvailable -Name Microsoft.PowerShell.SecretManagement) {
+        Import-Module -Name Microsoft.PowerShell.SecretManagement
 
         # try/catch, not -ErrorAction SilentlyContinue. A locked SecretStore throws from
         # the vault extension and SilentlyContinue does not suppress it, so the bare

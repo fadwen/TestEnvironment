@@ -39,7 +39,7 @@ function New-FreeIPAAutomount {
 
     $keys = [System.Collections.Generic.List[object]]::new()
 
-    foreach ($row in ($rows | Where-Object Kind -eq 'Location')) {
+    foreach ($row in ($rows | Where-Object -Property Kind -EQ -Value 'Location')) {
         $location = Resolve-FreeIPASeedName -Key $row.Location -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($location, 'Create FreeIPA automount location')) { continue }
         try {
@@ -55,7 +55,7 @@ function New-FreeIPAAutomount {
         }
     }
 
-    foreach ($row in ($rows | Where-Object Kind -eq 'Map')) {
+    foreach ($row in ($rows | Where-Object -Property Kind -EQ -Value 'Map')) {
         $location = Resolve-FreeIPASeedName -Key $row.Location -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess("$($row.Map) in $location", 'Create FreeIPA automount map')) { continue }
         try {
@@ -80,7 +80,7 @@ function New-FreeIPAAutomount {
         }
     }
 
-    foreach ($row in ($rows | Where-Object Kind -eq 'Key')) {
+    foreach ($row in ($rows | Where-Object -Property Kind -EQ -Value 'Key')) {
         $location = Resolve-FreeIPASeedName -Key $row.Location -Marker $marker -Connection $connection
         $info = & $substitute $row.Info
         if (-not $PSCmdlet.ShouldProcess("$($row.Key) in $($row.Map) ($location)", 'Create FreeIPA automount key')) { continue }

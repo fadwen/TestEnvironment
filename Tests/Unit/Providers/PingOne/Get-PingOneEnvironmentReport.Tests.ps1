@@ -11,7 +11,8 @@
 #>
 
 BeforeAll {
-    $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $moduleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
@@ -71,8 +72,9 @@ Describe 'Get-PingOneEnvironmentReport' -Tag 'Unit', 'Public' {
                 $report.UsersDisabled | Should-Be 1
                 $report.UsersWithMfa | Should-Be 1
                 $report.UsersByPopulation.'ZZ-TEST-Employees' | Should-Be 2
-                ($report.Populations | Where-Object Name -eq 'ZZ-TEST-Employees').Users | Should-Be 2
-                ($report.Users | Where-Object Username -eq 'zz-test-jnino').Population | Should-Be 'ZZ-TEST-Employees'
+                ($report.Populations | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Employees').Users |
+                    Should-Be 2
+                ($report.Users | Where-Object -Property Username -EQ -Value 'zz-test-jnino').Population | Should-Be 'ZZ-TEST-Employees'
                 $report.Groups[0].Kind | Should-Be 'Static'
                 $report.Attributes[0] | Should-HaveType 'PingOneReportAttribute'
                 $report.Populations[0] | Should-HaveType 'PingOneReportPopulation'
@@ -95,7 +97,7 @@ Describe 'Get-PingOneEnvironmentReport' -Tag 'Unit', 'Public' {
                 $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
                 Get-PingOneEnvironmentReport -OutputFormat CSV -OutputPath $folder
                 @(Get-ChildItem $folder -Filter 'PingOneLab*.csv').Count | Should-Be 6
-                (Import-Csv (Join-Path -Path $folder -ChildPath 'PingOneLabUsers.csv') -Encoding UTF8 | Where-Object Username -eq 'zz-test-jnino').GivenName | Should-Be $jose
+                (Import-Csv (Join-Path -Path $folder -ChildPath 'PingOneLabUsers.csv') -Encoding UTF8 | Where-Object -Property Username -EQ -Value 'zz-test-jnino').GivenName | Should-Be $jose
 
                 $html = Join-Path -Path $TestDrive -ChildPath 'r.html'
                 Get-PingOneEnvironmentReport -OutputFormat HTML -OutputPath $html

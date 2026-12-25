@@ -13,7 +13,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -74,7 +75,7 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 $r | Should-HaveType 'PingOneEnvironmentResult'
                 $r.Summary | Should-HaveType 'PingOneEnvironmentSummary'
                 @($r.Steps | ForEach-Object { $_.PSObject.TypeNames[0] }) | Should-All { $_ -eq 'PingOneEnvironmentStep' }
-                @($r.Steps | Where-Object Name -eq 'Resources').Attempted | Should-BeFalse
+                @($r.Steps | Where-Object -Property Name -EQ -Value 'Resources').Attempted | Should-BeFalse
                 $r.Summary.TotalSteps | Should-Be 6
                 $r.Summary.AttemptedSteps | Should-Be 4
                 $r.Summary.SuccessfulSteps | Should-Be 4
@@ -171,7 +172,7 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
 
                 $r = New-PingOneEnvironment -PassThru -Confirm:$false -ErrorAction SilentlyContinue
 
-                @($r.Steps | Where-Object Name -eq 'Users').Success | Should-BeFalse
+                @($r.Steps | Where-Object -Property Name -EQ -Value 'Users').Success | Should-BeFalse
                 $r.Summary.FailedSteps | Should-Be 1
                 $r.Summary.SuccessfulSteps | Should-Be 5
             }
@@ -184,7 +185,7 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 $quiet = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
                 $r = New-PingOneEnvironment -PassThru -Confirm:$false @quiet
 
-                $groups = @($r.Steps | Where-Object Name -eq 'Groups')[0]
+                $groups = @($r.Steps | Where-Object -Property Name -EQ -Value 'Groups')[0]
                 $groups.Attempted | Should-BeTrue
                 $groups.Success | Should-BeFalse
                 $groups.Errors[0] | Should-MatchString 'population missing'
@@ -250,7 +251,8 @@ Describe 'New-PingOneEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
                 $written[0].Summary.FailedSteps | Should-Be 0
                 @($script:Changed) | Should-BeCollection -Count 0
                 # A user row that ended at its missing population would never be looked up.
-                $userCount = @($written[0].Steps | Where-Object Name -EQ 'Users')[0].Result.TotalUsers
+                $userCount = @($written[0].Steps |
+                        Where-Object -Property Name -EQ -Value 'Users')[0].Result.TotalUsers
                 Should-Invoke Invoke-PingOneRequest -Times $userCount -Exactly -ParameterFilter {
                     $Path -eq 'users'
                 }

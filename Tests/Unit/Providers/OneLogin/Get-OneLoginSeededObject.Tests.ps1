@@ -20,7 +20,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
@@ -239,8 +240,9 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 InModuleScope TestEnvironment {
                     $unproven = @(Get-OneLoginSeededObject -Type Groups -Unproven -OwnedUserId '10' -Connection $script:TestConnection)
                     ($unproven.Id | Sort-Object) | Should-BeCollection @('3', '4', '5', '6')
-                    ($unproven | Where-Object Id -eq '3').Reason | Should-MatchString 'policy'
-                    ($unproven | Where-Object Id -eq '5').Reason | Should-MatchString 'administrators'
+                    ($unproven | Where-Object -Property Id -EQ -Value '3').Reason | Should-MatchString 'policy'
+                    ($unproven | Where-Object -Property Id -EQ -Value '5').Reason |
+                        Should-MatchString 'administrators'
                 }
             }
         }
@@ -279,9 +281,11 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 InModuleScope TestEnvironment {
                     $unproven = @(Get-OneLoginSeededObject -Type Policies -Unproven -OwnedUserId '10' -OwnedGroupId '1', '2', '4' -Connection $script:TestConnection)
                     ($unproven.Id | Sort-Object) | Should-BeCollection @('900', '902', '903')
-                    ($unproven | Where-Object Id -eq '900').Reason | Should-MatchString 'default'
-                    ($unproven | Where-Object Id -eq '902').Reason | Should-MatchString 'not seeded'
-                    ($unproven | Where-Object Id -eq '903').Reason | Should-MatchString 'No group uses it'
+                    ($unproven | Where-Object -Property Id -EQ -Value '900').Reason | Should-MatchString 'default'
+                    ($unproven | Where-Object -Property Id -EQ -Value '902').Reason |
+                        Should-MatchString 'not seeded'
+                    ($unproven | Where-Object -Property Id -EQ -Value '903').Reason |
+                        Should-MatchString 'No group uses it'
                 }
             }
         }
@@ -317,8 +321,8 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 InModuleScope TestEnvironment {
                     $unproven = @(Get-OneLoginSeededObject -Type Mappings -Unproven -OwnedRoleId '7' -Connection $script:TestConnection)
                     ($unproven.Id | Sort-Object) | Should-BeCollection @('2', '3', '4')
-                    ($unproven | Where-Object Id -eq '2').Reason | Should-MatchString 'seed tag'
-                    ($unproven | Where-Object Id -eq '4').Reason | Should-MatchString 'not seeded'
+                    ($unproven | Where-Object -Property Id -EQ -Value '2').Reason | Should-MatchString 'seed tag'
+                    ($unproven | Where-Object -Property Id -EQ -Value '4').Reason | Should-MatchString 'not seeded'
                 }
             }
 

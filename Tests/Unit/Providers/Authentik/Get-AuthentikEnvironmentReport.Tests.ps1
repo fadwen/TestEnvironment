@@ -10,7 +10,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -168,9 +169,11 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
 
                 $r.Applications[0].GrantedTo | Should-Be 'ZZ-TEST-Department Engineering'
                 $r.Entitlements[0].GrantedTo | Should-Be 'hkobayashi'
-                ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Deny Contractors').BoundTo | Should-Be 'zz-test-wiki'
-                ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Deny Contractors').Enabled | Should-Be 'False'
-                ($r.Policies | Where-Object Name -eq 'ZZ-TEST-Login Failures').BoundTo | Should-Be 'ZZ-TEST-Alert Relay'
+                ($r.Policies | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Deny Contractors').BoundTo |
+                    Should-Be 'zz-test-wiki'
+                ($r.Policies | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Deny Contractors').Enabled |
+                    Should-Be 'False'
+                ($r.Policies | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Login Failures').BoundTo | Should-Be 'ZZ-TEST-Alert Relay'
                 $r.NotificationRules[0].Triggers | Should-Be 'ZZ-TEST-Login Failures'
                 $r.NotificationRules[0].Transports | Should-Be 'ZZ-TEST-Alert Webhook'
             }
@@ -179,10 +182,13 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'calls a token expired whether the timestamp arrives as a DateTime or a string, and never a non-expiring one' {
             InModuleScope TestEnvironment {
                 $r = Get-AuthentikEnvironmentReport -PassThru
-                ($r.Tokens | Where-Object Identifier -eq 'zz-test-tomas-stale').Expired | Should-BeTrue
-                ($r.Tokens | Where-Object Identifier -eq 'zz-test-ada-cli').Expired | Should-BeFalse
-                ($r.Tokens | Where-Object Identifier -eq 'zz-test-ada-cli').Expires | Should-NotBeNull
-                $stale = $r.Tokens | Where-Object Identifier -eq 'zz-test-reporting-service'
+                ($r.Tokens | Where-Object -Property Identifier -EQ -Value 'zz-test-tomas-stale').Expired |
+                    Should-BeTrue
+                ($r.Tokens | Where-Object -Property Identifier -EQ -Value 'zz-test-ada-cli').Expired |
+                    Should-BeFalse
+                ($r.Tokens | Where-Object -Property Identifier -EQ -Value 'zz-test-ada-cli').Expires |
+                    Should-NotBeNull
+                $stale = $r.Tokens | Where-Object -Property Identifier -EQ -Value 'zz-test-reporting-service'
                 $stale.Expired | Should-BeFalse
                 $stale.Expires | Should-BeNull
                 $r.Invitations[0].Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
@@ -192,9 +198,11 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'names the providers an outpost carries and says whether anything is deployed behind it' {
             InModuleScope TestEnvironment {
                 $r = Get-AuthentikEnvironmentReport -PassThru
-                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Providers | Should-Be 'ZZ-TEST-Wiki Provider'
-                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Deployed | Should-BeFalse
-                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Deployed One').Deployed | Should-BeTrue
+                ($r.Outposts | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Edge Proxy').Providers | Should-Be 'ZZ-TEST-Wiki Provider'
+                ($r.Outposts | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Edge Proxy').Deployed |
+                    Should-BeFalse
+                ($r.Outposts | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Deployed One').Deployed |
+                    Should-BeTrue
                 $r.Certificates[0].Expires | Should-BeGreaterThan ([DateTime]::UtcNow)
                 $r.Flows[0].Stages | Should-Be 'ZZ-TEST-Identify > ZZ-TEST-Log In'
             }
@@ -203,14 +211,14 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'resolves memberships, parents and roles by name and counts members from the users' {
             InModuleScope TestEnvironment {
                 $r = Get-AuthentikEnvironmentReport -PassThru
-                ($r.Users | Where-Object Username -eq 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
-                ($r.Users | Where-Object Username -eq 'hkobayashi').Contractor | Should-BeTrue
-                $eng = $r.Groups | Where-Object Name -eq 'ZZ-TEST-Department Engineering'
+                ($r.Users | Where-Object -Property Username -EQ -Value 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
+                ($r.Users | Where-Object -Property Username -EQ -Value 'hkobayashi').Contractor | Should-BeTrue
+                $eng = $r.Groups | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Department Engineering'
                 $eng.Parents | Should-Be 'ZZ-TEST-All Staff'
                 $eng.MemberCount | Should-Be 1
                 $eng.Roles | Should-Be 'ZZ-TEST-Application Auditor'
                 $r.Roles[0].Groups | Should-Be 'ZZ-TEST-Department Engineering'
-                ($r.Groups | Where-Object Name -eq 'ZZ-TEST-All Staff').MemberCount | Should-Be 0
+                ($r.Groups | Where-Object -Property Name -EQ -Value 'ZZ-TEST-All Staff').MemberCount | Should-Be 0
             }
         }
 
@@ -228,14 +236,14 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
 
                 $r = Get-AuthentikEnvironmentReport -PassThru
 
-                ($r.Outposts | Where-Object Name -eq 'ZZ-TEST-Edge Proxy').Providers |
+                ($r.Outposts | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Edge Proxy').Providers |
                     Should-Be 'ZZ-TEST-Wiki Provider; 99'
                 $r.Flows[0].Stages | Should-Be 'ZZ-TEST-Identify > s-gone'
                 $r.NotificationRules[0].Transports | Should-Be 'ZZ-TEST-Alert Webhook; t-gone'
-                $eng = $r.Groups | Where-Object Name -eq 'ZZ-TEST-Department Engineering'
+                $eng = $r.Groups | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Department Engineering'
                 $eng.Parents | Should-Be 'ZZ-TEST-All Staff'
                 $eng.Roles | Should-Be 'ZZ-TEST-Application Auditor'
-                ($r.Users | Where-Object Username -eq 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
+                ($r.Users | Where-Object -Property Username -EQ -Value 'zmueller').Groups | Should-Be 'ZZ-TEST-Department Engineering'
             }
         }
 

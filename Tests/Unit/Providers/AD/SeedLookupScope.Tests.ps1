@@ -44,7 +44,8 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/CommandAst.ps1')
 
     # Each Start-Job call in a file, with the blocks it is given, on the call or in a splatted
@@ -146,14 +147,14 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
     }
 
     It '<Name> scopes every search it runs in a job to the seed OU' -ForEach $script:JobFile {
-        $searches = @(& $script:GetJobSearch $Name | Where-Object Searches)
+        $searches = @(& $script:GetJobSearch $Name | Where-Object -Property Searches)
 
         $searches.Count | Should-BeGreaterThan 0
         @($searches | Where-Object { -not $_.Scoped } | ForEach-Object Text) | Should-BeCollection -Count 0
     }
 
     It '<Name> splats no table into a directory read that this file cannot read' -ForEach $script:SeedFile {
-        $unread = @(& $script:GetJobSearch $Name -WholeFile | Where-Object Unread)
+        $unread = @(& $script:GetJobSearch $Name -WholeFile | Where-Object -Property Unread)
 
         @($unread | ForEach-Object { '{0} in: {1}' -f $_.Unread, $_.Text }) | Should-BeCollection -Count 0
     }
