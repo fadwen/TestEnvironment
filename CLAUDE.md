@@ -693,6 +693,14 @@ removing and the two functions that set a vault up try, and it tries them on a l
 SecretStore keeps a password it has declined, so offering one to a store its user had already opened
 locks it, and one offered to a store that was never set up creates it.
 
+A record holds a secret only where DPAPI can encrypt it, which is Windows. Elsewhere a command that saves
+one is refused without `-UseSecretStore`, by `Core/Assert-TestSecretProtection.ps1`, and
+`Protect-TestSecret` refuses as well, so a caller that forgot the guard writes nothing. A command calls
+the guard before it creates or rotates anything: a secret that cannot be saved is lost, and the account
+that it belongs to is left behind. A record that an earlier version wrote unprotected is still read, with
+a warning. The guard ends the command only where a `try` is up the stack, so a caller without one wraps
+the call and raises the error again; the tests of it run in a runspace without a `try` for that reason.
+
 ### Help is compiled, and stale help beats correct help
 
 `docs/TestEnvironment/*.md` is the source; `en-US/TestEnvironment-Help.xml` is the artifact.

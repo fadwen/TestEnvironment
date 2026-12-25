@@ -24,7 +24,8 @@ Describe 'Assert-TestSecretProtection' -Tag 'Unit', 'Private', 'Safety' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ Platform = $Platform; UseSecretStore = $UseSecretStore } {
                 param($Platform, $UseSecretStore)
-                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = $Platform } }
+                $runtime = [PSCustomObject]@{ Platform = $Platform }
+                Mock Get-TestRuntime { $runtime }
 
                 Assert-TestSecretProtection -UseSecretStore:$UseSecretStore -ErrorAction Stop | Should-BeNull
             }
@@ -40,7 +41,8 @@ Describe 'Assert-TestSecretProtection' -Tag 'Unit', 'Private', 'Safety' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ Platform = $Platform } {
                 param($Platform)
-                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = $Platform } }
+                $runtime = [PSCustomObject]@{ Platform = $Platform }
+                Mock Get-TestRuntime { $runtime }
 
                 { Assert-TestSecretProtection } |
                     Should-Throw -FullyQualifiedErrorId 'TestSecretNotEncryptable,*' -ExceptionMessage '*-UseSecretStore*'
