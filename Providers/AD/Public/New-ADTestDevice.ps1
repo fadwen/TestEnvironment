@@ -50,12 +50,12 @@
         }
 
         # Counters
-        $script:DevicesCreated = 0
-        $script:DevicesSkipped = 0
-        $script:OwnersNotFound = [System.Collections.Generic.List[string]]::new()
-        $script:Errors = [System.Collections.Generic.List[string]]::new()
+        $devicesCreated = 0
+        $devicesSkipped = 0
+        $ownersNotFound = [System.Collections.Generic.List[string]]::new()
+        $errors = [System.Collections.Generic.List[string]]::new()
         # Untyped, so a suite can stand a recorded object in for a job.
-        $script:ProcessingJobs = [System.Collections.Generic.List[object]]::new()
+        $processingJobs = [System.Collections.Generic.List[object]]::new()
 
         Write-Verbose "Batch processing configuration: BatchSize=$BatchSize, ThrottleLimit=$ThrottleLimit"
     }
@@ -84,7 +84,7 @@
                     }
                 })
             $ownerUpdate = Update-ADTestOwner -Row $ownerRows -ObjectClass computer -Container Devices
-            foreach ($failure in $ownerUpdate.Failures) { $script:Errors.Add($failure.Exception.Message) }
+            foreach ($failure in $ownerUpdate.Failures) { $errors.Add($failure.Exception.Message) }
             $ownersUpdated = @($ownerUpdate.Updated).Count
 
             # Group devices into batches
@@ -100,7 +100,7 @@
                 $batchNumber++
 
                 # Wait for available slot if at throttle limit
-                while ($script:ProcessingJobs.Count -ge $ThrottleLimit) {
+                while ($processingJobs.Count -ge $ThrottleLimit) {
                     Start-Sleep -Milliseconds 500
 
                     # One reading of the list, and the same jobs are received, removed and
@@ -114,12 +114,12 @@
                     # Failed and Stopped are drained for the same reason. They were never
                     # Completed, so the old code neither received nor removed them, and the
                     # final "while Count -gt 0" loop could not end.
-                    $finished = @($script:ProcessingJobs |
+                    $finished = @($processingJobs |
                             Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
                     if ($finished) {
                         foreach ($job in $finished) {
                             $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
-                            $null = $script:ProcessingJobs.Remove($job)
+                            $null = $processingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
                             $batchErrorArgs = @{
@@ -128,16 +128,16 @@
                                 State = $job.State
                                 Result = $result
                             }
-                            $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
+                            $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                             if ($job.State -ne 'Completed') {
                                 continue
                             }
 
                             # Aggregate results
-                            $script:DevicesCreated += $result.Created
-                            $script:DevicesSkipped += $result.Skipped
+                            $devicesCreated += $result.Created
+                            $devicesSkipped += $result.Skipped
                             $owners = [string[]]@($result.OwnersNotFound | Where-Object { $_ })
-                            $script:OwnersNotFound.AddRange($owners)
+                            $ownersNotFound.AddRange($owners)
 
                             $completedBatches++
                         }
@@ -351,21 +351,21 @@
                 }
                 $job = Start-Job @jobArgs
 
-                $script:ProcessingJobs.Add($job)
+                $processingJobs.Add($job)
             }
 
             # Wait for all remaining jobs to complete
             Write-Verbose "Waiting for all batch jobs to complete..."
-            while ($script:ProcessingJobs.Count -gt 0) {
+            while ($processingJobs.Count -gt 0) {
                 Start-Sleep -Milliseconds 500
 
                 # Same single reading as the throttle loop above, for the same reason.
-                $finished = @($script:ProcessingJobs |
+                $finished = @($processingJobs |
                         Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
                 if ($finished) {
                     foreach ($job in $finished) {
                         $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
-                        $null = $script:ProcessingJobs.Remove($job)
+                        $null = $processingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
                         $batchErrorArgs = @{
@@ -374,15 +374,15 @@
                             State = $job.State
                             Result = $result
                         }
-                        $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
+                        $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                         if ($job.State -ne 'Completed') {
                             continue
                         }
 
                         # Aggregate results
-                        $script:DevicesCreated += $result.Created
-                        $script:DevicesSkipped += $result.Skipped
-                        $script:OwnersNotFound.AddRange([string[]]@($result.OwnersNotFound | Where-Object { $_ }))
+                        $devicesCreated += $result.Created
+                        $devicesSkipped += $result.Skipped
+                        $ownersNotFound.AddRange([string[]]@($result.OwnersNotFound | Where-Object { $_ }))
 
                         $completedBatches++
                     }
@@ -399,7 +399,7 @@
             # One more attempt for the rows that lost their connection, without the load of the jobs.
             if ($deviceBatches.Count -gt 0) {
                 $retryArgs = @{
-                    Message = $script:Errors.ToArray()
+                    Message = $errors.ToArray()
                     Kind = 'Device'
                     Row = $devices
                     NameProperty = 'DeviceName'
@@ -408,11 +408,11 @@
                         $script:ADTestRootName, $seedMarker.Prefix, $seedMarker.Tag, $server, $true)
                 }
                 $retry = Invoke-ADTestTransientRetry @retryArgs
-                $script:Errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
+                $errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
                 if ($null -ne $retry.Result) {
-                    $script:DevicesCreated += $retry.Result.Created
+                    $devicesCreated += $retry.Result.Created
                     $owners = [string[]]@($retry.Result.OwnersNotFound | Where-Object { $_ })
-                    $script:OwnersNotFound.AddRange($owners)
+                    $ownersNotFound.AddRange($owners)
                     # The retry also finishes devices this run made, whose owner is not an update.
                     $failedLabels = @($ownerUpdate.Failures | ForEach-Object { $_.TargetObject })
                     $ownersUpdated += @($retry.Result.OwnersSet | Where-Object { $_ -in $failedLabels }).Count
@@ -424,14 +424,14 @@
                 PSTypeName = 'ADTestDeviceResult'
                 CorrelationId = $correlationId
                 TotalDevices = $totalDevices
-                CreatedDevices = $script:DevicesCreated
-                SkippedDevices = $script:DevicesSkipped
+                CreatedDevices = $devicesCreated
+                SkippedDevices = $devicesSkipped
                 BatchesProcessed = $deviceBatches.Count
                 BatchSize = $BatchSize
                 ThrottleLimit = $ThrottleLimit
                 OwnersUpdated = $ownersUpdated
-                OwnersNotFound = $script:OwnersNotFound.ToArray()
-                Errors = $script:Errors.ToArray()
+                OwnersNotFound = $ownersNotFound.ToArray()
+                Errors = $errors.ToArray()
             }
 
             # Display summary
@@ -455,13 +455,13 @@
 
         } catch {
             # Cleanup any remaining jobs on error
-            if ($script:ProcessingJobs.Count -gt 0) {
-                Write-Verbose "Cleaning up $($script:ProcessingJobs.Count) background jobs due to error"
-                foreach ($job in $script:ProcessingJobs) {
+            if ($processingJobs.Count -gt 0) {
+                Write-Verbose "Cleaning up $($processingJobs.Count) background jobs due to error"
+                foreach ($job in $processingJobs) {
                     Stop-Job -Job $job -ErrorAction SilentlyContinue
                     Remove-Job -Job $job -ErrorAction SilentlyContinue
                 }
-                $script:ProcessingJobs.Clear()
+                $processingJobs.Clear()
             }
             Write-Error "Failed to create devices: $($_.Exception.Message)" -ErrorAction Stop
         }
@@ -473,13 +473,13 @@
 
     end {
         # Cleanup any remaining background jobs
-        if ($script:ProcessingJobs.Count -gt 0) {
-            Write-Verbose "Cleaning up $($script:ProcessingJobs.Count) remaining background jobs"
-            foreach ($job in $script:ProcessingJobs) {
+        if ($processingJobs.Count -gt 0) {
+            Write-Verbose "Cleaning up $($processingJobs.Count) remaining background jobs"
+            foreach ($job in $processingJobs) {
                 Stop-Job -Job $job -ErrorAction SilentlyContinue
                 Remove-Job -Job $job -ErrorAction SilentlyContinue
             }
-            $script:ProcessingJobs.Clear()
+            $processingJobs.Clear()
         }
 
         Write-Verbose "Completed New-ADTestDevice - CorrelationId: $correlationId"

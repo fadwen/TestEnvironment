@@ -38,11 +38,11 @@
         $seedPrefix = (Get-ADTestSeedMarker).Prefix
 
         # Counters
-        $script:GroupsCreated = 0
-        $script:GroupsSkipped = 0
-        $script:MembersAdded = 0
-        $script:GroupsNested = 0
-        $script:Errors = [System.Collections.Generic.List[string]]::new()
+        $groupsCreated = 0
+        $groupsSkipped = 0
+        $membersAdded = 0
+        $groupsNested = 0
+        $errors = [System.Collections.Generic.List[string]]::new()
 
         # Job tracking for batch processing
     }
@@ -77,7 +77,7 @@
                 })
             $ownerUpdate = Update-ADTestOwner -Row $ownerRows -ObjectClass group -Container Groups
             foreach ($failure in $ownerUpdate.Failures) {
-                $script:Errors.Add($failure.Exception.Message)
+                $errors.Add($failure.Exception.Message)
                 $passOn.Add($failure)
             }
 
@@ -103,7 +103,7 @@
                     $existingGroup = Get-ADGroup @adGroupArgs
                     if ($existingGroup) {
                         Write-Verbose "Group $($group.GroupName) already exists, skipping"
-                        $script:GroupsSkipped++
+                        $groupsSkipped++
                         continue
                     }
 
@@ -130,7 +130,7 @@
                         Write-Warning ("OU not found: $ouPath. Skipping group creation " +
                             "for $($group.GroupName). Please ensure OU structure is " +
                             'created first.')
-                        $script:GroupsSkipped++
+                        $groupsSkipped++
                         continue
                     }
 
@@ -206,14 +206,14 @@
                     if ($PSCmdlet.ShouldProcess($group.GroupName, "Create AD Security Group")) {
                         Write-Verbose "Creating security group: $($group.GroupName) in $ouPath"
                         New-ADGroup @groupParams
-                        $script:GroupsCreated++
+                        $groupsCreated++
                     } else {
                         $wouldCreate = 'Would create security group: ' +
                         "$($group.GroupName) in $ouPath"
                         Write-TestInformation $wouldCreate -ForegroundColor Green
                     }
                 } catch {
-                    $script:Errors.Add("Group creation error for $($group.GroupName): $($_.Exception.Message)")
+                    $errors.Add("Group creation error for $($group.GroupName): $($_.Exception.Message)")
                     $notCreated = [System.InvalidOperationException]::new(
                         "Failed to create group $($group.GroupName): $($_.Exception.Message)", $_.Exception)
                     $passOn.Add([System.Management.Automation.ErrorRecord]::new(
@@ -255,7 +255,7 @@
                         $child = Get-ADGroup @adGroupArgs
 
                         if (-not $child) {
-                            $script:Errors.Add("Nesting skipped: child '$($row.GroupName)' not found")
+                            $errors.Add("Nesting skipped: child '$($row.GroupName)' not found")
                             continue
                         }
 
@@ -277,7 +277,7 @@
                             if (-not $parent) {
                                 $nestingError = ("Nesting skipped: parent '$parentName' " +
                                     "not found for '$($row.GroupName)'")
-                                $script:Errors.Add($nestingError)
+                                $errors.Add($nestingError)
                                 continue
                             }
 
@@ -288,12 +288,12 @@
                                     ErrorAction = 'Stop'
                                 }
                                 Add-ADGroupMember @memberArgs
-                                $script:GroupsNested++
+                                $groupsNested++
                             } catch {
                                 if ($_.Exception.Message -notlike '*already a member*') {
                                     $nestingError = ("Nesting error: '$($row.GroupName)' " +
                                         "into '$parentName': $($_.Exception.Message)")
-                                    $script:Errors.Add($nestingError)
+                                    $errors.Add($nestingError)
                                 }
                             }
                         }
@@ -338,7 +338,7 @@
                             }
                             $adGroup = Get-ADGroup @groupArgs
                             if (-not $adGroup) {
-                                $script:Errors.Add("Group not found: $($group.GroupName)")
+                                $errors.Add("Group not found: $($group.GroupName)")
                                 continue
                             }
 
@@ -352,7 +352,7 @@
                                     ErrorAction = 'Stop'
                                 }
                                 Add-ADGroupMember @adGroupMemberArgs
-                                $script:MembersAdded += $members.Count
+                                $membersAdded += $members.Count
                             } catch {
                                 # One refused member fails the whole batch, so fall back to one at a
                                 # time. A member the group already holds is neither an error nor an
@@ -367,17 +367,17 @@
                                             ErrorAction = 'Stop'
                                         }
                                         Add-ADGroupMember @adGroupMemberArgs
-                                        $script:MembersAdded++
+                                        $membersAdded++
                                     } catch {
                                         if ($_.Exception.Message -notlike '*already a member*') {
-                                            $script:Errors.Add(("Failed to add $($member.SamAccountName) to " +
+                                            $errors.Add(("Failed to add $($member.SamAccountName) to " +
                                                     "$($group.GroupName): $($_.Exception.Message)"))
                                         }
                                     }
                                 }
                             }
                         } catch {
-                            $script:Errors.Add("Membership error for $($group.GroupName): $($_.Exception.Message)")
+                            $errors.Add("Membership error for $($group.GroupName): $($_.Exception.Message)")
                         }
                     }
 
@@ -392,12 +392,12 @@
                 PSTypeName = 'ADTestSecurityGroupsResult'
                 CorrelationId = $correlationId
                 TotalGroups = $totalGroups
-                CreatedGroups = $script:GroupsCreated
-                SkippedGroups = $script:GroupsSkipped
+                CreatedGroups = $groupsCreated
+                SkippedGroups = $groupsSkipped
                 OwnersUpdated = @($ownerUpdate.Updated).Count
-                MembersAdded = if ($SkipMemberAssignment) { 0 } else { $script:MembersAdded }
-                GroupsNested = if ($SkipMemberAssignment) { 0 } else { $script:GroupsNested }
-                Errors = $script:Errors.ToArray()
+                MembersAdded = if ($SkipMemberAssignment) { 0 } else { $membersAdded }
+                GroupsNested = if ($SkipMemberAssignment) { 0 } else { $groupsNested }
+                Errors = $errors.ToArray()
             }
 
             # Display summary

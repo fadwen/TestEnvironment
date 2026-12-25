@@ -644,32 +644,6 @@ Describe 'Get-UnitTestModuleBaseline' -Tag 'Unit', 'Gate' {
     }
 }
 
-Describe 'Get-UnitTestModuleStateAllowance' -Tag 'Unit', 'Gate' {
-
-    BeforeDiscovery {
-        $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-        . (Join-Path -Path $repositoryRoot -ChildPath 'Tests/Helpers/UnitTestGate.ps1')
-        $allowance = Get-UnitTestModuleStateAllowance
-        $script:AllowanceCases = @(foreach ($name in $allowance.Keys) {
-                @{ Name = $name; Reason = $allowance[$name] }
-            })
-    }
-
-    Context 'Core Functionality' {
-
-        It 'allows <Name> for a reason naming the command that still assigns it' -ForEach $script:AllowanceCases {
-            $command = [regex]::Match($Reason, 'that (\S+) keeps').Groups[1].Value
-            $command | Should-NotBeEmptyString
-            $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-            $file = Join-Path -Path $repositoryRoot -ChildPath "Providers/AD/Public/$command.ps1"
-            $source = [System.IO.File]::ReadAllText($file)
-
-            $source | Should-MatchString ('\$script:' + $Name + '\s*=')
-            $Reason | Should-BeLikeString '*(#405)'
-        }
-    }
-}
-
 Describe 'Get-UnitTestModuleStateFailure' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {
@@ -677,7 +651,7 @@ Describe 'Get-UnitTestModuleStateFailure' -Tag 'Unit', 'Gate' {
         It 'lets a run that left the state as a fresh import leaves it through' {
             $baseline = @{ OktaConnection = 'null'; Count = 'System.Int32:1' }
 
-            Get-UnitTestModuleStateFailure -Baseline $baseline -State $baseline.Clone() -Allowance @{} |
+            Get-UnitTestModuleStateFailure -Baseline $baseline -State $baseline.Clone() |
                 Should-BeNull
         }
 
@@ -688,22 +662,12 @@ Describe 'Get-UnitTestModuleStateFailure' -Tag 'Unit', 'Gate' {
                 Left = 'System.Int32:3'
             }
 
-            $failure = Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance @{}
+            $failure = Get-UnitTestModuleStateFailure -Baseline $baseline -State $state
 
             $expected = 'The run left 3 module variable(s) other than a fresh import leaves them: ' +
                 'removed Gone, added Left (System.Int32), changed OktaConnection ' +
                 '(System.Collections.Hashtable). A test that writes a module variable puts it back*'
             $failure | Should-BeLikeString $expected
-        }
-
-        It 'passes over a variable the allowance names' {
-            $baseline = @{ OktaConnection = 'null' }
-            $state = @{ OktaConnection = 'null'; UsersCreated = 'System.Int32:311' }
-
-            $allowance = @{ UsersCreated = 'a counter' }
-
-            Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance $allowance |
-                Should-BeNull
         }
     }
 }

@@ -80,9 +80,7 @@ also discard what the files before it left, so the contract suite runs the same 
 order. A variable a test added, changed or removed and did not put back fails the run, named with
 the type it holds; a fresh import that cannot be made fails it too, without ending it before the
 time budget and the coverage are reported.
-`Get-UnitTestModuleStateAllowance` lists the variables that change by design, each with its reason:
-today only the counters the Active Directory steps keep in module scope, which #405 moves into the
-functions. This complements the contract test that reads each test file's syntax tree: that one names
+No variable is excepted: a command keeps the counts of one call in variables of its own. This complements the contract test that reads each test file's syntax tree: that one names
 the line, and this one catches the writes a syntax tree cannot see, such as a module function called
 unmocked or a name built at run time.
 
