@@ -1194,9 +1194,9 @@ function Get-UnitTestCoverageReport {
 
     .EXAMPLE
     $coverage = $result.CodeCoverage
-    Get-UnitTestCoverageReport -CodeCoverage $coverage -RepositoryRoot $repositoryRoot -MinimumCoverage 72
+    Get-UnitTestCoverageReport -CodeCoverage $coverage -RepositoryRoot $repositoryRoot -MinimumCoverage 80
 
-    Returns the coverage of each area, the module's figure, and a failure message below 72 percent.
+    Returns the coverage of each area, the module's figure, and a failure message below 80 percent.
 
     .INPUTS
     None.
