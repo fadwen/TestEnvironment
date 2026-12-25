@@ -7,8 +7,13 @@ function Assert-TestSecretProtection {
         A credential record holds its secret encrypted with DPAPI, which only Windows has, or
         points at a SecretStore vault that holds it. Off Windows the vault is therefore the only
         place a secret can go, and this ends with an error when -UseSecretStore was not asked for.
+        It ends with one on Windows as well when DPAPI does not work there, for example in a
+        session whose user profile is not loaded.
 
-        Protect-TestSecret refuses such a secret as well, so nothing unencrypted is ever written.
+        The check is Protect-TestSecret itself, given a value that nobody needs. It is what the
+        record is written with later, so a secret that passes here can be saved, and a second list
+        of the places where it cannot is not needed.
+
         A command that is about to create an account, or to change a password, calls this before it
         changes anything: refused at the end, the account would exist and nobody would have its
         credential.
@@ -29,7 +34,7 @@ function Assert-TestSecretProtection {
         Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
 
         DESCRIPTION: Checks that the secret of a new account can be stored
-        OUTPUT: Nothing on Windows or with -UseSecretStore, and an error otherwise
+        OUTPUT: Nothing where a secret can be encrypted or with -UseSecretStore, and an error otherwise
         USE CASE: The first step of a bootstrap
 
     .NOTES
@@ -45,10 +50,15 @@ function Assert-TestSecretProtection {
         [switch]$UseSecretStore
     )
 
-    if ($UseSecretStore -or (Get-TestRuntime).Platform -eq 'Windows') { return }
+    if ($UseSecretStore) { return }
 
-    $message = ('A secret can be encrypted in a credential record on Windows only, so this one was not saved. ' +
-        'Pass -UseSecretStore to keep it in a SecretStore vault, which works on every platform.')
-    $errorArgs = @{ ErrorId = 'TestSecretNotEncryptable'; Category = 'NotImplemented' }
-    $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+    $probe = [System.Security.SecureString]::new()
+    try {
+        $probe.AppendChar('x')
+        $null = Protect-TestSecret -Secret $probe
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    } finally {
+        $probe.Dispose()
+    }
 }

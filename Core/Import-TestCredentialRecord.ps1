@@ -93,8 +93,11 @@ function Import-TestCredentialRecord {
         [System.Security.SecureString]$VaultPassword
     )
 
+    $storeHint = Get-TestSecretStoreHint
+    $rewriteAdvice = "$RewriteHint$storeHint"
+
     if (-not (Test-Path -LiteralPath $Path)) {
-        throw "No credential record at $Path. $MissingRecordMessage"
+        throw "No credential record at $Path. $MissingRecordMessage$storeHint"
     }
 
     # A UTF-8 BOM is legal in a file and illegal in JSON, and something else may have written
@@ -105,7 +108,7 @@ function Import-TestCredentialRecord {
 
     foreach ($field in $Required) {
         if (-not $record.PSObject.Properties[$field] -or [string]::IsNullOrWhiteSpace([string]$record.$field)) {
-            throw "The credential record at $Path has no '$field'. $RewriteHint"
+            throw "The credential record at $Path has no '$field'. $rewriteAdvice"
         }
     }
 
@@ -120,25 +123,26 @@ function Import-TestCredentialRecord {
             if (-not $record.PSObject.Properties['vaultName'] -or -not $record.vaultName -or
                 -not $record.PSObject.Properties['secretName'] -or -not $record.secretName) {
                 throw ("'$Path' says the $SecretLabel is in a vault but does not name the vault or " +
-                    "secret. $RewriteHint")
+                    "secret. $rewriteAdvice")
             }
             $vaultArgs = @{
                 VaultName = $record.vaultName
                 SecretName = $record.secretName
                 VaultPassword = $VaultPassword
-                RewriteHint = $RewriteHint
+                RewriteHint = $rewriteAdvice
             }
             Get-TestVaultSecret @vaultArgs
         }
         'DPAPI' {
             if (-not $record.PSObject.Properties[$SecretField] -or -not $record.$SecretField) {
-                throw "'$Path' is marked DPAPI-protected but carries no protected $SecretLabel. $RewriteHint"
+                throw "'$Path' is marked DPAPI-protected but carries no protected $SecretLabel. $rewriteAdvice"
             }
-            Unprotect-TestSecret -Method DPAPI -Value $record.$SecretField -RewriteHint $RewriteHint
+            Unprotect-TestSecret -Method DPAPI -Value $record.$SecretField -RewriteHint $rewriteAdvice
         }
         default {
+            # The warning below names -UseSecretStore on every platform, so it takes the plain hint.
             if (-not $record.PSObject.Properties[$SecretField]) {
-                throw "'$Path' carries no $SecretLabel in any recognised form. $RewriteHint"
+                throw "'$Path' carries no $SecretLabel in any recognised form. $rewriteAdvice"
             }
             Write-Warning ("The $SecretLabel in $Path is stored unprotected. To encrypt it, write the " +
                 "record again with -UseSecretStore. $RewriteHint")
@@ -147,7 +151,7 @@ function Import-TestCredentialRecord {
     }
 
     if ([string]::IsNullOrWhiteSpace($secret)) {
-        throw "The credential record at $Path yielded no $SecretLabel. $RewriteHint"
+        throw "The credential record at $Path yielded no $SecretLabel. $rewriteAdvice"
     }
 
     return [PSCustomObject]@{

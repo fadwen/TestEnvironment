@@ -24,7 +24,7 @@ This file is an authoring aid, not module code: the root module loads only the f
 under Core, never this folder.
 
 .EXAMPLE
-. (Join-Path $PSScriptRoot '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
+. (Join-Path -Path $PSScriptRoot -ChildPath '..\..\..\Core\Tools\SeedGeneratorHelper.ps1')
 
 Defines Get-StableHash, ConvertTo-Key, Select-StableSample and Write-SeedCsv in a generator under
 Providers/<Provider>/Tools.

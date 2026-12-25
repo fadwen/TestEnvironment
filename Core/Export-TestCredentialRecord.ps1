@@ -11,8 +11,9 @@ function Export-TestCredentialRecord {
         The secret goes to one of two places, and the record is the authority on which: into a
         SecretStore vault under -UseSecretStore, which is encrypted and portable, or into the
         record itself encrypted with DPAPI, which only Windows has. Off Windows a call without
-        -UseSecretStore ends with an error before anything is written. A record written before the vault was proven usable would name a
-        secret that was never stored, so the vault is initialised first and the record last.
+        -UseSecretStore ends with an error before anything is written. A record written before the
+        vault was proven usable would name a secret that was never stored, so the vault is
+        initialised first and the record last.
 
         The record is written as UTF-8 bytes rather than through Set-Content, which on Windows
         PowerShell prepends a byte order mark that a strict JSON reader rejects. The folder is
