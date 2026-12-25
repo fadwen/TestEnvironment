@@ -1,0 +1,9 @@
+# Findings of the credential scan that were read and are not credentials, by fingerprint.
+#
+# Microsoft's public template ID of the built-in Entra role Conditional Access Administrator,
+# which is the same in every tenant. The rule matches it because the name of the variable holds
+# the letters of "access". The first line is the commit that added it, and the second is the line
+# of the file as it is now: when that line moves, the scan reports it again and the number here
+# has to follow.
+5ecb1586a6ea7eae1622e55a86717ab8f57b514d:Providers/Entra/Private/Get-EntraTeardownCapability.ps1:generic-api-key:121
+Providers/Entra/Private/Get-EntraTeardownCapability.ps1:generic-api-key:142
