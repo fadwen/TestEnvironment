@@ -707,8 +707,9 @@ made the new one and lost its credential. A command calls the guard before it cr
 anything: a secret that cannot be saved is lost, and the account that it belongs to is left behind. A
 record that an earlier version wrote unprotected is still read, with a warning. A message that tells a
 person to save a credential again ends with `Get-TestSecretStoreHint`, which names the switch where the
-command is refused without it. The guard ends the command only where a `try` is up the stack, so a caller without one wraps
-the call and raises the error again; the tests of it run in a runspace without a `try` for that reason.
+command is refused without it. The guard ends the command only where a `try` is up the stack, so a
+caller without one wraps the call and raises the error again; the tests of it run in a runspace without
+a `try` for that reason.
 
 ### Help is compiled, and stale help beats correct help
 
