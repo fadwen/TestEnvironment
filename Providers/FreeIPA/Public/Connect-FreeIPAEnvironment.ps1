@@ -208,10 +208,10 @@ function Connect-FreeIPAEnvironment {
                     # The catch below never sees an error that this command itself ends on, so the
                     # client is released here and the message is whole.
                     $http.Client.Dispose()
-                    $message = ("Could not authenticate to $normalisedUrl as ${username}: the realm has expired the " +
-                        'password. It was not changed, because the new one could not be encrypted in the credential ' +
-                        'record. Connect with -Credential as an administrator and run ' +
-                        'New-TestServiceApp -Force -UseSecretStore: that replaces the account and keeps its new ' +
+                    $message = ("Could not authenticate to $normalisedUrl as ${username}: the realm has " +
+                        'expired the password. It was not changed, because the new one could not be ' +
+                        'encrypted in the credential record. Connect with -Credential as an administrator ' +
+                        'and run New-TestServiceApp -Force -UseSecretStore: that replaces the account and keeps its new ' +
                         'password in a SecretStore vault.')
                     $errorArgs = @{
                         ErrorId = 'FreeIPAPasswordNotRotated'

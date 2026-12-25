@@ -34,5 +34,7 @@ function Get-TestSecretStoreHint {
 
     if ((Get-TestRuntime).Platform -eq 'Windows') { return '' }
 
-    ' Add -UseSecretStore to it, because this platform cannot encrypt a credential record.'
+    # The command is named and not called "it": the advice in front can end with something else.
+    (' Add -UseSecretStore to the command that saves the secret, because this platform cannot ' +
+        'encrypt a credential record.')
 }

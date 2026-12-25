@@ -42,7 +42,8 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
                 $runtime = [PSCustomObject]@{ Platform = $Platform }
                 Mock Get-TestRuntime { $runtime }
 
-                Get-TestSecretStoreHint | Should-BeLikeString ' Add -UseSecretStore *.'
+                Get-TestSecretStoreHint |
+                    Should-BeLikeString ' Add -UseSecretStore to the command that saves the secret, *.'
             }
         }
     }
@@ -156,6 +157,26 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
             @{
+                Case = 'a OneLogin app record without its secret'
+                Call = {
+                    param($Folder)
+                    $path = Join-Path -Path $Folder -ChildPath 'app.json'
+                    $record = @{ appId = 7; clientId = 'c1'; protection = 'DPAPI' }
+                    [System.IO.File]::WriteAllText($path, ($record | ConvertTo-Json))
+                    $listed = [PSCustomObject]@{
+                        Path = $path
+                        Subdomain = 'lab'
+                        AppId = 7
+                        AppKey = 'portal'
+                        AppName = 'Portal'
+                        ClientId = 'c1'
+                        Protection = 'DPAPI'
+                    }
+                    Mock Get-OneLoginAppSecretRecord { $listed }
+                    Get-OneLoginAppCredential -Subdomain 'lab'
+                }
+            }
+            @{
                 Case = 'no Authentik record to show the status of'
                 Call = {
                     param($Folder)
@@ -181,7 +202,7 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
             $onWindows = @(& $script:ReadMessage $Call 'Windows' $folder)
 
             $elsewhere | Should-BeCollection -Count 1
-            $elsewhere[0] | Should-BeLikeString '*Add -UseSecretStore to it*'
+            $elsewhere[0] | Should-BeLikeString '*. Add -UseSecretStore to the command that saves the secret, *'
             $onWindows | Should-BeCollection -Count 1
             $onWindows[0] | Should-NotBeLikeString '*-UseSecretStore*'
             # The same advice on both, apart from the sentence about the switch.
