@@ -877,12 +877,15 @@ in a new process of the same PowerShell, through `Invoke-UnitTestInStandInProfil
 folder under the temporary path. On Windows the folder holds the empty `AppData` and `Documents`
 folders every profile has, because Windows resolves those under `USERPROFILE` and Windows PowerShell
 answers an empty path for one that does not exist: the SecretStore file path lost its root and
-`Start-Job` found no persistence path. PowerShell takes `$HOME` from those when it starts, and so does every runspace, job
-and process the tests start, an `Invoke-TestParallel` worker among them, so nothing has to assign
-`$HOME`, which STY-13 forbids. The process that started the run fails it through
+`Start-Job` found no persistence path. PowerShell takes `$HOME` from those when it starts, and so does
+every runspace, job and process the tests start, an `Invoke-TestParallel` worker among them, so nothing
+has to assign `$HOME`, which STY-13 forbids. That process also gets `POWERSHELL_TELEMETRY_OPTOUT`,
+because an empty profile has no telemetry ID, and PowerShell 7 makes one under a mutex that every
+process of the user shares: runs side by side waited for each other, and one that never ended kept
+every later run from starting. The process that started the run fails it through
 `Get-UnitTestProfileFailure` when anything was written into that folder, apart from the folders
-PowerShell keeps its own startup, telemetry and module cache files in and the one PowerShellGet makes
-when it is loaded, or when the folder could not be removed. The new process starts in the caller's
+PowerShell keeps its own startup and module cache files in and the one PowerShellGet makes when it is
+loaded, or when the folder could not be removed. The new process starts in the caller's
 current location, so a relative `-Path` names the same tests in both. The parameters reach it
 serialized in its environment, because a command line given to `-File` cannot carry an array such
 as `-TagFilter`, and `-PassThru` returns a deserialized copy of the result. The module derives

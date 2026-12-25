@@ -293,7 +293,6 @@ All notable changes to this module are recorded here. Format follows
   empty profile that the runner gives its process, under a mutex that every process of the user
   shares, so one stuck run kept every later one from starting. `Tests/Invoke-UnitTest.ps1` turns
   telemetry off for that process. (#417)
-
 - **The unit run fails when a test leaves module state behind.** After the tests,
   `Tests/Invoke-UnitTest.ps1` compares the variables the loaded module keeps with those of a fresh
   import, by content, and fails the run on any that a test added, changed or removed and did not put

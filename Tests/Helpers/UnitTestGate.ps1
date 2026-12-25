@@ -547,10 +547,10 @@ function Invoke-UnitTestInStandInProfile {
     off in the new process, so that several runs at once do not wait for each other.
 
     After the process ends, what it left in the folder is listed and the folder is removed. The
-    folders PowerShell keeps its own files in under a profile - its startup and telemetry data and
-    its module cache, under AppData on Windows and under .cache, .local/share and .config elsewhere,
-    and the folder PowerShellGet makes for installed scripts when it is loaded - are not listed, nor
-    the empty folders above them: PowerShell writes there whatever the tests do. Anything else, the
+    folders PowerShell keeps its own files in under a profile - its startup data and its module
+    cache, under AppData on Windows and under .cache, .local/share and .config elsewhere, and the
+    folder PowerShellGet makes for installed scripts when it is loaded - are not listed, nor the
+    empty folders above them: PowerShell writes there whatever the tests do. Anything else, the
     credential folder first among it, is. The folder's removal is cleanup: a folder that cannot be
     removed is returned as ProfileLeftBehind rather than raised, so the exit code still comes
     through.
