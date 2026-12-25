@@ -12,9 +12,16 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    # One case calls a connect in the module the whole run shares; AfterAll puts its connection back.
+    $script:SavedModuleConnection = Save-TestModuleConnection
 }
 
-Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private' {
+AfterAll {
+    Restore-TestModuleConnection -Saved $script:SavedModuleConnection
+}
+
+Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
@@ -40,7 +47,7 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private' {
         }
     }
 
-    Context 'The messages that name a command which saves a secret' {
+    Context 'Error Handling' {
 
         BeforeAll {
             # Runs the reader and returns the one message it gives, as an error or as a warning.
@@ -63,7 +70,7 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private' {
             }
         }
 
-        It 'name the switch off Windows and not on it: <Case>' -ForEach @(
+        It 'has the message for <Case> name the switch off Windows and not on it' -ForEach @(
             @{
                 Case = 'a PingOne secret file that cannot be read'
                 Call = {
@@ -87,7 +94,8 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private' {
                 Case = 'a PingOne secret stored for another client'
                 Call = {
                     param($Folder)
-                    Mock Import-PingOneCredential { [PSCustomObject]@{ ClientId = 'other'; Path = $Folder } }
+                    $stored = [PSCustomObject]@{ ClientId = 'other'; Path = $Folder }
+                    Mock Import-PingOneCredential { $stored }
                     $connectArgs = @{
                         EnvironmentId = '11111111-1111-1111-1111-111111111111'
                         ClientId = '22222222-2222-2222-2222-222222222222'
@@ -151,7 +159,8 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private' {
                 Case = 'no Authentik record to show the status of'
                 Call = {
                     param($Folder)
-                    Mock Get-AuthentikCredentialPath { Join-Path -Path $Folder -ChildPath 'none.json' }
+                    $recordPath = Join-Path -Path $Folder -ChildPath 'none.json'
+                    Mock Get-AuthentikCredentialPath { $recordPath }
                     Get-AuthentikServiceApp -BaseUrl 'https://auth.example.com'
                 }
             }
@@ -159,7 +168,8 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private' {
                 Case = 'no FreeIPA record to show the status of'
                 Call = {
                     param($Folder)
-                    Mock Get-FreeIPACredentialPath { Join-Path -Path $Folder -ChildPath 'none.json' }
+                    $recordPath = Join-Path -Path $Folder -ChildPath 'none.json'
+                    Mock Get-FreeIPACredentialPath { $recordPath }
                     Get-FreeIPAServiceApp -BaseUrl 'https://ipa.example.com'
                 }
             }
