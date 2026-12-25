@@ -60,3 +60,7 @@ what it did - the provider READMEs record the timings and the shapes to expect.
 - Add or update the tests that pin the behaviour, and a line in `CHANGELOG.md` under
   `[Unreleased]`.
 - The quality gates run on every pull request on Windows, Windows PowerShell 5.1 and Linux.
+- One of them scans the whole history for credentials with gitleaks. When it reports a real one,
+  revoke it first: removing it from the file leaves it in the history. A value that was read and is
+  not a credential goes into `.gitleaksignore` by its fingerprint, under a comment that says what
+  it is. A `gitleaks:allow` comment on the line has no effect here.

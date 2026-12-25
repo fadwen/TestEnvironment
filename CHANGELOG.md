@@ -8,6 +8,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Added
 
+- **Every pull request is scanned for credentials.** A job of `quality-gates.yml` runs gitleaks over
+  every commit of every branch and tag and over the files of the checkout, so a release is scanned
+  too. The scanner is pinned by its version and the hash of its archive, and no value it finds is
+  written to the log. A finding that was read and is not a credential goes into `.gitleaksignore`,
+  and every run says how much is left out. (#76)
+
 - **`Remove-TestEnvironment` takes `-VaultPassword` on Authentik, FreeIPA, Okta and OneLogin.** It opens a
   SecretStore with a password of its own, so that `-RemoveCredentialFile`, or on OneLogin the
   removal of saved app secrets, can delete the secret as well as the record. Until now such a store
