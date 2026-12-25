@@ -195,6 +195,9 @@ function Connect-FreeIPAEnvironment {
                 # The realm's policy expired it. Rotated rather than reported, because the
                 # account is the module's own and the record is the only place the password
                 # lives; the record is rewritten with the same protection it had.
+                # Checked before the password is changed: a record that an earlier version wrote off
+                # Windows holds it unencrypted, and the new one could not be written there.
+                Assert-TestSecretProtection -UseSecretStore:($record.Protection -eq 'SecretStore')
                 $fresh = New-TestPassword -Length 32
                 $changeArgs = @{
                     Connection = $candidate

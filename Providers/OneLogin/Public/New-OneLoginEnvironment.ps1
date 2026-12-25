@@ -73,7 +73,7 @@ function New-OneLoginEnvironment {
 
     .PARAMETER UseSecretStore
         With -SaveAppSecret, keep the secrets in a SecretStore vault rather than DPAPI-protected in
-        their records.
+        their records. Required with it off Windows, where a record cannot be encrypted.
 
     .PARAMETER VaultPassword
         With -UseSecretStore, the vault's password when it is not the module default.
@@ -143,6 +143,15 @@ function New-OneLoginEnvironment {
 
     $correlationId = [Guid]::NewGuid()
     Write-Verbose "Starting New-OneLoginEnvironment - CorrelationId: $correlationId"
+
+    # Before the first step: OneLogin shows an app's secret once, and off Windows no record can hold it.
+    if ($SaveAppSecret -and $Skip -notcontains 'Apps') {
+        try {
+            Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+    }
 
     $connection = Get-OneLoginConnection
     $startTime = Get-Date

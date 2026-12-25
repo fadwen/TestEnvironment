@@ -57,8 +57,9 @@
         The file-based default already encrypts the key with DPAPI on Windows, so this is not
         about plaintext-versus-encrypted. Reach for it when you want the key in the same vault
         as the rest of your lab credentials, when you want a password you chose rather than a
-        machine-bound key, or when you are on Linux or macOS, where DPAPI does not exist and the
-        file default degrades to unprotected.
+        machine-bound key. On Linux and macOS it is required: DPAPI does not exist there, and the
+        command ends with an error before it changes anything rather than write the key
+        unencrypted.
 
     .PARAMETER VaultName
         Vault to use when -UseSecretStore is specified
@@ -270,6 +271,9 @@
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
 
+        # Before anything is created: off Windows the record cannot hold the secret.
+        Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
+
         # The file is named after the host alone. An app made with another -Label has its only key there,
         # and the last step here writes over it. The ID decides, because an app can be renamed.
         # The teardown asks the same function, so the two read a record alike.
@@ -410,14 +414,6 @@
             'locked to your account. Restrict it by hand before leaving it there.')
     }
 
-    # Worth saying out loud rather than only recording in the file. An unprotected key is a
-    # state the user can fix, but only if they know they are in it.
-    if ($export.Protection -eq 'None') {
-        $result.Warnings.Add("The private key is stored UNENCRYPTED at " +
-            "'$resolvedCredentialPath', protected only by file permissions. Re-run with " +
-            '-UseSecretStore for encrypted storage on this platform.')
-    }
-
     # Prove the whole chain works now, while the SSWS token is still connected and the cause of
     # any failure is still obvious. Grants and role assignments take a moment to propagate, so
     # a failure here is a warning rather than an error.
@@ -471,8 +467,7 @@
 
     $where = switch ($export.Protection) {
         'SecretStore' { "SecretStore vault '$($export.VaultName)' (pointer: $resolvedCredentialPath)" }
-        'DPAPI' { "$resolvedCredentialPath (DPAPI-encrypted)" }
-        default { "$resolvedCredentialPath (UNENCRYPTED)" }
+        default { "$resolvedCredentialPath (DPAPI-encrypted)" }
     }
     Write-TestMessage -Message "Service app '$appLabel' created. Key: $where" -Type Info
     Write-TestMessage -Message ("Reconnect with: Connect-TestEnvironment -Provider Okta -OrgUrl " +

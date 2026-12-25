@@ -10,8 +10,8 @@ function Export-TestCredentialRecord {
 
         The secret goes to one of two places, and the record is the authority on which: into a
         SecretStore vault under -UseSecretStore, which is encrypted and portable, or into the
-        record itself protected by the platform, which is DPAPI on Windows and unprotected with a
-        warning anywhere else. A record written before the vault was proven usable would name a
+        record itself encrypted with DPAPI, which only Windows has. Off Windows a call without
+        -UseSecretStore ends with an error before anything is written. A record written before the vault was proven usable would name a
         secret that was never stored, so the vault is initialised first and the record last.
 
         The record is written as UTF-8 bytes rather than through Set-Content, which on Windows
@@ -108,6 +108,16 @@ function Export-TestCredentialRecord {
         return $null
     }
 
+    # Encrypted before the folder is made, so a refusal leaves nothing behind.
+    $protected = $null
+    if (-not $UseSecretStore) {
+        try {
+            $protected = Protect-TestSecret -Secret $Secret
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+    }
+
     $folder = Split-Path -Path $Path -Parent
     if ($folder -and -not (Test-Path -LiteralPath $folder)) {
         $null = New-Item -ItemType Directory -Path $folder -Force
@@ -134,7 +144,6 @@ function Export-TestCredentialRecord {
         $payload['vaultName'] = $VaultName
         $payload['secretName'] = $SecretName
     } else {
-        $protected = Protect-TestSecret -Secret $Secret
         $payload['protection'] = $protected.Method
         $payload[$SecretField] = $protected.Value
     }

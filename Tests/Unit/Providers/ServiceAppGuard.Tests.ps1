@@ -36,6 +36,39 @@ BeforeAll {
                 if ($script:AuthType) { $authType = $script:AuthType }
                 @{ OrgUrl = 'https://lab.example.com'; Prefix = 'ZZ-TEST'; AuthType = $authType }
             }
+            # Off Windows, for the commands that must refuse to save a secret there.
+            function script:Get-TestRuntime {
+                if (-not $script:OffWindows) { return $script:TestEnvironmentRuntime }
+                [PSCustomObject]@{ Platform = 'Linux'; Capability = $script:TestEnvironmentRuntime.Capability }
+            }
+            function script:Get-AuthentikConnection {
+                @{ BaseUrl = 'https://auth.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed' }
+            }
+            function script:Test-AuthentikOwnAccount { $false }
+            function script:Invoke-AuthentikRequest { param($Method, $Path) $script:Sent.Add("$Method $Path") }
+            function script:Get-OneLoginConnection {
+                @{ Subdomain = 'contoso'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com' }
+            }
+            function script:Get-OneLoginSeededObject { }
+            function script:Invoke-OneLoginRequest { param($Method, $Path) $script:Sent.Add("$Method $Path") }
+            function script:Export-OneLoginCredential { $script:Sent.Add('RECORD') }
+            function script:Export-PingOneCredential { $script:Sent.Add('RECORD') }
+            function script:Invoke-PingOneRequest {
+                param($Method, $Path)
+                $script:Sent.Add("$Method $Path")
+                [PSCustomObject]@{
+                    name = 'lab'; type = 'SANDBOX'
+                    organization = [PSCustomObject]@{ id = 'o1' }; license = [PSCustomObject]@{ id = 'l1' }
+                }
+            }
+            function script:Invoke-TestSeedStep {
+                param($Name)
+                $script:Sent.Add("STEP $Name")
+                [PSCustomObject]@{
+                    Outcome = [PSCustomObject]@{ Name = $Name; Attempted = $true; Success = $true; Result = $null; Errors = @() }
+                    ErrorRecord = @()
+                }
+            }
             function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = [bool]$script:VaultUsable } }
             function script:Set-TestVaultSecret {
                 $script:Sent.Add('VAULT')
@@ -217,6 +250,82 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             if ($Says) {
                 $script:Shell.Streams.Error[0].Exception.Message | Should-BeLikeString $Says
             }
+        }
+    }
+}
+
+Describe 'Saving a secret off Windows' -Tag 'Unit', 'Public', 'Safety' {
+
+    BeforeAll {
+        $script:RunOffWindows = {
+            param([string]$Command, [hashtable]$AppArgs)
+            $script:Shell.Commands.Clear()
+            $script:Shell.Streams.ClearStreams()
+            $run = {
+                param($Command, $AppArgs)
+                & (Get-Module -Name TestEnvironment) {
+                    param($Command, $AppArgs)
+                    $script:Fails = ''
+                    $script:AuthType = ''
+                    $script:VaultUsable = $true
+                    $script:Sent = [System.Collections.Generic.List[string]]::new()
+                    $script:OffWindows = $true
+                    try {
+                        $secret = ConvertTo-TestSecureString -PlainText 'example-client-value'
+                        if ($Command -like 'Connect-*') { $AppArgs['ClientSecret'] = $secret }
+                        # No catch: a caller that has none is the one a guard can fail to stop.
+                        & $Command @AppArgs -ErrorAction SilentlyContinue
+                    } finally {
+                        $script:OffWindows = $false
+                    }
+                } $Command $AppArgs
+            }
+            $null = $script:Shell.AddScript($run.ToString()).AddArgument($Command).AddArgument($AppArgs).Invoke()
+            $script:Shell.Commands.Clear()
+            $read = '& (Get-Module -Name TestEnvironment) { $script:Sent }'
+            @($script:Shell.AddScript($read).Invoke() | ForEach-Object { "$_" })
+        }
+        $script:RefusalCount = {
+            @($script:Shell.Streams.Error |
+                    Where-Object { $_.FullyQualifiedErrorId -like 'TestSecretNotEncryptable*' }).Count
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It '<Command> <Case> is refused before it changes anything, and goes on with -UseSecretStore' -ForEach @(
+            @{ Command = 'New-AuthentikServiceApp'; Case = 'without a vault'; AppArgs = @{ Confirm = $false } }
+            @{ Command = 'New-FreeIPAServiceApp'; Case = 'replacing an account'
+                AppArgs = @{ Force = $true; Confirm = $false }
+            }
+            @{ Command = 'New-OktaServiceApp'; Case = 'replacing an app'; AppArgs = @{ Force = $true; Confirm = $false } }
+            @{ Command = 'Connect-OneLoginEnvironment'; Case = '-SaveSecret'; NoRequest = $true
+                AppArgs = @{ Subdomain = 'contoso'; ClientId = 'abc123'; SaveSecret = $true }
+            }
+            @{ Command = 'Connect-PingOneEnvironment'; Case = '-SaveSecret'; NoRequest = $true
+                AppArgs = @{
+                    EnvironmentId = '11111111-1111-1111-1111-111111111111'
+                    ClientId = '22222222-2222-2222-2222-222222222222'
+                    SaveSecret = $true
+                }
+            }
+            @{ Command = 'New-OneLoginApp'; Case = '-SaveAppSecret'; AppArgs = @{ SaveAppSecret = $true; Confirm = $false } }
+            @{ Command = 'New-OneLoginEnvironment'; Case = '-SaveAppSecret'; NoRequest = $true
+                AppArgs = @{ SaveAppSecret = $true; Confirm = $false }
+            }
+        ) {
+            $isRead = { $_ -like 'GET *' -or $_ -eq 'user_show' }
+
+            $refused = @(& $script:RunOffWindows $Command $AppArgs)
+            & $script:RefusalCount | Should-Be 1
+            @($refused | Where-Object { -not (& $isRead) }) | Should-BeCollection -Count 0
+            if ($NoRequest) { $refused | Should-BeCollection -Count 0 }
+
+            $vaultArgs = $AppArgs.Clone()
+            $vaultArgs['UseSecretStore'] = $true
+            $sent = @(& $script:RunOffWindows $Command $vaultArgs)
+            & $script:RefusalCount | Should-Be 0
+            @($sent | Where-Object { -not (& $isRead) }).Count | Should-BeGreaterThan 0
         }
     }
 }

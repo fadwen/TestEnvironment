@@ -27,6 +27,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **Breaking on Linux and macOS: a secret is saved only with `-UseSecretStore`.** A credential record is
+  encrypted with DPAPI, which only Windows has, and elsewhere the secret was written unencrypted with a
+  warning. `New-TestServiceApp` on Okta, Authentik and FreeIPA, `Connect-TestEnvironment -SaveSecret` on
+  OneLogin and PingOne, and `-SaveAppSecret` on OneLogin now end with an error there before they create or
+  change anything, unless `-UseSecretStore` is given. A FreeIPA service account whose password has
+  expired is not rotated from an unencrypted record. A record that an earlier version wrote is still read,
+  with its warning. Entra keeps its key in a certificate store and is unchanged. (#83)
+
 - **The path commands and `Where-Object` are called with named parameters throughout.** A contract
   test refuses a positional argument to `Join-Path`, `Split-Path` or `Where-Object` in the module, its
   scripts and its tests, apart from one script block given to `Where-Object`. Nothing a caller sees

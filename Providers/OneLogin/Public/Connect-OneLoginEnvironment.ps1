@@ -44,7 +44,8 @@ function Connect-OneLoginEnvironment {
         fails.
 
     .PARAMETER UseSecretStore
-        With -SaveSecret, keep the secret in a SecretStore vault rather than in the record.
+        With -SaveSecret, keep the secret in a SecretStore vault rather than in the record. Required
+        with it off Windows, where the record cannot be encrypted.
 
     .PARAMETER VaultPassword
         The vault's password, when the secret is in a vault whose password is not a default.
@@ -134,6 +135,15 @@ function Connect-OneLoginEnvironment {
 
     $correlationId = [Guid]::NewGuid()
     Write-Verbose "Starting Connect-OneLoginEnvironment - CorrelationId: $correlationId"
+
+    # Before the connection is made: off Windows the record cannot hold the secret.
+    if ($SaveSecret) {
+        try {
+            Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+    }
 
     # 'https://contoso.onelogin.com/', 'contoso.onelogin.com' and 'contoso' all name contoso.
     $name = $Subdomain.Trim() -replace '^[A-Za-z]+://', ''

@@ -115,8 +115,9 @@ The Entra, Okta, Authentik and FreeIPA providers bootstrap a service identity on
 it from then on. The record of what to connect with lives under `~/.testenvironment/`, outside any
 working tree, and never holds a private key: an Entra certificate goes to `Cert:\CurrentUser\My` by
 default, or to a SecretStore vault with `-UseSecretStore`, which is the portable path off Windows.
-A secret that has to be on disk, an Authentik token or a FreeIPA password, is DPAPI-protected
-there on Windows and goes to the vault with the same switch elsewhere.
+A secret that has to be on disk, an Okta key, an Authentik token or a FreeIPA password, is
+DPAPI-protected there on Windows. Linux and macOS have no such encryption, so saving one there without
+`-UseSecretStore` is refused before anything is created.
 
 SecretStore is shared in two ways that are not obvious. Its configuration is **per user, not per
 vault**, so a store that anything else has already configured keeps that password, and this

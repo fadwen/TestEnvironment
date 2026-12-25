@@ -16010,7 +16010,7 @@ With -Tier Bulk alone no role is created, so the apps are created and granted to
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>UseSecretStore</maml:name>
         <maml:description>
-          <maml:para>With -SaveAppSecret, keep the secrets in a SecretStore vault rather than DPAPI-protected in their records under ~/.testenvironment.</maml:para>
+          <maml:para>With -SaveAppSecret, keep the secrets in a SecretStore vault rather than DPAPI-protected in their records under ~/.testenvironment. Required with -SaveAppSecret on Linux and macOS, where a record cannot be encrypted.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -19712,7 +19712,9 @@ New-TestServiceApp -UseSecretStore
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: The app created and the vault the credential went to.</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: A shared machine, where a private key on disk under the profile is the wrong place for it.</maml:para>
+          <maml:para>Use case: A shared machine, where a private key on disk under the profile is the wrong place for it.
+On Linux and macOS the Okta, Authentik and FreeIPA providers require the switch, because the file cannot
+be encrypted there.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

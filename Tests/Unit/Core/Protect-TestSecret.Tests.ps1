@@ -105,7 +105,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
             # if the Method says DPAPI, the value must not be a hex encoding of the plaintext.
             InModuleScope TestEnvironment {
                 $secret = 'SECRETKEYMATERIAL'
-                $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret) -WarningAction SilentlyContinue
+                $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret)
 
                 if ($protected.Method -eq 'DPAPI') {
                     $isHex = ($protected.Value -match '^[0-9a-fA-F]+$' -and
@@ -119,17 +119,6 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
                             Should-BeFalse
                     }
                 }
-            }
-        }
-
-        It 'claims DPAPI only on Windows' {
-            InModuleScope TestEnvironment {
-                $isWin32 = $PSVersionTable['Platform'] -eq 'Win32NT'
-                $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or $isWin32 -or ($env:OS -eq 'Windows_NT')
-
-                $method = (Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'x') -WarningAction SilentlyContinue).Method
-
-                if ($onWindows) { $method | Should-Be 'DPAPI' } else { $method | Should-Be 'None' }
             }
         }
 
@@ -147,23 +136,21 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
                 $protected.Value | Should-Be $blob
             }
         }
-
-        It 'returns the plain value with Method None where the platform has no DPAPI' {
-            InModuleScope TestEnvironment {
-                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
-                $secret = 'tok-' + [string][char]0xE9 + '-42'
-
-                $secure = ConvertTo-TestSecureString -PlainText $secret
-                $protected = Protect-TestSecret -Secret $secure -WarningAction SilentlyContinue
-
-                $protected | Should-HaveType 'TestProtectedSecret'
-                $protected.Method | Should-Be 'None'
-                [string]::Equals($protected.Value, $secret, [StringComparison]::Ordinal) | Should-BeTrue
-            }
-        }
     }
 
     Context 'Error Handling' {
+
+        It 'refuses where the platform has no DPAPI, and never calls the cmdlet that only encodes' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+                Mock ConvertFrom-SecureString { 'encoded' }
+
+                { Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'tok-42') } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretNotEncryptable,*' -ExceptionMessage '*-UseSecretStore*'
+
+                Should-NotInvoke ConvertFrom-SecureString
+            }
+        }
 
         It 'refuses a result that is the plaintext as hex, in either case (<Case>)' -ForEach @(
             @{ Case = 'upper' }
@@ -179,9 +166,8 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
                 if ($Case -eq 'lower') { $hex = $hex.ToLowerInvariant() }
                 Mock ConvertFrom-SecureString { $hex }
 
-                $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret) -WarningAction SilentlyContinue
-
-                $protected.Method | Should-Be 'None'
+                { Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret) } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretNotEncrypted,*'
             }
         }
     }

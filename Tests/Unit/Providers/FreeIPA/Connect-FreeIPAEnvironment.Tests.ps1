@@ -215,6 +215,32 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'leaves an expired password alone where the new one could not be saved encrypted' {
+            # A record an earlier version wrote off Windows. Changed first, the only copy of the
+            # new password would have been in this session.
+            InModuleScope TestEnvironment {
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+                Mock Get-FreeIPACredentialPath { 'C:\record.json' }
+                Mock Import-FreeIPACredential {
+                    [PSCustomObject]@{
+                        BaseUrl = 'https://ipa.example.com'
+                        Username = 'zz-test-automation'
+                        Password = 'old-pw'
+                        CaCertificate = '-----BEGIN CERTIFICATE-----x'
+                        Protection = 'None'
+                        VaultName = $null
+                    }
+                }
+                Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'password-expired' } }
+
+                { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -ServiceAccount } |
+                    Should-Throw -ExceptionMessage '*-UseSecretStore*'
+
+                Should-NotInvoke Set-FreeIPAPassword
+                Should-NotInvoke Export-FreeIPACredential
+            }
+        }
+
         It 'stores nothing when the login is refused' {
             InModuleScope TestEnvironment {
                 Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }

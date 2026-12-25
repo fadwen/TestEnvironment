@@ -49,7 +49,7 @@
         Protection values:
         - DPAPI       encrypted into the file, bound to this user and machine (the default)
         - SecretStore encrypted in a vault; the file holds only a pointer
-        - None        unprotected, guarded only by file permissions
+        - None        unprotected, in a file an earlier version wrote off Windows
 
     .LINK
         New-OktaServiceApp

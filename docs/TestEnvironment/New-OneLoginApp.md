@@ -193,7 +193,7 @@ HelpMessage: ''
 
 ### -UseSecretStore
 
-With -SaveAppSecret, keep the secrets in a SecretStore vault rather than DPAPI-protected in their records under ~/.testenvironment.
+With -SaveAppSecret, keep the secrets in a SecretStore vault rather than DPAPI-protected in their records under ~/.testenvironment. Required with -SaveAppSecret on Linux and macOS, where a record cannot be encrypted.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
