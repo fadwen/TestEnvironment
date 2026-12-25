@@ -28,7 +28,7 @@ function Get-TestCredentialRoot {
         System.String. The folder's path.
 
     .EXAMPLE
-        Join-Path (Get-TestCredentialRoot) 'auth.example.com.serviceaccount.json'
+        Join-Path -Path (Get-TestCredentialRoot) -ChildPath 'auth.example.com.serviceaccount.json'
 
         DESCRIPTION: Resolves where a provider's record lives
         OUTPUT: The path under the user's profile

@@ -35,7 +35,9 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:DataPath = Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent) -ChildPath 'Providers\FreeIPA\Data'
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
+    $script:DataPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\FreeIPA\Data'
     $read = { param($name) @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath "FreeIPA$name.csv") -Encoding UTF8) }
     $script:Users = & $read 'Users'
     $script:Groups = & $read 'Groups'

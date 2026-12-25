@@ -18,7 +18,7 @@
     file. Nothing here weakens the mocks: the suites still mock every command they use.
 
 .EXAMPLE
-    . (Join-Path $moduleRoot 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
 
     Run from a test file's BeforeAll, where $moduleRoot is the module's root folder. The
     stubs are found by the module and by Pester from then on, in this session only.

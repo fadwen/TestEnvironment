@@ -17,10 +17,14 @@ every week and opens a pull request when they change:
 - `.github/instructions/pester-supporting-docs/`
 - `.claude/rules/powershell-standards/`
 - the `powershell-*` skills under `.github/skills/`, `.claude/skills/` and `.agents/skills/`
+- `.github/scripts/Invoke-CredentialScan.ps1`
 
 **The next sync overwrites those files.** A local edit there is silently reverted, and a file
 the standards stop producing is deleted. Changes belong upstream in the standards repository.
-`AGENTS.md` is this repository's own, and the installer leaves it alone.
+`AGENTS.md` is this repository's own, and the installer leaves it alone. So are the other parts of
+the credential scan: `.gitleaks.toml`, `.gitleaksignore` and the `credentials` job in
+`quality-gates.yml`. The job names the scanner's version and the hash of its archive, and a sync that
+brings a new script does not move them: they are changed here, by hand and together.
 
 This file is not one of them, so it is the right place for anything specific to this
 module. What follows is *not* general convention - it is the set of local invariants that
@@ -824,7 +828,11 @@ that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fi
 ./Build/Build-Help.ps1                  # rebuild MAML after editing docs/
 ./Build/Publish-Module.ps1 -WhatIf      # full release rehearsal, publishes nothing
 ./Build/Measure-CommandStyle.ps1        # counts aliases and positional arguments (STY-14), changes nothing
+./.github/scripts/Invoke-CredentialScan.ps1 -Scanner gitleaks   # the credential scan; downloads gitleaks
 ```
+
+The credential scan reads every branch and tag, so it refuses a shallow clone. `CONTRIBUTING.md` under
+Pull requests says what to do with a finding.
 
 The analyzer run also holds every file outside `Tests/` to the layout rules in
 `Tests/LayoutRules.psd1`: braces, indentation and white space as the standards set them. The test
