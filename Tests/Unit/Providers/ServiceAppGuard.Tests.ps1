@@ -270,19 +270,16 @@ Describe 'Saving a secret off Windows' -Tag 'Unit', 'Public', 'Safety' {
                     $script:VaultUsable = $true
                     $script:Sent = [System.Collections.Generic.List[string]]::new()
                     $script:OffWindows = $true
-                    try {
-                        $secret = ConvertTo-TestSecureString -PlainText 'example-client-value'
-                        if ($Command -like 'Connect-*') { $AppArgs['ClientSecret'] = $secret }
-                        # No catch: a caller that has none is the one a guard can fail to stop.
-                        & $Command @AppArgs -ErrorAction SilentlyContinue
-                    } finally {
-                        $script:OffWindows = $false
-                    }
+                    $secret = ConvertTo-TestSecureString -PlainText 'example-client-value'
+                    if ($Command -like 'Connect-*') { $AppArgs['ClientSecret'] = $secret }
+                    # No try, not even one with only a finally: under a try anywhere up the stack an
+                    # error ends the command, and a guard that fails to stop it would still pass.
+                    & $Command @AppArgs -ErrorAction SilentlyContinue
                 } $Command $AppArgs
             }
             $null = $script:Shell.AddScript($run.ToString()).AddArgument($Command).AddArgument($AppArgs).Invoke()
             $script:Shell.Commands.Clear()
-            $read = '& (Get-Module -Name TestEnvironment) { $script:Sent }'
+            $read = '& (Get-Module -Name TestEnvironment) { $script:OffWindows = $false; $script:Sent }'
             @($script:Shell.AddScript($read).Invoke() | ForEach-Object { "$_" })
         }
         $script:RefusalCount = {
